@@ -827,28 +827,30 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                     pure (activations, plainYield yield, manaCost, activations)
                 Nothing
                   | announcedByComponent option ->
-                      do
-                        (x, fixed) <- takeWhile ((> 0) . Activations.times . snd) (fmap (\x -> (x, measuredAt x option)) [1 .. componentCeiling])
-                        yield <-
-                          ListUtils.nubOrd
-                            ( do
-                                (offered, priced) <- manaRepricingsGiven (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs
-                                Monad.guard (offered == option)
-                                pure (shareOf priced)
-                            )
-                        Monad.guard (not (null (unitsOf yield)))
-                        pure (activations, plainYield yield, manaCost, fixed)
+                      ( do
+                          (x, fixed) <- takeWhile ((> 0) . Activations.times . snd) (fmap (\x -> (x, measuredAt x option)) [1 .. componentCeiling])
+                          yield <-
+                            ListUtils.nubOrd
+                              ( do
+                                  (offered, priced) <- manaRepricingsGiven (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs
+                                  Monad.guard (offered == option)
+                                  pure (shareOf priced)
+                              )
+                          Monad.guard (not (null (unitsOf yield)))
+                          pure (activations, plainYield yield, manaCost, fixed)
+                      )
                   | announcing option ->
-                      do
-                        x <- [0 .. xCeiling]
-                        yield <-
-                          ListUtils.nubOrd
-                            ( do
-                                (offered, priced) <- manaRepricingsGiven (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs
-                                Monad.guard (offered == option)
-                                pure (plainYield (shareOf priced))
-                            )
-                        pure (activations, yield {yieldX = Just x}, manaCost, activations)
+                      ( do
+                          x <- [0 .. xCeiling]
+                          yield <-
+                            ListUtils.nubOrd
+                              ( do
+                                  (offered, priced) <- manaRepricingsGiven (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs
+                                  Monad.guard (offered == option)
+                                  pure (plainYield (shareOf priced))
+                              )
+                          pure (activations, yield {yieldX = Just x}, manaCost, activations)
+                      )
                   | otherwise -> [(activations, share, manaCost, activations)]
       -- CR 601.2b / 602.2b on the supply side: a yield reading the X its own
       -- cost announces -- Wizard's Rockets' "{X}, {T}, Sacrifice this artifact:
@@ -3294,7 +3296,7 @@ plainSupplies clauses oid routes = case ListUtils.nubOrd (fmap (\(activations, _
                 Just
                   ( do
                       Monad.guard (not (null units))
-                      pure (supply units, times)
+                      [(supply units, times)]
                   )
               else case yields of
                 [only] -> Just (fmap (\unit -> (supply [unit], times)) only)
@@ -3841,7 +3843,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                   closed left chosen pending = case pending of
                     [] -> do
                       Monad.guard (left == 0)
-                      pure (reverse chosen)
+                      [reverse chosen]
                     cell : more -> do
                       Monad.guard (left <= sum (fmap sizeOf pending))
                       m <- reverse [0 .. min left (sizeOf cell)]
@@ -3879,7 +3881,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                                     pure i
                                 )
                             )
-                        short = filter (\(i, amount) -> amount < need) offering
+                        short = filter (\(_, amount) -> amount < need) offering
                         partial picked total = case picked of
                           [] -> [[]]
                           (i, amount) : rest -> do

@@ -78,7 +78,7 @@ view screen =
         ["primary", "connect"]
         ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkConnect] <> do
             Monad.guard (Text.null (Text.strip (typed screen)))
-            pure (Element.attr "disabled" Text.empty)
+            [Element.attr "disabled" Text.empty]
         )
         [Element.string label]
     steps = case (side screen, code screen) of

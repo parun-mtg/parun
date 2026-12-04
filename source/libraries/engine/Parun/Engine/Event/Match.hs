@@ -1079,7 +1079,7 @@ additionalMoveTriggers gs you bearer group looksBack zc
         (Maybe.isJust . Game.lookupObject bearer)
         ( ( do
               Monad.guard looksBack
-              pure before
+              [before]
           )
             <> [gameAfter group gs]
         ) =
@@ -1595,7 +1595,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                     ( DamageRecipient.Player (PlayerRef.Relative (PermanentsDealDamageToPlayer.recipient p))
                         : do
                           Monad.guard (PermanentsDealDamageToPlayer.orBattle p)
-                          pure (DamageRecipient.Permanent CardType.Battle (Filter.Type.And []))
+                          [DamageRecipient.Permanent CardType.Battle (Filter.Type.And [])]
                     ),
                 DamageTrigger.atLeast = 0,
                 DamageTrigger.frequency = TriggerFrequency.EveryTime

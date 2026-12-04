@@ -381,7 +381,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
             shown
             ( do
                 Monad.guard worded
-                pure (Text.pack "Worded.")
+                [Text.pack "Worded."]
             )
     Spec.assertEq s (Map.fromList [("C", (1, 2)), ("D", (0, 1))]) (Oracle.blockers [ability "A B" True, ability "A C" False, ability "C D" False, ability "B" False, Oracle.MkDescribed Oracle.Unread "E" []])
 

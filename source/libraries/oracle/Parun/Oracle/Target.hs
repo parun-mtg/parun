@@ -224,7 +224,7 @@ amounts context q = case q of
     whose <-
       self context : do
         Monad.guard (self context == Text.pack "it")
-        pure (ownName context)
+        [ownName context]
     [MkAmount (EqualTo (possessive whose <> Text.pack " " <> word)) []]
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s (Quantity.Measure m)) -> do
     word <- measure m
@@ -240,7 +240,7 @@ amounts context q = case q of
     [MkAmount (EqualTo (Text.pack "its " <> word)) [], MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of " <> wording whose)) (mentions whose)] <> carded
   _ -> do
     Monad.guard (not (null (amount q)))
-    pure (MkAmount (Stated q) [])
+    [MkAmount (Stated q) []]
 
 -- | A characteristic's name (CR 208.1, CR 202.3).
 measure :: Measure.Measure -> [Text.Text]
@@ -286,7 +286,7 @@ counting context c = case (Count.aggregation c, Count.scope c) of
                       []
                       ( do
                           Monad.guard nowhere
-                          pure (Filter.MkQualifier (Text.pack "on the battlefield") (Text.pack "on the battlefield"))
+                          [Filter.MkQualifier (Text.pack "on the battlefield") (Text.pack "on the battlefield")]
                       )
                   ),
                 permanent,
@@ -433,7 +433,7 @@ object context determiner ref = case ref of
             let wording' = Text.unwords (Text.pack "each " <> text : after)
             ( do
                 Monad.guard (wording' `notElem` fmap wording whole)
-                pure (MkReference wording' [] Filter.Plural [])
+                [MkReference wording' [] Filter.Plural []]
               )
           -- "each creature you control other than this creature" (Dawnstrike
           -- Vanguard) for "each other creature you control".
@@ -484,7 +484,7 @@ object context determiner ref = case ref of
               else
                 [text] <> do
                   Monad.guard adjectival
-                  pure (Text.pack "all " <> text)
+                  [Text.pack "all " <> text]
           pure (MkReference w [] Filter.Plural [])
         )
   ObjectRef.EachCardInGraveyard e
@@ -548,9 +548,11 @@ player context ref = case ref of
     -- Free for a player an event names: "that player" (Kambal, Consul of
     -- Allocation) or "they" (Mai, Scornful Striker).
     | Just word <- Map.lookup s (bound context) ->
-        (MkReference word [] Filter.Singular [], Third) : do
-          Monad.guard (word == Text.pack "that player")
-          pure (MkReference (Text.pack "they") [] Filter.Singular [], ThirdPlural)
+        (MkReference word [] Filter.Singular [], Third)
+          : ( do
+                Monad.guard (word == Text.pack "that player")
+                [(MkReference (Text.pack "they") [] Filter.Singular [], ThirdPlural)]
+            )
     | otherwise -> fmap (\r -> (r, Third)) (target context s)
   -- CR 701.55a's facing player, one at a time.
   PlayerRef.EachInSlot s | Just word <- Map.lookup s (bound context) -> [(MkReference word [] Filter.Singular [], Third)]

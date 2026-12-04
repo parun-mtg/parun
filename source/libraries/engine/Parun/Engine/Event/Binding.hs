@@ -1223,12 +1223,14 @@ attackSlots trigger = case trigger of
   AttackTrigger.Attacker _ -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
   AttackTrigger.Attacked t ->
     Set.fromList
-      ( do
-          Monad.guard (attacksPlayersAlone (AttackedTrigger.attacked t))
-          pure Binding.triggerPlayer
-          <> do
-            Monad.guard (Maybe.isJust (AttackedTrigger.attacker t))
-            pure Binding.attackingPlayer
+      ( ( do
+            Monad.guard (attacksPlayersAlone (AttackedTrigger.attacked t))
+            [Binding.triggerPlayer]
+        )
+          <> ( do
+                 Monad.guard (Maybe.isJust (AttackedTrigger.attacker t))
+                 [Binding.attackingPlayer]
+             )
           <> [Binding.attackingCreatures]
       )
   AttackTrigger.Declaration t -> case DeclarationTrigger.attackers t of
@@ -1344,7 +1346,7 @@ entersSlots t = case EntersTrigger.permanent t of
       ( Set.fromList
           ( Binding.became : Binding.triggerPlayer : do
               Monad.guard (entersAttacking t f)
-              pure Binding.attackingCreature
+              [Binding.attackingCreature]
           ),
         Set.empty
       )
@@ -1810,13 +1812,14 @@ eventBindingSlots cond = case cond of
   TriggerCondition.PermanentsDealDamageToPlayer p ->
     Set.fromList
       ( [Binding.combatDamagers, Binding.eventAmount]
-          <> do
-            Monad.guard (not (PermanentsDealDamageToPlayer.anyController p))
-            pure Binding.damagersController
+          <> ( do
+                 Monad.guard (not (PermanentsDealDamageToPlayer.anyController p))
+                 [Binding.damagersController]
+             )
           <> do
             Monad.guard (not (PermanentsDealDamageToPlayer.oneOrMorePlayers p))
             Monad.guard (not (PermanentsDealDamageToPlayer.orBattle p))
-            pure Binding.triggerPlayer
+            [Binding.triggerPlayer]
       )
   -- CR 726.2's damaging creature, and CR 727.2's with its controller beside it:
   -- both unconditional given a match, which admits only a creature in the
@@ -2198,12 +2201,12 @@ damageSlots watched =
           <> ( do
                  Monad.guard players
                  Monad.guard (not permanents)
-                 pure Binding.triggerPlayer
+                 [Binding.triggerPlayer]
              )
           <> do
             Monad.guard permanents
             Monad.guard (not players)
-            pure Binding.became
+            [Binding.became]
       ),
     Set.fromList
       ( do

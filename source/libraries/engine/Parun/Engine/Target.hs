@@ -1346,7 +1346,7 @@ aimingsBy referent signature ranges slots =
             split k avail = case avail of
               [] -> do
                 Monad.guard (k == 0)
-                pure Map.empty
+                [Map.empty]
               (i, n) : rest -> do
                 j <- [0 .. min k n]
                 m <- split (k - j) rest
@@ -1402,9 +1402,10 @@ poolSplits legalUnder ranges slots sets =
           && maybe False (not . dependsOnSlot . TargetSlot.pool) (Map.lookup name slots)
       split = Set.filter splittable (Set.fromList (Maybe.mapMaybe namedBy (Map.elems slots)))
       answers name =
-        do
-          Monad.guard (maybe False ((== 0) . fst) (Map.lookup name ranges))
-          pure Set.empty
+        ( do
+            Monad.guard (maybe False ((== 0) . fst) (Map.lookup name ranges))
+            [Set.empty]
+        )
           <> fmap Set.singleton (Set.toList (Map.findWithDefault Set.empty name sets))
       poolOnly = Set.null . siblingReads declared
       narrowed chosen =
@@ -1540,11 +1541,12 @@ pickApart demand candidates =
       packings used counts pending = case pending of
         [] -> [(used, counts, [])]
         (k, shared, a) : more ->
-          do
-            Monad.guard (Set.disjoint shared used)
-            Monad.guard (Map.findWithDefault 0 k counts < asked k)
-            (used', counts', picked) <- packings (Set.union shared used) (Map.insertWith (+) k 1 counts) more
-            pure (used', counts', a : picked)
+          ( do
+              Monad.guard (Set.disjoint shared used)
+              Monad.guard (Map.findWithDefault 0 k counts < asked k)
+              (used', counts', picked) <- packings (Set.union shared used) (Map.insertWith (+) k 1 counts) more
+              pure (used', counts', a : picked)
+          )
             <> packings used counts more
       complete (used, counts, picked) =
         let residual k = asked k - Map.findWithDefault 0 k counts

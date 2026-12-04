@@ -53,7 +53,7 @@ view current =
         ["section"]
         ( [Element.attr "type" (Text.pack "button"), Element.on "click" section] <> do
             Monad.guard (current == Just section)
-            pure (Element.attr "aria-current" (Text.pack "page"))
+            [Element.attr "aria-current" (Text.pack "page")]
         )
         [Element.string (title section)]
 

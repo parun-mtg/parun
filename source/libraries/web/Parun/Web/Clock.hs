@@ -163,11 +163,11 @@ view naming viewer seatNamed shown =
           ( ["clock"]
               <> ( do
                      Monad.guard (Maybe.isJust (ends face))
-                     pure "running"
+                     ["running"]
                  )
               <> do
                 Monad.guard (remaining face < 60)
-                pure "low"
+                ["low"]
           )
           ([Element.attr "role" (Text.pack "timer"), Element.attr "title" (if yours then Text.pack "Your clock" else who <> Text.pack "'s clock")] <> foldMap (\e -> [Element.attr "data-ends" (Text.pack (show e))]) (ends face))
           [Element.el "span" ["clock-who"] [] [Html.text who], Element.el "span" ["clock-time"] [] [Element.string (shownTime (remaining face))]]

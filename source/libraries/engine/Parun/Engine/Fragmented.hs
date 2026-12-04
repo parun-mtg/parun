@@ -533,15 +533,15 @@ readers gs =
   Set.fromList
     ( ( do
           Monad.guard (Planechase.isPlanechase gs)
-          pure HistoryRead.PlanarRolls
+          [HistoryRead.PlanarRolls]
       )
         <> ( do
                Monad.guard (any (Maybe.isJust . Player.speed) (GameState.players gs))
-               pure HistoryRead.Triggers
+               [HistoryRead.Triggers]
            )
         <> do
           Monad.guard (Maybe.isJust (GameState.daytime gs))
-          pure HistoryRead.Casts
+          [HistoryRead.Casts]
     )
     <> foldMap (Mentions.cardNames historyReads . Printing.card) (Bookkeeping.printings (GameState.bookkeeping gs))
 

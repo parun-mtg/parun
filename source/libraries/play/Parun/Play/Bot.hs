@@ -521,7 +521,7 @@ allocations :: [Natural.Type.Natural] -> Natural.Type.Natural -> [[Natural.Type.
 allocations caps amount = case caps of
   [] -> do
     Monad.guard (amount == 0)
-    pure []
+    [[]]
   cap : rest -> do
     share <- [0 .. min cap amount]
     fmap (share :) (allocations rest (amount - share))
@@ -531,7 +531,7 @@ divisions :: (Ord k) => [k] -> Natural.Type.Natural -> [Map.Map k Natural.Type.N
 divisions keys amount = case keys of
   [] -> do
     Monad.guard (amount == 0)
-    pure Map.empty
+    [Map.empty]
   key : rest -> do
     share <- [0 .. amount]
     fmap (if share == 0 then id else Map.insert key share) (divisions rest (amount - share))

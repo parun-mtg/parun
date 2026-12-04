@@ -392,7 +392,7 @@ gathering candidates targets gs =
           [],
           do
             Monad.guard (not (Set.null (Goad.goadedBy creature gs)))
-            pure creature
+            [creature]
         )
       isPlayer target = case target of
         AttackTarget.OfPlayer _ -> True

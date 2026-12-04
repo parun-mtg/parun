@@ -141,7 +141,7 @@ view home =
              [ tile
                  ( do
                      Monad.guard (Maybe.isNothing (paused home))
-                     pure "lead"
+                     ["lead"]
                  )
                  (MkNewGame Nothing)
                  "New game"
@@ -150,12 +150,14 @@ view home =
                tile [] MkReplays "Replays" "Watch your games again, or the scenarios the rules are tested on."
              ]
          ]
-      <> do
-        Monad.guard (not (null (finished home)))
-        pure (recentView (take recentCount (finished home)))
-      <> do
-        Monad.guard (not (null (saved home)))
-        pure (decksView (saved home))
+      <> ( do
+             Monad.guard (not (null (finished home)))
+             [recentView (take recentCount (finished home))]
+         )
+      <> ( do
+             Monad.guard (not (null (saved home)))
+             [decksView (saved home)]
+         )
       <> [legal]
   where
     tile classes choice title said =

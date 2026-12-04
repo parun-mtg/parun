@@ -185,6 +185,6 @@ elements name html = case html of
   MkElement node ->
     ( do
         Monad.guard (tag node == name)
-        pure html
+        [html]
     )
       <> foldMap (elements name) (childList (children node))

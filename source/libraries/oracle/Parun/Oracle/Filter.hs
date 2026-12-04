@@ -225,7 +225,7 @@ adjectiveText number qs = do
     Monad.guard (not (null plain'))
     Monad.guard (not (null negated'))
     Monad.guard (notElem (Text.pack "other") plain')
-    pure (negated' <> plain')
+    [negated' <> plain']
 
 empty :: Phrase
 empty = MkPhrase [] [] []
@@ -315,9 +315,11 @@ disjunction joining ps
           manys = Prose.listing conjunction (fmap many adjs)
       -- Free for colours: "creature or planeswalker that's black or red"
       -- (Devout Decree).
-      MkPhrase [MkQualifier ones manys] [] [] : do
-        Monad.guard colours
-        pure (qualifier (Text.pack "that's " <> ones) (Text.pack "that are " <> manys))
+      MkPhrase [MkQualifier ones manys] [] []
+        : ( do
+              Monad.guard colours
+              [qualifier (Text.pack "that's " <> ones) (Text.pack "that are " <> manys)]
+          )
   | not (any (null . nouns) ps) = do
       let (one', many') = case joining of
             Plain -> ("or", "and")

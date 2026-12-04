@@ -186,7 +186,7 @@ described face =
         slot' <-
           Face.enchant face <> do
             Monad.guard (null (Face.enchant face))
-            pure (TargetSlot.required Pool.Creatures Nothing)
+            [TargetSlot.required Pool.Creatures Nothing]
         -- Free: a later reference leaves out what the enchant ability asks of
         -- the creature's controller (Aquitect's Defenses).
         (one, _) <- Target.described context slot' <> Target.described context slot' {TargetSlot.filter = Nothing}
@@ -201,12 +201,11 @@ described face =
       -- Free for fathomless descent on a spell: printed (Terror Tide).
       spell = do
         Monad.guard (Face.spell face /= Face.defaultSpell)
-        pure
-          ( do
-              stated <- Effect.modal context {Target.breaks = [Text.pack " ", Text.pack "\n"]} (Face.spell face)
-              heading <- Text.empty : Trigger.effectWord stated
-              pure (heading <> stated)
-          )
+        [spellText]
+      spellText = do
+        stated <- Effect.modal context {Target.breaks = [Text.pack " ", Text.pack "\n"]} (Face.spell face)
+        heading <- Text.empty : Trigger.effectWord stated
+        pure (heading <> stated)
       bestowed = any (\k -> case k of Keyword.Type.Bestow _ -> True; _ -> False) (Map.keys (Face.keywords face))
       attached = Continuous.attachedWord subtypes bestowed
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities face) (Face.combatRestrictions face)
@@ -227,7 +226,7 @@ described face =
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
         <> do
           Monad.guard unread
-          pure (MkDescribed Unread (show rest) [])
+          [MkDescribed Unread (show rest) []]
 
 -- | For each constructor that only abilities with no wording hold (read off
 -- their 'node's, so two types' same-named constructors count as one), how
@@ -318,11 +317,11 @@ triggered context creature t
       kept <-
         stated : do
           Monad.guard (Text.isPrefixOf (Text.pack "Draw ") stated)
-          pure (Text.pack "You " <> Prose.decapitalise stated)
+          [Text.pack "You " <> Prose.decapitalise stated]
       effect <-
         kept : do
           Monad.guard (Trigger.drawStep (TriggeredAbility.condition t))
-          pure (Text.Extra.replace (' ' :| "a card") (Text.pack " an additional card") kept)
+          [Text.Extra.replace (' ' :| "a card") (Text.pack " an additional card") kept]
       let named' = Text.isPrefixOf (Target.self after) effect && Target.self after /= Text.pack "it"
       -- An ability word heads an ability whose effect ends in its condition
       -- (Old-Growth Educator's Infusion), as it heads an intervening "if".
@@ -391,7 +390,7 @@ activated context a
           : do
             Monad.guard (elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)) components)
             Monad.guard (elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a))
-            pure (Text.pack "Renew \8212 ")
+            [Text.pack "Renew \8212 "]
       [word <> cost <> Text.pack ": " <> effect <> rider]
   | otherwise = []
 
@@ -433,5 +432,5 @@ restriction r = case r of
       <> do
         Monad.guard (phase == Phase.Beginning BeginningStep.Upkeep)
         Monad.guard (scope == TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))
-        pure (Text.pack "during any upkeep step")
+        [Text.pack "during any upkeep step"]
   _ -> []

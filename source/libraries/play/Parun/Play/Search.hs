@@ -1263,10 +1263,11 @@ blocks candidates
           rotated k = foldMap (drop k . NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty attacked)
        in ListUtils.nubOrd
             ( Map.empty
-                : do
-                  (blocker, blockable) <- candidates
-                  attacker <- blockable
-                  pure (Map.singleton blocker (Set.singleton attacker))
+                : ( do
+                      (blocker, blockable) <- candidates
+                      attacker <- blockable
+                      pure (Map.singleton blocker (Set.singleton attacker))
+                  )
                   <> fmap (\attacker -> declared (fmap (\blocker -> (blocker, attacker)) blockers)) attacked
                   <> concat (fmap (\k -> [declared (zip blockers (rotated k)), declared (zip blockers (take (length attacked) (rotated k)))]) [0 .. length attacked - 1])
             )

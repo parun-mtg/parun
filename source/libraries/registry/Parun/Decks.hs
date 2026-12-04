@@ -38,7 +38,7 @@ deckFiles dir = do
         pure
           ( do
               Monad.guard (List.isSuffixOf ".txt" entry)
-              pure path
+              [path]
           )
 
 -- | One deck file's text, decoded as UTF-8 explicitly for

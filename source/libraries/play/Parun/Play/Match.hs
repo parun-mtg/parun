@@ -120,7 +120,7 @@ match options searchers prior registry format decks = do
                       index
                       ( do
                           Monad.guard (Maybe.isJust (MatchOptions.positions options))
-                          pure positioning
+                          [positioning]
                       )
                       (both decks)
                   )
@@ -236,9 +236,10 @@ ended outcome = case outcome of
 summary :: Natural.Type.Natural -> Tally.Tally -> [Text.Text]
 summary count tally =
   fmap (\n -> Text.pack ("Seat " <> show n <> " won " <> show (won (Result.Won (Command.idOf n))) <> " of " <> show count <> " games.")) [1, 2]
-    <> do
-      (Result.TeamWon team, k) <- Map.toList (Tally.results tally)
-      pure (Text.pack ("Team " <> show (TeamId.unwrap team) <> " won " <> show k <> " of " <> show count <> " games."))
+    <> ( do
+           (Result.TeamWon team, k) <- Map.toList (Tally.results tally)
+           pure (Text.pack ("Team " <> show (TeamId.unwrap team) <> " won " <> show k <> " of " <> show count <> " games."))
+       )
     <> [ Text.pack (show (won Result.Drawn) <> " drawn, " <> show (Tally.stopped tally) <> " stopped."),
          Text.pack (mean (sum (Tally.results tally)))
        ]

@@ -161,7 +161,7 @@ view screen =
     "main"
     ( ["decks-screen"] <> do
         Monad.guard (Maybe.isJust (selected screen))
-        pure "detailing"
+        ["detailing"]
     )
     []
     [ (Text.pack "browser", browserView screen),
@@ -216,7 +216,7 @@ detailView screen =
     "aside"
     ( ["detail"] <> do
         Monad.guard (Maybe.isNothing (selected screen))
-        pure "none"
+        ["none"]
     )
     [Element.attr "aria-label" (Text.pack "Deck selected")]
     $ case selected screen of
@@ -260,9 +260,10 @@ detailView screen =
                 -- data-focus and data-enter).
                 Element.el "input" ["rename-name"] [Element.attr "id" (Text.pack "rename-name"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "value" typed, Element.attr "data-focus" Text.empty, Element.attr "data-enter" (Text.pack "save-rename"), Element.on "input" MkRenameName] []
               ]
-                <> do
-                  Monad.guard (not (null problems))
-                  pure (Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) problems))
+                <> ( do
+                       Monad.guard (not (null problems))
+                       [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) problems)]
+                   )
                 <> [ Element.el
                        "div"
                        ["saved-tools"]

@@ -945,7 +945,7 @@ trigger n = case Node.tag n of
       -- is Trigger_ThatPlayer.
       let hostController = do
             Monad.guard (singlePlayer whose == Just "HostController")
-            ["HostController", Oracle.Trigger.thatPlayer]
+            [("HostController", Oracle.Trigger.thatPlayer)]
       Right (TriggerCondition.StepBegins (StepBegins.MkStepBegins phase Nothing scope), bound (("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer) : hostController))
 
 -- | A condition of the game's state: an intervening "if" clause's (CR

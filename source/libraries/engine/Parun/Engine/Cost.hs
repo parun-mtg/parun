@@ -297,7 +297,7 @@ paidInstead alternative face cost = fixedXUnlessPaid face $ case alternative of
             ( ManaCost.MkManaCost
                 ( do
                     Monad.guard (manaValue > 0)
-                    pure (ManaSymbol.Generic manaValue)
+                    [ManaSymbol.Generic manaValue]
                 )
             ),
         Cost.components = CostComponent.WaterbendInstead manaValue : Cost.components cost
@@ -308,7 +308,7 @@ paidInstead alternative face cost = fixedXUnlessPaid face $ case alternative of
         Cost.components =
           ( do
               Monad.guard (manaValue > 0)
-              pure (CostComponent.PayLife (CostAmount.Fixed manaValue))
+              [CostComponent.PayLife (CostAmount.Fixed manaValue)]
           )
             <> Cost.components cost
       }
@@ -1388,13 +1388,14 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                 -- call was asked about.
                 Just Zone.Exile
                   | permitsCastForetold pid oid gs ->
-                      do
-                        (payload, cost) <-
-                          Maybe.maybeToList (grantedForetellCost face obj) <> do
-                            stated <- Keyword.foretellCosts (Face.keywordSet face)
-                            Just settled <- [foretellCostFor face stated]
-                            pure (stated, settled)
-                        pure (CandidateCost.plain (Just (Keyword.Type.Foretell payload)) (withAdditional cost))
+                      ( do
+                          (payload, cost) <-
+                            Maybe.maybeToList (grantedForetellCost face obj) <> do
+                              stated <- Keyword.foretellCosts (Face.keywordSet face)
+                              Just settled <- [foretellCostFor face stated]
+                              pure (stated, settled)
+                          pure (CandidateCost.plain (Just (Keyword.Type.Foretell payload)) (withAdditional cost))
+                      )
                         <> (if PlayerEffect.mayCastFrom pid Zone.Exile oid gs then ordinary else [])
                 -- CR 118.9b: a CR 601.3 permission that states an alternative
                 -- cost -- "without paying its mana cost" (Extract Power), rule
@@ -2196,7 +2197,7 @@ lifeSummed cost =
         { Cost.components =
             others <> do
               Monad.guard (life > 0)
-              pure (CostComponent.PayLife (CostAmount.Fixed life))
+              [CostComponent.PayLife (CostAmount.Fixed life)]
         }
 
 -- CR 810.9b: the fixed life a cost pays, alone, with {0} for its mana -- what a
@@ -4600,7 +4601,7 @@ reachingCompletions budget need groups
                     pure
                       ( ( do
                             Monad.guard (taken > 0)
-                            pure (amount, taken)
+                            [(amount, taken)]
                         )
                           <> more
                       )
@@ -5882,7 +5883,7 @@ onlyExcludesTargets criterion =
         Filter.Type.And conjuncts -> filter (not . excludes) conjuncts
         _ -> do
           Monad.guard (not (excludes criterion))
-          pure criterion
+          [criterion]
    in all (Set.null . Filter.boundSlots) rest
 
 -- Every criterion a cost component carries, as the Filters a slot name could
@@ -6941,7 +6942,7 @@ payTagged perform pid charges = case charges of
             let kept =
                   ( do
                       Monad.guard (touchedLibrary opened closed)
-                      pure (unreversibleStretch pid oid opened closed)
+                      [unreversibleStretch pid oid opened closed]
                   )
                     <> stretches
             case outcome of

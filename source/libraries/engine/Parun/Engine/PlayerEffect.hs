@@ -2588,9 +2588,10 @@ activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcI
       -- Parun.ActivateSpec's "Power-up (CR 702.193)" group proves it.
       ruleReduction
         | any Keyword.reducesByManaCostOnEntry stamp && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
-            do
-              manaCost <- Maybe.maybeToList (PC.manaCost (Projection.project srcId gs))
-              pure (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing)
+            ( do
+                manaCost <- Maybe.maybeToList (PC.manaCost (Projection.project srcId gs))
+                pure (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing)
+            )
         | otherwise = []
    in gathered {CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered}
 
@@ -2904,7 +2905,7 @@ prototypedReading :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameSta
 prototypedReading here oid gs =
   do
     Monad.guard (not (null (Keyword.prototypes (Map.keysSet (PC.keywords here)))))
-    pure (gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)})
+    [gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)}]
 
 -- choiceCouldApply's X half: could some X the candidate lets its caster announce
 -- (CR 107.3b fixes it at 0 under FixedAtZero) make `criterion` name `oid`?
@@ -3257,7 +3258,7 @@ permissionOptions rides open usable =
         key
         ( ( do
               Monad.guard open
-              pure Nothing
+              [Nothing]
           )
             <> fmap Just (unlimited <> limited)
         )
@@ -5318,10 +5319,11 @@ spendManaAsThoughCasting here pid oid gs =
         SpendScope.EveryPayment -> True
         SpendScope.Casting spell -> Filter.matches context view spell
         SpendScope.Activating _ -> False
-   in do
-        (source, clause) <- spendManaAsThoughRows pid gs
-        Monad.guard (namesSpell (contextFor (Just pid) source gs) clause)
-        pure clause
+   in ( do
+          (source, clause) <- spendManaAsThoughRows pid gs
+          Monad.guard (namesSpell (contextFor (Just pid) source gs) clause)
+          pure clause
+      )
         <> filter (namesSpell (Filter.contextIn gs (Just pid) Nothing)) (PC.grantedSpendManaAsThough here)
 
 -- CR 609.4b / 602.2b: the clauses among `rows` (spendManaAsThoughRows' own

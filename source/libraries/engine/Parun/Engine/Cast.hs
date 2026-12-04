@@ -3622,7 +3622,7 @@ chooseHeldPermission pid oid playable bare differs admits gs =
         pid
         ( ( do
               Monad.guard own
-              pure Nothing
+              [Nothing]
           )
             <> fmap Just options
         )

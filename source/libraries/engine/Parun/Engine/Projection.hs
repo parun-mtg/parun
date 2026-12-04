@@ -2637,7 +2637,7 @@ typeChangersGiven functioning gs =
          in do
               Monad.guard (layer m == Layer.Type)
               Monad.guard (not (setsLandSubtype m))
-              pure (part (ContinuousEffect.source eff) (ContinuousEffect.timestamp eff) (ContinuousEffect.affected eff) False m, Nothing)
+              [(part (ContinuousEffect.source eff) (ContinuousEffect.timestamp eff) (ContinuousEffect.affected eff) False m, Nothing)]
       fromPerm permId = case Game.lookupObject permId gs of
         Nothing -> []
         Just obj ->

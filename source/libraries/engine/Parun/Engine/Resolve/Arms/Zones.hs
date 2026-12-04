@@ -1146,11 +1146,11 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             parts =
               ( do
                   Monad.guard (not (null others))
-                  pure (Binding.toObjects (Seq.fromList others))
+                  [Binding.toObjects (Seq.fromList others)]
               )
                 <> do
                   Monad.guard (not (Set.null otherPlayers))
-                  pure (Binding.toPlayers otherPlayers)
+                  [Binding.toPlayers otherPlayers]
          in case parts of
               [] -> Map.empty
               first : rest -> Map.singleton Binding.chosenForOthers (List.foldl' Common.joinAcross first rest)

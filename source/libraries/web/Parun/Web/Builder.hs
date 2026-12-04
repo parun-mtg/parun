@@ -336,9 +336,10 @@ listText builder =
       commanders = linesIn DeckList.Commander (Map.toList (zoneOf DeckList.Commander builder))
       block section lines' = if null lines' then [] else Text.empty : DeckList.heading section : lines'
    in Text.unlines $
-        do
-          Monad.guard (not (Text.null (format builder)))
-          pure (Text.pack "Format: " <> format builder)
+        ( do
+            Monad.guard (not (Text.null (format builder)))
+            [Text.pack "Format: " <> format builder]
+        )
           <> (if null commanders then [] else DeckList.heading DeckList.Commander : commanders <> [Text.empty, DeckList.heading DeckList.Main])
           <> linesIn DeckList.Main (Map.toList (deck builder))
           <> block DeckList.Side sideboard
@@ -436,7 +437,7 @@ view builder =
           ["add"]
           ( [Element.attr "type" (Text.pack "button"), Element.on "click" (MkAdd section card)] <> do
               Monad.guard (atCap section card)
-              pure (Element.attr "disabled" Text.empty)
+              [Element.attr "disabled" Text.empty]
           )
           [Element.el "span" ["sr-only"] [] [Element.text (Text.pack "Add " <> named card)]]
       removing section card = Element.el "button" ["remove"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkRemove section card)] [Element.el "span" ["sr-only"] [] [Element.text (Text.pack "Remove " <> named card)]]
@@ -455,7 +456,7 @@ view builder =
           "div"
           ( ["deck-line"] <> do
               Monad.guard (Set.member card (flagged builder))
-              pure "flagged"
+              ["flagged"]
           )
           []
           $ [Element.el "span" ["copies"] [] [Element.string (show n)], reader card]
@@ -466,7 +467,7 @@ view builder =
         let cards = List.sortOn (named . fst) (Map.toList (zoneOf section builder))
          in do
               Monad.guard (not (null cards))
-              pure
+              List.singleton
                 ( Element.el "div" ["deck-section", "zone"] [] $
                     Element.el "h3" [] [] [Element.string (title <> " \x00b7 " <> show (sum (fmap snd cards)))]
                       : fmap (\(card, n) -> deckLine section card n (Map.lookup (canonical builder card) (byName builder) >>= CardIndex.cost)) cards
@@ -475,7 +476,7 @@ view builder =
         do
           Monad.guard (pooledSide builder)
           Monad.guard (not (null (unused builder)))
-          pure
+          List.singleton
             ( Element.el "div" ["deck-section", "zone"] [] $
                 Element.el "h3" [] [] [Element.string ("Sideboard, the rest of the pool \x00b7 " <> show (sum (fmap snd (unused builder))))]
                   : fmap (\(card, n) -> Element.el "div" ["deck-line"] [] ([Element.el "span" ["copies"] [] [Element.string (show n)], reader card] <> choosing DeckList.Side card)) (unused builder)
@@ -495,13 +496,13 @@ view builder =
           []
           ( [Element.attr "value" value'] <> do
               Monad.guard (current == value')
-              pure (Element.attr "selected" Text.empty)
+              [Element.attr "selected" Text.empty]
           )
           [Element.text label']
       toggled on =
         ["toggle"] <> do
           Monad.guard on
-          pure "on"
+          ["on"]
       q = searchQuery builder
       valueChoices = (Text.empty, Text.pack "Any mana value") : fmap (\n -> (Text.pack (show n), Text.pack (show n))) [0 .. 6 :: Int] <> [(Text.pack "7", Text.pack "7+")]
       chosenValue = maybe Text.empty (Text.pack . show) (CardIndex.valued q)
@@ -514,7 +515,7 @@ view builder =
                   "div"
                   ( ["result"] <> do
                       Monad.guard (Map.member (CardIndex.name e) (zoneOf (target builder) builder))
-                      pure "in-deck"
+                      ["in-deck"]
                   )
                   []
                   $ [reader (CardIndex.name e)]
@@ -523,28 +524,32 @@ view builder =
                     -- Empty while none are, so a card added keeps its row's
                     -- buttons where a tap queued meanwhile finds them.
                     <> [Element.el "span" ["copies"] [] (fmap (\n -> Element.string (show n <> " " <> whereIn (target builder))) (Maybe.maybeToList (Map.lookup (CardIndex.name e) (zoneOf (target builder) builder))))]
-                    <> do
-                      Monad.guard (target builder == DeckList.Main)
-                      most <- Maybe.maybeToList (capOf builder (CardIndex.name e))
-                      pure (Element.el "span" ["left"] [] [Element.string (show (most - min most (Map.findWithDefault 0 (CardIndex.name e) (deck builder))) <> " left")])
+                    <> ( do
+                           Monad.guard (target builder == DeckList.Main)
+                           most <- Maybe.maybeToList (capOf builder (CardIndex.name e))
+                           pure (Element.el "span" ["left"] [] [Element.string (show (most - min most (Map.findWithDefault 0 (CardIndex.name e) (deck builder))) <> " left")])
+                       )
                     <> [adding (target builder) (CardIndex.name e)]
-           in do
-                Monad.guard (count == 0)
-                pure (Element.el "p" ["empty"] [] [Element.string "No card matches."])
+           in ( do
+                  Monad.guard (count == 0)
+                  [Element.el "p" ["empty"] [] [Element.string "No card matches."]]
+              )
+                <> ( do
+                       Monad.guard (count > Seq.length shown)
+                       [Element.el "p" ["shown-count"] [] [Element.string ("Showing " <> show (Seq.length shown) <> " of " <> show count <> "; narrow the search, or show more.")]]
+                   )
+                <> ( do
+                       Monad.guard (count > 0)
+                       [Element.el "div" ["results", "panel"] [] (fmap row (Foldable.toList shown))]
+                   )
                 <> do
                   Monad.guard (count > Seq.length shown)
-                  pure (Element.el "p" ["shown-count"] [] [Element.string ("Showing " <> show (Seq.length shown) <> " of " <> show count <> "; narrow the search, or show more.")])
-                <> do
-                  Monad.guard (count > 0)
-                  pure (Element.el "div" ["results", "panel"] [] (fmap row (Foldable.toList shown)))
-                <> do
-                  Monad.guard (count > Seq.length shown)
-                  pure (Element.button ["show-more"] MkMore [Element.string ("Show " <> show (min CardIndex.cap (count - Seq.length shown)) <> " more")])
+                  [Element.button ["show-more"] MkMore [Element.string ("Show " <> show (min CardIndex.cap (count - Seq.length shown)) <> " more")]]
       kindBlock title k =
         let these = List.sortOn (\l -> (DeckBrowser.value l, named (DeckBrowser.card l))) (filter (\l -> DeckBrowser.kind l == k) lines')
          in do
               Monad.guard (not (null these))
-              pure
+              List.singleton
                 ( Element.el "div" ["deck-section"] [] $
                     Element.el "h3" [] [] [Element.string (title <> " \x00b7 " <> show (sum (fmap DeckBrowser.copies these)))]
                       : fmap (\l -> deckLine DeckList.Main (DeckBrowser.card l) (DeckBrowser.copies l) (DeckBrowser.cost l)) these
@@ -559,7 +564,7 @@ view builder =
       pastePanel =
         do
           Monad.guard (Maybe.isJust (pasting builder))
-          pure
+          List.singleton
             ( Text.pack "paste",
               Element.el
                 "section"
@@ -585,14 +590,15 @@ view builder =
         Element.el "div" ["deck-summary", "panel"] [] $
           [ Element.el "div" ["summary-head"] [] $
               [Element.el "strong" ["summary-count"] [Element.attr "aria-live" (Text.pack "polite")] [Element.string counted], Element.el "span" ["pips"] [Element.attr "aria-label" (Text.pack "Colours")] (fmap (\c -> Mana.symbol (Text.pack (Web.Card.letterUpper c))) (Set.toList (deckColours builder)))]
-                <> do
-                  Monad.guard (not (null (problems builder)))
-                  pure (Element.el "span" ["summary-problems"] [] [Element.string (show (length (problems builder)) <> (if length (problems builder) == 1 then " problem" else " problems"))])
+                <> ( do
+                       Monad.guard (not (null (problems builder)))
+                       [Element.el "span" ["summary-problems"] [] [Element.string (show (length (problems builder)) <> (if length (problems builder) == 1 then " problem" else " problems"))]]
+                   )
                 <> [Element.button ["deck-toggle"] MkToggleDeck [Element.string (if deckShown builder then "Back to cards" else "See deck")]]
           ]
             <> do
               Monad.guard (not (null latest))
-              pure (Element.el "p" ["summary-latest"] [] [Element.string "Latest: ", Element.text (Text.intercalate (Text.pack ", ") latest)])
+              [Element.el "p" ["summary-latest"] [] [Element.string "Latest: ", Element.text (Text.intercalate (Text.pack ", ") latest)]]
       -- The main deck's, as the sideboard's and commander's blocks count theirs.
       counted = case least builder of
         Nothing -> show total <> (if total == 1 then " card" else " cards") <> " in the deck"
@@ -620,9 +626,10 @@ view builder =
                       e <- Maybe.maybeToList found
                       (face, said') <- CardIndex.rules e
                       pure
-                        ( do
-                            Monad.guard (length (CardIndex.rules e) > 1)
-                            pure (Element.el "h3" ["face-name"] [] [Element.text face])
+                        ( ( do
+                              Monad.guard (length (CardIndex.rules e) > 1)
+                              [Element.el "h3" ["face-name"] [] [Element.text face]]
+                          )
                             <> fmap (\l -> Element.el "p" ["rules"] [] (Mana.rich l)) said'
                         )
                   )
@@ -631,7 +638,7 @@ view builder =
       leave =
         do
           Monad.guard (leaving builder)
-          pure
+          List.singleton
             ( Text.pack "leave",
               Element.el
                 "section"
@@ -646,10 +653,11 @@ view builder =
                   [ Element.button ["home-button"] MkBack [Element.string "Back"],
                     Element.el "h1" [] [] [Element.string (if Maybe.isJust (savedAs builder) then "Edit deck" else "New deck")]
                   ]
-                    <> do
-                      Monad.guard (Maybe.isJust (savedAs builder))
-                      Monad.guard (not (dirty builder))
-                      pure (Element.el "span" ["saved", "chip"] [] [Element.string "Saved"])
+                    <> ( do
+                           Monad.guard (Maybe.isJust (savedAs builder))
+                           Monad.guard (not (dirty builder))
+                           [Element.el "span" ["saved", "chip"] [] [Element.string "Saved"]]
+                       )
                     <> [Element.button ["primary"] MkSave [Element.string "Save"]],
                 Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "builder-name")] [Element.string "Deck name"],
                 Element.el
@@ -657,7 +665,7 @@ view builder =
                   ["builder-name"]
                   ( [Element.attr "id" (Text.pack "builder-name"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "placeholder" (Text.pack "Deck name"), Element.attr "value" (saveName builder), Element.on "input" MkSaveName] <> do
                       Monad.guard (Maybe.isJust (savedAs builder))
-                      pure (Element.attr "disabled" Text.empty)
+                      [Element.attr "disabled" Text.empty]
                   )
                   [],
                 Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "builder-format")] [Element.string "Format"],
@@ -670,35 +678,38 @@ view builder =
                         formats builder <> do
                           Monad.guard (not (Text.null (format builder)))
                           Monad.guard (format builder `notElem` formats builder)
-                          pure (format builder)
+                          [format builder]
                       pure (option (format builder) (f, DeckBrowser.formatTitle f))
                   ),
                 Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "builder-pool")] [Element.string "Card pool"],
                 Element.el "select" ["pool", "deck-menu"] [Element.attr "id" (Text.pack "builder-pool"), Element.on "change" MkPoolChoice] $
                   [option poolValue (Text.empty, Text.pack "Every card")]
                     <> fmap (\(code, title) -> option poolValue (Text.pack "set:" <> code, title)) (sets builder)
-                    <> do
-                      Monad.guard (Maybe.isJust (pool builder))
-                      pure (option poolValue (Text.pack "pool", Text.pack "The pool"))
+                    <> ( do
+                           Monad.guard (Maybe.isJust (pool builder))
+                           [option poolValue (Text.pack "pool", Text.pack "The pool")]
+                       )
                     <> [option poolValue (Text.pack "paste", Text.pack "Paste a pool\x2026")]
               ]
-                <> do
-                  Monad.guard (Maybe.isJust (pool builder))
-                  pure (Element.button ["drop-pool"] MkDropPool [Element.string "Drop pool"])
-                <> do
-                  Monad.guard (not (null (poolProblems builder)))
-                  Monad.guard (Maybe.isNothing (pasting builder))
-                  pure (Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (poolProblems builder)))
+                <> ( do
+                       Monad.guard (Maybe.isJust (pool builder))
+                       [Element.button ["drop-pool"] MkDropPool [Element.string "Drop pool"]]
+                   )
+                <> ( do
+                       Monad.guard (not (null (poolProblems builder)))
+                       Monad.guard (Maybe.isNothing (pasting builder))
+                       [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (poolProblems builder))]
+                   )
                 <> do
                   Monad.guard (not (null (saveProblems builder)))
-                  pure (Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (saveProblems builder)))
+                  [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (saveProblems builder))]
           ),
           ( Text.pack "body",
             Element.el
               "div"
               ( ["builder-body"] <> do
                   Monad.guard (deckShown builder)
-                  pure "deck-shown"
+                  ["deck-shown"]
               )
               []
               [ summary,
@@ -715,7 +726,7 @@ view builder =
                       "div"
                       ( ["filters"] <> do
                           Monad.guard (filtersOpen builder)
-                          pure "open"
+                          ["open"]
                       )
                       [Element.attr "id" (Text.pack "builder-filters"), Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Filters")]
                       $ [Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap (\c -> DeckBrowser.colourToggle (Set.member c (CardIndex.wanted q)) (MkToggleColour c) c) [minBound .. maxBound])]
@@ -724,24 +735,28 @@ view builder =
                     targets
                   ]
                     -- No basic land goes in a planar deck (CR 901.3).
-                    <> do
-                      Monad.guard (target builder /= planar)
-                      pure (Element.el "div" ["basics"] [] (fmap (\land -> Element.button ["basic"] (MkAdd (target builder) land) [Element.text (named land)]) basics))
+                    <> ( do
+                           Monad.guard (target builder /= planar)
+                           [Element.el "div" ["basics"] [] (fmap (\land -> Element.button ["basic"] (MkAdd (target builder) land) [Element.text (named land)]) basics)]
+                       )
                     <> results,
                 Element.el "section" ["builder-deck", "panel"] [Element.attr "aria-label" (Text.pack "Deck")] $
                   [Element.el "div" ["deck-head"] [] [Element.el "h2" [] [] [Element.string counted], Element.el "span" ["pips"] [Element.attr "aria-label" (Text.pack "Colours")] (fmap (\c -> Mana.symbol (Text.pack (Web.Card.letterUpper c))) (Set.toList (deckColours builder)))]]
-                    <> do
-                      let spread = DeckBrowser.curveOf lines'
-                      Monad.guard (any (> 0) spread)
-                      pure (DeckBrowser.curve ["builder-curve"] spread)
+                    <> ( do
+                           let spread = DeckBrowser.curveOf lines'
+                           Monad.guard (any (> 0) spread)
+                           [DeckBrowser.curve ["builder-curve"] spread]
+                       )
                     <> fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (loadProblem builder))
-                    <> do
-                      Monad.guard (not (null (notices builder)))
-                      pure (Element.el "ul" ["notices"] [] (fmap (\n -> Element.el "li" [] [] [Element.text n]) (notices builder)))
+                    <> ( do
+                           Monad.guard (not (null (notices builder)))
+                           [Element.el "ul" ["notices"] [] (fmap (\n -> Element.el "li" [] [] [Element.text n]) (notices builder))]
+                       )
                     <> keptNote
-                    <> do
-                      Monad.guard (not (null (problems builder)))
-                      pure (Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (problems builder)))
+                    <> ( do
+                           Monad.guard (not (null (problems builder)))
+                           [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (problems builder))]
+                       )
                     <> zoneBlock DeckList.Commander "Commander"
                     <> kindBlock "Creatures" DeckBrowser.MkCreature
                     <> kindBlock "Spells" DeckBrowser.MkSpell
@@ -752,7 +767,7 @@ view builder =
                     <> do
                       Monad.guard (null lines')
                       Monad.guard (Map.null (zoned builder))
-                      pure (Element.el "p" ["empty"] [] [Element.string "Add cards from the search."])
+                      [Element.el "p" ["empty"] [] [Element.string "Add cards from the search."]]
               ]
           )
         ]

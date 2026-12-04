@@ -639,7 +639,7 @@ builder shell deck back = do
         (Builder.new [])
           { Builder.notices = do
               Monad.guard (Maybe.isJust deck)
-              pure (Text.pack "That deck could not be opened, so this is a new one.")
+              [(Text.pack "That deck could not be opened, so this is a new one.")]
           }
   go initial Nothing back
   where

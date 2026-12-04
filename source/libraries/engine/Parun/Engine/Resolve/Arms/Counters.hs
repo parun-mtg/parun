@@ -328,7 +328,7 @@ putCounters resolving source controller legal chosen (PutCounters.MkPutCounters 
           pure
             ( do
                 Monad.guard (settled > 0)
-                pure (target, settled)
+                [(target, settled)]
             )
     _ -> pure []
   -- PutCounters.slot: the recipients the funnel settled at least one counter

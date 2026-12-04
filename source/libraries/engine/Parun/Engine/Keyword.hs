@@ -1737,7 +1737,7 @@ castFromGraveyardIfInstantOrSorcery :: Set.Set CardType.CardType -> [CastingPerm
 castFromGraveyardIfInstantOrSorcery cardTypes =
   do
     Monad.guard (Set.member CardType.Instant cardTypes || Set.member CardType.Sorcery cardTypes)
-    pure (CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing False)
+    [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing False]
 
 -- CR 702.70b: multiple instances of poisonous each trigger separately, so this
 -- returns one ability PER INSTANCE -- `Poisonous 1` twice is two abilities and two
@@ -2661,7 +2661,7 @@ activatedAbilitiesOf deploys keywords abilities =
     <> graveyardAbilitiesOf keywords
     <> do
       Monad.guard deploys
-      pure Deploy.ability
+      [Deploy.ability]
 
 -- The activated abilities one keyword, held `count` times, states on the
 -- battlefield, stamped.
@@ -4480,7 +4480,7 @@ castFromGraveyardExile =
 handReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 handReplacementsOf keywords = do
   Monad.guard (not (null (madnessCosts keywords)))
-  pure madnessDiscardExile
+  [madnessDiscardExile]
 
 -- | The replacement effects rule 702 mints for a card in a GRAVEYARD, off the
 -- keyword set it is handed -- `handReplacementsOf`'s sibling one zone over, and rule
@@ -7940,7 +7940,7 @@ graveyardTriggeredAbilitiesOf types keywords =
         <> do
           Monad.guard (Set.member Keyword.Haunt keywords)
           Monad.guard (isSpellCard types)
-          pure hauntSpell
+          [hauntSpell]
 
 -- CR 702.55a's own division of its two sentences: the second governs an INSTANT
 -- OR SORCERY spell and the first every other object with haunt. A classification
@@ -8114,9 +8114,10 @@ paidSpellCopies keyword quantity exceptions ordinal =
 -- starting loyalty X").
 casualtyExceptions :: Casualty.Casualty -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)]
 casualtyExceptions casualty =
-  do
-    Monad.guard (not (Set.null (Casualty.copyLoses casualty)))
-    pure (CopyException.RemoveSupertypes (Casualty.copyLoses casualty))
+  ( do
+      Monad.guard (not (Set.null (Casualty.copyLoses casualty)))
+      [CopyException.RemoveSupertypes (Casualty.copyLoses casualty)]
+  )
     <> foldMap (pure . CopyException.SetLoyalty) (Casualty.copyLoyalty casualty)
 
 -- CR 702.40a: "When you cast this spell, copy it for each other spell that was

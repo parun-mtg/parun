@@ -129,7 +129,7 @@ landPlays offBoard effects pid gs =
               asCopy = do
                 Monad.guard (null native)
                 Monad.guard (not (null (Cast.playAsCopyCandidates effects pid oid gs)))
-                [oid, Nothing, True]
+                [(oid, Nothing, True)]
            in native <> asCopy
         _ -> []
       -- CR 305.1's own zone, which needs no permission.

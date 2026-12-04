@@ -939,11 +939,13 @@ ceilingUnder freely required limits alone barred candidates gs =
             fits target = all (\(members, room) -> room > 0 || not (Set.member target members)) groupRooms && Maybe.maybe True (> 0) (roomAt target)
             solo
               | held == 1 = fmap (\(oid, (target, weight)) -> ((oid, target), weight)) taken
-              | held == 0 = do
-                  (oid, options) <- rest
-                  (target, weight) <- options
-                  Monad.guard (fits target)
-                  pure ((oid, target), weight)
+              | held == 0 =
+                  ( do
+                      (oid, options) <- rest
+                      (target, weight) <- options
+                      Monad.guard (fits target)
+                      pure ((oid, target), weight)
+                  )
               | otherwise = []
             singled = case fmap snd (filter (\(announcement, _) -> all (CombatRestriction.companyHolds (== fst announcement)) (needs announcement)) solo) of
               [] -> []
@@ -1168,10 +1170,11 @@ flowBySize classOf counts roomAt creatures =
       -- (from, to, capacity, cost), Nothing being no capacity bound.
       arcs =
         fmap (\(node, _) -> (start, node, Just 1, 0)) creatureNodes
-          <> do
-            (node, options) <- creatureNodes
-            (target, weight) <- options
-            pure (node, Map.findWithDefault finish target targetNodes, Just 1, negate (toInteger weight))
+          <> ( do
+                 (node, options) <- creatureNodes
+                 (target, weight) <- options
+                 pure (node, Map.findWithDefault finish target targetNodes, Just 1, negate (toInteger weight))
+             )
           <> fmap (\(target, node) -> (node, Map.findWithDefault finish (classOf target) classNodes, roomAt target, 0)) (Map.toList targetNodes)
           <> fmap (\(klass, node) -> (node, finish, Map.lookup klass counts, 0)) (Map.toList classNodes)
       indexed = zip [0 :: Int ..] arcs
@@ -1183,11 +1186,11 @@ flowBySize classOf counts roomAt creatures =
         let carried = Map.findWithDefault 0 index flows
         ( do
             Monad.guard (Maybe.maybe True (> carried) capacity)
-            pure (from, to, cost, (index, 1 :: Integer))
+            [(from, to, cost, (index, 1 :: Integer))]
           )
           <> do
             Monad.guard (carried > 0)
-            pure (to, from, negate cost, (index, -1))
+            [(to, from, negate cost, (index, -1))]
       -- Bellman-Ford from the start, each node's distance and the residual arc
       -- it was last improved through.
       shortest flows =

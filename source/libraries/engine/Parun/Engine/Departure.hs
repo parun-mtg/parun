@@ -238,11 +238,12 @@ teamFallsWith reason leaving gs =
         Departure.Drew -> []
         _
           | GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) ->
-              do
-                pid <- GameState.seating gs
-                Monad.guard (List.elem pid (Game.stillPlaying gs))
-                Monad.guard (followed pid)
-                pure (Departure.Lost, pid)
+              ( do
+                  pid <- GameState.seating gs
+                  Monad.guard (List.elem pid (Game.stillPlaying gs))
+                  Monad.guard (followed pid)
+                  pure (Departure.Lost, pid)
+              )
           | otherwise -> []
 
 -- CR 800.4: a multiplayer game can continue after players leave, and CR 800.1

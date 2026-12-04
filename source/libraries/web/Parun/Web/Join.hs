@@ -137,9 +137,10 @@ view screen =
           ["place"]
           []
           ( [Element.el "span" ["slot-title"] [] [Element.text label]]
-              <> do
-                Monad.guard (Link.bot p)
-                pure (Element.el "span" ["chip", "bot"] [] [Element.string "Bot"])
+              <> ( do
+                     Monad.guard (Link.bot p)
+                     [Element.el "span" ["chip", "bot"] [] [Element.string "Bot"]]
+                 )
               <> [Element.el "span" ["slot-deck"] [] [Element.text deck]]
               <> fmap (\on -> Element.el "span" ["slot-ready"] [] [Element.string (if on then "Ready" else "Not ready")]) (Maybe.maybeToList (Link.ready p))
           )
@@ -152,11 +153,11 @@ view screen =
           "button"
           ( ["primary", "start", "ready"] <> do
               Monad.guard (isReady screen)
-              pure "is-ready"
+              ["is-ready"]
           )
           ( [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if isReady screen then "true" else "false")), Element.on "click" MkReady] <> do
               Monad.guard (not (connected screen) || Maybe.isNothing (yourDeck screen) || null (places screen))
-              pure (Element.attr "disabled" Text.empty)
+              [Element.attr "disabled" Text.empty]
           )
           [Element.string (if isReady screen then "Ready \x2713 \x00b7 waiting for every player" else "Ready")]
    in Element.keyed
@@ -186,7 +187,7 @@ view screen =
                           ["primary", "make-reply"]
                           ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkMakeReply] <> do
                               Monad.guard (not (canReply screen))
-                              pure (Element.attr "disabled" Text.empty)
+                              [Element.attr "disabled" Text.empty]
                           )
                           [Element.string "Make my reply code"]
                       ]

@@ -55,7 +55,7 @@ botView suffix pickLevel pickStyle (level, style) =
                   []
                   ( [Element.attr "value" (Text.pack value)] <> do
                       Monad.guard (option == current)
-                      pure (Element.attr "selected" Text.empty)
+                      [Element.attr "selected" Text.empty]
                   )
                   [Element.string label]
               )

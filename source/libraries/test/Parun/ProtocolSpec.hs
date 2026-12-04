@@ -632,7 +632,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     gs <- started s registry
     let logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging client)) chance) 10000 (pure . (>= 5) . (TurnRegisters.turnNumber . GameState.turn)) gs) []
         sent = linesWithState logged
-        to pid = filter (\(at, line) -> fmap (Question.seat . Request.question) (requestOf line) == Just pid) sent
+        to pid = filter (\(_, line) -> fmap (Question.seat . Request.question) (requestOf line) == Just pid) sent
         leaks (at, line) =
           let hidden = hiddenOf S.alice at
               names = Set.unions (fmap (`Projection.namesOf` at) hidden) `Set.difference` seenBy S.bob at

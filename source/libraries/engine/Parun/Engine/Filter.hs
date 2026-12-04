@@ -2472,7 +2472,7 @@ meetingSubsets comparison t fewest = go 0 0
       [] -> do
         Monad.guard (count >= fewest)
         Monad.guard (compares comparison total t)
-        pure []
+        [[]]
       (item, value) : later ->
         let taken = if bounded && total + value > t then [] else fmap (item :) (go (total + value) (count + 1 :: Natural.Natural) later)
          in taken <> go total count later

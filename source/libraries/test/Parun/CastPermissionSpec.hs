@@ -338,7 +338,7 @@ untimelyAlurenSpec s registry =
                 hydra
                 ( do
                     Monad.guard withAluren
-                    pure aluren
+                    [aluren]
                 )
         pure (oid, gs)
    in Spec.describe s "UntimelyAluren" $ do

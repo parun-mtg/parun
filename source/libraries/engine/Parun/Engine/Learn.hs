@@ -112,12 +112,13 @@ learnOnce settle pid resolving source = do
   let hand = Game.cardsIn Zone.Hand pid gs
       lessons = Event.eligible (FromOutsideTheGame.filter lessonFromOutside) source pid gs
       offered =
-        do
-          Monad.guard (not (null hand))
-          pure LearnMode.DiscardAndDraw
+        ( do
+            Monad.guard (not (null hand))
+            [LearnMode.DiscardAndDraw]
+        )
           <> do
             Monad.guard (not (null lessons))
-            pure LearnMode.TakeLesson
+            [LearnMode.TakeLesson]
   mode <- Game.mayChooseAmong (\decider who -> Prompt.ChooseLearn decider who resolving) pid offered
   case mode of
     Nothing -> pure ()

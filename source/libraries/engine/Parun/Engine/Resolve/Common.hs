@@ -759,7 +759,7 @@ chosenPermanents purpose legal resolving controller source choice = do
       bounds =
         Foldable.toList (fmap (withinTotal weighs amount) (ChosenPermanents.total choice)) <> do
           Monad.guard (not (Set.null differentIn))
-          pure apart
+          [apart]
       admits = if null bounds then Nothing else Just (\taken oid -> all (\bound -> bound taken oid) bounds)
   case ChosenPermanents.selection choice of
     -- Randomness asks no seat: chooseCardFromAmong's AtRandom, the count's
@@ -1179,7 +1179,7 @@ chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.
       bounds =
         Foldable.toList (fmap (withinTotal (Quantity.evaluateFor viewOf context gs resolving) amount) total) <> do
           Monad.guard (not (Set.null differentIn))
-          pure apart
+          [apart]
       admits = if null bounds then Nothing else Just (\taken oid -> all (\bound -> bound taken oid) bounds)
       -- `made` is every card this pass has taken so far, beside
       -- who took it: CR 101.4b lets a later chooser know them.
@@ -2492,7 +2492,7 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       bounds =
         Foldable.toList (fmap (withinTotal weighs amount) total) <> Foldable.toList (fmap oneEach onePer) <> do
           Monad.guard (not (Set.null differentIn))
-          pure apart
+          [apart]
       admits = if null bounds then Nothing else Just (\taken oid -> all (\bound -> bound taken oid) bounds)
       pick purpose = case selection of
         CardSelection.AtRandom -> \pool -> Game.drawDistinct Prompt.RandomObject (maybe (List.genericLength pool) amount (HowMany.quantity count)) pool
@@ -4368,9 +4368,10 @@ expandGrant legal resolving controller source gs modification = case modificatio
           <> fmap (Modification.GainAbility . GrantedAbility.Activated . activatedCarrying) (PC.activatedAbilities pc)
           <> fmap (Modification.GainAbility . GrantedAbility.Triggered . triggeredCarrying) (PC.triggeredAbilities pc)
           <> fmap (Modification.GainAbility . GrantedAbility.Static) (PC.staticAbilities pc)
-          <> do
-            Monad.guard (PC.ruleAbilities pc /= mempty)
-            pure (Modification.GainAbility (GrantedAbility.Rules (PC.ruleAbilities pc)))
+          <> ( do
+                 Monad.guard (PC.ruleAbilities pc /= mempty)
+                 [Modification.GainAbility (GrantedAbility.Rules (PC.ruleAbilities pc))]
+             )
           <> fmap (Modification.GainAbility . GrantedAbility.Replacement) (PC.replacementEffects pc)
           <> fmap (Modification.GainAbility . GrantedAbility.Player) (PC.playerAbilities pc)
           <> fmap (Modification.GainAbility . GrantedAbility.SelfCostReduction) (PC.costReductions pc)
@@ -4380,7 +4381,7 @@ expandGrant legal resolving controller source gs modification = case modificatio
         withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) oid gs (ActivatedAbility.modal a)}
         recorded keyword count restrictions = do
           Monad.guard (Keyword.lends False keyword count)
-          pure (LentKeyword.MkLentKeyword keyword count (Binding.acquiredFrom resolving Nothing) False (restrictions <> extra))
+          [LentKeyword.MkLentKeyword keyword count (Binding.acquiredFrom resolving Nothing) False (restrictions <> extra)]
         lent oid =
           let pc = Projection.project oid gs
               abilities = filter (Projection.lendsKind only loyalty) (Projection.intrinsicManaAbilitiesOf pc <> PC.activatedAbilities pc)

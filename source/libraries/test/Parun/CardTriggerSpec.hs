@@ -2856,7 +2856,7 @@ nullSummonerSpec s registry = Spec.describe s "Null Summoner" $ do
                       Seq.fromList
                         ( do
                             Monad.guard (not castIt)
-                            pure summoner
+                            [summoner]
                         )
                   }
                   :| [S.hand S.bob [S.cardSetup "Hill Giant"], S.hand S.carol [S.cardSetup "Grizzly Bears"]]
@@ -2982,7 +2982,7 @@ uldarosSpec s registry = Spec.describe s "Uldaros Theorix" $ do
                       Seq.fromList
                         ( S.cardSetup "Shock" : do
                             Monad.guard (not castIt)
-                            pure uldaros
+                            [uldaros]
                         )
                   }
                   :| [S.playerSetup S.bob, S.playerSetup S.carol]

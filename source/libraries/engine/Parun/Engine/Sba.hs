@@ -105,18 +105,21 @@ lossCauses :: GameState.GameState -> PlayerId.PlayerId -> [LossCause.LossCause]
 lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
   Nothing -> []
   Just player ->
-    do
-      Monad.guard (Player.life player <= 0 && not (PlayerEffect.precludes GameOutcome.LoseForZeroLife pid gs))
-      pure LossCause.NoLife
-      <> do
-        Monad.guard (Set.member pid (GameState.drewFromEmpty gs))
-        pure LossCause.EmptyLibrary
-      <> do
-        Monad.guard (Map.findWithDefault 0 PlayerCounterKind.Poison (Player.counters player) >= poisonThreshold gs pid)
-        pure LossCause.Poison
+    ( do
+        Monad.guard (Player.life player <= 0 && not (PlayerEffect.precludes GameOutcome.LoseForZeroLife pid gs))
+        [LossCause.NoLife]
+    )
+      <> ( do
+             Monad.guard (Set.member pid (GameState.drewFromEmpty gs))
+             [LossCause.EmptyLibrary]
+         )
+      <> ( do
+             Monad.guard (Map.findWithDefault 0 PlayerCounterKind.Poison (Player.counters player) >= poisonThreshold gs pid)
+             [LossCause.Poison]
+         )
       <> do
         Monad.guard (Commander.lethalDamage pid gs)
-        pure LossCause.CommanderDamage
+        [LossCause.CommanderDamage]
 
 -- A player still in the game who meets any of lossCauses' state-based actions.
 -- A departed player keeps the state they left with, drewFromEmpty included

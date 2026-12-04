@@ -497,11 +497,11 @@ exileMarksOf obj =
   Set.fromList
     ( ( do
           Monad.guard (Maybe.isJust (Object.warped obj))
-          pure ExileMark.Warped
+          [ExileMark.Warped]
       )
         <> do
           Monad.guard (Maybe.isJust (Object.foretold obj))
-          pure ExileMark.Foretold
+          [ExileMark.Foretold]
     )
 
 -- Shared assembly: fill a View from a projection's characteristics, a supplied

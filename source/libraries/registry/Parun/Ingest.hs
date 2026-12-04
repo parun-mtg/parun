@@ -200,11 +200,13 @@ byPrinted =
 payloaded :: Text.Text -> [Keyword.Keyword]
 payloaded line = case Text.Extra.breakOn (Text.pack "\8212") payload of
   (n, rest)
-    | not (Text.null rest) -> do
-        a <- number n
-        c <- cost (Text.drop 1 rest)
-        f <- Oracle.Keyword.numberedCostedKeywords
-        pure (f a c)
+    | not (Text.null rest) ->
+        ( do
+            a <- number n
+            c <- cost (Text.drop 1 rest)
+            f <- Oracle.Keyword.numberedCostedKeywords
+            pure (f a c)
+        )
     | otherwise ->
         ( do
             a <- number payload

@@ -215,7 +215,7 @@ plainName reply = Text.unwords (filter (not . Text.null) (go reply))
         | Just (R.Text tag) <- lookup (Text.pack "type") pairs ->
             ( do
                 Monad.guard (tag `notElem` fmap Text.pack ["Fixed", "And", "Literal", "Exactly"])
-                pure (Text.toLower (Wording.spaced tag))
+                [Text.toLower (Wording.spaced tag)]
             )
               <> foldMap go (lookup (Text.pack "value") pairs)
         | otherwise -> concatMap (go . snd) pairs
@@ -446,27 +446,33 @@ sourcedName noun view entry =
 unitName :: ManaUnit.ManaUnit -> Text.Text
 unitName unit =
   let notes =
-        do
-          Monad.guard (Set.member ProductionTag.Snow (ManaUnit.tags unit))
-          pure (Text.pack "from a snow source")
-          <> do
-            ProductionTag.Subtype st <- Set.toList (ManaUnit.tags unit)
-            pure (Text.pack "from a " <> Subtype.subtypeWord st)
-          <> do
-            ProductionTag.CardType ct <- Set.toList (ManaUnit.tags unit)
-            pure (Text.pack "from " <> article (Oracle.Filter.cardType Oracle.Filter.Singular ct))
-          <> do
-            Monad.guard (ManaUnit.retention unit == ManaRetention.UntilEndOfTurn)
-            pure (Text.pack "kept until end of turn")
-          <> do
-            Monad.guard (ManaUnit.retention unit == ManaRetention.UntilEndOfCombat)
-            pure (Text.pack "kept until end of combat")
-          <> do
-            Monad.guard (Maybe.isJust (ManaUnit.restriction unit))
-            pure (Text.pack "restricted")
+        ( do
+            Monad.guard (Set.member ProductionTag.Snow (ManaUnit.tags unit))
+            [Text.pack "from a snow source"]
+        )
+          <> ( do
+                 ProductionTag.Subtype st <- Set.toList (ManaUnit.tags unit)
+                 pure (Text.pack "from a " <> Subtype.subtypeWord st)
+             )
+          <> ( do
+                 ProductionTag.CardType ct <- Set.toList (ManaUnit.tags unit)
+                 pure (Text.pack "from " <> article (Oracle.Filter.cardType Oracle.Filter.Singular ct))
+             )
+          <> ( do
+                 Monad.guard (ManaUnit.retention unit == ManaRetention.UntilEndOfTurn)
+                 [Text.pack "kept until end of turn"]
+             )
+          <> ( do
+                 Monad.guard (ManaUnit.retention unit == ManaRetention.UntilEndOfCombat)
+                 [Text.pack "kept until end of combat"]
+             )
+          <> ( do
+                 Monad.guard (Maybe.isJust (ManaUnit.restriction unit))
+                 [Text.pack "restricted"]
+             )
           <> do
             Monad.guard (Maybe.isJust (ManaUnit.rider unit) || Maybe.isJust (ManaUnit.spendTrigger unit))
-            pure (Text.pack "with an effect when spent")
+            [Text.pack "with an effect when spent"]
       article noun = (if Text.take 1 noun `elem` fmap Text.singleton "aeiou" then Text.pack "an " else Text.pack "a ") <> noun
    in Text.pack "{" <> Wording.manaType (ManaUnit.manaType unit) <> Text.pack "}" <> (if null notes then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") notes <> Text.pack ")")
 

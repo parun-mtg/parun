@@ -1326,7 +1326,7 @@ throwSettled runSubgame roll perDie = do
           number,
           ( do
               Monad.guard byNumber
-              pure (thrower, natural)
+              [(thrower, natural)]
           )
             <> faces,
           pending
@@ -1604,7 +1604,7 @@ throwSettled runSubgame roll perDie = do
           over landed = fmap (\event -> (event, landed))
           settled by face landed = do
             Monad.guard numbered
-            pure (Common.settledResult RollReading.FinalResult by face, landed)
+            [(Common.settledResult RollReading.FinalResult by face, landed)]
           groups seen entries = case entries of
             [] -> []
             (_, _, Left event, landed) : rest -> (event, landed) : groups seen rest

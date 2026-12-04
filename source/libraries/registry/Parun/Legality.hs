@@ -101,15 +101,17 @@ rules table settings format cardPool =
             draft = family == RuleFamily.CommanderDraft
             size = RuleFamily.Engine.minimumDeckSize family
          in [atLeast Nothing size withCommander]
-              <> do
-                Monad.guard (not draft)
-                pure (commanderAtMost size)
+              <> ( do
+                     Monad.guard (not draft)
+                     [commanderAtMost size]
+                 )
               <> [copiesAtMost Nothing restricted (if draft then Nothing else Just 1) withCommander, noSideboard, commanders settings {GameSettings.brawl = brawl, GameSettings.format = Just format}, inIdentity brawl]
               <> foldMap (pure . inPool) standing
-              <> do
-                Monad.guard draft
-                Just held <- [cardPool]
-                pure (\deck -> fromPool (addedCommanders (Format.boosters format) held deck) deck)
+              <> ( do
+                     Monad.guard draft
+                     Just held <- [cardPool]
+                     pure (\deck -> fromPool (addedCommanders (Format.boosters format) held deck) deck)
+                 )
               <> [anteCards settings]
               <> (if draft then [] else [conspiracies, stickerSheets])
               <> [circledColors, supplementary family settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted family)]
@@ -141,7 +143,7 @@ atLeast pile least counted deck =
   let size = sum (counted deck)
    in do
         Monad.guard (size < least)
-        pure (Violation.TooFewCards pile size least)
+        [Violation.TooFewCards pile size least]
 
 -- CR 903.5a / 903.12d: a maximum deck size, counting as `atLeast` does.
 atMost :: Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
@@ -149,7 +151,7 @@ atMost most counted deck =
   let size = sum (counted deck)
    in do
         Monad.guard (size > most)
-        pure (Violation.TooManyCards size most)
+        [Violation.TooManyCards size most]
 
 -- CR 903.5a / 903.12d: atMost, unless a card the deck designates as its
 -- commander lifts the maximum (CR 903.5e), legal commander or not, as
@@ -228,7 +230,7 @@ planarDeck players held =
         <> copiesAtMost (Just SideDeck.Planar) (const False) (Just 1) Deck.cards whole
         <> do
           Monad.guard (phenomena > most)
-          pure (Violation.TooManyPhenomena phenomena most)
+          [Violation.TooManyPhenomena phenomena most]
 
 -- Whether a card's combined type line has the card type.
 hasType :: CardType.CardType -> Card.Type.Card -> Bool
@@ -263,7 +265,7 @@ fromPool held deck =
         Nothing -> [Violation.NotInCardPool written]
         Just most -> do
           Monad.guard (count > most)
-          pure (Violation.TooManyCopies Nothing written count most)
+          [Violation.TooManyCopies Nothing written count most]
    in foldMap judge (Map.toList tallies)
 
 -- CR 903.13e: a Commander Draft card pool, with the cards named The Prismatic
@@ -320,7 +322,7 @@ sideboardAtMost most deck =
   let size = sum (Deck.sideboard deck)
    in do
         Monad.guard (size > most)
-        pure (Violation.SideboardTooLarge size most)
+        [Violation.SideboardTooLarge size most]
 
 -- CR 903.5f: no sideboard, but for one card with companion, which CR
 -- 702.139a reveals from outside the game and Parun.DeckList's Companion
@@ -465,10 +467,11 @@ exiledBeforeGame drafted deck = foldMap judge (Map.toList (Deck.exiledBeforeGame
           total = sum exiled
           allowed exile = drafted && PregameExile.Engine.admits exile copies total
           matches exile printing = Filter.matches context (Projection.viewOfCard (Card.combined (Printing.card printing))) (PregameExile.filter exile)
-       in do
-            Monad.guard (total > 0)
-            Monad.guard (not (any allowed exiling))
-            pure (Violation.PregameExileCount written total)
+       in ( do
+              Monad.guard (total > 0)
+              Monad.guard (not (any allowed exiling))
+              [Violation.PregameExileCount written total]
+          )
             <> do
               Just exile <- [exiling]
               printing <- Map.keys exiled
@@ -515,10 +518,11 @@ stickerSheets deck =
   let brought = Deck.stickerSheets deck
       size = Natural.length brought
       tallies = Map.fromListWith (+) (fmap (\sheet -> (StickerSheet.name sheet, 1 :: Natural.Natural)) (Foldable.toList brought))
-   in do
-        Monad.guard (not (null brought))
-        Monad.guard (size < 10)
-        pure (Violation.TooFewStickerSheets size 10)
+   in ( do
+          Monad.guard (not (null brought))
+          Monad.guard (size < 10)
+          [Violation.TooFewStickerSheets size 10]
+      )
         <> do
           (name, count) <- Map.toList tallies
           Monad.guard (count > 1)

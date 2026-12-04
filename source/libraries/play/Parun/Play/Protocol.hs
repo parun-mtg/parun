@@ -291,9 +291,11 @@ nextSeat seat seats = case drop 1 (NonEmpty.dropWhile (/= seat) seats) of
 amountLeaves :: R.Reply -> [([Either Natural.Type.Natural R.Reply], Natural.Type.Natural)]
 amountLeaves reply = case reply of
   R.Array items
-    | all (Maybe.isJust . naturalOf) items -> do
-        (i, Just n) <- zip [0 ..] (fmap naturalOf items)
-        pure ([Left i], n)
+    | all (Maybe.isJust . naturalOf) items ->
+        ( do
+            (i, Just n) <- zip [0 ..] (fmap naturalOf items)
+            pure ([Left i], n)
+        )
     | otherwise -> do
         R.Array [key, value] <- items
         (path, n) <- amountLeaves value

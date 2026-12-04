@@ -3682,7 +3682,7 @@ applyEntryOption oid option gs =
                           alone
                             : ( do
                                   Monad.guard (not (Set.null remaining))
-                                  pure rest
+                                  [rest]
                               )
                               <> others
                       }

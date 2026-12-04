@@ -319,7 +319,7 @@ static context attached enchants a
               let openings =
                     [Text.pack "As long as " <> words' <> Text.pack ", "] <> do
                       Monad.guard (words' == Text.pack "it's your turn")
-                      pure (Text.pack "During your turn, ")
+                      [(Text.pack "During your turn, ")]
               (fmap (\opening -> word <> opening <> opened <> Text.pack ".") openings) <> fmap (\closed -> word <> Prose.sentence (closed <> Text.pack " as long as " <> after)) (full : alsos)
   | otherwise = []
   where
@@ -404,7 +404,7 @@ defining context power toughness pt = do
   let alternative = Text.Extra.replace ('a' :| "rtifacts and enchantments") (Text.pack "artifacts and/or enchantments") sentence
   sentence : do
     Monad.guard (alternative /= sentence)
-    pure alternative
+    [alternative]
 
 -- | Static abilities restricting how permanents attack and block (CR
 -- 508.1c, CR 509.1b): "This creature can't block.", "Creatures can't

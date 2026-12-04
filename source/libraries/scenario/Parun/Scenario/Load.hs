@@ -66,7 +66,7 @@ jsonFiles dir = do
         pure
           ( do
               Monad.guard (List.isSuffixOf ".json" entry)
-              pure path
+              [path]
           )
 
 loadFile :: FilePath -> IO (FilePath, Either Text.Text Scenario.Type.Scenario)

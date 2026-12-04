@@ -803,15 +803,15 @@ armingCostSlots card =
              in Set.fromList
                   ( ( do
                         Monad.guard (CardSpec.discardsAsCost cost)
-                        pure Binding.discardedCard
+                        [Binding.discardedCard]
                     )
                       <> ( do
                              Monad.guard (CardSpec.sacrificesAsCost cost)
-                             pure Binding.sacrificedPermanent
+                             [Binding.sacrificedPermanent]
                          )
                       <> ( do
                              Monad.guard (CardSpec.exilesCardAsCost cost)
-                             pure Binding.exiledCard
+                             [Binding.exiledCard]
                          )
                       <> foldMap (pure . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability)
                   )
@@ -1305,7 +1305,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                         [ CardSpec.lintMode
                             ( do
                                 Monad.guard arms
-                                pure (Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger returning Onset.Immediately Nothing Nothing Nothing))
+                                [Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger returning Onset.Immediately Nothing Nothing Nothing)]
                             )
                             []
                         ]
@@ -2521,11 +2521,12 @@ namedGrantedActivationCriteria face = Set.unions (fmap grantedActivationCriteria
 namedActivationCriteria :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
 namedActivationCriteria face =
   Set.fromList
-    ( do
-        PlayerEffect.ModifyCost modifier <- fmap PlayerStaticAbility.effect (Face.playerAbilities face)
-        CostSubject.Activations criteria <- [CostModifier.subject modifier]
-        Just name <- [ActivationCriteria.whichAbility criteria]
-        pure name
+    ( ( do
+          PlayerEffect.ModifyCost modifier <- fmap PlayerStaticAbility.effect (Face.playerAbilities face)
+          CostSubject.Activations criteria <- [CostModifier.subject modifier]
+          Just name <- [ActivationCriteria.whichAbility criteria]
+          pure name
+      )
         <> do
           ability <- Face.activatedAbilities face
           Condition.Type.Compares compares <- CardSpec.modalClauseConditions (ActivatedAbility.modal ability)

@@ -1703,7 +1703,7 @@ representativeEvents cond =
         let targeting recipient = noTable (GameEvent.BecameTarget (BecameTarget.MkBecameTarget recipient arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c)))
          in targeting (Recipient.ToObject departed) :| do
               Monad.guard (Maybe.isJust (TargetedSubject.playerOf (BecomesTargetedTrigger.subject c)))
-              pure (targeting (Recipient.ToPlayer S.alice))
+              [targeting (Recipient.ToPlayer S.alice)]
       -- The batch's CR 400.7e table, with the sacrificed permanent's graveyard
       -- arrival in it -- Event.Trigger.eventTriggersGiven's `becameInGraveyard` for a sacrifice
       -- that reached a graveyard.

@@ -178,12 +178,14 @@ describe naming view o =
         t <- ProjectedCharacteristics.toughness c
         pure (Text.pack (" " <> show p <> "/" <> show t))
       status =
-        do
-          Monad.guard (ObjectView.tapped o == TapState.Tapped)
-          pure (Text.pack "tapped")
-          <> do
-            Monad.guard (ObjectView.damage o > 0)
-            pure (Text.pack (show (ObjectView.damage o) <> " damage"))
+        ( do
+            Monad.guard (ObjectView.tapped o == TapState.Tapped)
+            [Text.pack "tapped"]
+        )
+          <> ( do
+                 Monad.guard (ObjectView.damage o > 0)
+                 [Text.pack (show (ObjectView.damage o) <> " damage")]
+             )
           <> do
             (kind, n) <- Map.toList (ObjectView.counters o)
             Monad.guard (n > 0)
@@ -261,7 +263,7 @@ details naming lookUp view o = do
       oracle f =
         ( do
             Monad.guard (length faces > 1)
-            pure (CardName.unwrap (Face.name f) <> Text.pack ":")
+            [CardName.unwrap (Face.name f) <> Text.pack ":"]
         )
           <> foldMap Text.lines (Face.oracleText f)
   pure $
@@ -269,9 +271,10 @@ details naming lookUp view o = do
       <> foldMap characteristicLines (ObjectView.characteristics o)
       <> foldMap (\f -> Text.pack "Face down. You may look at it:" : characteristicLines f) (ObjectView.face o)
       <> foldMap (\amount -> [Text.pack "Foretell cost: its mana cost reduced by " <> manaCost amount]) (ObjectView.foretellCostReduction o)
-      <> do
-        Monad.guard (not (Map.null (ObjectView.counters o)))
-        pure (Text.pack "Counters: " <> Text.intercalate (Text.pack ", ") (fmap counted (Map.toList (ObjectView.counters o))))
+      <> ( do
+             Monad.guard (not (Map.null (ObjectView.counters o)))
+             [Text.pack "Counters: " <> Text.intercalate (Text.pack ", ") (fmap counted (Map.toList (ObjectView.counters o)))]
+         )
       <> foldMap oracle faces
   where
     names = cardNames o
@@ -282,9 +285,10 @@ details naming lookUp view o = do
 -- (Parun.Engine.Subtype.inPrintedOrder).
 characteristicLines :: ProjectedCharacteristics.ProjectedCharacteristics -> [Text.Text]
 characteristicLines c =
-  do
-    Monad.guard (not (null title) || Maybe.isJust (ProjectedCharacteristics.manaCost c))
-    pure (Text.unwords (title <> foldMap (pure . manaCost) (ProjectedCharacteristics.manaCost c)))
+  ( do
+      Monad.guard (not (null title) || Maybe.isJust (ProjectedCharacteristics.manaCost c))
+      [Text.unwords (title <> foldMap (pure . manaCost) (ProjectedCharacteristics.manaCost c))]
+  )
     <> [Text.unwords (supertypes <> types <> if null subtypes then [] else Text.pack "\8212" : subtypes)]
     <> foldMap (\(p, t) -> [Text.pack (show p <> "/" <> show t)]) ((,) <$> ProjectedCharacteristics.power c <*> ProjectedCharacteristics.toughness c)
     <> foldMap (\l -> [Text.pack "Loyalty " <> loyalty l]) (ProjectedCharacteristics.loyalty c)

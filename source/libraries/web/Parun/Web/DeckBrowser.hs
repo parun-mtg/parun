@@ -432,7 +432,7 @@ curve classes counts =
           [Element.attr "title" (Text.pack (show n <> " at mana value " <> mv))]
           ( ( do
                 Monad.guard (n > 0)
-                pure (Element.el "span" ["fill"] [Element.attr "style" (Text.pack ("height:" <> show (div (n * 100) tallest) <> "%"))] [])
+                [Element.el "span" ["fill"] [Element.attr "style" (Text.pack ("height:" <> show (div (n * 100) tallest) <> "%"))] []]
             )
               <> [Element.el "span" ["mv"] [] [Element.string mv]]
           )
@@ -446,7 +446,7 @@ cardList lines' =
         let these = List.sortOn (\l -> (value l, CardName.unwrap (card l))) (filter (\l -> kind l == k) lines')
          in do
               Monad.guard (not (null these))
-              pure
+              List.singleton
                 ( Element.el "div" ["deck-section"] [] $
                     Element.el "h3" [] [] [Element.string (title <> " \x00b7 " <> show (sum (fmap copies these)))]
                       : fmap (\l -> Element.el "p" ["deck-line"] [] ([Element.el "span" ["copies"] [] [Element.string (show (copies l))], Element.el "span" ["deck-card"] [] [Element.text (CardName.unwrap (card l))]] <> foldMap (pure . Mana.cost) (cost l))) these
@@ -481,7 +481,7 @@ colourToggle on msg c =
     "button"
     ( ["toggle"] <> do
         Monad.guard on
-        pure "on"
+        ["on"]
     )
     [Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (Text.pack (colourName c)), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" msg]
     [Mana.symbol (Text.pack (Web.Card.letterUpper c))]
@@ -532,7 +532,7 @@ shelvesView browser =
             "button"
             ( ["tab"] <> do
                 Monad.guard on
-                pure "on"
+                ["on"]
             )
             [Element.attr "type" (Text.pack "button"), Element.attr "role" (Text.pack "tab"), Element.attr "aria-selected" (Text.pack (if on then "true" else "false")), Element.on "click" (MkShelf which)]
             [Element.string (shelfTitle which)]
@@ -567,7 +567,7 @@ filtersView wrap extra browser =
         []
         ( [Element.attr "value" value'] <> do
             Monad.guard (chosen == if Text.null value' then Nothing else Just value')
-            pure (Element.attr "selected" Text.empty)
+            [Element.attr "selected" Text.empty]
         )
         [Element.text label']
 
@@ -601,20 +601,21 @@ tile pick picked browser name =
       format =
         fmap (\f -> Element.el "span" ["deck-format"] [] [Element.text (formatTitle f)]) (Maybe.maybeToList (Map.lookup name (formats browser))) <> do
           Monad.guard (Map.member name (illegal browser))
-          pure (Element.el "span" ["not-legal"] [] [Element.string "Not legal"])
+          [Element.el "span" ["not-legal"] [] [Element.string "Not legal"]]
    in Element.el
         "button"
         ( ["deck"] <> do
             Monad.guard picked
-            pure "picked"
+            ["picked"]
         )
         [Element.attr "type" (Text.pack "button"), Element.on "click" (pick name), Element.attr "aria-pressed" (Text.pack (if picked then "true" else "false"))]
         ( [ Element.el "span" ["deck-top"] [] (fmap (\badge -> Element.el "span" ["set-badge"] [] [Element.text badge]) (Maybe.maybeToList (provenance browser name)) <> [pips (Map.findWithDefault Set.empty name (palette browser))]),
             Element.el "span" ["deck-name"] [] [Element.text own]
           ]
-            <> do
-              Monad.guard (not (null format))
-              pure (Element.el "span" ["deck-badges"] [] format)
+            <> ( do
+                   Monad.guard (not (null format))
+                   [Element.el "span" ["deck-badges"] [] format]
+               )
             <> fmap (\counts -> curve ["spark"] counts) (Maybe.maybeToList (Map.lookup name (curves browser)))
         )
 
@@ -633,7 +634,7 @@ detailBody browser name =
               ( [counted browser name]
                   <> ( do
                          Monad.guard (Map.member name (palette browser))
-                         pure (colourWords colours)
+                         [colourWords colours]
                      )
                   <> fmap (\f -> Text.unpack (formatTitle f)) (Maybe.maybeToList (Map.lookup name (formats browser)))
               )
@@ -738,9 +739,10 @@ importView panel =
         Element.el "p" ["muted"] [Element.attr "id" (Text.pack "import-hint")] [Element.string "One card a line, with its count. A line saying \x201cSideboard\x201d starts the sideboard; one saying \x201c\&Format:\x201d and a format names it."],
         Element.el "textarea" ["import-text"] [Element.attr "id" (Text.pack "import-text"), Element.attr "rows" (Text.pack "12"), Element.attr "spellcheck" (Text.pack "false"), Element.attr "aria-describedby" (Text.pack "import-hint"), Element.on "input" MkImportText] []
       ]
-      <> do
-        Monad.guard (not (null (importProblems panel)))
-        pure (Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (importProblems panel)))
+      <> ( do
+             Monad.guard (not (null (importProblems panel)))
+             [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (importProblems panel))]
+         )
       <> [ Element.el
              "div"
              ["import-tools"]
@@ -750,7 +752,7 @@ importView panel =
                  ["primary"]
                  ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkSubmitImport] <> do
                      Monad.guard (checking panel)
-                     pure (Element.attr "disabled" Text.empty)
+                     [Element.attr "disabled" Text.empty]
                  )
                  [Element.string (if checking panel then "Checking\x2026" else "Import")],
                Element.button [] MkCloseImport [Element.string "Cancel"]

@@ -2556,7 +2556,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             pure k
           ( do
               Monad.guard (Just slot /= dealerOf effect)
-              pure slot
+              [slot]
             )
         dealerOf effect = case effect of
           Effect.DealDamage damage -> DealDamage.dealer damage

@@ -1420,7 +1420,7 @@ processDamage settle events = do
                         pure
                           ( do
                               Monad.guard (poison > 0)
-                              pure (cause, pid, PlayerCounterKind.Poison, poison)
+                              [(cause, pid, PlayerCounterKind.Poison, poison)]
                           )
                       Recipient.ToPile _ -> pure []
   -- CR 120.3f: lifelink damage gains its source's controller that much life, IN

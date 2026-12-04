@@ -1539,13 +1539,14 @@ blockPartnersThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [(AttackWin
 blockPartnersThisTurn oid gs =
   let partnered (window, event) = case event of
         GameEvent.BecameBlocking b ->
-          do
-            Monad.guard (BecameBlocking.blocker b == oid)
-            Monad.guard (BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield)
-            pure (window, BlockRole.Blocker, BecameBlocking.attackerSnapshot b)
+          ( do
+              Monad.guard (BecameBlocking.blocker b == oid)
+              Monad.guard (BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield)
+              [(window, BlockRole.Blocker, BecameBlocking.attackerSnapshot b)]
+          )
             <> do
               Monad.guard (BecameBlocking.attacker b == oid)
-              pure (window, BlockRole.Attacker, BecameBlocking.blockerSnapshot b)
+              [(window, BlockRole.Attacker, BecameBlocking.blockerSnapshot b)]
         _ -> []
    in foldMap partnered (windowedEventsThisTurn gs)
 
@@ -1618,15 +1619,15 @@ leftLibraryThisTurn oid gs =
    in Set.fromList
         ( ( do
               Monad.guard milled
-              pure LibraryDeparture.Milled
+              [LibraryDeparture.Milled]
           )
             <> ( do
                    Monad.guard drawn
-                   pure LibraryDeparture.Drawn
+                   [LibraryDeparture.Drawn]
                )
             <> do
               Monad.guard drawnLast
-              pure LibraryDeparture.LastDrawn
+              [LibraryDeparture.LastDrawn]
         )
 
 -- CR 120.1 / 608.2i: was this object dealt damage this turn? Never
@@ -1833,14 +1834,15 @@ activationMeets criteria past =
 insetFramesOf :: PC.ProjectedCharacteristics -> Set.Set Layout.Layout
 insetFramesOf pc =
   Set.fromList
-    ( do
-        half <- Maybe.maybeToList (PC.alternativeSpell pc)
-        (spellType, layout) <- [(Subtype.Type.Adventure, Layout.Adventure), (Subtype.Type.Omen, Layout.Omen)]
-        Monad.guard (elem spellType (TypeLine.subtypes (Face.typeLine half)))
-        pure layout
+    ( ( do
+          half <- Maybe.maybeToList (PC.alternativeSpell pc)
+          (spellType, layout) <- [(Subtype.Type.Adventure, Layout.Adventure), (Subtype.Type.Omen, Layout.Omen)]
+          Monad.guard (elem spellType (TypeLine.subtypes (Face.typeLine half)))
+          pure layout
+      )
         <> do
           Monad.guard (Maybe.isJust (PC.prepare pc))
-          pure Layout.Preparation
+          [Layout.Preparation]
     )
 
 -- The Filter.View a recorded snapshot yields, shared by every arm of

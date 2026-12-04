@@ -203,9 +203,10 @@ view naming kept ending =
         "main"
         ["ending"]
         []
-        $ do
-          Monad.guard won
-          pure confetti
+        $ ( do
+              Monad.guard won
+              [confetti]
+          )
           <> [ Element.el "section" ["verdict", tone] [] $
                  Element.el "h1" [] [] [Element.string headline] : fmap (\line -> Element.el "p" [] [] (Mana.rich line)) told,
                Element.el
@@ -217,7 +218,7 @@ view naming kept ending =
                    ]
                      <> do
                        Monad.guard kept
-                       pure (Element.button [] MkWatchReplay [Element.string "Watch replay"])
+                       [Element.button [] MkWatchReplay [Element.string "Watch replay"]]
                  ),
                Element.el "h2" [] [] [Element.string "How it went"],
                summary naming (reader ending) (trail ending),
@@ -256,7 +257,7 @@ summary naming me samples =
       hue pid =
         ["seat-" <> show (mod (PlayerId.unwrap pid) 6)] <> do
           Monad.guard (Just pid == me)
-          pure "you"
+          ["you"]
       line pid =
         Element.el
           "polyline"
@@ -274,7 +275,7 @@ summary naming me samples =
           ListUtils.nubOrd
             ( [hi, 0] <> do
                 Monad.guard (y lo - y 0 >= 12)
-                pure lo
+                [lo]
             )
         pure (label ["scale"] (-6, y life) "end" (show life))
       -- Each seat's final life at its line's end, seats ending alike sharing

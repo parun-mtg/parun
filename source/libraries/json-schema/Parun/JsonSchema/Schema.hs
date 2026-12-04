@@ -54,12 +54,13 @@ keywords schema = case schema of
   Constant t -> [Value.pair "const" $ Value.text t]
   Array s count unique ->
     [typeIs "array", Value.pair "items" $ toValue s]
-      <> do
-        Monad.guard (count > 0)
-        pure (Value.pair "minItems" . Value.integer $ toInteger count)
+      <> ( do
+             Monad.guard (count > 0)
+             [Value.pair "minItems" . Value.integer $ toInteger count]
+         )
       <> do
         Monad.guard unique
-        pure (Value.pair "uniqueItems" $ Value.boolean True)
+        [Value.pair "uniqueItems" $ Value.boolean True]
   Tuple ss ->
     let count = Value.integer . toInteger $ length ss
      in [ typeIs "array",

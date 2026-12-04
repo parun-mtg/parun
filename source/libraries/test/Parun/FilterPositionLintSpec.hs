@@ -466,7 +466,7 @@ batchedUntaps value = case value of
           do
             Monad.guard (any (isText "BecomesTapState") (named value "type"))
             Monad.guard (any (\p -> any (isText "OneOrMore") (named p "batching") && any (isText "Untapped") (named p "status")) payload)
-            pure value
+            [value]
      in here <> concatMap (batchedUntaps . Pair.value) pairs
   Value.Array a -> concatMap batchedUntaps (Array.unwrap a)
   Value.String _ -> []
@@ -1368,11 +1368,12 @@ grantedChosen bareKeyword card =
         Modification.GainKeyword k -> bareKeyword k
         _ -> False
    in length
-        ( do
-            ability <- Face.staticAbilities card
-            m <- NonEmpty.toList (StaticAbility.modifications ability)
-            Monad.guard (bare m)
-            pure ()
+        ( ( do
+              ability <- Face.staticAbilities card
+              m <- NonEmpty.toList (StaticAbility.modifications ability)
+              Monad.guard (bare m)
+              pure ()
+          )
             <> do
               Effect.ModifyTarget modify <- CardSpec.cardResolutionEffects card
               Monad.guard (bare (ModifyTarget.modification modify))

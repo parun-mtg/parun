@@ -1736,7 +1736,7 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
       -- cr-706-1-the-players-tied-for-the-lowest-roll-reroll-until-one-is-lowest--bystander
       -- proves. Returns the renewed table and the lowest contenders.
       breakTies contenders current =
-        let standing = filter (\(roller, n) -> roller `elem` contenders) (usedBy current)
+        let standing = filter (\(roller, _) -> roller `elem` contenders) (usedBy current)
             lowest = case fmap minimum (NonEmpty.nonEmpty (fmap snd standing)) of
               Just low -> do
                 (roller, n) <- standing

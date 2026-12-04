@@ -227,7 +227,7 @@ view naming frame =
         "main"
         ( ["game", "replay"] <> do
             Monad.guard (playing frame && position frame < positions frame)
-            pure "autoplaying"
+            ["autoplaying"]
         )
         []
         $ foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing]) b]) (board frame)
@@ -308,12 +308,12 @@ controls naming frame =
             ]
               <> do
                 Monad.guard (not enabled)
-                pure (Element.attr "disabled" Text.empty)
+                [Element.attr "disabled" Text.empty]
           )
           [ Icon.icon
               ( do
                   Monad.guard back
-                  pure "back"
+                  ["back"]
               )
               icon,
             Element.el "span" [] [] [Element.string caption]
@@ -329,7 +329,7 @@ controls naming frame =
               <> do
                 Monad.guard (at >= count)
                 Monad.guard (not (Text.null (outcome frame)))
-                pure (Element.el "p" ["replay-outcome"] [] [Element.text (outcome frame)])
+                [Element.el "p" ["replay-outcome"] [] [Element.text (outcome frame)]]
           ),
         Element.el
           "div"
@@ -371,7 +371,7 @@ controls naming frame =
                       <> do
                         Monad.guard (not on)
                         Monad.guard (at >= count)
-                        pure (Element.attr "disabled" Text.empty)
+                        [Element.attr "disabled" Text.empty]
                   )
                   [Icon.icon [] (if on then Icon.MkPause else Icon.MkStep), Element.el "span" [] [] [Element.string (if on then "Pause" else "Play")]]
           ],
@@ -396,7 +396,7 @@ controls naming frame =
                     "button"
                     ( do
                         Monad.guard (pid == viewer frame)
-                        pure "on"
+                        ["on"]
                     )
                     [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if pid == viewer frame then "true" else "false")), Element.on "click" (MkSeat pid)]
                     [Element.text (if label == table then label else label <> Text.pack " (" <> table <> Text.pack ")")]
@@ -554,7 +554,7 @@ picker shown listedScenarios =
                   "button"
                   ( ["tab"] <> do
                       Monad.guard on
-                      pure "on"
+                      ["on"]
                   )
                   [Element.attr "type" (Text.pack "button"), Element.attr "role" (Text.pack "tab"), Element.attr "aria-selected" (Text.pack (if on then "true" else "false")), Element.on "click" (MkShow which)]
                   [Element.string label]
@@ -597,9 +597,10 @@ playedRows shown played =
               History.row
                 game
                 ( [Element.button [] (MkWatch k) [Element.string "Watch"]]
-                    <> do
-                      Monad.guard (all (Maybe.isJust . History.deckName) (History.seats game))
-                      pure (Element.button [] (MkPlayAgain k) [Element.string "Play again"])
+                    <> ( do
+                           Monad.guard (all (Maybe.isJust . History.deckName) (History.seats game))
+                           [Element.button [] (MkPlayAgain k) [Element.string "Play again"]]
+                       )
                     <> [Element.button [] (MkDownload k) [Element.string "Download"]]
                     <> [Element.button ["danger"] (MkForget (MkForgetGame k)) [Element.string "Delete"]]
                 )
@@ -637,7 +638,7 @@ importView shown =
                  ["primary"]
                  ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkImport] <> do
                      Monad.guard (Text.null (Text.strip (pasted shown)))
-                     pure (Element.attr "disabled" Text.empty)
+                     [Element.attr "disabled" Text.empty]
                  )
                  [Element.string "Import"]
              ]
@@ -666,9 +667,10 @@ scenarioList typed' listedScenarios =
                 pure (Element.el "section" ["theme"] [] [Element.el "h2" [] [] [Element.text theme], links named'])
            in [Element.el "input" ["search"] [Element.attr "type" (Text.pack "search"), Element.attr "placeholder" (Text.pack "Filter scenarios"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "aria-label" (Text.pack "Filter scenarios"), Element.on "input" MkSearch] []]
                 <> featured
-                <> do
-                  Monad.guard (not (null featured))
-                  pure (Element.el "h2" [] [] [Element.string "Every scenario"])
+                <> ( do
+                       Monad.guard (not (null featured))
+                       [Element.el "h2" [] [] [Element.string "Every scenario"]]
+                   )
                 <> [ Element.el "p" ["count"] [] [Element.string (show (length matching) <> " of " <> show (length names) <> (if length matching > shown then ", the first " <> show shown <> " shown" else ""))],
                      links (take shown matching)
                    ]

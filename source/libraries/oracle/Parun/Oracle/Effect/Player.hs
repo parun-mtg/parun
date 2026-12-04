@@ -233,7 +233,7 @@ dealDamage context d
           recipients <-
             context : do
               Monad.guard itself
-              pure (context {Target.self = Text.pack "itself"})
+              [context {Target.self = Text.pack "itself"}]
           rendered <- traverse (damagePart recipients measured) groups
           [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap fst rendered)) [] (concatMap snd rendered) Nothing False]
 
@@ -278,7 +278,7 @@ damagePart context measured group = case group of
           )
           <> do
             Monad.guard (listed == Text.pack "that player")
-            pure (Text.pack "them")
+            [Text.pack "them"]
     let to = Text.pack "damage to " <> recipients
         counted = case DamagePart.quantity first of
           Quantity.Count _ -> True
@@ -291,7 +291,7 @@ damagePart context measured group = case group of
         let again = Text.Extra.replace ('e' :| "ach opponent and each creature an opponent controls") (Text.pack "each opponent and " <> n <> Text.pack " damage to each creature your opponents control")
         n <> Text.pack " " <> to : do
           Monad.guard (again to /= to)
-          pure (n <> Text.pack " " <> again to)
+          [n <> Text.pack " " <> again to]
       Target.ForEach 1 each' -> [Text.pack "1 " <> to <> Text.pack " for each " <> each']
       Target.ForEach _ _ -> []
       Target.EqualTo e ->

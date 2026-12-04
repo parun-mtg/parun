@@ -65,7 +65,7 @@ unseen naming seen view =
           <> ( do
                  Monad.guard (PlayerView.begun view)
                  Monad.guard (n <= before)
-                 pure (MkTurn turn (PlayerView.active view))
+                 [MkTurn turn (PlayerView.active view)]
              )
           <> told naming view (List.genericDrop (n `less` before) played)
       missed = case Map.lookup mark seen of
@@ -75,7 +75,7 @@ unseen naming seen view =
         _ ->
           ( do
               Monad.guard (before > 0 || not (PlayerView.begun view))
-              pure MkPregame
+              [MkPregame]
           )
             <> from 0
    in (Map.insert mark (turn, Natural.length entries) seen, missed)
@@ -163,11 +163,11 @@ item naming viewer linked fresh entry = case entry of
         "li"
         ( ( do
               Monad.guard fresh
-              pure "fresh"
+              ["fresh"]
           )
             <> do
               Monad.guard isMinor
-              pure "minor"
+              ["minor"]
         )
         []
         (maybe (Mana.rich t) (\(known, reading) -> linking known reading t) linked)

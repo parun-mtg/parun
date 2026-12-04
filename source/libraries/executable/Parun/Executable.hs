@@ -416,7 +416,7 @@ translate dataRoot mtgishPath candidatesPath out set requested = do
       pure
         ( do
             Monad.guard (elem code sets)
-            pure name
+            [name]
         )
 
 -- A file's text, or an exit naming it when it is not UTF-8.

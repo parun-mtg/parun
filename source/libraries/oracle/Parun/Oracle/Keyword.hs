@@ -56,7 +56,7 @@ abilities self keywords =
       (protections, others) = List.partition isProtection instances
    in fmap (printed self) others <> do
         Monad.guard (not (null protections))
-        pure (protectionLine self protections)
+        [protectionLine self protections]
 
 -- | Whether the keyword is a protection (CR 702.16).
 isProtection :: Keyword.Keyword -> Bool
@@ -375,7 +375,7 @@ family f = case f of
     let name = Text.pack (show f)
      in do
           Monad.guard (Text.length (Text.filter Char.isUpper name) == 1)
-          pure (Text.toLower name)
+          [Text.toLower name]
 
 -- | A keyword counting a printed number: "Mobilize 3".
 counted :: String -> KeywordCount.KeywordCount keyword -> [Text.Text]

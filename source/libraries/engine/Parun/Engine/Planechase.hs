@@ -434,7 +434,7 @@ rollCost pid gs =
               ( ManaCost.MkManaCost
                   ( do
                       Monad.guard (n > 0)
-                      pure (ManaSymbol.Generic n)
+                      [ManaSymbol.Generic n]
                   )
               ),
           Cost.Type.components = []

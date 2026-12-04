@@ -1474,11 +1474,11 @@ payGateBound modal =
   Set.fromList
     ( ( do
           Monad.guard (any sacrificesAsCost (payGateCostsOf modal))
-          pure Binding.sacrificedPermanent
+          [Binding.sacrificedPermanent]
       )
         <> do
           Monad.guard (any exilesCardAsCost (payGateCostsOf modal))
-          pure Binding.exiledCard
+          [Binding.exiledCard]
     )
 
 -- Does this cost EXILE a card it names? sacrificesAsCost's shape, for
@@ -3069,9 +3069,11 @@ protectionOffences face =
       Filter.Type.Unwritten _ -> True
       _ -> False
     judge (label, complete)
-      | Set.member (Face.name face) protectionFromEach = do
-          Monad.guard (not complete)
-          pure ("protection from each " <> label <> " misses one")
+      | Set.member (Face.name face) protectionFromEach =
+          ( do
+              Monad.guard (not complete)
+              ["protection from each " <> label <> " misses one"]
+          )
       | Set.member (Face.name face) protectionListed = []
       | otherwise = ["protection from two or more of one " <> label <> " is in neither protectionFromEach nor protectionListed"]
 
@@ -4442,9 +4444,10 @@ triggerConditionFilters triggerCondition = case triggerCondition of
     AttackTrigger.Attacker (AttackerTrigger.MkAttackerTrigger creature target company _ while_) ->
       unframed
         ( creature
-            : do
-              AttackerTarget.Permanent f <- [target]
-              pure f
+            : ( do
+                  AttackerTarget.Permanent f <- [target]
+                  pure f
+              )
               <> do
                 AttackCompany.WithAnother f <- [company]
                 pure f
@@ -6652,12 +6655,14 @@ cardFilters card =
         <> unframed (Maybe.mapMaybe CostReduction.whichTargets (Face.costReductions card))
         <> concatMap (slotlessCost . specialActionFilters) (Face.specialActions card)
         <> ruleAbilitiesFilters (Projection.ruleAbilitiesOfFace card)
-        <> do
-          CommanderDeckRule.AnyColorIdentity matching <- Set.toList (Face.commanderDeckRules card)
-          pure (Unframed, matching)
-        <> do
-          CommanderDeckRule.ChosenExtraColor matching <- Set.toList (Face.commanderDeckRules card)
-          pure (Unframed, matching)
+        <> ( do
+               CommanderDeckRule.AnyColorIdentity matching <- Set.toList (Face.commanderDeckRules card)
+               pure (Unframed, matching)
+           )
+        <> ( do
+               CommanderDeckRule.ChosenExtraColor matching <- Set.toList (Face.commanderDeckRules card)
+               pure (Unframed, matching)
+           )
         <> fmap (\exile -> (Unframed, PregameExile.filter exile)) (Maybe.maybeToList (Face.pregameExile card))
     )
     -- AffectedSetFramed: CR 604.3's characteristic-defining ability is a static

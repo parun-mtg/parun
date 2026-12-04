@@ -2837,7 +2837,7 @@ renderLocation nesting turn step decider =
     (Text.pack ", ")
     ( ( do
           Monad.guard (nesting > 0)
-          pure (Text.pack ("depth " <> show nesting))
+          [Text.pack ("depth " <> show nesting)]
       )
         <> [Text.pack ("turn " <> show turn), Text.pack (Codec.Phase.flatName step)]
         <> foldMap (pure . Label.unwrap) decider

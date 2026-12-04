@@ -6686,11 +6686,11 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     pure
       ( ( do
             Monad.guard (not (Set.null picked))
-            pure (AnnouncedChoice.MkColors picked)
+            [AnnouncedChoice.MkColors picked]
         )
           <> do
             Monad.guard (Maybe.isJust colorless)
-            pure AnnouncedChoice.MkColorless
+            [AnnouncedChoice.MkColorless]
       )
   ChosenQuality.Subtype ordinal distinct family among -> do
     gs <- State.get
@@ -6992,7 +6992,7 @@ becomeCopyAs batch candidate asCopy oid = do
                 Monad.guard (CopyClause.copiedCounters clause)
                 let copied = Projection.countersOf src2 gs1
                 Monad.guard (not (Map.null copied))
-                pure (WithCounters.MkWithCounters (fmap (Quantity.Type.Literal . toInteger) copied))
+                [WithCounters.MkWithCounters (fmap (Quantity.Type.Literal . toInteger) copied)]
       pure (fmap (\src2 -> (src2, concatMap (countersFor src2) applying)) chosen)
 
 -- CR 707.2 / 202.3b / 202.3c: the copiable values a copy takes off the object it
