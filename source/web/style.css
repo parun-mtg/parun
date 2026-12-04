@@ -680,6 +680,13 @@ body.busy #app .builder-search .basics button {
   pointer-events: auto;
 }
 
+/* And a card tapped only to read it (Parun.Web.Question's reader, a log
+   entry's card), queued meanwhile and shown once the engine next asks
+   (Parun.Web.Seat's heed); a tile whose tap answers stays held. */
+body.busy #app .reads {
+  pointer-events: auto;
+}
+
 /* The settings button, the page's, a bar's or the hand-off's, turns
    while the engine works, once it takes a moment. */
 body.busy #settings-button > svg,

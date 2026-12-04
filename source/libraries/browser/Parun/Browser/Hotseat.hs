@@ -309,7 +309,9 @@ keepingLevel levelRef seatRef run = run `Exception.finally` (IORef.readIORef sea
 -- for one the same person plays (Web.Question.handsOver), the
 -- question's form until it answers, a card tapped showing its text from the
 -- card data through `lookUp`, and the home screen through `leave` while
--- the seat is asked, given the board the question shows. A concession that
+-- the seat is asked, given the board the question shows; each tap made
+-- while the board was only watched handled as then (heedTaps), a
+-- concession among them given to `concede`. A concession that
 -- leaves at once where it can (Web.Question.MkConceded) goes to `concede`,
 -- and answers nothing where it did, else passes.
 exchange :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO Bool) -> Protocol.Exchange IO
@@ -334,7 +336,7 @@ exchange lookUp page seatRef leave concede request = do
         -- only while the screen faces the seat, or one the same person plays,
         -- else what it last showed stays.
         watch reply = do
-          keepLevel
+          heedWatched
           Monad.forM_ (Request.view request) $ \shown -> do
             now <- IORef.readIORef seatRef
             let seen = shown {PlayerView.priority = Nothing}
@@ -356,9 +358,9 @@ exchange lookUp page seatRef leave concede request = do
           -- What the last person read or picked is theirs.
           IORef.modifyIORef' seatRef $ \s -> s {Seat.onScreen = Nothing}
         IORef.modifyIORef' seatRef $ \s -> s {Seat.facing = Just seat}
-        -- A tap made while the board was only being watched is dropped,
-        -- but for the auto-pass level.
-        keepLevel
+        -- A tap made while the board was only being watched is handled as
+        -- then (Seat.heed), else dropped.
+        heedWatched
         -- The question replaces the watched board, which is drawn afresh after.
         IORef.modifyIORef' seatRef $ \st -> st {Seat.watched = Nothing}
         reply <- answer request
@@ -369,12 +371,8 @@ exchange lookUp page seatRef leave concede request = do
         IORef.modifyIORef' seatRef $ \s -> s {Seat.decided = Map.insert seat (Seq.length (Seat.loggedFor seat s)) (Seat.decided s)}
         pure reply
   where
-    -- The last auto-pass level tapped while the seat watched, kept, and the
-    -- watched board drawn afresh to show it; every other tap dropped.
-    keepLevel = do
-      dropped <- Browser.flush page
-      Monad.forM_ (Maybe.listToMaybe (reverse [l | Screen.MkQuestion (Web.Question.MkLevel l) <- dropped])) $ \l ->
-        IORef.modifyIORef' seatRef $ \st -> st {Seat.level = l, Seat.watched = Nothing}
+    -- The taps made while the seat watched, handled as then (Seat.heed).
+    heedWatched = Browser.flush page >>= heedTaps lookUp seatRef leave concede
     untilReady = Browser.next page >>= \(event, _) -> Monad.unless (event == Screen.MkQuestion Web.Question.MkReady) untilReady
     -- The screen last drawn carried onto the request (Web.Question.replaced).
     answer pending = do
@@ -485,20 +483,21 @@ watcher lookUp page seatRef leave concede deciders = (draw, tap)
             Web.Question.watching (Seat.names state) (Seat.facing state) (deciders state) (any (`Set.member` Seat.conceding state) (Seat.facing state)) request (Seat.watchedScreen lookUp (Question.seat (Request.question request)) state shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request state}
       Browser.display page (maybe (message [Text.pack (Web.Question.waitingOn (Seat.names state) (deciders state))]) (fmap Screen.MkQuestion) board)
     -- Every tap redraws the page, which a tap shows busy until then.
-    tap (event, _) = do
-      state <- IORef.readIORef seatRef
-      case event of
-        Screen.MkQuestion (Web.Question.MkRead object) -> IORef.writeIORef seatRef (Seat.reread (Seat.current state >>= \request -> Seat.readingOf lookUp request object True) state)
-        Screen.MkQuestion Web.Question.MkClose -> IORef.writeIORef seatRef (Seat.reread Nothing state)
-        Screen.MkQuestion (Web.Question.MkLevel l) -> IORef.writeIORef seatRef state {Seat.level = l}
-        Screen.MkQuestion Web.Question.MkConcede -> Monad.forM_ (Seat.facing state) (concedeAtOnce seatRef concede)
-        -- The home screen runs here, the game's channels held for it;
-        -- giving the game up unwinds it (game).
-        Screen.MkQuestion Web.Question.MkHome -> do
-          left <- leave (Seat.current state >>= Request.view)
-          Monad.when (left == MkAbandon) (Exception.Extra.throw MkAbandonedGame)
-        _ -> pure ()
-      draw
+    tap (event, _) = heedTaps lookUp seatRef leave concede [event] >> draw
+
+-- | Taps made while the board was only watched, handled (Seat.heed): a
+-- concession given to `concede` at once, and the home screen run through
+-- `leave`, the game's channels held for it, giving the game up unwinding it
+-- (game).
+heedTaps :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO a) -> [Screen.Event] -> IO ()
+heedTaps lookUp seatRef leave concede events = do
+  (after, asks) <- Seat.heed lookUp [e | Screen.MkQuestion e <- events] <$> IORef.readIORef seatRef
+  IORef.writeIORef seatRef after
+  Monad.forM_ asks $ \asked -> case asked of
+    Seat.MkConcedes seat -> Monad.void (concede seat)
+    Seat.MkGoesHome -> do
+      left <- leave (Seat.current after >>= Request.view)
+      Monad.when (left == MkAbandon) (Exception.Extra.throw MkAbandonedGame)
 
 -- | A search bot's seat deciding, `thinker`: since when, in seconds of the
 -- monotonic clock, the page last had a turn, and whether it was drawn

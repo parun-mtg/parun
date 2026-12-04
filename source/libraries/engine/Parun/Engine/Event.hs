@@ -917,7 +917,7 @@ transformed oids = do
 transformSource :: ObjectId.ObjectId -> Game.Type.Game Bool
 transformSource oid = do
   gs <- State.get
-  if restrictsTransform (Projection.projectAll gs) oid
+  if restrictsTransform (Projection.projectAll gs) gs oid
     then pure False
     else do
       let (now, g1) = Game.freshTimestamp gs
@@ -929,7 +929,8 @@ transformSource oid = do
 
 -- | CR 702.145b's third static ability -- "this permanent can't transform except
 -- due to its daybound ability" -- and CR 702.145e's second, its nightbound
--- mirror. True when this permanent refuses a transform.
+-- mirror; or CR 101.2's printed prohibition (RestrictedAction.Transform, Bound
+-- by Moonsilver). True when this permanent refuses an instruction's transform.
 --
 -- Stated as a question about the PERMANENT rather than about the instruction,
 -- because that is how both rules are worded and because it is what makes the
@@ -954,10 +955,16 @@ transformSource oid = do
 -- or ability states that a permanent can't transform, that permanent also can't
 -- convert". The two opcodes share one Parun.Engine.Resolve.Common.turnPermanentsOver, so
 -- that holds by construction rather than by a second check.
-restrictsTransform :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Bool
-restrictsTransform pcs oid = case Map.lookup oid pcs of
-  Nothing -> False
-  Just pc -> Map.member Keyword.Type.Daybound (PC.keywords pc) || Map.member Keyword.Type.Nightbound (PC.keywords pc)
+--
+-- The prohibition has no exception, so Parun.Engine.Daytime's sweep asks it too
+-- (CR 101.2 beats CR 702.145c/f).
+restrictsTransform :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ObjectId.ObjectId -> Bool
+restrictsTransform pcs gs oid =
+  ( case Map.lookup oid pcs of
+      Nothing -> False
+      Just pc -> Map.member Keyword.Type.Daybound (PC.keywords pc) || Map.member Keyword.Type.Nightbound (PC.keywords pc)
+  )
+    || ObjectRestriction.prohibited RestrictedAction.Transform oid gs
 
 -- CR 701.27f / 701.27i: an "as this transforms" row's effects are part of the
 -- transform, so once its drain has run them (Olag, Ludevic's Hubris's copy) the
