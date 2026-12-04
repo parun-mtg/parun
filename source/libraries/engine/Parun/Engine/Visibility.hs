@@ -91,6 +91,8 @@ witnessed pid logged = case LoggedEvent.event logged of
   GameEvent.BecameMonarch {} -> Visibility.Visible
   GameEvent.TookInitiative {} -> Visibility.Visible
   GameEvent.MulliganDeclared {} -> Visibility.Visible
+  GameEvent.PickedToChooseStarter {} -> Visibility.Visible
+  GameEvent.StartingPlayerDetermined {} -> Visibility.Visible
   GameEvent.Discarded {} -> Visibility.Visible
   GameEvent.Milled {} -> Visibility.Visible
   GameEvent.Drew {} -> Visibility.Visible

@@ -1408,6 +1408,14 @@ spellCostsOf face =
     -- A stated foretell cost too (CR 702.143a), cast from exile rather than
     -- hand, so not plainAlternativeCosts': Starnheim Unleashed's {X}{X}{W}.
     <> [cost | Keyword.Foretell (ForetellCost.Stated cost) <- Set.toList (Face.keywordSet face)]
+    -- A madness cost too (CR 702.35b), cast from exile: From Under the
+    -- Floorboards' {X}{B}{B}.
+    <> fmap (KeywordEngine.madnessCostFor (Face.manaCost face)) (KeywordEngine.madnessCosts (Face.keywordSet face))
+    -- A warp cost (CR 702.185a) and a harmonize cost (CR 702.180a), each
+    -- offered outside plainAlternativeCosts: Broodguard Elite's {X}{G} and
+    -- Nature's Rhythm's {X}{G}{G}{G}{G}.
+    <> KeywordEngine.warpCosts (Face.keywordSet face)
+    <> KeywordEngine.harmonizeCosts (Face.keywordSet face)
     -- An optional additional cost too (CR 107.3a, 601.2b): Thieving
     -- Skydiver's kicker {X} declares the X its enters trigger reads.
     <> Maybe.mapMaybe (fmap fst . KeywordEngine.optionalCost) (Set.toList (Face.keywordSet face))

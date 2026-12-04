@@ -354,7 +354,7 @@ recorded seats matchup = fmap fst (watched Nothing 1 GameSettings.plain seats Ma
 -- in `orders`.
 watched :: Maybe Natural.Type.Natural -> Word.Word32 -> GameSettings.GameSettings -> Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Base)) -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (Either Text.Text (Result.Result, GameState.GameState), (Seq.Seq Timed.Timed, Maybe GameState.GameState))
 watched curfew seed settings seats orders matchup =
-  let played = Game.run Program.foldProgramM (S.fixtureRegistry []) settings Limits.standard ([Record.recording labels sink, lastAsked] <> foldMap (pure . after) curfew) seats (S.seeded seed) orders matchup
+  let played = Game.run Program.foldProgramM (S.fixtureRegistry []) settings Limits.standard ([Record.recording labels sink, lastAsked] <> foldMap (pure . after) curfew) seats (S.seeded seed) orders Nothing matchup
    in State.runState played (Seq.empty, Nothing)
 
 -- Stops play, as a seat out of input does, at the first question of a turn

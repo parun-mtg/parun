@@ -1,5 +1,6 @@
 -- | What crosses between Haskell and the page's script: patches out as JSON,
--- an event's path in as dotted child indices. Pure, so tested natively; the
+-- stamped with the version of the view they bring the page to, and an
+-- event's version and path in, the path as dotted child indices. Pure, so tested natively; the
 -- page's half is @source/web/page.js@.
 module Parun.Web.Wire where
 
@@ -16,9 +17,14 @@ import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Patch as Patch
 import qualified Text.Read as Read
 
--- | The patches as a JSON array, in order.
-patches :: Seq.Seq (Patch.Patch msg) -> String
-patches = Builder.toString . Value.encode . Value.array . fmap patch . Foldable.toList
+-- | The patches, in order, bringing the page to the view of this version.
+patches :: Natural.Natural -> Seq.Seq (Patch.Patch msg) -> String
+patches version ps =
+  Builder.toString . Value.encode $
+    Value.object
+      [ Value.pair "version" . Value.integer $ toInteger version,
+        Value.pair "patches" . Value.array . fmap patch $ Foldable.toList ps
+      ]
 
 patch :: Patch.Patch msg -> Value.Value
 patch p = case p of
@@ -55,12 +61,23 @@ html node = case node of
       Attribute.MkProperty name value -> [Value.array [Value.text name, Value.text value]]
       Attribute.MkOn _ _ -> []
 
+-- | The path of an event made on the view of the version given, into the
+-- view of version `current`: Nothing where the two differ, since the path
+-- may name another element there. The empty version, from the page's own
+-- chrome rather than the view, takes any.
+eventAt :: Natural.Natural -> Text.Text -> Text.Text -> Maybe (Seq.Seq Natural.Natural)
+eventAt current version t
+  | Text.null version || natural version == Just current = eventPath t
+  | otherwise = Nothing
+
 -- | An event's path as the page sends it: child indices joined by dots, the
 -- empty text for the root. Nothing for anything else.
 eventPath :: Text.Text -> Maybe (Seq.Seq Natural.Natural)
 eventPath t
   | Text.null t = Just Seq.empty
-  | otherwise = fmap Seq.fromList . traverse index $ Text.Extra.splitOn (pure '.') t
-  where
-    -- Natural's Read throws on a minus sign rather than failing.
-    index i = if not (Text.null i) && Text.all Char.isDigit i then Read.readMaybe $ Text.unpack i else Nothing
+  | otherwise = fmap Seq.fromList . traverse natural $ Text.Extra.splitOn (pure '.') t
+
+-- | Decimal digits, Nothing for anything else: Natural's Read throws on a
+-- minus sign rather than failing.
+natural :: Text.Text -> Maybe Natural.Natural
+natural i = if not (Text.null i) && Text.all Char.isDigit i then Read.readMaybe $ Text.unpack i else Nothing

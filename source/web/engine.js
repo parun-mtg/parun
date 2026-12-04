@@ -18,9 +18,12 @@ globalThis.parunApply = (json) => {
 globalThis.parunListen = (listener) => {
   dispatch = listener;
 };
+// An event dropped (Parun.Browser.dispatch) clears the page's busy look.
+globalThis.parunDropped = () => postMessage({ dropped: true });
 // The page's first message holds the decks it saved (page.js), mounted
 // before the deck list is read, and the game in progress it kept, read
-// before the engine starts; every other is an event.
+// before the engine starts; every other is an event, with the version of
+// the view it was made on, none from the page's own chrome.
 let savedDecks;
 const savedArrived = new Promise((resolve) => {
   savedDecks = resolve;
@@ -30,7 +33,7 @@ onmessage = ({ data }) => {
   else if ("linked" in data) {
     linked.push(JSON.stringify(data.linked));
     globalThis.parunWake?.();
-  } else dispatch?.(data.type, data.path, data.value);
+  } else dispatch?.(data.type, String(data.version ?? ""), data.path, data.value);
 };
 
 // The data channels to other browsers live on the page (page.js), since a

@@ -153,6 +153,8 @@ codec =
       Arm.payload "PlayerActed" (PlayerActed.codec PlayerId.codec) GameEvent.PlayerActed (\x -> case x of GameEvent.PlayerActed y -> Just y; _ -> Nothing),
       Arm.payload "CountedAct" CountedAct.codec GameEvent.CountedAct (\x -> case x of GameEvent.CountedAct y -> Just y; _ -> Nothing),
       Arm.payload "MulliganDeclared" MulliganDeclared.codec GameEvent.MulliganDeclared (\x -> case x of GameEvent.MulliganDeclared y -> Just y; _ -> Nothing),
+      Arm.payload "PickedToChooseStarter" PlayerId.codec GameEvent.PickedToChooseStarter (\x -> case x of GameEvent.PickedToChooseStarter y -> Just y; _ -> Nothing),
+      Arm.payload "StartingPlayerDetermined" PlayerId.codec GameEvent.StartingPlayerDetermined (\x -> case x of GameEvent.StartingPlayerDetermined y -> Just y; _ -> Nothing),
       Arm.payload "LandPlayed" LandPlayed.codec GameEvent.LandPlayed (\x -> case x of GameEvent.LandPlayed y -> Just y; _ -> Nothing),
       Arm.payload "ManifestedDread" ManifestedDread.codec GameEvent.ManifestedDread (\x -> case x of GameEvent.ManifestedDread y -> Just y; _ -> Nothing),
       Arm.payload "FacedDilemma" FacedDilemma.codec GameEvent.FacedDilemma (\x -> case x of GameEvent.FacedDilemma y -> Just y; _ -> Nothing),
@@ -244,6 +246,8 @@ tagOf x = case x of
   GameEvent.LostTheGame {} -> "LostTheGame"
   GameEvent.LandPlayed {} -> "LandPlayed"
   GameEvent.MulliganDeclared {} -> "MulliganDeclared"
+  GameEvent.PickedToChooseStarter {} -> "PickedToChooseStarter"
+  GameEvent.StartingPlayerDetermined {} -> "StartingPlayerDetermined"
   GameEvent.PlayerActed {} -> "PlayerActed"
   GameEvent.CountedAct {} -> "CountedAct"
   GameEvent.ManifestedDread {} -> "ManifestedDread"
