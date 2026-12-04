@@ -160,8 +160,7 @@
               },
               "tags": [],
               "retention": "Ordinary",
-              "restriction": null,
-              "grantRestriction": {
+              "restriction": {
                 "casts": {
                   "type": "And",
                   "value": []

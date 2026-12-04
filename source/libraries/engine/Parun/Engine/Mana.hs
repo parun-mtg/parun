@@ -768,8 +768,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
           { ManaUnit.manaType = manaType,
             ManaUnit.tags = Set.empty,
             ManaUnit.retention = ManaRetention.Ordinary,
-            ManaUnit.restriction = Nothing,
-            ManaUnit.grantRestriction = Nothing,
+            ManaUnit.restrictions = Set.empty,
             ManaUnit.rider = Nothing,
             ManaUnit.spendTrigger = Nothing,
             ManaUnit.sourceChoices = Nothing,
@@ -1071,8 +1070,7 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
             { ManaUnit.manaType = manaType,
               ManaUnit.tags = productionTagsGiven sourceHere source gs,
               ManaUnit.retention = ManaAddition.retention addition,
-              ManaUnit.restriction = ManaAddition.restriction addition,
-              ManaUnit.grantRestriction = Nothing,
+              ManaUnit.restrictions = Set.fromList (Maybe.maybeToList (ManaAddition.restriction addition)),
               ManaUnit.rider = ManaAddition.rider addition,
               ManaUnit.spendTrigger = spendTriggerOf (TriggeredAbility.name (PendingTrigger.ability pending)) controller source gs =<< ManaAddition.whenSpent addition,
               ManaUnit.sourceChoices = sourceChoicesOf source gs,
@@ -1237,8 +1235,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
           { ManaUnit.manaType = manaType,
             ManaUnit.tags = tags,
             ManaUnit.retention = ManaAddition.retention addition,
-            ManaUnit.restriction = ManaAddition.restriction addition,
-            ManaUnit.grantRestriction = Nothing,
+            ManaUnit.restrictions = Set.fromList (Maybe.maybeToList (ManaAddition.restriction addition)),
             ManaUnit.rider = ManaAddition.rider addition,
             ManaUnit.spendTrigger = do
               controller <- Projection.controllerOf oid gs
@@ -1635,8 +1632,7 @@ lifeForManaUnit manaType =
     { ManaUnit.manaType = manaType,
       ManaUnit.tags = Set.empty,
       ManaUnit.retention = ManaRetention.Ordinary,
-      ManaUnit.restriction = Nothing,
-      ManaUnit.grantRestriction = Nothing,
+      ManaUnit.restrictions = Set.empty,
       ManaUnit.rider = Nothing,
       ManaUnit.spendTrigger = Nothing,
       ManaUnit.sourceChoices = Nothing,
@@ -2028,7 +2024,7 @@ candidatesGiven grants pcs off pid gs =
 --
 -- Nothing where the route is refused; otherwise the CR 106.6 restriction the
 -- permission adds to the mana, Nothing for none. Taken under a grant, the mana
--- carries the grant's restriction (ManaUnit.grantRestriction).
+-- carries the grant's restriction beside its producer's (`restrictUnit`).
 --
 -- Unprinted: a choice between two grants whose restrictions differ; the first
 -- is taken. Parun.CardSpec's "CR 106.6 no card writes a second tap-for-mana
@@ -2046,17 +2042,16 @@ routeAccess mayTake borrowed cost ability
 restrictMana :: ManaRestriction.ManaRestriction -> Mana.Mana -> Mana.Mana
 restrictMana extra = Mana.MkMana . fmap (restrictUnit extra) . unitsOf
 
-restrictUnit :: ManaRestriction.ManaRestriction -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
-restrictUnit extra unit = unit {ManaUnit.grantRestriction = Just extra}
-
--- CR 106.6: every restriction a unit's spending must satisfy, its producer's
--- and its grant's. Kept apart rather than met into one record, which loses
--- Cultivator Drone's "or pay a cost that contains {C}" under Piracy.
+-- CR 106.6: the grant's restriction, kept beside the producer's rather than
+-- met into one record, which loses Cultivator Drone's "or pay a cost that
+-- contains {C}" under Piracy.
 -- data/scenarios' "CR 106.6 Cultivator Drone mana tapped under Piracy casts a
--- colored spell costing {C}" proves the conjunction, and "CR 106.6 mana alice
--- taps from bob's Mishra's Workshop under Piracy" the producer's half.
-restrictionsOf :: ManaUnit.ManaUnit -> [ManaRestriction.ManaRestriction]
-restrictionsOf unit = Maybe.catMaybes [ManaUnit.restriction unit, ManaUnit.grantRestriction unit]
+-- colored spell costing {C}" proves the conjunction, "CR 106.6 Cultivator Drone
+-- mana tapped under Piracy cannot pay a {C} activation" that neither clause
+-- reaches past the other, and "CR 106.6 mana alice taps from bob's Mishra's
+-- Workshop under Piracy" the producer's half.
+restrictUnit :: ManaRestriction.ManaRestriction -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
+restrictUnit extra unit = unit {ManaUnit.restrictions = Set.insert extra (ManaUnit.restrictions unit)}
 
 -- Does this route's ability name someone besides its controller (CR 602.1b)?
 namesAnother :: Maybe (ActivatedAbility.ActivatedAbility c g) -> Bool
@@ -2104,7 +2099,7 @@ data Demand = MkDemand
 -- payableResolutionsGiven builds it from the outer subject plus one
 -- PaymentSubject.Activating per source -- so `admits` asks a membership rather
 -- than re-reading a filter per demand, and `admitsUnder` stays the one reader of
--- a unit's restrictions (`restrictionsOf`).
+-- a unit's restrictions (ManaUnit.restrictions).
 data Supply = MkSupply
   { supplyTypes :: Set.Set ManaType.ManaType,
     -- | The types the mana is, or could be made as: `supplyTypes` before CR
@@ -2141,11 +2136,11 @@ serves supply demand =
 
 -- CR 106.6 / 107.4b: may this unit pay generic mana?
 paysGeneric :: ManaUnit.ManaUnit -> Bool
-paysGeneric = all ManaRestriction.paysGeneric . restrictionsOf
+paysGeneric = all ManaRestriction.paysGeneric . ManaUnit.restrictions
 
 -- CR 106.6, split over one player's pool: the units this payment may draw on,
 -- and the ones it may not. Built on `admitsUnder` below, which is THE one reader
--- of a unit's restrictions (`restrictionsOf`), so payment and payability cannot disagree
+-- of a unit's restrictions (ManaUnit.restrictions), so payment and payability cannot disagree
 -- about which mana is available -- the reason `serves` just above gives for
 -- being one relation.
 --
@@ -2180,7 +2175,7 @@ spendableAmong :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId
 spendableAmong subject cost pid gs = List.partition (admitsUnder subject cost pid gs)
 
 -- CR 106.6 asked of ONE payment: may this mana be spent on it? THE one reader of
--- a unit's restrictions (`restrictionsOf`), which is what keeps the payment road
+-- a unit's restrictions (ManaUnit.restrictions), which is what keeps the payment road
 -- (`spendableAmong` above) and the offer road (payableResolutionsGiven's
 -- `supplyAdmits`) from ever disagreeing -- the reason `serves` gives for being
 -- one relation.
@@ -2239,7 +2234,7 @@ admitsUnder subject cost pid gs =
                in -- A prohibition (Hydraulic Helper) admits exactly the payments a
                   -- permission would refuse, ForNeither among them.
                   if ManaRestriction.prohibits restriction then not named else named
-         in subjectAllows subject unit && all admits (restrictionsOf unit)
+         in subjectAllows subject unit && all admits (ManaUnit.restrictions unit)
 
 -- The ability's own narrowing of what may pay for it (Throne of Eldraine's
 -- "Spend only mana of the chosen color"), asked of every unit before CR 106.6's
@@ -3210,7 +3205,7 @@ plainSupplies clauses oid routes = case ListUtils.nubOrd (fmap (\(activations, _
       Activations.energy activations == 0,
       all ownClaim (Activations.claims activations),
       all plainRoute routes,
-      all (null . restrictionsOf) units ->
+      all (Set.null . ManaUnit.restrictions) units ->
         let times = Activations.times activations
             supply unitsOfOne = rewriteSupply clauses MkSupply {supplyTypes = typesIn unitsOfOne, supplyMade = typesIn unitsOfOne, supplyTags = Set.unions (fmap ManaUnit.tags unitsOfOne), supplyAdmits = Set.empty, supplyGeneric = True}
          in if all ((<= 1) . length) yields
@@ -4182,9 +4177,10 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- source (#6432).
       (narrowed, unnarrowedList) = List.partition ((/= ManaNarrowing.none) . narrowingOf) subjects
       unnarrowed = Set.fromList unnarrowedList
-      admitting unit = case restrictionsOf unit of
-        [] -> foldr Set.insert unnarrowed (filter (`subjectAllows` unit) narrowed)
-        _ -> Set.fromList (fmap fst (filter (\(_, ok) -> ok unit) admittedBy))
+      admitting unit =
+        if Set.null (ManaUnit.restrictions unit)
+          then foldr Set.insert unnarrowed (filter (`subjectAllows` unit) narrowed)
+          else Set.fromList (fmap fst (filter (\(_, ok) -> ok unit) admittedBy))
       -- CR 609.4b, resolved ONCE for this whole question and applied to both
       -- halves of the board: a rewrite reaching the pool but not the untapped
       -- sources (or the other way round) would make this disagree with `spend`
