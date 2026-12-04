@@ -483,6 +483,14 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- no number at all. A missing power or toughness gets its 0 at the leaf
         -- (the Measure arm, under Filter.zeroMissingPowerToughness), and a CDA's
         -- calculation from determineWith.
+        --
+        -- Except under a Times whose factor is 0: the factor is the gate ("if
+        -- this spell's madness cost was paid, ... X ... instead"), and a gated-off
+        -- term is never read, so Avacyn's Judgment cast from hand (CR 702.35b's
+        -- cost unpaid) divides 2 with no X announced, as the scenario
+        -- avacyns-judgment-cast-from-hand-divides-two-among-its-targets proves.
+        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes factor _))
+          | recur factor == Just 0 -> Just 0
         Quantity.Arithmetic arithmetic -> fmap calculate (traverse recur arithmetic)
         -- Nothing propagates from the value as from any operand (the Arithmetic arm
         -- says why), but NOT from a limit: "not more than the creature's toughness"
