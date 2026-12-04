@@ -184,10 +184,13 @@ event context creature c = case c of
     | [DamageRecipient.Player relation] <- Set.toList recipients -> do
         (one, that) <- described context f
         (whom, player') <- player relation
-        [other ("Whenever " <> one <> " deals combat damage to " <> whom) [(thatPlayer, player'), (combatDamager, that)]]
+        -- Free: the damager is "it" (Stensia Masquerade) or "that creature".
+        word <- ["it", that]
+        [other ("Whenever " <> one <> " deals combat damage to " <> whom) [(thatPlayer, player'), (combatDamager, word)]]
     | Set.null recipients -> do
         (one, that) <- described context f
-        [other ("Whenever " <> one <> " deals combat damage") [(combatDamager, that)]]
+        word <- ["it", that]
+        [other ("Whenever " <> one <> " deals combat damage") [(combatDamager, word)]]
   -- Stensia's "one or more players": the first time is one occurrence however
   -- many players that damage reached.
   TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) Nothing recipients 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence)
