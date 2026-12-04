@@ -51,6 +51,7 @@ import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.AttackerUnblocked as AttackerUnblocked
+import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.BecameAttached as BecameAttached
 import qualified Parun.Types.BecameAttacked as BecameAttacked
@@ -1126,6 +1127,8 @@ anyTriggerReads event = case event of
   GameEvent.BecameMonarch {} -> True
   GameEvent.TookInitiative {} -> True
   GameEvent.MulliganDeclared {} -> False
+  GameEvent.PickedToChooseStarter {} -> False
+  GameEvent.StartingPlayerDetermined {} -> False
   GameEvent.Discarded {} -> True
   GameEvent.Milled {} -> False
   GameEvent.Drew {} -> True
@@ -1537,7 +1540,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                         : [DamageRecipient.Permanent CardType.Battle (Filter.Type.And []) | PermanentsDealDamageToPlayer.orBattle p]
                     ),
                 DamageTrigger.atLeast = 0,
-                DamageTrigger.frequency = TriggerFrequency.EveryTime
+                DamageTrigger.frequency = TriggerFrequency.EveryTime,
+                DamageTrigger.batching = Batching.EachOccurrence
               }
         )
         event

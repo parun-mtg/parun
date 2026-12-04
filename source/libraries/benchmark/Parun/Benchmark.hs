@@ -519,7 +519,7 @@ decisionIn registry deck =
               Play.Game.underneath (State.put (Just (Asked.game asked)))
               Play.Game.stop (Text.pack "found")
         _ -> Answerer.unwrap (Play.Game.bot lifted) asked
-      taken = snd (Identity.runIdentity (State.runStateT (Play.Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (seeded 3) Map.empty (Command.seated 1 (deck :| [deck]))) Nothing))
+      taken = snd (Identity.runIdentity (State.runStateT (Play.Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (seeded 3) Map.empty Nothing (Command.seated 1 (deck :| [deck]))) Nothing))
    in maybe (Exception.Extra.throw (userError "no decision from turn 3 on")) pure taken
 
 main :: (Stack.HasCallStack) => IO ()

@@ -84,6 +84,23 @@
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
+          ast-grep =
+            let
+              tree = fileset.toSource {
+                root = ./.;
+                fileset = fileset.unions [
+                  ./rules
+                  ./sgconfig.yml
+                  ./source
+                ];
+              };
+            in
+            pkgs.runCommand "parun-ast-grep-check" { nativeBuildInputs = [ pkgs.ast-grep ]; } ''
+              cd ${tree}
+              ast-grep scan source
+              touch "$out"
+            '';
+
           cabal = pkgs.runCommand "parun-cabal-check" { nativeBuildInputs = [ pkgs.cabal-install ]; } ''
             cd ${source}
             cabal check --ignore=option-optimize
@@ -179,6 +196,7 @@
 
             nativeBuildInputs = [
               cabal-gild.packages.${system}.default
+              pkgs.ast-grep
               pkgs.bash
               pkgs.gh
               pkgs.git

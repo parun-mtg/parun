@@ -11,6 +11,8 @@ data RestrictedAction
     TurnFaceUp
   | -- | It can't phase in (CR 702.26c).
     PhaseIn
+  | -- | It can't transform, nor convert (CR 701.27a, 701.28g).
+    Transform
   | -- | It can't gain the designation (CR 701.60a's "becomes suspected").
     BecomeDesignated Designation.Designation
   deriving (Eq, Ord, Show)

@@ -93,6 +93,7 @@ import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
@@ -512,9 +513,10 @@ colorRuns perColor howMany
 -- one route per mode. A mode adding no mana contributes an empty route, which
 -- the supply model ignores.
 --
--- Takes a PRE-PROJECTED board, because every caller asks this of every source a
--- player controls, and each of the two projection reads here was a fresh gather
--- per source (#200).
+-- Takes the source's projection (sourceProjection), because every caller asks
+-- this of every source a player controls, and each of the two projection reads
+-- here was a fresh gather per source (#200); pricedOptionsVisiting shares it
+-- with the units' stamps.
 --
 -- The FOURTH element is the selection's clauses in printed order, each with the
 -- mana it OFFERS: a clause whose printed "if" (Clause.condition) fails on this
@@ -543,12 +545,9 @@ colorRuns perColor howMany
 -- and no other clause of a route can stand in for -- Parun.Types.ManaOption
 -- carries it onward for the same reason. Nothing for CR 305.6's intrinsic route,
 -- which is printed on no card and whose one clause is minted here.
-manaRoutesOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
-manaRoutesOfGiven pcs oid gs =
-  let pc
-        | Set.member oid (GameState.battlefield gs) = Projection.projectGiven pcs oid gs
-        | otherwise = Projection.projectEachGiven pcs oid gs
-      -- CR 113.6 / 113.6m: only the routes functioning in the object's zone,
+manaRoutesOfGiven :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
+manaRoutesOfGiven pc oid gs =
+  let -- CR 113.6 / 113.6m: only the routes functioning in the object's zone,
       -- as Parun.Engine.Activatable.abilitiesForGiven reads it: Jack-o'-Lantern
       -- in a graveyard offers its "Exile this card from your graveyard" and an
       -- Ashnod's Altar there nothing, which data/scenarios'
@@ -574,6 +573,13 @@ manaRoutesOfGiven pcs oid gs =
       fromAbilities = concatMap selectionRoutes (filter (\ability -> ManaAbility.isManaAbility ability && functionsHere ability) (Projection.abilitiesFromCharacteristics (Projection.fullView gs) pc oid gs))
    in fromSubtypes <> fromAbilities
 
+-- `oid`'s projection on `gs`, out of `pcs` where it holds the id: a board of
+-- `gs` (Projection.projectBoard's two maps, either or both, or Map.empty).
+sourceProjection :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
+sourceProjection pcs oid gs
+  | Set.member oid (GameState.battlefield gs) = Projection.projectGiven pcs oid gs
+  | otherwise = Projection.projectEachGiven pcs oid gs
+
 -- What tapping this object for mana could actually put in a pool: every route
 -- above with each ManaProduction resolved to a concrete type, so one entry per
 -- (route, colour choice) pair. `traverse` over the list applicative is that
@@ -595,8 +601,8 @@ manaRoutesOfGiven pcs oid gs =
 manaYieldsOf :: ObjectId.ObjectId -> GameState.GameState -> [Mana.Mana]
 manaYieldsOf = manaYieldsOfGiven Map.empty
 
--- The same yields against a pre-projected board, which is manaRoutesOfGiven's
--- argument and carries its reason (#200).
+-- The same yields against a pre-projected board, which sourceProjection reads
+-- for manaRoutesOfGiven and which carries its reason (#200).
 manaYieldsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [Mana.Mana]
 manaYieldsOfGiven pcs oid gs = ListUtils.nubOrd (fmap (Mana.MkMana . yieldUnits) (manaOptionsOfGiven pcs oid gs))
 
@@ -1006,17 +1012,18 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
             (Map.fromList [(Binding.triggerSource, Set.singleton (Recipient.ToObject source)), (Binding.you, Set.singleton (Recipient.ToPlayer controller))])
         resolutionReads = Players.resolution (`Projection.controllerWithLastKnown` gs) (`Game.ownerWithLastKnown` gs) (`Game.acquisitionOf` gs) bound (Plane.rangePerspective source controller gs) controller gs
         context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Just controller) source)
+        sourceHere = Projection.project source gs
         unitOf addition manaType =
           ManaUnit.MkManaUnit
             { ManaUnit.manaType = manaType,
-              ManaUnit.tags = productionTagsGiven Map.empty source gs,
+              ManaUnit.tags = productionTagsGiven sourceHere source gs,
               ManaUnit.retention = ManaAddition.retention addition,
               ManaUnit.restriction = ManaAddition.restriction addition,
               ManaUnit.rider = ManaAddition.rider addition,
               ManaUnit.spendTrigger = spendTriggerOf (TriggeredAbility.name (PendingTrigger.ability pending)) controller source gs =<< ManaAddition.whenSpent addition,
               ManaUnit.sourceChoices = sourceChoicesOf source gs,
               ManaUnit.sourceLastExiled = lastExiledWith Nothing (Game.acquisitionOf source gs) source gs,
-              ManaUnit.producer = producerOf Map.empty source gs
+              ManaUnit.producer = producerOf sourceHere source gs
             }
         adds addition
           | List.notElem pid (Maybe.fromMaybe [] (Players.named resolutionReads gs (ManaAddition.player addition))) = [[]]
@@ -1141,7 +1148,9 @@ manaRepricingsGiven paid poolBoard pcs oid gs = ListUtils.nubOrd (pricedOptionsV
 -- the same choice. Unshared: manaOptionsOfGiven forces the offered half alone.
 pricedOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
 pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
-  let tags = productionTagsGiven pcs oid gs
+  let -- The source's projection, read by its routes and stamped on every unit.
+      here = sourceProjection pcs oid gs
+      tags = productionTagsGiven here oid gs
       choices = sourceChoicesOf oid gs
       -- CR 106.6, stamped from the instruction that adds the unit: the
       -- restriction is the addition's (CR 106.6a), so every unit one AddMana
@@ -1179,7 +1188,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
               spendTriggerOf reader controller oid gs whenSpent,
             ManaUnit.sourceChoices = choices,
             ManaUnit.sourceLastExiled = lastExiledWith reader (Game.acquisitionFor reader oid gs) oid gs,
-            ManaUnit.producer = producerOf pcs oid gs
+            ManaUnit.producer = producerOf here oid gs
           }
       -- CR 106.3's count, read off the BOARD rather than off the card: Cabal
       -- Coffers' "Add {B} for each Swamp you control" is ONE instruction whose
@@ -1300,7 +1309,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
               Offers spread _ | spread /= ColorSpread.OneColor && offeredCount /= pricedCount -> [(o, p) | o <- offered, p <- priced]
               _ | not (sameShape offeredProduced pricedProduced) -> [(o, p) | o <- offered, p <- priced]
               _ -> zip offered priced
-   in concatMap expand (manaRoutesOfGiven pcs oid gs)
+   in concatMap expand (manaRoutesOfGiven here oid gs)
 
 -- Every unit one option adds, whoever gets it, in printed order within each
 -- recipient's share (Parun.Types.ManaOption.yield).
@@ -1421,9 +1430,11 @@ sourceChoicesOf oid gs = case Game.lookupObject oid gs of
 -- data/scenarios/tecutlan-discovers-with-mana-it-made-while-blood-moon-had-taken-its-trigger.json
 -- and data/scenarios/thespian-s-stage-copying-tecutlan-discovers-with-mana-it-made-before.json
 -- are the proofs.
-producerOf :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
-producerOf pcs oid gs = case Game.lookupObject oid gs of
-  Just _ | readsOwnMana (Projection.projectGiven pcs oid gs) || any (readsOwnMana . (`Projection.copiableCharacteristics` gs)) (Map.keys (GameState.objects gs)) -> Just oid
+--
+-- `here` is `oid`'s projection on `gs`.
+producerOf :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
+producerOf here oid gs = case Game.lookupObject oid gs of
+  Just _ | readsOwnMana here || any (readsOwnMana . (`Projection.copiableCharacteristics` gs)) (Map.keys (GameState.objects gs)) -> Just oid
   _ -> Nothing
   where
     readsOwnMana = any (triggerReadsProducer . TriggeredAbility.condition) . PC.triggeredAbilities
@@ -1487,9 +1498,11 @@ lastExiledWith reader acquisition oid gs = Game.lastExiled (Game.linkedPile Noth
 -- A source gone by then is read on its last known information (CR 608.2h):
 -- the mana Radiant Lotus adds after its own cost sacrificed it is still mana
 -- from an artifact.
-productionTagsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ProductionTag.ProductionTag
-productionTagsGiven pcs oid gs =
-  let characteristics = Projection.projectWithLastKnown pcs oid gs
+--
+-- `here` is `oid`'s projection on `gs`, read where it has no last-known record.
+productionTagsGiven :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ProductionTag.ProductionTag
+productionTagsGiven here oid gs =
+  let characteristics = maybe here LastKnown.characteristics (Game.lastKnownOf oid gs)
    in Set.unions
         [ if Set.member Supertype.Snow (PC.supertypes characteristics) then Set.singleton ProductionTag.Snow else Set.empty,
           -- Forsworn Paladin's "mana from a Treasure" and Bat Colony's "mana from a
@@ -1857,7 +1870,7 @@ manaSourcesGiven inFlight capacity grants pcs off effects pid gs =
       -- the tap and sickness rules reach only such a cost. A Blood Pet is a
       -- black source while tapped and on the turn it arrives, because
       -- "Sacrifice this creature: Add {B}" is neither (#1116).
-      isSource oid = any (\(cost, restrictions, ability, _) -> Maybe.isJust (routeAccess (mayTakeRoute (Set.member oid mine || Set.member oid owned) pid oid gs) (borrowed oid) cost ability) && not (inFlightRoute inFlight oid ability) && Activations.times (capacity ForOffer pcs pid oid cost restrictions ability gs) > 0) (manaRoutesOfGiven routesBoard oid gs)
+      isSource oid = any (\(cost, restrictions, ability, _) -> Maybe.isJust (routeAccess (mayTakeRoute (Set.member oid mine || Set.member oid owned) pid oid gs) (borrowed oid) cost ability) && not (inFlightRoute inFlight oid ability) && Activations.times (capacity ForOffer pcs pid oid cost restrictions ability gs) > 0) (manaRoutesOfGiven (sourceProjection routesBoard oid gs) oid gs)
       -- CR 602.2's permission past control: the {T} routes an effect lets
       -- this player tap for mana (`borrowed`, Piracy).
       borrowed = PlayerEffect.tapForManaGrants effects gs

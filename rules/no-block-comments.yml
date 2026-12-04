@@ -1,0 +1,10 @@
+id: no-block-comments
+language: haskell
+severity: error
+message: Prefer line comments to block comments.
+note: docs/style-guide.md, "Language".
+rule:
+  any:
+    - kind: comment
+    - kind: haddock
+  regex: '\A\{-'

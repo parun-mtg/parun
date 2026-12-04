@@ -76,6 +76,14 @@ jobs:
         with:
           path: dist-wasm
           key: ${{ steps.cache.outputs.cache-primary-key }}
+  ast-grep:
+    name: ast-grep
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nixbuild/nix-quick-install-action@v35
+      - run: nix build --print-build-logs .#checks.x86_64-linux.ast-grep
   cabal:
     name: Cabal
     if: github.event_name != 'push'

@@ -3,6 +3,7 @@ module Parun.Types.DamageTrigger where
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActingPermanent as ActingPermanent
+import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.Keyword as Keyword
@@ -25,6 +26,10 @@ data DamageTrigger = MkDamageTrigger
     -- | FirstTimeEachTurn for Stensia's "for the first time each turn": one
     -- occurrence per damager per turn, whichever recipients the first damage
     -- reached.
-    frequency :: TriggerFrequency.TriggerFrequency
+    frequency :: TriggerFrequency.TriggerFrequency,
+    -- | OneOrMore for Briarbridge Patrol's "to one or more creatures": one
+    -- occurrence per damager per damage event, however many recipients it
+    -- reached (CR 603.2c).
+    batching :: Batching.Batching
   }
   deriving (Eq, Ord, Show)

@@ -9,6 +9,7 @@ import qualified Data.Set as Set
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Activator as Activator
+import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Condition as Condition
@@ -141,7 +142,8 @@ dealsCombatDamageToAPlayer =
         DamageTrigger.kind = Just DamageKind.Combat,
         DamageTrigger.recipients = Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)),
         DamageTrigger.atLeast = 0,
-        DamageTrigger.frequency = TriggerFrequency.EveryTime
+        DamageTrigger.frequency = TriggerFrequency.EveryTime,
+        DamageTrigger.batching = Batching.EachOccurrence
       }
 
 -- | CR 305.6's intrinsic mana ability is "{T}: Add [the type]", printed on no card

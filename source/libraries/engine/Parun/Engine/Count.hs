@@ -983,6 +983,8 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
+  GameEvent.PickedToChooseStarter _ -> Nothing
+  GameEvent.StartingPlayerDetermined _ -> Nothing
   -- CR 702.29c's cycling records no characteristics snapshot -- the Moved event
   -- the same discard emits is what carries one -- so there is nothing here for
   -- an EventShape to match against.

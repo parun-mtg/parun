@@ -3673,6 +3673,8 @@ castOf event = case event of
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
+  GameEvent.PickedToChooseStarter _ -> Nothing
+  GameEvent.StartingPlayerDetermined _ -> Nothing
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.Revealed {} -> Nothing
@@ -3909,6 +3911,8 @@ abilityResolved event = case event of
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
+  GameEvent.PickedToChooseStarter _ -> Nothing
+  GameEvent.StartingPlayerDetermined _ -> Nothing
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.Revealed {} -> Nothing
@@ -4014,6 +4018,8 @@ discardOf event = case event of
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
+  GameEvent.PickedToChooseStarter _ -> Nothing
+  GameEvent.StartingPlayerDetermined _ -> Nothing
   GameEvent.Revealed {} -> Nothing
   GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
@@ -4312,6 +4318,8 @@ movedChange event = case event of
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
+  GameEvent.PickedToChooseStarter _ -> Nothing
+  GameEvent.StartingPlayerDetermined _ -> Nothing
   GameEvent.Revealed {} -> Nothing
   GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
@@ -4436,6 +4444,8 @@ damageDealt event = case event of
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
+  GameEvent.PickedToChooseStarter _ -> Nothing
+  GameEvent.StartingPlayerDetermined _ -> Nothing
   GameEvent.Revealed {} -> Nothing
   GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
@@ -4743,6 +4753,8 @@ lifeChangeOf direction event = case event of
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
+  GameEvent.PickedToChooseStarter _ -> Nothing
+  GameEvent.StartingPlayerDetermined _ -> Nothing
   GameEvent.Revealed {} -> Nothing
   GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing

@@ -36,6 +36,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Types.Daytime as Daytime
@@ -45,6 +46,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.RestrictedAction as RestrictedAction
 
 -- | CR 702.145: does this permanent have daybound, or nightbound, as the layer
 -- fold leaves it?
@@ -87,7 +89,11 @@ dueToTurn pcs gs = case GameState.daytime gs of
     let due oid = case designation of
           Daytime.Night -> hasKeyword Keyword.Daybound pcs oid && Game.isFrontFaceUp oid gs
           Daytime.Day -> hasKeyword Keyword.Nightbound pcs oid && not (Game.isFrontFaceUp oid gs)
-     in filter due (Set.toAscList (GameState.battlefield gs))
+     in -- CR 101.2: a printed "can't transform" (Bound by Moonsilver) has no
+        -- daybound exception, so it holds this sweep too. Asked here rather
+        -- than in `turnDue`, so a held permanent is not reported as turning
+        -- and `settle` does not loop on it.
+        filter (\oid -> not (ObjectRestriction.prohibited RestrictedAction.Transform oid gs)) (filter due (Set.toAscList (GameState.battlefield gs)))
 
 -- | CR 702.145c/f, performed: turn every permanent `dueToTurn` names over, and
 -- report whether any turned.
