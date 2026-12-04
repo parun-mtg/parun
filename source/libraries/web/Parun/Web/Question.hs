@@ -424,7 +424,7 @@ replaced old new screen =
 -- the card being read and the log.
 view :: Naming.Naming -> Request.Request -> Screen -> Html.Html Event
 view naming request screen =
-  table naming request screen (autoPass (level screen)) (barControls True (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues naming request (selected screen) (focus screen)) $
+  table naming request screen (autoPass (level screen)) (barControls (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues naming request (selected screen) (focus screen)) $
     foldMap (pure . eyebrow naming) (Request.view request)
       <> turnBegun naming (viewerOf request) screen
       <> [Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] (Mana.rich problem) | problem <- Maybe.maybeToList (Request.problem request)]
@@ -492,7 +492,7 @@ watching naming facing deciding conceded request screen = do
           | PlayerView.active b /= PlayerView.viewer b -> Text.unpack (Wording.player naming (PlayerView.active b)) <> " is taking their turn\x2026"
         _ -> "Moving on\x2026"
       shown = request {Request.view = fmap (\b -> b {PlayerView.priority = Nothing}) (Request.view request), Request.question = (Request.question request) {Question.offer = R.Null}}
-  pure . table naming shown screen (autoPass (level screen)) (barControls True (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing)) $
+  pure . table naming shown screen (autoPass (level screen)) (barControls (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing)) $
     foldMap (pure . eyebrow naming) (Request.view request) <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
 
 -- | What the game waits on while these seats decide, or the other
@@ -535,10 +535,10 @@ autoPass current =
     ]
 
 -- | The turn bar's controls: the menu button, whose menu (page.js) leaves
--- the game for the home screen where `asked`, and concedes (CR 104.3a) by
--- the event given where the seat may.
-barControls :: Bool -> Maybe Event -> [Html.Html Event]
-barControls asked concede = [Bar.settingsButton Icon.MkMenu "Menu" (if asked then Just MkHome else Nothing) concede]
+-- the game for the home screen, and concedes (CR 104.3a) by the event
+-- given where the seat may.
+barControls :: Maybe Event -> [Html.Html Event]
+barControls concede = [Bar.settingsButton Icon.MkMenu "Menu" (Just MkHome) concede]
 
 -- | The links a log entry's names make: to the sheet of each object the
 -- view shows.
