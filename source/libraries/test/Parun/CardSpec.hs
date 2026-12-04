@@ -6738,7 +6738,10 @@ investigateMisflagged :: Face.Face Card.Type.Card -> Bool
 investigateMisflagged face = says /= not (null flagged) || not (all makesClue flagged)
   where
     says = any (`elem` fmap Text.pack ["investigate", "investigates"]) (Text.split (not . Char.isAlpha) (Text.toLower (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))))
-    flagged = [Create.card c | Effect.Create c <- cardAuthoredEffects face, Create.investigate c]
+    flagged = fmap Create.card (filter Create.investigate (Maybe.mapMaybe created (cardAuthoredEffects face)))
+    created effect = case effect of
+      Effect.Create c -> Just c
+      _ -> Nothing
     makesClue token = any (elem Subtype.Clue . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
 
 anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
