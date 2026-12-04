@@ -1,0 +1,149 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Remorseless Punishment",
+      "oracleText": "Target opponent loses 5 life unless that player discards two cards or sacrifices a creature or planeswalker of their choice. Repeat this process once.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Repeat",
+                    "value": {
+                      "again": {
+                        "type": "MoreTimes",
+                        "value": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      },
+                      "body": [
+                        {
+                          "type": "ForEach",
+                          "value": {
+                            "body": [
+                              {
+                                "type": "LoseLife",
+                                "value": {
+                                  "player": {
+                                    "type": "InSlot",
+                                    "value": "loser"
+                                  },
+                                  "quantity": {
+                                    "type": "Literal",
+                                    "value": 5
+                                  }
+                                }
+                              }
+                            ],
+                            "payGate": {
+                              "branch": "IfNotPaid",
+                              "cost": {
+                                "components": [
+                                  {
+                                    "type": "Sacrifice",
+                                    "value": {
+                                      "count": {
+                                        "type": "Fixed",
+                                        "value": 1
+                                      },
+                                      "whichPermanents": {
+                                        "type": "Or",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Planeswalker"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                ],
+                                "mana": []
+                              },
+                              "orCosts": [
+                                {
+                                  "components": [
+                                    {
+                                      "type": "DiscardCards",
+                                      "value": {
+                                        "count": {
+                                          "type": "Fixed",
+                                          "value": 2
+                                        },
+                                        "whichCards": {
+                                          "type": "And",
+                                          "value": []
+                                        }
+                                      }
+                                    }
+                                  ],
+                                  "mana": []
+                                }
+                              ],
+                              "payer": {
+                                "type": "InSlot",
+                                "value": "target"
+                              }
+                            },
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "target"
+                            },
+                            "slot": "loser"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "IsPlayer",
+                  "value": "Opponent"
+                },
+                "pool": {
+                  "type": "Players"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

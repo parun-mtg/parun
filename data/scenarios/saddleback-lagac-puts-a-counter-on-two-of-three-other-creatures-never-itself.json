@@ -1,0 +1,226 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "manaPool": "GGGG",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears",
+      "ready": true
+     },
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "ready": true
+     },
+     {
+      "card": "Craw Wurm",
+      "label": "wurm",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Saddleback Lagac",
+      "label": "lagac"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "Saddleback Lagac's enter trigger supports 2: up to two other target creatures each get a +1/+1 counter.",
+ "note": "Three other creatures stand by, so the cap of two is observable; the Lagac itself is not offered (CR 701.41a 'other'). Relief Captain's support 3 is the same wording with another number.",
+ "timeline": [
+  {
+   "do": {
+    "Cast": {
+     "object": "$lagac"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": "Pass",
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "View": {
+     "of": "Prompt",
+     "is": {
+      "kind": "AnnounceTargets",
+      "offer": {
+       "source": "trigger of Saddleback Lagac",
+       "recipients": [
+        [
+         "creatures",
+         [
+          [
+           "Creature",
+           "$bears"
+          ],
+          [
+           "Creature",
+           "$giant"
+          ],
+          [
+           "Creature",
+           "$wurm"
+          ]
+         ]
+        ]
+       ],
+       "amounts": [
+        [
+         "creatures",
+         2
+        ]
+       ]
+      }
+     }
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": {
+    "ChooseTargets": {
+     "creatures": [
+      "$bears",
+      "$wurm"
+     ]
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": "Pass",
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Counters": {
+     "count": 1,
+     "kind": {
+      "type": "PlusOnePlusOne"
+     },
+     "object": "$bears"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Counters": {
+     "count": 0,
+     "kind": {
+      "type": "PlusOnePlusOne"
+     },
+     "object": "$giant"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Counters": {
+     "count": 1,
+     "kind": {
+      "type": "PlusOnePlusOne"
+     },
+     "object": "$wurm"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Counters": {
+     "count": 0,
+     "kind": {
+      "type": "PlusOnePlusOne"
+     },
+     "object": "Saddleback Lagac"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  }
+ ]
+}
