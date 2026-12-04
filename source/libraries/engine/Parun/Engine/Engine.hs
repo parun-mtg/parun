@@ -144,6 +144,7 @@ import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.RestartSignal as RestartSignal
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RevealWindow as RevealWindow
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.Snapshots as Snapshots
@@ -453,20 +454,19 @@ openTurn = do
 -- only ever CLEARS, which is what makes the sampling sound: a discrepancy proves
 -- control changed, while granting from a sample would invent continuity across
 -- the gap between two samples. Derives the check the same way `settleAll` writes
--- it, so the two cannot disagree about who controls what.
-checkControlContinuity :: Game.Type.Game ()
+-- it, so the two cannot disagree about who controls what. Reports whether it
+-- dropped any.
+checkControlContinuity :: Game.Type.Game Bool
 checkControlContinuity = do
   gs <- State.get
   let grants = Projection.controlGrants gs
-      interrupted oid objs = case Map.lookup oid objs of
-        Nothing -> objs
-        Just obj -> case Object.sickness obj of
-          Sickness.Sick -> objs
-          Sickness.Settled p ->
-            if Projection.controllerOfGiven grants oid gs == Just p
-              then objs
-              else Map.insert oid obj {Object.sickness = Sickness.Sick} objs
-  State.put gs {GameState.objects = foldr interrupted (GameState.objects gs) (Set.toList (GameState.battlefield gs))}
+      interrupted oid = case Object.sickness <$> Game.lookupObject oid gs of
+        Just (Sickness.Settled p) -> Projection.controllerOfGiven grants oid gs /= Just p
+        _ -> False
+      resickened = filter interrupted (Set.toList (GameState.battlefield gs))
+  Monad.unless (null resickened) $
+    State.put gs {GameState.objects = foldr (Map.adjust (\obj -> obj {Object.sickness = Sickness.Sick})) (GameState.objects gs) resickened}
+  pure (not (null resickened))
 
 -- CR 702.30a's clock, one seat at a time: `pid`'s upkeep is beginning, so an
 -- open window of theirs moves on one place and one that has already run its
@@ -746,7 +746,12 @@ advanceSagas phase pid = do
 -- sentence and CR 800.4b's SECOND are enforced at the head of
 -- `Event.createTokens`. `boards` are settlePasses'.
 placePendingTriggers :: [GameState.GameState] -> Game.Type.Game Bool
-placePendingTriggers boards = do
+placePendingTriggers = placePendingTriggersGiven Nothing
+
+-- placePendingTriggers, CR 603.8's scan of the live board reading `given`, a
+-- Snapshot of it (settlePasses).
+placePendingTriggersGiven :: Maybe Snapshot.Snapshot -> [GameState.GameState] -> Game.Type.Game Bool
+placePendingTriggersGiven given boards = do
   gs <- State.get
   let -- The unscanned events with their CR 608.2f groups still on them, which
       -- every gatherer below reads: a group's CR 603.10 sample is the board as
@@ -769,7 +774,7 @@ placePendingTriggers boards = do
   -- question for the controller of a delayed entry that matched two simultaneous
   -- occurrences -- and it is asked BEFORE the watermark below moves, so the game
   -- the question carries is the one the batch occurred in.
-  (pending, surviving) <- Event.gatherTriggers logged boards gs
+  (pending, surviving) <- Event.gatherTriggers given logged boards gs
   -- MODIFY rather than put the snapshot back: the gather above may have asked a
   -- question, and Game.choose stamps Bookkeeping.lastChoice, which CR 104.4b's
   -- mandatory-loop watchdog reads. Putting `gs` would drop that stamp. Nothing
@@ -1451,6 +1456,12 @@ learnReferenceNames = do
 settleForPriority :: Game.Type.Game ()
 settleForPriority = Monad.void performSettle
 
+-- settleForPriority, answering the settle's last Snapshot with the state it was
+-- taken of where nothing since has written a field a snapshot reads
+-- (settlePasses), for the menu at the grant after it (priorityDecision).
+settleHanding :: Game.Type.Game (Maybe (Snapshot.Snapshot, GameState.GameState))
+settleHanding = snd <$> performSettleHanding
+
 -- CR 117.5: each time a player would receive priority, sweep expired "for as
 -- long as" effects, perform state-based actions, then -- on a pass that performed
 -- none -- put triggered abilities on the stack, repeating until none of the three
@@ -1478,20 +1489,29 @@ settleForPriority = Monad.void performSettle
 -- controller choose (placeChosen; docs/decisions.md, "Which stack a Grand
 -- Melee trigger goes on").
 performSettle :: Game.Type.Game Bool
-performSettle = do
+performSettle = fst <$> performSettleHanding
+
+-- performSettle, with settleHanding's snapshot. Closing a reveal window writes
+-- only Object.revealed, which no module in a Snapshot's import closure reads.
+performSettleHanding :: Game.Type.Game (Bool, Maybe (Snapshot.Snapshot, GameState.GameState))
+performSettleHanding = do
   -- CR 725.1f / 725.2f: the boards CR 725.1c's or 725.2c's check left behind
   -- (Resolve.Common.checkWithoutPriority) open this settle's.
   held <- State.gets (Snapshots.heldBoards . GameState.snapshots)
   State.modify' (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = []}})
-  acted <- settlePasses 0 held
+  settled <- settlePasses 0 held
   State.modify' (Event.closeReveal RevealWindow.UntilPriority)
-  pure acted
+  pure settled
 
 -- performSettle, `passes` passes into a run with nobody asked anything
 -- (Departure.passesSince). `boards` are the states this settle stood in before
 -- each state-based action check that performed something since triggers were
 -- last placed, oldest first: the boards CR 603.8 reads (Trigger.stateTriggers).
-settlePasses :: Natural.Type.Natural -> [GameState.GameState] -> Game.Type.Game Bool
+--
+-- Also answers the last pass's state-based action Snapshot, with the state it
+-- was taken of, where `readsLike` holds from there to the settle's end; the CR
+-- 603.8 scan reads it where `readsLike` holds up to the scan.
+settlePasses :: Natural.Type.Natural -> [GameState.GameState] -> Game.Type.Game (Bool, Maybe (Snapshot.Snapshot, GameState.GameState))
 settlePasses passes boards = do
   begun <- State.gets (Bookkeeping.lastChoice . GameState.bookkeeping)
   -- CR 612.7: FIRST, so every state-based action and state trigger below reads
@@ -1572,15 +1592,22 @@ settlePasses passes boards = do
   -- CR 603.8: the board before this check, which a state trigger armed on it
   -- has triggered on if the check acts and placement waits.
   board <- State.get
-  acted <- Sba.performStateBasedActions (Resolve.runDamageRewriteEffect playSubgame) boards
+  (acted, judged) <- Sba.performStateBasedActions (Resolve.runDamageRewriteEffect playSubgame) boards
   -- CR 614.1a: a loss the pass replaced (Lich's Mirror) ran its effects inside
   -- the pass (its `instead`); anything else queued runs HERE, before the
   -- triggers are placed.
+  unqueued <- State.gets (Seq.null . StoredEffects.pendingReplacementEffects . GameState.stored)
   Resolve.runReplacementEffects playSubgame
+  scanning <- State.get
+  -- A check that acted wrote the board; one that did not wrote nothing a
+  -- Snapshot reads but what `readsLike` compares, and an empty queue runs
+  -- nothing.
+  let readable = not acted && unqueued && readsLike (snd judged) scanning
   -- CR 704.3: triggers wait for a check that performs no state-based action, so
   -- a pass that acted repeats the check first. Proved by the scenario "CR 704.3
   -- triggers from two state-based action passes go on the stack together".
-  placed <- if acted then pure False else placePendingTriggers boards
+  placed <- if acted then pure False else placePendingTriggersGiven (if readable then Just (fst judged) else Nothing) boards
+  fighting <- State.gets (TurnRegisters.combat . GameState.turn)
   -- Last, and for the same reason the conditional sweep runs first: all three read
   -- state this settle can still change -- CONTROL for all three, and CARD TYPES
   -- for the CR 506.4 scan. Outside the recursion guard on purpose: none makes
@@ -1592,8 +1619,9 @@ settlePasses passes boards = do
   -- 506.4 asks about combat, CR 302.6 about summoning sickness and CR 701.54a
   -- about the designation, and none reads what another writes.
   State.modify' Combat.removeChanged
-  checkControlContinuity
-  Ring.endOnControlChange
+  fought <- State.gets (TurnRegisters.combat . GameState.turn)
+  resickened <- checkControlContinuity
+  unmarked <- Ring.endOnControlChange
   -- CR 104.4b inside the recursion too: a pass that keeps acting with nobody
   -- asked anything is a loop of its own -- a borrowed Lich's Mirror replacing
   -- the same loss every pass, which its ruling calls a draw. A game that has
@@ -1601,12 +1629,36 @@ settlePasses passes boards = do
   passed <- Departure.passesSince begun passes
   Departure.checkMandatoryLoop passed
   ended <- State.gets (Maybe.isJust . GameState.result)
-  more <- if not ended && (swept || returned || phasedIn || orphaned || dayNight || designated || sampledControl || unpaired || unsectored || acted || placed) then settlePasses passed (if acted then boards <> [board] else []) else pure False
-  pure (acted || placed || more)
+  settled <- State.get
+  -- A placed trigger, a combatant removed, a sickness or a Ring-bearer mark
+  -- dropped writes what a Snapshot reads (TurnRegisters.combat, Object.sickness,
+  -- Object.ringBearerFor). Placing none writes TurnRegisters.scannedThrough and
+  -- three Snapshots maps, which no module in its import closure reads, and the
+  -- CR 603.7 store, which `readsLike` compares.
+  let handed = if readable && not placed && fighting == fought && not resickened && not unmarked && readsLike (snd judged) settled then Just judged else Nothing
+  if not ended && (swept || returned || phasedIn || orphaned || dayNight || designated || sampledControl || unpaired || unsectored || acted || placed)
+    then (\(more, handedOn) -> (acted || placed || more, handedOn)) <$> settlePasses passed (if acted then boards <> [board] else [])
+    else pure (acted || placed, handed)
+
+-- Whether a Snapshot taken of `taken` reads `now` alike, a state-based action
+-- check that performed nothing (Sba.checkOnce) lying between them, and steps
+-- reporting no write. Such a check writes TurnRegisters.damageScannedThrough,
+-- GameState.drewFromEmpty, Bookkeeping's event group and last choice, and
+-- GameState.scratch, taken inside its Scratch.causing and Scratch.arrivals
+-- scopes; no module in a Snapshot's import closure reads any of those but the
+-- rest of the scratch. The CR 603.7 store is compared whole: Quantity.Boons
+-- reads it.
+readsLike :: GameState.GameState -> GameState.GameState -> Bool
+readsLike taken now =
+  let unscoped gs = (GameState.scratch gs) {Scratch.causing = Nothing, Scratch.arrivals = Nothing}
+   in unscoped taken == unscoped now
+        && StoredEffects.delayedTriggers (GameState.stored taken) == StoredEffects.delayedTriggers (GameState.stored now)
+        && Game.stillPlaying taken == Game.stillPlaying now
 
 -- CR 117.5: settle, then grant `holder` priority with `standing` as the pass
 -- count (CR 117.4); nobody holds it during the settle (CR 117.3a, 117.3c).
-grantAfterSettle :: Set.Set PlayerId.PlayerId -> PlayerId.PlayerId -> Game.Type.Game ()
+-- Answers settleHanding's snapshot.
+grantAfterSettle :: Set.Set PlayerId.PlayerId -> PlayerId.PlayerId -> Game.Type.Game (Maybe (Snapshot.Snapshot, GameState.GameState))
 grantAfterSettle standing holder = do
   State.modify'
     ( \gs ->
@@ -1618,7 +1670,7 @@ grantAfterSettle standing holder = do
                 }
           }
     )
-  settleForPriority
+  handed <- settleHanding
   State.modify'
     ( \gs ->
         gs
@@ -1628,13 +1680,14 @@ grantAfterSettle standing holder = do
                 }
           }
     )
+  pure handed
 
 -- CR 117.3c: grant `p` priority again after an action they took at priority
 -- on `before`. The pass count restarts (CR 117.4), unless CR 734.1 reversed
 -- the action whole -- noted in Bookkeeping.undone, no mana ability it
 -- activated kept -- which leaves the passes before it standing (CR 734.2).
 -- See docs/decisions.md, "Whether a reversed action restarts the pass count".
-grantAfterAction :: GameState.GameState -> PlayerId.PlayerId -> Game.Type.Game ()
+grantAfterAction :: GameState.GameState -> PlayerId.PlayerId -> Game.Type.Game (Maybe (Snapshot.Snapshot, GameState.GameState))
 grantAfterAction before p = do
   after <- State.get
   let reversed = Map.member p (Bookkeeping.undone (GameState.bookkeeping after))
@@ -1647,24 +1700,23 @@ grantAfterAction before p = do
 -- stack and hands priority back to the active player; only an EMPTY stack ends
 -- the step.
 priorityLoop :: Game.Type.Game ()
-priorityLoop = do
-  openPriorityWindow
-  priorityRounds
+priorityLoop = openPriorityWindow >>= priorityDecisions LoopTrail.empty
 
 -- Priority decisions until the window closes, from a fresh trail.
 priorityRounds :: Game.Type.Game ()
-priorityRounds = priorityDecisions LoopTrail.empty
+priorityRounds = priorityDecisions LoopTrail.empty Nothing
 
--- Priority decisions from `trail` until the window closes, each handing the
--- next the menu's snapshot it may share (priorityDecision).
-priorityDecisions :: LoopTrail.LoopTrail -> Game.Type.Game ()
-priorityDecisions =
+-- Priority decisions from `trail` until the window closes, the first reading
+-- `handed` and each handing the next the snapshot it may share
+-- (priorityDecision).
+priorityDecisions :: LoopTrail.LoopTrail -> Maybe (Snapshot.Snapshot, GameState.GameState) -> Game.Type.Game ()
+priorityDecisions trail0 handed0 =
   let loop handed trail = do
         (window, handed') <- priorityDecision handed trail
         case window of
           PriorityWindow.Open trail' -> loop handed' trail'
           PriorityWindow.Closed -> pure ()
-   in loop Nothing
+   in loop handed0 trail0
 
 -- | The rest of the game from a priority decision: the holder asked again, the
 -- step ended, and play on to a result. A search bot restarts a sampled world
@@ -1680,7 +1732,7 @@ resumePriority = do
 
 -- CR 117.3a: a priority round opens with the active player's grant, unless they
 -- have left the game (CR 800.4j).
-openPriorityWindow :: Game.Type.Game ()
+openPriorityWindow :: Game.Type.Game (Maybe (Snapshot.Snapshot, GameState.GameState))
 openPriorityWindow = do
   holder <- State.gets priorityHolder
   grantAfterSettle Set.empty holder
@@ -1694,7 +1746,8 @@ openPriorityWindow = do
 -- identical to settling on every priority grant.
 --
 -- A bare pass that leaves the window open hands on the menu's snapshot with
--- the state it was taken of, and the next grant's menu reads it in place of a
+-- the state it was taken of, and any other answer the snapshot its settle
+-- handed on (settleHanding); the next grant's menu reads it in place of a
 -- fresh one where `sharesSnapshot` holds.
 priorityDecision :: Maybe (Snapshot.Snapshot, GameState.GameState) -> LoopTrail.LoopTrail -> Game.Type.Game (PriorityWindow.PriorityWindow, Maybe (Snapshot.Snapshot, GameState.GameState))
 priorityDecision handed trail = do
@@ -1765,14 +1818,12 @@ priorityDecision handed trail = do
                                   }
                                 p
                           )
-                      grantAfterSettle Set.empty next
-                      pure (PriorityWindow.Open trail, Nothing)
+                      (,) (PriorityWindow.Open trail) <$> grantAfterSettle Set.empty next
                     -- CR 104.3a: another player left; `p` keeps priority,
                     -- asked again on the board the departure left (CR
                     -- 117.5), the pass count restarting as above.
                     Concession.Continues | othersLeft -> do
-                      grantAfterSettle Set.empty p
-                      pure (PriorityWindow.Open trail, Nothing)
+                      (,) (PriorityWindow.Open trail) <$> grantAfterSettle Set.empty p
                     Concession.Continues -> do
                       -- CR 400.11: the cards outside the game a permission
                       -- lets `p` play stand in as objects while they choose.
@@ -1834,7 +1885,7 @@ priorityDecision handed trail = do
                       -- team passing only when all its players do.
                       let passed = Set.insert p (TurnRegisters.passed (GameState.turn gs))
                           everyone = all (`Set.member` passed) (filter (GrandMelee.eligible gs) (Game.stillPlaying gs))
-                      window <- case chosen of
+                      case chosen of
                         Action.Type.Pass -> do
                           -- modify' over `State.put gs {...}`: `gs` predates
                           -- the prompt, and putting it back would discard
@@ -1843,7 +1894,7 @@ priorityDecision handed trail = do
                           if everyone
                             then case TurnRegisters.stack (GameState.turn gs) of
                               [] ->
-                                PriorityWindow.Closed
+                                (PriorityWindow.Closed, Nothing)
                                   <$ State.modify'
                                     ( \g ->
                                         g
@@ -1884,7 +1935,7 @@ priorityDecision handed trail = do
                                   -- exactly as it would a step that ended by
                                   -- itself.
                                   EndTurnSignal.Ended ->
-                                    PriorityWindow.Closed
+                                    (PriorityWindow.Closed, Nothing)
                                       <$ State.modify'
                                         ( \g ->
                                             g
@@ -1895,7 +1946,7 @@ priorityDecision handed trail = do
                                               }
                                         )
                                   EndTurnSignal.Running -> do
-                                    settleForPriority
+                                    handedOn <- settleHanding
                                     State.modify'
                                       ( \g ->
                                           g
@@ -1906,7 +1957,7 @@ priorityDecision handed trail = do
                                                   }
                                             }
                                       )
-                                    pure (PriorityWindow.Open trail')
+                                    pure (PriorityWindow.Open trail', handedOn)
                             else do
                               State.modify'
                                 ( \g ->
@@ -1928,13 +1979,14 @@ priorityDecision handed trail = do
                                             }
                                       }
                                 )
-                              pure (PriorityWindow.Open trail')
+                              -- A bare pass that leaves the window open hands
+                              -- the menu's snapshot on.
+                              pure (PriorityWindow.Open trail', Just (snapshot, offering))
                         Action.Type.Play oid mName -> do
                           -- CR 116.2a: the special action, made under a
                           -- CR 601.3 permission (Cast.playLand).
                           Event.takingSpecialAction $ Cast.playLand (Resolve.settleWith playSubgame) False p oid mName
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         Action.Type.Cast oid name facing -> do
                           -- CR 611.2a's spend is Cast.castSpellWith's own,
                           -- so the two other doors into a cast -- a search's
@@ -1964,8 +2016,7 @@ priorityDecision handed trail = do
                           let row = Game.copyCastOf oid pre
                               spentRow r = List.notElem r (StoredEffects.copyCasts (GameState.stored cast))
                           Monad.forM_ (List.filter spentRow (Maybe.maybeToList row)) (Resolve.recopyAbility playSubgame)
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open (Fragmented.complete completed trail'))
+                          (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                         -- CR 116.2b / 702.37e / 701.40b: a special action, so
                         -- nothing goes on the stack and no player gets a
                         -- window to respond. Priority is retained and the
@@ -1975,16 +2026,14 @@ priorityDecision handed trail = do
                         -- (Event.takingSpecialAction).
                         Action.Type.TurnFaceUp oid procedure -> do
                           Event.takingSpecialAction $ FaceDown.turnFaceUp performManaAbility p procedure oid
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2m / 709.5e: a special action too, the
                         -- TurnFaceUp arm's shape. What CR 709.5h's trigger
                         -- sees is the DESIGNATION, which settleForPriority
                         -- gathers like any other.
                         Action.Type.Unlock oid half -> do
                           Event.takingSpecialAction $ Room.unlock performManaAbility p oid half
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2e: a special action too, the TurnFaceUp
                         -- arm's shape. The discard goes through the CR
                         -- 701.9a funnel rather than a zone move, so an
@@ -1993,85 +2042,72 @@ priorityDecision handed trail = do
                         -- cause being a cycling ability's cost.
                         Action.Type.DiscardFromHand oid -> do
                           Event.takingSpecialAction $ Event.discard (Resolve.settleWith playSubgame) DiscardCause.Ordinary p oid
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2k / 702.170b: a special action too, the
                         -- TurnFaceUp arm's shape.
                         Action.Type.Plot oid cost -> do
                           Event.takingSpecialAction $ Plot.plot performManaAbility p oid cost
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2h / 702.143b: a special action too.
                         Action.Type.Foretell oid -> do
                           Event.takingSpecialAction $ Foretell.foretell performManaAbility p oid
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2f / 702.62a: a special action too, and
                         -- the one whose window is the card's own
                         -- castability rather than a phase.
                         Action.Type.Suspend oid -> do
                           Event.takingSpecialAction $ Suspend.suspend performManaAbility p oid
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2g / 702.139a: a special action too, and
                         -- the one that takes no object -- Player.companion
                         -- names the card, outside the game having no
                         -- object to name it with (CR 400.11).
                         Action.Type.PutCompanionIntoHand -> do
                           Event.takingSpecialAction $ Companion.take performManaAbility p
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2i / 901.9: a special action too, and one
                         -- that takes no object; CR 901.9a-c give the roller
                         -- priority afterwards whatever the die shows.
                         Action.Type.RollPlanarDie -> do
                           Event.takingSpecialAction $ Planechase.roll performManaAbility p
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- Pippa, Duchess of Dice's ruling: no stack, and
                         -- the player keeps priority (Parun.Engine.Action's
                         -- shownDieRerolls).
                         Action.Type.RerollShownDie stated die -> do
                           Resolve.rerollShownDieWith playSubgame p stated die
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2j / 702.106c: a special action too.
                         Action.Type.TurnConspiracyFaceUp oid -> do
                           Event.takingSpecialAction $ Conspiracy.turnFaceUp p oid
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c: a special action too, and the one whose
                         -- permission came from a resolution rather than
                         -- from printed text. CR 613.1's next projection is
                         -- what makes the ending visible; nothing is undone.
                         Action.Type.EndEffect _ resolution -> do
                           Event.takingSpecialAction $ EndEffect.endEffect performManaAbility p resolution
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c: a special action too, whose payment
                         -- leaves the offer in place.
                         Action.Type.MakeLaterPayment _ createdAt -> do
                           Event.takingSpecialAction $ do
                             paid <- LaterPayment.pay performManaAbility p createdAt
                             Foldable.for_ paid (Resolve.runLaterPayment playSubgame)
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 307.5: Talon Gates' special action, its
                         -- effects run without the stack.
                         Action.Type.PerformAsASorcery oid -> do
                           Event.takingSpecialAction $ Resolve.runSorcerySpeedAction playSubgame p oid
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c / 116.3: Channel's life for mana.
                         Action.Type.PayLifeForMana life mana -> do
                           _ <- Event.takingSpecialAction (Cost.payLifeForMana performManaAbility p life mana)
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2d: a special action too.
                         Action.Type.Ignore oid name -> do
                           Event.takingSpecialAction $ Ignore.ignore performManaAbility p oid name
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open trail')
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 605.3a's first window, and CR 605.3b's
                         -- immediacy: the ability does not go on the stack,
                         -- so activating it is over by the time this returns.
@@ -2107,16 +2143,10 @@ priorityDecision handed trail = do
                           let completion = Completion.MkCompletion {Completion.announcement = Nothing, Completion.paid = Fragmented.paid Nothing post}
                               completed = if null nested && not (Cost.touchedLibrary pre post) then Just completion else Nothing
                           Monad.when (any refusing completed) (Cost.restoreKeepingLibraryActions pre >> Game.noteUndoing p Undoing.RepeatedLoop)
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open (Fragmented.complete completed trail'))
+                          (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                         Action.Type.Activate oid ability -> do
                           completed <- Game.byStackObject (Activate.activateAbilityWith refusing playSubgame p oid ability)
-                          grantAfterAction gs p
-                          pure (PriorityWindow.Open (Fragmented.complete completed trail'))
-                      -- Only a bare pass that leaves the window open hands
-                      -- the snapshot on: every other answer can change the
-                      -- board before the next grant.
-                      pure (window, if chosen == Action.Type.Pass && not everyone then Just (snapshot, offering) else Nothing)
+                          (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                 else do
                   -- CR 800.4a (last sentence): `p` departed in the settle
                   -- before its grant -- e.g. paying a life cost inside
@@ -2136,9 +2166,10 @@ priorityDecision handed trail = do
                   pure (PriorityWindow.Open trail, Nothing)
 
 -- Whether the menu at `offering` can read the snapshot the previous grant's
--- menu took of `taken`, a bare pass (priorityDecision) lying between them. That
--- pass writes TurnRegisters.priority and TurnRegisters.passed, and the prompts
--- around it Bookkeeping.lastChoice and Bookkeeping.undone; no module a
+-- menu took of `taken`, a bare pass (priorityDecision) lying between them, or
+-- the one a settle handed on (settleHanding). That pass, or the grant after
+-- the settle, writes TurnRegisters.priority and TurnRegisters.passed, and the
+-- prompts around it Bookkeeping.lastChoice and Bookkeeping.undone; no module a
 -- Snapshot reads imports a reader of those four, Game only writing the last
 -- two. Every other write between the two menus is ruled out here: a stand-in
 -- (Event.offerOutside, Event.keepOutsideFind), a player leaving the game (CR
@@ -2419,11 +2450,11 @@ runUnit alone = do
             started <- startStep phase
             Foldable.for_ started $ \grants ->
               if grants
-                then resumeAt TurnResume.InWindow >> openPriorityWindow
+                then resumeAt TurnResume.InWindow >> Monad.void openPriorityWindow
                 else resumeAt TurnResume.AtStepEnd
     TurnResume.InWindow
       | alone -> do
-          State.gets (TurnRegisters.loopTrail . GameState.turn) >>= priorityDecisions
+          State.gets (TurnRegisters.loopTrail . GameState.turn) >>= (`priorityDecisions` Nothing)
           keepTrail LoopTrail.empty
           finishStep
       | otherwise -> do

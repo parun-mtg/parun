@@ -38,6 +38,7 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Slots as Slots
+import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Integer as Integer
@@ -3314,8 +3315,12 @@ zonesTriggeredFrom cond =
 -- The command zone too, for standingOf's `inCommand` reasons and by the same
 -- walk: CR 114.4 makes an emblem's abilities function there, and CR 603.8 does not
 -- restrict the bearer. Parun.ZoneTriggerSpec's "CommandZoneStateTrigger" proves it.
-stateTriggersOn :: GameState.GameState -> [PendingTrigger.PendingTrigger]
-stateTriggersOn gs
+--
+-- `given` is a Snapshot of `gs`, or of a state differing from it in no field a
+-- snapshot reads (Engine.settlePasses), whose board and grants stand in for a
+-- fresh gather.
+stateTriggersOn :: Maybe Snapshot.Snapshot -> GameState.GameState -> [PendingTrigger.PendingTrigger]
+stateTriggersOn given gs
   -- A stack id whose object can't be found: fail CLOSED, not open. This runs
   -- inside the settleForPriority fixpoint, so a lost suppression loops forever
   -- -- a hang, not a wrong answer -- while failing closed costs at most one
@@ -3342,11 +3347,13 @@ stateTriggersOn gs
             forOne oid (Plane.commandControllerOf oid obj gs) (Face.triggeredAbilities face)
       _ -> []
     -- The same hoist eventTriggers' `grants` binding makes.
-    grants = Projection.controlGrants gs
+    grants = maybe (Projection.controlGrants gs) Snapshot.grants given
     -- Projection.project with one gather for the whole board, as
     -- Projection.projectAll shares it: per permanent, the sweep cost the
     -- square of the board (#9339).
-    projected = Projection.projectFrom (Projection.gather gs)
+    projected = case given of
+      Just snapshot -> Projection.projectGiven (Snapshot.projected snapshot)
+      Nothing -> Projection.projectFrom (Projection.gather gs)
     -- CR 603.8's suppression, COUNTED rather than tested. Scoped to (source,
     -- ability), so two permanents bearing the identical triggered ability
     -- suppress independently -- one instance per source, not one for the whole
@@ -3567,14 +3574,16 @@ stateTriggersOn gs
 -- reading comes first and keeps its order. data/scenarios/trigger's City in a
 -- Bottle scenario proves it, and data/scenarios/turn's Synthetic Final
 -- Raising one the boards CR 725.1c's check hands on (Snapshots.heldBoards).
-stateTriggers :: [GameState.GameState] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
-stateTriggers boards live = List.foldl' widen (armedOn live) (reverse boards)
+--
+-- `given` is stateTriggersOn's, for `live` alone.
+stateTriggers :: Maybe Snapshot.Snapshot -> [GameState.GameState] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
+stateTriggers given boards live = List.foldl' widen (armedOn given live) (reverse boards)
   where
-    armedOn board = Maybe.mapMaybe (asTriggered board) (stateTriggersOn board)
+    armedOn snapshot board = Maybe.mapMaybe (asTriggered board) (stateTriggersOn snapshot board)
     key pending = (PendingTrigger.source pending, PendingTrigger.ability pending)
     held k = length . filter ((== k) . key)
     widen acc board =
-      let earlier = armedOn board
+      let earlier = armedOn Nothing board
        in acc <> [pending | (before, pending) <- zip (List.inits earlier) earlier, held (key pending) before >= held (key pending) acc]
 
 -- CR 603.7a's floor is the watermark's job, and is all an ordinary entry

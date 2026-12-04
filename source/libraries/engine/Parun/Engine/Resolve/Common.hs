@@ -2780,7 +2780,7 @@ checkWithoutPriority runDamageRewriteEffect runReplacementEffects runSubgame = g
       begun <- State.gets (Bookkeeping.lastChoice . GameState.bookkeeping)
       held <- State.gets (Snapshots.heldBoards . GameState.snapshots)
       board <- State.gets (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = []}})
-      performed <- Sba.performStateBasedActions (runDamageRewriteEffect runSubgame) held
+      performed <- fst <$> Sba.performStateBasedActions (runDamageRewriteEffect runSubgame) held
       Monad.when performed (State.modify' (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [board]}}))
       runReplacementEffects runSubgame
       passed <- Departure.passesSince begun passes
