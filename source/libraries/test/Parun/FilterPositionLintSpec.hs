@@ -2469,6 +2469,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Yenna, Redtooth Regent", 1), -- its ability's target slot, negated, at AnyPermanent excluding the candidate
         ("The End", 1), -- its search's filter, against its exiled target
         ("Test of Talents", 1), -- its search's filter, against its countered target
+        ("Invasive Surgery", 1), -- its search's filter, against its countered target
         ("Secret Salvage", 1), -- its search's filter, against its exiled target
         ("Light-Paws, Emperor's Voice", 1), -- its search's filter, negated, at AnyPermanent
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
