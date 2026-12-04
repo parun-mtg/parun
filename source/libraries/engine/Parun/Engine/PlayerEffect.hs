@@ -4399,8 +4399,8 @@ drawReveals pid nth gs =
 
 -- CR 401.5 / 400.2 / 708.5: the grants showing this player's hidden cards,
 -- each naming whom it shows them to, beside its row's controller (CR 109.5).
--- Read by Parun.Engine.Visibility.shownTo, over printedRows taken of this
--- same `gs`.
+-- Read by Parun.Engine.Visibility's shownTo and revealedTop, over printedRows
+-- taken of this same `gs`.
 shownGrantsGiven :: [PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> [(Maybe PlayerId.PlayerId, Shows.Shows)]
 shownGrantsGiven printed pid gs =
   let grantOf effect = case effect of
