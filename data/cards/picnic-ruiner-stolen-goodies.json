@@ -177,7 +177,7 @@
                 "count": {
                   "type": "Printed",
                   "value": {
-                    "least": 1,
+                    "least": 0,
                     "most": 3
                   }
                 },
