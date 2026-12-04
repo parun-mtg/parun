@@ -21,7 +21,7 @@ while read -r name url; do overrides+=(--override-input "$name" "$url"); done < 
   inputs($lock.root; []) | $lock.nodes[.[1]].locked as $l | select($l.type == "github")
   | "\(.[0] | join("/")) https://github.com/\($l.owner)/\($l.repo)/archive/\($l.rev).tar.gz"' flake.lock)
 shell() { nix develop --no-write-lock-file "${overrides[@]}" . --command bash -c "$1"; }
-shell 'for tool in ghc cabal cabal-gild hooky hlint ormolu nixfmt rg \
+shell 'for tool in ast-grep ghc cabal cabal-gild hooky hlint ormolu nixfmt rg \
   wasm32-wasi-ghc wasm32-wasi-cabal wasm-opt wasmtime node; do
   path=$(command -v "$tool") || { echo "no $tool in the dev shell" >&2; exit 1; }
   ln -sf "$(dirname "$path")"/* /usr/local/bin/; done'
