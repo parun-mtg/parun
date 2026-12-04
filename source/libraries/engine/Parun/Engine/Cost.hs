@@ -4032,6 +4032,7 @@ manaActivationsFor grants rows effects pcs off pid gs = capacity
 manaActivationsOn :: [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Mana.Sources -> Mana.Capacity
 manaActivationsOn grants rows effects sources measure pcs pid oid printedCost restrictions ability gs =
   let adjustments = manaActivationAdjustmentsGiven effects pid (ActivatedAbility.keyword =<< ability) (ActivatedAbility.name =<< ability) oid gs
+      riderGrants = PlayerEffect.keywordRiderGrantsGiven effects (ActivatedAbility.keyword =<< ability) oid gs
       -- The COMPONENT half of CR 601.2f, applied here so every conjunct below
       -- measures the components an effect added as well as the printed ones. The
       -- MANA half is not folded in, because CR 118.7e and CR 601.2f leave two
@@ -4102,14 +4103,16 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
         -- Relaxed by the grants reaching it as Parun.Engine.Activatable's is:
         -- Elvish Refueler's over Loot, the Pathfinder's exhaust mana ability,
         -- which data/scenarios' elvish-refueler cases prove.
-        && ActivationRestriction.riderOk pid oid ability restrictions (PlayerEffect.keywordRiderGrantsGiven effects (ActivatedAbility.keyword =<< ability) oid gs) gs
+        && ActivationRestriction.riderOk pid oid ability restrictions riderGrants gs
         then
           Activations.MkActivations
             { -- The PRINTED mana part, which is what `repeatsOf` reads: a
               -- reduction that emptied it would make the route repeatable where
               -- every activation still has to find that mana again. Both readers
               -- hand this function the same cost, so both get the same count.
-              Activations.times = repeatsOf pid oid cost gs,
+              -- CR 602.5b: no more than a counted rider leaves (Ronin, Shadow
+              -- Stalker's once each turn, whatever its life cost allows).
+              Activations.times = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs) (repeatsOf pid oid cost gs),
               Activations.claims = claimsOf Map.empty pid oid (Cost.components cost) gs,
               Activations.life = lifeOwedBy pid gs (Cost.components cost),
               Activations.energy = energyOwedBy (Cost.components cost)
