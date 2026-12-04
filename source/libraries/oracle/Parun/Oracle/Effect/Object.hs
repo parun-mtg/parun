@@ -349,6 +349,7 @@ moved context m
           case MoveToZone.placement m of
             LibraryPlacement.Stated LibraryPosition.Top -> [Text.pack "put " <> what <> Text.pack " on top of " <> zone]
             LibraryPlacement.Stated LibraryPosition.Bottom -> [Text.pack "put " <> what <> Text.pack " on the bottom of " <> zone]
+            LibraryPlacement.EndChosenBy (Just (PlayerRef.Relative PlayerRelation.You)) -> [Text.pack "put " <> what <> Text.pack " on your choice of the top or bottom of " <> zone]
             LibraryPlacement.Beneath (Quantity.Literal n) -> do
               place <- Prose.ordinal (n + 1)
               [Text.pack "put " <> what <> Text.pack " into " <> zone <> Text.pack " " <> place <> Text.pack " from the top"]

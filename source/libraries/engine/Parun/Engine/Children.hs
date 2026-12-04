@@ -4509,7 +4509,7 @@ removalCountChildren c count = case count of
 libraryPlacementChildren :: (Applicative f) => CountChildren f -> LibraryPlacement.LibraryPlacement -> f LibraryPlacement.LibraryPlacement
 libraryPlacementChildren c placement = case placement of
   LibraryPlacement.Stated _ -> pure placement
-  LibraryPlacement.OwnerChooses -> pure placement
+  LibraryPlacement.EndChosenBy chooser -> LibraryPlacement.EndChosenBy <$> traverse (countPlayer c) chooser
   LibraryPlacement.RandomOrder _ -> pure placement
   LibraryPlacement.ArrangedBy (ArrangedArrival.MkArrangedArrival position chooser) -> LibraryPlacement.ArrangedBy . ArrangedArrival.MkArrangedArrival position <$> countPlayer c chooser
   LibraryPlacement.Beneath quantity -> LibraryPlacement.Beneath <$> countQuantity c quantity
