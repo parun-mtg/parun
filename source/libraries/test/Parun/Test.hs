@@ -1200,6 +1200,7 @@ import qualified Parun.VisibilitySpec
 import qualified Parun.VoteSpec
 import qualified Parun.Web.AppSpec
 import qualified Parun.Web.BarSpec
+import qualified Parun.Web.BreathSpec
 import qualified Parun.Web.BuilderSpec
 import qualified Parun.Web.CardIndexSpec
 import qualified Parun.Web.ClockSpec
@@ -2469,6 +2470,7 @@ spec s dataRoot reference corpus = do
   Parun.Web.LoadingSpec.spec s
   Parun.Web.BuilderSpec.spec s
   Parun.Web.CardIndexSpec.spec s
+  Parun.Web.BreathSpec.spec s
   Parun.Web.ClockSpec.spec s
   Parun.Web.LobbySpec.spec s
   Parun.Web.DeckBrowserSpec.spec s

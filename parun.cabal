@@ -4324,6 +4324,8 @@ library web
     Parun.Web.BarSpec
     Parun.Web.Board
     Parun.Web.BotSettings
+    Parun.Web.Breath
+    Parun.Web.BreathSpec
     Parun.Web.Builder
     Parun.Web.BuilderSpec
     Parun.Web.Card
