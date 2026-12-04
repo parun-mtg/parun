@@ -45,31 +45,10 @@
                         "value": {
                           "type": "Counted",
                           "value": {
-                            "discarded": "mine",
+                            "discarded": "discarded",
                             "player": {
                               "type": "Relative",
-                              "value": "You"
-                            },
-                            "quantity": {
-                              "type": "Literal",
-                              "value": 1
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "Discard",
-                        "value": {
-                          "type": "Counted",
-                          "value": {
-                            "discarded": "theirs",
-                            "player": {
-                              "type": "Relative",
-                              "value": "Opponent"
+                              "value": "AnyPlayer"
                             },
                             "quantity": {
                               "type": "Literal",
@@ -113,9 +92,16 @@
                                         "type": "Shares",
                                         "value": {
                                           "anchor": {
-                                            "type": "Bound",
+                                            "type": "AnyBound",
                                             "value": {
-                                              "slot": "mine"
+                                              "filter": {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Owner",
+                                                  "relation": "You"
+                                                }
+                                              },
+                                              "slot": "discarded"
                                             }
                                           },
                                           "trait": {
@@ -127,7 +113,7 @@
                                   },
                                   "scope": {
                                     "type": "OverBound",
-                                    "value": "theirs"
+                                    "value": "discarded"
                                   }
                                 }
                               }

@@ -97,6 +97,8 @@ import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationC
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
+import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
@@ -509,6 +511,7 @@ import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
@@ -556,6 +559,7 @@ import qualified Parun.Types.TokenR as TokenR
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TransformR as TransformR
 import qualified Parun.Types.TransformRewrite as TransformRewrite
 import qualified Parun.Types.TransformTrigger as TransformTrigger
@@ -7884,6 +7888,15 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           s
           "the dealer slot is read"
           (Map.keysSet (Resolve.slotsOf (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) (Quantity.Type.Literal 3))) (Just ghost) Nothing Nothing Nothing Nothing Nothing))))
+          (Set.singleton ghost)
+  -- CR 608.2c: a group anchor's pool can range over a slot (Creeping Dread's
+  -- "the card you discarded"), a read the same lint has to reach.
+  Spec.it s "the lint reaches a group anchor's slot" $
+    let ghost = SlotName.MkSlotName (Text.pack "ghost")
+     in Spec.assertEqWith
+          s
+          "the pool's slot is read"
+          (Filter.boundSlots (Filter.Type.Shares (Trait.CardType Nothing) (Anchor.AnyObject (AnchorPool.BoundAt ghost) SelfInclusion.IncludesCandidate (Filter.Type.And []))))
           (Set.singleton ghost)
   -- CR 608.2h: a stored cost change's `perEach` is fixed as it is stored
   -- (Mutated Cultist's tallies), so what it counts with is read like any other
