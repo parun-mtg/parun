@@ -3024,11 +3024,12 @@ demandsNoManaSpec s registry = Spec.describe s "a cost demanding no mana" $ do
         gs = Foldable.foldl' (\board printing -> snd (S.addPermanent printing S.alice board)) g1 ([ogre, ogre, drum, altar, star] <> replicate 3 elves)
         pcs = Projection.projectAll gs
         sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
+        clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice PaymentSubject.ForNeither gs
         tapping = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton elfId, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
-           in ( Mana.canPayCommittingGiven PaymentSubject.ForNeither ManaSpending.AsProduced sources pcs S.alice life energy claims cost gs,
-                not (null (Mana.payableResolutionsGiven PaymentSubject.ForNeither ManaSpending.AsProduced sources pcs S.alice life energy claims cost gs))
+           in ( Mana.canPayCommittingGiven PaymentSubject.ForNeither ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs,
+                not (null (Mana.payableResolutionsGiven PaymentSubject.ForNeither ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
               )
     Spec.assertBool s (not (null (Mana.sourceIds sources))) "the board offers sources for the walk to take"
     Spec.assertEqWith s "nothing committed pays" (ask 0 0 [] []) (True, True)
@@ -3064,11 +3065,12 @@ plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
         (ogreId, gs) = S.addPermanent ogre S.alice g6
         pcs = Projection.projectAll gs
         sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
+        clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice PaymentSubject.ForNeither gs
         tapping oid = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton oid, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
-           in ( Mana.plainPayable PaymentSubject.ForNeither ManaSpending.AsProduced sources S.alice life energy claims cost gs,
-                not (null (Mana.payableResolutionsGiven PaymentSubject.ForNeither ManaSpending.AsProduced sources pcs S.alice life energy claims cost gs))
+           in ( Mana.plainPayable PaymentSubject.ForNeither ManaSpending.AsProduced clauses sources S.alice life energy claims cost gs,
+                not (null (Mana.payableResolutionsGiven PaymentSubject.ForNeither ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
               )
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)
         green = ManaSymbol.OfType (ManaType.Colored Color.Green)
@@ -3168,9 +3170,10 @@ askCeiling :: GameState.GameState -> [ManaSymbol.ManaSymbol] -> (Bool, Bool)
 askCeiling gs symbols =
   let pcs = Projection.projectAll gs
       sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
+      clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice PaymentSubject.ForNeither gs
       cost = ManaCost.MkManaCost symbols
-   in ( Mana.ceilingAdmits PaymentSubject.ForNeither ManaSpending.AsProduced sources S.alice cost gs,
-        not (null (Mana.payableResolutionsGiven PaymentSubject.ForNeither ManaSpending.AsProduced sources pcs S.alice 0 0 [] cost gs))
+   in ( Mana.ceilingAdmits ManaSpending.AsProduced clauses sources S.alice cost gs,
+        not (null (Mana.payableResolutionsGiven PaymentSubject.ForNeither ManaSpending.AsProduced clauses sources pcs S.alice 0 0 [] cost gs))
       )
 
 -- alice, active, in her precombat main phase: one Transmogrant Altar, one Goblin

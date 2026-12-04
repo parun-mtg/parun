@@ -219,6 +219,7 @@ import qualified Parun.Types.Selection as Selection
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendTrigger as SpendTrigger
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype.Type
@@ -550,7 +551,7 @@ withOffering onStack pid oid gs candidate =
 withOptionalAdditions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
 withOptionalAdditions pid oid gs candidate =
   let board = case CandidateCost.keyword candidate of
-        Just (Keyword.Type.Prototype _) -> Maybe.fromMaybe gs (Maybe.listToMaybe (PlayerEffect.prototypedReading oid gs))
+        Just (Keyword.Type.Prototype _) -> Maybe.fromMaybe gs (Maybe.listToMaybe (PlayerEffect.prototypedReading (Projection.project oid gs) oid gs))
         _ -> gs
       paying sofar (addition, reduction) =
         sofar
@@ -4170,21 +4171,24 @@ manaPartPayable sources pcs adjustments pid oid named cost gs = case Cost.mana c
   Nothing -> False
   Just (ManaCost.MkManaCost []) -> True
   Just manaCost ->
-    any
-      ( \totalled ->
-          Mana.canPayCommittingGiven
-            (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing ManaNarrowing.none)
-            ManaSpending.AsProduced
-            sources
-            pcs
-            pid
-            (lifeOwedBy pid gs (Cost.components cost))
-            (energyOwedBy (Cost.components cost))
-            (claimsOf Map.empty pid oid (Cost.components cost) gs)
-            totalled
-            gs
-      )
-      (totalManas adjustments manaCost)
+    let subject = PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing ManaNarrowing.none
+        costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
+     in any
+          ( \totalled ->
+              Mana.canPayCommittingGiven
+                subject
+                ManaSpending.AsProduced
+                costClauses
+                sources
+                pcs
+                pid
+                (lifeOwedBy pid gs (Cost.components cost))
+                (energyOwedBy (Cost.components cost))
+                (claimsOf Map.empty pid oid (Cost.components cost) gs)
+                totalled
+                gs
+          )
+          (totalManas adjustments manaCost)
 
 -- How many times IN A ROW a cost already known to be payable once could be paid
 -- -- what makes Ashnod's Altar beside two creatures two mana activations, and
@@ -4488,7 +4492,8 @@ canPaySomeCompletion :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) 
 canPaySomeCompletion slots subject spending pid oid total_ substitute cost gs =
   let (pcs, offBoard) = Projection.projectBoard gs
       grants = Projection.controlGrants gs
-   in canPaySomeCompletionGiven slots subject spending (supplyManaSourcesGiven (manaActivationsFor grants (ActivationProhibition.gathered gs) (PlayerEffect.applying pid gs) pcs offBoard pid gs) grants pcs offBoard pid gs) (Snapshot.given pcs offBoard grants gs) pid oid total_ substitute cost gs
+      sources = supplyManaSourcesGiven (manaActivationsFor grants (ActivationProhibition.gathered gs) (PlayerEffect.applying pid gs) pcs offBoard pid gs) grants pcs offBoard pid gs
+   in canPaySomeCompletionGiven slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses sources) pid subject gs) sources (Snapshot.given pcs offBoard grants gs) pid oid total_ substitute cost gs
 
 -- CR 116.2c / 119.4: the life `pid` may pay for mana right now, off the same list
 -- at priority (Action.legalActions) and in a payment (`payManaWindowThen`).
@@ -4675,8 +4680,9 @@ midPayment capacity measure pcs pid oid cost restrictions ability gs =
 -- The components are asked through canPayComponentGiven over `board`, so
 -- their candidate pools read its projection and prohibition sets too, after
 -- withoutForbiddenPayments has taken out what `subject` can't pay.
-canPaySomeCompletionGiven :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-canPaySomeCompletionGiven slots subject spending sources board pid oid total_ substitute stated gs = case withoutForbiddenPayments slots subject pid oid gs stated of
+-- `costClauses` is Mana.costClausesFor's answer for `subject` on `gs`.
+canPaySomeCompletionGiven :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
+canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid total_ substitute stated gs = case withoutForbiddenPayments slots subject pid oid gs stated of
   Nothing -> False
   Just Cost.MkCost {Cost.mana = Nothing} -> False
   Just permitted@Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost symbols)} ->
@@ -4712,7 +4718,7 @@ canPaySomeCompletionGiven slots subject spending sources board pid oid total_ su
             ( any
                 ( \(residual, extra) ->
                     componentsOkWith extra
-                      && Mana.canPayCommittingGiven subject spending sources (Snapshot.projected board) pid (outside + life) outsideEnergy (claimsWith extra) residual gs
+                      && Mana.canPayCommittingGiven subject spending costClauses sources (Snapshot.projected board) pid (outside + life) outsideEnergy (claimsWith extra) residual gs
                 )
                 . substitute
             )

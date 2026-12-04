@@ -2095,6 +2095,18 @@ bestowSpec s registry = Spec.describe s "Bestow" $ do
     -- escapes -- which is what keeps the cast above from being offered and then
     -- rejected.
     Spec.assertBool s (S.castable S.alice spellId stormed) "CR 702.103d: the bestow card is still offered under Aether Storm"
+  -- The two halves together: Aether Storm takes the printed candidate and no
+  -- creature leaves the bestow candidate's enchant slot unfillable, so nothing
+  -- is offered. The bestow candidate is judged on its own board's projection,
+  -- not the proposal board's (#10847).
+  Spec.it s "CR 702.103d / 601.2c: under Aether Storm with no creature to enchant the bestow card is not offered" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    rollicker <- S.printingOf s registry "Nyxborn Rollicker"
+    storm <- S.printingOf s registry "Aether Storm"
+    let (board, spellId) = S.handOne rollicker (S.landsInPlay mountain 4)
+        stormed = snd (S.addPermanent storm S.alice board)
+    Spec.assertBool s (not (S.castable S.alice spellId stormed)) "CR 702.103d / 601.2c: neither candidate survives, so the Rollicker is not offered"
+    Spec.assertBool s (S.castable S.alice spellId board) "and without Aether Storm its printed cost is offered on the same board"
   -- CR 702.103d through CR 601.3's search exception: the bestow candidate is
   -- judged as an Aura where the card lies, in the LIBRARY. Synthetic Glacial
   -- Blessing grants the Rollicker the permission; the pair differs only in
