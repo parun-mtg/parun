@@ -66,7 +66,7 @@ data ManaAddition = MkManaAddition
     count :: Quantity.Quantity,
     retention :: ManaRetention.ManaRetention,
     -- | CR 106.6: what the mana this instruction adds may be spent on, stamped
-    -- onto every unit it produces (Parun.Types.ManaUnit.restriction). Nothing is
+    -- onto every unit it produces (Parun.Types.ManaUnit.restrictions). Nothing is
     -- the unrestricted default every printing but a CR 106.6 one means.
     restriction :: Maybe ManaRestriction.ManaRestriction,
     -- | CR 106.6's other shape, riding this instruction for the same reason and

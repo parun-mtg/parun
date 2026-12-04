@@ -461,7 +461,7 @@ unitName unit =
                  [Text.pack "kept until end of combat"]
              )
           <> ( do
-                 Monad.guard (Maybe.isJust (ManaUnit.restriction unit) || Maybe.isJust (ManaUnit.grantRestriction unit))
+                 Monad.guard (not (Set.null (ManaUnit.restrictions unit)))
                  [Text.pack "restricted"]
              )
           <> (Monad.guard (Maybe.isJust (ManaUnit.rider unit) || Maybe.isJust (ManaUnit.spendTrigger unit)) *> [Text.pack "with an effect when spent"])
