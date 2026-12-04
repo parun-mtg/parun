@@ -326,7 +326,7 @@ targetSpec s registry = Spec.describe s "Target" $ do
   Spec.it s "CR 115.1 a Players pool narrowed by IsPlayer Opponent excludes the source's controller" $ do
     ravenousRats <- S.printingOf s registry "Ravenous Rats"
     let (src, gs) = S.addPermanent ravenousRats S.alice (Setup.emptyGame S.threePlayers)
-        theSlot = TargetSlot.required Pool.Players (Just (Filter.Type.IsPlayer PlayerRelation.Opponent))
+        theSlot = TargetSlot.required Pool.Players (Just (Filter.Type.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)))
         legal = Target.legalRecipients StackObjectKind.Spell (Just S.alice) src theSlot gs
     Spec.assertEqWith
       s

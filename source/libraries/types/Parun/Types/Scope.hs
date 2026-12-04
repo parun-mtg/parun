@@ -40,7 +40,7 @@ data Scope keyword
     --
     -- The Filter runs over the players, and the atoms that answer for one split
     -- in two. Filter.IsPlayer is answered off the VIEW, relating the candidate to
-    -- the perspective, as are Filter.DealtDamageThisTurn and
+    -- the perspective or to the player its source names, as are Filter.DealtDamageThisTurn and
     -- Filter.LostLifeThisTurn, which Count.playerView fills from the board (CR
     -- 120.1, 119.3).
     -- Filter.Controls (Oreskos Explorer's "players who control more

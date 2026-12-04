@@ -1842,7 +1842,7 @@ data Context = MkContext
     -- CR 303.4b / 607.2d / 607.2f: the players the SOURCE names (its enchanted
     -- player, sourceAttachedTo's other destination, its chosen player, and the
     -- players who last chose each of its words), for
-    -- IsAttackingPlayer's and HeldBy's NamedBySource. Filled beside sourceAttachedTo
+    -- IsAttackingPlayer's, HeldBy's and IsPlayer's NamedBySource. Filled beside sourceAttachedTo
     -- by Parun.Engine.SourceContext through Game.sourcePlayersWithLastKnown.
     -- Empty in contextFor, where the atom answers False; Parun.FilterPositionLintSpec's
     -- "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the
@@ -3026,11 +3026,21 @@ matches context view predicate = case predicate of
   -- Keyword.withQualityPlayers), so vacuously False if it survives to one.
   Filter.OfBoundPlayer _ -> False
   -- CR 115.1's "target opponent". The same CR 102.3 reading the HeldBy Controller arm
-  -- above argues for. Vacuously False for an object candidate,
-  -- which has no playerIdentity, and for a match with no perspective.
-  Filter.IsPlayer relation -> case (playerIdentity view, perspective context) of
-    (Just candidate, Just you) -> relationHolds context relation you candidate
-    _ -> False
+  -- above argues for, and HeldBy's CR 303.4b enchanted player (Infectious
+  -- Curse's "target enchanted player"). Vacuously False for an object
+  -- candidate, which has no playerIdentity, and for a Related match with no
+  -- perspective.
+  --
+  -- Unprinted: an InSlot, Among or LeftOf relation, which admit nobody.
+  -- Parun.FilterPositionLintSpec's "CR 303.4b no card asks IsAttackingPlayer
+  -- or HeldBy of a player the filter cannot read" rejects each.
+  Filter.IsPlayer rel -> case (playerIdentity view, rel) of
+    (Nothing, _) -> False
+    (Just candidate, ControllerRelation.Related relation) -> maybe False (\you -> relationHolds context relation you candidate) (perspective context)
+    (Just candidate, ControllerRelation.NamedBySource which) -> any (Set.member candidate) (Map.lookup which (sourcePlayers context))
+    (Just _, ControllerRelation.InSlot _) -> False
+    (Just _, ControllerRelation.Among _) -> False
+    (Just _, ControllerRelation.LeftOf _) -> False
   -- ControlledByRole's two readings, asked of the candidate PLAYER rather than
   -- an object's controller. Vacuously False for an object candidate. Vantress
   -- Gargoyle's CR 508.1c gate reads it per defending player; its scenario
