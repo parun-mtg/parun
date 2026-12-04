@@ -20,7 +20,10 @@ The orchestrator dispatches a unit by applying a label to its issue,
 `claude-opus` for an Opus session or `claude-sonnet` for a Sonnet one; the
 session that starts (its instructions are `docs/agents/label-routine.md`)
 opens the PR.
-The owner picks the model per run and unit kind; absent a pick, `claude-opus`.
+Absent a pick from the owner for the run: batches and the finish
+`claude-sonnet`; census, capabilities and fixes `claude-opus`; audit
+subagents Opus, the model passed explicitly, since a subagent otherwise
+inherits the orchestrator's.
 The orchestrator owns the tracker, which only the census unit also writes (its
 snapshot), and the body of every unlabelled issue. A labelled issue's body
 belongs to its unit: nobody edits it after labelling.
@@ -101,9 +104,13 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    so every run is labellable once batch 1 merges. Then append the census snapshot to the tracker's body:
    the date, the count per place, and the two trend numbers (the first dry
    run's translations, and the cards needing a capability).
-3. **Fan out** ("Mechanics"). Batches first: they overturn census verdicts
-   and uncover capabilities. Label a capability issue only once every batch
-   is closed, then hardest first, so the ones batches filed are ranked too.
+3. **Fan out** ("Mechanics"). Capabilities don't wait for the batches: label
+   the census's as soon as the census merges, hardest first, and a
+   batch-filed one as soon as it is filed and its body meets the template. A
+   batch-filed capability is a claim: before labelling it, grep the pool for
+   a card already writing the clause, and if one does, say so in the body so
+   the unit tries that first. Watch for a capability that renames a wire
+   shape, or lints one, that an in-flight batch writes.
 4. **Audit** a merged PR that changes what many games pass through: a
    `GameState` field, a reader every resolution, search, combat or cast
    passes through, a codec shape, or a new `docs/decisions.md` entry. Audit
@@ -157,9 +164,9 @@ summary, and its title carries no CR numbers.
 
 ## Mechanics
 
-- **Eight at a time.** Toposort the tracker's open sub-issues, and the open
-  issues blocking it, by their blocked-by links, and label up to eight whose
-  blockers are all closed. As each PR merges, label the next. Never label an
+- **Ten at a time**, audit subagents counted. Toposort the tracker's open
+  sub-issues, and the open issues blocking it, by their blocked-by links, and
+  label those whose blockers are all closed, up to the cap. As each PR merges, label the next. Never label an
   issue with an open blocker.
 - **Shared edit sites serialize.** Two issues that edit the same function or
   constructor are never in flight together: link the later as blocked by
