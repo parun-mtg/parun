@@ -89,11 +89,15 @@ dueToTurn pcs gs = case GameState.daytime gs of
     let due oid = case designation of
           Daytime.Night -> hasKeyword Keyword.Daybound pcs oid && Game.isFrontFaceUp oid gs
           Daytime.Day -> hasKeyword Keyword.Nightbound pcs oid && not (Game.isFrontFaceUp oid gs)
-     in -- CR 101.2: a printed "can't transform" (Bound by Moonsilver) has no
-        -- daybound exception, so it holds this sweep too. Asked here rather
-        -- than in `turnDue`, so a held permanent is not reported as turning
-        -- and `settle` does not loop on it.
-        filter (\oid -> not (ObjectRestriction.prohibited RestrictedAction.Transform oid gs)) (filter due (Set.toAscList (GameState.battlefield gs)))
+        -- CR 101.2: a printed "can't transform" (Bound by Moonsilver) has no
+        -- daybound exception, so it holds this sweep too.
+        held oid = ObjectRestriction.prohibited RestrictedAction.Transform oid gs
+        -- CR 701.27d: a permanent Game.turnsTo declines (a one-faced Clone of
+        -- a daybound creature) does nothing.
+        turns oid = Maybe.isJust (Game.turnsTo oid gs)
+     in -- Both asked here rather than in `turnDue`, so a permanent that will
+        -- not turn is not reported as turning and `settle` does not loop on it.
+        filter (\oid -> due oid && not (held oid) && turns oid) (Set.toAscList (GameState.battlefield gs))
 
 -- | CR 702.145c/f, performed: turn every permanent `dueToTurn` names over, and
 -- report whether any turned.
@@ -113,9 +117,11 @@ dueToTurn pcs gs = case GameState.daytime gs of
 -- -- it gates an instruction from an ability on the STACK, and this turn comes
 -- from a static ability.
 --
--- Runs to a fixed point by construction rather than by looping: turning a
--- permanent over swaps which of the pair of keywords it has, so no permanent this
--- sweep touches is still due afterwards.
+-- Runs to a fixed point by construction rather than by looping: `dueToTurn`
+-- names only permanents that do turn, and turning one over swaps which of the
+-- pair of keywords it has, so none is still due afterwards.
+-- data/scenarios/a-clone-of-tavern-ruffian-cannot-transform-when-it-becomes-night.json
+-- proves a one-faced copy does not keep it due.
 --
 -- CR 702.145b's FIRST static ability -- "if it is night and this permanent is
 -- represented by a double-faced card, it enters transformed" -- is NOT this
@@ -150,11 +156,11 @@ turnDue pcs = do
     [] -> pure False
     due -> do
       -- CR 613.7m, asked before the sweep writes anything: the permanents that
-      -- will actually take a stamp (Game.turnsTo), ordered by their controllers.
-      -- The sweep names each of them ITSELF -- a controller with two daybound
-      -- permanents holds them both at nightfall -- so this road asks the same
-      -- question Parun.Engine.Resolve's instruction does.
-      ordered <- Restamp.orderTurning (filter (\oid -> Maybe.isJust (Game.turnsTo oid gs)) due)
+      -- will take a stamp, ordered by their controllers. The sweep names each
+      -- of them ITSELF -- a controller with two daybound permanents holds them
+      -- both at nightfall -- so this road asks the same question
+      -- Parun.Engine.Resolve's instruction does.
+      ordered <- Restamp.orderTurning due
       -- LEFT fold, where this was a right one before CR 613.7g's stamp: the fold
       -- hands out timestamps, so it must run `ordered` forwards for the earlier
       -- stamp to go to the permanent CR 613.7m put first.
