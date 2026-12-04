@@ -332,14 +332,29 @@ passIndex request = do
   fmap toInteger (List.findIndex isPass options')
 
 isManaAbility :: R.Reply -> Bool
-isManaAbility option = (Protocol.field "action" option >>= Offer.textOf) == Just (Text.pack "ActivateManaAbility")
+isManaAbility option = actionOf option == Just (Text.pack "ActivateManaAbility")
+
+-- | A ChooseAction option's kind of action: "Pass", "Cast" and so on.
+actionOf :: R.Reply -> Maybe Text.Text
+actionOf option = Protocol.field "action" option >>= Offer.textOf
+
+-- | What a ChooseAction option's button says while the engine works on it
+-- (pendingAs).
+pendingFor :: R.Reply -> Text.Text
+pendingFor option = case fmap Text.unpack (actionOf option) of
+  Just "Pass" -> Text.pack "Passing\x2026"
+  Just "Cast" -> Text.pack "Casting\x2026"
+  Just "PlayLand" -> Text.pack "Playing\x2026"
+  Just "Activate" -> Text.pack "Activating\x2026"
+  Just "ActivateManaAbility" -> Text.pack "Activating\x2026"
+  _ -> working
 
 -- | Whether passing priority may give the offered action up.
 lapses :: R.Reply -> Bool
 lapses option = Protocol.field "lapses" option == Just (R.Boolean True)
 
 isPass :: R.Reply -> Bool
-isPass option = (Protocol.field "action" option >>= Offer.textOf) == Just (Text.pack "Pass")
+isPass option = actionOf option == Just (Text.pack "Pass")
 
 -- | The source auto pays a payment's next part with (Offer.autoSource).
 auto :: Request.Request -> Maybe R.Reply
@@ -609,12 +624,14 @@ sheetFor naming request texts board marks r = do
   o <- Wording.recalled board (Card.object r)
   let cue = Board.object marks o
       actions = case Card.tap cue of
-        MkRead _ -> [primary (MkAnswer (R.Number i)) label | (i, label) <- Map.findWithDefault [] (Card.object r) (actionsByObject texts request)]
+        MkRead _ -> [pendingAs (maybe working pendingFor (optionAt i)) (primary (MkAnswer (R.Number i)) label) | (i, label) <- Map.findWithDefault [] (Card.object r) (actionsByObject texts request)]
         MkToggle g i -> [primary (MkToggle g i) (Text.pack (if elem "chosen" (Card.marks cue) then "Unselect" else "Select"))]
         MkAnswer reply -> [primary (MkAnswer reply) (Text.pack "Use")]
         MkFocus g -> [primary (MkFocus g) (Text.pack "Block with this")]
         _ -> []
   pure (Card.sheet naming texts board o r actions MkClose)
+  where
+    optionAt i = Protocol.arrayOf (Question.offer (Request.question request)) >>= lookup i . zip [0 ..]
 
 -- | Each object's actions in a ChooseAction offer, by index and label;
 -- every copy of a card in hand its own, though the prompt lists one
@@ -1137,19 +1154,19 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
             (lapsing, kept) = if yours && settled then List.partition (lapses . snd) rest else ([], rest)
             actionGroup title' group =
               [Element.el "h3" ["subhead"] [] [Element.string title'] | not (null lapsing), not (null group)]
-                <> [Element.el "div" ["actions"] [] [button (MkAnswer $ R.Number i) (actionLabel texts shown option) | (i, option) <- group] | not (null group)]
+                <> [Element.el "div" ["actions"] [] [pendingAs (pendingFor option) (button (MkAnswer $ R.Number i) (actionLabel texts shown option)) | (i, option) <- group] | not (null group)]
          in heading prompt
               : combatPairs naming shown
                 <> nudges
                 <> actionGroup "Gone once you pass or end the turn" lapsing
                 <> actionGroup "Still yours after you pass" kept
                 <> [ Element.el "div" ["passes"] [] $
-                       [primary (MkAnswer $ R.Number i) (Text.pack (if settled then "Pass" else "Pass and resolve")) | (i, _) <- passes]
+                       [pendingAs (pendingFor option) (primary (MkAnswer $ R.Number i) (Text.pack (if settled then "Pass" else "Pass and resolve"))) | (i, option) <- passes]
                          <> [shortcut ["turn"] "E" (MkSkip (MkTurns (if yours then MkThisTurn turn else MkOwnTurn))) (Text.pack (if yours then "End turn" else "Pass to my turn")) | settled, not (null passes)]
                    ]
                 <> [ Element.el "div" ["until"] [] $
-                       [Element.button ["quiet"] (MkSkip (MkStep turn target)) [Element.string label] | (target, label) <- steps, PlayerView.phase shown < target]
-                         <> [Element.button ["quiet"] (MkSkip MkStacked) [Element.string "Pass until a spell or ability"]]
+                       [control ["quiet"] [] (MkSkip (MkStep turn target)) [Element.string label] | (target, label) <- steps, PlayerView.phase shown < target]
+                         <> [control ["quiet"] [] (MkSkip MkStacked) [Element.string "Pass until a spell or ability"]]
                    | settled,
                      not (null passes)
                    ]
@@ -1281,8 +1298,8 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
          in [ heading "Declare attackers: choose the creatures to attack with.",
               Element.el "div" ["actions"] [] (toggles Nothing 0 (Natural.length attackers) [(i, Offer.listedName naming shown option) | (i, option) <- zip [0 ..] attackers]),
               Element.el "div" ["passes"] [] $
-                [primary MkSubmit (Text.pack (if count == 0 then "No attack" else "Attack with " <> show count))]
-                  <> [shortcut [] "A" (MkAnswer (R.Array attackers)) (Text.pack "Attack with all") | count < length attackers]
+                [(if count == 0 then id else pendingAs attacking) (primary MkSubmit (Text.pack (if count == 0 then "No attack" else "Attack with " <> show count)))]
+                  <> [pendingAs attacking (shortcut [] "A" (MkAnswer (R.Array attackers)) (Text.pack "Attack with all")) | count < length attackers]
             ]
   kind
     | amounted request || kind `elem` ["ChooseRedistribution", "DividePiles"] || (kind == "ChooseWordSwap" && maybe False (all ((<= 12) . length . options) . groups) (picker naming request)),
@@ -1349,7 +1366,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
                 : toggles Nothing g (most group) [(i, label) | (i, (_, label)) <- zip [0 ..] (options group)]
             | (g, group) <- zip [0 ..] (groups chooser)
             ]
-            <> [primary MkSubmit (Text.pack (if Set.null picked then "No blocks" else "Block"))]
+            <> [(if Set.null picked then id else pendingAs (Text.pack "Blocking\x2026")) (primary MkSubmit (Text.pack (if Set.null picked then "No blocks" else "Block")))]
   _
     | Just chooser <- picker naming request ->
         -- One box per screen: the first group too long for a button each
@@ -1364,7 +1381,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
               -- Answering waits on picks within every group's bounds, the refusal
               -- in `step` a fence behind it.
               <> [ Element.el "div" ["passes"] [] $
-                     Element.el "button" ["primary"] ([Element.attr "type" (Text.pack "button"), Element.on "click" MkSubmit] <> [Element.attr "disabled" Text.empty | not (all fits (zip [0 ..] (groups chooser)))]) (Mana.rich (send chooser))
+                     control ["primary"] [Element.attr "disabled" Text.empty | not (all fits (zip [0 ..] (groups chooser)))] MkSubmit (Mana.rich (send chooser))
                        : [button MkClear (Text.pack "Start over") | not (Set.null picked)]
                          <> [cancel withdrawal | Just withdrawal <- [Question.withdraw question]]
                  ]
@@ -1415,6 +1432,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
        in comboFilter typed (length entries) (not (null shown))
             : Element.el "div" ["actions"] [Element.attr "id" (Text.pack "combo-options")] (toggles Nothing g room (spread [(indices, label) | (indices, label, _) <- on]) <> toggles (Just comboFirst) g room (spread shown))
             : comboNudges (length matching) (length shown)
+    attacking = Text.pack "Attacking\x2026"
     many n = if n > 1 then Text.pack (" \x00d7" <> show n) else Text.empty
     fits (g, group) = let n = Natural.length (filter ((== g) . fst) (Set.toList picked)) in least group <= n && n <= most group
     makes yields = if null yields then Text.empty else Text.pack " (makes " <> Text.intercalate (Text.pack " or ") (fmap (foldMap (\m -> Text.pack "{" <> Wording.manaType m <> Text.pack "}")) yields) <> Text.pack ")"
@@ -1642,14 +1660,43 @@ pressedIf :: Bool -> String
 pressedIf on = if on then "true" else "false"
 
 button :: Event -> Text.Text -> Html.Html Event
-button event label = Element.button [] event (Mana.rich label)
+button event label = control [] [] event (Mana.rich label)
+
+-- | A button with these classes and attributes sending this event; one that
+-- answers says what it is doing while the engine works on it (data-pending,
+-- which style.css shows): `working` unless pendingAs or its event says more.
+control :: [String] -> [Attribute.Attribute Event] -> Event -> [Html.Html Event] -> Html.Html Event
+control classes attrs event = Element.el "button" classes ([Element.attr "type" (Text.pack "button")] <> attrs <> [Element.attr "data-pending" label | Just label <- [pendingOf event]] <> [Element.on "click" event])
+  where
+    pendingOf e = case e of
+      MkAnswer _ -> Just working
+      MkSubmit -> Just working
+      MkTyped -> Just working
+      MkAuto -> Just working
+      MkSkip _ -> Just (Text.pack "Passing\x2026")
+      _ -> Nothing
+
+-- | What an answering button says while the engine works, wanting a word of
+-- its own.
+working :: Text.Text
+working = Text.pack "Working\x2026"
+
+-- | An answering button saying this while the engine works on it.
+pendingAs :: Text.Text -> Html.Html Event -> Html.Html Event
+pendingAs label html = case html of
+  Html.MkElement node -> Html.MkElement node {Html.attributes = fmap (\a -> if pending a then Element.attr "data-pending" label else a) (Html.attributes node)}
+  Html.MkText _ -> html
+  where
+    pending a = case a of
+      Attribute.MkProperty name _ -> name == Text.pack "data-pending"
+      Attribute.MkOn _ _ -> False
 
 -- | A button its key presses wherever it shows (page.js): a meaning's key,
 -- the same from prompt to prompt, where page.js numbers the rest; "turn"
 -- among its classes marks the one ending the turn, in the turn's colour.
 shortcut :: [String] -> String -> Event -> Text.Text -> Html.Html Event
-shortcut classes key event label = Element.el "button" classes [Element.attr "type" (Text.pack "button"), Element.attr "aria-keyshortcuts" (Text.pack key), Element.on "click" event] (Mana.rich label)
+shortcut classes key event label = control classes [Element.attr "aria-keyshortcuts" (Text.pack key)] event (Mana.rich label)
 
 -- | The button that answers, set apart from the rest.
 primary :: Event -> Text.Text -> Html.Html Event
-primary event label = Element.button ["primary"] event (Mana.rich label)
+primary event label = control ["primary"] [] event (Mana.rich label)
