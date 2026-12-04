@@ -5292,7 +5292,7 @@ convokeWindowSpec s registry = Spec.describe s "Siege Wurm" $ do
                     TurnRegisters.priority = Just S.alice
                   }
             }
-        green = Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Green, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Creature), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restriction = Nothing, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}]
+        green = Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Green, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Creature), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restriction = Nothing, ManaUnit.grantRestriction = Nothing, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}]
         -- One {G} left to pay with mana, which is what the Birds produced: the
         -- other six symbols are convoked.
         residual = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
@@ -5470,7 +5470,7 @@ delveBoard island piker card islands fuel =
 -- Prompt.ChooseExilesFromGraveyard is a real choice rather than a forced one.
 groupedActivationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 groupedActivationSpec s = Spec.describe s "Grouped mana activations" $ do
-  let unit t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restriction = Nothing, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
+  let unit t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restriction = Nothing, ManaUnit.grantRestriction = Nothing, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
       green = unit (ManaType.Colored Color.Green)
       red = unit (ManaType.Colored Color.Red)
       blue = unit (ManaType.Colored Color.Blue)

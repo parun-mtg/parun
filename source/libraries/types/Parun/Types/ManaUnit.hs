@@ -12,7 +12,7 @@ import qualified Parun.Types.SpendTrigger as SpendTrigger
 
 -- | One unit of mana in a pool.
 --
--- NINE axes, and four of them are facts about how the mana was made: the tags,
+-- TEN axes, and four of them are facts about how the mana was made: the tags,
 -- what its source had chosen (`sourceChoices` below), the card
 -- last exiled with its source (`sourceLastExiled`), and, rarely, the source
 -- itself (`producer`).
@@ -72,6 +72,13 @@ data ManaUnit = MkManaUnit
     -- ability paid inline (Mishra's Workshop) and Parun.Engine.Resolve's
     -- Effect.AddMana arm for one that resolves off the stack (Geosurge).
     restriction :: Maybe ManaRestriction.ManaRestriction,
+    -- | CR 106.6: the restriction of the grant this mana was taken under
+    -- (Piracy's "Spend this mana only to cast spells"), Nothing for mana its
+    -- producer's controller made. Spending satisfies it AND `restriction`:
+    -- Parun.Engine.Mana.admitsUnder asks both, since no one record holds their
+    -- conjunction (Cultivator Drone's "or pay a cost that contains {C}" under
+    -- Piracy). Stamped by Parun.Engine.Mana.restrictUnit.
+    grantRestriction :: Maybe ManaRestriction.ManaRestriction,
     -- | CR 106.6's second shape: what this mana DOES to the spell it is spent
     -- on -- Nothing for mana that does nothing to it, which is almost every
     -- mana. @Just r@ names the objects the clause is about and what happens to

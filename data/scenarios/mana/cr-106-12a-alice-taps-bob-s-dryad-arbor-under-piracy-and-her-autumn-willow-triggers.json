@@ -94,7 +94,8 @@
                 }
               ],
               "retention": "Ordinary",
-              "restriction": {
+              "restriction": null,
+              "grantRestriction": {
                 "casts": {
                   "type": "And",
                   "value": []
