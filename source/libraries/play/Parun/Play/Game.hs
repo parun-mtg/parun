@@ -87,12 +87,13 @@ remembered stored kept live = Answerer.MkAnswerer $ \asked -> case Protocol.requ
 -- `settings`' options and format (CR 800.2, 100.2), from setup to its result,
 -- its prompts answered through `fold`; the head of the matchup plays first,
 -- and each seat starts at its graveyard order in `orders`, under the host's
--- `limits` (Driver.match). Left is why play stopped before the end.
+-- `limits`, its log opening on the seat `picked` to choose who plays first,
+-- if one was (Driver.match). Left is why play stopped before the end.
 -- RecordSpec's Yorion, Sky Nomad case proves the format reaches the game,
 -- and its ante case the options.
-run :: (Monad m) => Driver.Fold (Play m) -> Registry.Registry m -> GameSettings.GameSettings -> Limits.Limits -> [Observer.Observer (Play m)] -> Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Play m)) -> Generator.Generator -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m (Either Text.Text (Result.Result, GameState.GameState))
-run fold registry settings limits observers seats generator orders matchup =
-  playing generator (Driver.match fold observers (consulting registry seats) settings limits orders matchup)
+run :: (Monad m) => Driver.Fold (Play m) -> Registry.Registry m -> GameSettings.GameSettings -> Limits.Limits -> [Observer.Observer (Play m)] -> Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Play m)) -> Generator.Generator -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m (Either Text.Text (Result.Result, GameState.GameState))
+run fold registry settings limits observers seats generator orders picked matchup =
+  playing generator (Driver.match fold observers (consulting registry seats) settings limits orders picked matchup)
 
 -- | Play from the generator, in the base monad: Left is why it stopped first.
 playing :: (Monad m) => Generator.Generator -> Play m a -> m (Either Text.Text a)
@@ -147,10 +148,11 @@ underneath = Trans.lift . Trans.lift
 -- names it; otherwise a seat drawn from the generator chooses which seat
 -- takes the first turn, the bot through 'Bot.starting' and any other seat by
 -- `ask`, which is Nothing at the end of input. Each step is told through
--- `tell`.
-starter :: (Monad m) => (Text.Text -> m ()) -> (Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> m (Maybe Natural.Natural)) -> NonEmpty.NonEmpty Natural.Natural -> PlayOptions.PlayOptions -> State.StateT Generator.Generator m (Maybe Natural.Natural)
+-- `tell`. With the seat that plays first, the seat drawn to choose it, if one
+-- was.
+starter :: (Monad m) => (Text.Text -> m ()) -> (Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> m (Maybe Natural.Natural)) -> NonEmpty.NonEmpty Natural.Natural -> PlayOptions.PlayOptions -> State.StateT Generator.Generator m (Maybe (Natural.Natural, Maybe Natural.Natural))
 starter tell ask seats options = case PlayOptions.first options of
-  Just seat -> pure (Just seat)
+  Just seat -> pure (Just (seat, Nothing))
   Nothing -> do
     chooser <- Generator.Play.pick seats
     Trans.lift (tell (Text.pack ("Seat " <> show chooser <> " was picked at random to choose who plays first.")))
@@ -160,4 +162,4 @@ starter tell ask seats options = case PlayOptions.first options of
         else Trans.lift (ask chooser seats)
     Monad.forM chosen $ \seat -> do
       Trans.lift (tell (Text.pack ("Seat " <> show seat <> " plays first.")))
-      pure seat
+      pure (seat, Just chooser)

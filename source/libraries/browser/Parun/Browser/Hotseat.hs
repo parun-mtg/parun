@@ -144,7 +144,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
           Left _ -> pure (Left (foldMap (Either.fromLeft []) listed))
           Right lists -> do
             settled <- Command.settle Browser.dataRoot settings Nothing (zip (fmap fst (NonEmpty.toList seats)) (NonEmpty.toList lists))
-            pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe pooled -> fmap (fmap Command.rendered) (Command.game (Text.pack "the web client") send next keep watchers breathe options pooled registry settings {GameSettings.format = format} (fmap DeckList.deck lists) seed))
+            pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe pooled -> fmap (fmap Command.rendered) (Command.game (const (pure ())) (Text.pack "the web client") send next keep watchers breathe options pooled registry settings {GameSettings.format = format} (fmap DeckList.deck lists) seed))
       MkBranched scenario at ->
         let format = case Scenario.Type.start scenario of
               Start.FromDecks settings _ _ -> GameSettings.format settings

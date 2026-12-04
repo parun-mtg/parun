@@ -12,6 +12,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Limit as Limit
 import qualified Parun.Engine.PlayerView as PlayerView
@@ -20,6 +21,7 @@ import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
@@ -62,10 +64,12 @@ type Fold m = forall a. (forall r. Asked.Asked GameState.GameState r -> m r) -> 
 
 -- | A whole game, from setup to its result, its prompts answered through
 -- `fold`, each player in `orders` starting at that graveyard order (CR 404.3)
--- and every other at Indifferent, under the host's `limits`.
-match :: (Monad m) => Fold m -> [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> GameSettings.GameSettings -> Limits.Limits -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m (Result.Result, GameState.GameState)
-match fold observers answerer settings limits orders matchup =
-  fold (ask observers answerer) (State.runStateT (Engine.playFrom matchup) (Map.foldrWithKey Game.setGraveyardOrder (Limit.under limits (Setup.gameWith settings (fmap fst matchup))) orders))
+-- and every other at Indifferent, under the host's `limits`, its log opening
+-- on the player `picked` at random to choose the starting player, if one was
+-- (CR 103.1).
+match :: (Monad m) => Fold m -> [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> GameSettings.GameSettings -> Limits.Limits -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m (Result.Result, GameState.GameState)
+match fold observers answerer settings limits orders picked matchup =
+  fold (ask observers answerer) (State.runStateT (Engine.playFrom matchup) (maybe id (Event.recordEvent . GameEvent.PickedToChooseStarter) picked (Map.foldrWithKey Game.setGraveyardOrder (Limit.under limits (Setup.gameWith settings (fmap fst matchup))) orders)))
 
 -- | Whole steps (CR 500.1) from a state, until the game has a result, the
 -- budget is spent, or the predicate holds. In Grand Melee the budget counts

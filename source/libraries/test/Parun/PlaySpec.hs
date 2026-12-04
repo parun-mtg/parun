@@ -141,6 +141,7 @@ spec s registry = Spec.describe s "Play" $ do
       (told (PlayerView.viewFor S.bob gs))
       [ Text.pack "Player 1's library is shuffled.",
         Text.pack "Player 2's library is shuffled.",
+        Text.pack "Player 1 plays first.",
         Text.pack "Player 1 draws 7 cards.",
         Text.pack "Player 2 draws 7 cards.",
         Text.pack "Player 1 mulligans, bottoming 1 card.",
@@ -163,6 +164,7 @@ spec s registry = Spec.describe s "Play" $ do
       (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor S.alice gs)))
       [ Log.MkPregame,
         Log.MkEvent Log.MkMajor (Text.pack "Your library is shuffled."),
+        Log.MkEvent Log.MkMajor (Text.pack "You play first."),
         Log.MkEvent Log.MkMajor (Text.pack "You draw 7 cards."),
         Log.MkEvent Log.MkMajor (Text.pack "You keep.")
       ]
@@ -173,7 +175,7 @@ spec s registry = Spec.describe s "Play" $ do
         begun = opening {PlayerView.Type.begun = True, PlayerView.Type.witnessed = PlayerView.Type.witnessed opening <> logged}
         drawn = [Log.MkTurn 1 S.alice, Log.MkEvent Log.MkMajor (Text.pack "You draw a card.")]
     Spec.assertEqWith s "read on into turn 1" (snd (Log.unseen Wording.unnamed marks begun)) drawn
-    Spec.assertEqWith s "read first in turn 1" (snd (Log.unseen Wording.unnamed Map.empty begun)) (take 4 (snd (Log.unseen Wording.unnamed Map.empty opening)) <> drawn)
+    Spec.assertEqWith s "read first in turn 1" (snd (Log.unseen Wording.unnamed Map.empty begun)) (take 5 (snd (Log.unseen Wording.unnamed Map.empty opening)) <> drawn)
 
   Spec.it s "CR 103.5 the web client's log tells its own seat's mulligans to it as You" $ do
     matchup <- BotSpec.bears s registry
@@ -188,6 +190,7 @@ spec s registry = Spec.describe s "Play" $ do
       (Log.events Wording.unnamed S.alice (Seq.fromList (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor S.alice gs)))))
       [ Text.pack "Your library is shuffled.",
         Text.pack "Player 2's library is shuffled.",
+        Text.pack "You play first.",
         Text.pack "You draw 7 cards.",
         Text.pack "Player 2 draws 7 cards.",
         Text.pack "You mulligan, bottoming 1 card.",
@@ -311,7 +314,7 @@ spec s registry = Spec.describe s "Play" $ do
     matchup <- BotSpec.sevens s registry
     let bots :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Identity.Identity))
         bots = Map.fromList [(S.alice, Game.bot (S.fixtureRegistry [])), (S.bob, Game.bot (S.fixtureRegistry []))]
-    case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] bots (S.seeded 1) Map.empty matchup) of
+    case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] bots (S.seeded 1) Map.empty Nothing matchup) of
       Right (Result.Won winner, gs) ->
         let loser = if winner == S.alice then S.bob else S.alice
          in Spec.assertEq s (Wording.departures Wording.unnamed Nothing gs) [Wording.player Wording.unnamed loser <> Text.pack " lost the game: drew from an empty library."]
@@ -322,7 +325,7 @@ spec s registry = Spec.describe s "Play" $ do
     let seats :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Identity.Identity))
         seats = Map.fromList [(S.alice, Game.goldfish (S.fixtureRegistry [])), (S.bob, Game.bot (S.fixtureRegistry []))]
         ownedBy pid gs = [oid | oid <- Set.toList (GameState.battlefield gs), Just o <- [Map.lookup oid (GameState.objects gs)], Object.owner o == pid]
-    case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] seats (S.seeded 1) Map.empty matchup) of
+    case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] seats (S.seeded 1) Map.empty Nothing matchup) of
       Right (_, gs) -> Spec.assertEqWith s "the goldfish's permanents, and the bot's" (null (ownedBy S.alice gs), null (ownedBy S.bob gs)) (True, False)
       Left reason -> Spec.assertBool s False ("finished: " <> Text.unpack reason)
 
@@ -339,7 +342,7 @@ spec s registry = Spec.describe s "Play" $ do
     alone <- NonEmpty.fromList . NonEmpty.take 1 <$> BotSpec.sevens s registry
     let bots :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Identity.Identity))
         bots = Map.singleton S.alice (Game.bot (S.fixtureRegistry []))
-    case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] bots (S.seeded 1) Map.empty alone) of
+    case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] bots (S.seeded 1) Map.empty Nothing alone) of
       Right (Result.Drawn, gs) -> Spec.assertEq s (Wording.departures Wording.unnamed Nothing gs) [Wording.player Wording.unnamed S.alice <> Text.pack " lost the game: drew from an empty library."]
       outcome -> Spec.assertBool s False ("drawn: " <> show (fmap fst outcome))
 
@@ -434,13 +437,13 @@ spec s registry = Spec.describe s "Play" $ do
         three = 1 :| [2, 3 :: Natural.Natural]
         run = startingAmong three PlayOptions.none
         third _ _ = Just 3
-        chooserOf seed = Maybe.listToMaybe (pickedIn (snd (run [third] seed)))
+        chooserOf seed = Maybe.listToMaybe (pickedIn (said (snd (run [third] seed))))
     Spec.assertEqWith s "the seat answered plays first" (fmap (fst . fst . run [third]) seeds) (fmap (const (Just 3)) seeds)
     Spec.assertEqWith s "any seat may be picked to choose" (Set.fromList (fmap chooserOf seeds)) (Set.fromList (fmap Just [1, 2, 3]))
     Spec.assertEqWith s "the picked seat is asked" (fmap (asks . snd . run [third]) seeds) (fmap (Maybe.maybeToList . chooserOf) seeds)
     let bots = fmap (startingAmong three PlayOptions.none {PlayOptions.bots = Map.fromList [(n, PlayOptions.bot) | n <- [1, 2, 3]]} []) seeds
     Spec.assertEqWith s "a bot chooses any seat" (Set.fromList (fmap (fst . fst) bots)) (Set.fromList (fmap Just [1, 2, 3]))
-    let choices = Map.fromListWith Set.union [(picked, Set.singleton first) | ((first, _), heard) <- bots, picked <- pickedIn heard]
+    let choices = Map.fromListWith Set.union [(picked, Set.singleton first) | ((first, _), heard) <- bots, picked <- pickedIn (said heard)]
     Spec.assertBool s (any ((> 1) . Set.size) choices) "a bot does not always choose the same seat"
 
   Spec.it s "CR 103.1 --first names the seat that plays first, asking and drawing nothing" $ do
@@ -454,7 +457,7 @@ spec s registry = Spec.describe s "Play" $ do
         runs = fmap (starting bots []) [0 .. 15 :: Word.Word32]
     Spec.assertEqWith s "first" (Set.fromList (fmap (fst . fst) runs)) (Set.fromList [Just 1, Just 2])
     Spec.assertEqWith s "asked" (fmap (asks . snd) runs) (fmap (const []) runs)
-    Spec.assertBool s (any (\((first, _), heard) -> any (\n -> otherSeat n `elem` pickedIn heard) first) runs) "the bot sometimes draws"
+    Spec.assertBool s (any (\((first, _), heard) -> any (\n -> otherSeat n `elem` pickedIn (said heard)) first) runs) "the bot sometimes draws"
 
   Spec.it s "parun play refuses a seat neither the bot nor the line protocol plays" $ do
     Spec.assertEqWith s "no seat the bot's" (Config.unplayed PlayOptions.none 2) (Just 1)
@@ -500,7 +503,7 @@ starting = startingAmong (1 :| [2])
 -- 'starting' among these seats.
 startingAmong :: NonEmpty.NonEmpty Natural.Natural -> PlayOptions.PlayOptions -> [Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> Maybe Natural.Natural] -> Word.Word32 -> ((Maybe Natural.Natural, Generator.Generator), Heard)
 startingAmong seats options given seed =
-  State.runState (State.runStateT (Game.starter tell ask seats options) (S.seeded seed)) (MkHeard [] [] given)
+  State.runState (State.runStateT (fmap (fmap fst) (Game.starter tell ask seats options)) (S.seeded seed)) (MkHeard [] [] given)
   where
     tell line = State.modify' (\h -> h {said = said h <> [line]})
     ask chooser among = do
@@ -510,8 +513,14 @@ startingAmong seats options given seed =
         next : rest -> State.put h {asks = asks h <> [chooser], answers = rest} >> pure (next chooser among)
 
 -- The seats told they were picked to choose who plays first.
-pickedIn :: Heard -> [Natural.Natural]
-pickedIn heard = [n | n <- [1, 2, 3], Text.pack ("Seat " <> show n <> " was picked at random to choose who plays first.") `elem` said heard]
+pickedIn :: [Text.Text] -> [Natural.Natural]
+pickedIn reports = [n | n <- [1, 2, 3], Text.pack ("Seat " <> show n <> " was picked at random to choose who plays first.") `elem` reports]
+
+-- A reporter for Command.game, and what it was told so far, in order.
+capturing :: IO (Text.Text -> IO (), IO [Text.Text])
+capturing = do
+  reports <- IORef.newIORef []
+  pure (\line -> IORef.modifyIORef' reports (<> [line]), IORef.readIORef reports)
 
 -- | Command.game, which runs in IO.
 gameSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
@@ -519,8 +528,41 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
   Spec.it s "a game's saved scenario names what it was played with" $ do
     let seed = Generator.key (S.seeded 7)
         deck = Deck.fromCards Map.empty
-    (_, recorded) <- Command.game (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (deck :| [deck]) seed
+    (report, reported) <- capturing
+    (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (deck :| [deck]) seed
     Spec.assertEqWith s "description" (Scenario.description recorded) (Text.pack "Played with the web client, seed " <> Key.toHex seed <> Text.pack ".")
+    reports <- reported
+    Spec.assertEqWith s "only the seat picked to choose is told, none choosing" (length (pickedIn reports), length reports) (1, 1)
+
+  Spec.it s "CR 103.1 the seat picked to choose who plays first, and its choice, are told to the reporter and logged for the seat first shown the game" $ do
+    matchup <- BotSpec.bears s registry
+    let seed = Generator.key (S.seeded 7)
+    shownRef <- IORef.newIORef Nothing
+    -- The seat asked who plays first plays; the first seat shown the game
+    -- concedes, which ends it.
+    let exchange request = case Request.view request of
+          Nothing -> pure (Just (Right (R.Text (Text.pack "Play"))))
+          Just shown -> do
+            IORef.writeIORef shownRef (Just shown)
+            Exception.Extra.throw (Command.MkConceded (Question.seat (Request.question request)))
+    (report, reported) <- capturing
+    _ <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    reports <- reported
+    shown <- IORef.readIORef shownRef
+    case (pickedIn reports, shown) of
+      ([chooser], Just view) -> do
+        let pid = Command.idOf chooser
+            -- The sentence about the chooser, to the seat shown the game.
+            about you other = if PlayerView.Type.viewer view == pid then Text.pack ("You " <> you) else Text.pack ("Player " <> show chooser <> " " <> other)
+            aboutStarting e = case e of
+              GameEvent.PickedToChooseStarter {} -> True
+              GameEvent.StartingPlayerDetermined {} -> True
+              _ -> False
+        Spec.assertEqWith s "reported" reports [Text.pack ("Seat " <> show chooser <> " was picked at random to choose who plays first."), Text.pack ("Seat " <> show chooser <> " plays first.")]
+        Spec.assertEqWith s "logged" (filter aboutStarting (fmap LoggedEvent.event (PlayerView.Type.witnessed view))) [GameEvent.PickedToChooseStarter pid, GameEvent.StartingPlayerDetermined pid]
+        let said' = [line | Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed Map.empty view)]
+        Spec.assertEqWith s "in the web log" (filter (`elem` [about "are picked at random to choose who plays first." "is picked at random to choose who plays first.", about "play first." "plays first."]) said') [about "are picked at random to choose who plays first." "is picked at random to choose who plays first.", about "play first." "plays first."]
+      _ -> Spec.assertBool s False ("one seat picked, and a seat shown the game: " <> show reports)
 
   Spec.it s "CR 104.3a / 104.2a a concession while the other seat decides ends a game of two there, its recording replaying to it" $ do
     matchup <- BotSpec.bears s registry
@@ -535,7 +577,8 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
             let seat = Question.seat (Request.question request)
             IORef.writeIORef askedRef (Just seat)
             Exception.Extra.throw (Command.MkConceded (other seat))
-    (outcome, recorded) <- Command.game (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    (report, _) <- capturing
+    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     asked <- IORef.readIORef askedRef
     let timeline = Scenario.timeline recorded
         final = Seq.lookup (Seq.length timeline - 1) timeline
@@ -574,7 +617,8 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
                     IORef.writeIORef leftRef (Just turn)
                     Exception.Extra.throw (Command.MkLeaving S.bob)
               _ -> pure (Just (Right (RemoteSeatSpec.answer request)))
-    (outcome, recorded) <- Command.game (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain decks seed
+    (report, _) <- capturing
+    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain decks seed
     left <- IORef.readIORef leftRef
     case outcome of
       Right (Result.Won winner, gs) -> do
@@ -596,7 +640,8 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
         options = PlayOptions.none {PlayOptions.first = Just 1, PlayOptions.goldfish = Set.fromList [1, 2]}
     askedRef <- IORef.newIORef (0 :: Int)
     let exchange _ = Nothing <$ IORef.modifyIORef' askedRef (+ 1)
-    (outcome, recorded) <- Command.game (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) options Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    (report, _) <- capturing
+    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) options Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     branched <- Command.branch exchange (pure Nothing) (const (pure ())) [] (pure ()) options Search.known reference recorded 0 seed
     asked <- IORef.readIORef askedRef
     Spec.assertEqWith s "the exchange asked" asked 0
@@ -608,7 +653,8 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     reference <- fmap S.fixtureRegistry (traverse (S.cardOf s registry) ["Grizzly Bears", "Forest"])
     let seed = Generator.key (S.seeded 7)
         options = PlayOptions.none {PlayOptions.first = Just 1, PlayOptions.goldfish = Set.fromList [1, 2]}
-    (_, recorded) <- Command.game (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) options Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    (report, _) <- capturing
+    (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) options Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     let exchange :: (Stack.HasCallStack) => Request.Request -> IO a
         exchange request = Exception.Extra.throw (Command.MkConceded (Question.seat (Request.question request)))
     branched <- Command.branch exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none {PlayOptions.goldfish = Set.singleton 1} Search.known reference recorded 0 seed

@@ -661,6 +661,12 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       GameEvent.codec
       (GameEvent.MulliganDeclared (MulliganDeclared.MkMulliganDeclared (PlayerId.MkPlayerId 1) MulliganDecision.Mulligan 2))
       " {\"type\":\"MulliganDeclared\",\"value\":{\"player\":1,\"decision\":\"Mulligan\",\"bottomCount\":2}} "
+  -- CR 103.1.
+  Spec.it s "PickedToChooseStarter" $
+    Common.assertCodec s GameEvent.codec (GameEvent.PickedToChooseStarter (PlayerId.MkPlayerId 1)) " {\"type\":\"PickedToChooseStarter\",\"value\":1} "
+  -- CR 103.1.
+  Spec.it s "StartingPlayerDetermined" $
+    Common.assertCodec s GameEvent.codec (GameEvent.StartingPlayerDetermined (PlayerId.MkPlayerId 0)) " {\"type\":\"StartingPlayerDetermined\",\"value\":0} "
   -- CR 305.1. The player, the land as it arrived, and the zone it was played
   -- from, which is what Urianger Augurelt's condition reads.
   Spec.it s "LandPlayed" $
