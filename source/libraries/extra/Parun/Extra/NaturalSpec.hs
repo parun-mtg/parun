@@ -22,6 +22,13 @@ spec s = Spec.describe s "Parun.Extra.Natural" $ do
     Spec.it s "converts exactly" $ do
       Spec.assertEq s (fmap Natural.toDouble [0, 1, 300, 2 ^ (53 :: Int)]) [0, 1, 300, 9007199254740992]
 
+  Spec.describe s "toWord64Saturating" $ do
+    Spec.it s "converts what fits" $ do
+      Spec.assertEq s (Natural.toWord64Saturating 300) 300
+
+    Spec.it s "saturates what does not" $ do
+      Spec.assertEq s (Natural.toWord64Saturating (2 ^ (64 :: Int))) maxBound
+
   Spec.describe s "toInt" $ do
     Spec.it s "succeeds with zero" $ do
       Spec.assertEq s (Natural.toInt 0) $ Just 0

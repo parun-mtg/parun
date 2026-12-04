@@ -20,6 +20,7 @@ import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Word as Word
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Game as Game
@@ -29,7 +30,9 @@ import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Extra.Int as Int
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.Acquisition as Acquisition
@@ -47,6 +50,7 @@ import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExileLink as ExileLink
+import qualified Parun.Types.Fingerprint as Fingerprint
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.History as History
@@ -71,8 +75,10 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Snapshots as Snapshots
+import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StateDigest as StateDigest
 import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -202,12 +208,56 @@ digest gs =
                 fmap length (GameState.hand trimmed)
               )
             ),
+          StateDigest.fingerprint = fingerprint trimmed,
           StateDigest.canonical = renumber ids (ranked timestampTag rendered) rendered,
           StateDigest.objectRanks = ids,
           StateDigest.events = TurnRegisters.events (GameState.turn gs),
           StateDigest.activations = TurnRegisters.activationsThisTurn (GameState.turn gs),
           StateDigest.parkedLogs = fmap logs (GameState.parkedTurns gs)
         }
+
+-- | A hash of the fields of `trimmed`, a state as `digest` leaves it, that
+-- its `canonical` renders with no object id or timestamp in them, so two
+-- states it renders alike hash alike. Objects are summed, not folded, so
+-- their order -- which a renaming (CR 400.7) changes -- is not read; a sum
+-- rather than an xor, which would cancel two alike. Partial: a field left out
+-- costs a comparison its render, never a detection. Parun.FragmentedSpec's
+-- Blinking Spirit and Animate Dead cases prove a renaming leaves it
+-- equal, and its Islands case that alike objects do not cancel.
+fingerprint :: GameState.GameState -> Fingerprint.Fingerprint
+fingerprint trimmed =
+  let natural = Natural.toWord64Saturating
+      int = natural . Int.toNaturalSaturating
+      ordered :: [Word.Word64] -> Word.Word64
+      ordered = List.foldl' Word64.combine 0
+      object obj =
+        Word64.mix
+          ( ordered
+              [ natural (PlayerId.unwrap (Object.owner obj)),
+                case Object.source obj of
+                  Source.OfCard printing -> natural (PrintingId.unwrap printing)
+                  _ -> maxBound,
+                int (fromEnum (Object.zone obj)),
+                int (fromEnum (Object.tapped obj)),
+                natural (Object.damage obj),
+                natural (sum (Object.counters obj)),
+                int (Map.size (Object.counters obj)),
+                int (fromEnum (Object.flipped obj))
+              ]
+          )
+      player p = ordered [natural (Integer.toNaturalSaturating (Player.life p)), natural (Integer.toNaturalSaturating (negate (Player.life p))), natural (sum (Player.counters p))]
+      sizes :: Map.Map PlayerId.PlayerId (Seq.Seq ObjectId.ObjectId) -> Word.Word64
+      sizes = Map.foldl' (\h oids -> Word64.combine h (int (length oids))) 0
+   in Fingerprint.MkFingerprint
+        ( ordered
+            [ Map.foldl' (\h obj -> h + object obj) 0 (GameState.objects trimmed),
+              Map.foldl' (\h p -> Word64.combine h (player p)) 0 (GameState.players trimmed),
+              sizes (GameState.library trimmed),
+              sizes (GameState.graveyard trimmed),
+              int (Set.size (GameState.exile trimmed)),
+              int (Set.size (GameState.command trimmed))
+            ]
+        )
 
 -- | A turn's registers less what the digest drops: its logs and their
 -- watermarks, which `lapIsRead` asks after instead, and the trail of the loop

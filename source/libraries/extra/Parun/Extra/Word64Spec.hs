@@ -19,3 +19,11 @@ spec s = Spec.describe s "Parun.Extra.Word64" $ do
 
     Spec.it s "works with the largest Word64" $ do
       Spec.assertEq s (Word64.toWord32s 18446744073709551615) (4294967295, 4294967295)
+
+  Spec.describe s "mix" $ do
+    Spec.it s "matches SplitMix64's first output from seed zero" $ do
+      Spec.assertEq s (Word64.mix 0x9e3779b97f4a7c15) 0xe220a8397b1dcdaf
+
+  Spec.describe s "combine" $ do
+    Spec.it s "depends on the order of its words" $ do
+      Spec.assertEq s (Word64.combine (Word64.combine 0 1) 2 == Word64.combine (Word64.combine 0 2) 1) False

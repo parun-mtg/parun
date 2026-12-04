@@ -38,6 +38,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
@@ -47,6 +48,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -96,6 +98,7 @@ import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
+import qualified Parun.Types.StateDigest as StateDigest
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -377,6 +380,30 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     -- 611.2c) stay behind naming an Aura that left, which no card can read, so
     -- the laps recur and her third sacrifice is refused.
     Spec.assertEqWith s "CR 733.3 alice's repeated action is refused" (reanimateAttempts animate auramancer seer omniscience) (replicate 5 Nothing <> [Just Undoing.RepeatedLoop])
+
+  Spec.it s "a state's fingerprint ignores its ids and stamps, and alike objects do not cancel" $ do
+    island <- S.printingOf s registry "Island"
+    -- The same board of Islands with every id and stamp it holds another, as
+    -- a loop's re-created objects are: the same state (CR 400.7), so the same
+    -- fingerprint. Two untapped Islands and two tapped ones are
+    -- not four tapped ones, though an xor of alike objects would say so.
+    let fingerprint = StateDigest.fingerprint . Fragmented.digest
+        twoTapped = islands island 1 2
+    Spec.assertEqWith s "CR 733.3 the renamed board is the same state" (StateDigest.canonical (Fragmented.digest (islands island 10 2))) (StateDigest.canonical (Fragmented.digest twoTapped))
+    Spec.assertEqWith s "CR 733.3 and hashes alike" (fingerprint (islands island 10 2)) (fingerprint twoTapped)
+    Spec.assertEqWith s "CR 733.3 another tap state hashes apart" (fingerprint (islands island 1 4) == fingerprint twoTapped) False
+
+-- Four Islands under alice, the first `tapped` of them tapped, and every id and
+-- stamp moved up by `by`. Never by zero: the blank Bookkeeping.nextObjectId
+-- the digest renders is id zero (#10882).
+islands :: Printing.Printing -> Word.Word64 -> Int -> GameState.GameState
+islands island by tapped =
+  let add (oids, gs) _ = Bifunctor.first (: oids) (S.addPermanent island S.alice gs)
+      (added, placed) = List.foldl' add ([], Setup.emptyGame S.bothPlayers) [1 :: Int .. 4]
+      board = inMain (List.foldl' (flip S.tapObject) placed (take tapped (reverse added)))
+      moved oid = ObjectId.MkObjectId (ObjectId.unwrap oid + by)
+      restamped obj = obj {Object.timestamp = Timestamp.MkTimestamp (Timestamp.unwrap (Object.timestamp obj) + Word64.toNatural by)}
+   in board {GameState.objects = fmap restamped (Map.mapKeys moved (GameState.objects board)), GameState.battlefield = Set.map moved (GameState.battlefield board)}
 
 -- How many times the answerer has the tapper activate before it passes
 -- instead, since without CR 733.3 the loop never ends.

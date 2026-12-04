@@ -3597,6 +3597,7 @@ library types
     Parun.Types.Features
     Parun.Types.Fight
     Parun.Types.Filter
+    Parun.Types.Fingerprint
     Parun.Types.FlipCoin
     Parun.Types.FlipCount
     Parun.Types.FlipOutcome

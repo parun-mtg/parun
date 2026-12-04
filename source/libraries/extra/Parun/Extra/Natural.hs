@@ -35,6 +35,11 @@ minusSaturating x y = if x >= y then x - y else 0
 toWord64 :: Natural.Natural -> Maybe Word.Word64
 toWord64 = Bits.toIntegralSized
 
+-- | Converts a 'Natural.Natural' into a 'Word.Word64'. If the input is too
+-- large, this will return 'maxBound'.
+toWord64Saturating :: Natural.Natural -> Word.Word64
+toWord64Saturating = Maybe.fromMaybe maxBound . toWord64
+
 -- | Converts a 'Natural.Natural' into a 'Double', exactly below @2^53@ and
 -- to the nearest otherwise.
 toDouble :: Natural.Natural -> Double
