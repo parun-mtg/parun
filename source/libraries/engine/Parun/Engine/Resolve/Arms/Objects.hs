@@ -1666,6 +1666,12 @@ affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers d
   -- target slot (CR 601.2c) being gone once this resolution is over; an
   -- unfilled or illegal slot stores nothing (CR 608.2b). An AllBut set is baked
   -- the same way.
+  --
+  -- Unprinted: an AllBut reference naming several seats, which would need
+  -- them baked as one set rather than one row each, since
+  -- Parun.Engine.PlayerEffect.applies reads every row alone.
+  -- Parun.EffectLintSpec's "no card excepts several seats from a stored
+  -- player effect" keeps it out of card data.
   State.modify' $ \gs ->
     let baked = case affected of
           AffectedPlayers.Scoped scope -> [AffectedPlayers.Scoped (Plane.teamScope source gs scope)]
