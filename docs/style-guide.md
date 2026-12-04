@@ -4,11 +4,14 @@ Preferences for writing Haskell here --- style and practice more than layout,
 which Ormolu owns. Recommendations, not laws: deviate when you can defend it
 in review. Above all, prefer clarity over cleverness.
 
-`hooky fix` runs Ormolu and HLint; `.hlint.yaml` enforces these guidelines
-wherever HLint can state one, and is configured not to suggest against the
-rest. What follows is what it cannot state, or cannot state in full. Code
-compiles under `-Weverything -Werror` (`pedantic`), less the `-Wno-*` list in
-`parun.cabal`'s `common library` stanza.
+`hooky fix` runs Ormolu, HLint and ast-grep. `.hlint.yaml` enforces these
+guidelines wherever HLint can state one, and is configured not to suggest
+against the rest; `rules/` holds those ast-grep enforces, one file per rule. A
+deliberate deviation from one is suppressed with ast-grep's
+`-- ast-grep-ignore: RULE` comment and defended in review. What follows is what
+neither tool can state, or cannot state in full. Code compiles under
+`-Weverything -Werror` (`pedantic`), less the `-Wno-*` list in `parun.cabal`'s
+`common library` stanza.
 
 ## Modules and imports
 
@@ -34,7 +37,6 @@ compiles under `-Weverything -Werror` (`pedantic`), less the `-Wno-*` list in
 - Avoid language extensions beyond the allowlist in `.hlint.yaml`; adding one
   means adding it there with the reason. No `LambdaCase` or `TupleSections`.
 - Prefer ASCII in source, comments included.
-- Prefer line comments to block comments.
 
 ## Names
 
