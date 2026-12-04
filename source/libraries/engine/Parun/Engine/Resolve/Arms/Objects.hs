@@ -271,8 +271,10 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
             Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating (NonEmpty.singleton (Common.bakeTokenCharacteristics (Quantity.evaluateFor viewOf context gs resolving source) written, Nothing)) shown (Integer.toNaturalSaturating n) (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks resolving gs))
       _ -> pure []
   -- CR 701.16a: each Clue asked for is one investigate by its creator, in
-  -- APNAP order, so "investigate twice" is two. Erdwal Illuminator's
-  -- scenarios prove it.
+  -- APNAP order, so "investigate twice" is two. No scenario sees the count
+  -- past the first: MTGJSON's cards reading "whenever you investigate" or
+  -- "investigated" (2026-12-04) are Erdwal Illuminator, which reads only the
+  -- first, and Wernog, Rider's Chaplain, which counts players.
   Monad.when investigate . Monad.forM_ creators $ \creating ->
     case Common.evaluateForRecipient viewOf context gs resolving source creating quantity of
       Just n | n > 0 -> Monad.replicateM_ (Integer.toIntSaturating n) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Investigate creating))))

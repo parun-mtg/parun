@@ -112,7 +112,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Detective's Satchel's investigate twice is two investigates, so Erdwal Illuminator fires once, on the first, for three Clues",
+  "description": "Detective's Satchel's investigate twice fires Erdwal Illuminator once, for three Clues; no card observes the investigate count past the first",
   "timeline": [
     {
       "do": {
