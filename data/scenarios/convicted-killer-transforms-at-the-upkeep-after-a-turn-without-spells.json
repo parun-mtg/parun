@@ -1,0 +1,78 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Convicted Killer",
+            "label": "ck"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      }
+    ],
+    "step": "Untap",
+    "turn": 2
+  },
+  "description": "CR 603.4 / 701.27a: Convicted Killer transforms at an upkeep when no spells were cast last turn",
+  "note": "Turn 1 is spell-free, so the Killer becomes Branded Howler at turn 2's upkeep.",
+  "timeline": [
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Branded Howler"
+          ],
+          "object": "$ck"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}
