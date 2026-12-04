@@ -9,7 +9,8 @@ import qualified Parun.Types.RestrictedAction as RestrictedAction
 -- CR 701.21a), Unable to Scream's last ("it can't be turned face up", CR
 -- 708), Airtight Alibi's last ("can't become suspected", CR 701.60a) and The
 -- City on the Edge of Forever's Human token ("permanents can't phase in", CR
--- 702.26c) are the pool's printings.
+-- 702.26c) and Bound by Moonsilver's ("can't ... transform", CR 701.27a) are
+-- the pool's printings.
 --
 -- The NINTH carrier of a printed static ability, alongside
 -- Parun.Types.StaticAbility, Parun.Types.PlayerStaticAbility,

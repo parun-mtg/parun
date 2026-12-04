@@ -1078,10 +1078,11 @@ turnPermanentsOver legal chosen resolving controller source ref = do
 -- CR 701.27a over ONE object, asked rather than performed: whether this
 -- instruction turns it over. The act itself is Game.turnFaceOver, shared with
 -- Parun.Engine.Daytime's CR 702.145c/f sweep, and Game.turnsTo is the act's own
--- half of this question. What this adds is the two gates that belong to an
--- INSTRUCTION rather than to the act, and a static ability's turn has neither: CR
--- 701.27g's already-turned check, and CR 702.145b/e's "can't transform except due
--- to its daybound/nightbound ability" (Parun.Engine.Event.restrictsTransform).
+-- half of this question. What this adds is the gates that belong to an
+-- INSTRUCTION rather than to the act: CR 701.27g's already-turned check, and
+-- Parun.Engine.Event.restrictsTransform -- CR 702.145b/e's "can't transform
+-- except due to its daybound/nightbound ability", which the sweep is exempt
+-- from, and CR 101.2's printed prohibition, which the sweep asks too.
 --
 -- Asked of the PRE-TURN board (CR 608.2f's simultaneous processing), so no member
 -- of the batch is judged against a board a sibling has already turned over on,
@@ -1089,7 +1090,7 @@ turnPermanentsOver legal chosen resolving controller source ref = do
 turnsOver :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Bool
 turnsOver pcs resolving frozen oid =
   not (alreadyTurnedFor resolving oid frozen)
-    && not (Event.restrictsTransform pcs oid)
+    && not (Event.restrictsTransform pcs frozen oid)
     && Maybe.isJust (Game.turnsTo oid frozen)
 
 -- CR 701.27g. True when this resolution must be ignored: the resolving object is
