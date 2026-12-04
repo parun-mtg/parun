@@ -702,19 +702,26 @@ gatherCombatDamage assigns = do
         case entry of
           Left x -> attackerAssignment now (announcedBy others) (contestedAssignment now attackers x) x
           Right y -> blockerAssignment now y
-      announcedBy others = concat [divisionEvents division | (Left _, (_, division, _)) <- others]
+      announcedBy others =
+        concat
+          ( do
+              (Left _, (_, division, _)) <- others
+              pure (divisionEvents division)
+          )
       choosing group (_, (chooser, _, _)) = maybe False (`elem` group) chooser
       -- CR 510.1e: the choosers whose assignment the total makes illegal --
       -- a division that is not one, or an attacking creature's that fails a
       -- CR 702.19b-c gate over every attacking creature's announcement so far,
       -- which is what both rules' last sentences take into account.
       illegal current =
-        let attacking = [(i, (divisionEvents division, thresholds)) | (i, (Left _, (_, division, thresholds))) <- zip [0 :: Int ..] current]
+        let attacking = do
+              (i, (Left _, (_, division, thresholds))) <- zip [0 :: Int ..] current
+              pure (i, (divisionEvents division, thresholds))
             kept = Set.fromList (fmap fst (settledAnnouncements attacking))
-         in [ chooser
-            | (i, (entry, (Just chooser, division, _))) <- zip [0 :: Int ..] current,
-              Either.isLeft division || (Either.isLeft entry && Set.notMember i kept)
-            ]
+         in do
+              (i, (entry, (Just chooser, division, _))) <- zip [0 :: Int ..] current
+              Monad.guard (Either.isLeft division || (Either.isLeft entry && Set.notMember i kept))
+              pure chooser
       -- Who goes back to before they began assigning: the chooser, or under
       -- CR 805.10f the whole team, which announces as one.
       rewound pid = filter (\other -> other == pid || together pid other) seats
@@ -727,14 +734,17 @@ gatherCombatDamage assigns = do
       -- Combat.attemptBlockDeclaration keeps a repeated declaration, and
       -- settleAssignments drops what it must.
       settle rejected current =
-        let answersOf group = [division | (_, (Just chooser, division, _)) <- current, chooser `elem` group]
+        let answersOf group = do
+              (_, (Just chooser, division, _)) <- current
+              Monad.guard (chooser `elem` group)
+              pure division
             due =
-              [ (group, answersOf group)
-              | pid <- seats,
-                pid `elem` illegal current,
-                let group = rewound pid,
-                Set.notMember (group, answersOf group) rejected
-              ]
+              do
+                pid <- seats
+                Monad.guard (pid `elem` illegal current)
+                let group = rewound pid
+                Monad.guard (Set.notMember (group, answersOf group) rejected)
+                pure (group, answersOf group)
          in case due of
               [] -> pure (rejected, current)
               (group, answers) : _ -> do
@@ -752,8 +762,16 @@ gatherCombatDamage assigns = do
         settle rejected asked
   (_, settled) <- Monad.foldM announce (Set.empty, []) groups
   pure
-    ( settleAssignments [(divisionEvents division, thresholds) | (Left _, (_, division, thresholds)) <- settled]
-        <> concat [divisionEvents division | (Right _, (_, division, _)) <- settled]
+    ( settleAssignments
+        ( do
+            (Left _, (_, division, thresholds)) <- settled
+            pure (divisionEvents division, thresholds)
+        )
+        <> concat
+          ( do
+              (Right _, (_, division, _)) <- settled
+              pure (divisionEvents division)
+          )
     )
 
 -- CR 614.1a / Illusionary Mask: "would assign ... damage ..., instead it's
@@ -1031,11 +1049,12 @@ settleExcess board events = snd (List.mapAccumL share Map.empty events)
     bars =
       Map.fromListWith
         min
-        [ (oid, bar)
-        | ev <- events,
-          Just oid <- [hit ev],
-          Just bar <- [excessThreshold board (DamageEvent.source ev) (DamageEvent.target ev)]
-        ]
+        ( do
+            ev <- events
+            Just oid <- [hit ev]
+            Just bar <- [excessThreshold board (DamageEvent.source ev) (DamageEvent.target ev)]
+            pure (oid, bar)
+        )
     share dealtSoFar ev = case hit ev >>= \oid -> fmap ((,) oid) (Map.lookup oid bars) of
       Nothing -> (dealtSoFar, ev)
       Just (oid, bar) ->
@@ -1172,7 +1191,13 @@ processDamage settle events = do
       counterLossOf oid (cardType, kind) =
         ( oid,
           kind,
-          sum [DamageEvent.amount ev | ev <- survivors, permanentHit ev == Just oid, Set.member cardType (damagedTypesOf ev)]
+          sum
+            ( do
+                ev <- survivors
+                Monad.guard (permanentHit ev == Just oid)
+                Monad.guard (Set.member cardType (damagedTypesOf ev))
+                pure (DamageEvent.amount ev)
+            )
         )
       -- onPermanent's classification, hoisted so `counterResults` below shares it:
       -- CR 120.3d's counters go to a CREATURE recipient, the same card type CR
@@ -1391,7 +1416,12 @@ processDamage settle events = do
                       Recipient.ToObject oid -> onObject oid
                       -- Answered rather than placed, so the batch's player
                       -- placements go through putPlayerCounters together.
-                      Recipient.ToPlayer pid -> pure [(cause, pid, PlayerCounterKind.Poison, poison) | poison > 0]
+                      Recipient.ToPlayer pid ->
+                        pure
+                          ( do
+                              Monad.guard (poison > 0)
+                              [(cause, pid, PlayerCounterKind.Poison, poison)]
+                          )
                       Recipient.ToPile _ -> pure []
   -- CR 120.3f: lifelink damage gains its source's controller that much life, IN
   -- ADDITION to the damage's other results. A pass of its own over the same
@@ -1501,7 +1531,14 @@ processDamage settle events = do
   let losingTo ev = case DamageEvent.target ev of
         Recipient.ToPlayer pid | not (DamageEvent.dealtByInfect ev) -> Just pid
         _ -> Nothing
-      damageTo = Map.fromListWith (+) [(pid, DamageEvent.amount ev) | ev <- survivors, Just pid <- [losingTo ev]]
+      damageTo =
+        Map.fromListWith
+          (+)
+          ( do
+              ev <- survivors
+              Just pid <- [losingTo ev]
+              pure (pid, DamageEvent.amount ev)
+          )
       loseLife pid n = State.modify' (Game.adjustLife pid (negate n))
   Monad.forM_ (Map.toList damageTo) (\(pid, total) -> loseLife pid (toInteger total))
   settledLoss <-
@@ -1527,7 +1564,11 @@ processDamage settle events = do
   -- record all still read DamageEvent.amount, Deification's ruling.
   counterLosses <-
     Monad.forM
-      [counterLossOf oid result | oid <- ListUtils.nubOrd (Maybe.mapMaybe permanentHit survivors), result <- counterResultKinds]
+      ( do
+          oid <- ListUtils.nubOrd (Maybe.mapMaybe permanentHit survivors)
+          result <- counterResultKinds
+          pure (counterLossOf oid result)
+      )
       ( \(oid, kind, n) -> do
           settled <- Event.resolveCounterLoss settle (Just board) oid kind n
           pure (oid, kind, settled)

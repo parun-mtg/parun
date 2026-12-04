@@ -24,6 +24,7 @@
 -- second are both resolved here, so neither crosses into Parun.Engine.Combat.
 module Parun.Engine.CombatRestriction where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -161,7 +162,16 @@ cantAttackDefender candidates players gs =
 cantBeAttacked :: [(ObjectId.ObjectId, PlayerId.PlayerId)] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 cantBeAttacked targets gs =
   let rows = gathered gs
-      forSeat seat = restrictedIn (filter (not . lifted (Just seat) gs) rows) unattackable [oid | (oid, at) <- targets, at == seat] gs
+      forSeat seat =
+        restrictedIn
+          (filter (not . lifted (Just seat) gs) rows)
+          unattackable
+          ( do
+              (oid, at) <- targets
+              Monad.guard (at == seat)
+              pure oid
+          )
+          gs
    in Set.unions (fmap forSeat (Set.toList (Set.fromList (fmap snd targets))))
 
 -- CR 509.1b: which of `candidates` an effect in force right now says CAN'T
@@ -1266,7 +1276,10 @@ storedEvasions blockers attackers gs =
   let evading active =
         let context = Projection.sourceContext gs (Just (ActiveEvasion.controller active)) (ActiveEvasion.source active)
             barredFrom attacker = filter (\blocker -> Filter.matches (Projection.pairwiseContext gs attacker) (Projection.viewOfObject blocker gs) (ActiveEvasion.blockers active)) blockers
-         in [(blocker, attacker) | attacker <- filter (\oid -> Filter.matches context (Projection.viewOfObject oid gs) (ActiveEvasion.affected active)) attackers, blocker <- barredFrom attacker]
+         in do
+              attacker <- filter (\oid -> Filter.matches context (Projection.viewOfObject oid gs) (ActiveEvasion.affected active)) attackers
+              blocker <- barredFrom attacker
+              pure (blocker, attacker)
    in Set.fromList (concatMap evading (StoredEffects.evasions (GameState.stored gs)))
 
 -- CR 509.1b: which (blocker, attacker) pairs a restriction written from the
@@ -1392,7 +1405,10 @@ cantAttackPermanent candidates permanents gs =
           let context = Projection.sourceContext gs (Just (ActiveAttackProhibition.controller active)) (ActiveAttackProhibition.source active)
               barred (oid, pid, kind) = Set.member kind kinds && storedAimsAt gs active aimed pid && Filter.matches context (Projection.viewOfObject oid gs) f
               subjects = storedSubjects candidates gs active
-           in [(creature, oid) | (oid, _, _) <- filter barred permanents, creature <- subjects]
+           in do
+                (oid, _, _) <- filter barred permanents
+                creature <- subjects
+                pure (creature, oid)
         _ -> []
    in Set.fromList (concatMap fromRow (liveAttackProhibitions gs))
 

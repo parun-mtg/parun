@@ -325,7 +325,11 @@ spec s registry = Spec.describe s "Play" $ do
     matchup <- BotSpec.bears s registry
     let seats :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Identity.Identity))
         seats = Map.fromList [(S.alice, Game.goldfish (S.fixtureRegistry [])), (S.bob, Game.bot (S.fixtureRegistry []))]
-        ownedBy pid gs = [oid | oid <- Set.toList (GameState.battlefield gs), Just o <- [Map.lookup oid (GameState.objects gs)], Object.owner o == pid]
+        ownedBy pid gs = do
+          oid <- Set.toList (GameState.battlefield gs)
+          Just o <- [Map.lookup oid (GameState.objects gs)]
+          Monad.guard (Object.owner o == pid)
+          pure oid
     case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] seats (S.seeded 1) Map.empty Nothing matchup) of
       Right (_, gs) -> Spec.assertEqWith s "the goldfish's permanents, and the bot's" (null (ownedBy S.alice gs), null (ownedBy S.bob gs)) (True, False)
       Left reason -> Spec.assertBool s False ("finished: " <> Text.unpack reason)
@@ -417,11 +421,25 @@ spec s registry = Spec.describe s "Play" $ do
           Left _ -> Nothing
         runs = fmap chosen [1 .. 32 :: Word.Word32]
         allowed = Set.fromList (fmap CardName.MkCardName [Text.pack "Goblin Piker", Text.pack "Cancel"])
-        namedBy pid = Set.unions [name | Just (names, _) <- runs, Just name <- [Map.lookup pid names]]
+        namedBy pid =
+          Set.unions
+            ( do
+                Just (names, _) <- runs
+                Just name <- [Map.lookup pid names]
+                pure name
+            )
     Spec.assertBool s (all Maybe.isJust runs) "Null Chamber reached the battlefield every time"
     Spec.assertEqWith s "alice named each allowed name, and only those" (namedBy S.alice) allowed
     Spec.assertEqWith s "bob named each allowed name, and only those" (namedBy S.bob) allowed
-    Spec.assertBool s (and [all (`Map.member` faces) (Set.unions (Map.elems names)) | Just (names, faces) <- runs]) "CR 108.1 each name was looked up in the reference"
+    Spec.assertBool
+      s
+      ( and
+          ( do
+              Just (names, faces) <- runs
+              pure (all (`Map.member` faces) (Set.unions (Map.elems names)))
+          )
+      )
+      "CR 108.1 each name was looked up in the reference"
 
   Spec.it s "CR 103.1 a seat picked at random from the seed chooses to play first or draw" $ do
     let seeds = [0 .. 15 :: Word.Word32]
@@ -442,9 +460,16 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith s "the seat answered plays first" (fmap (fst . fst . run [third]) seeds) (fmap (const (Just 3)) seeds)
     Spec.assertEqWith s "any seat may be picked to choose" (Set.fromList (fmap chooserOf seeds)) (Set.fromList (fmap Just [1, 2, 3]))
     Spec.assertEqWith s "the picked seat is asked" (fmap (asks . snd . run [third]) seeds) (fmap (Maybe.maybeToList . chooserOf) seeds)
-    let bots = fmap (startingAmong three PlayOptions.none {PlayOptions.bots = Map.fromList [(n, PlayOptions.bot) | n <- [1, 2, 3]]} []) seeds
+    let bots = fmap (startingAmong three PlayOptions.none {PlayOptions.bots = Map.fromList (fmap (\n -> (n, PlayOptions.bot)) [1, 2, 3])} []) seeds
     Spec.assertEqWith s "a bot chooses any seat" (Set.fromList (fmap (fst . fst) bots)) (Set.fromList (fmap Just [1, 2, 3]))
-    let choices = Map.fromListWith Set.union [(picked, Set.singleton first) | ((first, _), heard) <- bots, picked <- pickedIn (said heard)]
+    let choices =
+          Map.fromListWith
+            Set.union
+            ( do
+                ((first, _), heard) <- bots
+                picked <- pickedIn (said heard)
+                pure (picked, Set.singleton first)
+            )
     Spec.assertBool s (any ((> 1) . Set.size) choices) "a bot does not always choose the same seat"
 
   Spec.it s "CR 103.1 --first names the seat that plays first, asking and drawing nothing" $ do
@@ -454,7 +479,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith s "told and asked" (said heard, asks heard) ([], [])
 
   Spec.it s "CR 103.1 a bot picked to choose answers for itself" $ do
-    let bots = PlayOptions.none {PlayOptions.bots = Map.fromList [(n, PlayOptions.bot) | n <- [1, 2]]}
+    let bots = PlayOptions.none {PlayOptions.bots = Map.fromList (fmap (\n -> (n, PlayOptions.bot)) [1, 2])}
         runs = fmap (starting bots []) [0 .. 15 :: Word.Word32]
     Spec.assertEqWith s "first" (Set.fromList (fmap (fst . fst) runs)) (Set.fromList [Just 1, Just 2])
     Spec.assertEqWith s "asked" (fmap (asks . snd) runs) (fmap (const []) runs)
@@ -463,7 +488,7 @@ spec s registry = Spec.describe s "Play" $ do
   Spec.it s "parun play refuses a seat neither the bot nor the line protocol plays" $ do
     Spec.assertEqWith s "no seat the bot's" (Config.unplayed PlayOptions.none 2) (Just 1)
     Spec.assertEqWith s "one seat the bot's" (Config.unplayed PlayOptions.none {PlayOptions.bots = Map.singleton 1 PlayOptions.bot} 3) (Just 2)
-    Spec.assertEqWith s "every seat the bot's" (Config.unplayed PlayOptions.none {PlayOptions.bots = Map.fromList [(n, PlayOptions.bot) | n <- [1, 2]]} 2) Nothing
+    Spec.assertEqWith s "every seat the bot's" (Config.unplayed PlayOptions.none {PlayOptions.bots = Map.fromList (fmap (\n -> (n, PlayOptions.bot)) [1, 2])} 2) Nothing
     Spec.assertEqWith s "over the line protocol" (Config.unplayed PlayOptions.none {PlayOptions.json = True} 2) Nothing
 
 -- A game after setup: alice red, bob green, hands drawn.
@@ -515,7 +540,7 @@ startingAmong seats options given seed =
 
 -- The seats told they were picked to choose who plays first.
 pickedIn :: [Text.Text] -> [Natural.Natural]
-pickedIn reports = [n | n <- [1, 2, 3], Text.pack ("Seat " <> show n <> " was picked at random to choose who plays first.") `elem` reports]
+pickedIn reports = filter (\n -> Text.pack ("Seat " <> show n <> " was picked at random to choose who plays first.") `elem` reports) [1, 2, 3]
 
 -- The seat a saved game names as picked to choose who plays first.
 pickedOf :: Start.Start -> Maybe Label.Label
@@ -568,7 +593,9 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
         Spec.assertEqWith s "reported" reports [Text.pack ("Seat " <> show chooser <> " was picked at random to choose who plays first."), Text.pack ("Seat " <> show chooser <> " plays first.")]
         Spec.assertEqWith s "logged" (filter aboutStarting (fmap LoggedEvent.event (PlayerView.Type.witnessed view))) [GameEvent.PickedToChooseStarter pid, GameEvent.StartingPlayerDetermined pid]
         Spec.assertEqWith s "saved" (pickedOf (Scenario.start recorded)) (Just (Label.MkLabel (Text.pack ("player" <> show chooser))))
-        let said' = [line | Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed Map.empty view)]
+        let said' = do
+              Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed Map.empty view)
+              pure line
         Spec.assertEqWith s "in the web log" (filter (`elem` [about "are picked at random to choose who plays first." "is picked at random to choose who plays first.", about "play first." "plays first."]) said') [about "are picked at random to choose who plays first." "is picked at random to choose who plays first.", about "play first." "plays first."]
       _ -> Spec.assertBool s False ("one seat picked, and a seat shown the game: " <> show reports)
 

@@ -6,6 +6,7 @@
 -- and attack declarations. The machinery is Parun.TriggerSpec.
 module Parun.EventTriggerSpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -545,7 +546,13 @@ whisperingWizardSpec s registry =
       -- CR 603.3b's own record of an ability triggering, counted for one source.
       -- The Spirit count says what RESOLVED; this says what TRIGGERED, which is
       -- what the rider limits.
-      firedBy oid gs = length [() | GameEvent.AbilityTriggered record <- S.eventsOf gs, AbilityTriggered.source record == TriggerSource.OfObject oid]
+      firedBy oid gs =
+        length
+          ( do
+              GameEvent.AbilityTriggered record <- S.eventsOf gs
+              Monad.guard (AbilityTriggered.source record == TriggerSource.OfObject oid)
+              pure ()
+          )
       board island bearer n =
         let withLands = S.landsFor island S.alice 10 S.threePlayerGame
             addBearer (ids, g) _ = let (oid, g2) = S.addPermanent bearer S.alice g in (ids <> [oid], g2)

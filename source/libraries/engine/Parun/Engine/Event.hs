@@ -693,7 +693,11 @@ arrangeArrivals = do
               ArrivalEnd.IntoLibrary _ -> Map.findWithDefault Seq.empty owner (GameState.library gs)
               ArrivalEnd.OntoGraveyard -> Map.findWithDefault Seq.empty owner (GameState.graveyard gs)
             members = Set.fromList (concatMap (Foldable.toList . Arrival.cards) moves)
-            held = [i | (i, oid) <- zip [0 :: Int ..] (Foldable.toList pile), Set.member oid members, not (Game.isToken oid gs)]
+            held = do
+              (i, oid) <- zip [0 :: Int ..] (Foldable.toList pile)
+              Monad.guard (Set.member oid members)
+              Monad.guard (not (Game.isToken oid gs))
+              pure i
             -- From the arrival end inward, the prompt's reading. A library's top
             -- is its first member; a graveyard's is its last (Game.topOfGraveyard).
             slots = case end of
@@ -811,13 +815,20 @@ orderEntries :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game
 orderEntries under members = do
   gs <- State.get
   let seatOf oid = fmap (\obj -> Maybe.fromMaybe (Object.owner obj) under) (Game.lookupObject oid gs)
-      carrying = [(oid, seat) | oid <- members, Just seat <- [seatOf oid], Maybe.isJust (Replacement.entryMemberAccess gs seat oid)]
+      carrying = do
+        oid <- members
+        Just seat <- [seatOf oid]
+        Monad.guard (Maybe.isJust (Replacement.entryMemberAccess gs seat oid))
+        pure (oid, seat)
       apnap = Game.apnapOrder gs
       rank seat = Maybe.fromMaybe (length apnap) (List.elemIndex seat apnap)
       seats = List.sortOn rank (ListUtils.nubOrd (fmap snd carrying))
       ask seat = do
-        let own = [oid | (oid, s) <- carrying, s == seat]
-        if observable [(seat, oid) | oid <- own]
+        let own = do
+              (oid, s) <- carrying
+              Monad.guard (s == seat)
+              pure oid
+        if observable (fmap (\oid -> (seat, oid)) own)
           then do
             now <- State.get
             answer <- Game.choose (Prompt.OrderEntries (Decide.deciderFor seat now) seat own)
@@ -830,13 +841,20 @@ orderEntries under members = do
       access seat oid = Maybe.fromMaybe mempty (Replacement.entryMemberAccess gs seat oid)
       observable entries =
         or
-          [ Replacement.entryConflicts first second || Replacement.entryConflicts second first
-          | (seat, oid) : rest <- List.tails entries,
-            let first = (seat, access seat oid),
-            (otherSeat, other) <- rest,
-            let second = (otherSeat, access otherSeat other)
-          ]
-      runs team = observable [(s, oid) | (oid, s) <- carrying, s `elem` team]
+          ( do
+              (seat, oid) : rest <- List.tails entries
+              let first = (seat, access seat oid)
+              (otherSeat, other) <- rest
+              let second = (otherSeat, access otherSeat other)
+              pure (Replacement.entryConflicts first second || Replacement.entryConflicts second first)
+          )
+      runs team =
+        observable
+          ( do
+              (oid, s) <- carrying
+              Monad.guard (s `elem` team)
+              pure (s, oid)
+          )
   queue <- inActiveTeamOrder (const runs) seats (\seat sofar -> (sofar <>) <$> ask seat) []
   pure (snd (List.mapAccumL place queue members))
 
@@ -1977,8 +1995,16 @@ conjureOntoBattlefield settle controller card copied count tapped = do
       Monad.forM_ copied (\snapshot -> Monad.mapM_ (`markDuplicate` snapshot) ids)
       let siblingsOf oid = Set.delete oid (Set.fromList ids)
       refusals <- traverse (\oid -> (,) oid <$> runEntry settle (Just Zone.Battlefield) Nothing (siblingsOf oid) oid) ids
-      let entered = [oid | (oid, Nothing) <- refusals]
-      Monad.mapM_ unmake [oid | (oid, Just refusal) <- refusals, not (isDiverted refusal)]
+      let entered = do
+            (oid, Nothing) <- refusals
+            pure oid
+      Monad.mapM_
+        unmake
+        ( do
+            (oid, Just refusal) <- refusals
+            Monad.guard (not (isDiverted refusal))
+            pure oid
+        )
       settleMinted (Bookkeeping.nextTimestamp (GameState.bookkeeping gs)) entered
       pure (Seq.fromList entered)
 
@@ -3221,11 +3247,11 @@ applyPicked settle asOf batch diverting allowances applied prevented exiledBy sh
 cardPrintings :: GameState.GameState -> ProposedEvent.ProposedEvent -> [PrintingId.PrintingId]
 cardPrintings gs event = case event of
   ProposedEvent.WouldChangeZone zc _ _ _ ->
-    [ Game.printingOfComponent component
-    | obj <- Maybe.maybeToList (Game.lookupObject (ZoneChange.object zc) gs),
-      component <- Foldable.toList (Game.componentsOf (Object.source obj)),
-      not (Game.componentIsToken component)
-    ]
+    do
+      obj <- Maybe.maybeToList (Game.lookupObject (ZoneChange.object zc) gs)
+      component <- Foldable.toList (Game.componentsOf (Object.source obj))
+      Monad.guard (not (Game.componentIsToken component))
+      pure (Game.printingOfComponent component)
   _ -> []
 
 -- CR 614.1a: the noncombat damage a DamageRewrite.AlsoToSourceController row adds
@@ -3381,10 +3407,11 @@ arrivingAfter gs candidate before after arriving =
       putter <- Foldable.asum [ReplacementCandidate.controller candidate, fmap Object.owner (Game.lookupObject oid gs)]
       WithCounters.MkWithCounters counters <- arrivalCounters candidate
       pure
-        [ (CounterCause.ByEffect putter, kind, Integer.toNaturalSaturating n)
-        | (kind, quantity) <- Map.toList counters,
-          n <- Maybe.maybeToList (Quantity.evaluate (Projection.viewWithLastKnown oid gs) (Replacement.candidateContext gs candidate) gs oid quantity)
-        ]
+        ( do
+            (kind, quantity) <- Map.toList counters
+            n <- Maybe.maybeToList (Quantity.evaluate (Projection.viewWithLastKnown oid gs) (Replacement.candidateContext gs candidate) gs oid quantity)
+            pure (CounterCause.ByEffect putter, kind, Integer.toNaturalSaturating n)
+        )
     _ -> arriving
 
 -- The counters a row states for the object it moves. One arm per constructor
@@ -5721,7 +5748,9 @@ apply settle batch applied batchPrevented candidate event =
               pure (earlier |> (payer, if decision == PaymentDecision.Pays then PayerAnswer.Paid cost Set.empty else PayerAnswer.Declined))
         Monad.mapM_ (reveal RevealCause.Ordinary pid) revealed
         answers <- Monad.foldM ask Seq.empty (filter (/= pid) (Game.apnapOrder gs))
-        let payers = [payer | (payer, PayerAnswer.Paid {}) <- Foldable.toList answers]
+        let payers = do
+              (payer, PayerAnswer.Paid {}) <- Foldable.toList answers
+              pure payer
         Monad.mapM_ (\payer -> payLife settle payer n) payers
         if null payers
           then pure (Just event)
@@ -6665,7 +6694,15 @@ chooseQuality quality chooser reader acquisition oid = case quality of
               pure (maybe chosen (`Set.insert` chosen) picked, colorless)
     (picked, colorless) <- Monad.foldM pick (Set.empty, Nothing) [1 .. count]
     State.modify' (Game.recordChoice Chosen.Colors acquisition (const (Just picked)) oid . Game.recordChoice Chosen.Colorless acquisition (const colorless) oid)
-    pure ([AnnouncedChoice.MkColors picked | not (Set.null picked)] <> [AnnouncedChoice.MkColorless | Maybe.isJust colorless])
+    pure
+      ( ( do
+            Monad.guard (not (Set.null picked))
+            [AnnouncedChoice.MkColors picked]
+        )
+          <> do
+            Monad.guard (Maybe.isJust colorless)
+            [AnnouncedChoice.MkColorless]
+      )
   ChosenQuality.Subtype ordinal distinct family among -> do
     gs <- State.get
     let earlier = ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs)
@@ -6962,7 +6999,11 @@ becomeCopyAs batch candidate asCopy oid = do
       gs1 <- State.get
       let countersFor src2 clause =
             Maybe.maybeToList (CopyClause.counters clause)
-              <> [WithCounters.MkWithCounters (fmap (Quantity.Type.Literal . toInteger) copied) | CopyClause.copiedCounters clause, let copied = Projection.countersOf src2 gs1, not (Map.null copied)]
+              <> do
+                Monad.guard (CopyClause.copiedCounters clause)
+                let copied = Projection.countersOf src2 gs1
+                Monad.guard (not (Map.null copied))
+                [WithCounters.MkWithCounters (fmap (Quantity.Type.Literal . toInteger) copied)]
       pure (fmap (\src2 -> (src2, concatMap (countersFor src2) applying)) chosen)
 
 -- CR 707.2 / 202.3b / 202.3c: the copiable values a copy takes off the object it
@@ -7273,19 +7314,18 @@ seatEnteringAura batch oid = do
 -- nothing here. A regression fence, not a proof: no effect in data/cards/ moves
 -- two players' SacrificeToEnter cards in one batch (Second Sunrise would).
 pendingSacrifices :: PlayerId.PlayerId -> GameState.GameState -> [(Natural.Type.Natural, [ObjectId.ObjectId])]
-pendingSacrifices chooser gs =
-  [ (count, Replacement.sacrificeCandidates (Just chooser) Map.empty chooser (Just member) criterion gs)
-  | (member, controller) <- Map.toAscList (Scratch.enteringPending (GameState.scratch gs)),
-    controller == chooser,
-    Just obj <- [Game.lookupObject member gs],
-    Object.zone obj /= Zone.Battlefield,
-    (_, ReplacementEffect.EntryR (EntryR.MkEntryR pattern_ rewrite)) <- Projection.replacementsOf Zone.Battlefield member gs,
-    -- CR 614.12: its own row applies to it only where it affects it alone,
-    -- Replacement.matchesPrinted's entry gate.
-    Replacement.confinedToSource pattern_,
-    Filter.matches (Projection.sourceContext gs (Just controller) member) (Projection.viewOfObject member gs) pattern_,
-    (count, criterion) <- Maybe.maybeToList (Replacement.entryCostOf rewrite)
-  ]
+pendingSacrifices chooser gs = do
+  (member, controller) <- Map.toAscList (Scratch.enteringPending (GameState.scratch gs))
+  Monad.guard (controller == chooser)
+  Just obj <- [Game.lookupObject member gs]
+  Monad.guard (Object.zone obj /= Zone.Battlefield)
+  (_, ReplacementEffect.EntryR (EntryR.MkEntryR pattern_ rewrite)) <- Projection.replacementsOf Zone.Battlefield member gs
+  -- CR 614.12: its own row applies to it only where it affects it alone,
+  -- Replacement.matchesPrinted's entry gate.
+  Monad.guard (Replacement.confinedToSource pattern_)
+  Monad.guard (Filter.matches (Projection.sourceContext gs (Just controller) member) (Projection.viewOfObject member gs) pattern_)
+  (count, criterion) <- Maybe.maybeToList (Replacement.entryCostOf rewrite)
+  pure (count, Replacement.sacrificeCandidates (Just chooser) Map.empty chooser (Just member) criterion gs)
 
 -- CR 701.27j / 304.4 / 307.4: is this entered object showing its back face, and is that
 -- face an instant or sorcery? Reads Game.cardOf, the card the EntersTransformed
@@ -7660,13 +7700,19 @@ teamOrderMatters gs threads team =
   let (adds, lone, _) = threadShapes (Game.apnapOrder gs) gs threads
       asked = Replacement.questioned (Game.apnapOrder gs) gs threads
       decides thread = elem thread asked || not (Replacement.interchangeable gs (threadRows gs thread))
-      ofTeam holds = [(pid, thread) | thread <- threads, holds thread, Just pid <- [Replacement.chooserOf gs (ProposedEvent.WouldDealDamage (fst thread))], elem pid team]
+      ofTeam holds = do
+        thread <- threads
+        Monad.guard (holds thread)
+        Just pid <- [Replacement.chooserOf gs (ProposedEvent.WouldDealDamage (fst thread))]
+        Monad.guard (elem pid team)
+        pure (pid, thread)
    in not (any lone threads)
         && or
-          [ adder /= chooser && any (landsFor gs chooser (fst added)) (threadRows gs added)
-          | (adder, added) <- ofTeam adds,
-            (chooser, _) <- ofTeam decides
-          ]
+          ( do
+              (adder, added) <- ofTeam adds
+              (chooser, _) <- ofTeam decides
+              pure (adder /= chooser && any (landsFor gs chooser (fst added)) (threadRows gs added))
+          )
 
 -- Whether damage this row adds to or moves off `de` may land on a recipient
 -- `pid` chooses for (CR 616.1): what it adds, read off its recipient, and
@@ -7929,7 +7975,14 @@ placeRiderCounters :: ObjectId.ObjectId -> Map.Map EntryCounter.EntryCounter Nat
 placeRiderCounters oid entering = do
   gs <- State.get
   let admits = all (Filter.matches (Projection.sourceContext gs Nothing oid) (Projection.viewOfObject oid gs)) . EntryCounter.onlyIf
-      admitted = Map.fromListWith (+) [(EntryCounter.kind key, n) | (key, n) <- Map.toAscList entering, admits key]
+      admitted =
+        Map.fromListWith
+          (+)
+          ( do
+              (key, n) <- Map.toAscList entering
+              Monad.guard (admits key)
+              pure (EntryCounter.kind key, n)
+          )
   Monad.mapM_ (uncurry (addEnteringCounters Nothing oid)) (Map.toAscList admitted)
 
 -- CR 614.1c: this permanent is going to enter with n more counters of a kind than
@@ -8343,7 +8396,13 @@ flipOneCoin settle mFlipper called stated = case mFlipper of
         kept :: Map.Map CandidateId.CandidateId Natural.Type.Natural
         kept = case Settle.throwRecorded settle of
           Just _ -> Map.empty
-          Nothing -> Map.fromList [(ReplacementCandidate.identity c, 0) | c <- Replacement.applicable Nothing gs (ProposedEvent.WouldThrow proposed), Replacement.substitutesAction (ReplacementCandidate.effect c)]
+          Nothing ->
+            Map.fromList
+              ( do
+                  c <- Replacement.applicable Nothing gs (ProposedEvent.WouldThrow proposed)
+                  Monad.guard (Replacement.substitutesAction (ReplacementCandidate.effect c))
+                  pure (ReplacementCandidate.identity c, 0)
+              )
     (outcome, _, _, _, _, _, _, _) <- applyReplacementsFully Settle.none Nothing Set.empty kept Set.empty (ProposedEvent.WouldThrow proposed)
     -- A cancelled flip is unreachable: Parun.EffectLintSpec's "no card pairs an
     -- instruction with a rewrite the engine cannot carry out" admits
@@ -8527,7 +8586,10 @@ settleCoins reflip flipper settled called stated = do
   let calls = concatMap (\(call, faces) -> fmap (const call) faces) landed
       reflipping faces = do
         let coins = zip calls (NonEmpty.toList faces)
-            places = [place | (place, coin) <- zip [0 :: Natural.Type.Natural ..] coins, coin `notElem` List.genericTake place coins]
+            places = do
+              (place, coin) <- zip [0 :: Natural.Type.Natural ..] coins
+              Monad.guard (coin `notElem` List.genericTake place coins)
+              pure place
         again <- reflip flipper faces places
         case again of
           Nothing -> pure (NonEmpty.toList faces)
@@ -8546,13 +8608,16 @@ settleCoins reflip flipper settled called stated = do
   let wins = any StatedFlip.wins stated
       -- CR 705.2's win or loss where a call was made; otherwise its first
       -- sentence, no outcome, save CR 705.3's stated win.
-      outcomes = [(face, won) | (call, face) <- kept, let won = maybe (if wins then Just True else Nothing) (\face' -> Just (wins || face == face')) call]
+      outcomes = do
+        (call, face) <- kept
+        let won = maybe (if wins then Just True else Nothing) (\face' -> Just (wins || face == face')) call
+        pure (face, won)
   -- Two coins tied for the lowest can be a won flip and a lost one, so CR
   -- 706.6's "the player chooses" is asked of them (Dice.ignoreLowest), each
   -- shown with its flip's event.
   let flipped won = GameEvent.CoinFlipped CoinFlipped.MkCoinFlipped {CoinFlipped.flipper = flipper, CoinFlipped.won = won}
   survivors <- Dice.ignoreLowest flipper (toInteger . resultOfFace . fst) snd (\(face, won) -> (resultOfFace face, flipper, [flipped won], [])) (Throw.ignored settled) outcomes
-  pure [(face, wins, flipped won) | (face, won) <- survivors]
+  pure (fmap (\(face, won) -> (face, wins, flipped won)) survivors)
 
 -- The face kept of one unit's coins (Krark's Thumb's "ignore one").
 keepCoin :: PlayerId.PlayerId -> [CoinFace.CoinFace] -> Game.Type.Game CoinFace.CoinFace
@@ -8616,7 +8681,7 @@ proposeDiceRoll reflip pid sides named ignore = do
         ThrowKind.Coins -> do
           statements <- Coin.statementsFor (Just (Throw.thrower settled))
           faces <- settleCoins reflip (Throw.thrower settled) settled Nothing statements
-          pure (Left [(resultOfFace face, flipped) | (face, _, flipped) <- faces])
+          pure (Left (fmap (\(face, _, flipped) -> (resultOfFace face, flipped)) faces))
 
 -- CR 705.2's win/lose flip, whole: the call, the flip and the comparison, with
 -- `flipOneCoin` recording CR 705.1's event. The ONE road for the kind of flip a
@@ -9006,7 +9071,9 @@ changeZonesTogether settle batch = simultaneously . together $ do
   kept <- contestedKept (fmap fst batch)
   before <- State.get
   let moves = filter ((`Set.notMember` kept) . fst) batch
-      entering = [oid | (oid, Zone.Battlefield) <- moves]
+      entering = do
+        (oid, Zone.Battlefield) <- moves
+        pure oid
       -- CR 614.1c with CR 616.1g's Voice of All example: each member's as-enters
       -- effects run before the next member's entry applies, in the order
       -- orderEntries settled.
@@ -9303,13 +9370,27 @@ remint oid gs = case Game.lookupObject oid gs of
 settleRevealedTops :: GameState.GameState -> GameState.GameState
 settleRevealedTops gs =
   let printed = PlayerEffect.printedRows gs
-      now = Map.fromList [(pid, top) | pid <- Map.keys (GameState.players gs), Just top <- [Visibility.revealedTop printed pid gs]]
-      lapsed = [oid | (pid, oid) <- Map.toList (GameState.revealedTops gs), Map.lookup pid now /= Just oid, Game.zoneOf oid gs == Just Zone.Library]
+      now =
+        Map.fromList
+          ( do
+              pid <- Map.keys (GameState.players gs)
+              Just top <- [Visibility.revealedTop printed pid gs]
+              pure (pid, top)
+          )
+      lapsed = do
+        (pid, oid) <- Map.toList (GameState.revealedTops gs)
+        Monad.guard (Map.lookup pid now /= Just oid)
+        Monad.guard (Game.zoneOf oid gs == Just Zone.Library)
+        pure oid
       reminted = Foldable.foldl' (\g oid -> snd (remint oid g)) gs lapsed
       -- Taken anew only once a remint has changed the state.
       printedReminted = if null lapsed then printed else PlayerEffect.printedRows reminted
       seated = Map.keys (GameState.players reminted)
-      seen = [top | pid <- seated, Just top <- [Game.shownTop pid reminted], any (\seat -> Visibility.seesGiven printedReminted seat top reminted == Visibility.Type.Visible) seated]
+      seen = do
+        pid <- seated
+        Just top <- [Game.shownTop pid reminted]
+        Monad.guard (any (\seat -> Visibility.seesGiven printedReminted seat top reminted == Visibility.Type.Visible) seated)
+        pure top
    in (Foldable.foldl' (flip expose) reminted seen) {GameState.revealedTops = now}
 
 -- forgetShown over every card an instruction reordered, in the order given.
@@ -9346,7 +9427,7 @@ contestedKept oids = do
     let record = if answer == OptionalDecision.Declines then Map.insert oid Nothing else Map.delete oid
     State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.contested = record (Scratch.contested (GameState.scratch g))}})
   after <- State.gets (Scratch.contested . GameState.scratch)
-  pure (Set.fromList [oid | oid <- oids, Map.lookup oid after == Just Nothing])
+  pure (Set.fromList (filter (\oid -> Map.lookup oid after == Just Nothing) oids))
 
 changeZoneWithCause :: Settle.Settle -> Maybe DiscardCause.DiscardCause -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosition seed tapped entering under shown facing concealed carrying resolving defining = do
@@ -10205,7 +10286,14 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                   -- agree about which component the designation can sit on. CR
                   -- 731.3e's split moves cards only, by the same read.
                   (splitComponents, destComponents) = Seq.partition (\component -> not (Game.componentIsToken component) && Map.member (Game.printingOfComponent component) splitOff) components
-                  splitGroups = Map.fromListWith (flip (<>)) [(target, Seq.singleton component) | component <- Foldable.toList splitComponents, Just target <- [Map.lookup (Game.printingOfComponent component) splitOff]]
+                  splitGroups =
+                    Map.fromListWith
+                      (flip (<>))
+                      ( do
+                          component <- Foldable.toList splitComponents
+                          Just target <- [Map.lookup (Game.printingOfComponent component) splitOff]
+                          pure (target, Seq.singleton component)
+                      )
                   -- CR 123.5c: only the component `keeps` names takes the
                   -- departing permanent's stickers.
                   asComponent keeps zone mComponent ts =
@@ -10236,7 +10324,11 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               -- placement so CR 613.7k's restamp follows that object's own
               -- stamp. One candidate keeps them unasked, there being nothing to
               -- choose.
-              let keepers = (if Game.isHiddenZone dest then [] else fmap Left [0 .. Seq.length arranged - 1]) <> [Right index | (index, (zone, _, _)) <- zip [0 :: Int ..] (Foldable.toList splitArranged), not (Game.isHiddenZone zone)]
+              let keepers =
+                    (if Game.isHiddenZone dest then [] else fmap Left [0 .. Seq.length arranged - 1]) <> do
+                      (index, (zone, _, _)) <- zip [0 :: Int ..] (Foldable.toList splitArranged)
+                      Monad.guard (not (Game.isHiddenZone zone))
+                      pure (Right index)
                   printingOfKeeper keeper = Game.printingOfComponent (either (Seq.index arranged) (\index -> let (_, _, component) = Seq.index splitArranged index in component) keeper)
               keeper <-
                 if Seq.null components || Seq.null (Object.stickers obj)
@@ -10278,7 +10370,10 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               Monad.when (dest == Zone.Exile) $ do
                 placed <- State.get
                 let exiler = Maybe.fromMaybe lastController (Foldable.asum [exiledBy >>= \replacer -> Projection.controllerOf replacer placed, under])
-                    cards = [arrival | (arrival, Just component) <- zip (newId : Foldable.toList trailingIds0) (leading : fmap Just (Foldable.toList trailing)), not (Game.componentIsToken component)]
+                    cards = do
+                      (arrival, Just component) <- zip (newId : Foldable.toList trailingIds0) (leading : fmap Just (Foldable.toList trailing))
+                      Monad.guard (not (Game.componentIsToken component))
+                      pure arrival
                 Restamp.orderFor exiler start cards
               -- CR 400.1's command zone is one shared area rather than one per
               -- player, so placeObject's `pid` decides nothing about where the
@@ -10298,10 +10393,20 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               Monad.when (any (\(zone, _, _) -> zone == Zone.Exile) splitIds) $ do
                 placed <- State.get
                 let exiler = Maybe.fromMaybe lastController (exiledBy >>= \replacer -> Projection.controllerOf replacer placed)
-                Restamp.orderFor exiler start [splitId | (Zone.Exile, _, splitId) <- Foldable.toList splitIds]
+                Restamp.orderFor
+                  exiler
+                  start
+                  ( do
+                      (Zone.Exile, _, splitId) <- Foldable.toList splitIds
+                      pure splitId
+                  )
               -- CR 401.4 / 404.3, as for `dest` below.
               Monad.forM_ (Map.keys splitGroups) $ \(zone, at) -> do
-                let into = [splitId | (zone', at', splitId) <- Foldable.toList splitIds, zone' == zone, at' == at]
+                let into = do
+                      (zone', at', splitId) <- Foldable.toList splitIds
+                      Monad.guard (zone' == zone)
+                      Monad.guard (at' == at)
+                      pure splitId
                 Monad.when (zone == Zone.Library && not shuffling) (State.modify' (noteArrival pid (ArrivalEnd.IntoLibrary at) (Seq.fromList into)))
                 Monad.when (zone == Zone.Graveyard) (State.modify' (noteArrival pid ArrivalEnd.OntoGraveyard (Seq.fromList into)))
               let trailingIds = trailingIds0 <> fmap (\(_, _, splitId) -> splitId) splitIds
@@ -11456,12 +11561,13 @@ keywordOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
   Just (Source.OfAbility minted) -> Keyword.familyOf =<< ActivatedAbility.keyword (ActivatedAbilitySource.ability minted)
   Just (Source.OfTrigger triggered) ->
     Maybe.listToMaybe
-      [ family
-      | let src = TriggeredAbilitySource.source triggered,
-        (held, count) <- Map.toList (maybe (Projection.keywordsOf src gs) (PC.keywords . LastKnown.characteristics) (Game.lastKnownOf src gs)),
-        elem (TriggeredAbilitySource.ability triggered) (Keyword.abilitiesFor held count),
-        Just family <- [Keyword.familyOf held]
-      ]
+      ( do
+          let src = TriggeredAbilitySource.source triggered
+          (held, count) <- Map.toList (maybe (Projection.keywordsOf src gs) (PC.keywords . LastKnown.characteristics) (Game.lastKnownOf src gs))
+          Monad.guard (elem (TriggeredAbilitySource.ability triggered) (Keyword.abilitiesFor held count))
+          Just family <- [Keyword.familyOf held]
+          pure family
+      )
   _ -> Nothing
 
 -- CR 700.13: record a crime when what was just announced targets an opponent of
@@ -12032,7 +12138,9 @@ enterLots :: Settle.Settle -> Timestamp.Timestamp -> [[ObjectId.ObjectId]] -> Ga
 enterLots settle start lots = do
   let kept = concat lots
       siblingsOf oid = Set.delete oid (Set.fromList kept)
-      firsts = [(first, lot) | lot@(first : _) <- lots]
+      firsts = do
+        lot@(first : _) <- lots
+        pure (first, lot)
   orderedFirsts <- orderEntries Nothing (fmap fst firsts)
   -- CR 614.1c: each lot's as-enters effects run before the next lot's
   -- entries apply, changeZonesTogether's step. The last lot's wait for the
@@ -12042,8 +12150,14 @@ enterLots settle start lots = do
       enterLot = traverse (\oid -> (,) oid <$> runEntry settle (Just Zone.Battlefield) Nothing (siblingsOf oid) oid)
       inOrder = Maybe.mapMaybe (`List.lookup` firsts) orderedFirsts
   refusals <- concat <$> traverse (\(i, lot) -> enterLot lot <* Monad.when (i < length inOrder) (Settle.entryEffects settle)) (zip [1 :: Int ..] inOrder)
-  let entered = [oid | oid <- kept, Just Nothing == List.lookup oid refusals]
-  Monad.mapM_ unmake [oid | (oid, Just refusal) <- refusals, not (isDiverted refusal)]
+  let entered = filter (\oid -> Just Nothing == List.lookup oid refusals) kept
+  Monad.mapM_
+    unmake
+    ( do
+        (oid, Just refusal) <- refusals
+        Monad.guard (not (isDiverted refusal))
+        pure oid
+    )
   settleMinted start entered
   pure entered
 
@@ -13015,10 +13129,10 @@ componentReveals asOf oid = case Game.lookupObject oid asOf of
     | Set.member oid (GameState.battlefield asOf),
       not (Facing.isFaceDown (Object.facing obj)),
       Source.OfMerge components <- Object.source obj ->
-        [ GameEvent.Revealed (Revealed.MkRevealed (Object.owner obj) oid RevealCause.LeavingFaceDownComponent (Projection.project oid (alone obj shown)))
-        | shown <- NonEmpty.toList components,
-          Facing.isFaceDown (ShownComponent.facing shown)
-        ]
+        do
+          shown <- NonEmpty.toList components
+          Monad.guard (Facing.isFaceDown (ShownComponent.facing shown))
+          pure (GameEvent.Revealed (Revealed.MkRevealed (Object.owner obj) oid RevealCause.LeavingFaceDownComponent (Projection.project oid (alone obj shown))))
   _ -> []
   where
     alone obj shown =
@@ -13594,7 +13708,7 @@ madnessChoice :: PlayerId.PlayerId -> ObjectId.ObjectId -> [MadnessCost.MadnessC
 madnessChoice pid oid payloads = do
   gs <- State.get
   let manaCost = PC.manaCost (Projection.project oid gs)
-      bySettled = Map.fromListWith (\_ kept -> kept) [(Keyword.madnessCostFor manaCost p, p) | p <- payloads]
+      bySettled = Map.fromListWith (\_ kept -> kept) (fmap (\p -> (Keyword.madnessCostFor manaCost p, p)) payloads)
   case Map.toAscList bySettled of
     [] -> pure Nothing
     [(_, only)] -> pure (Just only)
@@ -13626,7 +13740,14 @@ shuffleLibrary = shuffleLibraryExcept Set.empty
 shuffleAroundArrivals :: PlayerId.PlayerId -> Game.Type.Game ()
 shuffleAroundArrivals pid = do
   pending <- State.gets (foldMap Foldable.toList . Scratch.arrivals . GameState.scratch)
-  let placedAt position = Set.fromList [oid | arrival <- pending, Arrival.owner arrival == pid, Arrival.end arrival == ArrivalEnd.IntoLibrary position, oid <- Foldable.toList (Arrival.cards arrival)]
+  let placedAt position =
+        Set.fromList
+          ( do
+              arrival <- pending
+              Monad.guard (Arrival.owner arrival == pid)
+              Monad.guard (Arrival.end arrival == ArrivalEnd.IntoLibrary position)
+              Foldable.toList (Arrival.cards arrival)
+          )
       tops = placedAt LibraryPosition.Top
       bottoms = placedAt LibraryPosition.Bottom
       regroup pile =
@@ -14306,9 +14427,17 @@ reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (Trigger.asTrigg
 -- (2026-09-26).
 triggeredSources :: [GameState.GameState] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 triggeredSources boards gs =
-  let reflexive = [Trigger.reflexiveFiring entry | entry <- Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs)), Trigger.isReflexive entry, Trigger.delayedArmed gs entry]
+  let reflexive = do
+        entry <- Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs))
+        Monad.guard (Trigger.isReflexive entry)
+        Monad.guard (Trigger.delayedArmed gs entry)
+        pure (Trigger.reflexiveFiring entry)
       pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (unscannedGrouped gs) gs <> reflexive) <> Trigger.stateTriggers Nothing boards gs
-   in Set.fromList [oid | TriggerSource.OfObject oid <- fmap PendingTrigger.source (withinTriggerLimit gs pending)]
+   in Set.fromList
+        ( do
+            TriggerSource.OfObject oid <- fmap PendingTrigger.source (withinTriggerLimit gs pending)
+            pure oid
+        )
 
 -- The printed riders "This ability triggers only once each turn" and "This
 -- ability triggers only once" (Parun.Types.TriggerLimit), applied to one gathered

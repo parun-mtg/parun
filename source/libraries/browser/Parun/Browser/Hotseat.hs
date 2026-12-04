@@ -491,7 +491,14 @@ watcher lookUp page seatRef leave concede deciders = (draw, tap)
 -- (game).
 heedTaps :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO a) -> [Screen.Event] -> IO ()
 heedTaps lookUp seatRef leave concede events = do
-  (after, asks) <- Seat.heed lookUp [e | Screen.MkQuestion e <- events] <$> IORef.readIORef seatRef
+  (after, asks) <-
+    Seat.heed
+      lookUp
+      ( do
+          Screen.MkQuestion e <- events
+          pure e
+      )
+      <$> IORef.readIORef seatRef
   IORef.writeIORef seatRef after
   Monad.forM_ asks $ \asked -> case asked of
     Seat.MkConcedes seat -> Monad.void (concede seat)
@@ -531,7 +538,7 @@ breath :: Double
 breath = 0.1
 
 message :: [Text.Text] -> Html.Html msg
-message said = Element.el "main" ["message"] [] [Element.el "p" [] [] [Html.text t] | t <- said]
+message said = Element.el "main" ["message"] [] (fmap (\t -> Element.el "p" [] [] [Html.text t]) said)
 
 -- | While the registry builds and the game deals: the match-up, each seat's
 -- deck by its name and list, and a spinner.

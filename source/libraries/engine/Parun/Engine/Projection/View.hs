@@ -494,7 +494,15 @@ settledUnder oid controller gs = case (Game.lookupObject oid gs, controller) of
 -- CR 702.185b / 702.143c: the exile marks an object carries, one per stamp.
 exileMarksOf :: Object.Object -> Set.Set ExileMark.ExileMark
 exileMarksOf obj =
-  Set.fromList ([ExileMark.Warped | Maybe.isJust (Object.warped obj)] <> [ExileMark.Foretold | Maybe.isJust (Object.foretold obj)])
+  Set.fromList
+    ( ( do
+          Monad.guard (Maybe.isJust (Object.warped obj))
+          [ExileMark.Warped]
+      )
+        <> do
+          Monad.guard (Maybe.isJust (Object.foretold obj))
+          [ExileMark.Foretold]
+    )
 
 -- Shared assembly: fill a View from a projection's characteristics, a supplied
 -- controller and supplied counters.
@@ -2006,7 +2014,16 @@ grantedStaticAbilitiesOf oid gs =
         (Modification.GainKeywordAtManaCost keyword, Affected.TheseObjects held) | Set.member oid held -> fmap ((,) (ContinuousEffect.timestamp eff)) (foldMap (Keyword.mintedStaticAbilitiesOf . Set.singleton) (pricedAtManaCost keyword))
         _ -> []
       copiable = copiableCharacteristics oid gs
-      otherInstances = Map.keysSet (PC.keywords copiable) <> Set.fromList [keyword | eff <- StoredEffects.continuousEffects (GameState.stored gs), Modification.GainKeyword keyword <- [ContinuousEffect.modification eff], Affected.TheseObjects held <- [ContinuousEffect.affected eff], Set.member oid held]
+      otherInstances =
+        Map.keysSet (PC.keywords copiable)
+          <> Set.fromList
+            ( do
+                eff <- StoredEffects.continuousEffects (GameState.stored gs)
+                Modification.GainKeyword keyword <- [ContinuousEffect.modification eff]
+                Affected.TheseObjects held <- [ContinuousEffect.affected eff]
+                Monad.guard (Set.member oid held)
+                pure keyword
+            )
       pricedAtManaCost keyword =
         let current = Keyword.withCost keyword (Cost.MkCost (PC.manaCost copiable) [])
          in case Object.castUsing =<< Game.lookupObject oid gs of
@@ -2017,11 +2034,11 @@ grantedStaticAbilitiesOf oid gs =
       stickered = case Game.lookupObject oid gs of
         Just obj
           | not (Seq.null (Object.stickers obj)) ->
-              [ (StickerPlacement.timestamp placement, sa)
-              | placement <- Foldable.toList (Object.stickers obj),
-                Just (StickerContent.Ability sticker) <- [Game.stickerContent (StickerPlacement.sticker placement) gs],
+              do
+                placement <- Foldable.toList (Object.stickers obj)
+                Just (StickerContent.Ability sticker) <- [Game.stickerContent (StickerPlacement.sticker placement) gs]
                 GrantedAbility.Static sa <- AbilitySticker.abilities sticker
-              ]
+                pure (StickerPlacement.timestamp placement, sa)
         _ -> []
    in List.sortOn fst (concatMap grant (StoredEffects.continuousEffects (GameState.stored gs)) <> stickered)
 
@@ -2740,11 +2757,12 @@ abilitiesFromCharacteristics peers pc oid gs =
 lapsedGrantsOf :: Count.ViewOf -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Set.Set Condition.Type.Condition
 lapsedGrantsOf peers pc oid gs =
   Set.fromList
-    [ cond
-    | ability <- ungatedAbilitiesOf pc oid gs,
-      Just cond <- [ActivatedAbility.condition ability],
-      not (grantHolds peers oid gs cond)
-    ]
+    ( do
+        ability <- ungatedAbilitiesOf pc oid gs
+        Just cond <- [ActivatedAbility.condition ability]
+        Monad.guard (not (grantHolds peers oid gs cond))
+        pure cond
+    )
 
 -- The two above's roster before CR 604.2's gate. CR 804.2's for a creature on
 -- the battlefield only (CR 109.2), or, for an id that has ceased, one whose CR
@@ -2956,10 +2974,10 @@ data ControlEffect = MkControlEffect
 layerTwo :: [ControlGrant] -> GameState.GameState -> Map.Map ObjectId.ObjectId PlayerId.PlayerId
 layerTwo grants gs =
   let stored =
-        [ (ContinuousEffect.timestamp eff, ContinuousEffect.source eff, ContinuousEffect.affected eff, Just pid, Nothing)
-        | eff <- StoredEffects.continuousEffects (GameState.stored gs),
+        do
+          eff <- StoredEffects.continuousEffects (GameState.stored gs)
           Modification.SetController pid <- [ContinuousEffect.modification eff]
-        ]
+          pure (ContinuousEffect.timestamp eff, ContinuousEffect.source eff, ContinuousEffect.affected eff, Just pid, Nothing)
       granted = fmap (\g -> (cgTimestamp g, cgSource g, cgAffected g, Nothing, cgCondition g)) grants
       effects = zipWith (\i (ts, src, aff, who, cond) -> MkControlEffect i ts src aff who cond) [0 ..] (stored <> granted)
       controllerIn table o = case Map.lookup o table of

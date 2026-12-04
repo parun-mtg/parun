@@ -301,7 +301,7 @@ shuffledRevealSpec s registry =
         (found, g4) = S.addLibraryCard giant S.alice g3
         (_, g5) = S.addHandCard plains S.bob g4
         (_, ready) = S.addHandCard plains S.bob g5
-        giants g = [oid | oid <- Game.zoneMembers Zone.Library S.alice g, fmap S.nameOf (Game.cardOf oid g) == Just (S.printingName giant)]
+        giants g = filter (\oid -> fmap S.nameOf (Game.cardOf oid g) == Just (S.printingName giant)) (Game.zoneMembers Zone.Library S.alice g)
         note :: String -> GameState.GameState -> State.State [(String, [ObjectId.ObjectId], [Visibility.Type.Visibility])] ()
         note label g = State.modify' (<> [(label, giants g, fmap (\oid -> Visibility.sees S.bob oid g) (giants g))])
         answer :: Asked.Asked GameState.GameState r -> State.State [(String, [ObjectId.ObjectId], [Visibility.Type.Visibility])] r
@@ -312,7 +312,7 @@ shuffledRevealSpec s registry =
           p@(Prompt.ChooseDiscard _ pid _ _ _) | pid == S.bob -> note "discard" (Asked.game asked) >> pure (S.identityAnswer p)
           p -> pure (S.castAnswer p)
         ((_, after), seen) = State.runState (Engine.runGameAsked answer ready (S.cast S.alice spell >> Stack.resolveTop)) []
-        at label = lookup label [(l, (ids, views)) | (l, ids, views) <- seen]
+        at label = lookup label (fmap (\(l, ids, views) -> (l, (ids, views))) seen)
     -- THE gameplay reading, and first: after the shuffle, with the spell still
     -- resolving, bob no longer sees the Giant.
     Spec.assertEqWith s "CR 701.20d at bob's discard prompt he does not see the shuffled Giant" (fmap snd (at "discard")) (Just [Visibility.Type.Obscured])
@@ -369,7 +369,10 @@ specialActionTopSpec s registry =
               pure (filter (/= top) cards <> filter (== top) cards)
             p -> pure (S.identityAnswer p)
         ((_, after), (_, seen)) = State.runState (Engine.runGameAsked answer (Staged.state built) Engine.priorityLoop) (False, [])
-        at label = [visibility | (l, visibility) <- seen, l == label]
+        at label = do
+          (l, visibility) <- seen
+          Monad.guard (l == label)
+          pure visibility
     -- THE gameplay reading, and first: with the payment still under way, bob
     -- does not see the card the shuffle put on top.
     Spec.assertBool s (not (null (at "payment after"))) "alice was asked for mana after the shuffle"

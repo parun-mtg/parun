@@ -86,7 +86,7 @@ spec s = Spec.describe s "Parun.Web.Builder" $ do
 
     Spec.it s "parses back to the same deck, a split card included" $ do
       let built = fresh {Builder.deck = Map.fromList [(bolt, 4), (fireIce, 2)]}
-      Spec.assertEq s (Map.fromList [(name, n) | (n, name) <- Lobby.entries (Builder.listText built)]) (Builder.deck built)
+      Spec.assertEq s (Map.fromList (fmap (\(n, name) -> (name, n)) (Lobby.entries (Builder.listText built)))) (Builder.deck built)
 
   Spec.describe s "view" $ do
     Spec.it s "shows the count against the format's minimum" $ do
@@ -102,11 +102,11 @@ spec s = Spec.describe s "Parun.Web.Builder" $ do
       Spec.assertBool s (Text.isInfixOf (Text.pack "5 copies of Lightning Bolt") (page (Builder.checked [Text.pack "5 copies of Lightning Bolt"] Set.empty indexed))) "problem"
 
     Spec.it s "says how many matched beyond the cap" $ do
-      let many = fresh {Builder.index = Just (Seq.fromList [card ("Card " <> show n) | n <- [1 .. 61 :: Int]])}
+      let many = fresh {Builder.index = Just (Seq.fromList (fmap (\n -> card ("Card " <> show n)) [1 .. 61 :: Int]))}
       Spec.assertBool s (Text.isInfixOf (Text.pack "Showing 60 of 61") (page many)) "beyond"
 
     Spec.it s "shows more on a tap, and the first again once the search changes" $ do
-      let many = fresh {Builder.index = Just (Seq.fromList [card ("Card " <> show n) | n <- [1 .. 130 :: Int]])}
+      let many = fresh {Builder.index = Just (Seq.fromList (fmap (\n -> card ("Card " <> show n)) [1 .. 130 :: Int]))}
           more = tap Builder.MkMore many
           tapped label builder = let shown' = Builder.view builder in Html.labelled (Text.pack "button") (Text.pack label) shown' >>= \path -> Html.handler (Text.pack "click") path shown'
       Spec.assertEqWith s "offered" (tapped "Show 60 more" many) (Just Builder.MkMore)
@@ -409,7 +409,7 @@ spec s = Spec.describe s "Parun.Web.Builder" $ do
       Spec.assertEq s (fmap (Text.isInfixOf (Text.pack "disabled") . Html.toText) (Html.labelled (Text.pack "button") (Text.pack "Add Akoum") shown >>= (`Html.at` shown))) (Just True)
 
     Spec.it s "CR 901.3 searches a planar deck's cards for it, and only for it" $ do
-      let offered builder = [card' | card' <- ["Akoum", "Chaotic Aether", "Lightning Bolt", "Mountain"], Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack ("Add " <> card')) (Builder.view builder))]
+      let offered builder = filter (\card' -> Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack ("Add " <> card')) (Builder.view builder))) ["Akoum", "Chaotic Aether", "Lightning Bolt", "Mountain"]
       Spec.assertEq s (offered (tap (Builder.MkTarget Builder.planar) planechase), offered planechase) (["Akoum", "Chaotic Aether"], ["Lightning Bolt", "Mountain"])
 
   Spec.describe s "choices" $ do
@@ -451,7 +451,7 @@ spec s = Spec.describe s "Parun.Web.Builder" $ do
     page = Html.toText . Builder.view
     card name = CardIndex.MkEntry (CardName.MkCardName (Text.pack name)) [Text.pack name] Nothing 1 Set.empty Set.empty (Text.pack "Instant") [] (Text.toCaseFold (Text.pack name)) False Set.empty
     spires = named "Cryptic Spires"
-    indexed = Builder.withIndex (Seq.fromList [(card "Cryptic Spires") {CardIndex.choices = Set.fromList [(section, DeckList.CircledColors) | section <- [DeckList.Main, DeckList.Side, DeckList.Commander]]}, (card "Lightning Bolt") {CardIndex.rules = [(Text.pack "Lightning Bolt", [Text.pack "Lightning Bolt deals 3 damage to any target."])]}, (card "Mountain") {CardIndex.basic = True}, card "Shock", (card "Front Face") {CardIndex.faceNames = [Text.pack "Front Face", Text.pack "Back Face"]}]) fresh
+    indexed = Builder.withIndex (Seq.fromList [(card "Cryptic Spires") {CardIndex.choices = Set.fromList (fmap (\section -> (section, DeckList.CircledColors)) [DeckList.Main, DeckList.Side, DeckList.Commander])}, (card "Lightning Bolt") {CardIndex.rules = [(Text.pack "Lightning Bolt", [Text.pack "Lightning Bolt deals 3 damage to any target."])]}, (card "Mountain") {CardIndex.basic = True}, card "Shock", (card "Front Face") {CardIndex.faceNames = [Text.pack "Front Face", Text.pack "Back Face"]}]) fresh
     planechase = Builder.withIndex (Seq.fromList [(card "Akoum") {CardIndex.types = Set.singleton CardType.Plane}, (card "Bant") {CardIndex.types = Set.singleton CardType.Plane}, (card "Chaotic Aether") {CardIndex.types = Set.singleton CardType.Phenomenon}, card "Lightning Bolt", (card "Mountain") {CardIndex.basic = True}]) fresh
     pooled text = Builder.update Builder.MkUsePool Text.empty (Builder.update Builder.MkPoolText (Text.pack text) (Builder.update Builder.MkPoolChoice (Text.pack "paste") indexed))
     constructed = Builder.update Builder.MkFormat (Text.pack "constructed") fresh

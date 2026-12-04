@@ -408,7 +408,13 @@ jsonAtoms = occurrences . Value.String . String.MkString
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
 -- Effect.GainLife's own player.
 strayTogethers :: CardSpec.Surveyed -> Int
-strayTogethers face = CardSpec.surveyedAtoms (Text.pack "Together") face - sum [count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)) | Effect.GainLife gain <- CardSpec.surveyedAuthoredEffects face]
+strayTogethers face =
+  CardSpec.surveyedAtoms (Text.pack "Together") face
+    - sum
+      ( do
+          Effect.GainLife gain <- CardSpec.surveyedAuthoredEffects face
+          pure (count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)))
+      )
   where
     count = jsonAtoms (Text.pack "Together")
 
@@ -429,12 +435,15 @@ unbakedAtGrants face = atGrants face - sum (fmap baked grants)
   where
     grants =
       concat
-        [ case effect of
-            Effect.ModifyTarget modify -> [ModifyTarget.modification modify]
-            Effect.MoveToZone move -> Foldable.toList (EntryRiders.characteristics (MoveToZone.riders move))
-            _ -> []
-        | effect <- CardSpec.surveyedAuthoredEffects face
-        ]
+        ( do
+            effect <- CardSpec.surveyedAuthoredEffects face
+            pure
+              ( case effect of
+                  Effect.ModifyTarget modify -> [ModifyTarget.modification modify]
+                  Effect.MoveToZone move -> Foldable.toList (EntryRiders.characteristics (MoveToZone.riders move))
+                  _ -> []
+              )
+        )
     count = jsonAtoms (Text.pack "AtGrant") . Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec))
     baked m = count m - count (Common.bakeAtGrant (const (Just (PlayerId.MkPlayerId 1))) m)
 
@@ -444,17 +453,20 @@ batchedUntaps value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         named v k = case v of
-          Value.Object inner -> [Pair.value p | p <- Object.unwrap inner, String.unwrap (Pair.name p) == Text.pack k]
+          Value.Object inner -> do
+            p <- Object.unwrap inner
+            Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
+            pure (Pair.value p)
           _ -> []
         isText t v = case v of
           Value.String x -> String.unwrap x == Text.pack t
           _ -> False
         payload = named value "value"
         here =
-          [ value
-          | any (isText "BecomesTapState") (named value "type"),
-            any (\p -> any (isText "OneOrMore") (named p "batching") && any (isText "Untapped") (named p "status")) payload
-          ]
+          do
+            Monad.guard (any (isText "BecomesTapState") (named value "type"))
+            Monad.guard (any (\p -> any (isText "OneOrMore") (named p "batching") && any (isText "Untapped") (named p "status")) payload)
+            [value]
      in here <> concatMap (batchedUntaps . Pair.value) pairs
   Value.Array a -> concatMap batchedUntaps (Array.unwrap a)
   Value.String _ -> []
@@ -469,7 +481,10 @@ eachOccurrenceWholeBatches value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         keyed k v = any (\p -> String.unwrap (Pair.name p) == Text.pack k && Pair.value p == v) pairs
-        here = [value | keyed "wholeBatch" (Value.boolean True), keyed "batching" (Value.String (String.MkString (Text.pack "EachOccurrence")))]
+        here = do
+          Monad.guard (keyed "wholeBatch" (Value.boolean True))
+          Monad.guard (keyed "batching" (Value.String (String.MkString (Text.pack "EachOccurrence"))))
+          [value]
      in here <> concatMap (eachOccurrenceWholeBatches . Pair.value) pairs
   Value.Array a -> concatMap eachOccurrenceWholeBatches (Array.unwrap a)
   Value.String _ -> []
@@ -487,7 +502,10 @@ matchingIntoItselves value = case value of
         matching v = case v of
           Value.Object inner -> any (\p -> named "type" p && Pair.value p == Value.String (String.MkString (Text.pack "Matching"))) (Object.unwrap inner)
           _ -> False
-        here = [value | any (\p -> named "intoItself" p && Pair.value p == Value.boolean True) pairs, any (\p -> named "permanent" p && matching (Pair.value p)) pairs]
+        here = do
+          Monad.guard (any (\p -> named "intoItself" p && Pair.value p == Value.boolean True) pairs)
+          Monad.guard (any (\p -> named "permanent" p && matching (Pair.value p)) pairs)
+          [value]
      in here <> concatMap (matchingIntoItselves . Pair.value) pairs
   Value.Array a -> concatMap matchingIntoItselves (Array.unwrap a)
   Value.String _ -> []
@@ -503,7 +521,11 @@ filteredWaivers value = case value of
         hasKey k v = case v of
           Value.Object inner -> any (\p -> String.unwrap (Pair.name p) == Text.pack k) (Object.unwrap inner)
           _ -> False
-        here = [Pair.value p | p <- pairs, String.unwrap (Pair.name p) == Text.pack "against", hasKey "permanents" (Pair.value p)]
+        here = do
+          p <- pairs
+          Monad.guard (String.unwrap (Pair.name p) == Text.pack "against")
+          Monad.guard (hasKey "permanents" (Pair.value p))
+          pure (Pair.value p)
      in here <> concatMap (filteredWaivers . Pair.value) pairs
   Value.Array a -> concatMap filteredWaivers (Array.unwrap a)
   Value.String _ -> []
@@ -539,7 +561,10 @@ colorlessOffends value = offersColorless value && countValues reader value /= co
     reader v = case v of
       Value.String x -> Text.pack "ChosenColor" `Text.isInfixOf` String.unwrap x
       _ -> False
-    named k o = [Pair.value pair | pair <- Object.unwrap o, String.unwrap (Pair.name pair) == Text.pack k]
+    named k o = do
+      pair <- Object.unwrap o
+      Monad.guard (String.unwrap (Pair.name pair) == Text.pack k)
+      pure (Pair.value pair)
     baked v = case v of
       Value.Object o ->
         named "quality" o == [chosenColor]
@@ -568,10 +593,19 @@ triggerConditionAtoms :: Value.Value -> Value.Value -> Int
 triggerConditionAtoms needle value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
-        named k = [Pair.value p | p <- pairs, String.unwrap (Pair.name p) == Text.pack k]
+        named k = do
+          p <- pairs
+          Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
+          pure (Pair.value p)
         triggered = not (null (named "modal"))
         own = if triggered then sum (fmap (occurrences needle) (named "condition")) else 0
-        rest = sum [triggerConditionAtoms needle (Pair.value p) | p <- pairs, not (triggered && String.unwrap (Pair.name p) == Text.pack "condition")]
+        rest =
+          sum
+            ( do
+                p <- pairs
+                Monad.guard (not (triggered && String.unwrap (Pair.name p) == Text.pack "condition"))
+                pure (triggerConditionAtoms needle (Pair.value p))
+            )
      in own + rest
   Value.Array a -> sum (fmap (triggerConditionAtoms needle) (Array.unwrap a))
   Value.String _ -> 0
@@ -608,12 +642,19 @@ slotWeights value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         named v k = case v of
-          Value.Object inner -> [Pair.value p | p <- Object.unwrap inner, String.unwrap (Pair.name p) == Text.pack k]
+          Value.Object inner -> do
+            p <- Object.unwrap inner
+            Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
+            pure (Pair.value p)
           _ -> []
         slots v = case v of
           Value.Object inner -> fmap Pair.value (Object.unwrap inner)
           _ -> []
-        here = [weight | held <- named value "targetSlots", slot <- slots held, total <- named slot "total", weight <- named total "weight"]
+        here = do
+          held <- named value "targetSlots"
+          slot <- slots held
+          total <- named slot "total"
+          named total "weight"
      in here <> concatMap (slotWeights . Pair.value) pairs
   Value.Array a -> concatMap slotWeights (Array.unwrap a)
   Value.String _ -> []
@@ -629,10 +670,19 @@ evasionBlockerAtoms :: Value.Value -> Value.Value -> Int
 evasionBlockerAtoms needle value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
-        named k = [Pair.value p | p <- pairs, String.unwrap (Pair.name p) == Text.pack k]
+        named k = do
+          p <- pairs
+          Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
+          pure (Pair.value p)
         isEvasion = any (\v -> case v of Value.String t -> String.unwrap t == Text.pack "ForbidBeingBlocked"; _ -> False) (named "type")
         blockersOf v = case v of
-          Value.Object inner -> sum [occurrences needle (Pair.value p) | p <- Object.unwrap inner, String.unwrap (Pair.name p) == Text.pack "blockers"]
+          Value.Object inner ->
+            sum
+              ( do
+                  p <- Object.unwrap inner
+                  Monad.guard (String.unwrap (Pair.name p) == Text.pack "blockers")
+                  pure (occurrences needle (Pair.value p))
+              )
           _ -> 0
      in if isEvasion
           then sum (fmap blockersOf (named "value"))
@@ -650,7 +700,10 @@ wishFilterAtoms :: Value.Value -> Value.Value -> Int
 wishFilterAtoms needle value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
-        named k = [Pair.value p | p <- pairs, String.unwrap (Pair.name p) == Text.pack k]
+        named k = do
+          p <- pairs
+          Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
+          pure (Pair.value p)
         isWish = any (\v -> case v of Value.String t -> String.unwrap t == Text.pack "FromOutsideTheGame"; _ -> False) (named "type")
      in if isWish
           then sum (fmap (occurrences needle) (named "value"))
@@ -690,7 +743,13 @@ isTargetStrays value = case value of
             || (adding && nameOf p == Text.pack "value")
             || (damaged && nameOf p == Text.pack "matching")
         here = fromEnum (any (\p -> nameOf p == Text.pack "type" && Pair.value p == Value.String (String.MkString isTargetTag)) pairs)
-     in here + sum [isTargetStrays (Pair.value p) | p <- pairs, not (paid p)]
+     in here
+          + sum
+            ( do
+                p <- pairs
+                Monad.guard (not (paid p))
+                pure (isTargetStrays (Pair.value p))
+            )
   Value.Array a -> sum (fmap isTargetStrays (Array.unwrap a))
   Value.String _ -> 0
   Value.Null _ -> 0
@@ -712,16 +771,31 @@ manaValueComparisons :: (Text.Text -> Bool) -> Value.Value -> Int
 manaValueComparisons wanted value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
-        named k = [Pair.value p | p <- pairs, String.unwrap (Pair.name p) == Text.pack k]
+        named k = do
+          p <- pairs
+          Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
+          pure (Pair.value p)
         -- An Arm.enum value is its bare tag, a mixed sum's a @type@ key.
         tagOf v = case v of
-          Value.Object x -> [t | p <- Object.unwrap x, String.unwrap (Pair.name p) == Text.pack "type", Value.String t <- [Pair.value p]]
+          Value.Object x -> do
+            p <- Object.unwrap x
+            Monad.guard (String.unwrap (Pair.name p) == Text.pack "type")
+            Value.String t <- [Pair.value p]
+            pure t
           Value.String t -> [t]
           _ -> []
         isManaValue v = fmap String.unwrap (tagOf v) == [Text.pack "ManaValue"]
         operandTags = concatMap (fmap String.unwrap . tagOf) (named "operand")
         ownManaValue = case named "operand" of
-          [Value.Object x] -> Text.pack "Own" `elem` operandTags && any isManaValue [Pair.value p | p <- Object.unwrap x, String.unwrap (Pair.name p) == Text.pack "value"]
+          [Value.Object x] ->
+            Text.pack "Own" `elem` operandTags
+              && any
+                isManaValue
+                ( do
+                    p <- Object.unwrap x
+                    Monad.guard (String.unwrap (Pair.name p) == Text.pack "value")
+                    pure (Pair.value p)
+                )
           _ -> False
         measured = any isManaValue (named "measure") || ownManaValue
         here = if measured && any wanted operandTags then 1 else 0 :: Int
@@ -835,7 +909,10 @@ enclosingAmountOffends card = snd (enclosingAmountCounts card) /= 0
 measuredCounterAtoms :: CardSpec.Surveyed -> Int
 measuredCounterAtoms = CardSpec.surveyedWalk (Text.pack "HasCounters") walk
   where
-    named k pairs = [Pair.value pair | pair <- pairs, String.unwrap (Pair.name pair) == Text.pack k]
+    named k pairs = do
+      pair <- pairs
+      Monad.guard (String.unwrap (Pair.name pair) == Text.pack k)
+      pure (Pair.value pair)
     tagged tag v = case v of
       Value.String t -> String.unwrap t == Text.pack tag
       _ -> False
@@ -846,7 +923,10 @@ measuredCounterAtoms = CardSpec.surveyedWalk (Text.pack "HasCounters") walk
       Value.Array a -> sum (fmap walk (Array.unwrap a))
       Value.Object o ->
         let pairs = Object.unwrap o
-            operands = [operand | any (tagged "HasCounters") (named "type" pairs), Value.Object x <- named "value" pairs, operand <- named "operand" (Object.unwrap x)]
+            operands = do
+              Monad.guard (any (tagged "HasCounters") (named "type" pairs))
+              Value.Object x <- named "value" pairs
+              named "operand" (Object.unwrap x)
          in length (filter (not . plain) operands) + sum (fmap (walk . Pair.value) pairs)
       Value.String _ -> 0
       Value.Null _ -> 0
@@ -881,7 +961,10 @@ otherCandidateCounts card
                   keyed k = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
                   typed tag = any (\v -> case v of Value.String t -> String.unwrap t == Text.pack tag; _ -> False) (keyed "type")
                   field name v = case v of
-                    Value.Object x -> [Pair.value pair | pair <- Object.unwrap x, String.unwrap (Pair.name pair) == Text.pack name]
+                    Value.Object x -> do
+                      pair <- Object.unwrap x
+                      Monad.guard (String.unwrap (Pair.name pair) == Text.pack name)
+                      pure (Pair.value pair)
                     _ -> []
                   slotFilters v = case v of
                     Value.Object x -> concatMap (field "filter" . Pair.value) (Object.unwrap x)
@@ -896,7 +979,13 @@ otherCandidateCounts card
                     | typed "ChosenCardInGraveyard" = Just (concatMap (field "filter") (byController (keyed "value")))
                     | typed "ChosenPermanents" = Just (concatMap (field "filter") (onBattlefield (keyed "value")))
                     | typed "ChoosePermanents" = Just (concatMap (field "filter") (onBattlefield (concatMap (field "permanents") (keyed "value"))))
-                    | typed "Leaves" = Just [f | permanent <- concatMap (field "permanent") (keyed "value"), any (\t -> case t of Value.String x -> String.unwrap x == Text.pack "Matching"; _ -> False) (field "type" permanent), f <- field "value" permanent]
+                    | typed "Leaves" =
+                        Just
+                          ( do
+                              permanent <- concatMap (field "permanent") (keyed "value")
+                              Monad.guard (any (\t -> case t of Value.String x -> String.unwrap x == Text.pack "Matching"; _ -> False) (field "type" permanent))
+                              field "value" permanent
+                          )
                     | otherwise = Nothing
                   -- A target slot's own filter (CR 601.2c, 608.2b), beside
                   -- whatever else the object holds.
@@ -1188,9 +1277,9 @@ enteringChoice answers replacement = case replacement of
 -- The Behold components of a face's additional costs, mandatory and optional.
 castBeholds :: Face.Face Card.Type.Card -> [Behold.Behold Keyword.Keyword]
 castBeholds face =
-  [ behold
-  | CostComponent.Behold behold <- Face.additionalCosts face <> concatMap (concatMap Cost.Type.components . NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices face)
-  ]
+  do
+    CostComponent.Behold behold <- Face.additionalCosts face <> concatMap (concatMap Cost.Type.components . NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices face)
+    pure behold
 
 -- The filters a spell's mode reads after its first `Effect.ChooseQuality q`
 -- whose `q` answers the atom:
@@ -1276,8 +1365,16 @@ grantedChosen bareKeyword card =
         Modification.GainKeyword k -> bareKeyword k
         _ -> False
    in length
-        ( [() | ability <- Face.staticAbilities card, m <- NonEmpty.toList (StaticAbility.modifications ability), bare m]
-            <> [() | Effect.ModifyTarget modify <- CardSpec.cardResolutionEffects card, bare (ModifyTarget.modification modify)]
+        ( ( do
+              ability <- Face.staticAbilities card
+              m <- NonEmpty.toList (StaticAbility.modifications ability)
+              Monad.guard (bare m)
+              pure ()
+          )
+            <> do
+              Effect.ModifyTarget modify <- CardSpec.cardResolutionEffects card
+              Monad.guard (bare (ModifyTarget.modification modify))
+              pure ()
         )
 
 -- grantedChosen's colour atoms: a bare protection or hexproof quality.
@@ -1504,30 +1601,30 @@ castTriggerCriteria card =
         TriggerCondition.SpellCast cast -> [cast]
         TriggerCondition.AnyOf conditions -> concatMap casts conditions
         _ -> []
-   in [ f
-      | ability <- Face.triggeredAbilities card,
-        cast <- casts (TriggeredAbility.condition ability),
-        Maybe.isNothing (SpellCast.ordinal cast),
+   in do
+        ability <- Face.triggeredAbilities card
+        cast <- casts (TriggeredAbility.condition ability)
+        Monad.guard (Maybe.isNothing (SpellCast.ordinal cast))
         ActingPermanent.Matching f <- [SpellCast.spell cast]
-      ]
+        pure f
 
 -- The criteria of this face's ChoosePermanents choices, each among cardFilters'
 -- Unframed positions though Parun.Engine.Resolve.Slots.chosenCandidates matches
 -- them in effectContext, which frames the slots.
 choiceCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 choiceCriteria card =
-  [ ChosenPermanents.filter choice
-  | Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) <- CardSpec.cardAuthoredEffects card
-  ]
+  do
+    Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) <- CardSpec.cardAuthoredEffects card
+    pure (ChosenPermanents.filter choice)
 
 -- The criteria of this face's activated abilities' CR 701.9a discard costs,
 -- each also among cardFilters' ActivationCostFramed positions.
 discardCostCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 discardCostCriteria card =
-  [ DiscardCards.whichCards discard
-  | ability <- Face.activatedAbilities card,
+  do
+    ability <- Face.activatedAbilities card
     CostComponent.DiscardCards discard <- Cost.Type.components (ActivatedAbility.cost ability)
-  ]
+    pure (DiscardCards.whichCards discard)
 
 -- CR 709.4a's framed name comparisons (framedNameAtoms) are answerable only
 -- where Filter.Context.slotNames and battlefieldViews are filled, which two
@@ -1768,7 +1865,7 @@ relationAtoms =
 -- How many of relationAtoms' atoms in this encoding carry a relation `wanted`
 -- admits.
 relationAtomsIn :: (ControllerRelation.ControllerRelation -> Bool) -> Value.Value -> Int
-relationAtomsIn wanted value = sum [decodedAtoms tag (maybe False wanted . relationOf) value | (tag, relationOf) <- relationAtoms]
+relationAtomsIn wanted value = sum (fmap (\(tag, relationOf) -> decodedAtoms tag (maybe False wanted . relationOf) value) relationAtoms)
 
 -- Whether a face's encoding writes any of relationAtoms' tags.
 holdsRelationAtoms :: CardSpec.Surveyed -> Bool
@@ -1786,7 +1883,13 @@ enchantedAttackedCounts :: CardSpec.Surveyed -> (Int, Int)
 enchantedAttackedCounts card
   | not (holdsRelationAtoms card) = (0, 0)
   | otherwise =
-      let atoms framing = sum [relationAtomsIn sourceRelation (atomJson f) | (position, f) <- CardSpec.surveyedFilters card, framing position]
+      let atoms framing =
+            sum
+              ( do
+                  (position, f) <- CardSpec.surveyedFilters card
+                  Monad.guard (framing position)
+                  pure (relationAtomsIn sourceRelation (atomJson f))
+              )
        in (atoms sourceFramed, atoms (not . sourceFramed))
 
 -- The atom asked outside `sourceFramed`, the traversal and the codec disagreeing
@@ -1827,7 +1930,13 @@ sourceFramedPool pool = case pool of
 -- them, and how many elsewhere.
 sourcePoolAnchorCounts :: CardSpec.Surveyed -> (Int, Int)
 sourcePoolAnchorCounts card =
-  let atoms framing = sum [sourcePoolAnchorAtoms (atomJson f) | (position, f) <- CardSpec.surveyedFilters card, framing position]
+  let atoms framing =
+        sum
+          ( do
+              (position, f) <- CardSpec.surveyedFilters card
+              Monad.guard (framing position)
+              pure (sourcePoolAnchorAtoms (atomJson f))
+          )
    in (atoms sourceFramed, atoms (not . sourceFramed))
 
 -- The atom asked outside `sourceFramed`, or the traversal and the codec
@@ -1842,7 +1951,13 @@ sourcePoolAnchorOffends card =
 -- Parun.Engine.SourceContext.framedWith fills Filter.Context's playerViews in.
 heldByMatchingCounts :: CardSpec.Surveyed -> (Int, Int)
 heldByMatchingCounts card =
-  let atoms framing = sum [jsonAtoms (Text.pack "HeldByMatching") (atomJson f) | (position, f) <- CardSpec.surveyedFilters card, framing position]
+  let atoms framing =
+        sum
+          ( do
+              (position, f) <- CardSpec.surveyedFilters card
+              Monad.guard (framing position)
+              pure (jsonAtoms (Text.pack "HeldByMatching") (atomJson f))
+          )
    in (atoms sourceFramed, atoms (not . sourceFramed))
 
 -- The atom asked outside `sourceFramed`, or the traversal and the codec
@@ -1890,9 +2005,32 @@ damageSourceAtoms :: Value.Value -> Int
 damageSourceAtoms value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
-        named k = [Pair.value p | p <- pairs, String.unwrap (Pair.name p) == Text.pack k]
-        tally = not (null [t | Value.String t <- named "type", String.unwrap t == Text.pack "DamageDealtThisTurn"])
-        own = if tally then sum [evaluatedAtoms by | Value.Object v <- named "value", by <- [Pair.value q | q <- Object.unwrap v, String.unwrap (Pair.name q) == Text.pack "by"]] else 0
+        named k = do
+          p <- pairs
+          Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
+          pure (Pair.value p)
+        tally =
+          not
+            ( null
+                ( do
+                    Value.String t <- named "type"
+                    Monad.guard (String.unwrap t == Text.pack "DamageDealtThisTurn")
+                    pure t
+                )
+            )
+        own =
+          if tally
+            then
+              sum
+                ( do
+                    Value.Object v <- named "value"
+                    by <- do
+                      q <- Object.unwrap v
+                      Monad.guard (String.unwrap (Pair.name q) == Text.pack "by")
+                      pure (Pair.value q)
+                    pure (evaluatedAtoms by)
+                )
+            else 0
      in own + sum (fmap (damageSourceAtoms . Pair.value) pairs)
   Value.Array a -> sum (fmap damageSourceAtoms (Array.unwrap a))
   Value.String _ -> 0
@@ -2013,7 +2151,11 @@ timesPaidOffends surveyed =
       encoded = CardSpec.surveyedEncoding surveyed
       printed = fmap (Codec.encode Keyword.Codec.codec) (Keyword.Engine.optionalCosts (Face.keywordSet card))
       designator = Codec.encode (KeywordDesignator.Codec.codec Keyword.Codec.codec)
-      linked = [designator (KeywordDesignator.Printed family) | keyword <- Foldable.toList (Face.keywordSet card), Just family <- [Keyword.Engine.familyOf keyword], Keyword.Engine.designates (KeywordDesignator.Printed family) keyword]
+      linked = do
+        keyword <- Foldable.toList (Face.keywordSet card)
+        Just family <- [Keyword.Engine.familyOf keyword]
+        Monad.guard (Keyword.Engine.designates (KeywordDesignator.Printed family) keyword)
+        pure (designator (KeywordDesignator.Printed family))
       isPrinted = not . null . taggedValues (Text.pack "Printed")
    in any (`notElem` printed) (timesPaidKeywords encoded) || any (`notElem` linked) (filter isPrinted (timesPaidDesignators encoded))
 
@@ -2072,7 +2214,16 @@ assertAuthors s registry pool label counts authors = do
   Spec.assertEqWith s label (zip (fmap fst authors) (fmap authored printings)) (fmap (\(name, n) -> (name, (n, 0))) authors)
   -- Named before the total, so a new author's failure says which card to list.
   let listed = Set.fromList (fmap filed printings)
-  Spec.assertEqWith s "and they are the pool's only ones: unlisted authors" [filed p | (p, faces) <- pool, uncurry (+) (facesCount faces) > 0, filed p `Set.notMember` listed] []
+  Spec.assertEqWith
+    s
+    "and they are the pool's only ones: unlisted authors"
+    ( do
+        (p, faces) <- pool
+        Monad.guard (uncurry (+) (facesCount faces) > 0)
+        Monad.guard (filed p `Set.notMember` listed)
+        pure (filed p)
+    )
+    []
   Spec.assertEqWith s "and they are the pool's only ones" (sum (fmap (uncurry (+) . facesCount . snd) pool)) (sum (fmap snd authors))
 
 -- Every ProductionTag payload under that key in a card's encoding, by
@@ -2739,8 +2890,32 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- literal before any lookahead reads it (Living Breakthrough).
   Spec.it s "CR 601.3a no player effect compares a mana value against anything but a literal" $ do
     let encode = Codec.encode (Filter.Codec.codec Keyword.Codec.codec)
-        freeCastSpells c = [FreeCast.spells grant | PlayerEffect.PayRatherThanManaCost grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)] <> [CastFromZone.matching grant | PlayerEffect.CastFrom grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities c), Maybe.isJust (CastFromZone.amount grant)] <> [f | PlayerEffect.CantCastMatching criterion (Just _) <- fmap PlayerStaticAbility.effect (Face.playerAbilities c), f <- castBanFloors criterion]
-        inPlayerEffects wanted surveyed = sum [manaValueComparisons wanted (encode f) | (framing, f) <- CardSpec.surveyedFilters surveyed, elem framing [CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed]] - sum [manaValueComparisons wanted (encode f) | f <- freeCastSpells (CardSpec.surveyedFace surveyed)] - sum [manaValueComparisons (\t -> wanted t && t == ofBoundTag) (encode f) | (CardSpec.StoredPlayerEffectFramed, f) <- CardSpec.surveyedFilters surveyed]
+        freeCastSpells c =
+          ( do
+              PlayerEffect.PayRatherThanManaCost grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
+              pure (FreeCast.spells grant)
+          )
+            <> ( do
+                   PlayerEffect.CastFrom grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
+                   Monad.guard (Maybe.isJust (CastFromZone.amount grant))
+                   pure (CastFromZone.matching grant)
+               )
+            <> do
+              PlayerEffect.CantCastMatching criterion (Just _) <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
+              castBanFloors criterion
+        inPlayerEffects wanted surveyed =
+          sum
+            ( do
+                (framing, f) <- CardSpec.surveyedFilters surveyed
+                Monad.guard (elem framing [CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed])
+                pure (manaValueComparisons wanted (encode f))
+            )
+            - sum (fmap (manaValueComparisons wanted . encode) (freeCastSpells (CardSpec.surveyedFace surveyed)))
+            - sum
+              ( do
+                  (CardSpec.StoredPlayerEffectFramed, f) <- CardSpec.surveyedFilters surveyed
+                  pure (manaValueComparisons (\t -> wanted t && t == ofBoundTag) (encode f))
+              )
         nonLiteral = (/= Text.pack "Literal")
         offenders = fmap fst (filter (any ((/= 0) . inPlayerEffects nonLiteral) . snd) pool)
     Spec.assertEqWith s "every player effect's mana value comparison is against a literal" (fmap (S.nameOf . Printing.card) offenders) []
@@ -3922,26 +4097,64 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           CombatRestriction.CantAttackAlone x -> Maybe.maybeToList (AloneUnless.alongside x)
           CombatRestriction.CantBlockAlone x -> Maybe.maybeToList (AloneUnless.alongside x)
           _ -> []
-        inSlots needle c = sum [occurrences needle (atomJson f) | (CardSpec.InTargetSlot, f) <- CardSpec.surveyedFilters c]
-        inPayments needle c = sum [occurrences needle (atomJson f) | PlayerEffect.PayRatherThanManaCost grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities (CardSpec.surveyedFace c)), f <- concatMap CardSpec.costComponentFilters (FreeCast.instead grant)]
+        inSlots needle c =
+          sum
+            ( do
+                (CardSpec.InTargetSlot, f) <- CardSpec.surveyedFilters c
+                pure (occurrences needle (atomJson f))
+            )
+        inPayments needle c =
+          sum
+            ( do
+                PlayerEffect.PayRatherThanManaCost grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities (CardSpec.surveyedFace c))
+                f <- concatMap CardSpec.costComponentFilters (FreeCast.instead grant)
+                pure (occurrences needle (atomJson f))
+            )
         -- A static lend's lenders, matched in Projection.applyModification's
         -- context, which fills the source's names and nothing else of it.
         sameName = atomJson (Filter.Type.Shares Trait.Name Anchor.Source)
-        inLends needle c = if needle /= sameName then 0 else sum [occurrences needle (atomJson (CardAbilities.cards lend)) | a <- Face.staticAbilities (CardSpec.surveyedFace c), Modification.GainCardAbilities lend <- NonEmpty.toList (StaticAbility.modifications a)]
+        inLends needle c =
+          if needle /= sameName
+            then 0
+            else
+              sum
+                ( do
+                    a <- Face.staticAbilities (CardSpec.surveyedFace c)
+                    Modification.GainCardAbilities lend <- NonEmpty.toList (StaticAbility.modifications a)
+                    pure (occurrences needle (atomJson (CardAbilities.cards lend)))
+                )
         -- An affected set of a static ability applied after every layer (CR
         -- 613.11), matched in Projection.affectedContext, which fills the
         -- source's measures off the layers before; its other atoms stay out.
-        inRulesStatics needle c = if needle /= ofSource then 0 else sum [occurrences needle (atomJson f) | a <- Face.staticAbilities (CardSpec.surveyedFace c), all ((== Layer.Rules) . Projection.layer) (StaticAbility.modifications a), Affected.Matching f <- [StaticAbility.affected a]]
+        inRulesStatics needle c =
+          if needle /= ofSource
+            then 0
+            else
+              sum
+                ( do
+                    a <- Face.staticAbilities (CardSpec.surveyedFace c)
+                    Monad.guard (all ((== Layer.Rules) . Projection.layer) (StaticAbility.modifications a))
+                    Affected.Matching f <- [StaticAbility.affected a]
+                    pure (occurrences needle (atomJson f))
+                )
         -- A search's filter, matched in Resolve.Slots.effectContext, which frames
         -- it through Projection.framedWith.
-        inSearches needle c = sum [occurrences needle (atomJson f) | (CardSpec.SearchFramed, f) <- CardSpec.surveyedFilters c]
+        inSearches needle c =
+          sum
+            ( do
+                (CardSpec.SearchFramed, f) <- CardSpec.surveyedFilters c
+                pure (occurrences needle (atomJson f))
+            )
         -- `e` is the face's encoding, made once however many needles read it.
         admittedIn e needle c = (pairwise e needle c, wishFilterAtoms needle e, triggerConditionAtoms needle e, inSlots needle c, inPayments needle c, inLends needle c, inRulesStatics needle c, inSearches needle c)
         outsideIn e needle c = let (p, w, t, i, a, l, r, h) = admittedIn e needle c in occurrences needle e - p - w - t - i - a - l - r - h
         admitted needle c = admittedIn (encoded c) needle c
         outside needle c = outsideIn (encoded c) needle c
         strays c = let e = encoded c in filter (\needle -> CardSpec.surveyedMayHold needle c && outsideIn e needle c /= 0) needles
-        offenders = [(needle, S.nameOf (Printing.card p)) | (p, faces) <- pool, needle <- concatMap strays faces]
+        offenders = do
+          (p, faces) <- pool
+          needle <- concatMap strays faces
+          pure (needle, S.nameOf (Printing.card p))
     Spec.assertEqWith s "the atoms are written only where the source is filled" offenders []
     -- NOT vacuous: each admitted position has its author, and each is accepted.
     djinn <- S.printingOf s registry "Synthetic Wishful Djinn"
@@ -4000,7 +4213,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Filter.Type.DealtDamageTo asked -> DealtDamageTo.dealer asked == Actor.Source
           _ -> False
         atoms = decodedAtoms "DealtDamageTo" bySource
-        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.surveyedFilters c, elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot]]
+        admitted c =
+          sum
+            ( do
+                (framing, f) <- CardSpec.surveyedFilters c
+                Monad.guard (elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot])
+                pure (atoms (atomJson f))
+            )
         outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's damage is filled" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4027,7 +4246,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 702.122c no card asks what its source crewed outside the positions that fill it" $ do
     let bySource atom = atom == Filter.Type.CrewedThisTurn Actor.Source
         atoms = decodedAtoms "CrewedThisTurn" bySource
-        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.surveyedFilters c, elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed]]
+        admitted c =
+          sum
+            ( do
+                (framing, f) <- CardSpec.surveyedFilters c
+                Monad.guard (elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed])
+                pure (atoms (atomJson f))
+            )
         outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's crewing is filled" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4059,7 +4284,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             Actor.Source -> False
           _ -> False
         atoms = decodedAtoms "DealtDamageTo" bySlot
-        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.surveyedFilters c, framing == CardSpec.InTargetSlot]
+        admitted c =
+          sum
+            ( do
+                (framing, f) <- CardSpec.surveyedFilters c
+                Monad.guard (framing == CardSpec.InTargetSlot)
+                pure (atoms (atomJson f))
+            )
         outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only in a target slot" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4110,7 +4341,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- crewed is (Projection.withCharacteristicsOf), so the same positions admit it.
   Spec.it s "CR 400.7 no card asks what its source was before its move outside the positions that fill it" $ do
     let atoms = jsonAtoms (Text.pack "BecameSource")
-        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.surveyedFilters c, elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed]]
+        admitted c =
+          sum
+            ( do
+                (framing, f) <- CardSpec.surveyedFilters c
+                Monad.guard (elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed])
+                pure (atoms (atomJson f))
+            )
         outside c = CardSpec.surveyedAtoms (Text.pack "BecameSource") c - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's earlier incarnation is filled" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4168,7 +4405,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source or a target slot" $ do
     let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
-        inSlots c = sum [occurrences needle (atomJson f) | (CardSpec.InTargetSlot, f) <- CardSpec.cardFilters c]
+        inSlots c =
+          sum
+            ( do
+                (CardSpec.InTargetSlot, f) <- CardSpec.cardFilters c
+                pure (occurrences needle (atomJson f))
+            )
         onItsSource ability = StaticAbility.affected ability == Affected.Matching Filter.Type.IsSource
         onItsAttack ability = case TriggeredAbility.condition ability of
           TriggerCondition.Attacks (AttackTrigger.Attacker trigger) -> AttackerTrigger.creature trigger == Filter.Type.IsSource
@@ -4229,7 +4471,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- AtomicCards, 2026-10, no hit).
   Spec.it s "CR 802.2a no card writes ControlledByRole Defending in a target slot but as a conjunct" $ do
     let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
-        unsettled c = length [() | (CardSpec.InTargetSlot, f) <- CardSpec.surveyedFilters c, occurrences needle (atomJson f) /= 0, not (Target.settlesDefendingPlayer f)]
+        unsettled c =
+          length
+            ( do
+                (CardSpec.InTargetSlot, f) <- CardSpec.surveyedFilters c
+                Monad.guard (occurrences needle (atomJson f) /= 0)
+                Monad.guard (not (Target.settlesDefendingPlayer f))
+                pure ()
+            )
         offenders = fmap fst (filter (any ((/= 0) . unsettled) . snd) pool)
     Spec.assertEqWith s "the atom is a conjunct wherever a target slot writes it" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Yare's conjunct is accepted, and the same slot negated is
@@ -4369,7 +4618,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no card writes a random ChooseNumber with no bound or a chooser" $ do
     ps <- S.allPrintings s corpus
     jaya <- S.printingOf s registry "Jaya Ballard Avatar"
-    let randoms face = [n | Effect.ChooseNumber n <- CardSpec.cardAuthoredEffects face, ChooseNumber.selection n == CardSelection.AtRandom]
+    let randoms face = do
+          Effect.ChooseNumber n <- CardSpec.cardAuthoredEffects face
+          Monad.guard (ChooseNumber.selection n == CardSelection.AtRandom)
+          pure n
         unprinted n = Maybe.isNothing (ChooseNumber.upTo n) || ChooseNumber.chooser n /= PlayerRef.Relative PlayerRelation.You
         found = filter unprinted . randoms
         offenders = filter (CardSpec.anyFace (not . null . found) . Printing.card) ps
@@ -5287,7 +5539,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- total weight (Target.weighing). The permanents a player controls are on no
   -- Context, so no position admits them.
   Spec.it s "CR 109.5 no card compares against a player's number outside a contextIn position" $ do
-    Spec.assertEqWith s "the operand is written only in an admitted position" [S.nameOf (Printing.card p) | (p, faces) <- pool, any yoursOffends faces] []
+    Spec.assertEqWith
+      s
+      "the operand is written only in an admitted position"
+      ( do
+          (p, faces) <- pool
+          Monad.guard (any yoursOffends faces)
+          pure (S.nameOf (Printing.card p))
+      )
+      []
     mizzix <- S.printingOf s registry "Mizzix of the Izmagnus"
     Spec.assertEqWith s "Mizzix's is in its trigger condition" (yoursCounts (CardSpec.survey (S.combinedFace mizzix))) (1, 0)
     hope <- S.printingOf s registry "Blazing Hope"
@@ -5352,7 +5612,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- producedSpecified) or an activation's would go unread or unproved.
   Spec.it s "no card narrows a mana trigger or an activation to mana a kind of source produced" $ do
     ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "ProducedBy rides only an alternative cost" [S.nameOf (Printing.card p) | p <- ps, CardSpec.anyFace producedByOffends (Printing.card p)] []
+    Spec.assertEqWith
+      s
+      "ProducedBy rides only an alternative cost"
+      ( do
+          p <- ps
+          Monad.guard (CardSpec.anyFace producedByOffends (Printing.card p))
+          pure (S.nameOf (Printing.card p))
+      )
+      []
     rhox <- S.printingOf s registry "Security Rhox"
     Spec.assertBool s (not (producedByOffends (S.combinedFace rhox))) "Security Rhox's spend rule is accepted"
     throne <- S.printingOf s registry "Throne of Eldraine"
@@ -5366,7 +5634,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Cryptic Pursuit's dies trigger asks it and is accepted.
   Spec.it s "CR 608.2h no card asks IsFaceDown of an object that left a zone other than the battlefield" $ do
     let asked = departedFaceDownReads . CardSpec.encodeFace
-    Spec.assertEqWith s "no departure's record is asked IsFaceDown" [S.nameOf (Printing.card p) | (p, faces) <- pool, any ((/= 0) . asked . CardSpec.surveyedFace) faces] []
+    Spec.assertEqWith
+      s
+      "no departure's record is asked IsFaceDown"
+      ( do
+          (p, faces) <- pool
+          Monad.guard (any ((/= 0) . asked . CardSpec.surveyedFace) faces)
+          pure (S.nameOf (Printing.card p))
+      )
+      []
     pursuit <- S.printingOf s registry "Cryptic Pursuit"
     Spec.assertEqWith s "Cryptic Pursuit's battlefield departure is accepted" (asked (S.combinedFace pursuit)) 0
     -- The lint itself catches the issue's shape: Hurl into History's countered
@@ -5394,10 +5670,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let leaving zone =
           (S.combinedFace chalk)
             { Face.triggeredAbilities =
-                [ ability {TriggeredAbility.condition = TriggerCondition.LeavesZone t {LeavesZoneTrigger.from = zone, LeavesZoneTrigger.card = ActingPermanent.Matching Filter.Type.IsFaceDown}}
-                | ability <- Face.triggeredAbilities (S.combinedFace chalk),
+                do
+                  ability <- Face.triggeredAbilities (S.combinedFace chalk)
                   TriggerCondition.LeavesZone t <- [TriggeredAbility.condition ability]
-                ]
+                  pure (ability {TriggeredAbility.condition = TriggerCondition.LeavesZone t {LeavesZoneTrigger.from = zone, LeavesZoneTrigger.card = ActingPermanent.Matching Filter.Type.IsFaceDown}})
             }
     Spec.assertEqWith s "a card leaving exile asked IsFaceDown is seen" (asked (leaving Zone.Exile)) 1
 

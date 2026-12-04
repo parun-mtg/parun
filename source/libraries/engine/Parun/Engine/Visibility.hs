@@ -2,6 +2,7 @@
 -- each later source of visibility joins as a term of sees.
 module Parun.Engine.Visibility where
 
+import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Set as Set
@@ -173,11 +174,11 @@ seenByEveryone oid gs =
 -- (CR 724.2) or one overwritten by a later control (CR 724.1a) lends no sight.
 controlledBy :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 controlledBy pid gs =
-  [ seat
-  | seat <- Map.keys (GameState.control gs),
-    seat /= pid,
-    Decider.unwrap (Decide.deciderFor seat gs) == pid
-  ]
+  do
+    seat <- Map.keys (GameState.control gs)
+    Monad.guard (seat /= pid)
+    Monad.guard (Decider.unwrap (Decide.deciderFor seat gs) == pid)
+    pure seat
 
 -- One player's own sight, before CR 724.4.
 base :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility

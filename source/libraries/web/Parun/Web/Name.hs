@@ -97,20 +97,25 @@ initial = Text.toUpper . Text.take 1 . text
 -- else the fallback.
 labels :: [(Text.Text, Maybe Name)] -> [Text.Text]
 labels seats =
-  [ maybe fallback (\name -> if Map.findWithDefault 0 (key name) counts > 1 then text name <> Text.pack (" (seat " <> show n <> ")") else text name) named
-  | (n, (fallback, named)) <- zip [1 :: Int ..] seats
-  ]
+  do
+    (n, (fallback, named)) <- zip [1 :: Int ..] seats
+    pure (maybe fallback (\name -> if Map.findWithDefault 0 (key name) counts > 1 then text name <> Text.pack (" (seat " <> show n <> ")") else text name) named)
   where
     key = Text.toCaseFold . text
     counts :: Map.Map Text.Text Int
-    counts = Map.fromListWith (+) [(key name, 1) | name <- Maybe.mapMaybe snd seats]
+    counts = Map.fromListWith (+) (fmap (\name -> (key name, 1)) (Maybe.mapMaybe snd seats))
 
 -- | What a game calls each of these seats, in seat order: each named one
 -- by its label ('labels'), the rest left to their numbers.
 naming :: [Maybe Name] -> Naming.Naming
 naming seats =
   Naming.MkNaming
-    (Map.fromList [(PlayerId.MkPlayerId n, label) | (n, Just _, label) <- zip3 [0 :: Natural.Natural ..] seats (labels (fmap ((,) Text.empty) seats))])
+    ( Map.fromList
+        ( do
+            (n, Just _, label) <- zip3 [0 :: Natural.Natural ..] seats (labels (fmap ((,) Text.empty) seats))
+            pure (PlayerId.MkPlayerId n, label)
+        )
+    )
 
 -- | A name as another browser may be told it ('onWire'), as a name.
 wired :: Name -> Maybe Name

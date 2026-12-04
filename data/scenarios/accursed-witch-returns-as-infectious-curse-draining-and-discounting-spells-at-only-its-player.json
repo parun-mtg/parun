@@ -37,6 +37,10 @@
           {
             "card": "Mind Rot",
             "label": "rot2"
+          },
+          {
+            "card": "Bladebrand",
+            "label": "brand"
           }
         ],
         "library": [
@@ -72,12 +76,36 @@
           {
             "card": "Mountain",
             "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          },
+          {
+            "card": "Mountain",
+            "label": "m3"
+          },
+          {
+            "card": "Mountain",
+            "label": "m4"
+          },
+          {
+            "card": "Mountain",
+            "label": "m5"
           }
         ],
         "hand": [
           {
             "card": "Searing Spear",
             "label": "spear"
+          },
+          {
+            "card": "Searing Spear",
+            "label": "spear2"
+          },
+          {
+            "card": "Searing Spear",
+            "label": "spear3"
           }
         ],
         "library": [
@@ -140,14 +168,84 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2f / 303.4b / 712.11a Accursed Witch discounts an opponent's spell at it, returns as Infectious Curse on the opponent its trigger targets, drains that player each upkeep, and discounts only its controller's spells at that player",
-  "note": "Bob's Searing Spear at the Witch costs just his Mountain. The dies trigger refuses alice and targets carol. Carol's upkeep drains her to 19 and gains alice 1. On alice's turn Mind Rot at bob takes all three of her Swamps with nothing floating, and the next at carol only two.",
+  "description": "CR 601.2f / 303.4b / 712.11a Accursed Witch discounts only an opponent's spell at it, returns as Infectious Curse on the opponent its trigger targets, drains that player each upkeep, and discounts only its controller's spells at that player",
+  "note": "Bob's Searing Spear at alice and alice's Bladebrand at the Witch each pay full cost. Bob's Searing Spear at the Witch costs just one Mountain. The dies trigger refuses alice and targets carol. Bob's Searing Spear at carol still pays full cost. Carol's upkeep drains her to 16 and gains alice 1, to 18. On alice's turn Mind Rot at bob takes all three of her Swamps with nothing floating, and the next at carol only two.",
   "timeline": [
     {
       "do": {
         "Cast": {
           "mana": [
-            "$m1"
+            "$m1",
+            "$m2",
+            null
+          ],
+          "object": "$spear2",
+          "targets": [
+            "$alice"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s1",
+            "$s2",
+            null
+          ],
+          "object": "$brand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m3",
+            null
           ],
           "object": "$spear",
           "targets": [
@@ -220,9 +318,44 @@
       "turn": 1
     },
     {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m4",
+            "$m5"
+          ],
+          "object": "$spear3",
+          "targets": [
+            "$carol"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Life": {
-          "life": 19,
+          "life": 16,
           "player": "carol"
         }
       },
@@ -233,7 +366,7 @@
     {
       "check": {
         "Life": {
-          "life": 21,
+          "life": 18,
           "player": "alice"
         }
       },

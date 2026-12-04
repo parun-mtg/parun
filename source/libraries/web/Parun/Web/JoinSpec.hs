@@ -1,5 +1,6 @@
 module Parun.Web.JoinSpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -59,28 +60,60 @@ spec s = Spec.describe s "Parun.Web.Join" $ do
       let shown = Html.toText (Join.view decked {Join.browser = (Join.browser decked) {DeckBrowser.shelf = DeckBrowser.MkSaved}})
       Spec.assertBool s (all ((`Text.isInfixOf` shown) . Text.pack) ["class=\"shelves\"", "class=\"colour-toggles\"", "class=\"deck-grid\"", "class=\"pips\""]) "the lobby's browser"
     Spec.it s "keeps Make my reply code off until a deck is chosen" $ do
-      let replyButton screen = [b | b <- Html.elements (Text.pack "button") (Join.view screen), Html.content b == Text.pack "Make my reply code"]
+      let replyButton screen = filter (\b -> Html.content b == Text.pack "Make my reply code") (Html.elements (Text.pack "button") (Join.view screen))
           disabled b = Text.isInfixOf (Text.pack "disabled") (Html.toText b)
       Spec.assertEqWith s "no deck" (fmap disabled (replyButton decked)) [True]
       Spec.assertEqWith s "a deck" (fmap disabled (replyButton (Join.update (Join.MkPick mine) Text.empty decked))) [False]
     Spec.it s "asks no deck of a game under way, its reply code to make at once" $ do
       let underWay = decked {Join.stage = Route.MkUnderWay}
           shown = Html.toText (Join.view underWay)
-      Spec.assertEqWith s "Make my reply code on" [Text.isInfixOf (Text.pack "disabled") (Html.toText b) | b <- Html.elements (Text.pack "button") (Join.view underWay), Html.content b == Text.pack "Make my reply code"] [False]
+      Spec.assertEqWith
+        s
+        "Make my reply code on"
+        ( do
+            b <- Html.elements (Text.pack "button") (Join.view underWay)
+            Monad.guard (Html.content b == Text.pack "Make my reply code")
+            pure (Text.isInfixOf (Text.pack "disabled") (Html.toText b))
+        )
+        [False]
       Spec.assertBool s (not (any ((`Text.isInfixOf` shown) . Text.pack) ["Choose your deck", "class=\"deck-grid\"", "Your deck"])) "no deck picker"
       Spec.assertBool s (Join.canReply underWay) "the reply code made"
     Spec.it s "asks no deck of a game whose decks are fixed, its reply code to make at once" $ do
       let seated = decked {Join.stage = Route.MkSeated}
           shown = Html.toText (Join.view seated)
           held = seated {Join.connected = True, Join.places = [place "Player 1" (Just False) False, place "You" (Just False) False]}
-      Spec.assertEqWith s "Make my reply code on" [Text.isInfixOf (Text.pack "disabled") (Html.toText b) | b <- Html.elements (Text.pack "button") (Join.view seated), Html.content b == Text.pack "Make my reply code"] [False]
+      Spec.assertEqWith
+        s
+        "Make my reply code on"
+        ( do
+            b <- Html.elements (Text.pack "button") (Join.view seated)
+            Monad.guard (Html.content b == Text.pack "Make my reply code")
+            pure (Text.isInfixOf (Text.pack "disabled") (Html.toText b))
+        )
+        [False]
       Spec.assertEqWith s "no deck picker" (fmap ((`Text.isInfixOf` shown) . Text.pack) ["Choose your deck", "class=\"deck-grid\"", "Your deck", "each seat's deck set"]) [False, False, False, True]
-      Spec.assertEqWith s "Ready on, the deck the host holds" [Text.isInfixOf (Text.pack "disabled") (Html.toText b) | b <- Html.elements (Text.pack "button") (Join.view held), Html.content b == Text.pack "Ready"] [False]
+      Spec.assertEqWith
+        s
+        "Ready on, the deck the host holds"
+        ( do
+            b <- Html.elements (Text.pack "button") (Join.view held)
+            Monad.guard (Html.content b == Text.pack "Ready")
+            pure (Text.isInfixOf (Text.pack "disabled") (Html.toText b))
+        )
+        [False]
     Spec.it s "takes your deck as the host holds it after a Rematch of a game rejoined, the host naming none" $ do
       let back = Join.rematched decked {Join.connected = True, Join.places = [place "Player 1" (Just True) False, place "You" (Just True) False]}
           shown = Html.toText (Join.view back)
       Spec.assertBool s (Text.isInfixOf (Text.pack "Your deck: The deck you played") shown && not (Text.isInfixOf (Text.pack "Choose your deck") shown)) "your deck named"
-      Spec.assertEqWith s "Ready on" [Text.isInfixOf (Text.pack "disabled") (Html.toText b) | b <- Html.elements (Text.pack "button") (Join.view back), Html.content b == Text.pack "Ready"] [False]
+      Spec.assertEqWith
+        s
+        "Ready on"
+        ( do
+            b <- Html.elements (Text.pack "button") (Join.view back)
+            Monad.guard (Html.content b == Text.pack "Ready")
+            pure (Text.isInfixOf (Text.pack "disabled") (Html.toText b))
+        )
+        [False]
     Spec.it s "names each seat as the game will, marking a bot's" $ do
       let shown = Html.toText (Join.view (Join.new Route.MkGathering) {Join.connected = True, Join.places = [place "Player 1" (Just True) False, place "You" (Just False) False, place "Player 3" Nothing True, place "Player 4" Nothing False]})
           slot who = Text.pack ("<span class=\"slot-title\">" <> who <> "</span>")

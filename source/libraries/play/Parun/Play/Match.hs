@@ -109,7 +109,21 @@ match options searchers prior registry format decks = do
   tally <-
     Monad.foldM
       ( \tally index -> do
-          let (outcome, played) = Identity.runIdentity (game registry format searchers prior seed index [positioning | Maybe.isJust (MatchOptions.positions options)] (both decks))
+          let (outcome, played) =
+                Identity.runIdentity
+                  ( game
+                      registry
+                      format
+                      searchers
+                      prior
+                      seed
+                      index
+                      ( do
+                          Monad.guard (Maybe.isJust (MatchOptions.positions options))
+                          [positioning]
+                      )
+                      (both decks)
+                  )
           TextIO.hPutStrLn IO.stderr (Text.pack ("Game " <> show (index + 1) <> ", seed ") <> Key.toHex (seedAt seed index) <> Text.pack (", seat " <> show (firstAt index) <> " first: ") <> ended outcome)
           Monad.forM_ (MatchOptions.save options) $ \directory ->
             Command.save (directory <> "/game-" <> show (index + 1) <> ".json") (Command.saved (Registry.printings registry) (Text.pack "Played with parun match, seed " <> Key.toHex (seedAt seed index) <> Text.pack (", seat " <> show (firstAt index) <> " first.")) GameSettings.plain {GameSettings.format = format} Map.empty Nothing (Command.seated (firstAt index) (both decks)) (timeline played))
@@ -139,13 +153,13 @@ game :: (Monad m) => Registry.Registry m -> Maybe Format.Format -> Map.Map Natur
 game registry format searchers prior seed index observers decks =
   let count = Natural.length decks
       seat n = maybe (Game.bot (lifted registry)) (\(budget, weights) -> Game.remembered (pure Nothing) (const (pure ())) (Search.search (lifted registry) budget weights prior (Game.underneath (State.gets plays)) (Game.underneath (State.gets (Map.findWithDefault Search.blank (Command.idOf n) . memories))) (Search.keptBy (State.gets aims) (\f -> State.modify' (\played -> played {aims = f (aims played)})) (Command.idOf n)) (pure ()) Search.unhurried)) (Map.lookup n searchers)
-   in State.runStateT (Game.run Program.foldProgramM (lifted registry) GameSettings.plain {GameSettings.format = format} Limits.standard ([Record.recording (Command.labels count) sink, Search.watching (\f -> State.modify' (\played -> let kept = f (plays played) in kept `seq` played {plays = kept})), Search.remembering (\f -> State.modify' (\played -> let kept = f (memories played) in kept `seq` played {memories = kept}))] <> observers) (Map.fromList [(Command.idOf n, seat n) | n <- [1 .. count]]) (Generator.fromKey (seedAt seed index)) Map.empty Nothing (Command.seated (firstAt index) decks)) unplayed
+   in State.runStateT (Game.run Program.foldProgramM (lifted registry) GameSettings.plain {GameSettings.format = format} Limits.standard ([Record.recording (Command.labels count) sink, Search.watching (\f -> State.modify' (\played -> let kept = f (plays played) in kept `seq` played {plays = kept})), Search.remembering (\f -> State.modify' (\played -> let kept = f (memories played) in kept `seq` played {memories = kept}))] <> observers) (Map.fromList (fmap (\n -> (Command.idOf n, seat n)) [1 .. count])) (Generator.fromKey (seedAt seed index)) Map.empty Nothing (Command.seated (firstAt index) decks)) unplayed
 
 -- | A game's positions as `parun fit` reads them (Fit.row), keyed by the
 -- game's seed; none for a game no seat won.
 rows :: Key.Type.Key -> Either Text.Text (Result.Result, GameState.GameState) -> Seq.Seq Position.Position -> [Text.Text]
 rows key outcome kept = case outcome of
-  Right (Result.Won winner, _) -> [Fit.row (Key.toHex key) winner position | position <- Foldable.toList kept]
+  Right (Result.Won winner, _) -> fmap (Fit.row (Key.toHex key) winner) (Foldable.toList kept)
   _ -> []
 
 -- | A pair of decks, seat 1's first.
@@ -221,8 +235,11 @@ ended outcome = case outcome of
 -- stops, and the mean turns of a game with a result, to a tenth.
 summary :: Natural.Type.Natural -> Tally.Tally -> [Text.Text]
 summary count tally =
-  [Text.pack ("Seat " <> show n <> " won " <> show (won (Result.Won (Command.idOf n))) <> " of " <> show count <> " games.") | n <- [1, 2]]
-    <> [Text.pack ("Team " <> show (TeamId.unwrap team) <> " won " <> show k <> " of " <> show count <> " games.") | (Result.TeamWon team, k) <- Map.toList (Tally.results tally)]
+  fmap (\n -> Text.pack ("Seat " <> show n <> " won " <> show (won (Result.Won (Command.idOf n))) <> " of " <> show count <> " games.")) [1, 2]
+    <> ( do
+           (Result.TeamWon team, k) <- Map.toList (Tally.results tally)
+           pure (Text.pack ("Team " <> show (TeamId.unwrap team) <> " won " <> show k <> " of " <> show count <> " games."))
+       )
     <> [ Text.pack (show (won Result.Drawn) <> " drawn, " <> show (Tally.stopped tally) <> " stopped."),
          Text.pack (mean (sum (Tally.results tally)))
        ]

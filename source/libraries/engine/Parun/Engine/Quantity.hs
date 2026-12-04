@@ -1,6 +1,7 @@
 module Parun.Engine.Quantity where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
@@ -740,10 +741,51 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Hornbeetle's "for each +1/+1 counter you've put").
         Quantity.CountersMovedThisTurn motion kind -> fmap (toInteger . Filter.countersMoved context motion kind) mView
         -- CR 123.6d off the view, ObjectCounters' posture.
-        Quantity.LettersOnNameStickers letters -> fmap (\v -> toInteger (sum [NameWords.letterCount letters w | StickerContent.Name w <- Foldable.toList (Filter.stickers v)])) mView
-        Quantity.NameStickers test -> fmap (\v -> toInteger (length [w | StickerContent.Name w <- Foldable.toList (Filter.stickers v), passesNameStickerTest (Filter.sourceChosenNumber context) test w])) mView
-        Quantity.PowerOfStickers -> fmap (\v -> sum [PowerToughnessSticker.power pt | StickerContent.PowerToughness pt <- Foldable.toList (Filter.stickers v)]) mView
-        Quantity.ToughnessOfStickers -> fmap (\v -> sum [PowerToughnessSticker.toughness pt | StickerContent.PowerToughness pt <- Foldable.toList (Filter.stickers v)]) mView
+        Quantity.LettersOnNameStickers letters ->
+          fmap
+            ( \v ->
+                toInteger
+                  ( sum
+                      ( do
+                          StickerContent.Name w <- Foldable.toList (Filter.stickers v)
+                          pure (NameWords.letterCount letters w)
+                      )
+                  )
+            )
+            mView
+        Quantity.NameStickers test ->
+          fmap
+            ( \v ->
+                toInteger
+                  ( length
+                      ( do
+                          StickerContent.Name w <- Foldable.toList (Filter.stickers v)
+                          Monad.guard (passesNameStickerTest (Filter.sourceChosenNumber context) test w)
+                          pure w
+                      )
+                  )
+            )
+            mView
+        Quantity.PowerOfStickers ->
+          fmap
+            ( \v ->
+                sum
+                  ( do
+                      StickerContent.PowerToughness pt <- Foldable.toList (Filter.stickers v)
+                      pure (PowerToughnessSticker.power pt)
+                  )
+            )
+            mView
+        Quantity.ToughnessOfStickers ->
+          fmap
+            ( \v ->
+                sum
+                  ( do
+                      StickerContent.PowerToughness pt <- Foldable.toList (Filter.stickers v)
+                      pure (PowerToughnessSticker.toughness pt)
+                  )
+            )
+            mView
         -- The designation as a 0/1, off the same view ObjectCounters reads -- so CR
         -- 608.2h's last known information answers for an object that is gone, which is
         -- what rule 702.112a's intervening "if" needs on resolution, and what CR 701.37a's
@@ -1264,7 +1306,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Cogwork Grinder's rulings of 2014-05-29).
         Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally ref name fold) -> case playersOf ref of
           Just [pid] ->
-            let noted = [n | DraftNote.Number n <- Foldable.toList (maybe Seq.empty (Map.findWithDefault Seq.empty name . Player.draftNotes) (Map.lookup pid (GameState.players gs)))]
+            let noted = do
+                  DraftNote.Number n <- Foldable.toList (maybe Seq.empty (Map.findWithDefault Seq.empty name . Player.draftNotes) (Map.lookup pid (GameState.players gs)))
+                  pure n
                 folded = case fold of
                   NoteFold.Total -> sum noted
                   NoteFold.Highest -> foldr max 0 noted
@@ -1418,14 +1462,14 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           -- resolution, so a countered card Desertion put onto the battlefield
           -- instead reads as not cast.
           let spells =
-                [ ZoneChange.departed zc
-                | GameEvent.Moved m <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)),
-                  let zc = Moved.change m,
-                  ZoneChange.object zc == oid,
-                  ZoneChange.from zc == Zone.Stack,
-                  ZoneChange.to zc == Zone.Battlefield,
-                  Moved.duringResolution m
-                ]
+                do
+                  GameEvent.Moved m <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
+                  let zc = Moved.change m
+                  Monad.guard (ZoneChange.object zc == oid)
+                  Monad.guard (ZoneChange.from zc == Zone.Stack)
+                  Monad.guard (ZoneChange.to zc == Zone.Battlefield)
+                  Monad.guard (Moved.duringResolution m)
+                  pure (ZoneChange.departed zc)
               castFromZone cast =
                 elem (SpellWasCast.spell cast) spells
                   && all (\inZone -> SpellWasCast.zone cast == Just (InZone.zone inZone)) (CastFrom.from castFrom)
@@ -2147,7 +2191,12 @@ tallied :: Count.ViewOf -> Filter.Context -> TurnTally.TurnTally -> PlayerId.Pla
 tallied viewOf context tally pid gs = case tally of
   TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way f which) ->
     let events = fmap LoggedEvent.event (Foldable.toList (Game.turnLog which perspective gs))
-        leftHand = Map.fromList [(ZoneChange.object (Moved.change moved), event) | event@(GameEvent.Moved moved) <- events]
+        leftHand =
+          Map.fromList
+            ( do
+                event@(GameEvent.Moved moved) <- events
+                pure (ZoneChange.object (Moved.change moved), event)
+            )
         admits discarded =
           Discarded.player discarded == pid
             && Game.discardAdmits way discarded
@@ -2188,7 +2237,7 @@ controlClockOf gs oid = Maybe.fromMaybe Map.empty (Game.liveOrLastKnown Object.c
 -- nothing of the kind of die; no stored result is 0.
 greatestOfOneValue :: Map.Map StoredResult.StoredResult Natural.Type.Natural -> Natural.Type.Natural
 greatestOfOneValue stored =
-  Foldable.foldl' max 0 (Map.fromListWith (+) [(StoredResult.value result, n) | (result, n) <- Map.toList stored])
+  Foldable.foldl' max 0 (Map.fromListWith (+) (fmap (Bifunctor.first StoredResult.value) (Map.toList stored)))
 
 -- | CR 607.2a / 613.7d: of the cards in exile that an ability of the context's
 -- source exiled, the last one `criterion` matches (Game.lastExiled) --

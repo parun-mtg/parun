@@ -160,7 +160,18 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChoosePile _ _ _ piles _ -> Generator.pick piles
   Prompt.DividePiles _ _ creatures count -> do
     assigned <- traverse (\creature -> fmap (\pile -> (pile, creature)) (Generator.between 0 (count - 1))) (if count == 0 then [] else creatures)
-    pure (fmap (\pile -> Set.fromList [creature | (at, creature) <- assigned, at == pile]) (List.genericTake count [0 ..]))
+    pure
+      ( fmap
+          ( \pile ->
+              Set.fromList
+                ( do
+                    (at, creature) <- assigned
+                    Monad.guard (at == pile)
+                    pure creature
+                )
+          )
+          (List.genericTake count [0 ..])
+      )
   -- CR 404.3: the cards from the top down in any order.
   Prompt.ArrangeGraveyardArrivals _ _ cards -> fmap GraveyardArrangement.InOrder (order cards)
   -- CR 702.47a/b: any of the offered cards, in any order.
@@ -320,7 +331,13 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   -- CR 706.2b: any die moved either way, or the offer declined; raised only
   -- once its cost is payable.
   Prompt.RerollDice _ _ results _ -> let indices = zipWith const [0 ..] (NonEmpty.toList results) in fmap Set.fromList (atMost (List.genericLength indices) indices)
-  Prompt.AdjustDieRoll _ _ results _ _ -> orNone [(index, adjustment) | index <- zipWith const [0 ..] (NonEmpty.toList results), adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]]
+  Prompt.AdjustDieRoll _ _ results _ _ ->
+    orNone
+      ( do
+          index <- zipWith const [0 ..] (NonEmpty.toList results)
+          adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]
+          pure (index, adjustment)
+      )
   prompt -> pure (Replay.defaultAnswer prompt)
 
 -- | Any index into the items, each equally likely, or the prompt's default
@@ -365,8 +382,25 @@ spreadMoved spread offered recipients = case spread of
   MoveSpread.AnyNumber -> perKind (\held -> concatMap (divisions recipients) [0 .. held])
   MoveSpread.AtLeastOne -> untilSome offered (perKind (\held -> concatMap (divisions recipients) [0 .. held]))
   MoveSpread.Exactly -> perKind (divisions recipients)
-  MoveSpread.OneKind count -> pickOr Map.empty [byRecipient (Map.singleton kind division) | (kind, held) <- Map.toList offered, division <- divisions recipients (min count held)]
-  MoveSpread.UpToOne -> fmap (maybe Map.empty (\(recipient, kind) -> Map.singleton recipient (Map.singleton kind 1))) (orNone [(recipient, kind) | recipient <- recipients, (kind, held) <- Map.toList offered, held > 0])
+  MoveSpread.OneKind count ->
+    pickOr
+      Map.empty
+      ( do
+          (kind, held) <- Map.toList offered
+          division <- divisions recipients (min count held)
+          pure (byRecipient (Map.singleton kind division))
+      )
+  MoveSpread.UpToOne ->
+    fmap
+      (maybe Map.empty (\(recipient, kind) -> Map.singleton recipient (Map.singleton kind 1)))
+      ( orNone
+          ( do
+              recipient <- recipients
+              (kind, held) <- Map.toList offered
+              Monad.guard (held > 0)
+              pure (recipient, kind)
+          )
+      )
   where
     perKind shares = fmap byRecipient (traverse (pickOr Map.empty . shares) offered)
     byRecipient divided = Map.unionsWith Map.union (fmap (\(kind, division) -> fmap (Map.singleton kind) division) (Map.toList divided))
@@ -420,7 +454,7 @@ reachCounts values = case values of
   value : rest ->
     let later@(next :| _) = reachCounts rest
         least = sum (filter (< 0) values)
-        table = Map.fromList [(total, next total + next (total - value)) | total <- [least + 1 .. sum (filter (> 0) values)]]
+        table = Map.fromList (fmap (\total -> (total, next total + next (total - value))) [least + 1 .. sum (filter (> 0) values)])
         count total
           | total <= least = 2 ^ List.length values
           | otherwise = Map.findWithDefault 0 total table
@@ -485,7 +519,9 @@ someOf items = do
 -- own.
 allocations :: [Natural.Type.Natural] -> Natural.Type.Natural -> [[Natural.Type.Natural]]
 allocations caps amount = case caps of
-  [] -> [[] | amount == 0]
+  [] -> do
+    Monad.guard (amount == 0)
+    [[]]
   cap : rest -> do
     share <- [0 .. min cap amount]
     fmap (share :) (allocations rest (amount - share))
@@ -493,7 +529,9 @@ allocations caps amount = case caps of
 -- | Every way to divide an amount among the keys, zero shares left out.
 divisions :: (Ord k) => [k] -> Natural.Type.Natural -> [Map.Map k Natural.Type.Natural]
 divisions keys amount = case keys of
-  [] -> [Map.empty | amount == 0]
+  [] -> do
+    Monad.guard (amount == 0)
+    [Map.empty]
   key : rest -> do
     share <- [0 .. amount]
     fmap (if share == 0 then id else Map.insert key share) (divisions rest (amount - share))

@@ -71,7 +71,7 @@ token named card = case Card.faces card of
 colorOrder :: [Color.Color] -> Maybe [Color.Color]
 colorOrder cs =
   let wheel = List.sort cs
-      turns = [drop i wheel <> take i wheel | i <- [0 .. length wheel - 1]]
+      turns = fmap (\i -> drop i wheel <> take i wheel) [0 .. length wheel - 1]
       span' turn = case (turn, reverse turn) of
         (first : _, final : _) -> (fromEnum final - fromEnum first) `mod` 5
         _ -> 0

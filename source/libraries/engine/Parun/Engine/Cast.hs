@@ -945,7 +945,14 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
               matched = Target.matchedSlots ranges slots sets
               joint = Target.jointSignature gs (Target.boundValueUnder Nothing (Just pid) True oid gs) legalUnder apart matched slots sets
               signatureIn narrowed =
-                let holders = Map.fromListWith Set.union [(Cost.aimedReferent a, Set.singleton name) | (name, members) <- Map.toList narrowed, a <- Set.toList members]
+                let holders =
+                      Map.fromListWith
+                        Set.union
+                        ( do
+                            (name, members) <- Map.toList narrowed
+                            a <- Set.toList members
+                            pure (Cost.aimedReferent a, Set.singleton name)
+                        )
                     held r = Map.findWithDefault Set.empty r holders
                  in \r -> (key r, joint (held r) r)
               walkOne narrowed = Maybe.mapMaybe (Target.apartAiming gs (signatureIn narrowed) slots matched narrowed) (Target.aimingsBy Cost.aimedReferent (signatureIn narrowed) (rangesOf narrowed) narrowed)
@@ -959,7 +966,10 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- instruction admits among the fillable modes -- a "choose two" spell
         -- (Ojutai's Command) aims across both.
         selected modal = maybe (Modal.selections (Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) Map.empty oid enchant modal gs) (Modal.Type.selection modal)) pure announced
-        walks = [aimingsOf (slotsOf modal chosen) | modal <- readings, chosen <- selected modal]
+        walks = do
+          modal <- readings
+          chosen <- selected modal
+          pure (aimingsOf (slotsOf modal chosen))
      in (ListUtils.nubOrd (concatMap fst walks), any snd walks)
 
 -- CR 601.2b: the greatest value of X this player could actually pay for, which is
@@ -1201,7 +1211,7 @@ announceOptionalCosts held modes spending pid sid candidates offers gs =
       -- A once-each cost's count is that many of the object's own instances
       -- paid once; an unlimited one asked together is one combined count.
       recorded limit times = case limit of
-        Just _ -> Map.fromList [(KeywordInstance.Own i, 1) | i <- [1 .. times]]
+        Just _ -> Map.fromList (fmap (\i -> (KeywordInstance.Own i, 1)) [1 .. times])
         Nothing -> Map.singleton (KeywordInstance.Own 1) times
       ask announced (keyword, instances) = case (announced, Keyword.optionalCost keyword) of
         (Nothing, _) -> pure Nothing
@@ -2141,7 +2151,11 @@ printedRestrictionsOk spell pid oid name gs = case proposedFace oid name gs of
 xConfinement :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe ManaSymbol.ManaSymbol
 xConfinement here oid gs = do
   face <- Game.faceOf oid gs
-  Maybe.listToMaybe [symbol | CastingRestriction.SpendOnlyOnX symbol <- Face.castingRestrictions (Projection.wipedFace here face)]
+  Maybe.listToMaybe
+    ( do
+        CastingRestriction.SpendOnlyOnX symbol <- Face.castingRestrictions (Projection.wipedFace here face)
+        pure symbol
+    )
 
 -- Does the game state satisfy this one printed clause?
 restrictionMet :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CastingRestriction.CastingRestriction -> Bool
@@ -2678,7 +2692,13 @@ unpermittedInGraveyard :: [PlayerEffect.PrintedRow] -> GameState.GameState -> Ob
 unpermittedInGraveyard printed gs =
   let ungated = Projection.gatherUngated gs
       opensNothing g = let l = Projection.layer (Projection.gModification g) in l == Layer.Color || (l >= Layer.CharacteristicPT && l <= Layer.SwitchPT)
-      reached = Set.unions [Projection.candidatesFor (Projection.gAffected g) gs | g <- ungated, not (opensNothing g)]
+      reached =
+        Set.unions
+          ( do
+              g <- ungated
+              Monad.guard (not (opensNothing g))
+              pure (Projection.candidatesFor (Projection.gAffected g) gs)
+          )
       quiet = castFromQuiet printed ungated gs
       keywordsPermitNothing face =
         let keywords = Face.keywordSet face
@@ -3431,19 +3451,19 @@ playAsCopyCandidates effects pid oid gs =
         let stamped = stampedAsCopy pc oid gs
             rows = PlayerEffect.applying pid stamped
          in not (PlayerEffect.prohibitsPlayingLand rows pid oid stamped) && landTimingOk rows pid oid Nothing stamped
-   in [ (name, pc)
-      | predicate <- take 1 (playAsCopyFilters effects pid oid gs),
-        (name, printingId) <- known predicate,
-        let pc = Event.outsideSnapshot pid printingId gs,
-        playable pc
-      ]
+   in do
+        predicate <- take 1 (playAsCopyFilters effects pid oid gs)
+        (name, printingId) <- known predicate
+        let pc = Event.outsideSnapshot pid printingId gs
+        Monad.guard (playable pc)
+        pure (name, pc)
 
 -- The filter each play-as-copy permission open to `pid` admits reference
 -- cards for `oid` by, Binding.playedLand's colors (CR 105.2) baked in.
 playAsCopyFilters :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Filter.Type.Filter Keyword.Type.Keyword]
 playAsCopyFilters effects pid oid gs =
   let colors = maybe Set.empty Filter.colors (Projection.fullView gs oid)
-   in [Filter.bakeProducedColors (Map.singleton Binding.playedLand colors) (PlayAsCopy.original permission) | (_, permission) <- PlayerEffect.playAsCopyPermissions effects pid oid gs]
+   in fmap (\(_, permission) -> Filter.bakeProducedColors (Map.singleton Binding.playedLand colors) (PlayAsCopy.original permission)) (PlayerEffect.playAsCopyPermissions effects pid oid gs)
 
 -- CR 108.1: ask the interpreter, once per filter, for the reference cards a
 -- play-as-copy permission could make each card in `pid`'s hand a copy of,
@@ -3597,7 +3617,15 @@ chooseHeldPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> (GameState.Gam
 chooseHeldPermission pid oid playable bare differs admits gs =
   let options = filter (\permission -> admits permission && playable (underHeld oid (Just permission) gs)) (heldOptions pid oid gs)
       own = not (null options) && all differs options && bare (underHeld oid Nothing gs)
-   in Game.chooseAmong (\decider asked -> Prompt.ChooseHeldPermission decider asked oid) pid ([Nothing | own] <> fmap Just options)
+   in Game.chooseAmong
+        (\decider asked -> Prompt.ChooseHeldPermission decider asked oid)
+        pid
+        ( ( do
+              Monad.guard own
+              [Nothing]
+          )
+            <> fmap Just options
+        )
 
 -- CR 601.3: whether a cast made under `permission` differs from one made under
 -- the card's own ability: an entry rider (CR 400.7h), keywords (CR 613.1f), a
@@ -3706,7 +3734,14 @@ installSpellEntry pid permission spell gs = case permission of
 -- blitz ability") opens the zone for that cost alone.
 castWays :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CastOrigin.CastOrigin -> Face.Face Card.Type.Card -> GameState.GameState -> Maybe Keyword.Type.Keyword -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 castWays rides pid oid origin face gs castFor =
-  let named = ownedBy pid oid gs && any (\family -> (castFor >>= Keyword.familyOf) == Just family) [family | CastingPermission.CastFrom Zone.Graveyard _ (Just family) [] Nothing Nothing False <- Cost.permissionsOf (Projection.project oid gs) oid face gs]
+  let named =
+        ownedBy pid oid gs
+          && any
+            (\family -> (castFor >>= Keyword.familyOf) == Just family)
+            ( do
+                CastingPermission.CastFrom Zone.Graveyard _ (Just family) [] Nothing Nothing False <- Cost.permissionsOf (Projection.project oid gs) oid face gs
+                pure family
+            )
       ownOpen = case origin of
         -- CR 702.143a / 118.9a: a foretold card's own permission is to cast it
         -- for its foretell cost, and for no other cost
@@ -3733,27 +3768,28 @@ castWays rides pid oid origin face gs castFor =
 -- under another permission skip that cost and those counters.
 ownPayingWays :: ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
 ownPayingWays oid face gs =
-  [ ( Just oid,
-      CastFromZone.MkCastFromZone
-        { CastFromZone.from = Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You)),
-          CastFromZone.matching = Filter.Type.And [],
-          CastFromZone.limit = PermissionLimit.Unlimited,
-          CastFromZone.verb = PermissionVerb.Cast,
-          CastFromZone.pool = PermissionPool.EveryCard,
-          CastFromZone.additionalCosts = additional,
-          CastFromZone.reduction = 0,
-          CastFromZone.spending = ManaSpending.AsProduced,
-          CastFromZone.alternativeCost = alternative,
-          CastFromZone.entersWith = entersWith,
-          CastFromZone.exiledInstead = exiled,
-          CastFromZone.amount = Nothing,
-          CastFromZone.creatureTypes = Set.empty,
-          CastFromZone.outsideTheGame = False
-        }
-    )
-  | permission@(CastingPermission.CastFrom Zone.Graveyard _ _ additional entersWith alternative exiled) <- Cost.permissionsOf (Projection.project oid gs) oid face gs,
-    Cost.addsToItsCast permission
-  ]
+  do
+    permission@(CastingPermission.CastFrom Zone.Graveyard _ _ additional entersWith alternative exiled) <- Cost.permissionsOf (Projection.project oid gs) oid face gs
+    Monad.guard (Cost.addsToItsCast permission)
+    pure
+      ( Just oid,
+        CastFromZone.MkCastFromZone
+          { CastFromZone.from = Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You)),
+            CastFromZone.matching = Filter.Type.And [],
+            CastFromZone.limit = PermissionLimit.Unlimited,
+            CastFromZone.verb = PermissionVerb.Cast,
+            CastFromZone.pool = PermissionPool.EveryCard,
+            CastFromZone.additionalCosts = additional,
+            CastFromZone.reduction = 0,
+            CastFromZone.spending = ManaSpending.AsProduced,
+            CastFromZone.alternativeCost = alternative,
+            CastFromZone.entersWith = entersWith,
+            CastFromZone.exiledInstead = exiled,
+            CastFromZone.amount = Nothing,
+            CastFromZone.creatureTypes = Set.empty,
+            CastFromZone.outsideTheGame = False
+          }
+      )
 
 -- CR 601.3 / 702.138a: what a cast for the cost of `castFor` is made under, the
 -- one answer the gate and castProposed read. Nothing where the keyword's own
@@ -3936,7 +3972,10 @@ armCastUnder caster sid name gs = case Projection.declaredDelayedAbility sid nam
 -- spell for "that spell" to name.
 bindUser :: [ActivePlayerEffect.ActivePlayerEffect] -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 bindUser spent spell gs =
-  let binds = [(ActivePlayerEffect.source row, slot) | row <- spent, Expiry.WhenUsed (Just slot) <- [ActivePlayerEffect.expiry row]]
+  let binds = do
+        row <- spent
+        Expiry.WhenUsed (Just slot) <- [ActivePlayerEffect.expiry row]
+        pure (ActivePlayerEffect.source row, slot)
       bindIn named source slots = foldr (\(from, slot) -> if from == source then Map.insertWith (\_ old -> old) slot (Set.singleton named) else id) slots binds
       bindPlayer row = row {ActivePlayerEffect.slots = bindIn spell (ActivePlayerEffect.source row) (ActivePlayerEffect.slots row)}
       bindReplacement row = row {ActiveReplacement.slots = bindIn (Recipient.ToObject spell) (ActiveReplacement.source row) (ActiveReplacement.slots row)}
@@ -4376,11 +4415,11 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
   let -- CR 118.9d: each candidate also as each way's alternative cost would
       -- price it, so an additional cost is offered on top of a free cast.
       offeredCosts =
-        [ candidate {CandidateCost.cost = cost}
-        | candidate <- candidateCosts,
-          alternative <- ListUtils.nubOrd (Nothing : fmap PlayerEffect.permissionAlternative (Maybe.fromMaybe [] (permissions (CandidateCost.keyword candidate)))),
+        do
+          candidate <- candidateCosts
+          alternative <- ListUtils.nubOrd (Nothing : fmap PlayerEffect.permissionAlternative (Maybe.fromMaybe [] (permissions (CandidateCost.keyword candidate))))
           Just cost <- [underAlternative allowed face alternative candidate]
-        ]
+          pure (candidate {CandidateCost.cost = cost})
       candidates = fmap (\candidate -> (CandidateCost.reductions candidate, candidateNarrowing sid gs candidate, CandidateCost.cost candidate)) offeredCosts
       decider = Decide.deciderFor pid gs
       -- CR 601.2a: the spell's keywords as it stands on the stack, printed and
@@ -4410,7 +4449,13 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- reading drops "land" and is fillable, so the mode is legal and the cast is
       -- offered, though the awaken candidate's own reading still requires it and
       -- falls back to CR 601.2e if chosen where none exists.
-      legal = Set.unions [fillable (trimModalForCandidate (CandidateCost.keyword candidate) paid modal) | candidate <- candidateCosts, paid <- paidReadings]
+      legal =
+        Set.unions
+          ( do
+              candidate <- candidateCosts
+              paid <- paidReadings
+              pure (fillable (trimModalForCandidate (CandidateCost.keyword candidate) paid modal))
+          )
       -- CR 601.2e: an illegal proposal returns the game to the moment before the
       -- casting was proposed, which is the state before CR 601.2a's move. CR
       -- 601.6 says the same for a permission lost after the proposal completes.
@@ -4549,7 +4594,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           -- The board each candidate's keyword and the declarations make, priced
           -- once for the buyback, splice and cost offers below, which all ask it.
           pricedFor castFor = pricedBoard pid sid (stampPaidCosts paid sid (proposedUnder held pid sid castFor gs))
-          pricedBoards = Map.fromList [(castFor, pricedFor castFor) | castFor <- ListUtils.nubOrd (fmap CandidateCost.keyword candidateCosts)]
+          pricedBoards = Map.fromList (fmap (\castFor -> (castFor, pricedFor castFor)) (ListUtils.nubOrd (fmap CandidateCost.keyword candidateCosts)))
           pricedUnder castFor = Maybe.fromMaybe (pricedFor castFor) (Map.lookup castFor pricedBoards)
           kickerWithdrawn = Maybe.isNothing announcedOptional
       --
@@ -4674,11 +4719,11 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
             Just cost ->
               payableOn (pricedUnder (CandidateCost.keyword candidate)) (Just chosenModes) (CandidateCost.reductions candidate <> less) (widerSpending baseSpending wayGives) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (folded cost))
           payableCandidates =
-            [ shown
-            | (shown, candidate) <- withFolded,
-              settledFor candidate,
-              any (payableUnder candidate) (wayCosts (permissions (CandidateCost.keyword candidate)))
-            ]
+            do
+              (shown, candidate) <- withFolded
+              Monad.guard (settledFor candidate)
+              Monad.guard (any (payableUnder candidate) (wayCosts (permissions (CandidateCost.keyword candidate))))
+              pure shown
       if withdrawn || null payableCandidates || overKickerLimit || not spliceValid
         then reject
         else do
@@ -5247,15 +5292,19 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                                     _ -> False
                                   tappingFamilies =
                                     Set.fromList
-                                      [ family
-                                      | (keyword, perInstance) <- Map.toList paidKeywords,
-                                        sum perInstance > 0,
-                                        Just (optional, _) <- [Keyword.optionalCost keyword],
-                                        any tapsForTotalPower (Cost.Type.components optional),
-                                        Just family <- [Keyword.familyOf keyword]
-                                      ]
+                                      ( do
+                                          (keyword, perInstance) <- Map.toList paidKeywords
+                                          Monad.guard (sum perInstance > 0)
+                                          Just (optional, _) <- [Keyword.optionalCost keyword]
+                                          Monad.guard (any tapsForTotalPower (Cost.Type.components optional))
+                                          Just family <- [Keyword.familyOf keyword]
+                                          pure family
+                                      )
                                   tappedToPay = Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedForTotalPower (Binding.targetsOf bound))))
-                                  paidTaps = [GameEvent.TappedToPay TappedToPay.MkTappedToPay {TappedToPay.permanent = tapped, TappedToPay.keyword = family} | family <- Set.toAscList tappingFamilies, tapped <- Set.toAscList tappedToPay]
+                                  paidTaps = do
+                                    family <- Set.toAscList tappingFamilies
+                                    tapped <- Set.toAscList tappedToPay
+                                    pure (GameEvent.TappedToPay TappedToPay.MkTappedToPay {TappedToPay.permanent = tapped, TappedToPay.keyword = family})
                               Monad.unless (null paidTaps) (Event.simultaneously (Monad.mapM_ (State.modify' . Event.recordEvent) paidTaps))
                               -- CR 601.2i / 611.3d: the permission's rider is an
                               -- effect that modifies the spell as it is cast, so it
@@ -5278,7 +5327,19 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- CR 123.3b allows only on a spell they own (Sticker.place).
                               -- Before CR 601.2i's event, so a cast trigger sees it
                               -- (Wicker Picker's ruling).
-                              stickerKicks <- State.gets (maybe 0 (\o -> sum [sum n | (Keyword.Type.StickerKicker {}, n) <- Map.toList (Object.paidCosts o)]) . Game.lookupObject sid)
+                              stickerKicks <-
+                                State.gets
+                                  ( maybe
+                                      0
+                                      ( \o ->
+                                          sum
+                                            ( do
+                                                (Keyword.Type.StickerKicker {}, n) <- Map.toList (Object.paidCosts o)
+                                                pure (sum n)
+                                            )
+                                      )
+                                      . Game.lookupObject sid
+                                  )
                               Monad.forM_ [1 .. stickerKicks] $ \_ -> do
                                 Monad.void (Event.putPlayerCounters [(CounterCause.ByPayment pid, pid, PlayerCounterKind.Ticket, 1)])
                                 Monad.void (Sticker.place True pid sid (Set.fromList [minBound .. maxBound]) Nothing False)

@@ -363,7 +363,10 @@ admittedListGiven reader pools perspective unannounced bindings acquisition sour
         -- the OFFER by piledOffer, after this narrowing has run over the cards
         -- it stands for.
         Recipient.ToPile _ -> Nothing
-      offered = [(recipient, view) | recipient <- Set.toAscList (basePoolGiven pools context (Binding.targetsOf bindings) pool gs), Just view <- [viewOf recipient]]
+      offered = do
+        recipient <- Set.toAscList (basePoolGiven pools context (Binding.targetsOf bindings) pool gs)
+        Just view <- [viewOf recipient]
+        pure (recipient, view)
    in fmap fst $ case narrowing of
         Nothing -> offered
         -- CR 601.2c / 608.2b: an OfEachOtherCandidate operand compares against
@@ -1320,8 +1323,15 @@ aimings = aimingsBy id id
 -- board that would not finish.
 aimingsBy :: (Ord a, Ord r, Ord k) => (a -> r) -> (r -> k) -> Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural) -> Map.Map SlotName.SlotName (Set.Set a) -> [Map.Map SlotName.SlotName (Set.Set a)]
 aimingsBy referent signature ranges slots =
-  let forms = Map.fromListWith Map.union [(referent a, Map.singleton name a) | (name, members) <- Map.toList slots, a <- Set.toList members]
-      classes = zip [0 :: Int ..] (Map.elems (Map.fromListWith (flip (<>)) [((signature r, Map.keysSet fs), [r]) | (r, fs) <- Map.toList forms]))
+  let forms =
+        Map.fromListWith
+          Map.union
+          ( do
+              (name, members) <- Map.toList slots
+              a <- Set.toList members
+              pure (referent a, Map.singleton name a)
+          )
+      classes = zip [0 :: Int ..] (Map.elems (Map.fromListWith (flip (<>)) (fmap (\(r, fs) -> ((signature r, Map.keysSet fs), [r])) (Map.toList forms))))
       legalIn name i = case Map.lookup i (Map.fromList classes) of
         Just (r : _) -> maybe False (Map.member name) (Map.lookup r forms)
         _ -> False
@@ -1329,14 +1339,29 @@ aimingsBy referent signature ranges slots =
       -- count its range admits.
       draws name =
         let (lo, hi) = Map.findWithDefault (1, 1) name ranges
-            open = [(i, length members) | (i, members) <- classes, legalIn name i]
+            open = do
+              (i, members) <- classes
+              Monad.guard (legalIn name i)
+              pure (i, length members)
             split k avail = case avail of
-              [] -> [Map.empty | k == 0]
-              (i, n) : rest -> [if j == 0 then m else Map.insert i j m | j <- [0 .. min k n], m <- split (k - j) rest]
+              [] -> do
+                Monad.guard (k == 0)
+                [Map.empty]
+              (i, n) : rest -> do
+                j <- [0 .. min k n]
+                m <- split (k - j) rest
+                pure (if j == 0 then m else Map.insert i j m)
          in concatMap (`split` open) [Natural.toIntSaturating lo .. Natural.toIntSaturating hi]
       realise drawn =
-        let demands i = [(name, j) | (name, m) <- drawn, Just j <- [Map.lookup i m]]
-            unions = [fmap ((,) i) [maximum (fmap snd ds) .. min (sum (fmap snd ds)) (length members)] | (i, members) <- classes, let ds = demands i, not (null ds)]
+        let demands i = do
+              (name, m) <- drawn
+              Just j <- [Map.lookup i m]
+              pure (name, j)
+            unions = do
+              (i, members) <- classes
+              let ds = demands i
+              Monad.guard (not (null ds))
+              pure (fmap ((,) i) [maximum (fmap snd ds) .. min (sum (fmap snd ds)) (length members)])
          in fmap (build drawn . Map.fromList) (sequence unions)
       build drawn sizes =
         let dealt (i, members) =
@@ -1346,7 +1371,13 @@ aimingsBy referent signature ranges slots =
                   let chosen = take u members
                       go _ [] = []
                       go at ((name, j) : rest) = fmap ((,) name) (foldMap (take j . drop (at `mod` u) . NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty chosen)) <> go (at + j) rest
-                   in go 0 [(name, j) | (name, m) <- drawn, Just j <- [Map.lookup i m]]
+                   in go
+                        0
+                        ( do
+                            (name, m) <- drawn
+                            Just j <- [Map.lookup i m]
+                            pure (name, j)
+                        )
             place m (name, r) = maybe m (\a -> Map.insertWith Set.union name (Set.singleton a) m) (Map.lookup name =<< Map.lookup r forms)
          in List.foldl' place Map.empty (concatMap dealt classes)
    in concatMap realise (traverse (\name -> fmap ((,) name) (draws name)) (Map.keys slots))
@@ -1371,7 +1402,10 @@ poolSplits legalUnder ranges slots sets =
           && maybe False (not . dependsOnSlot . TargetSlot.pool) (Map.lookup name slots)
       split = Set.filter splittable (Set.fromList (Maybe.mapMaybe namedBy (Map.elems slots)))
       answers name =
-        [Set.empty | maybe False ((== 0) . fst) (Map.lookup name ranges)]
+        ( do
+            Monad.guard (maybe False ((== 0) . fst) (Map.lookup name ranges))
+            [Set.empty]
+        )
           <> fmap Set.singleton (Set.toList (Map.findWithDefault Set.empty name sets))
       poolOnly = Set.null . siblingReads declared
       narrowed chosen =
@@ -1469,9 +1503,12 @@ apartAiming gs classOf slots matched sets aiming =
   let refill aimed name = case Map.lookup name slots >>= TargetSlot.together of
         Just (Together.Differing axis) ->
           let drawn = Map.findWithDefault Set.empty name aimed
-              demand = Map.fromListWith (+) [(classOf (aimedAt a), 1 :: Natural.Type.Natural) | a <- Set.toList drawn]
-              candidates = Map.elems (Map.fromList [(aimedAt a, a) | a <- Set.toList (Map.findWithDefault Set.empty name sets)])
-              valued = [(classOf (aimedAt a), values, a) | a <- candidates, Just values <- [differingValues axis gs a]]
+              demand = Map.fromListWith (+) (fmap (\a -> (classOf (aimedAt a), 1 :: Natural.Type.Natural)) (Set.toList drawn))
+              candidates = Map.elems (Map.fromList (fmap (\a -> (aimedAt a, a)) (Set.toList (Map.findWithDefault Set.empty name sets))))
+              valued = do
+                a <- candidates
+                Just values <- [differingValues axis gs a]
+                pure (classOf (aimedAt a), values, a)
               refilled picked = if null picked then Map.delete name aimed else Map.insert name (Set.fromList picked) aimed
            in if Set.null drawn then Just aimed else fmap refilled (pickApart demand valued)
         _ -> Just aimed
@@ -1486,27 +1523,56 @@ apartAiming gs classOf slots matched sets aiming =
 pickApart :: (Ord k, Ord v) => Map.Map k Natural.Type.Natural -> [(k, Set.Set v, a)] -> Maybe [a]
 pickApart demand candidates =
   let asked k = Map.findWithDefault 0 k demand
-      wanted = [c | c@(k, _, _) <- candidates, asked k > 0]
-      holders = Map.fromListWith (+) [(v, 1 :: Natural.Type.Natural) | (_, values, _) <- wanted, v <- Set.toList values]
-      tagged = [(k, Set.filter (\v -> Map.findWithDefault 0 v holders > 1) values, a) | (k, values, a) <- wanted]
+      wanted = do
+        c@(k, _, _) <- candidates
+        Monad.guard (asked k > 0)
+        pure c
+      holders =
+        Map.fromListWith
+          (+)
+          ( do
+              (_, values, _) <- wanted
+              v <- Set.toList values
+              pure (v, 1 :: Natural.Type.Natural)
+          )
+      tagged = fmap (\(k, values, a) -> (k, Set.filter (\v -> Map.findWithDefault 0 v holders > 1) values, a)) wanted
       (several, rest) = List.partition (\(_, shared, _) -> Set.size shared > 1) tagged
       (free, single) = List.partition (\(_, shared, _) -> Set.null shared) rest
       packings used counts pending = case pending of
         [] -> [(used, counts, [])]
         (k, shared, a) : more ->
-          [ (used', counts', a : picked)
-          | Set.disjoint shared used,
-            Map.findWithDefault 0 k counts < asked k,
-            (used', counts', picked) <- packings (Set.union shared used) (Map.insertWith (+) k 1 counts) more
-          ]
+          ( do
+              Monad.guard (Set.disjoint shared used)
+              Monad.guard (Map.findWithDefault 0 k counts < asked k)
+              (used', counts', picked) <- packings (Set.union shared used) (Map.insertWith (+) k 1 counts) more
+              pure (used', counts', a : picked)
+          )
             <> packings used counts more
       complete (used, counts, picked) =
         let residual k = asked k - Map.findWithDefault 0 k counts
-            freeTaken k = List.genericTake (residual k) [a | (k', _, a) <- free, k' == k]
+            freeTaken k =
+              List.genericTake
+                (residual k)
+                ( do
+                    (k', _, a) <- free
+                    Monad.guard (k' == k)
+                    pure a
+                )
             unmet k = residual k - Natural.length (freeTaken k)
-            options = Map.fromListWith (\_ firstSeen -> firstSeen) [((k, v), a) | (k, shared, a) <- single, v <- Set.toList shared, not (Set.member v used)]
+            options =
+              Map.fromListWith
+                (\_ firstSeen -> firstSeen)
+                ( do
+                    (k, shared, a) <- single
+                    v <- Set.toList shared
+                    Monad.guard (not (Set.member v used))
+                    pure ((k, v), a)
+                )
             units = Map.fromList (zip [0 :: Int ..] (concatMap (\k -> List.genericReplicate (unmet k) k) (Map.keys demand)))
-            adjacency k = [v | (k', v) <- Map.keys options, k' == k]
+            adjacency k = do
+              (k', v) <- Map.keys options
+              Monad.guard (k' == k)
+              pure v
             matchedTo matching = Maybe.mapMaybe (\(v, unit) -> Map.lookup unit units >>= \k -> Map.lookup (k, v) options) (Map.toList matching)
          in fmap (\matching -> picked <> concatMap freeTaken (Map.keys demand) <> matchedTo matching) (matchAll (fmap adjacency (Map.elems units)))
    in Maybe.listToMaybe (Maybe.mapMaybe complete (packings Set.empty Map.empty several))
@@ -1537,7 +1603,11 @@ crowdedPairs :: Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName TargetSlo
 crowdedPairs among slots =
   let declared = Map.keysSet slots
       between a b = any (\name -> min a b < name && name < max a b) among
-   in [(name, other) | (name, slot) <- Map.toList slots, other <- foldMap Set.toList (exclusions declared slot), between name other]
+   in do
+        (name, slot) <- Map.toList slots
+        other <- foldMap Set.toList (exclusions declared slot)
+        Monad.guard (between name other)
+        pure (name, other)
 
 -- CR 601.2c: what the joint check reads of one recipient beside the slots
 -- holding it (`held`), as aimingsBy's signature, or the recipient itself where
@@ -1566,23 +1636,58 @@ jointSignature :: GameState.GameState -> (TargetSlot.TargetSlot -> Map.Map SlotN
 jointSignature gs valueOf legalUnder apart matched slots sets =
   let declared = Map.keysSet slots
       referent = aimedAt
-      gauges = [(reader, slot, gauge) | (reader, slot) <- Map.toList slots, Just (gauge, _) <- [membersGauge declared slots slot]]
+      gauges = do
+        (reader, slot) <- Map.toList slots
+        Just (gauge, _) <- [membersGauge declared slots slot]
+        pure (reader, slot, gauge)
       -- Each reader's legal referents at every value its gauge could give it,
       -- built once for every recipient.
-      legalAt = Map.fromList [(reader, [Set.map referent (legalUnder Map.empty slot {TargetSlot.amount = Just (Quantity.Type.Literal k)}) | k <- [0 .. toInteger (Natural.length (Map.findWithDefault Set.empty gauge sets))]]) | (reader, slot, gauge) <- gauges]
+      legalAt = Map.fromList (fmap (\(reader, slot, gauge) -> (reader, fmap (\k -> Set.map referent (legalUnder Map.empty slot {TargetSlot.amount = Just (Quantity.Type.Literal k)})) [0 .. toInteger (Natural.length (Map.findWithDefault Set.empty gauge sets))])) gauges)
       -- Per Differing axis, the values two or more candidates hold.
       candidates = Set.map referent (Set.unions (Map.elems sets))
-      sharedOn = Map.fromList [(axis, Map.keysSet (Map.filter ((> 1) . Set.size) (Map.fromListWith Set.union [(v, Set.singleton c) | c <- Set.toList candidates, v <- foldMap Set.toList (differingValues axis gs c)]))) | Just (Together.Differing axis) <- fmap TargetSlot.together (Map.elems slots)]
+      sharedOn =
+        Map.fromList
+          ( do
+              Just (Together.Differing axis) <- fmap TargetSlot.together (Map.elems slots)
+              pure
+                ( axis,
+                  Map.keysSet
+                    ( Map.filter
+                        ((> 1) . Set.size)
+                        ( Map.fromListWith
+                            Set.union
+                            ( do
+                                c <- Set.toList candidates
+                                v <- foldMap Set.toList (differingValues axis gs c)
+                                pure (v, Set.singleton c)
+                            )
+                        )
+                    )
+                )
+          )
    in \held r ->
         let heldSlots = Map.restrictKeys slots held
             crowded = any (\(a, b) -> Set.member a held && Set.member b held) (crowdedPairs held slots)
             zone = if any ((== Just Together.InOneZone) . TargetSlot.together) heldSlots then zoneHolding gs r else Nothing
             shares name axis = if Set.member name matched then Set.empty else Map.findWithDefault Set.empty axis sharedOn
-            differing = [fmap (Set.intersection (shares name axis)) (differingValues axis gs r) | (name, Just (Together.Differing axis)) <- Map.toList (fmap TargetSlot.together heldSlots)]
-            subtyped = [subtypesIn family gs r | Just (Together.OfChosenSubtype family) <- fmap TargetSlot.together (Map.elems heldSlots)]
-            weights = [weighing gs weight r | Just (TotalCap.MkTotalCap weight _) <- fmap TargetSlot.total (Map.elems heldSlots)]
-            counted = [valueOf slot (Map.singleton gauge (Binding.toRecipients (Set.singleton r))) | (_, slot, gauge) <- gauges, Set.member gauge held]
-            legality = [Set.member (referent r) legal | (reader, _, _) <- gauges, Set.member reader held, legal <- Map.findWithDefault [] reader legalAt]
+            differing = do
+              (name, Just (Together.Differing axis)) <- Map.toList (fmap TargetSlot.together heldSlots)
+              pure (fmap (Set.intersection (shares name axis)) (differingValues axis gs r))
+            subtyped = do
+              Just (Together.OfChosenSubtype family) <- fmap TargetSlot.together (Map.elems heldSlots)
+              pure (subtypesIn family gs r)
+            weights = do
+              Just (TotalCap.MkTotalCap weight _) <- fmap TargetSlot.total (Map.elems heldSlots)
+              pure (weighing gs weight r)
+            counted = do
+              (_, slot, gauge) <- gauges
+              Monad.guard (Set.member gauge held)
+              pure (valueOf slot (Map.singleton gauge (Binding.toRecipients (Set.singleton r))))
+            legality = do
+              (reader, _, _) <- gauges
+              Monad.guard (Set.member reader held)
+              legal <- Map.findWithDefault [] reader legalAt
+              pure (Set.member (referent r) legal)
          in if not (Set.disjoint held apart) || crowded then Left r else Right (zone, differing, subtyped, weights, counted, legality)
 
 -- CR 601.2c: the counts each slot may be answered with, narrowed by its legal set
@@ -2072,11 +2177,28 @@ slotCapacities counting x slots sets gs =
       togetherCapacity slot legal = case TargetSlot.together slot of
         Nothing -> Natural.length legal
         Just Together.InOneZone ->
-          let held = Map.fromListWith (+) [(zone, 1 :: Natural.Type.Natural) | Just zone <- fmap (zoneHolding gs) (Set.toList legal)]
+          let held =
+                Map.fromListWith
+                  (+)
+                  ( do
+                      Just zone <- fmap (zoneHolding gs) (Set.toList legal)
+                      pure (zone, 1 :: Natural.Type.Natural)
+                  )
               loose = Natural.length (Set.filter (Maybe.isNothing . zoneHolding gs) legal)
            in loose + Foldable.foldl' max 0 held
         Just (Together.Differing axis) -> mostApart (Maybe.mapMaybe (differingValues axis gs) (Set.toList legal))
-        Just (Together.OfChosenSubtype family) -> Foldable.foldl' max 0 (Map.fromListWith (+) [(subtype, 1 :: Natural.Type.Natural) | r <- Set.toList legal, subtype <- Set.toList (subtypesIn family gs r)])
+        Just (Together.OfChosenSubtype family) ->
+          Foldable.foldl'
+            max
+            0
+            ( Map.fromListWith
+                (+)
+                ( do
+                    r <- Set.toList legal
+                    subtype <- Set.toList (subtypesIn family gs r)
+                    pure (subtype, 1 :: Natural.Type.Natural)
+                )
+            )
       scoped name slot =
         let legal = legalOf name
          in case scopeSlot (TargetSlot.pool slot) of
@@ -2138,7 +2260,7 @@ slotCapacities counting x slots sets gs =
 -- announced each slot, which announceDivision asks.
 chooseTargets :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Set.Set ObjectId.ObjectId, Map.Map SlotName.SlotName PlayerId.PlayerId)
 chooseTargets reader pid oid source seed x slots sets = do
-  let groups = Map.fromListWith Set.union [(TargetSlot.chooser slot, Set.singleton name) | (name, slot) <- Map.toList slots]
+  let groups = Map.fromListWith Set.union (fmap (\(name, slot) -> (TargetSlot.chooser slot, Set.singleton name)) (Map.toList slots))
   Monad.foldM
     ( \(chosen, drawn, seats) (named, mine) -> do
         seat <- chooserOf pid oid source (Map.unionWith Binding.mergeBinding (fmap Binding.toRecipients chosen) seed) named
@@ -2832,7 +2954,7 @@ rememberModes :: StackedAbility.StackedAbility -> Modal.Modal Card.Type.Card (Gr
 rememberModes ability modal source chosen gs
   | Modal.memory modal == ModeMemory.NoMemory = gs
   | otherwise =
-      let stamped = Map.fromList [(mi, TurnRegisters.turnNumber (GameState.turn gs)) | mi <- Foldable.toList chosen]
+      let stamped = Map.fromList (fmap (\mi -> (mi, TurnRegisters.turnNumber (GameState.turn gs))) (Foldable.toList chosen))
        in gs {GameState.objects = Map.adjust (\o -> o {Object.chosenModes = Map.insertWith Map.union ability stamped (Object.chosenModes o)}) source (GameState.objects gs)}
 
 -- CR 700.2a: the mode indices every one of whose target slots can be filled --
@@ -3074,14 +3196,15 @@ targetsChoseDefending source slots chosen gs = case Defender.defendingPlayerOf P
     let designated = Defender.designatedPlayers gs
      in Just
           ( Set.fromList
-              [ pid
-              | (name, slot) <- Map.toList slots,
-                maybe False settlesDefendingPlayer (TargetSlot.filter slot),
-                recipient <- Set.toList (Map.findWithDefault Set.empty name chosen),
-                Just oid <- [Recipient.objectOf recipient],
-                Just pid <- [Projection.controllerOf oid gs],
-                List.elem pid designated
-              ]
+              ( do
+                  (name, slot) <- Map.toList slots
+                  Monad.guard (maybe False settlesDefendingPlayer (TargetSlot.filter slot))
+                  recipient <- Set.toList (Map.findWithDefault Set.empty name chosen)
+                  Just oid <- [Recipient.objectOf recipient]
+                  Just pid <- [Projection.controllerOf oid gs]
+                  Monad.guard (List.elem pid designated)
+                  pure pid
+              )
           )
 
 -- CR 802.2a: whether a slot filter demands that a target's controller be the
@@ -3105,7 +3228,12 @@ settlesDefendingPlayer predicate = case predicate of
 boundCopies :: Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 boundCopies bound =
   let copies = Maybe.mapMaybe Modal.Engine.perPlayerOf (Set.toList bound)
-   in splitPerPlayer (\slot _ -> [pid | (base, pid) <- copies, base == slot])
+   in splitPerPlayer
+        ( \slot _ -> do
+            (base, pid) <- copies
+            Monad.guard (base == slot)
+            pure pid
+        )
 
 -- Every perPlayer slot as its copies, one per player `playersOf` names. Every
 -- other slot unchanged.
@@ -3115,9 +3243,10 @@ splitPerPlayer playersOf =
         Nothing -> Map.singleton name slot
         Just each ->
           Map.fromList
-            [ (Modal.Engine.perPlayerSlot name pid, bakePerPlayer (PlayerSlot.slot each) pid slot)
-            | pid <- playersOf name each
-            ]
+            ( do
+                pid <- playersOf name each
+                pure (Modal.Engine.perPlayerSlot name pid, bakePerPlayer (PlayerSlot.slot each) pid slot)
+            )
    in Map.unions . Map.mapWithKey split
 
 -- One copy of a perPlayer slot, its "that player" baked to `pid`: bakeSlot's

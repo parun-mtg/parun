@@ -171,12 +171,18 @@ offerOf namer gs prompt = case prompt of
           ("slots", Reply.encode (Reply.mapOf (Reply.viaCodec Codec.SlotName.codec) (Reply.pairOf Reply.natural (Reply.setOf Reply.recipient))) namer slots)
         ]
           -- The slots whose "may" is asked as the object resolves.
-          <> [("optional", Reply.encode (Reply.list (Reply.viaCodec Codec.SlotName.codec)) namer optional) | let optional = optionalSlots gs source (Map.keys slots), not (null optional)]
+          <> do
+            let optional = optionalSlots gs source (Map.keys slots)
+            Monad.guard (not (null optional))
+            [("optional", Reply.encode (Reply.list (Reply.viaCodec Codec.SlotName.codec)) namer optional)]
       )
   Prompt.ChooseManaSource _ payer cost sources _ ->
     fields
       ( [("payer", Reply.encode Reply.player namer payer), ("cost", Reply.encode (Reply.viaCodec Codec.ManaCost.codec) namer cost), ("sources", manaSources namer gs sources)]
-          <> [("substitutes", Reply.encode (Reply.list (Reply.viaCodec Codec.Keyword.codec)) namer keywords) | let keywords = substitutingKeywords gs payer cost, not (null keywords)]
+          <> do
+            let keywords = substitutingKeywords gs payer cost
+            Monad.guard (not (null keywords))
+            [("substitutes", Reply.encode (Reply.list (Reply.viaCodec Codec.Keyword.codec)) namer keywords)]
       )
   Prompt.ChooseExtraManaSource _ _ sources -> fields [("sources", manaSources namer gs sources)]
   -- CR 734.1: the sources of the one activation asked about.
@@ -193,16 +199,31 @@ offerOf namer gs prompt = case prompt of
           ("keywords", Reply.encode (Reply.list (Reply.maybeOf (Reply.viaCodec Codec.Keyword.codec))) namer (fmap CandidateCost.keyword candidates)),
           ("earlier", payerAnswers namer earlier)
         ]
-          <> [("arming", Reply.encode (Reply.list (Reply.maybeOf (Reply.viaCodec Codec.AbilityName.codec))) namer (fmap CandidateCost.arms candidates)) | any (Maybe.isJust . CandidateCost.arms) candidates]
-          <> [("spending", Reply.encode (Reply.list (Reply.maybeOf Reply.object)) namer (fmap (fmap fst . CandidateCost.spends) candidates)) | any (Maybe.isJust . CandidateCost.spends) candidates]
+          <> ( do
+                 Monad.guard (any (Maybe.isJust . CandidateCost.arms) candidates)
+                 [("arming", Reply.encode (Reply.list (Reply.maybeOf (Reply.viaCodec Codec.AbilityName.codec))) namer (fmap CandidateCost.arms candidates))]
+             )
+          <> do
+            Monad.guard (any (Maybe.isJust . CandidateCost.spends) candidates)
+            [("spending", Reply.encode (Reply.list (Reply.maybeOf Reply.object)) namer (fmap (fmap fst . CandidateCost.spends) candidates))]
       )
   Prompt.PayLifeForMana _ _ life mana -> fields [("life", natural life), ("mana", Reply.encode (Reply.viaCodec Codec.ManaType.codec) namer mana)]
   Prompt.ChooseManaYield _ _ source options -> fields [("source", object namer source), ("yields", Reply.encode (Reply.list (Reply.list (Reply.viaCodec Codec.ManaType.codec))) namer (fmap (fmap ManaUnit.manaType . Mana.yieldUnits) (Foldable.toList options)))]
   Prompt.ChooseManaSpentOnX _ _ source shares -> fields [("source", object namer source), ("shares", Reply.encode (Reply.list (Reply.list (Reply.viaCodec Codec.ManaType.codec))) namer (fmap (fmap ManaUnit.manaType . Mana.Type.unwrap) (Foldable.toList shares)))]
   Prompt.ChooseX _ _ source variable least greatest -> fields [("source", object namer source), ("variable", Reply.encode (Reply.viaCodec Codec.SlotName.codec) namer variable), ("least", natural least), ("greatest", natural greatest)]
-  Prompt.ChooseNumber _ _ source least meaning most -> fields ([("source", object namer source), ("least", natural least), ("floor", Reply.encode (Reply.viaCodec Codec.NumberFloor.codec) namer meaning)] <> [("greatest", natural greatest) | Just greatest <- [most]])
+  Prompt.ChooseNumber _ _ source least meaning most ->
+    fields
+      ( [("source", object namer source), ("least", natural least), ("floor", Reply.encode (Reply.viaCodec Codec.NumberFloor.codec) namer meaning)] <> do
+          Just greatest <- [most]
+          pure ("greatest", natural greatest)
+      )
   -- CR 601.2b / 702.33a: the keyword paid, from none to its limit where it has one.
-  Prompt.ChooseKicker _ _ source keyword _ limit -> fields ([("source", object namer source), ("keyword", Reply.encode (Reply.viaCodec Codec.Keyword.codec) namer keyword), ("least", natural 0)] <> [("greatest", natural most) | Just most <- [limit]])
+  Prompt.ChooseKicker _ _ source keyword _ limit ->
+    fields
+      ( [("source", object namer source), ("keyword", Reply.encode (Reply.viaCodec Codec.Keyword.codec) namer keyword), ("least", natural 0)] <> do
+          Just most <- [limit]
+          pure ("greatest", natural most)
+      )
   -- CR 702.132a / 118.3: from none to what the assisting player's pool pays.
   Prompt.ChooseAssistAmount _ _ source most -> fields [("source", object namer source), ("least", natural 0), ("greatest", natural most)]
   -- CR 107.14 / 118.3: from none to the player's energy.
@@ -212,7 +233,24 @@ offerOf namer gs prompt = case prompt of
   -- CR 706.2b: the results in roll order and the amount, each die moved
   -- either way, then none.
   Prompt.AdjustDieRoll _ _ results amount cost ->
-    choosing namer prompt "options" Nothing ([("results", R.Array (fmap R.Number (NonEmpty.toList results))), ("amount", natural amount)] <> [("cost", payment namer c) | Just c <- [cost]]) (fmap Just [(index, adjustment) | index <- zipWith const [0 ..] (NonEmpty.toList results), adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]] <> [Nothing])
+    choosing
+      namer
+      prompt
+      "options"
+      Nothing
+      ( [("results", R.Array (fmap R.Number (NonEmpty.toList results))), ("amount", natural amount)] <> do
+          Just c <- [cost]
+          pure ("cost", payment namer c)
+      )
+      ( fmap
+          Just
+          ( do
+              index <- zipWith const [0 ..] (NonEmpty.toList results)
+              adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]
+              pure (index, adjustment)
+          )
+          <> [Nothing]
+      )
   -- CR 101.4b: what earlier seats answered to the same "may".
   Prompt.ChooseOptional _ _ source _ _ earlier -> fields [("source", object namer source), ("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.viaCodec Codec.OptionalDecision.codec))) namer earlier)]
   Prompt.ChooseGuess _ _ source proposition -> fields [("source", object namer source), ("proposition", Reply.encode (Reply.viaCodec (Codec.Filter.codec Codec.Keyword.codec)) namer proposition)]
@@ -221,7 +259,12 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseCombatDamageOption _ _ source option -> fields [("source", object namer source), ("option", Reply.encode (Reply.viaCodec Codec.CombatDamageOption.codec) namer option)]
   -- CR 118.12 / 101.4b: the cost, and what earlier payers answered; CR
   -- 608.2f: the member a loop's offer is for, where it is one.
-  Prompt.ChooseToPay _ _ source offer cost earlier -> fields ([("source", object namer source), ("cost", payment namer cost), ("earlier", payerAnswers namer earlier)] <> [("member", Reply.encode Reply.recipient namer member) | PayOffer.ForMember member <- [offer]])
+  Prompt.ChooseToPay _ _ source offer cost earlier ->
+    fields
+      ( [("source", object namer source), ("cost", payment namer cost), ("earlier", payerAnswers namer earlier)] <> do
+          PayOffer.ForMember member <- [offer]
+          pure ("member", Reply.encode Reply.recipient namer member)
+      )
   Prompt.ChooseDivision _ _ source dividing targets ->
     fields
       ( [("source", object namer source), ("targets", Reply.encode (Reply.list Reply.recipient) namer (NonEmpty.toList targets))]
@@ -239,7 +282,10 @@ offerOf namer gs prompt = case prompt of
       prompt
       (Just source)
       ( [("recipients", Reply.encode (Reply.mapOf (Reply.viaCodec Codec.SlotName.codec) (Reply.setOf Reply.recipient)) namer (fmap snd offers))]
-          <> [("floors", Reply.encode (Reply.shapeOf prompt) namer floors) | let floors = Map.filter (> 0) (fmap (TargetCount.least . fst) offers), not (Map.null floors)]
+          <> do
+            let floors = Map.filter (> 0) (fmap (TargetCount.least . fst) offers)
+            Monad.guard (not (Map.null floors))
+            [("floors", Reply.encode (Reply.shapeOf prompt) namer floors)]
       )
       (Nothing, Nothing)
       (fmap (\(count, recipients) -> TargetCount.ceilingOn (Natural.length recipients) count) offers)
@@ -270,7 +316,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseDistributedMovedCounters _ _ off spread kinds destinations ->
     let told = [("off", object namer off), ("counters", Reply.encode (Reply.mapOf Reply.counterKind Reply.natural) namer kinds)]
         whole = sum kinds
-        caps = Map.fromList [(destination, kinds) | destination <- NonEmpty.toList destinations]
+        caps = Map.fromList (fmap (\destination -> (destination, kinds)) (NonEmpty.toList destinations))
      in case spread of
           MoveSpread.AnyNumber -> amounts namer prompt Nothing told (Nothing, Nothing) caps
           MoveSpread.AtLeastOne -> amounts namer prompt Nothing told (Just 1, Nothing) caps
@@ -279,11 +325,11 @@ offerOf namer gs prompt = case prompt of
           MoveSpread.OneKind n -> amounts namer prompt Nothing (told <> [("oneKind", natural n)]) (Nothing, Just n) caps
           MoveSpread.UpToOne -> amounts namer prompt Nothing told (Nothing, Just 1) caps
   -- CR 608.2d: the whole count on any candidate, divided exactly.
-  Prompt.ChooseDistribution _ _ source n candidates -> amounts namer prompt (Just source) [] (Just n, Just n) (Map.fromList [(candidate, n) | candidate <- NonEmpty.toList candidates])
+  Prompt.ChooseDistribution _ _ source n candidates -> amounts namer prompt (Just source) [] (Just n, Just n) (Map.fromList (fmap (\candidate -> (candidate, n)) (NonEmpty.toList candidates)))
   -- CR 706.8b: each stored result the object holds, by how many.
   Prompt.ChooseStoredRerolls _ _ source stored -> amounts namer prompt (Just source) [] (Nothing, Nothing) stored
   -- CR 119.7: each candidate beside its life total.
-  Prompt.ChooseRedistribution _ _ totals -> fields [("totals", R.Array [R.Array [Reply.encode Reply.player namer pid, R.Number life] | (pid, life) <- totals])]
+  Prompt.ChooseRedistribution _ _ totals -> fields [("totals", R.Array (fmap (\(pid, life) -> R.Array [Reply.encode Reply.player namer pid, R.Number life]) totals))]
   -- CR 603.3b / 101.4c: each entry as its source and its Oracle text.
   Prompt.OrderTriggers _ _ entries -> R.Array (fmap (triggerEntry namer gs) entries)
   -- CR 601.2h: each pool unit whole, as the answer names it.
@@ -302,7 +348,17 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseBehold _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
   -- Every choice of one vote is of one kind (Parun.Types.VoteChoices); then
   -- no ballot where it is offered.
-  Prompt.ChooseVote _ _ source choices abstain -> choosing namer prompt (case NonEmpty.head choices of BallotChoice.ForPlayer _ -> "players"; _ -> "options") (Just source) [] (fmap Just (NonEmpty.toList choices) <> [Nothing | abstain])
+  Prompt.ChooseVote _ _ source choices abstain ->
+    choosing
+      namer
+      prompt
+      (case NonEmpty.head choices of BallotChoice.ForPlayer _ -> "players"; _ -> "options")
+      (Just source)
+      []
+      ( fmap Just (NonEmpty.toList choices) <> do
+          Monad.guard abstain
+          [Nothing]
+      )
   Prompt.ChooseCounterKind _ _ _ kinds -> choosing namer prompt "options" Nothing [] (NonEmpty.toList kinds)
   -- CR 122.5: the object the counters move off, and the one they move onto.
   Prompt.ChooseMovedCounterOrNone _ _ off onto kinds -> choosing namer prompt "options" Nothing [("off", object namer off), ("onto", object namer onto)] (orNone kinds)
@@ -340,7 +396,7 @@ offerOf namer gs prompt = case prompt of
   -- CR 101.4b: the objects earlier choosers chose, beside who chose them.
   -- Under @"counterKind"@, where there is one, the kind the pick puts a counter
   -- of (CR 122.6, Exotic Pets).
-  Prompt.ChoosePermanent _ _ source candidates earlier forKind -> choosing namer prompt "options" (Just source) ([("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.setOf Reply.object))) namer earlier)] <> [("counterKind", Reply.encode Reply.counterKind namer kind) | kind <- Maybe.maybeToList forKind]) (NonEmpty.toList candidates)
+  Prompt.ChoosePermanent _ _ source candidates earlier forKind -> choosing namer prompt "options" (Just source) ([("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.setOf Reply.object))) namer earlier)] <> fmap (\kind -> ("counterKind", Reply.encode Reply.counterKind namer kind)) (Maybe.maybeToList forKind)) (NonEmpty.toList candidates)
   Prompt.ChooseCounterRemoval _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
   Prompt.ChooseAttachment _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
   Prompt.ChooseOfferedCastSpell _ _ offers -> choosing namer prompt "options" Nothing [] (NonEmpty.toList offers)
@@ -410,12 +466,30 @@ offerOf namer gs prompt = case prompt of
   Prompt.OfferedExtra _ _ source effect -> choosing namer prompt "options" (Just source) [("effect", Reply.encode (Reply.viaCodec Codec.PlayerEffect.codec) namer effect)] yesOrNo
   -- CR 706.2b: the results in roll order, each spelled as its index, and the
   -- one cost; none picked declines.
-  Prompt.RerollDice _ _ results cost -> subset namer Nothing ([("results", R.Array (fmap natural (NonEmpty.toList results)))] <> [("cost", payment namer c) | Just c <- [cost]]) (Nothing, Nothing) (zipWith (\index _ -> natural index) [0 ..] (NonEmpty.toList results))
+  Prompt.RerollDice _ _ results cost ->
+    subset
+      namer
+      Nothing
+      ( [("results", R.Array (fmap natural (NonEmpty.toList results)))] <> do
+          Just c <- [cost]
+          pure ("cost", payment namer c)
+      )
+      (Nothing, Nothing)
+      (zipWith (\index _ -> natural index) [0 ..] (NonEmpty.toList results))
   -- CR 706.2a: the result rerolled, every die of the roll in roll order and
   -- its place among them, and what rerolling costs where it costs.
   Prompt.Rethrow _ _ dice index cost ->
     let landed = Maybe.fromMaybe (NonEmpty.head dice) (Maybe.listToMaybe (List.genericDrop index (NonEmpty.toList dice)))
-     in choosing namer prompt "options" Nothing ([thrown landed, ("results", R.Array (fmap (snd . thrown) (NonEmpty.toList dice))), ("place", natural index)] <> [("cost", payment namer c) | Just c <- [cost]]) yesOrNo
+     in choosing
+          namer
+          prompt
+          "options"
+          Nothing
+          ( [thrown landed, ("results", R.Array (fmap (snd . thrown) (NonEmpty.toList dice))), ("place", natural index)] <> do
+              Just c <- [cost]
+              pure ("cost", payment namer c)
+          )
+          yesOrNo
   -- CR 616.1: each entry as its source and, where it renders, its Oracle text.
   Prompt.ChooseReplacement _ _ entries -> indexing namer prompt Nothing [] (fmap (replacementEntry namer gs) entries)
   -- CR 208.2b / 614.1c: each shape's power, toughness, keywords and subtypes.
@@ -441,21 +515,52 @@ offerOf namer gs prompt = case prompt of
   -- player or carries events, each one's thrower and events under "carries",
   -- in the same order, with the places of the rerolls it carries under
   -- "rerolls" where it carries any.
-  Prompt.ChooseDieResult _ roller source results -> indexing namer prompt source [("carries", R.Array [fields ([("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> [("rerolls", R.Array (fmap natural rerolls)) | not (null rerolls)]) | (_, thrower, events, rerolls) <- NonEmpty.toList results]) | any (\(_, thrower, events, _) -> not (null events) || thrower /= roller) results] (fmap (\(n, _, _, _) -> natural n) (NonEmpty.toList results))
+  Prompt.ChooseDieResult _ roller source results ->
+    indexing
+      namer
+      prompt
+      source
+      ( do
+          Monad.guard (any (\(_, thrower, events, _) -> not (null events) || thrower /= roller) results)
+          List.singleton
+            ( "carries",
+              R.Array
+                ( do
+                    (_, thrower, events, rerolls) <- NonEmpty.toList results
+                    pure
+                      ( fields
+                          ( [("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> do
+                              Monad.guard (not (null rerolls))
+                              [("rerolls", R.Array (fmap natural rerolls))]
+                          )
+                      )
+                )
+            )
+      )
+      (fmap (\(n, _, _, _) -> natural n) (NonEmpty.toList results))
   -- CR 701.48a: each branch, then neither.
   Prompt.ChooseLearn _ _ source modes -> choosing namer prompt "options" (Just source) [("entries", R.Array (fmap (R.Text . Text.pack . show) (NonEmpty.toList modes)))] (orNone modes)
   -- CR 608.2d / 701.55a: each branch by its Oracle text, then neither where it
   -- is offered; CR 101.4b: the branches earlier choosers announced, likewise.
   Prompt.ChooseClause _ _ source idx clauses neither earlier ->
     let branch = branchEntry gs source idx
-     in choosing namer prompt "options" (Just source) [("earlier", R.Array [R.Array [Reply.encode Reply.player namer pid, maybe R.Null branch announced] | (pid, announced) <- Foldable.toList earlier]), ("entries", R.Array (fmap branch (NonEmpty.toList clauses)))] (fmap Just (NonEmpty.toList clauses) <> [Nothing | neither])
+     in choosing
+          namer
+          prompt
+          "options"
+          (Just source)
+          [("earlier", R.Array (fmap (\(pid, announced) -> R.Array [Reply.encode Reply.player namer pid, maybe R.Null branch announced]) (Foldable.toList earlier))), ("entries", R.Array (fmap branch (NonEmpty.toList clauses)))]
+          ( fmap Just (NonEmpty.toList clauses) <> do
+              Monad.guard neither
+              [Nothing]
+          )
   -- CR 700.3 / 101.4b: each pile, and what earlier choosers took.
   Prompt.ChoosePile _ _ source piles earlier -> choosing namer prompt "options" (Just source) [("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.setOf Reply.object))) namer earlier)] (NonEmpty.toList piles)
   -- CR 103.5b / 103.6: each card's action, then none.
   Prompt.MulliganAction _ _ actions -> choosing namer prompt "options" Nothing [("entries", handActions namer actions)] (fmap Just actions <> [Nothing])
   Prompt.OpeningHandAction _ _ actions -> choosing namer prompt "options" Nothing [("entries", handActions namer actions)] (fmap Just actions <> [Nothing])
   -- CR 608.2g: each castable half and facing as a Cast action, then none.
-  Prompt.CastWhileSearching _ _ casts -> choosing namer prompt "options" Nothing [("entries", R.Array [Offer.offer namer gs (Action.Cast oid name facing) | (oid, name, facing) <- casts])] (fmap Just casts <> [Nothing])
+  Prompt.CastWhileSearching _ _ casts -> choosing namer prompt "options" Nothing [("entries", R.Array (fmap (\(oid, name, facing) -> Offer.offer namer gs (Action.Cast oid name facing)) casts))] (fmap Just casts <> [Nothing])
   -- Exactly the count, as many as there are where fewer (CR 701.21a).
   Prompt.ChooseSacrifices _ _ source candidates count earlier -> subset namer (Just source) [("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.setOf Reply.object))) namer earlier)] (exactly count candidates) (fmap (object namer) candidates)
   -- CR 118.1 / 406.2.
@@ -474,7 +579,18 @@ offerOf namer gs prompt = case prompt of
   -- under @"counts"@ each one's tally; how the total compares where it is not
   -- a floor, and the fewest where there is one (Fabrication Foundry's).
   Prompt.ChooseExilesTotalling _ _ source tally candidates comparison total fewest ->
-    subset namer (Just source) ([(tallyKey tally, natural total)] <> [("comparison", R.Text (Text.pack (show comparison))) | comparison /= Comparison.AtLeast] <> [counts candidates]) (if fewest > 0 then Just fewest else Nothing, Nothing) (fmap (object namer . fst) candidates)
+    subset
+      namer
+      (Just source)
+      ( [(tallyKey tally, natural total)]
+          <> ( do
+                 Monad.guard (comparison /= Comparison.AtLeast)
+                 [("comparison", R.Text (Text.pack (show comparison)))]
+             )
+          <> [counts candidates]
+      )
+      (if fewest > 0 then Just fewest else Nothing, Nothing)
+      (fmap (object namer . fst) candidates)
   -- CR 608.2d: up to the most where there is one; CR 101.4b: what earlier
   -- choosers picked.
   Prompt.ChooseAnyNumber _ _ source purpose candidates most earlier ->
@@ -487,7 +603,26 @@ offerOf namer gs prompt = case prompt of
   -- again, and (CR 700.2i) each one's pawprints, the selection's `most` being
   -- their budget.
   Prompt.ChooseModes _ _ source legal selection ->
-    subset namer (Just source) (("names", R.Array (fmap (modeName gs source) (Set.toList legal))) : [("sizes", R.Array (fmap natural sizes)) | Just most <- [Modal.mostOf selection], let { sizes = Modal.selectionSizes most selection }, sizes /= [Modal.leastOf selection .. most]] <> [("repeats", R.Boolean True) | Modal.allowsRepeatsIn selection] <> [("pawprints", R.Array (fmap natural weights)) | Just weights <- [traverse (Modal.pawprintsOf selection) (Set.toList legal)]]) (Just (Modal.leastOf selection), Modal.mostOf selection) (fmap (natural . ModeIndex.unwrap) (Set.toList legal))
+    subset
+      namer
+      (Just source)
+      ( ("names", R.Array (fmap (modeName gs source) (Set.toList legal)))
+          : ( do
+                Just most <- [Modal.mostOf selection]
+                let sizes = Modal.selectionSizes most selection
+                Monad.guard (sizes /= [Modal.leastOf selection .. most])
+                pure ("sizes", R.Array (fmap natural sizes))
+            )
+            <> ( do
+                   Monad.guard (Modal.allowsRepeatsIn selection)
+                   [("repeats", R.Boolean True)]
+               )
+            <> do
+              Just weights <- [traverse (Modal.pawprintsOf selection) (Set.toList legal)]
+              pure ("pawprints", R.Array (fmap natural weights))
+      )
+      (Just (Modal.leastOf selection), Modal.mostOf selection)
+      (fmap (natural . ModeIndex.unwrap) (Set.toList legal))
   -- CR 702.47b: the cards in the order the answer names them, the first
   -- happening first, and under @"costs"@ the splice cost each adds.
   Prompt.ChooseSplice _ _ source offers -> subset namer (Just source) [("costs", R.Array (fmap (payment namer . snd) offers))] (Just 0, Nothing) (fmap (object namer . fst) offers)
@@ -552,7 +687,20 @@ looked namer gs told cards = fields (told <> [("from", objects namer cards), ("n
 -- seat is told, the least and most it may pick where the rules bound them, and
 -- under @"among"@ each candidate spelled as an element of the answer.
 subset :: Reply.Namer -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> (Maybe Natural.Type.Natural, Maybe Natural.Type.Natural) -> [R.Reply] -> R.Reply
-subset namer source told (least, most) = listing namer "among" source (told <> [("least", natural n) | Just n <- [least]] <> [("most", natural n) | Just n <- [most]])
+subset namer source told (least, most) =
+  listing
+    namer
+    "among"
+    source
+    ( told
+        <> ( do
+               Just n <- [least]
+               pure ("least", natural n)
+           )
+        <> do
+          Just n <- [most]
+          pure ("most", natural n)
+    )
 
 -- | A prompt answered by an amount per item: its source where it has one,
 -- what else the seat is told, the least and most the amounts add up to where
@@ -560,7 +708,22 @@ subset namer source told (least, most) = listing namer "among" source (told <> [
 -- item to take the most it may, so a key is spelled as the answer spells it.
 amounts :: Reply.Namer -> Prompt.Prompt r -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> (Maybe Natural.Type.Natural, Maybe Natural.Type.Natural) -> r -> R.Reply
 amounts namer prompt source told (least, most) caps =
-  fields ([("source", object namer s) | Just s <- [source]] <> told <> [("least", natural n) | Just n <- [least]] <> [("most", natural n) | Just n <- [most]] <> [("amounts", Reply.encode (Reply.shapeOf prompt) namer caps)])
+  fields
+    ( ( do
+          Just s <- [source]
+          pure ("source", object namer s)
+      )
+        <> told
+        <> ( do
+               Just n <- [least]
+               pure ("least", natural n)
+           )
+        <> ( do
+               Just n <- [most]
+               pure ("most", natural n)
+           )
+        <> [("amounts", Reply.encode (Reply.shapeOf prompt) namer caps)]
+    )
 
 -- | Exactly a count, or every candidate where there are fewer.
 exactly :: Natural.Type.Natural -> [a] -> (Maybe Natural.Type.Natural, Maybe Natural.Type.Natural)
@@ -588,7 +751,15 @@ payerAnswers namer = Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply
 -- what a prompt answered by a permutation of their indices orders
 -- (Parun.Engine.Game.permute), each as the client names it.
 listing :: Reply.Namer -> String -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> [R.Reply] -> R.Reply
-listing namer key source told items = fields ([("source", object namer s) | Just s <- [source]] <> told <> [(key, R.Array items)])
+listing namer key source told items =
+  fields
+    ( ( do
+          Just s <- [source]
+          pure ("source", object namer s)
+      )
+        <> told
+        <> [(key, R.Array items)]
+    )
 
 -- | A printing by its front face's name (Game.frontFaceOfPrinting), or empty
 -- where the game knows no such printing.
@@ -627,7 +798,7 @@ replacementEntry namer gs entry =
   let source = ReplacementEntry.source entry
       self = snapshotName (Projection.project source gs)
       printed = PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEntry.effect entry) Set.empty Nothing
-   in fields (("source", object namer source) : [("text", R.Text text) | text <- take 1 (Oracle.Replacement.replacement (Oracle.contextOf self []) printed)])
+   in fields (("source", object namer source) : fmap (\text -> ("text", R.Text text)) (take 1 (Oracle.Replacement.replacement (Oracle.contextOf self []) printed)))
 
 -- | CR 700.2a: a mode as its Oracle text, as it reads now
 -- (Resolve.resolvingMode) or, for a spell whose modes are not yet chosen, as
@@ -661,12 +832,12 @@ optionalSlots gs source = filter optional
     optional slot = case Modal.instanceOf (maybe slot fst (Modal.perPlayerOf slot)) of
       (printed, 0, _) ->
         let readers =
-              [ clause
-              | mode <- foldMap (Foldable.toList . Modal.Type.modes) modal,
-                Map.member printed (Mode.targetSlots mode),
-                clause <- Foldable.toList (Mode.clauses mode) <> foldMap (Foldable.toList . Modal.Type.shared) modal,
-                any (Map.member printed . Resolve.Slots.slotsOf) (Clause.effects clause)
-              ]
+              do
+                mode <- foldMap (Foldable.toList . Modal.Type.modes) modal
+                Monad.guard (Map.member printed (Mode.targetSlots mode))
+                clause <- Foldable.toList (Mode.clauses mode) <> foldMap (Foldable.toList . Modal.Type.shared) modal
+                Monad.guard (any (Map.member printed . Resolve.Slots.slotsOf) (Clause.effects clause))
+                pure clause
          in not (null readers) && all (isOptional . Clause.optionality) readers
       _ -> False
     isOptional optionality = case optionality of
@@ -712,9 +883,16 @@ delayedEvent namer seat event
 handActions :: Reply.Namer -> [(ObjectId.ObjectId, HandActionIndex.HandActionIndex)] -> R.Reply
 handActions namer actions =
   R.Array
-    [ fields (("source", object namer oid) : [("ability", natural (HandActionIndex.unwrap i)) | length (filter ((== oid) . fst) actions) > 1])
-    | (oid, i) <- actions
-    ]
+    ( do
+        (oid, i) <- actions
+        pure
+          ( fields
+              ( ("source", object namer oid) : do
+                  Monad.guard (length (filter ((== oid) . fst) actions) > 1)
+                  [("ability", natural (HandActionIndex.unwrap i))]
+              )
+          )
+    )
 
 -- | Each of a "may" prompt's options, then declining, spelled null.
 orNone :: NonEmpty.NonEmpty a -> [Maybe a]
@@ -724,7 +902,7 @@ orNone options = fmap Just (NonEmpty.toList options) <> [Nothing]
 -- 113.7) and, where it renders, its ability's Oracle text, which tells apart
 -- two abilities of one source.
 triggerEntry :: Reply.Namer -> GameState.GameState -> TriggerEntry.TriggerEntry -> R.Reply
-triggerEntry namer gs entry = fields (("source", source) : [("text", R.Text text) | text <- take 1 texts])
+triggerEntry namer gs entry = fields (("source", source) : fmap (\text -> ("text", R.Text text)) (take 1 texts))
   where
     ability = TriggerEntry.ability entry
     (source, texts) = case TriggerEntry.source entry of
@@ -747,11 +925,12 @@ substitutingKeywords gs payer cost = case TurnRegisters.stack (GameState.turn gs
       Projection.View.controllerOf top gs == Just payer,
       not (any (castAs top . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))) ->
         ListUtils.nubOrd
-          [ k
-          | k <- Map.keys (Cost.spellKeywords payer top gs),
-            symbol <- ManaCost.unwrap cost,
-            not (null (Keyword.manaSubstitutesFor symbol (Set.singleton k)))
-          ]
+          ( do
+              k <- Map.keys (Cost.spellKeywords payer top gs)
+              symbol <- ManaCost.unwrap cost
+              Monad.guard (not (null (Keyword.manaSubstitutesFor symbol (Set.singleton k))))
+              pure k
+          )
   _ -> []
   where
     castAs top e = case e of
@@ -763,9 +942,10 @@ substitutingKeywords gs payer cost = case TurnRegisters.stack (GameState.turn gs
 manaSources :: Reply.Namer -> GameState.GameState -> NonEmpty.NonEmpty ObjectId.ObjectId -> R.Reply
 manaSources namer gs sources =
   R.Array
-    [ fields [("source", object namer oid), ("makes", Reply.encode (Reply.list (Reply.list (Reply.viaCodec Codec.ManaType.codec))) namer (fmap (fmap ManaUnit.manaType . Mana.Type.unwrap) (Mana.manaYieldsOf oid gs)))]
-    | oid <- Foldable.toList sources
-    ]
+    ( do
+        oid <- Foldable.toList sources
+        pure (fields [("source", object namer oid), ("makes", Reply.encode (Reply.list (Reply.list (Reply.viaCodec Codec.ManaType.codec))) namer (fmap (fmap ManaUnit.manaType . Mana.Type.unwrap) (Mana.manaYieldsOf oid gs)))])
+    )
 
 -- | CR 608.2h: under @"departed"@, each of these whose id no longer names an
 -- object (CR 400.7), which no view shows, as its id and its last known name.
@@ -774,16 +954,16 @@ manaSources namer gs sources =
 -- Parun.ProtocolSpec's "CR 608.2h a departed option".
 departed :: Reply.Namer -> GameState.GameState -> [ObjectId.ObjectId] -> [(String, R.Reply)]
 departed namer gs oids =
-  [ ("departed", R.Object names)
-  | let names =
-          [ (Codec.Reference.toText (Reply.nameObject namer oid), R.Text (snapshotName (LastKnown.characteristics known)))
-          | oid <- oids,
-            Map.notMember oid (GameState.objects gs),
-            Just known <- [Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs))],
-            notElem (LastKnown.zone known) [Zone.Hand, Zone.Library]
-          ],
-    not (null names)
-  ]
+  do
+    let names =
+          do
+            oid <- oids
+            Monad.guard (Map.notMember oid (GameState.objects gs))
+            Just known <- [Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs))]
+            Monad.guard (notElem (LastKnown.zone known) [Zone.Hand, Zone.Library])
+            pure (Codec.Reference.toText (Reply.nameObject namer oid), R.Text (snapshotName (LastKnown.characteristics known)))
+    Monad.guard (not (null names))
+    [("departed", R.Object names)]
 
 fields :: [(String, R.Reply)] -> R.Reply
 fields = R.Object . fmap (Bifunctor.first Text.pack)

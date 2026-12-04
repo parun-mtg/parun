@@ -1106,7 +1106,7 @@ yoshimaruRefusing refused chosen =
 convokeLoxodon :: [String] -> String
 convokeLoxodon taps =
   let ready label card = "{\"card\":\"" <> card <> "\",\"label\":\"" <> label <> "\",\"ready\":true}"
-      creatures = [ready ("p" <> show n) "Goblin Piker" | n <- [1 :: Int .. 4]] <> [ready "guard" "Palace Guard"]
+      creatures = fmap (\n -> ready ("p" <> show n) "Goblin Piker") [1 :: Int .. 4] <> [ready "guard" "Palace Guard"]
    in "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\",\"battlefield\":["
         <> List.intercalate "," creatures
         <> "],\"hand\":[{\"card\":\"Venerated Loxodon\",\"label\":\"lox\"}]},{\"name\":\"bob\"}],\"active\":\"alice\",\"step\":\"PrecombatMain\"},"
@@ -1118,7 +1118,7 @@ convokeLoxodon taps =
 -- from one floating {U} alone, tapping nothing during the cast.
 castForetold :: Bool -> String
 castForetold short =
-  let islands = List.intercalate "," ["{\"card\":\"Island\",\"label\":\"i" <> show n <> "\",\"ready\":true}" | n <- [1 :: Int .. 4]]
+  let islands = List.intercalate "," (fmap (\n -> "{\"card\":\"Island\",\"label\":\"i" <> show n <> "\",\"ready\":true}") [1 :: Int .. 4])
       library = List.intercalate "," (replicate 4 "{\"card\":\"Island\"}")
       entry turn body = "{\"turn\":" <> show (turn :: Int) <> ",\"step\":\"PrecombatMain\",\"player\":\"alice\"," <> body <> "}"
       cast =
@@ -1205,7 +1205,7 @@ subgameKeyedAt :: String -> String -> String
 subgameKeyedAt nesting checks =
   let entry body = "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\"," <> body <> "}"
       sub player body = "{" <> nesting <> "\"turn\":1,\"step\":\"Untap\",\"player\":\"" <> player <> "\"," <> body <> "}"
-      mountains from to = "[" <> List.intercalate "," [if k == (1 :: Int) then "\"Mountain\"" else "\"Mountain#" <> show k <> "\"" | k <- [from .. to]] <> "]"
+      mountains from to = "[" <> List.intercalate "," (fmap (\k -> if k == (1 :: Int) then "\"Mountain\"" else "\"Mountain#" <> show k <> "\"") [from .. to]) <> "]"
       library n = "\"library\":[" <> List.intercalate "," (replicate n "{\"card\":\"Mountain\"}") <> "]"
       shuffle refs = "\"do\":{\"Answer\":{\"prompt\":\"Shuffle\",\"with\":" <> refs <> "}}"
       keep = "\"do\":{\"Answer\":{\"prompt\":\"DeclareMulligan\",\"with\":\"Keep\"}}"

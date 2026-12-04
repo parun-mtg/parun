@@ -1579,7 +1579,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "the Hill Giant is 3 + its own 3 by 3" (Projection.powerOf giantId resolved, Projection.toughnessOf giantId resolved) (Just 6, Just 3)
 
 -- Add n Mountains to pid's battlefield, discarding the ids (used to bulk up a
--- pool of owned cards). replicate n () avoids a list comprehension (CLAUDE.md).
+-- pool of owned cards). replicate n () avoids a list comprehension (rules/no-list-comprehensions.yml).
 addMany :: Printing.Printing -> Int -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 addMany mountain n pid gs =
   List.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs (replicate n ())
@@ -2368,7 +2368,7 @@ wormsSpec s registry =
           (_, onStack) <- boardOf 3
           let ((_, after), asked) = Replay.record (announcing (Map.fromList [(S.alice, damageBranch), (S.bob, sacrificeBranch)])) onStack Stack.resolveTop
           Spec.assertEqWith s "CR 608.2d alice took the 5 damage she announced, after bob paid with two Forests" (lives after, lands after) ((Just 15, Just 20, Just 20), (3, 1, 3))
-          Spec.assertEqWith s "CR 608.2d nobody was asked a second question to back out with" [r | r <- asked, case r of { Response.ChoseToPay _ -> True; Response.ChoseOptional _ -> True; _ -> False }] []
+          Spec.assertEqWith s "CR 608.2d nobody was asked a second question to back out with" (filter (\r -> case r of Response.ChoseToPay _ -> True; Response.ChoseOptional _ -> True; _ -> False) asked) []
         Spec.it s "CR 608.2c with every seat declining, the enchantment survives untouched" $ do
           (_, onStack) <- boardOf 3
           let after = S.runPure (announcing Map.empty) onStack Stack.resolveTop
@@ -2553,7 +2553,9 @@ perforatingSpec s registry =
         _ -> pure (S.identityAnswer p)
       resolveWith bobSacrifices onStack = State.runState (Engine.runGame (copying bobSacrifices) onStack Stack.resolveTop) []
       -- What carol was told of bob: whether he sacrificed, and the objects named.
-      toldOf asked = [fmap (fmap (\a -> case a of PayerAnswer.Paid cost objects -> Just (sacrifices cost, objects); PayerAnswer.Declined -> Nothing)) earlier | earlier <- asked]
+      toldOf asked = do
+        earlier <- asked
+        pure (fmap (fmap (\a -> case a of PayerAnswer.Paid cost objects -> Just (sacrifices cost, objects); PayerAnswer.Declined -> Nothing)) earlier)
       lives gs = fmap (`S.lifeOf` gs) [S.bob, S.carol]
    in Spec.describe s "CR 101.4b a later payer of a choice of costs" $ do
         -- A pair differing only in bob's option.
@@ -2831,7 +2833,14 @@ truceSpec s registry =
           ((_, after), transcript) <- fmap resolved (board 3)
           Spec.assertEqWith s "CR 119.3 alice drew none and gains 4, bob drew one and gains 2, carol drew two and gains nothing" (lives after) (Just 24, Just 22, Just 20)
           Spec.assertEqWith s "CR 121.1 each seat drew its own number: alice none, bob one, carol two" (hands after) (0, 1, 2)
-          Spec.assertEqWith s "CR 101.4 the choices were made in APNAP order from the active player, bob, then carol, then alice" [n | Response.ChoseNumber n <- transcript] [1, 2, 0]
+          Spec.assertEqWith
+            s
+            "CR 101.4 the choices were made in APNAP order from the active player, bob, then carol, then alice"
+            ( do
+                Response.ChoseNumber n <- transcript
+                pure n
+            )
+            [1, 2, 0]
         Spec.it s "CR 121.1 a card a seat chose but could not draw counts toward its life" $ do
           ((_, after), _) <- fmap resolved (board 1)
           Spec.assertEqWith s "carol chose two off a one-card library, drew one, and gains 2" (S.lifeOf S.carol after, S.handSize S.carol after) (Just 22, 1)
@@ -2847,7 +2856,7 @@ truceSpec s registry =
           Spec.assertEqWith
             s
             "CR 608.2f bob chose, then was offered dredge for his draw, and only then did carol and alice choose"
-            [r | r <- transcript, case r of Response.ChoseNumber _ -> True; Response.ChoseDredge _ -> True; _ -> False]
+            (filter (\r -> case r of Response.ChoseNumber _ -> True; Response.ChoseDredge _ -> True; _ -> False) transcript)
             [Response.ChoseNumber 1, Response.ChoseDredge OptionalDecision.Exercises, Response.ChoseNumber 2, Response.ChoseNumber 0]
           Spec.assertEqWith s "CR 614.1a bob dredged instead of drawing, so he drew none this way and gains 4" (S.lifeOf S.bob after) (Just 24)
 

@@ -196,12 +196,21 @@ amounts context q = case q of
     -- "for each artifact and/or creature card in your graveyard") or of
     -- permanents (Honored Dreyleader's "for each other Squirrel and/or Food you
     -- control").
-    let inclusive = [replaced | let replaced = Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") one, replaced /= one]
+    let inclusive = do
+          let replaced = Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") one
+          Monad.guard (replaced /= one)
+          [replaced]
         -- Free: a plural instant-or-sorcery count reads "and" (Enigma Drake's
         -- power, Cosmic Epiphany's draw), and so may a singular one (Tribute
         -- to Urborg's "for each instant and sorcery card").
-        jointly = [replaced | let replaced = Text.Extra.replace ('i' :| "nstant or sorcery cards") (Text.pack "instant and sorcery cards") many, replaced /= many]
-        each' = [replaced | let replaced = Text.Extra.replace ('i' :| "nstant or sorcery card") (Text.pack "instant and sorcery card") one, replaced /= one]
+        jointly = do
+          let replaced = Text.Extra.replace ('i' :| "nstant or sorcery cards") (Text.pack "instant and sorcery cards") many
+          Monad.guard (replaced /= many)
+          [replaced]
+        each' = do
+          let replaced = Text.Extra.replace ('i' :| "nstant or sorcery card") (Text.pack "instant and sorcery card") one
+          Monad.guard (replaced /= one)
+          [replaced]
     fmap (\o -> MkAmount (ForEach 1 o) ms) (one : inclusive <> each') <> fmap (\m -> MkAmount (EqualTo (Text.pack "the number of " <> m)) ms) (many : jointly)
   Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) (Quantity.Count c)))
     | f > 1 -> do
@@ -212,7 +221,10 @@ amounts context q = case q of
     -- Free: a sentence after "it" may return to the name (Krenko, Tin Street
     -- Kingpin's "put a +1/+1 counter on it, then create ... equal to Krenko's
     -- power").
-    whose <- self context : [ownName context | self context == Text.pack "it"]
+    whose <-
+      self context : do
+        Monad.guard (self context == Text.pack "it")
+        [ownName context]
     [MkAmount (EqualTo (possessive whose <> Text.pack " " <> word)) []]
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s (Quantity.Measure m)) -> do
     word <- measure m
@@ -226,7 +238,9 @@ amounts context q = case q of
           Just Pool.Creatures -> [MkAmount (EqualTo (Text.pack "that creature's " <> word)) []]
           _ -> []
     [MkAmount (EqualTo (Text.pack "its " <> word)) [], MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of " <> wording whose)) (mentions whose)] <> carded
-  _ -> [MkAmount (Stated q) [] | not (null (amount q))]
+  _ -> do
+    Monad.guard (not (null (amount q)))
+    [MkAmount (Stated q) []]
 
 -- | A characteristic's name (CR 208.1, CR 202.3).
 measure :: Measure.Measure -> [Text.Text]
@@ -265,7 +279,20 @@ counting context c = case (Count.aggregation c, Count.scope c) of
     (placed, fallback, ms) <- case (zone, whose, controllers) of
       (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, []) ->
         let nowhere = null (Filter.qualifiers p) && not (any (`elem` [Filter.Type.IsAttacking Nothing, Filter.Type.IsBlocking Nothing]) rest)
-         in [(Filter.merge p (Filter.MkPhrase [] [] [Filter.MkQualifier (Text.pack "on the battlefield") (Text.pack "on the battlefield") | nowhere]), permanent, [])]
+         in [ ( Filter.merge
+                  p
+                  ( Filter.MkPhrase
+                      []
+                      []
+                      ( do
+                          Monad.guard nowhere
+                          [Filter.MkQualifier (Text.pack "on the battlefield") (Text.pack "on the battlefield")]
+                      )
+                  ),
+                permanent,
+                []
+              )
+            ]
       (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, [controller]) -> do
         (controls', ms) <- controllerOf controller
         [(Filter.merge p (Filter.MkPhrase [] [] [Filter.MkQualifier controls' controls']), permanent, ms)]
@@ -363,7 +390,10 @@ object context determiner ref = case ref of
         _
           | determiner == Affected,
             [MkReference _ _ Filter.Plural _] <- object context {earlier = []} determiner ref ->
-              MkReference (Text.pack "they") [] Filter.Plural [] : [MkReference (Text.pack "those " <> Filter.cardType Filter.Plural t) [] Filter.Plural [] | ObjectRef.EachMatching f <- [ref], t <- Maybe.mapMaybe Filter.cardTypeOf (conjuncts f)]
+              MkReference (Text.pack "they") [] Filter.Plural [] : do
+                ObjectRef.EachMatching f <- [ref]
+                t <- Maybe.mapMaybe Filter.cardTypeOf (conjuncts f)
+                pure (MkReference (Text.pack "those " <> Filter.cardType Filter.Plural t) [] Filter.Plural [])
           where
             conjuncts f = case f of
               Filter.Type.And fs -> fs
@@ -401,7 +431,10 @@ object context determiner ref = case ref of
             text <- Filter.describe Filter.Singular permanent p {Filter.qualifiers = []}
             after <- traverse (Filter.agreeing Filter.Plural) (Filter.qualifiers p)
             let wording' = Text.unwords (Text.pack "each " <> text : after)
-            [MkReference wording' [] Filter.Plural [] | wording' `notElem` fmap wording whole]
+            ( do
+                Monad.guard (wording' `notElem` fmap wording whole)
+                [MkReference wording' [] Filter.Plural []]
+              )
           -- "each creature you control other than this creature" (Dawnstrike
           -- Vanguard) for "each other creature you control".
           otherThan = case f of
@@ -414,7 +447,11 @@ object context determiner ref = case ref of
           -- (Sporecrown Thallid) for the creature types joined by "or".
           thatsA = case f of
             Filter.Type.And fs
-              | (kinds@(Filter.Type.Or ds@(_ : _ : _)) : _) <- [g | g@(Filter.Type.Or _) <- fs] -> do
+              | (kinds@(Filter.Type.Or ds@(_ : _ : _)) : _) <-
+                  ( do
+                      g@(Filter.Type.Or _) <- fs
+                      pure g
+                  ) -> do
                   ps <- traverse (\g -> Filter.phrase g (keyword context)) ds
                   Monad.guard (all (\k -> null (Filter.adjectives k) && null (Filter.qualifiers k)) ps)
                   ones <- traverse (Filter.describe Filter.Singular permanent) ps
@@ -422,7 +459,7 @@ object context determiner ref = case ref of
                   Monad.guard (not (null (Filter.nouns q)))
                   -- One article for the whole list (Sporecrown Thallid) or one
                   -- per member (Spirit of the Hunt's "a Wolf or a Werewolf").
-                  let listed = [Prose.article (Prose.listing "or" ones) <> Text.pack " " <> Prose.listing "or" ones, Prose.listing "or" [Prose.article one <> Text.pack " " <> one | one <- ones]]
+                  let listed = [Prose.article (Prose.listing "or" ones) <> Text.pack " " <> Prose.listing "or" ones, Prose.listing "or" (fmap (\one -> Prose.article one <> Text.pack " " <> one) ones)]
                   thats <- listed
                   let that = Filter.MkQualifier (Text.pack "that's " <> thats) (Text.pack "that are " <> Prose.listing "or" ones)
                   text <- Filter.describe Filter.Singular permanent (Filter.merge q (Filter.MkPhrase [] [] [that]))
@@ -440,7 +477,16 @@ object context determiner ref = case ref of
       let bare = null (Filter.adjectives p) && null (Filter.qualifiers p)
           other = any ((== Text.pack "other") . Filter.many) (Filter.adjectives p)
           adjectival = not bare && (null (Filter.qualifiers p) || other)
-      [MkReference w [] Filter.Plural [] | w <- if bare then [Text.pack "all " <> text, text] else [text] <> [Text.pack "all " <> text | adjectival]]
+      ( do
+          w <-
+            if bare
+              then [Text.pack "all " <> text, text]
+              else
+                [text] <> do
+                  Monad.guard adjectival
+                  [Text.pack "all " <> text]
+          pure (MkReference w [] Filter.Plural [])
+        )
   ObjectRef.EachCardInGraveyard e
     | determiner == All,
       EachCardInGraveyard.filter e == Filter.Type.And [],
@@ -452,8 +498,11 @@ object context determiner ref = case ref of
         text <- Filter.describe Filter.Plural permanent (Filter.merge p (Filter.MkPhrase [] [card] [from]))
         -- Free: kinds disjoined read "and" (Brilliant Restoration's "all
         -- artifact and enchantment cards").
-        let jointly = [replaced | let replaced = Text.Extra.replace (' ' :| "or ") (Text.pack " and ") text, replaced /= text]
-        [MkReference (Text.pack "all " <> t) [] Filter.Plural [] | t <- text : jointly]
+        let jointly = do
+              let replaced = Text.Extra.replace (' ' :| "or ") (Text.pack " and ") text
+              Monad.guard (replaced /= text)
+              [replaced]
+        fmap (\t -> MkReference (Text.pack "all " <> t) [] Filter.Plural []) (text : jointly)
   ObjectRef.ChosenPermanents c
     | ChosenPermanents.chooser c == PlayerRef.Relative PlayerRelation.You && ChosenPermanents.zone c == Zone.Battlefield && Set.null (ChosenPermanents.ownZones c) && Maybe.isNothing (ChosenPermanents.total c) && ChosenPermanents.selection c == CardSelection.ByChoice && Set.null (ChosenPermanents.differentIn c) -> do
         p <- Filter.phrase (ChosenPermanents.filter c) (keyword context)
@@ -492,13 +541,18 @@ player context ref = case ref of
   PlayerRef.Relative PlayerRelation.You -> [(MkReference (Text.pack "you") [] Filter.Singular [], Second)]
   -- Free: "each opponent" (Basilica Bell-Haunt) or "each of your opponents"
   -- (Everything Pizza).
-  PlayerRef.Relative PlayerRelation.Opponent -> [(MkReference (Text.pack wording') [] Filter.Plural [], Third) | wording' <- ["each opponent", "each of your opponents"]]
+  PlayerRef.Relative PlayerRelation.Opponent -> fmap (\wording' -> (MkReference (Text.pack wording') [] Filter.Plural [], Third)) ["each opponent", "each of your opponents"]
   PlayerRef.Relative PlayerRelation.AnyPlayer -> [(MkReference (Text.pack "each player") [] Filter.Plural [], Third)]
   PlayerRef.InSlot s
     | s == youSlot -> [(MkReference (Text.pack "you") [] Filter.Singular [], Second)]
     -- Free for a player an event names: "that player" (Kambal, Consul of
     -- Allocation) or "they" (Mai, Scornful Striker).
-    | Just word <- Map.lookup s (bound context) -> (MkReference word [] Filter.Singular [], Third) : [(MkReference (Text.pack "they") [] Filter.Singular [], ThirdPlural) | word == Text.pack "that player"]
+    | Just word <- Map.lookup s (bound context) ->
+        (MkReference word [] Filter.Singular [], Third)
+          : ( do
+                Monad.guard (word == Text.pack "that player")
+                [(MkReference (Text.pack "they") [] Filter.Singular [], ThirdPlural)]
+            )
     | otherwise -> fmap (\r -> (r, Third)) (target context s)
   -- CR 701.55a's facing player, one at a time.
   PlayerRef.EachInSlot s | Just word <- Map.lookup s (bound context) -> [(MkReference word [] Filter.Singular [], Third)]
@@ -507,10 +561,10 @@ player context ref = case ref of
       -- "that artifact's controller" (Crumble), once the slot's announcement
       -- has said "target artifact".
       thatNoun =
-        [ (MkReference (Text.pack "that " <> noun <> Text.pack "'s " <> Text.pack (holderWord holder)) [] Filter.Singular [], Third)
-        | announced <- target context s,
+        do
+          announced <- target context s
           Just noun <- [Text.stripPrefix (Text.pack "target ") (wording announced)]
-        ]
+          pure (MkReference (Text.pack "that " <> noun <> Text.pack "'s " <> Text.pack (holderWord holder)) [] Filter.Singular [], Third)
       -- Free: "its controller" or "that player" (Massacre Wurm), "its owner"
       -- or "that player" (Recoil).
       thatPlayer = [(MkReference (Text.pack "that player") [] Filter.Singular [], Third)]

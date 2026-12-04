@@ -10,6 +10,7 @@
 -- when its results are predictable, which is the bar met here.
 module Parun.Engine.Interchangeable where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -149,7 +150,7 @@ objectsAmong :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameSta
 objectsAmong pcs gs candidates =
   let grants = Projection.View.controlGrants gs
       isQuiet = quiet gs
-      built = Map.fromList [(oid, lone pcs grants gs oid) | oid <- candidates]
+      built = Map.fromList (fmap (\oid -> (oid, lone pcs grants gs oid)) candidates)
       loneOf oid = Maybe.fromMaybe (lone pcs grants gs oid) (Map.lookup oid built)
    in \a b -> a == b || (isQuiet && alike gs (loneOf a) (loneOf b))
 
@@ -219,7 +220,11 @@ lone pcs grants gs oid =
           loneBeforeNamed = maybe False (\gone -> namedByAnother gone gs) before,
           loneNamed = namedByRelation oid gs || namedByAnother oid gs || namedByStored oid gs,
           -- The queued entries rowNames leaves unsearched, keyed by their object.
-          lonePendingAttacks = [(PendingEntryEffect.controller row, PendingEntryEffect.attacking row) | row <- Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs)), PendingEntryEffect.object row == oid, Seq.null (PendingEntryEffect.effects row)]
+          lonePendingAttacks = do
+            row <- Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs))
+            Monad.guard (PendingEntryEffect.object row == oid)
+            Monad.guard (Seq.null (PendingEntryEffect.effects row))
+            pure (PendingEntryEffect.controller row, PendingEntryEffect.attacking row)
         }
 
 -- objects' answer for two distinct objects on a quiet board, from their Lones.
@@ -307,11 +312,33 @@ actedOnBy :: ObjectId.ObjectId -> GameState.GameState -> (Set.Set ObjectId.Objec
 actedOnBy oid gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
       damagers =
-        Set.fromList [DamageEvent.source dealt | event@(GameEvent.DamageDealt dealt) <- events, (Game.damageRecipient event >>= Recipient.objectOf) == Just oid]
-          <> Set.fromList [DamageEvent.source dealt | dealt <- Foldable.toList (Game.damageBeforeThisTurn gs), Recipient.objectOf (DamageEvent.target dealt) == Just oid]
-      crewers = Set.unions [Crewing.crewedBy crewed | GameEvent.Crewed crewed <- events, Crewing.vehicle crewed == oid]
+        Set.fromList
+          ( do
+              event@(GameEvent.DamageDealt dealt) <- events
+              Monad.guard ((Game.damageRecipient event >>= Recipient.objectOf) == Just oid)
+              pure (DamageEvent.source dealt)
+          )
+          <> Set.fromList
+            ( do
+                dealt <- Foldable.toList (Game.damageBeforeThisTurn gs)
+                Monad.guard (Recipient.objectOf (DamageEvent.target dealt) == Just oid)
+                pure (DamageEvent.source dealt)
+            )
+      crewers =
+        Set.unions
+          ( do
+              GameEvent.Crewed crewed <- events
+              Monad.guard (Crewing.vehicle crewed == oid)
+              pure (Crewing.crewedBy crewed)
+          )
       convokers = Count.convokersOf oid events
-      saddlers = Set.unions [Saddling.saddledBy saddled | GameEvent.Saddled saddled <- events, Saddling.mount saddled == oid]
+      saddlers =
+        Set.unions
+          ( do
+              GameEvent.Saddled saddled <- events
+              Monad.guard (Saddling.mount saddled == oid)
+              pure (Saddling.saddledBy saddled)
+          )
    in (damagers, crewers, convokers, saddlers)
 
 -- | One candidate per interchangeability class, keeping the FIRST of each in the
@@ -761,7 +788,12 @@ namedByRelation oid gs =
         || keyed (GameState.copyStandIns gs)
         || any (triggeredNames oid) (History.triggeredThisGame (GameState.history gs))
         || any (triggeredNames oid) (TurnRegisters.instructionsTakenThisTurn (GameState.turn gs))
-        || any (triggeredNames oid) [record | GameEvent.AbilityTriggered record <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))]
+        || any
+          (triggeredNames oid)
+          ( do
+              GameEvent.AbilityTriggered record <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
+              pure record
+          )
         || any (any (spentActivationNames oid) . Map.keys) (Map.elems (TurnRegisters.activatedThisTurn (GameState.turn gs)))
         || any (any (spentActivationNames oid) . Map.keys . Object.activatedOnce) (Map.elems (GameState.objects gs))
         || any (activationNames oid) (TurnRegisters.activationsThisTurn (GameState.turn gs))
@@ -773,7 +805,13 @@ namedByRelation oid gs =
         || any (keyed . TurnRegisters.rollModifiersUsedThisTurn) parked
         || any (keyed . TurnRegisters.freeCastsUsedThisTurn) parked
         || any (any (triggeredNames oid) . TurnRegisters.instructionsTakenThisTurn) parked
-        || any (triggeredNames oid) [record | r <- parked, GameEvent.AbilityTriggered record <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events r))]
+        || any
+          (triggeredNames oid)
+          ( do
+              r <- parked
+              GameEvent.AbilityTriggered record <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events r))
+              pure record
+          )
         || any (any (any (spentActivationNames oid) . Map.keys) . Map.elems . TurnRegisters.activatedThisTurn) parked
         || any (any (activationNames oid) . TurnRegisters.activationsThisTurn) parked
         || any (any (rollNames oid) . TurnRegisters.rollsThisTurn) parked

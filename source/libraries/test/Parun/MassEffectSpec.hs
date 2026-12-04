@@ -720,7 +720,14 @@ midnightTillingSpec s registry =
               answer :: Prompt.Prompt r -> r
               answer = taking 0
               ((_, after), asked) = Replay.record answer gs (S.cast S.alice spellId >> Stack.resolveTop)
-          Spec.assertEqWith s "CR 608.2d the may was never put" [d | Response.ChoseOptional d <- asked] []
+          Spec.assertEqWith
+            s
+            "CR 608.2d the may was never put"
+            ( do
+                Response.ChoseOptional d <- asked
+                pure d
+            )
+            []
           Spec.assertEqWith s "nothing reached alice's hand" (namesIn Zone.Hand S.alice after) []
           Spec.assertEqWith s "and the four Murders were milled" (length (filter (== named "Murder") (namesIn Zone.Graveyard S.alice after))) 4
 
@@ -789,7 +796,14 @@ communeWithTheGodsSpec s registry =
               answer :: Prompt.Prompt r -> r
               answer = taking 0
               ((_, after), asked) = Replay.record answer gs (S.cast S.alice spellId >> Stack.resolveTop)
-          Spec.assertEqWith s "CR 608.2d the may was never put" [d | Response.ChoseOptional d <- asked] []
+          Spec.assertEqWith
+            s
+            "CR 608.2d the may was never put"
+            ( do
+                Response.ChoseOptional d <- asked
+                pure d
+            )
+            []
           Spec.assertEqWith s "nothing reached alice's hand" (namesIn Zone.Hand S.alice after) []
           Spec.assertEqWith
             s
@@ -1217,7 +1231,14 @@ carthTheLionSpec s registry =
               answer = answering (Just 0) Nothing
               placed = S.runPure answer entered (Engine.placePendingTriggers [])
               ((_, after), asked) = Replay.record answer placed Stack.resolveTop
-          Spec.assertEqWith s "CR 608.2d the may was never put" [d | Response.ChoseOptional d <- asked] []
+          Spec.assertEqWith
+            s
+            "CR 608.2d the may was never put"
+            ( do
+                Response.ChoseOptional d <- asked
+                pure d
+            )
+            []
           Spec.assertEqWith s "and nothing was revealed" (revealed after) []
         -- CR 603.5: the printed "may" is a real choice. Declining reveals nothing
         -- and sends all seven to the bottom -- the look still ran, so this cannot

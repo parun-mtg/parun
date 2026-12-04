@@ -7,6 +7,7 @@
 -- Parun.CombatEffectSpec, which keeps the machinery.
 module Parun.CombatCostSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -349,7 +350,10 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
           Prompt.OrderCombatTolls _ _ tags -> pure (Maybe.mapMaybe (\oid -> Int.toNatural =<< List.elemIndex oid tags) mine)
           _ -> pure (S.aggressiveAnswer p)
         after = snd (State.evalState (Engine.runGame answer board (Combat.declareAttackers S.manaPerformer S.alice)) 0)
-        revealed = [Revealed.card r | GameEvent.Revealed r <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn after))), Revealed.player r == S.alice]
+        revealed = do
+          GameEvent.Revealed r <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn after)))
+          Monad.guard (Revealed.player r == S.alice)
+          pure (Revealed.card r)
     Spec.assertBool s (any (`elem` [first, second]) revealed) "CR 734.1 the reveal from alice's library stands"
     Spec.assertEqWith s "and so does the mill" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
     Spec.assertEqWith s "while the declaration is reversed" (Combat.Type.attackers (TurnRegisters.combat (GameState.turn after))) Map.empty
@@ -1653,7 +1657,9 @@ notedAt pid answer asked = do
         Prompt.DeclareAttackers {} -> True
         Prompt.DeclareBlockers {} -> True
         _ -> False
-      noted = [Map.lookup pid (Bookkeeping.undone (GameState.bookkeeping (Asked.game asked))) | isDeclaration]
+      noted = do
+        Monad.guard isDeclaration
+        [Map.lookup pid (Bookkeeping.undone (GameState.bookkeeping (Asked.game asked)))]
   State.put (n', seen <> noted)
   pure reply
 

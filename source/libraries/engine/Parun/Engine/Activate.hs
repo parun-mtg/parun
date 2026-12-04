@@ -225,7 +225,12 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- alike. Nobody to choose rejects the activation below.
       announcedPlayer <- traverse (\each -> (,) (PlayerSlot.slot each) <$> Players.chooseOne pid abilId Nothing (Players.offer pid gs (PlayerSlot.players each))) (ActivatedAbility.chosenPlayer ability)
       let unchosen = any (Maybe.isNothing . snd) announcedPlayer
-          chosenSeed = Map.fromList [(slot, Binding.toPlayer who) | Just (slot, Just who) <- [announcedPlayer]]
+          chosenSeed =
+            Map.fromList
+              ( do
+                  Just (slot, Just who) <- [announcedPlayer]
+                  pure (slot, Binding.toPlayer who)
+              )
       -- CR 602.2b routes the rest of the activation through CR 601.2b-i, so CR
       -- 601.2b's announcement of a variable cost (CR 107.3) governs an activation
       -- cost's {X} too, and it is asked HERE -- after the modes, before CR

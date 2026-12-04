@@ -62,7 +62,12 @@ jsonFiles dir = do
     nested <- Directory.doesDirectoryExist path
     if nested
       then jsonFiles path
-      else pure [path | List.isSuffixOf ".json" entry]
+      else
+        pure
+          ( do
+              Monad.guard (List.isSuffixOf ".json" entry)
+              [path]
+          )
 
 loadFile :: FilePath -> IO (FilePath, Either Text.Text Scenario.Type.Scenario)
 loadFile path = fmap (\bytes -> (path, parse bytes)) (ByteString.readFile path)

@@ -202,7 +202,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertBool s (Text.isInfixOf (Text.pack "Fetching the scenarios") (Html.toText (Replay.picker (Replay.listing []) Nothing))) "fetching"
 
   Spec.describe s "your games" $ do
-    let games = [HistorySpec.game {History.ended = n} | n <- [1, 3, 2]]
+    let games = fmap (\n -> HistorySpec.game {History.ended = n}) [1, 3, 2]
         shown = Replay.listing games
         page listing = Html.toText (Replay.picker listing Nothing)
         tapping label listing = let view = Replay.picker listing Nothing in Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view

@@ -2191,13 +2191,14 @@ eventTriggersGiven scope standing events gs =
       walkedAwayFrom event = case event of
         GameEvent.TurnedUpOffDeck e ->
           Map.fromList
-            [ (oid, (TurnedUpOffDeck.player e, abilities))
-            | oid <- Set.toAscList (TurnedUpOffDeck.awayFrom e),
-              Set.notMember oid (GameState.command gs),
-              Just face <- [Game.faceOfWithLastKnown oid gs],
-              let abilities = filter (looksBack . fst) (fmap whole (Face.triggeredAbilities face)),
-              not (null abilities)
-            ]
+            ( do
+                oid <- Set.toAscList (TurnedUpOffDeck.awayFrom e)
+                Monad.guard (Set.notMember oid (GameState.command gs))
+                Just face <- [Game.faceOfWithLastKnown oid gs]
+                let abilities = filter (looksBack . fst) (fmap whole (Face.triggeredAbilities face))
+                Monad.guard (not (null abilities))
+                pure (oid, (TurnedUpOffDeck.player e, abilities))
+            )
         _ -> Map.empty
       -- CR 311.7's last case: chaos ensuing for one plane card still in its
       -- planar deck, revealed, triggers that card's chaos ability, controlled
@@ -2549,7 +2550,10 @@ eventTriggersGiven scope standing events gs =
             pends (cond, ab) =
               let perPlayer = stepCopies gs oid (controllerFor cond) cond event ab (pend (cond, ab))
                   occurrences = maybe perPlayer (\n -> concat (List.genericReplicate n perPlayer)) (counterOccurrences (\c -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid (controllerFor cond) c event) cond event)
-               in [(extra, trigger) | extra <- [0 .. additional (cond, ab)], trigger <- occurrences]
+               in do
+                    extra <- [0 .. additional (cond, ab)]
+                    trigger <- occurrences
+                    pure (extra, trigger)
             -- CR 603.2c's key, for `oncePerBatch` below: which ability of which
             -- bearer this pending trigger came from, or Nothing when the condition
             -- is per-occurrence and every member of the batch is its own trigger
@@ -2644,8 +2648,21 @@ eventTriggersGiven scope standing events gs =
 -- eventTriggers and inherentTriggers.
 oncePerBatch :: (Ord j, Ord k) => (k -> j) -> [(Maybe k, PendingTrigger.PendingTrigger)] -> [PendingTrigger.PendingTrigger]
 oncePerBatch joinOn entries =
-  let canonical = Map.fromListWith min [(joinOn batch, batch) | (Just batch, _) <- entries]
-      joined = Map.fromListWith (flip (<>)) [(joinOn batch, [PendingTrigger.bindings trigger]) | (Just batch, trigger) <- entries, Map.lookup (joinOn batch) canonical == Just batch]
+  let canonical =
+        Map.fromListWith
+          min
+          ( do
+              (Just batch, _) <- entries
+              pure (joinOn batch, batch)
+          )
+      joined =
+        Map.fromListWith
+          (flip (<>))
+          ( do
+              (Just batch, trigger) <- entries
+              Monad.guard (Map.lookup (joinOn batch) canonical == Just batch)
+              pure (joinOn batch, [PendingTrigger.bindings trigger])
+          )
       joinedFor batch trigger = case Map.lookup (joinOn batch) joined of
         Just (first : rest) -> trigger {PendingTrigger.bindings = Event.Binding.batchBindings (first :| rest)}
         _ -> trigger
@@ -2717,7 +2734,16 @@ inherentTriggers held events gs =
             -- Keyed by the instance too, as eventTriggers keys it, so a batch
             -- trigger's additional instances survive the join.
             key extra trigger = if batchScoped cond then Just (Event.Binding.batchPartition cond (PendingTrigger.bindings trigger), extra :: Natural.Type.Natural) else Nothing
-         in oncePerBatch fst [(key extra trigger, trigger) | logged <- NonEmpty.toList block, let event = LoggedEvent.event logged, fires event, extra <- [0 .. additional], trigger <- stepCopies gs bearer you cond event ability (pend logged)]
+         in oncePerBatch
+              fst
+              ( do
+                  logged <- NonEmpty.toList block
+                  let event = LoggedEvent.event logged
+                  Monad.guard (fires event)
+                  extra <- [0 .. additional]
+                  trigger <- stepCopies gs bearer you cond event ability (pend logged)
+                  pure (key extra trigger, trigger)
+              )
    in concatMap (Maybe.mapMaybe (asTriggered gs) . forHeld) held
 
 -- CR 113.6m, read off a TRIGGERED ability: "an ability whose cost or effect
@@ -3598,7 +3624,10 @@ stateTriggers given boards live = List.foldl' widen (armedOn given live) (revers
     held k = length . filter ((== k) . key)
     widen acc board =
       let earlier = armedOn Nothing board
-       in acc <> [pending | (before, pending) <- zip (List.inits earlier) earlier, held (key pending) before >= held (key pending) acc]
+       in acc <> do
+            (before, pending) <- zip (List.inits earlier) earlier
+            Monad.guard (held (key pending) before >= held (key pending) acc)
+            pure pending
 
 -- CR 603.7a's floor is the watermark's job, and is all an ordinary entry
 -- needs. This is the card's OWN further restriction: an ability printed "on

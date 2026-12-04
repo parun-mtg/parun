@@ -10,6 +10,7 @@
 -- which card produced one, nor which carrier.
 module Parun.Engine.BlockRequirement where
 
+import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -238,22 +239,33 @@ instances able candidates attackers gs =
       storedBlockers active = RestrictedCreatures.covered (ActiveBlockRequirement.controller active) (ActiveBlockRequirement.source active) (ActiveBlockRequirement.blocker active) candidates gs
       storedPairs active =
         let wanted = maybe attackers (\side -> RestrictedCreatures.covered (ActiveBlockRequirement.controller active) (ActiveBlockRequirement.source active) side attackers gs) (ActiveBlockRequirement.attacker active)
-         in [(blocker, attacker) | attacker <- wanted, blocker <- storedBlockers active, able blocker attacker]
+         in do
+              attacker <- wanted
+              blocker <- storedBlockers active
+              Monad.guard (able blocker attacker)
+              pure (blocker, attacker)
       eachRows = filter ((== RequirementArity.EachSubject) . ActiveBlockRequirement.arity) (StoredEffects.blockRequirements (GameState.stored gs))
       storedEach = concatMap storedPairs (filter (Maybe.isJust . ActiveBlockRequirement.attacker) eachRows)
       storedBlockerGroups = concatMap (fmap (anyAttacker attackers) . storedBlockers) (filter (Maybe.isNothing . ActiveBlockRequirement.attacker) eachRows)
       -- The attackers `blocker` may legally block, as one group: a requirement
       -- naming no attacker, obeyed by blocking any of them.
-      anyAttacker these blocker = Set.fromList [(blocker, attacker) | attacker <- these, able blocker attacker]
+      anyAttacker these blocker =
+        Set.fromList
+          ( do
+              attacker <- these
+              Monad.guard (able blocker attacker)
+              pure (blocker, attacker)
+          )
       storedGroups =
         Map.elems
           ( Map.fromListWith
               Set.union
-              [ ((ActiveBlockRequirement.source active, ActiveBlockRequirement.timestamp active, attacker), Set.singleton pair)
-              | active <- StoredEffects.blockRequirements (GameState.stored gs),
-                ActiveBlockRequirement.arity active == RequirementArity.AnySubject,
-                pair@(_, attacker) <- storedPairs active
-              ]
+              ( do
+                  active <- StoredEffects.blockRequirements (GameState.stored gs)
+                  Monad.guard (ActiveBlockRequirement.arity active == RequirementArity.AnySubject)
+                  pair@(_, attacker) <- storedPairs active
+                  pure ((ActiveBlockRequirement.source active, ActiveBlockRequirement.timestamp active, attacker), Set.singleton pair)
+              )
           )
       -- CR 113.6p / 902.7: a vanguard's requirement functions from the command
       -- zone, on CombatRestriction.inForce's terms there: no ability-loss gate and

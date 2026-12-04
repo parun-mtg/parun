@@ -10,6 +10,7 @@
 --     (#9646).
 module Parun.Web.Clock where
 
+import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -46,7 +47,7 @@ starting minutes seats = none {left = foldMap (\m -> Map.fromSet (const (60 * Na
 -- | The lobby's choices of time per seat, in minutes, each with its value
 -- and its label, after none.
 choices :: [(Maybe Natural.Type.Natural, (String, String))]
-choices = (Nothing, ("off", "Off")) : [(Just m, (show m, show m <> " minutes")) | m <- [5, 10, 20, 30, 60]]
+choices = (Nothing, ("off", "Off")) : fmap (\m -> (Just m, (show m, show m <> " minutes"))) [5, 10, 20, 30, 60]
 
 -- | The seat's clock started at this time.
 start :: PlayerId.PlayerId -> Double -> Clocks -> Clocks
@@ -136,9 +137,9 @@ data Face = MkFace
 -- this many milliseconds since the Unix epoch.
 faces :: Double -> Integer -> Clocks -> [Face]
 faces at epoch clocks =
-  [ MkFace s l (if fmap fst (running clocks) == Just s then Just (epoch + round (l * 1000)) else Nothing)
-  | (s, l) <- Map.toList (banks at clocks)
-  ]
+  do
+    (s, l) <- Map.toList (banks at clocks)
+    pure (MkFace s l (if fmap fst (running clocks) == Just s then Just (epoch + round (l * 1000)) else Nothing))
 
 -- | Time left as minutes and seconds, a part second counted whole, so a
 -- clock shows 0:00 only once out.
@@ -152,12 +153,22 @@ shownTime seconds =
 -- own called "You" unless the screen names its seat (Web.Question.seatNamed).
 view :: Naming.Naming -> PlayerId.PlayerId -> Bool -> [Face] -> [Html.Html msg]
 view naming viewer seatNamed shown =
-  [ Element.el
-      "span"
-      (["clock"] <> ["running" | Maybe.isJust (ends face)] <> ["low" | remaining face < 60])
-      ([Element.attr "role" (Text.pack "timer"), Element.attr "title" (if yours then Text.pack "Your clock" else who <> Text.pack "'s clock")] <> foldMap (\e -> [Element.attr "data-ends" (Text.pack (show e))]) (ends face))
-      [Element.el "span" ["clock-who"] [] [Html.text who], Element.el "span" ["clock-time"] [] [Element.string (shownTime (remaining face))]]
-  | face <- shown,
+  do
+    face <- shown
     let yours = owner face == viewer && not seatNamed
         who = if yours then Text.pack "You" else Wording.player naming (owner face)
-  ]
+    pure
+      ( Element.el
+          "span"
+          ( ["clock"]
+              <> ( do
+                     Monad.guard (Maybe.isJust (ends face))
+                     ["running"]
+                 )
+              <> do
+                Monad.guard (remaining face < 60)
+                ["low"]
+          )
+          ([Element.attr "role" (Text.pack "timer"), Element.attr "title" (if yours then Text.pack "Your clock" else who <> Text.pack "'s clock")] <> foldMap (\e -> [Element.attr "data-ends" (Text.pack (show e))]) (ends face))
+          [Element.el "span" ["clock-who"] [] [Html.text who], Element.el "span" ["clock-time"] [] [Element.string (shownTime (remaining face))]]
+      )

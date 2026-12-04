@@ -270,7 +270,13 @@ resolvingMode oid idx gs = case fmap Object.source (Game.lookupObject oid gs) of
   Just (Source.OfEmblem _) -> Nothing
   Nothing -> Nothing
   where
-    spell = Maybe.listToMaybe [mode | (mi, mode) <- modesOf oid gs, ModeInstance.index mi == idx]
+    spell =
+      Maybe.listToMaybe
+        ( do
+            (mi, mode) <- modesOf oid gs
+            Monad.guard (ModeInstance.index mi == idx)
+            pure mode
+        )
 
 -- CR 405.4: who controls a SPELL on the stack -- both CR 608.2b's legality
 -- perspective and the effects' execution, which must name the same player. The
@@ -561,7 +567,11 @@ giftOnSpellResolution runSubgame oid controller = do
   let object = Game.lookupObject oid gs
       promised = Maybe.fromMaybe Map.empty (Game.currentChoice Chosen.Players oid gs)
       slots = maybe Map.empty (Binding.targetsOf . Object.bindings) object
-      gifts = [(something, which) | Keyword.Gift something <- Map.keys (Projection.keywordsOf oid gs), which <- Projection.keywordInstances (Keyword.Gift something) oid gs, Map.member (PlayerChoice.Promised (Keyword.Engine.printedGift something) which) promised]
+      gifts = do
+        Keyword.Gift something <- Map.keys (Projection.keywordsOf oid gs)
+        which <- Projection.keywordInstances (Keyword.Gift something) oid gs
+        Monad.guard (Map.member (PlayerChoice.Promised (Keyword.Engine.printedGift something) which) promised)
+        pure (something, which)
       give (something, which) = Resolve.Effect.applyEffectWith runSubgame oid oid controller slots slots (Keyword.Engine.giftEffect something which)
   Monad.when (Keyword.Engine.isSpellCard (Projection.cardTypesOf oid gs) && not (null gifts)) $ do
     Monad.forM_ gifts give
@@ -1279,8 +1289,17 @@ chosenBranch resolving source controller idx cIdx legal eligible limbOf picked c
               _ ->
                 -- CR 101.4b: each chooser is told the branches the choosers
                 -- before them announced.
-                fmap (\made -> (neither, Map.fromList [(chooser, Set.singleton branch) | (chooser, Just branch) <- Foldable.toList made])) $
-                  Monad.foldM
+                fmap
+                  ( \made ->
+                      ( neither,
+                        Map.fromList
+                          ( do
+                              (chooser, Just branch) <- Foldable.toList made
+                              pure (chooser, Set.singleton branch)
+                          )
+                      )
+                  )
+                  $ Monad.foldM
                     ( \made chooser -> do
                         gs1 <- State.get
                         -- CR 608.2d per SEAT: a branch whose cost this seat
@@ -1546,7 +1565,12 @@ exercises couldnt resolving source controller idx cIdx bound legal announced com
               )
               prior
               (filter able (Common.announcedOnly announced (Common.apnapDecidersOf asker legal resolving source controller gs)))
-          let accepted = Set.fromList [pid | (pid, OptionalDecision.Exercises) <- Foldable.toList (Seq.drop (Seq.length prior) answers)]
+          let accepted =
+                Set.fromList
+                  ( do
+                      (pid, OptionalDecision.Exercises) <- Foldable.toList (Seq.drop (Seq.length prior) answers)
+                      pure pid
+                  )
           State.modify' (bindPlayersSlot resolving Binding.mayPlayers accepted)
           pure (not (Set.null accepted), answers)
 

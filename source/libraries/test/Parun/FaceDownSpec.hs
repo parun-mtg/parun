@@ -131,6 +131,7 @@
 -- says the rest.
 module Parun.FaceDownSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -2412,7 +2413,9 @@ unmaskingSpec s registry = Spec.describe s "Revealed as it leaves (CR 708.9)" $ 
           let (oid, placed) = S.addPermanent tracker S.alice (Setup.emptyGame seats)
            in (oid, placed {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.Morphed}) oid (GameState.objects placed)})
         concede board = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.bob)
-        reveals board = [(Revealed.player r, Revealed.card r) | GameEvent.Revealed r <- S.eventsOf board]
+        reveals board = do
+          GameEvent.Revealed r <- S.eventsOf board
+          pure (Revealed.player r, Revealed.card r)
         (ended, endedBoard) = downOn S.bothPlayers
         (_, goesOn) = downOn S.threePlayers
     Spec.assertEqWith s "CR 708.9 the game ending reveals alice's face-down Tracker" (reveals (concede endedBoard)) [(S.alice, ended)]
@@ -2550,11 +2553,17 @@ spellBoard s registry facing = do
 
 -- Each CR 708.9 face-down spell reveal on the log, by revealer and spell.
 spellReveals :: GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)]
-spellReveals gs = [(Revealed.player r, Revealed.card r) | GameEvent.Revealed r <- S.eventsOf gs, Revealed.cause r == RevealCause.FaceDownSpell]
+spellReveals gs = do
+  GameEvent.Revealed r <- S.eventsOf gs
+  Monad.guard (Revealed.cause r == RevealCause.FaceDownSpell)
+  pure (Revealed.player r, Revealed.card r)
 
 -- Who made each CR 708.9 departure reveal on the log, in order.
 departureReveals :: GameState.GameState -> [PlayerId.PlayerId]
-departureReveals gs = [Revealed.player r | GameEvent.Revealed r <- S.eventsOf gs, Revealed.cause r == RevealCause.LeavingFaceDown]
+departureReveals gs = do
+  GameEvent.Revealed r <- S.eventsOf gs
+  Monad.guard (Revealed.cause r == RevealCause.LeavingFaceDown)
+  pure (Revealed.player r)
 
 -- How much mana a player has floating. A group-local helper, this suite's
 -- convention (CostSpec carries its own).

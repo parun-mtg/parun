@@ -1291,7 +1291,10 @@ disturbSpec s registry = Spec.describe s "Disturb" $ do
         (buried, without) = fmap onTurn (S.addGraveyardCard gargoyle S.alice (S.landsInPlay island 2))
         granted = snd (S.addPermanent vigil S.alice without)
         antagonizer = CardName.MkCardName (Text.pack "Stonewing Antagonizer")
-        offeredNames gs = [n | A.Cast o n _ <- Action.legalActions S.alice gs, o == buried]
+        offeredNames gs = do
+          A.Cast o n _ <- Action.legalActions S.alice gs
+          Monad.guard (o == buried)
+          pure n
         resolved = S.runPure S.identityAnswer (S.runPure S.identityAnswer granted (Cast.castSpell S.manaPerformer S.alice buried antagonizer Facing.FaceUp)) Stack.resolveTop
         gargoyleIn gs = filter (\o -> fmap S.nameOf (Game.cardOf o gs) == Just (S.printingName gargoyle)) (Game.zoneMembers Zone.Battlefield S.alice gs)
     Spec.assertEqWith s "CR 712.8a / 702.146b it arrives back face up: the 4/2 Antagonizer" (fmap (\o -> (Projection.namesOf o resolved, S.powerToughnessOf o resolved)) (gargoyleIn resolved)) [(Set.singleton antagonizer, Just (4, 2))]

@@ -849,7 +849,10 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         (hand, g2) = into Zone.Hand g1
         (source, gs) = S.addPermanent bridge S.alice g2
         card n = List.genericIndex library (n :: Natural.Type.Natural)
-        labels request = [Html.content b | b <- Html.elements (Text.pack "button") (Question.Web.view Wording.unnamed request Question.Web.blank), Html.content b `elem` fmap Text.pack ["Shock", "Air Elemental", "Mountain"]]
+        labels request = do
+          b <- Html.elements (Text.pack "button") (Question.Web.view Wording.unnamed request Question.Web.blank)
+          Monad.guard (Html.content b `elem` fmap Text.pack ["Shock", "Air Elemental", "Mountain"])
+          pure (Html.content b)
         says request note = Text.isInfixOf (Text.pack note) (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank))
         search = requestFor gs (Prompt.Search (Decider.MkDecider S.alice) S.alice library 1)
         discard = requestFor gs (Prompt.ChooseDiscard (Decider.MkDecider S.alice) S.alice hand 1 Seq.empty)
@@ -959,7 +962,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
             { GameState.turn =
                 (GameState.turn b5)
                   { TurnRegisters.phase = phase,
-                    TurnRegisters.combat = (TurnRegisters.combat (GameState.turn b5)) {Combat.attackers = Map.fromList [(o, AttackTarget.OfPlayer S.bob) | o <- [first', second', third]], Combat.blockers = Map.fromList [(first', Set.singleton elf), (second', Set.singleton bear)]}
+                    TurnRegisters.combat = (TurnRegisters.combat (GameState.turn b5)) {Combat.attackers = Map.fromList (fmap (\o -> (o, AttackTarget.OfPlayer S.bob)) [first', second', third]), Combat.blockers = Map.fromList [(first', Set.singleton elf), (second', Set.singleton bear)]}
                   }
             }
         said seat phase = Html.content (Question.Web.view Wording.unnamed (requestFor (fought phase) (Prompt.ChooseAction (Decider.MkDecider seat) seat [Action.Pass])) Question.Web.blank)
@@ -1106,7 +1109,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         owingFrom sources symbols = requestFor gs (Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost symbols) sources Nothing)
         owing = owingFrom (city :| [land])
         unit color = Either.fromRight R.Null (Codec.Reply.fromValue (Codec.encode Codec.ManaType.codec (ManaType.Colored color)))
-        yielding source = (owing []) {Request.question = Question.MkQuestion S.alice (Text.pack "ChooseManaYield") (R.Object [(Text.pack "source", PromptOffer.object Protocol.namer source), (Text.pack "yields", R.Array [R.Array [unit c] | c <- colors])]) Nothing Nothing}
+        yielding source = (owing []) {Request.question = Question.MkQuestion S.alice (Text.pack "ChooseManaYield") (R.Object [(Text.pack "source", PromptOffer.object Protocol.namer source), (Text.pack "yields", R.Array (fmap (\c -> R.Array [unit c]) colors))]) Nothing Nothing}
         blue = owing [ManaSymbol.OfType (ManaType.Colored Color.Blue)]
     Spec.assertEqWith s "auto taps the city for blue" (Question.Web.paying Nothing blue) (Just (PromptOffer.object Protocol.namer city))
     Spec.assertEqWith s "and makes blue" (Question.Web.paying (Just blue) (yielding city)) (Just (R.Number 1))
@@ -1254,7 +1257,10 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "You (20 life)" (fmap (\label -> Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack label) (Question.Web.view Wording.unnamed yours Question.Web.blank))) ["You (20 life)", "Player 1 (20 life)", "Player 2 (20 life)"]) [True, False, True]
 
   Spec.it s "a picked option, a placed item and a chosen amount are read aloud as pressed, and a focused blocker as choosing" $ do
-    let pressed request picked = [(Html.spoken b, state) | b@(Html.MkElement node) <- Html.elements (Text.pack "button") (Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed request Map.empty picked Nothing Text.empty)), Just state <- [Html.propertyOf (Text.pack "aria-pressed") node]]
+    let pressed request picked = do
+          b@(Html.MkElement node) <- Html.elements (Text.pack "button") (Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed request Map.empty picked Nothing Text.empty))
+          Just state <- [Html.propertyOf (Text.pack "aria-pressed") node]
+          pure (Html.spoken b, state)
         on = Text.pack "true"
         off = Text.pack "false"
         search names count = asking (Text.pack "Search") (R.Object [(Text.pack "from", R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")]), (Text.pack "names", R.Array (fmap (R.Text . Text.pack) names)), (Text.pack "count", R.Number count)])
@@ -1267,17 +1273,33 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let triggers = asking (Text.pack "OrderTriggers") (R.Array [R.Object [(Text.pack "source", R.Text (Text.pack "$1"))], R.Object [(Text.pack "source", R.Text (Text.pack "$2"))]])
     Spec.assertEqWith s "ordering" (fmap snd (pressed triggers (picking triggers [Question.Web.MkToggle 0 1]))) [off, on]
     Spec.assertBool s (any (\(label, state) -> state == on && Text.isPrefixOf (Text.pack "1. ") label) (pressed triggers (picking triggers [Question.Web.MkToggle 0 1]))) "placed first"
-    let damage = asking (Text.pack "AssignCombatDamage") (R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "lethal", R.Array [R.Array [R.Text (Text.pack ("$" <> show n)), R.Number 1] | n <- [1 :: Int, 2]]), (Text.pack "paid", R.Array []), (Text.pack "total", R.Number 3)])
+    let damage = asking (Text.pack "AssignCombatDamage") (R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "lethal", R.Array (fmap (\n -> R.Array [R.Text (Text.pack ("$" <> show n)), R.Number 1]) [1 :: Int, 2])), (Text.pack "paid", R.Array []), (Text.pack "total", R.Number 3)])
         rows = Html.elements (Text.pack "div") (Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed damage Map.empty (Question.Web.initial damage) Nothing Text.empty))
-        grouped = [b | Html.MkElement node <- rows, Html.propertyOf (Text.pack "role") node == Just (Text.pack "group"), Maybe.isJust (Html.propertyOf (Text.pack "aria-label") node), b <- [Html.MkElement node]]
+        grouped = do
+          Html.MkElement node <- rows
+          Monad.guard (Html.propertyOf (Text.pack "role") node == Just (Text.pack "group"))
+          Monad.guard (Maybe.isJust (Html.propertyOf (Text.pack "aria-label") node))
+          [Html.MkElement node]
     Spec.assertEqWith s "amount rows are named groups" (length grouped) 2
-    Spec.assertEqWith s "the amount chosen" [Html.spoken b | Html.MkElement node <- foldMap (Html.elements (Text.pack "button")) grouped, Html.propertyOf (Text.pack "aria-pressed") node == Just on, b <- [Html.MkElement node]] [Text.pack "1", Text.pack "2"]
+    Spec.assertEqWith
+      s
+      "the amount chosen"
+      ( do
+          Html.MkElement node <- foldMap (Html.elements (Text.pack "button")) grouped
+          Monad.guard (Html.propertyOf (Text.pack "aria-pressed") node == Just on)
+          b <- [Html.MkElement node]
+          pure (Html.spoken b)
+      )
+      [Text.pack "1", Text.pack "2"]
     bears <- S.printingOf s registry "Grizzly Bears"
     let (blocker, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
         blocking = asking (Text.pack "DeclareBlockers") (R.Object [(Text.pack "blockers", R.Array [R.Array [R.Text (Text.pack "$3"), R.Array [R.Text (Text.pack "$1")]], R.Array [R.Text (Text.pack "$4"), R.Array [R.Text (Text.pack "$1")]]]), (Text.pack "attackers", R.Array [R.Text (Text.pack "$1")])])
-        current focus = [Html.content h | h@(Html.MkElement node) <- Html.elements (Text.pack "h3") (Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed blocking Map.empty Set.empty focus Text.empty)), Html.propertyOf (Text.pack "aria-current") node == Just on]
+        current focus = do
+          h@(Html.MkElement node) <- Html.elements (Text.pack "h3") (Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed blocking Map.empty Set.empty focus Text.empty))
+          Monad.guard (Html.propertyOf (Text.pack "aria-current") node == Just on)
+          pure (Html.content h)
     Spec.assertEqWith s "no blocker focused" (current Nothing) []
-    Spec.assertEqWith s "the focused blocker's section" (current (Just 1)) [heading <> Text.pack ": choose the attacker it blocks" | heading <- take 1 (drop 1 (fmap Html.content (Html.elements (Text.pack "h3") (Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed blocking Map.empty Set.empty Nothing Text.empty)))))]
+    Spec.assertEqWith s "the focused blocker's section" (current (Just 1)) (fmap (\heading -> heading <> Text.pack ": choose the attacker it blocks") (take 1 (drop 1 (fmap Html.content (Html.elements (Text.pack "h3") (Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed blocking Map.empty Set.empty Nothing Text.empty)))))))
     let shown = PlayerView.viewFor S.alice gs
     Spec.assertBool s (maybe False (Text.isSuffixOf (Text.pack "blocking with it: choose the attacker it blocks") . Card.summary shown (Card.MkCue ["focused"] () Nothing)) (Wording.recalled shown blocker)) "the focused blocker's tile"
 
@@ -1290,7 +1312,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "the rest follow in the order offered" (Question.Web.step Wording.unnamed request (Set.singleton (0, 2)) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Number 2, R.Number 0, R.Number 1]))
 
   Spec.it s "CR 510.1c combat damage goes to a lone recipient unasked, and among several adds up to the total" $ do
-    let offer recipients = R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "lethal", R.Array [R.Array [r, R.Number 1] | r <- recipients]), (Text.pack "paid", R.Array []), (Text.pack "total", R.Number 3)]
+    let offer recipients = R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "lethal", R.Array (fmap (\r -> R.Array [r, R.Number 1]) recipients)), (Text.pack "paid", R.Array []), (Text.pack "total", R.Number 3)]
         one = R.Text (Text.pack "$1")
         two = R.Text (Text.pack "$2")
         request = asking (Text.pack "AssignCombatDamage") (offer [one, two])
@@ -1436,12 +1458,13 @@ corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "ever
         -- Each stop goes on from the run the stop before it kept (Scenario.replay).
         (_, stops) <- Monad.foldM (\(kept, sofar) i -> fmap (: sofar) <$> Scenario.replay registry kept (Just i) scenario) (Scenario.keeping, []) [Natural.minusSaturating at 2 .. at + 3]
         pure
-          [ (Question.kind (Request.question request), path, if Question.Web.answersTyped Wording.unnamed request then Text.pack "typed as JSON" else Text.take 160 (snd (Text.Extra.breakOn (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))))
-          | Right (Stop.MkBefore _ _ asked) <- stops,
-            Just request <- [Protocol.requestFor asked],
-            Question.kind (Request.question request) /= Text.pack "Concede",
-            Question.Web.answersTyped Wording.unnamed request || Text.isInfixOf (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank))
-          ]
+          ( do
+              Right (Stop.MkBefore _ _ asked) <- stops
+              Just request <- [Protocol.requestFor asked]
+              Monad.guard (Question.kind (Request.question request) /= Text.pack "Concede")
+              Monad.guard (Question.Web.answersTyped Wording.unnamed request || Text.isInfixOf (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))
+              pure (Question.kind (Request.question request), path, if Question.Web.answersTyped Wording.unnamed request then Text.pack "typed as JSON" else Text.take 160 (snd (Text.Extra.breakOn (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))))
+          )
       _ -> pure []
   Spec.assertEqWith s "typed" (ListUtils.nubOrd found) []
 
@@ -1480,7 +1503,14 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         frame = (frameAt at) {Replay.viewer = S.bob, Replay.board = Just (seen at), Replay.earlier = Replay.readOn Wording.unnamed Replay.unread (fmap seen starts)}
         page = Html.toText (Replay.view Wording.unnamed frame)
         logged = Replay.logOf Wording.unnamed (fmap seen starts <> [seen at])
-    Spec.assertEqWith s "the turns" [n | Log.MkTurn n _ <- Foldable.toList logged] [2, 3, 4]
+    Spec.assertEqWith
+      s
+      "the turns"
+      ( do
+          Log.MkTurn n _ <- Foldable.toList logged
+          pure n
+      )
+      [2, 3, 4]
     Spec.assertEqWith s "the events" (Log.events Wording.unnamed S.bob logged) (fmap Text.pack ["Lavaborn Muse's ability triggers: \"At the beginning of each opponent's upkeep, if that player has two or fewer cards in hand, Lavaborn Muse deals 3 damage to that player.\"", "Lavaborn Muse deals 3 damage to you.", "You draw a card.", "Player 1 draws a card.", "You draw a card."])
     Spec.assertBool s (Text.isInfixOf (Text.pack "Turn 2 \x00b7 You") page) "turn 2 on the page"
 
@@ -1542,7 +1572,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
         table = Board.view Wording.unnamed marks texts board
         lane = maybe Text.empty Html.toText (Html.search (\html -> Text.pack "<div class=\"stack-lane\"" `Text.isPrefixOf` Html.toText html) table >>= (`Html.at` table))
-        detail = [(Wording.nameOf board o, Card.stackDetail Wording.unnamed texts board o) | o <- PlayerView.Type.stack board]
+        detail = fmap (\o -> (Wording.nameOf board o, Card.stackDetail Wording.unnamed texts board o)) (PlayerView.Type.stack board)
     Spec.assertEqWith s "the entries" (fmap fst detail) (fmap Text.pack ["Canopy Spider", "Commune with Nature", "Civic Wayfinder's ability"])
     case fmap snd detail of
       [spiderSays, communeSays, trigger] -> do
@@ -1601,7 +1631,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
   Spec.it s "CR 205.3a a tile and sheet list subtypes as printed, a gained one after" $ do
     stop <- replayed dataRoot s registry "annihilating-glare-sacrifices-a-creature-to-destroy-a-planeswalker" 0
     let board = boardOf stop
-    case [o | o <- PlayerView.Type.battlefield board, Wording.nameOf board o == Text.pack "Llanowar Elves"] of
+    case filter (\o -> Wording.nameOf board o == Text.pack "Llanowar Elves") (PlayerView.Type.battlefield board) of
       o : _ -> do
         Spec.assertEqWith s "the tile" (Card.typeLine o) (Text.pack "Elf Druid")
         Spec.assertEqWith s "the sheet" (Card.fullType o) (Text.pack "Creature \8212 Elf Druid")
@@ -1616,7 +1646,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         (_, staged) = S.spellOnStack clone S.alice board
         resolved = snd (Engine.runGamePure (copying elvesId) staged (Stack.resolveTop >> Engine.settleForPriority))
         view = PlayerView.viewFor S.alice resolved
-    case [o | o <- PlayerView.Type.battlefield view, ObjectView.object o /= elvesId] of
+    case filter (\o -> ObjectView.object o /= elvesId) (PlayerView.Type.battlefield view) of
       [o] -> do
         Spec.assertEqWith s "the tile" (Card.typeLine o) (Text.pack "Elf Druid")
         Spec.assertEqWith s "the sheet" (Card.fullType o) (Text.pack "Creature \8212 Elf Druid")
@@ -1626,7 +1656,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     -- Entry 5 follows the copy ability's resolution.
     stop <- replayed dataRoot s registry "shore-leave-planet-enters-tapped-and-becomes-a-nonlegendary-robot-artifact-copy-until-end-of" 5
     let board = boardOf stop
-        hounds = [o | o <- PlayerView.Type.battlefield board, Wording.nameOf board o == Text.pack "Isamaru, Hound of Konda"]
+        hounds = filter (\o -> Wording.nameOf board o == Text.pack "Isamaru, Hound of Konda") (PlayerView.Type.battlefield board)
         cue = Card.MkCue [] () Nothing
         crowned = Text.isInfixOf (Text.pack "<span class=\"legend\"") . Html.toText . Card.tile Wording.unnamed board cue
         readAloud = Text.isInfixOf (Text.pack ", legendary, ") . Card.summary board cue
@@ -1639,7 +1669,12 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     after <- replayed dataRoot s registry "chancellor-of-tales-copies-an-adventure-onto-a-new-target" 9
     -- Flaxen Intruder put into exile by the scenario, never cast.
     placed <- replayed dataRoot s registry "howling-galefang-has-haste-while-you-own-an-exiled-adventure-card--control" 0
-    let exiled name stop = [(o, b) | let b = boardOf stop, seat <- PlayerView.Type.seats b, o <- SeatView.exile seat, Wording.nameOf b o == Text.pack name]
+    let exiled name stop = do
+          let b = boardOf stop
+          seat <- PlayerView.Type.seats b
+          o <- SeatView.exile seat
+          Monad.guard (Wording.nameOf b o == Text.pack name)
+          pure (o, b)
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
         said = Text.isInfixOf (Text.pack "On an adventure")
     case (exiled "Cruel Somnophage" after, exiled "Flaxen Intruder" placed) of
@@ -1691,7 +1726,10 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
   Spec.it s "CR 731.2e / 708.5 a face-down card merged under a face-up one is named to its controller alone" $ do
     -- Entry 7 follows Cubwarden's mutate over a face-down Misthoof Kirin.
     stop <- replayed dataRoot s registry "mutate/cr-731-2e-a-merge-over-a-face-down-permanent-leaves-the-topmost-component-s-face" 6
-    let mergedFor seat = [ObjectView.merged o | o <- PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop)), not (null (ObjectView.merged o))]
+    let mergedFor seat = do
+          o <- PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop))
+          Monad.guard (not (null (ObjectView.merged o)))
+          pure (ObjectView.merged o)
     Spec.assertEqWith s "alice" (mergedFor S.alice) [Seq.singleton (Just (CardName.MkCardName (Text.pack "Misthoof Kirin")))]
     Spec.assertEqWith s "bob" (mergedFor S.bob) [Seq.singleton Nothing]
     sheet <- sheetText s registry stop "Cubwarden"
@@ -1700,7 +1738,10 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
   Spec.it s "CR 707.2 Shore Leave Planet copying Isamaru is marked a copy to every seat, naming the Planet beneath" $ do
     -- Entry 5 follows the Planet's copy ability resolving.
     stop <- replayed dataRoot s registry "shore-leave-planet-enters-tapped-and-becomes-a-nonlegendary-robot-artifact-copy-until-end-of" 5
-    let copies seat = [(n, fmap fst (Card.marked Wording.unnamed o)) | o <- PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop)), Just n <- [ObjectView.beneathCopy o]]
+    let copies seat = do
+          o <- PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop))
+          Just n <- [ObjectView.beneathCopy o]
+          pure (n, fmap fst (Card.marked Wording.unnamed o))
         planet = CardName.MkCardName (Text.pack "Shore Leave Planet")
     Spec.assertEqWith s "alice" (copies S.alice) [(planet, ["Copy"])]
     Spec.assertEqWith s "bob" (copies S.bob) [(planet, ["Copy"])]
@@ -1750,7 +1791,10 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     sheet <- sheetWhere s registry stop "the face-down pile" (\_ o -> not (null (ObjectView.merged o)))
     let printedOf = foldMap Text.lines . Face.oracleText . NonEmpty.head . Card.Type.faces . Printing.card
     Spec.assertEqWith s "the sheet" sheet ([Text.pack "Cubwarden:"] <> printedOf cubwarden <> [Text.pack "Thragtusk (merged under it):"] <> printedOf thragtusk)
-    let mergedFor seat = [ObjectView.merged o | o <- PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop)), not (null (ObjectView.merged o))]
+    let mergedFor seat = do
+          o <- PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop))
+          Monad.guard (not (null (ObjectView.merged o)))
+          pure (ObjectView.merged o)
     Spec.assertEqWith s "bob" (mergedFor S.bob) [Seq.singleton Nothing]
 
   Spec.it s "CR 903.10a every seat sees the combat damage a commander dealt, beside the seat's life" $ do
@@ -1782,9 +1826,9 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         -- Each seat's section of carol's table, by its label, in page order.
         sections :: GameState.GameState -> [(Text.Text, Text.Text)]
         sections gs =
-          [ (Text.takeWhile (/= '"') (Text.drop (Text.length label) (snd (Text.Extra.breakOn label section))), section)
-          | section <- drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") (Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.carol gs))))
-          ]
+          do
+            section <- drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") (Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.carol gs))))
+            pure (Text.takeWhile (/= '"') (Text.drop (Text.length label) (snd (Text.Extra.breakOn label section))), section)
         label = Text.pack "aria-label=\""
         order gs = fmap fst (sections gs)
         labelled = Board.name Wording.unnamed
@@ -1810,7 +1854,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
         -- Each section opening, in page order, as far as its label.
         openings :: [Text.Text]
-        openings = [Text.takeWhile (/= '>') section | section <- drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") page)]
+        openings = fmap (Text.takeWhile (/= '>')) (drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") page))
     Spec.assertEqWith
       s
       "the opponents across, the teammate by carol"
@@ -1902,10 +1946,10 @@ phaseOf stop full = do
 -- | The prompt kinds a scenario's text names in its answers.
 kindsIn :: (Stack.HasCallStack) => Text.Text -> [Text.Text]
 kindsIn contents =
-  [ Text.takeWhile (/= '"') (Text.drop 1 (Text.stripStart (Text.drop 1 (Text.stripStart rest))))
-  | (_, found) <- Text.breakOnAll (Text.pack "\"prompt\"") contents,
+  do
+    (_, found) <- Text.breakOnAll (Text.pack "\"prompt\"") contents
     let rest = Text.drop 8 found
-  ]
+    pure (Text.takeWhile (/= '"') (Text.drop 1 (Text.stripStart (Text.drop 1 (Text.stripStart rest)))))
 
 -- | What submitting the picks answers, as the engine reads it and its offer
 -- lets it stand.

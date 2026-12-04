@@ -113,7 +113,7 @@ spec s registry = Spec.describe s "Match" $ do
         Spec.assertEqWith s "the first decision's lives" (fmap Features.life (Position.features first)) (Map.fromList [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)])
     Spec.assertBool s (and (zipWith (<=) turns (drop 1 turns))) "turns in order"
     case outcome of
-      Right (Result.Won winner, _) -> Spec.assertEqWith s "read back" (Fit.rowsOf (Text.unlines (Fit.header : Match.rows (key 7) outcome (Match.positions played)))) (Right [(Key.Hex.toHex (key 7), winner, position) | position <- kept])
+      Right (Result.Won winner, _) -> Spec.assertEqWith s "read back" (Fit.rowsOf (Text.unlines (Fit.header : Match.rows (key 7) outcome (Match.positions played)))) (Right (fmap (\position -> (Key.Hex.toHex (key 7), winner, position)) kept))
       _ -> Spec.assertFailure s "game 0 not won"
     Spec.assertEqWith s "a drawn game's rows" (Match.rows (key 7) (Right (Result.Drawn, S.threePlayerGame)) (Match.positions played)) []
     (_, unwatched) <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 0 [] (Match.both decks)

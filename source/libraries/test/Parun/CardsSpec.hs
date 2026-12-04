@@ -93,7 +93,7 @@ checkFile s root schema path = do
 differences :: String -> Value.Value -> Value.Value -> [(String, Maybe Text.Text, Maybe Text.Text)]
 differences at left right = case (left, right) of
   (Value.Object l, Value.Object r) ->
-    let fields o = [(Text.unpack (String.unwrap (Pair.name f)), Pair.value f) | f <- Object.unwrap o]
+    let fields o = fmap (\f -> (Text.unpack (String.unwrap (Pair.name f)), Pair.value f)) (Object.unwrap o)
         ls = fields l
         rs = fields r
      in concatMap (\k -> side (at <> "." <> k) (lookup k ls) (lookup k rs)) (Set.toList (Set.fromList (fmap fst (ls <> rs))))

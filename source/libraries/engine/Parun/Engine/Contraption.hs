@@ -102,11 +102,11 @@ reassemble gainControl pid oids = Monad.forM_ oids $ \oid -> do
 -- Metamorph's) and a Contraption that left and came back are on none.
 unassembled :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
 unassembled pcs gs =
-  [ oid
-  | oid <- Set.toList (GameState.battlefield gs),
-    maybe False (Set.member Subtype.Contraption . PC.subtypes) (Map.lookup oid pcs),
-    maybe False (not . any Sector.isSprocket . Object.designations) (Game.lookupObject oid gs)
-  ]
+  do
+    oid <- Set.toList (GameState.battlefield gs)
+    Monad.guard (maybe False (Set.member Subtype.Contraption . PC.subtypes) (Map.lookup oid pcs))
+    Monad.guard (maybe False (not . any Sector.isSprocket . Object.designations) (Game.lookupObject oid gs))
+    pure oid
 
 -- | Which sprocket this player's CRANK! counter is on.
 crankCounterOf :: PlayerId.PlayerId -> GameState.GameState -> Designation.Designation

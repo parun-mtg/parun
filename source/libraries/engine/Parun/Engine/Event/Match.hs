@@ -6,6 +6,7 @@
 -- reaches the loop.
 module Parun.Engine.Event.Match where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -291,7 +292,15 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
   -- the team's count.
   (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) ->
     let relation = DeclarationTrigger.player t
-        leads = not (Event.Binding.teamDeclaration context relation) || List.find (Filter.relationHolds context relation you) [p | GameEvent.AttackersDeclared p <- groupEvents] == Just attacker
+        leads =
+          not (Event.Binding.teamDeclaration context relation)
+            || List.find
+              (Filter.relationHolds context relation you)
+              ( do
+                  GameEvent.AttackersDeclared p <- groupEvents
+                  pure p
+              )
+              == Just attacker
      in Filter.relationHolds context relation you attacker
           && leads
           && case DeclarationTrigger.attackers t of
@@ -309,7 +318,14 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
             TriggerFrequency.FirstTimeEachTurn ->
               let qualifies declared = case DeclarationTrigger.attackers t of
                     Nothing -> True
-                    Just count -> reachesFloor count [stampedPower d | d <- declared, Event.Binding.admitsAttacker board gs bearer you (AttackCount.filter count) (AttackerDeclared.attacker d)]
+                    Just count ->
+                      reachesFloor
+                        count
+                        ( do
+                            d <- declared
+                            Monad.guard (Event.Binding.admitsAttacker board gs bearer you (AttackCount.filter count) (AttackerDeclared.attacker d))
+                            pure (stampedPower d)
+                        )
                in length (filter qualifies (declarationsBy attacker gs)) <= 1
           -- As the Attacker arm's: asked of the game the event left, never re-checked
           -- (CR 603.4). data/scenarios's
@@ -338,10 +354,10 @@ reachesFloor count powers = case AttackCount.measure count of
 declaredPower :: GameState.GameState -> ObjectId.ObjectId -> Integer
 declaredPower gs oid =
   Maybe.fromMaybe 0 . Maybe.listToMaybe $
-    [ stampedPower d
-    | GameEvent.AttackerDeclared d <- reverse (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))),
-      AttackerDeclared.attacker d == oid
-    ]
+    do
+      GameEvent.AttackerDeclared d <- reverse (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)))
+      Monad.guard (AttackerDeclared.attacker d == oid)
+      pure (stampedPower d)
 
 -- The power stamped on a declaration's snapshot, which a creature has (CR 302.4).
 stampedPower :: AttackerDeclared.AttackerDeclared -> Integer
@@ -415,7 +431,7 @@ attackCompanyHolds context board gs attacker company d = case company of
 -- prove it. Count.declaredThisCombat leaves out a creature lost before CR
 -- 508.1k (docs/decisions.md, "Attacks alone after a sacrificed co-attacker").
 declaredTargets :: GameState.GameState -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget
-declaredTargets gs = Map.fromList [(AttackerDeclared.attacker d, AttackerDeclared.target d) | d <- Count.declaredThisCombat gs]
+declaredTargets gs = Map.fromList (fmap (\d -> (AttackerDeclared.attacker d, AttackerDeclared.target d)) (Count.declaredThisCombat gs))
 
 -- CR 509.3e on the effect road (BlockProducer.ByEffect): whether this arrival
 -- is the one that answers the attacker's crossing. One effect records a
@@ -591,12 +607,23 @@ stepBeginsAdmits scopeNamed gs you (StepBegins.MkStepBegins wanted ordinal scope
 -- CR 500.1 / 121.1: the step under way in this game, and how many cards the
 -- player had drawn this turn before it began; Nothing before the turn's first
 -- step. Off the turn's log, whose last StepBegan is the step under way;
--- comprehensions, as Turn.stepsBegun is, so no arm falls through.
+-- pattern binds, as Turn.stepsBegun is, so no arm falls through.
 drawsBeforeStep :: PlayerId.PlayerId -> GameState.GameState -> Maybe (StepBegan.StepBegan, Natural.Type.Natural)
 drawsBeforeStep drawer gs =
   let logged = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
-      lastBegan = Maybe.listToMaybe [(i, b) | (i, GameEvent.StepBegan b) <- reverse (zip [0 :: Int ..] logged)]
-      drawsIn events = Natural.length [() | GameEvent.Drew (Drew.MkDrew who _) <- events, who == drawer]
+      lastBegan =
+        Maybe.listToMaybe
+          ( do
+              (i, GameEvent.StepBegan b) <- reverse (zip [0 :: Int ..] logged)
+              pure (i, b)
+          )
+      drawsIn events =
+        Natural.length
+          ( do
+              GameEvent.Drew (Drew.MkDrew who _) <- events
+              Monad.guard (who == drawer)
+              pure ()
+          )
    in fmap (\(i, b) -> (b, drawsIn (take i logged))) lastBegan
 
 -- CR 603.2b: how many steps of the wanted kind have begun this turn, counting
@@ -700,7 +727,10 @@ firstTargetingOf :: Filter.Context -> GameState.GameState -> GameState.GameState
 firstTargetingOf context atEvent gs you c targeted =
   Foldable.find
     (\t -> BecameTarget.targeted t == targeted && targetingAdmitted context atEvent gs you c t)
-    [t | GameEvent.BecameTarget t <- Foldable.toList (fmap LoggedEvent.event (Turn.eventsThisTurn gs))]
+    ( do
+        GameEvent.BecameTarget t <- Foldable.toList (fmap LoggedEvent.event (Turn.eventsThisTurn gs))
+        pure t
+    )
 
 -- CR 603.6a: a permanent entered the battlefield, an entry that may trigger
 -- `you`'s abilities (`entryTriggers`), and it is the permanent the trigger
@@ -1045,7 +1075,15 @@ additionalMoveTriggers gs you bearer group looksBack zc
        in PlayerEffect.additionalMoveTriggers TriggeringMove.Entering you [ZoneChange.object zc] (bearer, atIt) atIt atIt
   | Game.dies zc,
     Just before <- Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs)),
-    atBearer : _ <- filter (Maybe.isJust . Game.lookupObject bearer) ([before | looksBack] <> [gameAfter group gs]) =
+    atBearer : _ <-
+      filter
+        (Maybe.isJust . Game.lookupObject bearer)
+        ( ( do
+              Monad.guard looksBack
+              [before]
+          )
+            <> [gameAfter group gs]
+        ) =
       PlayerEffect.additionalMoveTriggers TriggeringMove.Dying you [ZoneChange.departed zc] (bearer, atBearer) before before
   | otherwise = 0
 
@@ -1224,7 +1262,10 @@ anyTriggerReads event = case event of
 -- batch, for an arm that totals over it.
 matchesTriggerGiven :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> EventGroup.EventGroup -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
 matchesTriggerGiven bindings frozen board group gs =
-  let groupEvents = [LoggedEvent.event logged | logged <- Foldable.toList (Turn.eventsThisTurn gs), LoggedEvent.group logged == group]
+  let groupEvents = do
+        logged <- Foldable.toList (Turn.eventsThisTurn gs)
+        Monad.guard (LoggedEvent.group logged == group)
+        pure (LoggedEvent.event logged)
    in matchesAt bindings frozen board (gameAfter group gs) (Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs))) groupEvents gs
 
 -- matchesTriggerGiven with the two filed games and the group's events in hand,
@@ -1288,7 +1329,16 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                   ActingPermanent.Self -> True
                   ActingPermanent.Matching f -> Filter.matches bearerContext (Filter.dealtByView e) f
                 first e = DamageEvent.source e == DamageEvent.source ev && dealtTo watched e && judged e
-             in maybe True (\e -> GameEvent.DamageDealt e `elem` matched) (Foldable.find first [e | GameEvent.DamageDealt e <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn atEvent))])
+             in maybe
+                  True
+                  (\e -> GameEvent.DamageDealt e `elem` matched)
+                  ( Foldable.find
+                      first
+                      ( do
+                          GameEvent.DamageDealt e <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn atEvent))
+                          pure e
+                      )
+                  )
     _ -> False
   -- CR 120.3: the watched permanent was DEALT damage -- enrage's event, and
   -- Death Pits of Rath's. DealsDamage's arm with the check moved from the
@@ -1438,7 +1488,16 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               TriggerFrequency.EveryTime -> True
               TriggerFrequency.FirstTimeEachTurn ->
                 let matched = if event `elem` groupEvents then groupEvents else [event]
-                 in maybe True (\d -> GameEvent.Discarded d `elem` matched) (Foldable.find admits [d | GameEvent.Discarded d <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn atEvent))])
+                 in maybe
+                      True
+                      (\d -> GameEvent.Discarded d `elem` matched)
+                      ( Foldable.find
+                          admits
+                          ( do
+                              GameEvent.Discarded d <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn atEvent))
+                              pure d
+                          )
+                      )
           _ -> False
   -- CR 121.1: a card was DRAWN, by a player the relation admits, and it was that
   -- player's `nth` draw of the turn. The ordinal comes off the event, which
@@ -1537,7 +1596,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 DamageTrigger.recipients =
                   Set.fromList
                     ( DamageRecipient.Player (PlayerRef.Relative (PermanentsDealDamageToPlayer.recipient p))
-                        : [DamageRecipient.Permanent CardType.Battle (Filter.Type.And []) | PermanentsDealDamageToPlayer.orBattle p]
+                        : do
+                          Monad.guard (PermanentsDealDamageToPlayer.orBattle p)
+                          [DamageRecipient.Permanent CardType.Battle (Filter.Type.And [])]
                     ),
                 DamageTrigger.atLeast = 0,
                 DamageTrigger.frequency = TriggerFrequency.EveryTime,

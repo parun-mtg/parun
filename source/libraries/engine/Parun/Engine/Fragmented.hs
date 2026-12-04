@@ -12,6 +12,7 @@
 -- here errs towards seeing no loop.
 module Parun.Engine.Fragmented where
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -529,7 +530,19 @@ readers gs =
   -- player with a speed and limited off the AbilityTriggered log, and
   -- Parun.Engine.Daytime's untap-step check of the casts (CR 732.2a), once it
   -- is day or night.
-  Set.fromList ([HistoryRead.PlanarRolls | Planechase.isPlanechase gs] <> [HistoryRead.Triggers | any (Maybe.isJust . Player.speed) (GameState.players gs)] <> [HistoryRead.Casts | Maybe.isJust (GameState.daytime gs)])
+  Set.fromList
+    ( ( do
+          Monad.guard (Planechase.isPlanechase gs)
+          [HistoryRead.PlanarRolls]
+      )
+        <> ( do
+               Monad.guard (any (Maybe.isJust . Player.speed) (GameState.players gs))
+               [HistoryRead.Triggers]
+           )
+        <> do
+          Monad.guard (Maybe.isJust (GameState.daytime gs))
+          [HistoryRead.Casts]
+    )
     <> foldMap (Mentions.cardNames historyReads . Printing.card) (Bookkeeping.printings (GameState.bookkeeping gs))
 
 -- The history question, asked of every leaf.
@@ -738,11 +751,25 @@ forbidden here gs pid loopTrail =
       let choices = LoopTrail.choices loopTrail
           firstSeen = minimum occurrences
           acted (_, _, action, _) = action /= Action.Pass
-          involved = Set.fromList [who | (_, who, _, _) <- filter acted (Foldable.toList (Seq.drop firstSeen choices))]
+          involved = Set.fromList (fmap (\(_, who, _, _) -> who) (filter acted (Foldable.toList (Seq.drop firstSeen choices))))
           named = List.find (`Set.member` involved) (Game.turnOrderFrom (TurnRegisters.activePlayer (GameState.turn gs)) gs)
-          made = [(there, action, completed) | (there, who, action, completed) <- Maybe.mapMaybe (`Seq.lookup` choices) occurrences, who == pid]
-          taken = Set.fromList [choiceKey there action | (there, action, _) <- made, choiceless action]
-          completedWith = Set.fromList [(choiceKey there action, completionKey there completion) | (there, action, Just completion) <- made]
+          made = do
+            (there, who, action, completed) <- Maybe.mapMaybe (`Seq.lookup` choices) occurrences
+            Monad.guard (who == pid)
+            pure (there, action, completed)
+          taken =
+            Set.fromList
+              ( do
+                  (there, action, _) <- made
+                  Monad.guard (choiceless action)
+                  pure (choiceKey there action)
+              )
+          completedWith =
+            Set.fromList
+              ( do
+                  (there, action, Just completion) <- made
+                  pure (choiceKey there action, completionKey there completion)
+              )
           unread = case Seq.lookup firstSeen choices of
             Just (there, _, _, _) -> not (lapIsRead there gs)
             Nothing -> False

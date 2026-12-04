@@ -325,7 +325,11 @@ putCounters resolving source controller legal chosen (PutCounters.MkPutCounters 
     Just cause
       | not (null placements) -> Event.simultaneously . fmap concat . Monad.forM placements $ \(target, placedKind, n) -> do
           settled <- Event.putCountersWithin totalAtMost cause target placedKind n
-          pure [(target, settled) | settled > 0]
+          pure
+            ( do
+                Monad.guard (settled > 0)
+                [(target, settled)]
+            )
     _ -> pure []
   -- PutCounters.slot: the recipients the funnel settled at least one counter
   -- on, so a placement CR 614 or CR 101.2 brought to none is not among them,
@@ -489,7 +493,10 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
     members <- Common.fromAmongMembers legal resolving legal slot
     g <- State.get
     let context = Slots.effectContext g resolving controller source legal (Slots.slotBindings resolving g)
-        nameable card = [Face.name face | face <- NonEmpty.toList (Card.Type.faces card), Filter.matches context ((Projection.viewOfCard face) {Filter.doubleFaced = Card.isDoubleFaced card}) restriction]
+        nameable card = do
+          face <- NonEmpty.toList (Card.Type.faces card)
+          Monad.guard (Filter.matches context ((Projection.viewOfCard face) {Filter.doubleFaced = Card.isDoubleFaced card}) restriction)
+          pure (Face.name face)
     pure (Set.toList (Set.fromList (foldMap nameable (Maybe.mapMaybe (`Game.cardOf` g) (Common.stillPresent g members)))))
   -- CR 101.4b: each chooser is told the names the choosers before them chose.
   -- Conundrum Sphinx drives three choosers through this arm, but no test reads
@@ -635,7 +642,9 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       permanents = Slots.objectRefObjects legal resolving controller source gs fromRef
       slotPlayers = case fromRef of
-        ObjectRef.InSlot slot -> [pid | Recipient.ToPlayer pid <- Set.toList (Map.findWithDefault Set.empty slot legal)]
+        ObjectRef.InSlot slot -> do
+          Recipient.ToPlayer pid <- Set.toList (Map.findWithDefault Set.empty slot legal)
+          pure pid
         _ -> []
       decider = Decide.deciderFor controller gs
       asked quantity = case Quantity.evaluateFor viewOf context gs resolving source quantity of
@@ -675,7 +684,16 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
       let offered = Common.removableAmong gs which permanents
           -- CR 122.1: a player the slot names carries counters too (Price of
           -- Betrayal's "or opponent"), divided through the player prompt.
-          carried = Map.filter (not . Map.null) (Map.fromList [(pid, Map.filter (> 0) (Player.counters player)) | pid <- slotPlayers, Just player <- [Map.lookup pid (GameState.players gs)]])
+          carried =
+            Map.filter
+              (not . Map.null)
+              ( Map.fromList
+                  ( do
+                      pid <- slotPlayers
+                      Just player <- [Map.lookup pid (GameState.players gs)]
+                      pure (pid, Map.filter (> 0) (Player.counters player))
+                  )
+              )
           -- An answer that does not add up takes the default division, the
           -- one-kind arm's posture: none under a ceiling or a floor of zero.
           divideMixed spread owed = do
@@ -1330,7 +1348,14 @@ proliferate source controller legal targeted = case targeted of
         -- through the mixed removal prompt capped at one of each kind; the
         -- kinds it leaves get another. An answer outside the offer removes
         -- nothing, that prompt's default.
-        let offered = Map.fromList [(oid, Map.fromList [(kind, 1 :: Natural.Type.Natural) | kind <- kinds]) | oid <- permanents, let kinds = Common.objectKinds gs oid, not (null kinds)]
+        let offered =
+              Map.fromList
+                ( do
+                    oid <- permanents
+                    let kinds = Common.objectKinds gs oid
+                    Monad.guard (not (null kinds))
+                    pure (oid, Map.fromList (fmap (\kind -> (kind, 1 :: Natural.Type.Natural)) kinds))
+                )
             owed = sum (Cost.flattenMixed offered)
         removed <-
           if Map.null offered
@@ -1359,11 +1384,21 @@ proliferate source controller legal targeted = case targeted of
     Event.simultaneously $ do
       Monad.forM_ picks $ \(oid, picked) ->
         Monad.forM_ picked $ \kind -> Event.putCounters (CounterCause.ByEffect controller) oid kind 1
-      Monad.void (Event.putPlayerCounters [(CounterCause.ByEffect controller, pid, kind, 1) | (pid, Just kind) <- playerPicks])
+      Monad.void
+        ( Event.putPlayerCounters
+            ( do
+                (pid, Just kind) <- playerPicks
+                pure (CounterCause.ByEffect controller, pid, kind, 1)
+            )
+        )
   where
     inSlot slot =
       let recipients = Set.toList (Map.findWithDefault Set.empty slot legal)
-       in (Maybe.mapMaybe Recipient.objectOf recipients, [pid | Recipient.ToPlayer pid <- recipients])
+       in ( Maybe.mapMaybe Recipient.objectOf recipients,
+            do
+              Recipient.ToPlayer pid <- recipients
+              pure pid
+          )
 
 -- CR 701.39a: "bolster N" -- put N +1/+1 counters on a creature you control
 -- with the least toughness, or tied for least. The prompt is raised only for a
@@ -1778,11 +1813,12 @@ gainPlayerCounters resolving source controller legal (PlayerCounters.MkPlayerCou
   -- player's gain and a sibling's bar meets every other (CR 810.10).
   Monad.void $
     Event.putPlayerCounters
-      [ (CounterCause.ByEffect controller, pid, kind, Integer.toNaturalSaturating n)
-      | pid <- recipients,
-        Just n <- [Common.evaluateForRecipient viewOf context gs resolving source pid quantity],
-        n > 0
-      ]
+      ( do
+          pid <- recipients
+          Just n <- [Common.evaluateForRecipient viewOf context gs resolving source pid quantity]
+          Monad.guard (n > 0)
+          pure (CounterCause.ByEffect controller, pid, kind, Integer.toNaturalSaturating n)
+      )
 
 removePlayerCounters :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RemovePlayerCounters.RemovePlayerCounters -> Game.Type.Game ()
 removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkRemovePlayerCounters ref kind quantity mTally) = do
@@ -1925,11 +1961,12 @@ bindLeaders resolving source controller legal (BindLeaders.MkBindLeaders among m
       measured =
         Map.fromListWith
           max
-          [ (owner, n)
-          | oid <- Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot among),
-            owner <- Maybe.maybeToList (Game.ownerWithLastKnown oid gs),
-            n <- Maybe.maybeToList (Filter.measureOf measure =<< viewOf oid)
-          ]
+          ( do
+              oid <- Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot among)
+              owner <- Maybe.maybeToList (Game.ownerWithLastKnown oid gs)
+              n <- Maybe.maybeToList (Filter.measureOf measure =<< viewOf oid)
+              pure (owner, n)
+          )
       leaders = if Map.null measured then Set.empty else Map.keysSet (Map.filter (== maximum measured) measured)
   State.modify' (Common.bindPlayerSlot resolving slot leaders)
 

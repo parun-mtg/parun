@@ -375,7 +375,14 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "constructors skips string literals" $ do
     Spec.assertEq s (Set.fromList ["MkFoo", "Just", "Qux"]) (Oracle.constructors "MkFoo {name = \"Bar \\\"Baz\\\"\", x = Just Qux, y = fromList []}")
   Spec.it s "blockers counts constructors only unworded abilities hold" $ do
-    let ability shown worded = Oracle.MkDescribed Oracle.Static shown [Text.pack "Worded." | worded]
+    let ability shown worded =
+          Oracle.MkDescribed
+            Oracle.Static
+            shown
+            ( do
+                Monad.guard worded
+                [Text.pack "Worded."]
+            )
     Spec.assertEq s (Map.fromList [("C", (1, 2)), ("D", (0, 1))]) (Oracle.blockers [ability "A B" True, ability "A C" False, ability "C D" False, ability "B" False, Oracle.MkDescribed Oracle.Unread "E" []])
 
   -- A second instruction for the same player drops the subject; for another
@@ -760,7 +767,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         slot n = SlotName.MkSlotName (Text.pack ("target" <> show n))
         unbound n = Filter.Not (Filter.IsBound (slot n))
         three = [(slot 1, TargetSlot.required Pool.Creatures Nothing), (slot 2, TargetSlot.required Pool.Creatures (Just (unbound 1))), (slot 3, TargetSlot.required Pool.Creatures (Just (Filter.And [unbound 1, unbound 2])))]
-        placed = [counters CounterKind.MinusOneMinusOne n (ObjectRef.InSlot (slot n)) | n <- [1 .. 3]]
+        placed = fmap (\n -> counters CounterKind.MinusOneMinusOne n (ObjectRef.InSlot (slot n))) [1 .. 3]
     Spec.assertEq s (Just (Text.pack "Put a -1/-1 counter on target creature, two -1/-1 counters on another target creature, and three -1/-1 counters on a third target creature.")) (Oracle.render (spell [clause placed] three))
 
   -- CR 701.41a: support names the instruction it means, on a spell for up to
@@ -1059,6 +1066,8 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let lands = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo (Just (Quantity.Literal 3))) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
         search = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2, discard (PlayerRef.Relative PlayerRelation.You) 2, Effect.Untap lands]] []
     Spec.assertBool s (Oracle.says search spark (Text.pack "Draw two cards, then discard two cards. Untap up to three lands.")) "Frantic Search's wording unsaid"
+    let pore = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 3, Effect.Untap lands, discard (PlayerRef.Relative PlayerRelation.You) 1]] []
+    Spec.assertBool s (Oracle.says pore spark (Text.pack "Draw three cards, untap up to three lands, then discard a card.")) "Pore Over the Pages's wording unsaid"
     let creature = [(target, TargetSlot.required Pool.Creatures Nothing)]
         stasis = spell [clause [Effect.Tap (Tap.plain (ObjectRef.InSlot target)), counters CounterKind.Stun 1 (ObjectRef.InSlot target)]] creature
     Spec.assertEq s (Just (Text.pack "Tap target creature and put a stun counter on it.")) (Oracle.render stasis)

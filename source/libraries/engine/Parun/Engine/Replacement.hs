@@ -628,19 +628,26 @@ changesLoss gs event candidate = case (ReplacementCandidate.effect candidate, ev
 manaRewrites :: GameState.GameState -> ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)]
 manaRewrites gs =
   let viewOf = Projection.viewsOf gs
-      rows = [(candidate, row) | candidate <- collect gs (StoredEffects.replacements (GameState.stored gs)), ReplacementEffect.ManaR row <- [ReplacementCandidate.effect candidate]]
+      rows = do
+        candidate <- collect gs (StoredEffects.replacements (GameState.stored gs))
+        ReplacementEffect.ManaR row <- [ReplacementCandidate.effect candidate]
+        pure (candidate, row)
       -- Each state is the rows applied so far, the type, the fixed amount and
       -- the factor since.
       outcomes applying n =
         let indexed = zip [0 :: Int ..] applying
             current amount factor = Maybe.fromMaybe n amount * factor
-            open (applied, _, amount, factor) = [(i, row) | (i, row) <- indexed, Set.notMember i applied, all (<= current amount factor) (ManaR.atLeast row)]
+            open (applied, _, amount, factor) = do
+              (i, row) <- indexed
+              Monad.guard (Set.notMember i applied)
+              Monad.guard (all (<= current amount factor) (ManaR.atLeast row))
+              pure (i, row)
             step state@(applied, manaType, amount, factor) =
-              [ (Set.insert i applied, manaType', amount', factor')
-              | (i, row) <- open state,
-                let (amount', factor') = scaled (ManaR.amount row) amount factor,
+              do
+                (i, row) <- open state
+                let (amount', factor') = scaled (ManaR.amount row) amount factor
                 manaType' <- maybe [manaType] (fmap Just . instead) (ManaR.produces row)
-              ]
+                pure (Set.insert i applied, manaType', amount', factor')
             -- CR 105.4: one outcome per color, the player tapping choosing.
             instead produces = case produces of
               ManaInstead.OfType manaType -> [manaType]
@@ -652,8 +659,19 @@ manaRewrites gs =
             settle states =
               let (done, going) = List.partition (null . open) states
                in done <> if null going then [] else settle (ListUtils.nubOrd (concatMap step going))
-         in ListUtils.nubOrd [(manaType, amount, factor) | (applied, manaType, amount, factor) <- settle [(Set.empty, Nothing, Nothing, 1)], not (Set.null applied)]
-   in \oid -> outcomes [row | (candidate, row) <- rows, matchesFiltered viewOf gs candidate (ManaR.matching row) oid]
+         in ListUtils.nubOrd
+              ( do
+                  (applied, manaType, amount, factor) <- settle [(Set.empty, Nothing, Nothing, 1)]
+                  Monad.guard (not (Set.null applied))
+                  pure (manaType, amount, factor)
+              )
+   in \oid ->
+        outcomes
+          ( do
+              (candidate, row) <- rows
+              Monad.guard (matchesFiltered viewOf gs candidate (ManaR.matching row) oid)
+              pure row
+          )
 
 -- CR 614.1: does this instance apply to this proposed event? The arms must agree
 -- on the EVENT CLASS -- which the type already rules out for the impossible
@@ -3299,7 +3317,9 @@ entryAccess gs seat oid = row asEntering
     -- The row's controller's own permanents leaving for `to`, taking any static
     -- abilities they had with them.
     leaving to candidates =
-      let statics = [Elsewhere | not (all (null . flip Projection.staticAbilitiesOf gs) candidates)]
+      let statics = do
+            Monad.guard (not (all (null . flip Projection.staticAbilitiesOf gs) candidates))
+            [Elsewhere]
        in (spending [OnBattlefield] [to]) {adds = Set.fromList (to : statics), shared = Set.empty}
     -- A count other than a printed number reads the board (Banner of Kinship).
     countsFrom :: Maybe WithCounters.WithCounters -> EntryAccess
@@ -3427,12 +3447,12 @@ entryMemberAccess gs seat oid = case (live, conditioned) of
       _ -> False
     live = filter isEntry (fmap snd (Projection.replacementsOf Zone.Battlefield oid gs))
     conditioned =
-      [ (PrintedReplacement.effect pr, condition)
-      | pr <- PC.replacementEffects (Projection.project oid gs),
-        Projection.functionsFromZoneOfRow Zone.Battlefield pr,
-        isEntry (PrintedReplacement.effect pr),
+      do
+        pr <- PC.replacementEffects (Projection.project oid gs)
+        Monad.guard (Projection.functionsFromZoneOfRow Zone.Battlefield pr)
+        Monad.guard (isEntry (PrintedReplacement.effect pr))
         Just condition <- [PrintedReplacement.condition pr]
-      ]
+        pure (PrintedReplacement.effect pr, condition)
 
 -- Whether a row's whole work is a choice its entering object's controller alone
 -- makes and the object records (Object.chosenColors, chosenSubtype,
@@ -3655,7 +3675,18 @@ applyEntryOption oid option gs =
               remaining = Set.delete oid oids
               rest = newest {ActiveCopy.covers = CopyCoverage.These remaining}
               alone = newest {ActiveCopy.covers = CopyCoverage.These (Set.singleton oid), ActiveCopy.snapshot = stamped, ActiveCopy.turned = Nothing, ActiveCopy.up = Nothing}
-           in gs {GameState.stored = (GameState.stored gs) {StoredEffects.copyEffects = alone : [rest | not (Set.null remaining)] <> others}}
+           in gs
+                { GameState.stored =
+                    (GameState.stored gs)
+                      { StoredEffects.copyEffects =
+                          alone
+                            : ( do
+                                  Monad.guard (not (Set.null remaining))
+                                  [rest]
+                              )
+                              <> others
+                      }
+                }
         [] -> gs {GameState.objects = Map.adjust write oid (GameState.objects gs)}
 
 -- CR 707.9: fold a copy effect's "except ..." clauses into the snapshot the copy
@@ -4372,10 +4403,10 @@ preventable viewOf gs de = not (any (\(src, pat) -> matchesDamagePattern viewOf 
 -- effect once per seat.
 dealtAsThough :: GameState.GameState -> DamageEvent.DamageEvent -> [Keyword.Type.Keyword]
 dealtAsThough gs de =
-  [ keyword
-  | (src, pat, keyword) <- Set.toList (Set.fromList (PlayerEffect.damageAsThough gs)),
-    matchesDamagePattern (Projection.viewsOf gs) gs (patternContext gs src) pat de
-  ]
+  do
+    (src, pat, keyword) <- Set.toList (Set.fromList (PlayerEffect.damageAsThough gs))
+    Monad.guard (matchesDamagePattern (Projection.viewsOf gs) gs (patternContext gs src) pat de)
+    pure keyword
 
 -- CR 109.5's Context for a CR 613.10/613.11 pattern: the perspective is the
 -- controller of the effect's own source, derived off the board rather than
@@ -4809,12 +4840,12 @@ hitsOf viewOf grants gs indexed candidate =
   let contends event = case damageRewriteOf candidate of
         Just rewrite -> not (prevents rewrite) || preventable viewOf gs event || spentInertly rewrite
         Nothing -> False
-   in [ (position, event)
-      | (position, (event, spent)) <- indexed,
-        contends event,
-        not (Set.member (ReplacementCandidate.identity candidate) spent),
-        applies viewOf grants gs (ProposedEvent.WouldDealDamage event) candidate
-      ]
+   in do
+        (position, (event, spent)) <- indexed
+        Monad.guard (contends event)
+        Monad.guard (not (Set.member (ReplacementCandidate.identity candidate) spent))
+        Monad.guard (applies viewOf grants gs (ProposedEvent.WouldDealDamage event) candidate)
+        pure (position, event)
 
 -- CR 615.7: a candidate the batch's allocation gave none of its countdown to
 -- covers none of this event, so CR 616.1 never offers it. Event.loop's filter,
@@ -4845,11 +4876,12 @@ ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect 
       let ceiling_ = Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
           spent =
             sum
-              [ n
-              | prevention <- earlier,
-                Prevention.by prevention == ReplacementCandidate.identity candidate,
-                Just n <- [Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention)]
-              ]
+              ( do
+                  prevention <- earlier
+                  Monad.guard (Prevention.by prevention == ReplacementCandidate.identity candidate)
+                  Just n <- [Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention)]
+                  pure n
+              )
        in Just (ceiling_ - min ceiling_ spent)
     DamageRewrite.PreventRemovingCounters kind -> Just (Projection.counterCount kind (ReplacementCandidate.source candidate) gs)
     DamageRewrite.PreventAll -> Nothing
@@ -4876,12 +4908,13 @@ floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candid
     DamageRewrite.PreventAllBut surviving ->
       let through =
             sum
-              [ DamageEvent.amount earlier
-              | (by, earlier) <- passed,
-                by == ReplacementCandidate.identity candidate,
-                DamageEvent.source earlier == DamageEvent.source de,
-                DamageEvent.target earlier == DamageEvent.target de
-              ]
+              ( do
+                  (by, earlier) <- passed
+                  Monad.guard (by == ReplacementCandidate.identity candidate)
+                  Monad.guard (DamageEvent.source earlier == DamageEvent.source de)
+                  Monad.guard (DamageEvent.target earlier == DamageEvent.target de)
+                  pure (DamageEvent.amount earlier)
+              )
        in Just (surviving - min surviving through)
     DamageRewrite.PreventAll -> Nothing
     DamageRewrite.PreventRemovingShieldCounter -> Nothing

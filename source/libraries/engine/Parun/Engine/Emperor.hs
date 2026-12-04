@@ -2,6 +2,7 @@
 -- team that leaves the game with its emperor.
 module Parun.Engine.Emperor where
 
+import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -62,7 +63,13 @@ ranges teams emperors seats =
       rangeOf pid = case drop (needed pid - 1) (List.sort (Maybe.mapMaybe (apart pid) (opposingGenerals pid))) of
         d : _ -> Int.toNatural d
         [] -> Nothing
-   in Map.fromList [(pid, r) | pid <- seats, Maybe.isJust (Teams.teamOf teams pid), Just r <- [rangeOf pid]]
+   in Map.fromList
+        ( do
+            pid <- seats
+            Monad.guard (Maybe.isJust (Teams.teamOf teams pid))
+            Just r <- [rangeOf pid]
+            pure (pid, r)
+        )
 
 -- | CR 809.5b / 809.5c: the players who leave the game alongside these
 -- departures -- the teammates still playing of each departing emperor, losing
@@ -80,4 +87,8 @@ fallsWith reason leaving gs =
         Departure.Drew -> Departure.Drew
         Departure.Lost -> Departure.Lost
         Departure.Conceded -> Departure.Lost
-   in [(theirs, pid) | pid <- GameState.seating gs, List.elem pid (Game.stillPlaying gs), followed pid]
+   in do
+        pid <- GameState.seating gs
+        Monad.guard (List.elem pid (Game.stillPlaying gs))
+        Monad.guard (followed pid)
+        pure (theirs, pid)
