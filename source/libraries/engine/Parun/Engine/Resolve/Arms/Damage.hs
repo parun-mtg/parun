@@ -582,17 +582,18 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
   -- for CR 605.3b's inline road, so the offer and the addition measure one
   -- board. A negative count adds nothing, and an undeterminable one reads 0.
   let howMany = max 0 (Integer.toIntSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source count)))
+      sourceHere = Projection.project source gs0
       unitOf manaType =
         ManaUnit.MkManaUnit
           { ManaUnit.manaType = manaType,
-            ManaUnit.tags = Mana.productionTagsGiven Map.empty source gs0,
+            ManaUnit.tags = Mana.productionTagsGiven sourceHere source gs0,
             ManaUnit.retention = retention,
             ManaUnit.restriction = restriction,
             ManaUnit.rider = rider,
             ManaUnit.spendTrigger = Mana.spendTriggerOf (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
             ManaUnit.sourceChoices = Mana.sourceChoicesOf source gs0,
             ManaUnit.sourceLastExiled = Mana.lastExiledWith (Slots.resolvingAbilityName resolving gs0) (Game.readingAcquisition resolving source gs0 source) source gs0,
-            ManaUnit.producer = Mana.producerOf Map.empty source gs0
+            ManaUnit.producer = Mana.producerOf sourceHere source gs0
           }
       -- CR 605.1b's event, per recipient. Nothing is recorded where the
       -- instruction added no mana: an addition of none is no addition, and CR

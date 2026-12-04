@@ -185,7 +185,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         -- Waiting gives up once the deadline passed (Browser.within).
         within deadline decide = decide >>= \answered -> State.gets fst >>= \at -> pure (if at >= deadline then Nothing else Just answered)
         timed request = Clock.timed (State.gets fst) within (State.gets snd) (State.modify' . fmap) (const (pure ())) (seatOf request) onScreen request
-    (outcome, (_, after)) <- State.runStateT (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) timed (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2])) (S.seeded 1) Map.empty matchup) (0 :: Double, Clock.starting (Just 2) (Set.fromList [S.alice, S.bob]))
+    (outcome, (_, after)) <- State.runStateT (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) timed (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2])) (S.seeded 1) Map.empty Nothing matchup) (0 :: Double, Clock.starting (Just 2) (Set.fromList [S.alice, S.bob]))
     Spec.assertEqWith s "the game stops" (fmap fst outcome) (Left (Text.pack "end of input"))
     Spec.assertEqWith s "Player 2 out of time" (Clock.out after) (Just S.bob)
     Spec.assertEqWith s "each seat charged its own time" (Clock.left after, Clock.running after) (Map.fromList [(S.alice, 120), (S.bob, 0)], Nothing)
@@ -210,7 +210,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
           if out && Question.kind (Request.question request) == Text.pack "Concede"
             then pure (Just (Right (R.Text (Text.pack "Concedes"))))
             else Clock.timed (Trans.lift (State.gets fst)) within (Trans.lift (State.gets snd)) (Trans.lift . State.modify' . fmap) expire (seatOf request) onScreen request
-    let (outcome, (_, after)) = State.runState (Except.runExceptT (Game.run (Command.rewinding Except.catchE) (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) timed (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2, 3])) (S.seeded 1) Map.empty (NonEmpty.fromList decks))) (0 :: Double, Clock.starting (Just 2) (Set.fromList [S.alice, S.bob, S.carol]))
+    let (outcome, (_, after)) = State.runState (Except.runExceptT (Game.run (Command.rewinding Except.catchE) (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) timed (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2, 3])) (S.seeded 1) Map.empty Nothing (NonEmpty.fromList decks))) (0 :: Double, Clock.starting (Just 2) (Set.fromList [S.alice, S.bob, S.carol]))
     case outcome of
       Right (Right (Result.Won winner, gs)) -> do
         Spec.assertBool s (winner /= S.bob) "a seat still playing wins"
@@ -247,7 +247,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
             _ -> do
               Monad.when (Maybe.isJust gone) (Trans.lift (State.put (gone, logged <> [(seatOf request, kindOf request, turnOf request)])))
               pure (Just (Right (answer request)))
-        (outcome, (left, after)) = State.runState (Except.runExceptT (Game.run (Command.rewinding Except.catchE) (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) exchange (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2, 3])) (S.seeded 1) Map.empty (NonEmpty.fromList decks))) (Nothing, [])
+        (outcome, (left, after)) = State.runState (Except.runExceptT (Game.run (Command.rewinding Except.catchE) (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) exchange (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2, 3])) (S.seeded 1) Map.empty Nothing (NonEmpty.fromList decks))) (Nothing, [])
         actions = do
           (seat, "ChooseAction", turn) <- after
           pure (seat, turn)
@@ -444,7 +444,7 @@ onOneScreen s registry = do
   matchup <- cut 7 <$> BotSpec.bears s registry
   let options = Lobby.playOptions (Map.singleton 0 (Difficulty.MkEasy, Persona.MkBalanced)) 2 S.alice (Set.singleton S.bob)
       onScreen request = State.modify' (request :) >> pure (Just (Right (answer request)))
-  (outcome, requests) <- State.runStateT (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) onScreen (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2])) (S.seeded 1) Map.empty matchup) []
+  (outcome, requests) <- State.runStateT (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) onScreen (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2])) (S.seeded 1) Map.empty Nothing matchup) []
   pure (outcome, reverse requests, options)
 
 -- The requests of these, in order, before which the screen is handed
@@ -490,7 +490,7 @@ build = Text.pack "test"
 -- guest told whose decision the game waits on. A guest whose channel drops
 -- rejoins the first time, and not again.
 hosted :: (Monad m) => [PlayerId.PlayerId] -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> State.StateT Wire m (Either Text.Text (Result.Result, GameState.GameState))
-hosted guests matchup = Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Link.deciding decides] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) (Protocol.bySeat (Map.fromList (fmap (\g -> (g, Link.seeing (\shown -> State.modify' (\w -> w {hostSeen = seenBy shown (hostSeen w)})) (Link.remote (rejoined g) played (Map.findWithDefault Ending.unseen g . hostSeen <$> State.get) (pure Map.empty) (pure Nothing) (channel g)))) guests)) (page hostPage)))) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty matchup
+hosted guests matchup = Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Link.deciding decides] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) (Protocol.bySeat (Map.fromList (fmap (\g -> (g, Link.seeing (\shown -> State.modify' (\w -> w {hostSeen = seenBy shown (hostSeen w)})) (Link.remote (rejoined g) played (Map.findWithDefault Ending.unseen g . hostSeen <$> State.get) (pure Map.empty) (pure Nothing) (channel g)))) guests)) (page hostPage)))) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
   where
     decides seat gs depth = do
       let owing g = if g == seat then Nothing else Just (seat, (PlayerView.Engine.viewFor g gs) {PlayerView.priority = Nothing}, depth)
@@ -534,14 +534,14 @@ data Resumed = MkResumed
   }
 
 resumedGame :: (Monad m) => NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> State.StateT Resumed m (Either Text.Text (Result.Result, GameState.GameState))
-resumedGame matchup = Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) resuming)) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty matchup
+resumedGame matchup = Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) resuming)) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
 
 -- resumedGame with Bob's seat the search bot ('searching'), its answers
 -- stored and kept alongside the page's (Game.remembered).
 againstSearch :: (Monad m) => NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> State.StateT Resumed m (Either Text.Text (Result.Result, GameState.GameState))
 againstSearch matchup =
   let seat pid = if pid == S.bob then Game.remembered nextStored (\reply -> State.modify' (\r -> r {kept = reply : kept r})) searching else Game.wired (S.fixtureRegistry []) resuming
-   in Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\(pid, _) -> (pid, seat pid)) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty matchup
+   in Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\(pid, _) -> (pid, seat pid)) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
 
 -- The search bot, at 2 samples cut off after 40 prompts, noting each search.
 searching :: (Monad m) => Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play (State.StateT Resumed m))

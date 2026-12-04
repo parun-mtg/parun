@@ -675,6 +675,8 @@ event naming reader view logged = case LoggedEvent.event logged of
   GameEvent.MulliganDeclared d -> case MulliganDeclared.decision d of
     MulliganDecision.Keep -> said [acts naming reader (MulliganDeclared.player d) "keeps"]
     MulliganDecision.Mulligan -> said [acts naming reader (MulliganDeclared.player d) "mulligans, bottoming", count (MulliganDeclared.bottomCount d) "card"]
+  GameEvent.PickedToChooseStarter pid -> said [acts naming reader pid "is picked at random to choose who plays first"]
+  GameEvent.StartingPlayerDetermined pid -> said [acts naming reader pid "plays first"]
   GameEvent.StepBegan {} -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.CardArrived {} -> Nothing

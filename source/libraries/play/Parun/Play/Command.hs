@@ -222,14 +222,15 @@ play :: (Stack.HasCallStack) => Protocol.Exchange IO -> PlayOptions.PlayOptions 
 play send options prior registry settings decks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (PlayOptions.seed options)
-  (outcome, recorded) <- game (Text.pack "parun play") send (pure Nothing) (const (pure ())) [] (pure ()) options prior registry settings decks seed
+  (outcome, recorded) <- game (TextIO.hPutStrLn IO.stderr) (Text.pack "parun play") send (pure Nothing) (const (pure ())) [] (pure ()) options prior registry settings decks seed
   Monad.forM_ (PlayOptions.save options) (`save` recorded)
   case outcome of
     Right (result, _) -> (if PlayOptions.json options then TextIO.hPutStrLn IO.stderr else TextIO.putStrLn) (Wording.result Wording.unnamed Nothing result)
     Left reason -> TextIO.hPutStrLn IO.stderr (Text.pack "Stopped: " <> reason <> Text.pack ".")
   TextIO.hPutStrLn IO.stderr (Text.pack "Seed " <> Key.toHex seed <> Text.pack ".")
 
--- | A game played with `client` among the decks, seat 1's first, under
+-- | A game played with `client` among the decks, seat 1's first, who plays
+-- first told through `report` (Game.starter) and logged (Driver.match), under
 -- `settings`' options and format, the one 'settle' names (CR 800.2, 100.2),
 -- from the generator keyed by `seed`, its scenario's description naming both: its result and final state,
 -- or why it stopped first (Game.run), the end of input before a seat chose
@@ -241,20 +242,22 @@ play send options prior registry settings decks = do
 -- has one, and otherwise given to `kept` ('answerer'), its search waiting
 -- on `breathe` at each step and timed by 'timed' at the think limit.
 -- `watchers` see every prompt too.
-game :: (Stack.HasCallStack) => Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
-game client send stored kept watchers breathe options prior registry settings decks seed = do
+game :: (Stack.HasCallStack) => (Text.Text -> IO ()) -> Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
+game report client send stored kept watchers breathe options prior registry settings decks seed = do
   let reference :: Registry.Registry IO
       reference = Registry.hoist (pure . Identity.runIdentity) registry
   let count = Natural.length decks
       numbers = NonEmpty.zipWith const (NonEmpty.iterate (+ 1) 1) decks
       ask chooser among = fmap (fmap ((+ 1) . PlayerId.unwrap)) (Protocol.playOrDraw send (idOf chooser) (fmap idOf among))
-  (starter, generator) <- State.runStateT (Game.starter (TextIO.hPutStrLn IO.stderr) ask numbers options) (Generator.fromKey seed)
+  (starter, generator) <- State.runStateT (Game.starter report ask numbers options) (Generator.fromKey seed)
   let orders = Map.fromList (fmap (\n -> (idOf n, GraveyardOrder.Matters)) (Set.toList (PlayOptions.arrangesGraveyard options)))
+      -- Not implemented: the seat picked to choose who plays first, in the
+      -- scenario, so its replay's log omits it (#10934).
       record = saved (Registry.printings registry) (Text.pack "Played with " <> client <> Text.pack ", seed " <> Key.toHex seed <> Text.pack ".") settings orders
   case starter of
     -- No seat chose who plays first: the game never began.
     Nothing -> pure (Left (Text.pack "end of input"), record (seated 1 decks) Seq.empty)
-    Just first -> do
+    Just (first, picked) -> do
       memories <- IORef.newIORef Map.empty
       aims <- IORef.newIORef Map.empty
       let matchup = seated first decks
@@ -272,7 +275,7 @@ game client send stored kept watchers breathe options prior registry settings de
             asked <- IORef.readIORef pending
             Monad.forM_ asked $ \(gs, depth) -> IORef.modifyIORef' entries (|> Record.conceding (labels count) gs depth pid)
             pure (Left (Text.pack "conceded"))
-      outcome <- Game.run (rewinding leavingIO) reference settings (PlayOptions.limits options) observers seats generator orders matchup `Exception.catches` [Exception.Handler interrupted, Exception.Handler conceded]
+      outcome <- Game.run (rewinding leavingIO) reference settings (PlayOptions.limits options) observers seats generator orders (fmap idOf picked) matchup `Exception.catches` [Exception.Handler interrupted, Exception.Handler conceded]
       timeline <- IORef.readIORef entries
       pure (outcome, record matchup timeline)
 

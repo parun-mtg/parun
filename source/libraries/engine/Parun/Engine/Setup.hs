@@ -606,6 +606,8 @@ newGame perform matchup = do
   State.modify' GrandMelee.handOut
   countFirstTurn
   seated <- State.gets GameState.seating
+  -- CR 103.1: the starting player, now that nothing above supersedes it.
+  Monad.forM_ (Maybe.listToMaybe seated) (State.modify' . Event.recordEvent . GameEvent.StartingPlayerDetermined)
   -- CR 103.2b: the companion reveal round, after every starting deck is recorded
   -- (CR 103.2a, createDeck above) and before CR 103.5's opening hands -- rule
   -- 103.2's steps come first, and rule 702.139b's condition reads the deck rather

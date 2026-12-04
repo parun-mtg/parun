@@ -140,3 +140,29 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
       let mine = asking you (Just shown)
           theirs = asking them (Just board)
       Spec.assertEq s (Seat.latest (Seat.keepAsked theirs (Seat.keepAsked mine fresh))) (Map.fromList [(you, mine), (them, theirs)])
+
+  Spec.describe s "heed" $ do
+    let request = asking you (Just board)
+        asked = Seat.keepAsked request fresh
+        reading = Web.Card.MkReading object text True
+    Spec.it s "shows a card tapped while watching on the question asked next, dropping a reply" $ do
+      let (after, asks) = Seat.heed lookUp [Web.Question.MkRead object, Web.Question.MkAnswer (R.Number 0)] asked
+      Spec.assertEqWith s "shown" (Seat.readOn lookUp request after) (Just reading)
+      Spec.assertEqWith s "asks" asks []
+
+    Spec.it s "closes the sheet, keeps the level and redraws the board, in the order tapped" $ do
+      let (after, _) = Seat.heed lookUp [Web.Question.MkRead object, Web.Question.MkClose, Web.Question.MkLevel Web.Question.MkAutoPass] asked {Seat.watched = Just shown}
+      Spec.assertEqWith s "closed" (Seat.readOn lookUp request after) Nothing
+      Spec.assertEqWith s "level" (Seat.level after) Web.Question.MkAutoPass
+      Spec.assertEqWith s "watched" (Seat.watched after) Nothing
+
+    Spec.it s "concedes for the seat the screen faces and leaves for home" $ do
+      let (after, asks) = Seat.heed lookUp [Web.Question.MkConcede, Web.Question.MkHome] asked
+      Spec.assertEqWith s "conceding" (Seat.conceding after) (Set.singleton you)
+      Spec.assertEqWith s "asks" asks [Seat.MkConcedes you, Seat.MkGoesHome]
+
+    Spec.it s "drops every other tap, leaving the board as watched" $ do
+      let (after, asks) = Seat.heed lookUp [Web.Question.MkAnswer (R.Number 0), Web.Question.MkSubmit, Web.Question.MkPeek object] asked {Seat.watched = Just shown}
+      Spec.assertEqWith s "watched" (Seat.watched after) (Just shown)
+      Spec.assertEqWith s "screen" (Seat.onScreen after) Nothing
+      Spec.assertEqWith s "asks" asks []

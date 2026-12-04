@@ -4691,7 +4691,7 @@ castMoveQuiet effects grants pcs off pid gs =
       quiet oid (cost, restrictions, ability, _) =
         let adjustments = manaActivationAdjustmentsGiven effects pid (ActivatedAbility.keyword =<< ability) (ActivatedAbility.name =<< ability) oid gs
          in not (any ActivationRestriction.readsCastMove restrictions || any drawsOnCards (Cost.components (plusComponents adjustments cost)))
-   in all (\oid -> all (quiet oid) (Mana.manaRoutesOfGiven routesBoard oid gs)) (own <> others <> offBoard)
+   in all (\oid -> all (quiet oid) (Mana.manaRoutesOfGiven (Mana.sourceProjection routesBoard oid gs) oid gs)) (own <> others <> offBoard)
 
 -- CR 601.2a: does this component choose among, or name, cards off the
 -- battlefield -- in a hand, a graveyard, a library or exile -- or the card the
@@ -7902,7 +7902,7 @@ tapForManaWith perform window inFlight refused activator oid = do
   -- (Mana.manaRoutesOfGiven), which is what a source with no route left to
   -- choose answers as refused. A FENCE: the offer and the filter below agree,
   -- so this only keeps payManaWindow's loop finite should they ever not.
-  let everyRoute = Set.fromList (fmap (\(_, _, ability, _) -> (oid, ability)) (Mana.manaRoutesOfGiven Map.empty oid gs))
+  let everyRoute = Set.fromList (fmap (\(_, _, ability, _) -> (oid, ability)) (Mana.manaRoutesOfGiven (Projection.project oid gs) oid gs))
   case Game.lookupObject oid gs of
     Nothing -> pure (False, noActivations, [], everyRoute)
     Just _ -> do

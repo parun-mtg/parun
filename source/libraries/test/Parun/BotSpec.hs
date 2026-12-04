@@ -810,7 +810,7 @@ oid = ObjectId.MkObjectId 7
 data Answered = MkAnswered {within :: Bool, attacked :: Bool}
 
 played :: Word.Word32 -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> ((Result.Result, GameState.GameState), [Answered])
-played seed matchup = State.runState (State.evalStateT (Driver.match Program.foldProgramM [watching] seats GameSettings.plain Limits.standard Map.empty matchup) (S.seeded seed)) []
+played seed matchup = State.runState (State.evalStateT (Driver.match Program.foldProgramM [watching] seats GameSettings.plain Limits.standard Map.empty Nothing matchup) (S.seeded seed)) []
 
 -- played's game stopped where turn `turn` ends, with no result to wait for.
 playedTo :: Natural.Natural -> Word.Word32 -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (GameState.GameState, [Answered])

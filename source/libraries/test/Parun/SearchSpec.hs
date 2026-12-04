@@ -705,7 +705,7 @@ capturing s registry seed what found = do
 -- 'capturing' in a game of these decks.
 capturingIn :: forall m n x. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> NonEmpty.NonEmpty Deck.Deck -> Word.Word32 -> String -> (forall r. Asked.Asked GameState.GameState r -> Maybe (GameState.GameState, x)) -> m (GameState.GameState, x)
 capturingIn s decks seed what found = do
-  (_, taken) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded seed) Map.empty (Command.seated 1 decks)) Nothing
+  (_, taken) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded seed) Map.empty Nothing (Command.seated 1 decks)) Nothing
   maybe (Spec.assertFailure s ("no " <> what <> " from turn 3 on")) pure taken
   where
     lifted :: Registry.Registry (State.StateT (Maybe (GameState.GameState, x)) m)
@@ -757,7 +757,7 @@ fewerBears s registry seed taken kept = do
 afterPlay :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Word.Word32 -> (GameState.GameState -> Action.Action -> Bool) -> m (GameState.GameState, [Search.Watched])
 afterPlay s registry seed taken = do
   decks <- fmap snd <$> BotSpec.bears s registry
-  (_, (_, found)) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [Search.watching (\f -> State.modify' (\(plays, found) -> let kept = f plays in kept `seq` (kept, found)))] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded seed) Map.empty (Command.seated 1 decks)) ([], Nothing)
+  (_, (_, found)) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [Search.watching (\f -> State.modify' (\(plays, found) -> let kept = f plays in kept `seq` (kept, found)))] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded seed) Map.empty Nothing (Command.seated 1 decks)) ([], Nothing)
   maybe (Spec.assertFailure s "no decision after an informative play") pure found
   where
     lifted :: Registry.Registry (State.StateT ([Search.Watched], Maybe (GameState.GameState, [Search.Watched])) m)
@@ -789,7 +789,7 @@ afterPlay s registry seed taken = do
 recalling :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, Map.Map PlayerId.PlayerId Search.Memory)
 recalling s registry = do
   decks <- fmap snd <$> BotSpec.bears s registry
-  (_, (_, taken)) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [Search.remembering (\f -> State.modify' (\(memories, taken) -> let kept = f memories in kept `seq` (kept, taken)))] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded 5) Map.empty (Command.seated 1 decks)) (Map.empty, Nothing)
+  (_, (_, taken)) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [Search.remembering (\f -> State.modify' (\(memories, taken) -> let kept = f memories in kept `seq` (kept, taken)))] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded 5) Map.empty Nothing (Command.seated 1 decks)) (Map.empty, Nothing)
   maybe (Spec.assertFailure s "no decision from turn 3 on") pure taken
   where
     lifted :: Registry.Registry (State.StateT (Map.Map PlayerId.PlayerId Search.Memory, Maybe (GameState.GameState, Map.Map PlayerId.PlayerId Search.Memory)) m)

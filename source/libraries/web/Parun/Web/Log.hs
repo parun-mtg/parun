@@ -221,7 +221,7 @@ linking known reading t =
         [] -> Mana.rich t
         (at, name, oid) : _ ->
           Mana.rich (Text.take at t)
-            <> [Element.el "button" ["log-card"] [Element.attr "type" (Text.pack "button"), Element.on "click" (reading oid)] [Element.text name]]
+            <> [Element.el "button" ["log-card", "reads"] [Element.attr "type" (Text.pack "button"), Element.on "click" (reading oid)] [Element.text name]]
             <> linking known reading (Text.drop (at + Text.length name) t)
 
 -- | The names of the objects the view shows, each to one object, a card on

@@ -1,6 +1,7 @@
 -- CR 101.2 / 613.11: the continuous effects that FORBID a permanent one game
--- action -- a sacrifice (CR 701.21a), being turned face up (CR 708) or gaining
--- a designation (CR 701.60a).
+-- action -- a sacrifice (CR 701.21a), being turned face up (CR 708), phasing
+-- in (CR 702.26c), transforming (CR 701.27a) or gaining a designation (CR
+-- 701.60a).
 -- One of the modules on the axis CR 613.11 reaches past the layer system
 -- (alongside Parun.Engine.PlayerEffect, Parun.Engine.BlockRequirement,
 -- Parun.Engine.AttackRequirement, Parun.Engine.CombatRestriction and
@@ -23,7 +24,9 @@
 -- (Parun.Engine.FaceDown.canTurnFaceUp) and an effect must not turn the
 -- permanent over (Parun.Engine.Event.turnFaceUpByEffect). Gaining a designation
 -- is never offered, so its one place is the Effect.Designate arm
--- (Parun.Engine.Resolve.Arms.Objects.designate).
+-- (Parun.Engine.Resolve.Arms.Objects.designate). Transforming is never
+-- offered either; Parun.Engine.Event.restrictsTransform gates every
+-- instruction, and Parun.Engine.Daytime.dueToTurn the CR 702.145c/f sweep.
 module Parun.Engine.ObjectRestriction where
 
 import qualified Data.Set as Set
@@ -39,7 +42,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- CR 101.2: which of `candidates` an effect in force right now says can't
 -- undergo `action` -- Garland, Royal Kidnapper's "can't be sacrificed", Unable
 -- to Scream's "can't be turned face up", Airtight Alibi's "can't become
--- suspected".
+-- suspected", Bound by Moonsilver's "can't ... transform".
 --
 -- A set of ids and not a per-candidate predicate, for the reason
 -- Parun.Engine.CombatRestriction.restricted gives: a caller narrowing a whole

@@ -843,7 +843,7 @@ trigger n = case Node.tag n of
     f <- fmap (\g -> conjoined [g, Filter.IsInZone Zone.Battlefield]) (permanents outermost who)
     relation <- players whom
     Monad.unless (relation == PlayerRelation.AnyPlayer) (Node.untranslated n)
-    Right (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative relation))) 0 TriggerFrequency.FirstTimeEachTurn), bound [("Trigger_ThatPermanent", Oracle.Trigger.combatDamager), ("Trigger_ThatCreature", Oracle.Trigger.combatDamager)])
+    Right (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative relation))) 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence), bound [("Trigger_ThatPermanent", Oracle.Trigger.combatDamager), ("Trigger_ThatCreature", Oracle.Trigger.combatDamager)])
   "AtTheBeginningOfAPlayersUpkeep" -> step (Phase.Beginning BeginningStep.Upkeep)
   "AtTheBeginningOfAPlayersDrawStep" -> step (Phase.Beginning BeginningStep.DrawStep)
   "AtTheBeginningOfAPlayersEndStep" -> step (Phase.Ending EndingStep.EndStep)
@@ -929,7 +929,7 @@ trigger n = case Node.tag n of
       (who, whom) <- pair n
       Monad.unless (single who == Just "ThisPermanent") (Node.untranslated n)
       relation <- players whom
-      Right (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.singleton (DamageRecipient.Player (PlayerRef.Relative relation))) 0 TriggerFrequency.EveryTime), bound [("Trigger_ThatCreature", Oracle.Target.selfSlot), ("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer)])
+      Right (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.singleton (DamageRecipient.Player (PlayerRef.Relative relation))) 0 TriggerFrequency.EveryTime Batching.EachOccurrence), bound [("Trigger_ThatCreature", Oracle.Target.selfSlot), ("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer)])
     step phase = do
       whose <- Node.argument n
       scope <- case singlePlayer whose of

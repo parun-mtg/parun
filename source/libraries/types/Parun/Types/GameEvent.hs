@@ -621,4 +621,8 @@ data GameEvent
     StickerPut StickerPut.StickerPut
   | -- | CR 103.5: a player declared whether they will take a mulligan.
     MulliganDeclared MulliganDeclared.MulliganDeclared
+  | -- | CR 103.1: the player picked at random to choose the starting player.
+    PickedToChooseStarter PlayerId.PlayerId
+  | -- | CR 103.1: the starting player, as setup settles it (Parun.Engine.Setup.newGame).
+    StartingPlayerDetermined PlayerId.PlayerId
   deriving (Eq, Ord, Show)

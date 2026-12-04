@@ -497,7 +497,7 @@ watching naming facing deciding conceded request screen = do
           | PlayerView.active b /= PlayerView.viewer b -> Text.unpack (Wording.player naming (PlayerView.active b)) <> " is taking their turn\x2026"
         _ -> "Moving on\x2026"
       shown = request {Request.view = fmap (\b -> b {PlayerView.priority = Nothing}) (Request.view request), Request.question = (Request.question request) {Question.offer = R.Null}}
-  pure . table naming shown screen (autoPass (level screen)) (if null deciding then barControls False Nothing else barControls True (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (\o -> Card.MkCue [] (MkRead (ObjectView.object o)) Nothing) (const Nothing)) $
+  pure . table naming shown screen (autoPass (level screen)) (if null deciding then barControls False Nothing else barControls True (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing)) $
     foldMap (pure . eyebrow naming) (Request.view request) <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
 
 -- | What the game waits on while these seats decide, or the other
@@ -763,7 +763,7 @@ cues naming request chosen focused =
               pure (g, Int.toNaturalSaturating i)
         pure $ case pick of
           Just (g, i) -> Card.MkCue ["attacking", if Set.member (g, i) chosen then "chosen" else "choosable"] (MkToggle g i) Nothing
-          Nothing -> Card.MkCue ["attacking"] (MkRead oid) Nothing
+          Nothing -> reader ["attacking"] oid
       objectCue o =
         let oid = ObjectView.object o
          in case (blockerCue oid, attackerCue oid, Map.lookup oid objects, Map.lookup oid sources) of
@@ -779,17 +779,21 @@ cues naming request chosen focused =
                   (MkAnswer source)
                   Nothing
               _ ->
-                Card.MkCue
+                reader
                   ( do
                       Monad.guard (Set.member oid acting)
                       ["playable"]
                   )
-                  (MkRead oid)
-                  Nothing
+                  oid
       -- Every tile previews its sheet under a resting pointer, and opens it
       -- on a long press, which leaves a pick it toggles unmade.
       previewing o = (objectCue o) {Card.peek = Just (MkPeek (ObjectView.object o), MkUnpeek, MkRead (ObjectView.object o))}
    in Board.MkMarks previewing (\pid -> fmap toggled (Map.lookup pid players))
+
+-- | A tile with these marks whose tap only reads its card, marked so
+-- ("reads") for style.css to take it while the page is busy.
+reader :: [String] -> ObjectId.ObjectId -> Card.Cue Event
+reader extra oid = Card.MkCue (extra <> ["reads"]) (MkRead oid) Nothing
 
 withMark :: Card.Cue msg -> [String] -> Card.Cue msg
 withMark cue extra = cue {Card.marks = Card.marks cue <> extra}
@@ -2029,20 +2033,7 @@ looking naming shown oids answer =
     ( do
         oid <- oids
         Just o <- [Wording.recalled shown oid]
-        pure
-          ( Card.tile
-              naming
-              shown
-              ( Card.MkCue
-                  ( do
-                      Monad.guard (Maybe.isJust (answer oid))
-                      ["choosable"]
-                  )
-                  (maybe (MkRead oid) MkAnswer (answer oid))
-                  (Just (MkPeek oid, MkUnpeek, MkRead oid))
-              )
-              o
-          )
+        pure (Card.tile naming shown ((maybe (reader [] oid) (\reply -> Card.MkCue ["choosable"] (MkAnswer reply) Nothing) (answer oid)) {Card.peek = Just (MkPeek oid, MkUnpeek, MkRead oid)}) o)
     )
 
 -- | A label naming a player, the seat itself named as its table names it

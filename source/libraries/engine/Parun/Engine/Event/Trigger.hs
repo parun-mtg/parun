@@ -644,6 +644,8 @@ movedOf event = case event of
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
+  GameEvent.PickedToChooseStarter _ -> Nothing
+  GameEvent.StartingPlayerDetermined _ -> Nothing
   -- The Moved event emitted by the same discard is the zone change; this one
   -- says the move WAS a discard (CR 701.9a).
   GameEvent.Discarded {} -> Nothing
@@ -818,6 +820,8 @@ participants event =
         GameEvent.BecameMonarch pid -> player pid
         GameEvent.TookInitiative pid -> player pid
         GameEvent.MulliganDeclared d -> player (MulliganDeclared.player d)
+        GameEvent.PickedToChooseStarter pid -> player pid
+        GameEvent.StartingPlayerDetermined pid -> player pid
         GameEvent.Discarded d -> ([Discarded.card d], [Discarded.player d])
         GameEvent.Milled m -> (Foldable.toList (Milled.cards m), [Milled.player m])
         GameEvent.Drew d -> player (Drew.player d)
@@ -1256,8 +1260,10 @@ batchScoped condition = case condition of
   -- creatures connecting are two). A named recipient is one occurrence per
   -- recipient: CR 510.1b sends an unblocked attacker's damage to the one player
   -- or battle it attacks. "For the first time each turn" is one occurrence per
-  -- damager however many players it reached (Stensia's "one or more players").
-  TriggerCondition.DealsDamage watched -> Set.null (DamageTrigger.recipients watched) || DamageTrigger.frequency watched == TriggerFrequency.FirstTimeEachTurn
+  -- damager however many players it reached (Stensia's "one or more players"),
+  -- and so is OneOrMore every time (Briarbridge Patrol's "one or more
+  -- creatures").
+  TriggerCondition.DealsDamage watched -> Set.null (DamageTrigger.recipients watched) || DamageTrigger.frequency watched == TriggerFrequency.FirstTimeEachTurn || DamageTrigger.batching watched == Batching.OneOrMore
   -- "Is dealt damage" is one occurrence per damaged permanent however many
   -- sources dealt it at once (Ripjaw Raptor's and Fungusaur's rulings), split
   -- by batchPartition, or one for the whole batch where wholeBatch says so
@@ -1700,6 +1706,8 @@ eventTriggersGiven scope standing events gs =
         GameEvent.BecameMonarch _ -> Map.empty
         GameEvent.TookInitiative _ -> Map.empty
         GameEvent.MulliganDeclared _ -> Map.empty
+        GameEvent.PickedToChooseStarter _ -> Map.empty
+        GameEvent.StartingPlayerDetermined _ -> Map.empty
         GameEvent.Discarded {} -> Map.empty
         GameEvent.Drew {} -> Map.empty
         GameEvent.Revealed {} -> Map.empty
@@ -2015,6 +2023,8 @@ eventTriggersGiven scope standing events gs =
         GameEvent.BecameMonarch _ -> Map.empty
         GameEvent.TookInitiative _ -> Map.empty
         GameEvent.MulliganDeclared _ -> Map.empty
+        GameEvent.PickedToChooseStarter _ -> Map.empty
+        GameEvent.StartingPlayerDetermined _ -> Map.empty
         -- A reveal is not a cycling, whatever it showed. `revealedInHand` below is
         -- what hangs an ability on the card a reveal names.
         GameEvent.Revealed {} -> Map.empty
@@ -2258,6 +2268,8 @@ eventTriggersGiven scope standing events gs =
         GameEvent.BecameMonarch _ -> Map.empty
         GameEvent.TookInitiative _ -> Map.empty
         GameEvent.MulliganDeclared _ -> Map.empty
+        GameEvent.PickedToChooseStarter _ -> Map.empty
+        GameEvent.StartingPlayerDetermined _ -> Map.empty
         GameEvent.Revealed {} -> Map.empty
         GameEvent.KeptDrawUnrevealed {} -> Map.empty
         GameEvent.Looked {} -> Map.empty
@@ -2393,6 +2405,8 @@ eventTriggersGiven scope standing events gs =
         GameEvent.BecameMonarch _ -> Map.empty
         GameEvent.TookInitiative _ -> Map.empty
         GameEvent.MulliganDeclared _ -> Map.empty
+        GameEvent.PickedToChooseStarter _ -> Map.empty
+        GameEvent.StartingPlayerDetermined _ -> Map.empty
         GameEvent.AttackerDeclared {} -> Map.empty
         GameEvent.BecameBlocking {} -> Map.empty
         GameEvent.BlocksDeclared {} -> Map.empty
@@ -4289,6 +4303,8 @@ resnapshot gs without event =
         GameEvent.BecameMonarch {} -> Just event
         GameEvent.TookInitiative {} -> Just event
         GameEvent.MulliganDeclared {} -> Just event
+        GameEvent.PickedToChooseStarter {} -> Just event
+        GameEvent.StartingPlayerDetermined {} -> Just event
         GameEvent.Discarded {} -> Just event
         GameEvent.Milled {} -> Just event
         GameEvent.Drew {} -> Just event

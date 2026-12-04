@@ -158,6 +158,8 @@ document.addEventListener("keydown", (event) => {
 });
 // Leaving for the home screen goes through the turn bar's menu button,
 // which carries the game's "home" event while the seat is asked.
+// This event and "concede" come from the menu, outside the view, so carry
+// no version.
 const leave = settings.querySelector(".leave");
 const leaveButton = document.getElementById("leave-button");
 leaveButton.addEventListener("click", () => {
@@ -269,15 +271,21 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+// The version of the view the page shows (Parun.Web.Wire), sent with each
+// event made on it, so the engine drops one made on a view it has moved past.
+let shownVersion = 0;
+
 function apply(json) {
   document.body.classList.remove("busy");
+  const { version, patches } = JSON.parse(json);
+  shownVersion = version;
   const hadSheet = root.querySelector(".sheet-backdrop:not(.peek) .sheet") !== null;
   const before = lives();
   const docked = dockHeight();
   const focused = document.activeElement;
   arrived = [];
   unkey();
-  for (const patch of JSON.parse(json)) {
+  for (const patch of patches) {
     const node = at(patch.path);
     switch (patch.op) {
       case "replace":
@@ -424,10 +432,11 @@ for (const type of events) {
     if (type === "change" && event.target.matches?.('input[type="file"]')) {
       const file = event.target.files?.[0];
       event.target.value = "";
-      if (file) file.text().then((text) => engine.postMessage({ type, path, value: text }));
+      const version = shownVersion;
+      if (file) file.text().then((text) => engine.postMessage({ type, version, path, value: text }));
       return;
     }
-    engine.postMessage({ type, path, value: String(event.target.value ?? "") });
+    engine.postMessage({ type, version: shownVersion, path, value: String(event.target.value ?? "") });
     // A typed line is sent once; the box is ready for the next. A filter
     // (an "input" handler) keeps what is typed.
     if (type === "change" && event.target.dataset.clear !== undefined) event.target.value = "";
@@ -486,8 +495,9 @@ function peek(card, at) {
   if (path === null) return;
   peeking = card;
   pointer = at;
-  engine.postMessage({ type: "peek", path, value: "" });
+  engine.postMessage({ type: "peek", version: shownVersion, path, value: "" });
 }
+// Any card's "unpeek" ends the preview, so it skips the version check.
 function unpeek(card) {
   peeking = null;
   const path = pathOf(card);
@@ -562,7 +572,7 @@ function readCard(card) {
   const path = card.isConnected ? pathOf(card) : null;
   if (path === null) return;
   endPeek();
-  engine.postMessage({ type: "read", path, value: "" });
+  engine.postMessage({ type: "read", version: shownVersion, path, value: "" });
 }
 function letGo() {
   if (hold === null) return;
@@ -835,6 +845,7 @@ document.addEventListener("keydown", (event) => {
 
 engine.onmessage = ({ data }) => {
   if ("patches" in data) apply(data.patches);
+  else if ("dropped" in data) document.body.classList.remove("busy");
   else if ("phase" in data) note(data.phase);
   else if ("cardChunks" in data) cardChunks = data.cardChunks;
   else if ("save" in data) localStorage.setItem(deckKey + data.save.slug, data.save.text);

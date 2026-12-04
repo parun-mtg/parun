@@ -66,7 +66,7 @@ import qualified Parun.Web.Mana as Mana
 
 -- | How a tile looks beyond the object itself, and what tapping it sends.
 data Cue msg = MkCue
-  { -- | Extra classes: "playable", "choosable", "chosen".
+  { -- | Extra classes: "playable", "choosable", "chosen", "reads".
     marks :: [String],
     tap :: msg,
     -- | What a pointer resting on the tile sends, what leaving it does, and
