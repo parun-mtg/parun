@@ -268,11 +268,11 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
             Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating (NonEmpty.singleton (Common.bakeTokenCharacteristics (Quantity.evaluateFor viewOf context gs resolving source) written, Nothing)) shown (Integer.toNaturalSaturating n) (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks resolving gs))
       _ -> pure []
   -- CR 701.16a: each Clue asked for is one investigate by its creator, in
-  -- APNAP order, each its own event so "for the first time each turn" (CR
-  -- 603.2) sees one first. Erdwal Illuminator's scenarios prove it.
+  -- APNAP order, so "investigate twice" is two. Erdwal Illuminator's
+  -- scenarios prove it.
   Monad.when investigate . Monad.forM_ creators $ \creating ->
     case Common.evaluateForRecipient viewOf context gs resolving source creating quantity of
-      Just n | n > 0 -> Monad.replicateM_ (fromInteger n) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Investigate creating))))
+      Just n | n > 0 -> Monad.replicateM_ (Integer.toIntSaturating n) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Investigate creating))))
       _ -> pure ()
   -- CR 607.2c / 607.5: `minted` were created with `source`.
   Monad.when linked (State.modify' (\g -> foldr (Common.linkEntrant resolving source) g minted))

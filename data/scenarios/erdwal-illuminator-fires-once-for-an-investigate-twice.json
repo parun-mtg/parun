@@ -140,7 +140,7 @@
       "check": {
         "View": {
           "is": [
-            "trigger of $satchel"
+            "trigger of Detective's Satchel"
           ],
           "of": "Stack"
         }

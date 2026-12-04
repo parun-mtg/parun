@@ -27,6 +27,16 @@
             "card": "Island",
             "label": "i3",
             "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i4",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i5",
+            "ready": true
           }
         ],
         "hand": [
@@ -120,14 +130,15 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Erdwal Illuminator investigates once more on its controller's first investigate each turn only: two Deduces make three Clues, not four, and the next turn's first investigate fires it again",
+  "description": "Erdwal Illuminator investigates once more on its controller's first investigate each turn only: two Deduces make three Clues, not four, and a Deduce in bob's upkeep, the next turn, fires it again",
   "timeline": [
     {
       "do": {
         "Cast": {
           "mana": [
             "$i0",
-            "$i1"
+            "$i1",
+            null
           ],
           "object": "$d1"
         }
@@ -192,7 +203,8 @@
         "Cast": {
           "mana": [
             "$i2",
-            "$i3"
+            "$i3",
+            null
           ],
           "object": "$d2"
         }
@@ -235,8 +247,8 @@
       "do": {
         "Cast": {
           "mana": [
-            "$i0",
-            "$i1"
+            "$i4",
+            "$i5"
           ],
           "object": "$d3"
         }
