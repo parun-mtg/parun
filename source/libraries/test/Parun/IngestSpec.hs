@@ -41,6 +41,8 @@ import qualified Parun.Types.TypeLine as TypeLine
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> n ()
 spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
+  -- The cards the suite already loaded, so no test reads the root again.
+  let registry = Registry.registryOver (Registry.rootIn dataRoot) corpus :: Registry.Registry IO
   -- The invariant the renderer exists for: each face of a card it renders
   -- says what the face's Oracle text says, in one of the wordings Oracle uses
   -- for it.
@@ -96,7 +98,6 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
     Spec.assertEq s missing []
 
   Spec.it s "render answers for a pool card it renders and not for a split card" $ do
-    registry <- Registry.fileRegistry (Registry.rootIn dataRoot)
     elves <- Registry.named registry "Llanowar Elves"
     Spec.assertEq s (fmap (fmap Oracle.render) elves) (Right (Just (Just (Text.pack "{T}: Add {G}."))))
     angel <- Registry.named registry "Serra Angel"
@@ -167,7 +168,6 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- 702.14a). The rest carry a keyword's payload: a number, a mana cost, or
   -- both (CR 702.62a), Ainok Tracker's beside a bare keyword.
   Spec.it s "candidate builds the card the pool holds" $ do
-    registry <- Registry.fileRegistry (Registry.rootIn dataRoot)
     Monad.forM_
       [ ("Mountain Goat", "{\"name\":\"Mountain Goat\",\"manaCost\":\"{R}\",\"colorIndicator\":null,\"supertypes\":[],\"types\":[\"Creature\"],\"subtypes\":[\"Goat\"],\"power\":\"1\",\"toughness\":\"1\",\"text\":\"Mountainwalk (This creature can't be blocked as long as defending player controls a Mountain.)\"}"),
         ("Ornithopter", "{\"name\":\"Ornithopter\",\"manaCost\":\"{0}\",\"colorIndicator\":null,\"supertypes\":[],\"types\":[\"Artifact\",\"Creature\"],\"subtypes\":[\"Thopter\"],\"power\":\"0\",\"toughness\":\"2\",\"text\":\"Flying\"}"),
@@ -186,7 +186,6 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- Replenish is reprinted as the spell face of Eiganjo Dynastorian, whose
   -- entry drops the reminder text; the card's own entry wins.
   Spec.it s "stamp prefers the entry naming the card itself" $ do
-    registry <- Registry.fileRegistry (Registry.rootIn dataRoot)
     replenish <- Registry.named registry "Replenish"
     let own = "Return all enchantment cards from your graveyard to the battlefield. (Auras with nothing to enchant remain in your graveyard.)"
         json = "[{\"card\":\"Eiganjo Dynastorian // Replenish\",\"name\":\"Replenish\",\"text\":\"Return all enchantment cards from your graveyard to the battlefield.\"},{\"card\":\"Replenish\",\"name\":\"Replenish\",\"text\":\"" <> own <> "\"}]"
@@ -200,7 +199,6 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- without the reminder its siblings carry (#8814). The record is MTGJSON's,
   -- checked against Scryfall.
   Spec.it s "stamp leaves a hand-written card's Oracle text as the pool holds it" $ do
-    registry <- Registry.fileRegistry (Registry.rootIn dataRoot)
     cane <- Registry.named registry "Blue Mage's Cane"
     let json = "[{\"card\":\"Blue Mage's Cane\",\"name\":\"Blue Mage's Cane\",\"text\":\"Job select\\nEquipped creature gets +0/+2, is a Wizard in addition to its other types, and has \\\"Whenever this creature attacks, exile up to one target instant or sorcery card from defending player's graveyard. If you do, copy it. You may cast the copy by paying {3} rather than paying its mana cost.\\\"\\nSpirit of the Whalaqee \8212 Equip {2}\"}]"
     case (Common.parse (Text.pack json) >>= Ingest.texts, cane) of
@@ -211,7 +209,6 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- is the translation's to keep. Mishra's and Selenia's modifiers (CR
   -- 313.6, CR 313.7) are signed as MTGJSON prints them.
   Spec.it s "reprint takes the printed characteristics from the record" $ do
-    registry <- Registry.fileRegistry (Registry.rootIn dataRoot)
     Monad.forM_
       [ ("Dragon Engine", "{\"name\":\"Dragon Engine\",\"manaCost\":\"{3}\",\"supertypes\":[],\"types\":[\"Artifact\",\"Creature\"],\"subtypes\":[\"Dragon\",\"Construct\"],\"power\":\"1\",\"toughness\":\"3\",\"text\":null}"),
         ("Maro", "{\"name\":\"Maro\",\"manaCost\":\"{2}{G}{G}\",\"supertypes\":[],\"types\":[\"Creature\"],\"subtypes\":[\"Elemental\"],\"power\":\"*\",\"toughness\":\"*\",\"text\":null}"),
@@ -230,7 +227,6 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- CR 723: a preparation card's record holds a record for each face, which
   -- reprint matches to the card's faces by name.
   Spec.it s "reprint takes each face's printed characteristics from its own record" $ do
-    registry <- Registry.fileRegistry (Registry.rootIn dataRoot)
     card <- Registry.named registry "Encouraging Aviator"
     let json = "{\"name\":\"Encouraging Aviator // Jump\",\"faces\":[{\"name\":\"Encouraging Aviator\",\"manaCost\":\"{2}{U}\",\"supertypes\":[],\"types\":[\"Creature\"],\"subtypes\":[\"Bird\",\"Wizard\"],\"power\":\"2\",\"toughness\":\"3\",\"text\":null},{\"name\":\"Jump\",\"manaCost\":\"{U}\",\"supertypes\":[],\"types\":[\"Instant\"],\"subtypes\":[],\"power\":null,\"toughness\":null,\"text\":null}]}"
         stale c = c {Card.faces = fmap (\f -> f {Face.manaCost = Nothing, Face.typeLine = TypeLine.MkTypeLine Set.empty Set.empty []}) (Card.faces c)}
