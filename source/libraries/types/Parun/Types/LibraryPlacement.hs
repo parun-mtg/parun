@@ -2,13 +2,14 @@ module Parun.Types.LibraryPlacement where
 
 import qualified Parun.Types.ArrangedArrival as ArrangedArrival
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 
 -- | How a move settles CR 401.2's end, and who settles CR 401.4's order: the
--- card states the end, or the object's OWNER picks it. Griptide's "on top of its
--- owner's library" is 'Stated'; Aetherspouts' "its owner puts it on their choice
--- of the top or bottom of their library" is 'OwnerChooses'; Endurance's "on the
--- bottom of their library in a random order" is 'RandomOrder'.
+-- card states the end, or a player picks it. Griptide's "on top of its owner's
+-- library" is 'Stated'; Aetherspouts' "its owner puts it on their choice of the
+-- top or bottom of their library" is 'EndChosenBy' naming nobody; Endurance's
+-- "on the bottom of their library in a random order" is 'RandomOrder'.
 --
 -- A SIBLING of LibraryPosition rather than a third inhabitant of it, because
 -- Parun.Engine.Game.insertIntoZone turns an end into an index and sits below the
@@ -18,14 +19,15 @@ import qualified Parun.Types.Quantity as Quantity
 -- is entered, the posture the tap state and the stated position already take --
 -- settled by the move rather than by a second write afterward.
 --
--- The OWNER and not the resolving spell's controller, which is the card's own
--- text ("its owner puts it"), a CR 608.2d choice, and is the same decider CR
--- 401.4 names for the arrangement where the text names nobody else
--- ('ArrangedBy'). A reader who knows CR 608.2f's secondary sentence would
--- otherwise hand this to the controller.
+-- 'EndChosenBy' naming nobody asks the OWNER and not the resolving spell's
+-- controller, which is the card's own text ("its owner puts it"), a CR 608.2d
+-- choice, and is the same decider CR 401.4 names for the arrangement where the
+-- text names nobody else ('ArrangedBy'). A reader who knows CR 608.2f's
+-- secondary sentence would otherwise hand this to the controller.
 data LibraryPlacement
   = Stated LibraryPosition.LibraryPosition
-  | OwnerChooses
+  | -- | CR 608.2d: the named player chooses the end, or each moved object's owner where it names nobody.
+    EndChosenBy (Maybe PlayerRef.PlayerRef)
   | -- | The end is stated and the ORDER is the effect's rather than the owner's.
     -- CR 401.4 lets the owner arrange two or more cards an effect puts in one
     -- position at once; text that states a random order takes that back, so

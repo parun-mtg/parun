@@ -48,8 +48,15 @@ spec s = Spec.describe s "Parun.Codec.LibraryPlacement" $ do
     Common.assertCodec
       s
       LibraryPlacement.codec
-      LibraryPlacement.OwnerChooses
+      (LibraryPlacement.EndChosenBy Nothing)
       " {\"type\":\"OwnerChooses\"} "
+  -- Not Forgotten's "your choice of the top or bottom".
+  Spec.it s "EndChosenBy you" $
+    Common.assertCodec
+      s
+      LibraryPlacement.codec
+      (LibraryPlacement.EndChosenBy (Just (PlayerRef.Relative PlayerRelation.You)))
+      " {\"type\":\"EndChosenBy\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- A random order states its end the same way Stated does: the arm says who
   -- orders the batch, and the position it carries says where the batch lands.
   Spec.it s "RandomOrder Bottom" $
