@@ -41,7 +41,10 @@
                           },
                           "players": {
                             "type": "Named",
-                            "value": "target"
+                            "value": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
                           }
                         }
                       }

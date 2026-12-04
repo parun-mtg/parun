@@ -32,7 +32,10 @@
                           },
                           "players": {
                             "type": "Named",
-                            "value": "noAttack"
+                            "value": {
+                              "type": "InSlot",
+                              "value": "noAttack"
+                            }
                           }
                         }
                       },
@@ -57,7 +60,10 @@
                           },
                           "players": {
                             "type": "Named",
-                            "value": "noCreature"
+                            "value": {
+                              "type": "InSlot",
+                              "value": "noCreature"
+                            }
                           }
                         }
                       },
@@ -85,7 +91,10 @@
                           },
                           "players": {
                             "type": "Named",
-                            "value": "noNoncreature"
+                            "value": {
+                              "type": "InSlot",
+                              "value": "noNoncreature"
+                            }
                           }
                         }
                       }

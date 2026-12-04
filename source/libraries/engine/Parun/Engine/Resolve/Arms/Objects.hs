@@ -1669,12 +1669,14 @@ affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers d
   State.modify' $ \gs ->
     let baked = case affected of
           AffectedPlayers.Scoped scope -> [AffectedPlayers.Scoped (Plane.teamScope source gs scope)]
-          -- Through playerRefPlayers so the slot is read exactly as every
-          -- other opcode reads one, CR 608.2b's empty answer included.
-          AffectedPlayers.Named slot ->
-            fmap AffectedPlayers.Named (Slots.playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot))
-          AffectedPlayers.AllBut slot ->
-            fmap AffectedPlayers.AllBut (Slots.playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot))
+          -- Through playerRefPlayers so the reference is read exactly as every
+          -- other opcode reads one, CR 608.2b's empty answer included, and an
+          -- object's owner off CR 608.2h's last-known record (Reflector Mage's
+          -- "that creature's owner", its creature back in hand).
+          AffectedPlayers.Named ref ->
+            fmap AffectedPlayers.Named (Slots.playerRefPlayers legal resolving source controller gs ref)
+          AffectedPlayers.AllBut ref ->
+            fmap AffectedPlayers.AllBut (Slots.playerRefPlayers legal resolving source controller gs ref)
         -- CR 601.2c / 608.2b: a zone reference inside the payload is a read of
         -- this resolution's bindings, so it is baked here for the reason the
         -- Named set above is -- Sen Triplets' "that player's hand" is the
