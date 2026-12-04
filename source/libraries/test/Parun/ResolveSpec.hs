@@ -1579,7 +1579,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "the Hill Giant is 3 + its own 3 by 3" (Projection.powerOf giantId resolved, Projection.toughnessOf giantId resolved) (Just 6, Just 3)
 
 -- Add n Mountains to pid's battlefield, discarding the ids (used to bulk up a
--- pool of owned cards). replicate n () avoids a list comprehension (CLAUDE.md).
+-- pool of owned cards). replicate n () avoids a list comprehension (rules/no-list-comprehensions.yml).
 addMany :: Printing.Printing -> Int -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 addMany mountain n pid gs =
   List.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs (replicate n ())

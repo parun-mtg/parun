@@ -606,7 +606,7 @@ stepBeginsAdmits scopeNamed gs you (StepBegins.MkStepBegins wanted ordinal scope
 -- CR 500.1 / 121.1: the step under way in this game, and how many cards the
 -- player had drawn this turn before it began; Nothing before the turn's first
 -- step. Off the turn's log, whose last StepBegan is the step under way;
--- comprehensions, as Turn.stepsBegun is, so no arm falls through.
+-- pattern binds, as Turn.stepsBegun is, so no arm falls through.
 drawsBeforeStep :: PlayerId.PlayerId -> GameState.GameState -> Maybe (StepBegan.StepBegan, Natural.Type.Natural)
 drawsBeforeStep drawer gs =
   let logged = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))

@@ -777,7 +777,7 @@ beforeStep target gs =
 -- CR 500.1: every step, and every main phase, that has begun this turn, oldest
 -- first, off the turn's log. A skipped one records no beginning (CR 500.11).
 --
--- A comprehension rather than a case, so there is no fallthrough arm for a new
+-- A pattern bind rather than a case, so there is no fallthrough arm for a new
 -- GameEvent constructor to fall into.
 stepsBegun :: GameState.GameState -> [Phase.Phase]
 stepsBegun gs = do

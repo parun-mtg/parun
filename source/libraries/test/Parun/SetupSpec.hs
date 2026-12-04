@@ -488,7 +488,7 @@ greenBlackSetupSpec s registry = Spec.describe s "GreenBlackSetup" $ do
     Spec.assertEqWith s "count" (Game.objectCount gs) 120
 
 -- Add n Mountains to pid's battlefield, discarding the ids (used to bulk up a
--- pool of owned cards). replicate n () avoids a list comprehension (CLAUDE.md).
+-- pool of owned cards). replicate n () avoids a list comprehension (rules/no-list-comprehensions.yml).
 addMany :: Printing.Printing -> Int -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 addMany mountain n pid gs =
   List.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs (replicate n ())
@@ -744,7 +744,7 @@ restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
 -- zone, not the battlefield). addMany places cards on the battlefield; this
 -- helper then relocates a player's battlefield objects into their library so a
 -- test can set up a known library size without drawing. replicate/fold avoid a
--- list comprehension (CLAUDE.md).
+-- list comprehension (rules/no-list-comprehensions.yml).
 poolToLibrary :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 poolToLibrary pid gs =
   let mine = Map.keys (Map.filter (\o -> Object.owner o == pid) (GameState.objects gs))
