@@ -38,6 +38,7 @@ codec cardCodec abilityCodec = Fields.object $ do
   -- CR 111.2 under CR 109.5: elided is "you", which is all but one printing.
   creator <- Fields.defaulted "creator" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec Create.creator
   linked <- Fields.defaulted "linked" False Common.boolean Create.linked
+  investigate <- Fields.defaulted "investigate" False Common.boolean Create.investigate
   die <- Fields.defaulted "die" Nothing (Common.maybe (ShownDie.codec Quantity.codec)) Create.die
   lenders <- Fields.defaulted "triggeredAbilitiesOf" Nothing (Common.maybe ObjectRef.codec) Create.triggeredAbilitiesOf
   pure
@@ -48,6 +49,7 @@ codec cardCodec abilityCodec = Fields.object $ do
         Create.slot = slot,
         Create.creator = creator,
         Create.linked = linked,
+        Create.investigate = investigate,
         Create.die = die,
         Create.triggeredAbilitiesOf = lenders
       }

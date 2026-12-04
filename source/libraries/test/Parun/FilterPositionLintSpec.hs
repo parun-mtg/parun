@@ -4967,6 +4967,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.slot = Nothing,
                               Create.creator = PlayerRef.Relative PlayerRelation.You,
                               Create.linked = False,
+                              Create.investigate = False,
                               Create.die = Nothing,
                               Create.triggeredAbilitiesOf = Nothing
                             }
@@ -5124,6 +5125,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.slot = Nothing,
                               Create.creator = PlayerRef.Relative PlayerRelation.You,
                               Create.linked = False,
+                              Create.investigate = False,
                               Create.die = Nothing,
                               Create.triggeredAbilitiesOf = Nothing
                             }

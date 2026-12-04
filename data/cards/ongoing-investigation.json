@@ -99,6 +99,7 @@
                               }
                             ]
                           },
+                          "investigate": true,
                           "quantity": {
                             "type": "Literal",
                             "value": 1
@@ -232,6 +233,7 @@
                               }
                             ]
                           },
+                          "investigate": true,
                           "quantity": {
                             "type": "Literal",
                             "value": 1

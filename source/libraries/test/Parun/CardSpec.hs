@@ -19,6 +19,7 @@ module Parun.CardSpec where
 -- whole card written by somebody else and so an independent witness to the
 
 import qualified Control.Monad as Monad
+import qualified Data.Char as Char
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
@@ -68,6 +69,7 @@ import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Registry as Registry
 import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
@@ -992,7 +994,7 @@ playerRefPositions =
         ("win-game", Effect.WinGame (plantedPlayer "wg"), [plantedPlayer "wg"]),
         ("increase-speed", Effect.IncreaseSpeed (playerQuantity "is"), [plantedPlayer "is"]),
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
-        ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False Nothing Nothing), [plantedPlayer "cr"]),
+        ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing), [plantedPlayer "cr"]),
         ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy one (CopyOriginal.OfObject (plantedRef "cp")) EntryRiders.defaultValue Nothing [] (plantedPlayer "ccp") False Nothing), [plantedPlayer "ccp"]),
         ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj")), [plantedPlayer "cj"]),
         ("create-emblem", Effect.CreateEmblem (CreateEmblem.MkCreateEmblem () (plantedPlayer "ce")), [plantedPlayer "ce"]),
@@ -6024,7 +6026,7 @@ effectFilters effect = case effect of
   Effect.DecreaseSpeed d -> frame Unframed (quantityFilters (SpeedDecrease.quantity d))
   -- CR 111.1's token is a whole card, and every Filter position it has is one a
   -- card author can write -- the same nesting Parun.Codec's round trip walks.
-  Effect.Create (Create.MkCreate quantity card riders _ _ _ die lenders) -> frame Unframed (quantityFilters quantity <> foldMap (quantityFilters . ShownDie.result) die <> riderFilters riders) <> frame SourceHostFramed (foldMap objectRefFilters lenders) <> overFaces cardFilters card
+  Effect.Create (Create.MkCreate quantity card riders _ _ _ _ die lenders) -> frame Unframed (quantityFilters quantity <> foldMap (quantityFilters . ShownDie.result) die <> riderFilters riders) <> frame SourceHostFramed (foldMap objectRefFilters lenders) <> overFaces cardFilters card
   -- A DUPLICATE names an object rather than writing a card out, so the Filters
   -- it can carry are the ref's, framed the way CreateCopy's arm below frames its
   -- own.
@@ -6728,6 +6730,20 @@ oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout 
 -- Wax // Wane has exactly one face, so this mostly fans out over a singleton --
 -- and it is what keeps the second half of a card going unlinted from being
 -- possible at all.
+-- CR 701.16a: do a face's Oracle text and its Create.investigate flags
+-- disagree? A face saying "investigate" outside reminder text flags at least one
+-- Create, each making a Clue (CR 111.10f); any other face flags none, so a bare
+-- "create a Clue token" (Air Nomad Legacy) is no investigate.
+investigateMisflagged :: Face.Face Card.Type.Card -> Bool
+investigateMisflagged face = says /= not (null flagged) || not (all makesClue flagged)
+  where
+    says = any (`elem` fmap Text.pack ["investigate", "investigates"]) (Text.split (not . Char.isAlpha) (Text.toLower (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))))
+    flagged = fmap Create.card (filter Create.investigate (Maybe.mapMaybe created (cardAuthoredEffects face)))
+    created effect = case effect of
+      Effect.Create c -> Just c
+      _ -> Nothing
+    makesClue token = any (elem Subtype.Clue . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
+
 anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
 anyFace p = any p . Card.Type.faces
 
@@ -6829,7 +6845,7 @@ mintingSpell mint face =
 
 -- CR 111.1: "create a token", the token being `face`.
 createToken :: Face.Face Card.Type.Card -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-createToken face = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) (oneFaced face) EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False Nothing Nothing)
+createToken face = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) (oneFaced face) EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing)
 
 -- "Conjure a card named ... into your hand", the card being `face`.
 conjureCard :: Face.Face Card.Type.Card -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
@@ -7898,6 +7914,27 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 carries = any (Maybe.isJust . Face.deckLimit) faces
              in if prints == carries then Nothing else Just (path <> ": prints a deck limit " <> show prints <> " but carries one " <> show carries)
     Spec.assertEqWith s "every card printing a deck limit carries one, and only those" (Maybe.mapMaybe offends corpus) []
+  -- CR 701.16a: a face flags Create.investigate exactly when its Oracle text
+  -- investigates, so a card written as a bare Clue Create is caught. Thraben
+  -- Inspector unflagged, Air Nomad Legacy flagged and a flagged non-Clue prove
+  -- the lint is not vacuous.
+  Spec.it s "CR 701.16a a card flags Create.investigate exactly when it investigates" $ do
+    ps <- S.allPrintings s corpus
+    inspector <- S.printingOf s registry "Thraben Inspector"
+    legacy <- S.printingOf s registry "Air Nomad Legacy"
+    let reshape f effect = case effect of
+          Effect.Create c -> Effect.Create (f c)
+          other -> other
+        reflag f ability = ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap (reshape f) (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))}}
+        doctor f face = face {Face.triggeredAbilities = fmap (reflag f) (Face.triggeredAbilities face)}
+        flag b c = c {Create.investigate = b}
+        unClue c = c {Create.card = (Create.card c) {Card.Type.faces = fmap (\f -> f {Face.typeLine = (Face.typeLine f) {TypeLine.subtypes = []}}) (Card.Type.faces (Create.card c))}}
+    Spec.assertBool s (not (investigateMisflagged (S.combinedFace inspector))) "Thraben Inspector's investigate is accepted"
+    Spec.assertBool s (not (investigateMisflagged (S.combinedFace legacy))) "Air Nomad Legacy's bare Clue is accepted"
+    Spec.assertBool s (investigateMisflagged (doctor (flag False) (S.combinedFace inspector))) "an unflagged investigate is rejected"
+    Spec.assertBool s (investigateMisflagged (doctor (flag True) (S.combinedFace legacy))) "a flagged bare Clue is rejected"
+    Spec.assertBool s (investigateMisflagged (doctor unClue (S.combinedFace inspector))) "a flagged non-Clue is rejected"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace investigateMisflagged . Printing.card) ps)) []
   -- CR 407.3: only an ante card adds a card to the ante or changes a card's
   -- owner, and CR 407.4 makes Effect.Ante the only road into the ante: a
   -- MoveToZone into the ante has no player to check ownership against.
@@ -8520,7 +8557,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.activatedAbilities =
                 [ oneEffectActivated
                     (costOf [])
-                    (Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) tokenLiar EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False Nothing Nothing))
+                    (Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) tokenLiar EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing))
                 ]
             }
     Spec.assertEqWith s "no printing writes the key" (fmap (S.nameOf . Printing.card) offenders) []
@@ -8552,7 +8589,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           concatMap
             (NonEmpty.toList . Card.Type.faces)
             ( Maybe.mapMaybe
-                (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _) -> Just token; _ -> Nothing)
+                (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
                 (cardResolutionEffects face)
             )
         tokens = concatMap (overFaces tokensOf . Printing.card) ps
@@ -8565,7 +8602,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     case concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
-          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _) -> Just token; _ -> Nothing)
+          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
           (cardResolutionEffects (S.combinedFace doomedTraveler))
       ) of
       [token] -> do
@@ -8585,7 +8622,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     case concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
-          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _) -> Just token; _ -> Nothing)
+          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
           (cardResolutionEffects (S.combinedFace inkshield))
       ) of
       [token] -> do
@@ -8601,7 +8638,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     case concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
-          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _) -> Just token; _ -> Nothing)
+          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
           (cardResolutionEffects (S.combinedFace tomb))
       ) of
       [token] -> do
@@ -8622,7 +8659,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       ( concatMap
           (NonEmpty.toList . Card.Type.faces)
           ( Maybe.mapMaybe
-              (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _) -> Just token; _ -> Nothing)
+              (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
               (cardResolutionEffects (S.combinedFace explorer))
           )
       )
@@ -8896,13 +8933,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         onEveryFace f card = card {Card.Type.faces = fmap f (Card.Type.faces card)}
         -- The graft on the minted TOKEN, on every face of it.
         armToken effect = case effect of
-          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _) -> Effect.Create (Create.MkCreate quantity (onEveryFace arm token) riders slot creator False Nothing Nothing)
+          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _ _) -> Effect.Create (Create.MkCreate quantity (onEveryFace arm token) riders slot creator False False Nothing Nothing)
           other -> other
         -- The same, on the BACK face of a two-faced token whose front is clean.
         armBackFace effect = case effect of
-          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _) ->
+          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _ _) ->
             let front = NonEmpty.head (Card.Type.faces token)
-             in Effect.Create (Create.MkCreate quantity (token {Card.Type.faces = front :| [arm front]}) riders slot creator False Nothing Nothing)
+             in Effect.Create (Create.MkCreate quantity (token {Card.Type.faces = front :| [arm front]}) riders slot creator False False Nothing Nothing)
           other -> other
         -- The same, on a minted EMBLEM in place of the token.
         armEmblem effect = case effect of

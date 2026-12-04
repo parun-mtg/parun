@@ -187,7 +187,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
 create :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Create.Create Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-create settle resolving source controller legal chosen (Create.MkCreate quantity card entry mSlot creator linked die lenders) = do
+create settle resolving source controller legal chosen (Create.MkCreate quantity card entry mSlot creator linked investigate die lenders) = do
   gs <- State.get
   -- CR 111.3: the token's text, with every triggered ability of each object
   -- `lenders` names written into it off the pre-effect board (CR 608.2h), so
@@ -270,6 +270,13 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
             -- CR 508.4 / 509.4: the riders put them into combat once entered.
             Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating (NonEmpty.singleton (Common.bakeTokenCharacteristics (Quantity.evaluateFor viewOf context gs resolving source) written, Nothing)) shown (Integer.toNaturalSaturating n) (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks resolving gs))
       _ -> pure []
+  -- CR 701.16a: each Clue asked for is one investigate by its creator, in
+  -- APNAP order, so "investigate twice" is two. Erdwal Illuminator's
+  -- scenarios prove it.
+  Monad.when investigate . Monad.forM_ creators $ \creating ->
+    case Common.evaluateForRecipient viewOf context gs resolving source creating quantity of
+      Just n | n > 0 -> Monad.replicateM_ (Integer.toIntSaturating n) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Investigate creating))))
+      _ -> pure ()
   -- CR 607.2c / 607.5: `minted` were created with `source`.
   Monad.when linked (State.modify' (\g -> foldr (Common.linkEntrant resolving source) g minted))
   Common.bindObjects resolving mSlot minted

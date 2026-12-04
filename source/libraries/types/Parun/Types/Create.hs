@@ -39,6 +39,9 @@ data Create card ability = MkCreate
     -- | CR 607.2c: does another ability of the source refer to these tokens?
     -- Parun.Types.CreateCopy's `linked`. Tetravus' scenarios prove it.
     linked :: Bool,
+    -- | CR 701.16a: the instruction says "investigate", not "create a Clue
+    -- token"; Parun.CardSpec pins it to the Oracle text.
+    investigate :: Bool,
     -- | The die each token IS, showing the number this settles to off the
     -- pre-effect board (CR 608.2h) -- Pippa, Duchess of Dice's "it becomes a
     -- green Die creature token", whose rulings have the token represented by the

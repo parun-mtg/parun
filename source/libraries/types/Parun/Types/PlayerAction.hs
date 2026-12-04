@@ -57,6 +57,8 @@ data PlayerAction
   | -- | CR 701.22a: one or more scried cards put on the bottom, recorded as a
     -- Parun.Types.GameEvent CountedAct carrying how many.
     ScryToBottom
+  | -- | CR 701.16a, once per Clue a Create.investigate asks for.
+    Investigate
   | -- | CR 701.23a: the player searched their OWN library (Ob Nixilis,
     -- Unshackled's ruling), whatever the search found.
     SearchLibrary

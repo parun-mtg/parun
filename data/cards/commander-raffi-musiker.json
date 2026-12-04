@@ -147,6 +147,7 @@
                               }
                             ]
                           },
+                          "investigate": true,
                           "quantity": {
                             "type": "Literal",
                             "value": 1

@@ -92,6 +92,7 @@
                           }
                         ]
                       },
+                      "investigate": true,
                       "creator": {
                         "type": "HolderOfBound",
                         "value": {
