@@ -12,6 +12,7 @@ import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
@@ -48,7 +49,7 @@ grants optionOn pc =
 -- only as a sorcery."
 ability :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ability =
-  let slot = TargetSlot.required Pool.Players (Just (Filter.IsPlayer PlayerRelation.Teammate))
+  let slot = TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Teammate)))
       effect = Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (ObjectRef.EachMatching Filter.IsSource) Nothing (PlayerRef.InSlot teammate))
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],

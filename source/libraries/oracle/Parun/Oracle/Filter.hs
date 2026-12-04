@@ -170,8 +170,8 @@ phraseJoining joining f named = case f of
   Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> [qualifier (Text.pack "you control") (Text.pack "you control")]
   Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent) -> [MkPhrase [] [] [opponentControls]]
   Filter.Not (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) -> [qualifier (Text.pack "you don't control") (Text.pack "you don't control")]
-  Filter.IsPlayer PlayerRelation.Opponent -> [noun (Text.pack "opponent") (Just (Text.pack "opponents"))]
-  Filter.IsPlayer PlayerRelation.AnyPlayer -> [noun (Text.pack "player") (Just (Text.pack "players"))]
+  Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent) -> [noun (Text.pack "opponent") (Just (Text.pack "opponents"))]
+  Filter.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer) -> [noun (Text.pack "player") (Just (Text.pack "players"))]
   _ -> []
 
 -- | The phrase in the given number, with the noun the context supplies when

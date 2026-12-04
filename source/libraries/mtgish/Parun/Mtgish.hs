@@ -1841,7 +1841,7 @@ target context n = case Node.tag n of
     relation <- Node.argument n >>= players
     filter' <- case relation of
       PlayerRelation.AnyPlayer -> Right Nothing
-      PlayerRelation.Opponent -> Right (Just (Filter.IsPlayer PlayerRelation.Opponent))
+      PlayerRelation.Opponent -> Right (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)))
       _ -> Node.untranslated n
     Right (slot Pool.Players filter')
   "TargetSpell" -> do
@@ -1859,7 +1859,7 @@ target context n = case Node.tag n of
     f <- permanents context what
     case (relation, f) of
       (PlayerRelation.AnyPlayer, Filter.HasCardType CardType.Planeswalker) -> Right (slot Pool.PlayersAndPlaneswalkers Nothing)
-      (PlayerRelation.Opponent, Filter.HasCardType CardType.Planeswalker) -> Right (slot Pool.AnyTarget (Just (Filter.Or [Filter.IsPlayer PlayerRelation.Opponent, Filter.HasCardType CardType.Planeswalker])))
+      (PlayerRelation.Opponent, Filter.HasCardType CardType.Planeswalker) -> Right (slot Pool.AnyTarget (Just (Filter.Or [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.HasCardType CardType.Planeswalker])))
       _ -> Node.untranslated n
   _ -> Node.untranslated n
   where

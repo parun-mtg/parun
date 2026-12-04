@@ -1079,13 +1079,13 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (Filter.matches other (aimedAt (Recipient.ToCreature (ObjectId.MkObjectId 9)) blackCreature) (Filter.Type.TargetsOnlyOne (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You))))) "and player 1 does not, from player 1"
 
     Spec.it s "CR 115.1 a player target answers a player view" $ do
-      Spec.assertBool s (Filter.matches self (aimedAt (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) aPlayer) (Filter.Type.TargetsOnlyOne (Filter.Type.IsPlayer PlayerRelation.AnyPlayer))) "one player target"
+      Spec.assertBool s (Filter.matches self (aimedAt (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) aPlayer) (Filter.Type.TargetsOnlyOne (Filter.Type.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)))) "one player target"
       Spec.assertBool s (not (Filter.matches self (aimedAt (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) aPlayer) (Filter.Type.TargetsOnlyOne (Filter.Type.HasCardType CardType.Creature)))) "which is no creature"
 
     Spec.it s "asks arity as well as the description" $ do
       Spec.assertBool s (not (Filter.matches self (targetingSpell {Filter.targets = Set.fromList [Recipient.ToCreature (ObjectId.MkObjectId 9), Recipient.ToCreature (ObjectId.MkObjectId 10)], Filter.targetViews = Map.fromList [(Recipient.ToCreature (ObjectId.MkObjectId 9), blackCreature), (Recipient.ToCreature (ObjectId.MkObjectId 10), blackCreature)]}) (Filter.Type.TargetsOnlyOne (Filter.Type.HasCardType CardType.Creature)))) "two creature targets are not a single one"
       Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.TargetsOnlyOne (Filter.Type.HasCardType CardType.Creature)))) "and a permanent targets nothing"
-      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.TargetsOnlyOne (Filter.Type.IsPlayer PlayerRelation.AnyPlayer)))) "as does a player"
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.TargetsOnlyOne (Filter.Type.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer))))) "as does a player"
 
     -- CR 608.2b: a target whose object has left leaves the map without the key,
     -- and no description is answerable of it.
