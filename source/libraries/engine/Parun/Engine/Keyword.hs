@@ -5835,6 +5835,7 @@ mobilize n =
               -- CR 111.2 under CR 109.5: the keyword ability's own controller.
               Create.creator = PlayerRef.Relative PlayerRelation.You,
               Create.linked = False,
+              Create.investigate = False,
               Create.die = Nothing,
               Create.triggeredAbilitiesOf = Nothing
             }
@@ -6938,6 +6939,7 @@ giftToken chosen tapped token =
         Create.slot = Nothing,
         Create.creator = chosen,
         Create.linked = False,
+        Create.investigate = False,
         Create.die = Nothing,
         Create.triggeredAbilitiesOf = Nothing
       }
@@ -7035,6 +7037,7 @@ afterlife n =
               -- CR 111.2 under CR 109.5: the keyword ability's own controller.
               Create.creator = PlayerRef.Relative PlayerRelation.You,
               Create.linked = False,
+              Create.investigate = False,
               Create.die = Nothing,
               Create.triggeredAbilitiesOf = Nothing
             }
@@ -7198,6 +7201,7 @@ fabricate n =
               -- CR 111.2 under CR 109.5: the keyword ability's own controller.
               Create.creator = PlayerRef.Relative PlayerRelation.You,
               Create.linked = False,
+              Create.investigate = False,
               Create.die = Nothing,
               Create.triggeredAbilitiesOf = Nothing
             }
@@ -7410,6 +7414,7 @@ attachToOwnToken token =
               -- CR 111.2 under CR 109.5: the keyword ability's own controller.
               Create.creator = PlayerRef.Relative PlayerRelation.You,
               Create.linked = False,
+              Create.investigate = False,
               Create.die = Nothing,
               Create.triggeredAbilitiesOf = Nothing
             }
