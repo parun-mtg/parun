@@ -147,7 +147,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
             pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe pooled -> fmap (fmap Command.rendered) (Command.game (const (pure ())) (Text.pack "the web client") send next keep watchers breathe options pooled registry settings {GameSettings.format = format} (fmap DeckList.deck lists) seed))
       MkBranched scenario at ->
         let format = case Scenario.Type.start scenario of
-              Start.FromDecks settings _ _ -> GameSettings.format settings
+              Start.FromDecks settings _ _ _ -> GameSettings.format settings
               Start.FromBoard _ -> Nothing
          in pure (Right (format, \send next keep watchers breathe pooled -> fmap (\outcome -> (outcome, Text.empty)) (Command.branch send next keep watchers breathe options pooled registry scenario at seed)))
     prior <- either (pure . Left) (\(format, _) -> Command.pooled table format cards) ready

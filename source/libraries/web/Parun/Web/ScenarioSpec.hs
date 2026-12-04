@@ -33,7 +33,7 @@ spec s = Spec.describe s "Parun.Web.Scenario" $ do
       board = parsed "{\"description\":\"A board.\",\"board\":{\"active\":\"alice\",\"step\":\"BeginningOfCombat\",\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}]},\"timeline\":[{\"turn\":1,\"step\":\"BeginningOfCombat\",\"player\":\"alice\",\"check\":{\"Defenders\":{\"players\":[\"bob\"]}}},{\"turn\":1,\"step\":\"BeginningOfCombat\",\"player\":\"alice\",\"check\":{\"Defenders\":{\"players\":[\"bob\"]}}}]}"
       entrant label deck = Entrant.MkEntrant (Label.MkLabel (Text.pack label)) (fmap Text.pack deck) GraveyardOrder.Indifferent
       dealt :: Scenario.Type.Scenario
-      dealt = board {Scenario.Type.start = Start.FromDecks GameSettings.plain (NonEmpty.fromList [entrant "player1" ["Name: Elves", "20 Forest"], entrant "player2" ["20 Swamp"]]) Nothing}
+      dealt = board {Scenario.Type.start = Start.FromDecks GameSettings.plain (NonEmpty.fromList [entrant "player1" ["Name: Elves", "20 Forest"], entrant "player2" ["20 Swamp"]]) Nothing Nothing}
       alice = PlayerId.MkPlayerId 0
       bob = PlayerId.MkPlayerId 1
 

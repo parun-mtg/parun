@@ -42,7 +42,7 @@ nameOf root path =
 placesOf :: Maybe History.Game -> Scenario.Type.Scenario -> [Text.Text]
 placesOf played scenario = case (played, Scenario.Type.start scenario) of
   (Just game, _) | length (History.seats game) == length labels -> fmap History.deck (History.seats game)
-  (_, Start.FromDecks _ entrants _) -> [Maybe.fromMaybe (Label.unwrap (Entrant.name entrant)) (DeckList.nameOf (Text.unlines (Entrant.deck entrant))) | entrant <- Foldable.toList entrants]
+  (_, Start.FromDecks _ entrants _ _) -> [Maybe.fromMaybe (Label.unwrap (Entrant.name entrant)) (DeckList.nameOf (Text.unlines (Entrant.deck entrant))) | entrant <- Foldable.toList entrants]
   _ -> fmap (\label -> Label.unwrap label <> Text.pack ", as the board stands") labels
   where
     labels = Scenario.seatsOf scenario

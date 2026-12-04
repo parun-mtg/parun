@@ -113,15 +113,17 @@ labelOf seats pid = Maybe.fromMaybe (Label.MkLabel (Text.pack ("player " <> show
 -- 100.2), each seat by its number, label and graveyard order, in turn order,
 -- replays as, each printing named as `table` names it: the seats in their
 -- numbers' order, so a replay numbers each as the game did, and the turn
--- order's head its starting player (CR 103.1) where not the first of them.
-scenario :: PrintingTable.PrintingTable -> Text.Text -> GameSettings.GameSettings -> NonEmpty.NonEmpty (PlayerId.PlayerId, Label.Label, GraveyardOrder.GraveyardOrder, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
-scenario table description settings turnOrder timeline =
+-- order's head its starting player (CR 103.1) where not the first of them,
+-- the seat `picked` at random to choose it named, if one was.
+scenario :: PrintingTable.PrintingTable -> Text.Text -> GameSettings.GameSettings -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Label.Label, GraveyardOrder.GraveyardOrder, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
+scenario table description settings picked turnOrder timeline =
   let seats = NonEmpty.sortWith (\(pid, _, _, _) -> pid) turnOrder
       label (_, l, _, _) = l
+      chooser = picked >>= \pid -> fmap label (List.find (\(seat, _, _, _) -> seat == pid) turnOrder)
       starter = if label (NonEmpty.head turnOrder) == label (NonEmpty.head seats) then Nothing else Just (label (NonEmpty.head turnOrder))
    in Scenario.Type.MkScenario
         { Scenario.Type.description = description,
-          Scenario.Type.start = Start.FromDecks settings (fmap (\(_, l, order, deck) -> Entrant.MkEntrant l (Text.lines (DeckList.render table Nothing deck)) order) seats) starter,
+          Scenario.Type.start = Start.FromDecks settings (fmap (\(_, l, order, deck) -> Entrant.MkEntrant l (Text.lines (DeckList.render table Nothing deck)) order) seats) starter chooser,
           Scenario.Type.timeline = timeline,
           Scenario.Type.final = Seq.empty
         }
