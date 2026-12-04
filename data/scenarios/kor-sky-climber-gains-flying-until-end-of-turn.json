@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "seats": [{"name": "alice", "battlefield": [{"card": "Kor Sky Climber", "label": "ksc"}, {"card": "Plains", "label": "p1"}, {"card": "Plains", "label": "p2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 702.9b / 514.2 Kor Sky Climber's {1}{W} gives it flying until end of turn",
+  "note": "The Climber has flying after the activation and loses it by bob's turn.",
+  "timeline": [
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Flying"}, "object": "$ksc"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Activate": {"mana": ["$p1", "$p2"], "object": "$ksc"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Flying"}, "object": "$ksc"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Flying"}, "object": "$ksc"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

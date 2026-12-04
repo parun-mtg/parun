@@ -1,0 +1,15 @@
+{
+  "board": {"active": "alice", "seats": [{"name": "alice", "battlefield": [{"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}, {"card": "Island", "label": "i3"}, {"card": "Island", "label": "i4"}, {"card": "Island", "label": "i5"}, {"card": "Island", "label": "i6"}, {"card": "Island", "label": "i7"}, {"card": "Grizzly Bears", "label": "gb"}], "hand": [{"card": "Roiling Waters"}], "library": [{"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}]}, {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "hg"}, {"card": "Glory Seeker", "label": "gs"}, {"card": "Raging Goblin", "label": "rg"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}], "step": "PrecombatMain"},
+  "description": "CR 115.1 / 601.2c / 121.1 Roiling Waters returns up to two target creatures your opponents control to their owners' hands and target player draws two cards",
+  "note": "Alice's own Bears is refused; bob's Hill Giant and Glory Seeker go to his hand, his Raging Goblin stays, and alice draws two.",
+  "timeline": [
+    {"refuse": {"Cast": {"mana": ["$i1", "$i2", "$i3", "$i4", "$i5", "$i6", "$i7"], "object": "Roiling Waters", "targetsBySlot": {"target1": ["$gb", "$hg"], "target2": ["$alice"]}}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Cast": {"mana": ["$i1", "$i2", "$i3", "$i4", "$i5", "$i6", "$i7"], "object": "Roiling Waters", "targetsBySlot": {"target1": ["$hg", "$gs"], "target2": ["$alice"]}}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Hill Giant", "count": 1, "player": "bob", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Glory Seeker", "count": 1, "player": "bob", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Raging Goblin", "count": 1, "player": "bob", "zone": "Battlefield"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 2, "player": "alice", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Island", "count": 0, "player": "bob", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

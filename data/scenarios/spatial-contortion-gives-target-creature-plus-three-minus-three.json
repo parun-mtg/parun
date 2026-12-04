@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "seats": [{"name": "alice", "battlefield": [{"card": "Wastes", "label": "w1"}, {"card": "Plains", "label": "p1"}], "hand": [{"card": "Spatial Contortion"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Serra Angel", "label": "sa"}, {"card": "Hill Giant", "label": "hg"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}], "step": "PrecombatMain"},
+  "description": "CR 611.2a / 613.4c / 514.2 Spatial Contortion gives target creature +3/-3 until end of turn",
+  "note": "Serra Angel is 7/1 after it resolves and 4/4 again on bob's turn.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$w1", "$p1"], "object": "Spatial Contortion", "targets": ["$sa"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$sa", "power": 7, "toughness": 1}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$hg", "power": 3, "toughness": 3}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$sa", "power": 4, "toughness": 4}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

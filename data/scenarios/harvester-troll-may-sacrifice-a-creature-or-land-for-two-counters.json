@@ -1,0 +1,17 @@
+{
+  "board": {"active": "alice", "seats": [{"name": "alice", "battlefield": [{"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}, {"card": "Forest", "label": "f3"}, {"card": "Forest", "label": "f4"}, {"card": "Forest", "label": "f5"}, {"card": "Grizzly Bears", "label": "gb"}, {"card": "Bonesplitter", "label": "bs"}], "hand": [{"card": "Harvester Troll", "label": "ht"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}], "step": "PrecombatMain"},
+  "description": "CR 603.3d / 701.21a / 122.1 Harvester Troll may sacrifice a creature or land on entering; if it does, it gets two +1/+1 counters",
+  "note": "Alice's Bonesplitter is refused as the sacrifice; she sacrifices a Forest and the Troll gets two counters.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$f1", "$f2", "$f3", "$f4", null], "object": "$ht"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"ChooseToPay": {"decision": "Pays"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"refuse": {"Answer": {"prompt": "ChooseSacrifices", "with": ["$bs"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "ChooseSacrifices", "with": ["$f5"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Counters": {"count": 2, "kind": {"type": "PlusOnePlusOne"}, "object": "Harvester Troll"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "Harvester Troll", "power": 4, "toughness": 5}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Grizzly Bears", "count": 1, "player": "alice", "zone": "Battlefield"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

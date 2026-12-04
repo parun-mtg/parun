@@ -1,0 +1,21 @@
+{
+  "board": {"active": "alice", "seats": [{"name": "alice", "battlefield": [{"card": "Mountain", "label": "m1"}, {"card": "Mountain", "label": "m2"}, {"card": "Mountain", "label": "m3"}, {"card": "Mountain", "label": "m4"}, {"card": "Mountain", "label": "m5"}, {"card": "Mountain", "label": "m6"}, {"card": "Mountain", "label": "m7"}, {"card": "Mountain", "label": "m8"}, {"card": "Mountain", "label": "m9"}, {"card": "Mountain", "label": "m10"}], "hand": [{"card": "Cinder Hellion", "label": "h1"}, {"card": "Cinder Hellion", "label": "h2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "bears"}, {"card": "Jace Beleren", "label": "jace", "counters": [{"key": {"type": "Loyalty"}, "value": 5}]}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}], "step": "PrecombatMain"},
+  "description": "CR 603.3d / 115.1 / 120.3c Cinder Hellion's enter trigger deals 2 damage to target opponent or planeswalker",
+  "note": "Alice and bob's Grizzly Bears are refused as targets; the first Hellion takes two loyalty from bob's Jace, the second two life from bob.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$m1", "$m2", "$m3", "$m4", "$m5", null], "object": "$h1"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"refuse": {"ChooseTargets": {"target": ["$alice"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"refuse": {"ChooseTargets": {"target": ["$bears"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"ChooseTargets": {"target": ["$jace"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Counters": {"count": 3, "kind": {"type": "Loyalty"}, "object": "$jace"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Damage": {"damage": 0, "object": "$bears"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Cast": {"mana": ["$m6", "$m7", "$m8", "$m9", "$m10"], "object": "$h2"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"ChooseTargets": {"target": ["$bob"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Life": {"life": 18, "player": "bob"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Life": {"life": 20, "player": "alice"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}
