@@ -6,6 +6,7 @@ import qualified Parun.Codec.DamageTrigger as DamageTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActingPermanent as ActingPermanent
+import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
@@ -22,27 +23,34 @@ spec s = Spec.describe s "Parun.Codec.DamageTrigger" $ do
     Common.assertCodec
       s
       DamageTrigger.codec
-      (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty 0 TriggerFrequency.EveryTime)
+      (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
       " {\"actor\":{\"type\":\"Self\"}} "
   -- Garruk's Harbinger's "combat damage to a player or planeswalker".
   Spec.it s "a kind and recipients write their keys" $
     Common.assertCodec
       s
       DamageTrigger.codec
-      (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.fromList [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer), DamageRecipient.Permanent CardType.Planeswalker (Filter.And [])]) 0 TriggerFrequency.EveryTime)
+      (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.fromList [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer), DamageRecipient.Permanent CardType.Planeswalker (Filter.And [])]) 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
       " {\"actor\":{\"type\":\"Self\"},\"kind\":\"Combat\",\"recipients\":[{\"type\":\"Player\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},{\"type\":\"Permanent\",\"value\":{\"cardType\":\"Planeswalker\"}}]} "
   -- Spinneret and Spiderling's "deals 4 or more damage".
   Spec.it s "a floor writes its key" $
     Common.assertCodec
       s
       DamageTrigger.codec
-      (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty 4 TriggerFrequency.EveryTime)
+      (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty 4 TriggerFrequency.EveryTime Batching.EachOccurrence)
       " {\"actor\":{\"type\":\"Self\"},\"atLeast\":4} "
   -- Stensia's "for the first time each turn".
   Spec.it s "a frequency writes its key" $
     Common.assertCodec
       s
       DamageTrigger.codec
-      (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty 0 TriggerFrequency.FirstTimeEachTurn)
+      (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence)
       " {\"actor\":{\"type\":\"Self\"},\"frequency\":\"FirstTimeEachTurn\"} "
+  -- Briarbridge Patrol's "to one or more creatures".
+  Spec.it s "a batching writes its key" $
+    Common.assertCodec
+      s
+      DamageTrigger.codec
+      (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.And []))) 0 TriggerFrequency.EveryTime Batching.OneOrMore)
+      " {\"actor\":{\"type\":\"Self\"},\"batching\":\"OneOrMore\",\"recipients\":[{\"type\":\"Permanent\",\"value\":{\"cardType\":\"Creature\"}}]} "
   Spec.it s "has a schema" $ Common.assertHasSchema s DamageTrigger.codec

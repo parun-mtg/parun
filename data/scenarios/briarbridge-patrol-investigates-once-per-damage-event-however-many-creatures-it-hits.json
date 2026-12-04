@@ -1,0 +1,21 @@
+{
+  "description": "CR 603.2c, 120.1, 510.2: Briarbridge Patrol investigates once for fighting a creature, and once more for its combat damage to two blockers at once",
+  "note": "The two blockers are 0/2 Ornithoppers, so the Patrol survives with 1 damage from the fight; a per-recipient reading would investigate three times.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "manaPool": "G", "library": [{"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}], "hand": [{"card": "Prey Upon", "label": "prey"}], "battlefield": [{"card": "Briarbridge Patrol", "label": "patrol", "ready": true}]},
+    {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Llanowar Elves", "label": "elf"}, {"card": "Ornithopter", "label": "o1", "ready": true}, {"card": "Ornithopter", "label": "o2", "ready": true}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$prey", "targetsBySlot": {"mine": ["$patrol"], "theirs": ["$elf"]}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Llanowar Elves", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Clue Token", "count": 1}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$patrol"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$o1": ["$patrol"], "$o2": ["$patrol"]}}},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "do": {"Answer": {"prompt": "AssignCombatDamage", "with": [[["Creature", "$o1"], 2], [["Creature", "$o2"], 1]]}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Ornithopter", "count": 1}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Damage": {"object": "$o2", "damage": 1}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Clue Token", "count": 2}}}
+  ]
+}
