@@ -483,7 +483,7 @@ withName named text
 
 -- | The list without its "Name:" headers (nameOf).
 unnamed :: Text.Text -> Text.Text
-unnamed text = Text.unlines (filter (\line -> not (isNameHeader (Text.strip line))) (Text.lines text))
+unnamed text = Text.unlines (filter (not . isNameHeader . Text.strip) (Text.lines text))
 
 -- | Whether a line is a "Name:" header (nameOf), which names no card.
 isNameHeader :: Text.Text -> Bool

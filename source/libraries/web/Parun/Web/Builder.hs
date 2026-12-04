@@ -3,6 +3,7 @@
 module Parun.Web.Builder where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -294,7 +295,7 @@ update event typed builder = case event of
               | not (null unknown) -> builder {poolProblems = fmap (\card -> Text.pack "No card is named " <> card <> Text.singleton '.') unknown}
               | otherwise ->
                   (withZone DeckList.Side Map.empty builder)
-                    { pool = Just (Map.fromListWith (+) (fmap (\(card, n) -> (canonical builder card, n)) named)),
+                    { pool = Just (Map.fromListWith (+) (fmap (Bifunctor.first (canonical builder)) named)),
                       scope = MkPoolCards,
                       showing = CardIndex.cap,
                       format = Text.pack "limited",
@@ -589,7 +590,7 @@ view builder =
       summary =
         Element.el "div" ["deck-summary", "panel"] [] $
           [ Element.el "div" ["summary-head"] [] $
-              [Element.el "strong" ["summary-count"] [Element.attr "aria-live" (Text.pack "polite")] [Element.string counted], Element.el "span" ["pips"] [Element.attr "aria-label" (Text.pack "Colours")] (fmap (\c -> Mana.symbol (Text.pack (Web.Card.letterUpper c))) (Set.toList (deckColours builder)))]
+              [Element.el "strong" ["summary-count"] [Element.attr "aria-live" (Text.pack "polite")] [Element.string counted], Element.el "span" ["pips"] [Element.attr "aria-label" (Text.pack "Colours")] (fmap (Mana.symbol . Text.pack . Web.Card.letterUpper) (Set.toList (deckColours builder)))]
                 <> ( do
                        Monad.guard (not (null (problems builder)))
                        [Element.el "span" ["summary-problems"] [] [Element.string (show (length (problems builder)) <> (if length (problems builder) == 1 then " problem" else " problems"))]]
@@ -630,7 +631,7 @@ view builder =
                               Monad.guard (length (CardIndex.rules e) > 1)
                               [Element.el "h3" ["face-name"] [] [Element.text face]]
                           )
-                            <> fmap (\l -> Element.el "p" ["rules"] [] (Mana.rich l)) said'
+                            <> fmap (Element.el "p" ["rules"] [] . Mana.rich) said'
                         )
                   )
                 <> [Element.button [] MkCloseCard [Element.string "Close"]]
@@ -741,7 +742,7 @@ view builder =
                        )
                     <> results,
                 Element.el "section" ["builder-deck", "panel"] [Element.attr "aria-label" (Text.pack "Deck")] $
-                  [Element.el "div" ["deck-head"] [] [Element.el "h2" [] [] [Element.string counted], Element.el "span" ["pips"] [Element.attr "aria-label" (Text.pack "Colours")] (fmap (\c -> Mana.symbol (Text.pack (Web.Card.letterUpper c))) (Set.toList (deckColours builder)))]]
+                  [Element.el "div" ["deck-head"] [] [Element.el "h2" [] [] [Element.string counted], Element.el "span" ["pips"] [Element.attr "aria-label" (Text.pack "Colours")] (fmap (Mana.symbol . Text.pack . Web.Card.letterUpper) (Set.toList (deckColours builder)))]]
                     <> ( do
                            let spread = DeckBrowser.curveOf lines'
                            Monad.guard (any (> 0) spread)
@@ -804,7 +805,7 @@ open savedName offered text builder =
                         then (current, fmt, counts, after, picked, others, unreadable)
                         else
                           let made = Either.rights (fmap (DeckList.choiceOf 0) notes)
-                              plain = filter (\note -> Either.isLeft (DeckList.choiceOf 0 note)) notes
+                              plain = filter (Either.isLeft . DeckList.choiceOf 0) notes
                            in ( current,
                                 fmt,
                                 Map.insertWith (Map.unionWith (+)) section (Map.singleton card n) counts,
@@ -953,7 +954,7 @@ searchQuery builder =
 
 -- | A pool's counts by the index's names.
 held :: Builder -> Map.Map CardName.CardName Natural.Natural
-held builder = Map.fromListWith (+) (fmap (\(card, n) -> (canonical builder card, n)) (foldMap Map.toList (pool builder)))
+held builder = Map.fromListWith (+) (fmap (Bifunctor.first (canonical builder)) (foldMap Map.toList (pool builder)))
 
 -- | A card's name as a pool compares it.
 foldName :: CardName.CardName -> Text.Text
@@ -1010,7 +1011,7 @@ unused :: Builder -> [(CardName.CardName, Natural.Natural)]
 unused builder
   | format builder /= Text.pack "limited" = []
   | otherwise =
-      let used = Map.fromListWith (+) (fmap (\(card, n) -> (canonical builder card, n)) (Map.toList (deck builder)))
+      let used = Map.fromListWith (+) (fmap (Bifunctor.first (canonical builder)) (Map.toList (deck builder)))
        in do
             (card, n) <- Map.toAscList (held builder)
             Monad.guard (not (isBasic builder card))

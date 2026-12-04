@@ -307,4 +307,4 @@ row game actions =
       Ending.MkWon -> "won"
       Ending.MkLost -> "lost"
       _ -> "drawn"
-    seatOf seat = Element.el "span" ["game-row-deck"] [] (Element.el "span" ["pips"] [] (fmap (\c -> Mana.symbol (Text.pack (Card.letterUpper c))) (Foldable.toList (colours seat))) : [Element.text (deck seat)])
+    seatOf seat = Element.el "span" ["game-row-deck"] [] (Element.el "span" ["pips"] [] (fmap (Mana.symbol . Text.pack . Card.letterUpper) (Foldable.toList (colours seat))) : [Element.text (deck seat)])

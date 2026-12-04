@@ -363,8 +363,7 @@ producedVisiting bound visited acquisition oid gs poolBoard production = case pr
     among
       ( do
           Recipient.ToObject tapped <- foldMap Set.toList (Map.lookup Binding.manaSource bound)
-          manaType <- Set.toList (latestTapProduced tapped gs)
-          pure manaType
+          Set.toList (latestTapProduced tapped gs)
       )
   ManaProduction.InCommanderIdentity ->
     among (foldMap (fmap ManaType.Colored . Set.toList) (Projection.controllerOf oid gs >>= (`Commander.commanderColorIdentity` gs)))
@@ -455,7 +454,7 @@ symbolRuns howMany symbols =
 -- assignment instead, the order a pool never keeps again left out.
 choicesOf :: Int -> ColorSpread.ColorSpread -> NonEmpty.NonEmpty ManaType.ManaType -> [[ManaType.ManaType]]
 choicesOf howMany spread offered = case spread of
-  ColorSpread.OneColor -> fmap (\manaType -> replicate howMany manaType) (NonEmpty.toList offered)
+  ColorSpread.OneColor -> fmap (replicate howMany) (NonEmpty.toList offered)
   ColorSpread.AnyCombination -> multisets howMany (NonEmpty.toList offered)
   ColorSpread.DifferentColors perColor -> case colorRuns perColor howMany of
     runs@(run : rest) | all (== run) rest -> fmap (concatMap (replicate run)) (subsets (length runs) (NonEmpty.toList offered))
@@ -3460,7 +3459,7 @@ ceilingAdmits spending costClauses swept pid cost gs = case sourceCeiling swept 
     servesCost
       | costClauses == clauses = serves
       | otherwise = serves . rewriteSupply costClauses
-    pooled = fmap (\unit -> rewriteSupply clauses (supplyOf (const Set.empty) unit)) (unitsOf (Game.poolOf pid gs))
+    pooled = fmap (rewriteSupply clauses . supplyOf (const Set.empty)) (unitsOf (Game.poolOf pid gs))
     -- What the doublings make of every type the pool, a group, life for mana
     -- or another doubling could hold.
     doubledFrom ceiling_ =
@@ -3468,8 +3467,7 @@ ceilingAdmits spending costClauses swept pid cost gs = case sourceCeiling swept 
             pooled <> ceilingLifeForMana ceiling_ <> ceilingConverters ceiling_ <> do
               (yields, times) <- Map.toList (ceilingGroups ceiling_)
               Monad.guard (times > 0)
-              supply <- concat yields
-              pure supply
+              concat yields
           close made =
             let grown =
                   Set.union
@@ -3822,8 +3820,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                       )
                   held = do
                     (_, _, _, _, sigs) <- classes
-                    objects <- Map.elems sigs
-                    pure objects
+                    Map.elems sigs
               -- Each candidate in one class, so the classes' cells partition them.
               Monad.guard (sum (fmap Set.size held) == Set.size (Set.unions held))
               let -- Each class's candidates split by signature, every dominator
@@ -3907,7 +3904,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                               )
                               - smallest
                               < need
-                     in fmap (\i -> [i]) whole <> filter irredundant (partial short (0 :: Natural.Type.Natural))
+                     in fmap (: []) whole <> filter irredundant (partial short (0 :: Natural.Type.Natural))
                   takeOut chosen available = do
                     (i, (amount, own, colours, n)) <- zip [0 :: Int ..] available
                     pure (amount, own, colours, n - Natural.length (filter (== i) chosen))
@@ -4594,7 +4591,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                           Monad.guard (admits supply wanted)
                           pure index
                       )
-                  hallHolds = Claim.fillable (const 1) (fmap (\(wanted, count) -> (servers wanted, count)) (Map.toList (Map.fromListWith (+) (fmap (\each -> (each, 1 :: Natural.Type.Natural)) wanted_))))
+                  hallHolds = Claim.fillable (const 1) (fmap (Bifunctor.first servers) (Map.toList (Map.fromListWith (+) (fmap (\each -> (each, 1 :: Natural.Type.Natural)) wanted_))))
                in affordable (committed + life + spent)
                     -- A cheap necessary condition, and nothing more: Hall's own
                     -- clause over the whole demand set implies it, since a supply

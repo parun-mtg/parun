@@ -10,6 +10,7 @@ module Parun.Engine.Resolve.Effect where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -2338,7 +2339,7 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
   -- 702.30a's echo cost, Shah of Naar Isle).
   Foldable.for_ (PayGate.marks gate) $ \action ->
     Monad.when (any (Maybe.isJust . snd) answered) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing))))
-  pure (Map.fromList (fmap (\(payer, paid) -> (payer, Maybe.isJust paid)) (Foldable.toList answered)))
+  pure (Map.fromList (fmap (Bifunctor.second Maybe.isJust) (Foldable.toList answered)))
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it
 -- names still playing, in APNAP order, as each sharer's mandatory share of the

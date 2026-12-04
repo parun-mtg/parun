@@ -6,6 +6,7 @@ module Parun.ProtocolSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -208,7 +209,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         activate i = R.Object [(Text.pack "action", R.Text (Text.pack "Activate")), (Text.pack "object", PromptOffer.object Protocol.namer oid), (Text.pack "ability", R.Number i)]
     Spec.assertEqWith s "offer" offered (R.Array [activate 0, activate 1])
   Spec.it s "a scenario names an offer by its action and object, then only the fields telling it from its action's other offers" $ do
-    let offer kind extra = R.Object ((Text.pack "action", R.Text (Text.pack kind)) : fmap (\(key, value) -> (Text.pack key, value)) extra)
+    let offer kind extra = R.Object ((Text.pack "action", R.Text (Text.pack kind)) : fmap (Bifunctor.first Text.pack) extra)
         on label = ("object", R.Text (Text.pack label))
         named name = ("name", R.Text (Text.pack name))
         offers =
@@ -234,14 +235,14 @@ spec s registry = Spec.describe s "Protocol" $ do
         cost = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []
         ban = AbilityName.MkAbilityName (Text.pack "search ban")
         offered = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.TurnFaceUp oid TurnUpProcedure.Manifest, Action.Ignore oid ban, Action.Plot oid cost])
-        acting kind extra = R.Object ([(Text.pack "action", R.Text (Text.pack kind)), (Text.pack "object", PromptOffer.object Protocol.namer oid)] <> fmap (\(key, value) -> (Text.pack key, value)) extra)
+        acting kind extra = R.Object ([(Text.pack "action", R.Text (Text.pack kind)), (Text.pack "object", PromptOffer.object Protocol.namer oid)] <> fmap (Bifunctor.first Text.pack) extra)
     Spec.assertEqWith s "offer" offered (R.Array [acting "TurnFaceUp" [("procedure", R.Text (Text.pack "Manifest"))], acting "Ignore" [("abilityName", R.Text (Text.pack "search ban"))], acting "Plot" [("cost", PromptOffer.payment Protocol.namer cost)]])
   Spec.it s "CR 305.1 / 708.6 a land play is a PlayLand, and a face-down cast is offered with its reason" $ do
     let oid = ObjectId.MkObjectId 7
         gs = Setup.emptyGame S.bothPlayers
         name = CardName.MkCardName (Text.pack "Ainok Tracker")
         offered = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Play oid Nothing, Action.Cast oid name Facing.FaceUp, Action.Cast oid name (Facing.FaceDown (FaceDownState.defaultFor FaceDownReason.Morphed))])
-        acting kind extra = R.Object ([(Text.pack "action", R.Text (Text.pack kind)), (Text.pack "object", PromptOffer.object Protocol.namer oid)] <> fmap (\(key, value) -> (Text.pack key, value)) extra)
+        acting kind extra = R.Object ([(Text.pack "action", R.Text (Text.pack kind)), (Text.pack "object", PromptOffer.object Protocol.namer oid)] <> fmap (Bifunctor.first Text.pack) extra)
         casting = ("name", R.Text (Text.pack "Ainok Tracker"))
     Spec.assertEqWith s "offer" offered (R.Array [acting "PlayLand" [], acting "Cast" [casting], acting "Cast" [casting, ("faceDown", R.Text (Text.pack "Morphed"))]])
 

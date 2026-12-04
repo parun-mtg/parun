@@ -192,8 +192,7 @@ spec s registry = Spec.describe s "Search" $ do
           sum
             ( do
                 printing <- printingsOf before [top]
-                n <- Foldable.toList (Map.lookup printing (Map.findWithDefault Map.empty viewer (Search.loose remembered)))
-                pure n
+                Foldable.toList (Map.lookup printing (Map.findWithDefault Map.empty viewer (Search.loose remembered)))
             )
     Spec.assertEqWith s "the viewer's own card, drawn once shuffled atop its library, loosened then taken back" (looseOf shuffledMemory - looseOf shownMemory, looseOf shuffledMemory - looseOf (Search.remember viewer drew shuffledMemory)) (1, 1)
 
@@ -1073,8 +1072,7 @@ answersOf line =
       pure modes,
     do
       Search.Announced counts <- line
-      n <- Map.elems counts
-      pure n,
+      Map.elems counts,
     recipientsOf line
   )
 
@@ -1244,8 +1242,7 @@ printingsOf gs oids = do
   oid <- oids
   object <- Foldable.toList (Engine.Game.lookupObject oid gs)
   Source.OfCard pid <- [Object.source object]
-  printing <- Foldable.toList (Engine.Game.printingOf pid gs)
-  pure printing
+  Foldable.toList (Engine.Game.printingOf pid gs)
 
 -- The cards behind objects.
 sources :: GameState.GameState -> [ObjectId.ObjectId] -> [Source.Source]

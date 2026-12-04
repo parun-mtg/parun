@@ -153,8 +153,8 @@ states naming view o =
                Monad.guard (sickNow view o)
                [shown "sick" "Sick" "Summoning sick: can't attack or tap yet (CR 302.6)"]
            )
-        <> fmap (\(label, tip) -> shown "marked" label tip) (marked naming o)
-        <> fmap (\(label, tip) -> shown "chosen-value" label tip) (chosen naming view o)
+        <> fmap (uncurry (shown "marked")) (marked naming o)
+        <> fmap (uncurry (shown "chosen-value")) (chosen naming view o)
         <> fmap (\(label, tip) -> shown "linked" label (Text.unpack tip)) (linked view o)
 
 -- | The designations an object has, short and spelled out: the
@@ -728,7 +728,7 @@ sheet naming texts view o reading actions close =
                      <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
                  Element.el "p" ["type-line"] [] [Element.text (fullType o)]
                ]
-               <> fmap (\line -> Element.el "p" ["status"] [] (Mana.rich line)) (status naming texts view o)
+               <> fmap (Element.el "p" ["status"] [] . Mana.rich) (status naming texts view o)
                <> ( do
                       Monad.guard (not (null (text reading)))
                       List.singleton

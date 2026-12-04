@@ -504,7 +504,7 @@ hosted guests matchup = Game.run Program.foldProgramM (S.fixtureRegistry []) Gam
 -- seven cards, none left past the opening hand, end it in its first round of
 -- turns, and eight in its second; its length is a whole game's cost.
 cut :: Natural.Natural -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)
-cut n = fmap (fmap (\deck -> Deck.fromCards (Map.fromListWith (+) (fmap (\printing -> (printing, 1)) (List.genericTake n (cycle (Map.keys (Deck.cards deck))))))))
+cut n = fmap (fmap (Deck.fromCards . Map.fromListWith (+) . fmap (\printing -> (printing, 1)) . List.genericTake n . cycle . Map.keys . Deck.cards))
 
 -- No deck's colours known.
 uncoloured :: Text.Text -> Set.Set Color.Color

@@ -249,15 +249,13 @@ selections selection candidates = case selection of
           ( Set.fromList
               ( do
                   subtype <- Set.toList (Set.unions (fmap (\(_, types, _) -> types) typed))
-                  chosen <-
-                    apart
-                      n
-                      ( do
-                          (index, types, held) <- typed
-                          Monad.guard (Set.member subtype types)
-                          pure (index, Set.empty :: Set.Set (), held)
-                      )
-                  pure chosen
+                  apart
+                    n
+                    ( do
+                        (index, types, held) <- typed
+                        Monad.guard (Set.member subtype types)
+                        pure (index, Set.empty :: Set.Set (), held)
+                    )
               )
           )
 

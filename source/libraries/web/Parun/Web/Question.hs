@@ -5,6 +5,7 @@
 module Parun.Web.Question where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -329,7 +330,7 @@ damageOf request = do
 blocksShown :: PlayerView.PlayerView -> Bool
 blocksShown shown =
   PlayerView.phase shown == Phase.Combat CombatStep.DeclareBlockers
-    && or (fmap (\(attacker, blocking) -> ours attacker || any ours blocking) (Map.toList (PlayerView.blockers shown)))
+    && any (\(attacker, blocking) -> ours attacker || any ours blocking) (Map.toList (PlayerView.blockers shown))
   where
     ours o = any (\v -> ObjectView.object v == o && ObjectView.controller v == Just (PlayerView.viewer shown)) (PlayerView.battlefield shown)
 
@@ -421,7 +422,7 @@ view naming request screen =
   table naming request screen (autoPass (level screen)) (barControls True (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues naming request (selected screen) (focus screen)) $
     foldMap (pure . eyebrow naming) (Request.view request)
       <> turnBegun naming (viewerOf request) screen
-      <> fmap (\problem -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] (Mana.rich problem)) (Maybe.maybeToList (Request.problem request))
+      <> fmap (Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] . Mana.rich) (Maybe.maybeToList (Request.problem request))
       <> ( do
              Monad.guard (seatNamed screen)
              [Element.el "p" ["playing"] [Element.attr "role" (Text.pack "note")] [Html.text (Text.pack "You're playing " <> Wording.player naming (Question.seat (Request.question request)) <> Text.pack ".")]]
@@ -1562,7 +1563,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
       Just shown <- Request.view request ->
         let count = Set.size picked
          in [ heading "Declare attackers: choose the creatures to attack with.",
-              Element.el "div" ["actions"] [] (toggles Nothing 0 (Natural.length attackers) (fmap (\(i, option) -> (i, Offer.listedName naming shown option)) (zip [0 ..] attackers))),
+              Element.el "div" ["actions"] [] (toggles Nothing 0 (Natural.length attackers) (fmap (Bifunctor.second (Offer.listedName naming shown)) (zip [0 ..] attackers))),
               Element.el "div" ["passes"] [] $
                 [primary MkSubmit (Text.pack (if count == 0 then "No attack" else "Attack with " <> show count))]
                   <> do

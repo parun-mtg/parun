@@ -434,7 +434,7 @@ nameTo naming viewed pid = if pid == viewed then Text.pack "You" else Board.name
 -- | Each seat by the name `names` gives its label, else by its number
 -- (Parun.Web.Board.name), never by the label a scenario writes.
 seatsNamed :: Naming.Naming -> Map.Map Text.Text Text.Text -> [(PlayerId.PlayerId, Text.Text)] -> [(PlayerId.PlayerId, Text.Text)]
-seatsNamed naming names labelled = fmap (\(pid, label) -> (pid, Map.findWithDefault (Board.name naming pid) label names)) labelled
+seatsNamed naming names = fmap (\(pid, label) -> (pid, Map.findWithDefault (Board.name naming pid) label names))
 
 -- | Each seat's label, mapped to its name as the table shows it to the seat
 -- `viewed` (nameTo): what a scenario's entry lines call it (lineOf).

@@ -1867,7 +1867,7 @@ storedClass legal resolving controller source gs =
 -- the-kingpin-of-crime-s-effect-outlasts-the-kingpin).
 liveClass :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword
 liveClass legal resolving controller source gs =
-  Filter.bakeRelations (\relation -> filter (\q -> PlayerRelation.holds (Game.teams gs) relation controller q) (Game.stillPlaying gs))
+  Filter.bakeRelations (\relation -> filter (PlayerRelation.holds (Game.teams gs) relation controller) (Game.stillPlaying gs))
     . storedClass legal resolving controller source gs
 
 -- CR 601.2c / 615.12: the same bake one carrier over. A stored CR 615.12 or CR

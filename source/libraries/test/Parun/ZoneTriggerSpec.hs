@@ -1883,7 +1883,7 @@ representativeEvents cond =
         -- CR 603.2c's scoping living in Event.eventTriggers instead. An
         -- excluded zone's departure is dropped, the trigger refusing it, so a
         -- second public destination stands in for a refused graveyard.
-        TriggerCondition.Leaves t -> case NonEmpty.nonEmpty (fmap (\z -> noTable (moved Zone.Battlefield (OwnedZone.zone z))) (Set.toList (LeavesTrigger.destinations t))) of
+        TriggerCondition.Leaves t -> case NonEmpty.nonEmpty (fmap (noTable . moved Zone.Battlefield . OwnedZone.zone) (Set.toList (LeavesTrigger.destinations t))) of
           Just events -> events
           Nothing ->
             noTable (leftTheGameFrom Zone.Battlefield) :| do

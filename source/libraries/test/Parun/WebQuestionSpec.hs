@@ -1263,8 +1263,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           Html.MkElement node <- rows
           Monad.guard (Html.propertyOf (Text.pack "role") node == Just (Text.pack "group"))
           Monad.guard (Maybe.isJust (Html.propertyOf (Text.pack "aria-label") node))
-          b <- [Html.MkElement node]
-          pure b
+          [Html.MkElement node]
     Spec.assertEqWith s "amount rows are named groups" (length grouped) 2
     Spec.assertEqWith
       s
@@ -1813,7 +1812,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         sections gs =
           do
             section <- drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") (Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.carol gs))))
-            pure ((Text.takeWhile (/= '"') (Text.drop (Text.length label) (snd (Text.Extra.breakOn label section))), section))
+            pure (Text.takeWhile (/= '"') (Text.drop (Text.length label) (snd (Text.Extra.breakOn label section))), section)
         label = Text.pack "aria-label=\""
         order gs = fmap fst (sections gs)
         labelled = Board.name Wording.unnamed
@@ -1839,7 +1838,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
         -- Each section opening, in page order, as far as its label.
         openings :: [Text.Text]
-        openings = fmap (\section -> Text.takeWhile (/= '>') section) (drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") page))
+        openings = fmap (Text.takeWhile (/= '>')) (drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") page))
     Spec.assertEqWith
       s
       "the opponents across, the teammate by carol"

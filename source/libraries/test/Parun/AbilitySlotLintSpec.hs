@@ -1178,8 +1178,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let bracelets = do
           p <- ps
           Monad.guard (S.nameOf (Printing.card p) == CardName.MkCardName (Text.pack "The Dominion Bracelet"))
-          face <- Foldable.toList (Card.Type.faces (Printing.card p))
-          pure face
+          Foldable.toList (Card.Type.faces (Printing.card p))
         nobody = AbilityName.MkAbilityName (Text.pack "nobody")
         onGrants f face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap f (StaticAbility.modifications a)}) (Face.staticAbilities face)}
         renameAbility m = case m of

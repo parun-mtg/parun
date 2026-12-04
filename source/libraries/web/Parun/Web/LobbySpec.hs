@@ -271,7 +271,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       let set event value = Lobby.update event (Text.pack value)
           four = Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty (Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty lobby)
           three = Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty lobby
-          teamsOf ns = Teams.MkTeams (Map.fromList (fmap (\(k, n) -> (PlayerId.MkPlayerId k, TeamId.MkTeamId n)) (zip [0 ..] ns)))
+          teamsOf ns = Teams.MkTeams (Map.fromList (fmap (Bifunctor.bimap PlayerId.MkPlayerId TeamId.MkTeamId) (zip [0 ..] ns)))
           giant = set Lobby.MkVariant "two-headed-giant" four
           alternating = set Lobby.MkVariant "alternating-teams" four
           versus = set Lobby.MkVariant "team-vs-team" three
@@ -303,7 +303,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
     Spec.it s "CR 809 plays Emperor over each team and the emperor it chose" $ do
       let set event value = Lobby.update event (Text.pack value)
           six = set Lobby.MkVariant "emperor" (withBots 5)
-          teamsOf ns = Teams.MkTeams (Map.fromList (fmap (\(k, n) -> (PlayerId.MkPlayerId k, TeamId.MkTeamId n)) (zip [0 ..] ns)))
+          teamsOf ns = Teams.MkTeams (Map.fromList (fmap (Bifunctor.bimap PlayerId.MkPlayerId TeamId.MkTeamId) (zip [0 ..] ns)))
           handled prefix l = Html.search (Text.isPrefixOf (Text.pack prefix) . Html.toText) (Lobby.view l) >>= \path -> Html.handler (Text.pack "change") path (Lobby.view l)
           refused = either (const True) (const False) . Lobby.settings
           pairs :: [(Text.Text, Text.Text)] -> [(String, String)]

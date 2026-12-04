@@ -159,7 +159,7 @@ game registry format searchers prior seed index observers decks =
 -- game's seed; none for a game no seat won.
 rows :: Key.Type.Key -> Either Text.Text (Result.Result, GameState.GameState) -> Seq.Seq Position.Position -> [Text.Text]
 rows key outcome kept = case outcome of
-  Right (Result.Won winner, _) -> fmap (\position -> Fit.row (Key.toHex key) winner position) (Foldable.toList kept)
+  Right (Result.Won winner, _) -> fmap (Fit.row (Key.toHex key) winner) (Foldable.toList kept)
   _ -> []
 
 -- | A pair of decks, seat 1's first.

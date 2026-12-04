@@ -250,7 +250,7 @@ stackItem naming marks texts board o =
         ( [ Element.el "span" ["who"] [] [Element.text whose],
             Element.el "span" ["name"] [] [Element.text (Wording.nameOf board o)]
           ]
-            <> fmap (\line -> Element.el "span" ["detail"] [] (Web.Mana.rich line)) (Card.stackDetail naming texts board o)
+            <> fmap (Element.el "span" ["detail"] [] . Web.Mana.rich) (Card.stackDetail naming texts board o)
         )
 
 seatArea :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> Bool -> SeatView.SeatView -> Html.Html msg

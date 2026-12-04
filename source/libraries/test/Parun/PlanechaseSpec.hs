@@ -799,7 +799,7 @@ grandMeleeSpec s registry = Spec.describe s "CR 901.14" $ do
         start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
         started = S.runPure S.identityAnswer start (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) (fmap (\pid -> (pid, deck)) (PlayerId.MkPlayerId 0 :| drop 1 pids)))
         faceUps = List.sort (fmap (\oid -> (Projection.controllerOf oid started, fmap Object.owner (Game.lookupObject oid started))) (Planechase.faceUp started))
-        holders = List.sort (fmap (\pid -> (Just pid, Just pid)) (fmap TurnMarker.holder (GameState.turnMarkers started)))
+        holders = List.sort (fmap ((\pid -> (Just pid, Just pid)) . TurnMarker.holder) (GameState.turnMarkers started))
     Spec.assertEqWith s "the premise: two markers" (length (GameState.turnMarkers started)) 2
     Spec.assertEqWith s "CR 901.14a each holder's own plane is face up, under their control" faceUps holders
 

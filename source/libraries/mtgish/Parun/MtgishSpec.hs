@@ -290,8 +290,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
           t <- Face.triggeredAbilities (translated theVerySoilShallShake)
           m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
           c <- Foldable.toList (Mode.clauses m)
-          e <- Foldable.toList (Clause.effects c)
-          pure e
+          Foldable.toList (Clause.effects c)
       )
     let other :: String
         other = Text.unpack (Text.Extra.replace ('"' :| "_SingleScheme\":\"ThisScheme\"") (Text.pack "\"_SingleScheme\":\"ThatScheme\"") (Text.pack (fst theVerySoilShallShake)))
@@ -614,16 +613,14 @@ activatedEffects face = do
   a <- Face.activatedAbilities face
   m <- Foldable.toList (Modal.modes (ActivatedAbility.modal a))
   c <- Foldable.toList (Mode.clauses m)
-  e <- Foldable.toList (Clause.effects c)
-  pure e
+  Foldable.toList (Clause.effects c)
 
 -- | Every instruction of the face's spell.
 spellEffects :: Face.Face Card.Card -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 spellEffects face = do
   m <- Foldable.toList (Modal.modes (Face.spell face))
   c <- Foldable.toList (Mode.clauses m)
-  e <- Foldable.toList (Clause.effects c)
-  pure e
+  Foldable.toList (Clause.effects c)
 
 -- | The filters of the cast triggers of the AST's face, which the test has
 -- already accepted.

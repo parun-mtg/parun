@@ -2,6 +2,7 @@
 
 module Parun.Web.EndingSpec where
 
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -26,7 +27,7 @@ spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n
 spec s = Spec.describe s "Parun.Web.Ending" $ do
   Spec.describe s "verdictOf" $ do
     Spec.it s "CR 104.2c: a team's win is each member's, and names the team at a shared screen" $ do
-      let teams = Teams.MkTeams (Map.fromList (fmap (\(k, n) -> (PlayerId.MkPlayerId k, TeamId.MkTeamId n)) [(0, 0), (1, 0), (2, 1), (3, 1)]))
+      let teams = Teams.MkTeams (Map.fromList (fmap (Bifunctor.bimap PlayerId.MkPlayerId TeamId.MkTeamId) [(0, 0), (1, 0), (2, 1), (3, 1)]))
           gs :: GameState.GameState
           gs = Setup.gameWith GameSettings.plain {GameSettings.teams = teams} (NonEmpty.fromList (fmap PlayerId.MkPlayerId [0 .. 3]))
           won :: Either () (Result.Result, GameState.GameState)

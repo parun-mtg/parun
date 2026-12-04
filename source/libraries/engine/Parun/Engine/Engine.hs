@@ -327,8 +327,7 @@ untapAll actives = do
   let others = do
         pid <- GameState.seating gs
         Monad.guard (not (Turn.isActive gs pid))
-        oid <- Projection.controls pid gs
-        pure oid
+        Projection.controls pid gs
       extended =
         Set.unions
           ( do

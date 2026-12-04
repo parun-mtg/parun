@@ -218,8 +218,7 @@ stackedText view source stacked = Maybe.listToMaybe $ case stacked of
         Just k <- [ActivatedAbility.keyword activated]
         let minted = Engine.Keyword.expansionOf k
         Monad.guard (length (KeywordExpansion.fromHand minted <> KeywordExpansion.fromGraveyard minted <> KeywordExpansion.onBattlefield minted 1) == 1)
-        text <- Oracle.Keyword.printed name k
-        pure text
+        Oracle.Keyword.printed name k
     creature = any (isA CardType.Creature) (source >>= (`Map.lookup` objects view))
 
 -- | CR 708.2a: a face-down object has no name, and a hidden one shows none;
@@ -501,12 +500,11 @@ snapshots view =
   Map.fromList
     ( do
         happened <- fmap LoggedEvent.event (witnessed view)
-        shown <- case happened of
+        case happened of
           GameEvent.Moved m -> fmap (\oid -> (oid, Moved.characteristics m)) (ZoneChange.departed (Moved.change m) : Foldable.toList (Moved.arrivals m))
           GameEvent.Looked l -> [(Looked.card l, Looked.characteristics l)]
           GameEvent.Revealed r -> [(Revealed.card r, Revealed.characteristics r)]
           _ -> []
-        pure shown
     )
 
 -- | The entries the view says the seat witnessed, last turn's and this

@@ -2553,7 +2553,9 @@ perforatingSpec s registry =
         _ -> pure (S.identityAnswer p)
       resolveWith bobSacrifices onStack = State.runState (Engine.runGame (copying bobSacrifices) onStack Stack.resolveTop) []
       -- What carol was told of bob: whether he sacrificed, and the objects named.
-      toldOf asked = fmap (\earlier -> fmap (fmap (\a -> case a of PayerAnswer.Paid cost objects -> Just (sacrifices cost, objects); PayerAnswer.Declined -> Nothing)) earlier) asked
+      toldOf asked = do
+        earlier <- asked
+        pure (fmap (fmap (\a -> case a of PayerAnswer.Paid cost objects -> Just (sacrifices cost, objects); PayerAnswer.Declined -> Nothing)) earlier)
       lives gs = fmap (`S.lifeOf` gs) [S.bob, S.carol]
    in Spec.describe s "CR 101.4b a later payer of a choice of costs" $ do
         -- A pair differing only in bob's option.

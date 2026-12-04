@@ -2069,8 +2069,7 @@ adaptGatedOnCounters card =
       ( do
           modal <- faceModals card
           mode <- Foldable.toList (Modal.modes modal)
-          clause <- Foldable.toList (Mode.clauses mode)
-          pure clause
+          Foldable.toList (Mode.clauses mode)
       )
   where
     gated clause = readsOwnCounters (Clause.condition clause) && any putsPlusOne (Clause.effects clause)
@@ -3070,10 +3069,9 @@ protectionOffences face =
       _ -> False
     judge (label, complete)
       | Set.member (Face.name face) protectionFromEach =
-          ( do
-              Monad.guard (not complete)
-              ["protection from each " <> label <> " misses one"]
-          )
+          do
+            Monad.guard (not complete)
+            ["protection from each " <> label <> " misses one"]
       | Set.member (Face.name face) protectionListed = []
       | otherwise = ["protection from two or more of one " <> label <> " is in neither protectionFromEach nor protectionListed"]
 

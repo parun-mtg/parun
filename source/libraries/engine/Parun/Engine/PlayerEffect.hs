@@ -6168,8 +6168,7 @@ spellKeywordsOf :: [ActivePlayerEffect.ActivePlayerEffect] -> [Keyword.Type.Keyw
 spellKeywordsOf spent = do
   row <- spent
   PlayerEffect.NextSpell _ keywords <- [ActivePlayerEffect.effect row]
-  keyword <- keywords
-  pure keyword
+  keywords
 
 -- CR 611.2a / 601.1a's other half: the rows `pid` would spend by playing `oid`
 -- as a land. Asked of the pre-move state by Parun.Engine.Engine's Play arm for

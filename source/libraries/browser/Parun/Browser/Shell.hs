@@ -639,7 +639,7 @@ builder shell deck back = do
         (Builder.new [])
           { Builder.notices = do
               Monad.guard (Maybe.isJust deck)
-              [(Text.pack "That deck could not be opened, so this is a new one.")]
+              [Text.pack "That deck could not be opened, so this is a new one."]
           }
   go initial Nothing back
   where
@@ -1454,7 +1454,7 @@ work shell = do
           read' <- Monad.forM batch $ \(name, path) -> do
             contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
             size <- Exception.evaluate (Lobby.mainCount contents)
-            shape <- Exception.evaluate (DeckBrowser.curveOf (fmap (\(n, card) -> Lobby.lineOf root byFile n card) (Lobby.mainEntries contents)))
+            shape <- Exception.evaluate (DeckBrowser.curveOf (fmap (uncurry (Lobby.lineOf root byFile)) (Lobby.mainEntries contents)))
             _ <- Exception.evaluate (sum shape)
             Exception.evaluate . (,) name . (,,) size shape $! Lobby.deckColours colours contents
           IORef.modifyIORef' (loaded shell) $ \l ->

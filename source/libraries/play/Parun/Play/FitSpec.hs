@@ -71,7 +71,7 @@ spec s = Spec.describe s "Parun.Play.Fit" $ do
       let game k =
             let (mine, ahead) = if even k then (Features.MkFeatures 20 5 0 0 1 1, if mod k 10 == 0 then two else one) else (Features.MkFeatures 20 2 0 0 1 4, if mod k 10 == 1 then one else two)
                 position = Position.MkPosition {Position.turn = 1, Position.features = Map.fromList [(one, mine), (two, Features.MkFeatures 20 2 0 0 1 1)]}
-             in fmap (\_ -> (Text.pack ("game" <> show k), ahead, position)) [1 .. 3 :: Integer]
+             in fmap (const (Text.pack ("game" <> show k), ahead, position)) [1 .. 3 :: Integer]
       case Fit.fit (concatMap game [1 .. 40 :: Integer]) of
         Left problem -> Spec.assertFailure s (Text.unpack problem)
         Right fitted -> do

@@ -654,8 +654,7 @@ slotWeights value = case value of
           held <- named value "targetSlots"
           slot <- slots held
           total <- named slot "total"
-          weight <- named total "weight"
-          pure weight
+          named total "weight"
      in here <> concatMap (slotWeights . Pair.value) pairs
   Value.Array a -> concatMap slotWeights (Array.unwrap a)
   Value.String _ -> []
@@ -927,8 +926,7 @@ measuredCounterAtoms = CardSpec.surveyedWalk (Text.pack "HasCounters") walk
             operands = do
               Monad.guard (any (tagged "HasCounters") (named "type" pairs))
               Value.Object x <- named "value" pairs
-              operand <- named "operand" (Object.unwrap x)
-              pure operand
+              named "operand" (Object.unwrap x)
          in length (filter (not . plain) operands) + sum (fmap (walk . Pair.value) pairs)
       Value.String _ -> 0
       Value.Null _ -> 0
@@ -986,8 +984,7 @@ otherCandidateCounts card
                           ( do
                               permanent <- concatMap (field "permanent") (keyed "value")
                               Monad.guard (any (\t -> case t of Value.String x -> String.unwrap x == Text.pack "Matching"; _ -> False) (field "type" permanent))
-                              f <- field "value" permanent
-                              pure f
+                              field "value" permanent
                           )
                     | otherwise = Nothing
                   -- A target slot's own filter (CR 601.2c, 608.2b), beside
@@ -2895,8 +2892,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                )
             <> do
               PlayerEffect.CantCastMatching criterion (Just _) <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
-              f <- castBanFloors criterion
-              pure f
+              castBanFloors criterion
         inPlayerEffects wanted surveyed =
           sum
             ( do
@@ -2904,7 +2900,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Monad.guard (elem framing [CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed])
                 pure (manaValueComparisons wanted (encode f))
             )
-            - sum (fmap (\f -> manaValueComparisons wanted (encode f)) (freeCastSpells (CardSpec.surveyedFace surveyed)))
+            - sum (fmap (manaValueComparisons wanted . encode) (freeCastSpells (CardSpec.surveyedFace surveyed)))
             - sum
               ( do
                   (CardSpec.StoredPlayerEffectFramed, f) <- CardSpec.surveyedFilters surveyed

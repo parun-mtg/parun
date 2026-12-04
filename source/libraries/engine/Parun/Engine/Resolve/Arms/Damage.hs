@@ -7,6 +7,7 @@ module Parun.Engine.Resolve.Arms.Damage where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
@@ -1573,7 +1574,7 @@ chooseGroup resolving source controller legal (ChooseGroup.MkChooseGroup among s
       pure (foldMap (\sector -> filter (inSector sector) (Set.toList (GameState.battlefield gs))) picked)
     (Just who, Grouping.Piles slots) -> do
       gs <- State.get
-      let piles = ListUtils.nubOrd (fmap (\pile -> Set.fromList (Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot pile))) (NonEmpty.toList slots))
+      let piles = ListUtils.nubOrd (fmap (Set.fromList . Slots.objectRefObjects legal resolving controller source gs . ObjectRef.InSlot) (NonEmpty.toList slots))
       earlier <- State.gets (Maybe.fromMaybe Seq.empty . Scratch.loopPicks . GameState.scratch)
       foldMap Set.toList <$> Game.chooseAmong (\decider asked offered -> Prompt.ChoosePile decider asked subject offered earlier) who piles
   Monad.unless (null members) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList members)))
@@ -1861,7 +1862,7 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
     answer <- Game.choose (Prompt.ChooseStoredRerolls (Decide.deciderFor controller gs) controller target stored)
     -- FILTERED, NOT TRUSTED: each count clamped to what the object holds.
     let rerolled = Map.filter (> 0) (Map.intersectionWith min answer stored)
-        kinds = Map.fromListWith (+) (fmap (\(result, n) -> (StoredResult.sides result, n)) (Map.toList rerolled))
+        kinds = Map.fromListWith (+) (fmap (Bifunctor.first StoredResult.sides) (Map.toList rerolled))
     thrown <- Monad.forM (Map.toList kinds) $ \(dieSides, n) -> do
       (results, throwers, rolled) <- throwDice runSubgame controller dieSides n 0 (pure 0)
       Monad.unless (null rolled) (Common.recordRoll controller throwers rolled)

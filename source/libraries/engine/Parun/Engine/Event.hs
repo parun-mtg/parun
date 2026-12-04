@@ -13735,8 +13735,7 @@ shuffleAroundArrivals pid = do
               arrival <- pending
               Monad.guard (Arrival.owner arrival == pid)
               Monad.guard (Arrival.end arrival == ArrivalEnd.IntoLibrary position)
-              oid <- Foldable.toList (Arrival.cards arrival)
-              pure oid
+              Foldable.toList (Arrival.cards arrival)
           )
       tops = placedAt LibraryPosition.Top
       bottoms = placedAt LibraryPosition.Bottom

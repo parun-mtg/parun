@@ -2212,8 +2212,7 @@ damageSlots watched =
       ( do
           Monad.guard players
           Monad.guard permanents
-          slot <- [Binding.triggerPlayer, Binding.became]
-          pure slot
+          [Binding.triggerPlayer, Binding.became]
       )
   )
   where

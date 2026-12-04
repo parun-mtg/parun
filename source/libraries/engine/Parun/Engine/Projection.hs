@@ -666,8 +666,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               granted = do
                 p <- Map.foldrWithKey holding [] (GameState.objects gs)
                 Just (StickerContent.Ability sticker) <- [Game.stickerContent (StickerPlacement.sticker p) gs]
-                grant <- stickerGrants sticker
-                pure grant
+                stickerGrants sticker
            in List.foldl' (flip (applyModification textBoxOf viewOf src stamp gs oid unitTypes affected)) pc granted
         -- CR 604.3: a CDA is a static ability, so this loses it too.
         --
@@ -1734,7 +1733,7 @@ framedBySlots gs recipients context =
           Filter.slotHostControllers = fmap (foldMap hostController . objectsOf) recipients,
           -- CR 120.1: by id, as withCharacteristicsOf fills the source's, so a
           -- departed target still answers.
-          Filter.slotDealtDamage = fmap (\named -> fmap (\oid -> (oid, Count.dealtDamageTo oid gs, Count.dealtDamageEarlier oid gs)) (Set.toList (objectsOf named))) recipients,
+          Filter.slotDealtDamage = fmap (fmap (\oid -> (oid, Count.dealtDamageTo oid gs, Count.dealtDamageEarlier oid gs)) . Set.toList . objectsOf) recipients,
           -- CR 614.12: less a batch still entering (Scratch.enteringBeside),
           -- Resolve.Slots.battlefieldMatching's reading.
           Filter.battlefieldViews = fmap (viewsOf gs) (Seq.fromList (Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs))))),
@@ -2828,14 +2827,12 @@ setterPartsOf statics src aff gs =
         sa <- View.staticAbilitiesOf src gs
         Monad.guard (setting sa)
         Monad.guard (Rewrite.rewriteAffected changes (StaticAbility.affected sa) == aff)
-        m <- typeParts sa
-        pure m
+        typeParts sa
       granted = do
         (_, sa) <- View.grantedStaticAbilitiesOf src gs
         Monad.guard (setting sa)
         Monad.guard (StaticAbility.affected sa == aff)
-        m <- typeParts sa
-        pure m
+        typeParts sa
    in fmap part (filter setsLandSubtype stored <> printed <> granted)
 
 -- CR 612.1: the word swaps the rules text `oid` carries has taken, as one
@@ -4119,8 +4116,7 @@ removerWaits cands gs =
                 ( do
                     l <- loops
                     Monad.guard (all (Set.null . outside) l)
-                    k <- l
-                    pure k
+                    l
                 )
             waits = Set.filter (not . Set.disjoint applies . outside) alive
          in if Set.null waits then alive else settle (Set.difference alive waits)
@@ -4290,8 +4286,7 @@ stickerGathered gs =
           else
             ( do
                 placement <- Foldable.toList (Object.stickers obj)
-                part <- parts oid placement
-                pure part
+                parts oid placement
             )
               <> rest
    in Map.foldrWithKey stickered [] (GameState.objects gs)

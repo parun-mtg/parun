@@ -183,7 +183,9 @@ type Sample = (Double, Bool, [Double])
 fit :: [(Text.Text, PlayerId.PlayerId, Position.Position)] -> Either Text.Text Fitted
 fit rows = do
   let count = Natural.length (Set.fromList (fmap (\(key, _, _) -> key) rows))
-      summed samples = fmap (\(w, won, x) -> (w, won, [sum x])) samples
+      summed samples = do
+        (w, won, x) <- samples
+        pure (w, won, [sum x])
       fitted with kept = newton (crossValidated with kept) (samplesOf with kept)
       chosen = crossValidated plain rows
   Monad.when (count < 2) $ Left (Text.pack "too few games to hold any out: fit needs positions from at least two games")
@@ -353,7 +355,7 @@ newton penalty samples = go (50 :: Integer) (fmap (const 0) columns)
               residuals = zipWith3 (\w p y -> w * (p - y)) weights' predicted results
               curvatures = zipWith (\w p -> w * p * (1 - p)) weights' predicted
               gradient = zipWith (+) (fmap (dotted betas) penalized) (fmap (dotted residuals) columns)
-              hessian = zipWith (zipWith (+)) penalized (fmap (\one -> fmap (\two -> sum (zipWith3 (\c a b -> c * a * b) curvatures one two)) columns) columns)
+              hessian = zipWith (zipWith (+)) penalized (fmap (\one -> fmap (sum . zipWith3 (\c a b -> c * a * b) curvatures one) columns) columns)
            in case solve hessian gradient of
                 Nothing -> betas
                 Just step ->

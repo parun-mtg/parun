@@ -176,7 +176,7 @@ deckLabel called pid d = case d of
 encode :: Text.Text -> Message -> Text.Text
 encode build message =
   let (tag, fields) = case message of
-        MkHello name contents -> ("hello", fmap (\t -> Value.pair "name" (Value.text t)) (Maybe.maybeToList (name >>= Name.onList)) <> fmap (\c -> Value.pair "list" (Value.text (DeckList.unnamed c))) (Maybe.maybeToList contents))
+        MkHello name contents -> ("hello", fmap (Value.pair "name" . Value.text) (Maybe.maybeToList (name >>= Name.onList)) <> fmap (Value.pair "list" . Value.text . DeckList.unnamed) (Maybe.maybeToList contents))
         MkMatchup places options -> ("matchup", [Value.pair "seats" (Value.array (fmap place places)), Value.pair "options" (Codec.encode (Common.list (Common.tuple Common.text Common.text)) options)])
         MkReady on -> ("ready", [Value.pair "ready" (Value.boolean on)])
         MkStart seat seen' -> ("start", [Value.pair "seat" (Value.integer (toInteger (PlayerId.unwrap seat))), Value.pair "seen" (seenValue seen')])

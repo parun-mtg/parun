@@ -480,7 +480,7 @@ settings lobby =
           }
       teams' = seatTeams lobby
       sizes = Map.elems (Map.fromListWith (+) (fmap (\team -> (team, 1 :: Int)) (Map.elems (Teams.unwrap teams'))))
-      seats = Command.idOf 1 :| fmap (\k -> Command.idOf k) [2 .. count]
+      seats = Command.idOf 1 :| fmap Command.idOf [2 .. count]
       together' settings'
         | length sizes < 2 = Left "Put the seats on two teams or more."
         | Maybe.isJust (Seating.misseated (Setup.gameWith settings' seats)) = Left "Seat each team together: teammates side by side."
@@ -842,7 +842,7 @@ seatLabel seat@(name, _) = DeckBrowser.label (DeckBrowser.titleIn seat) name
 -- pool runs short.
 planarDealt :: (Monad m) => ([(CardName.CardName, Bool)] -> m [(CardName.CardName, Bool)]) -> Options -> [(CardName.CardName, Bool)] -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> m (Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)))
 planarDealt shuffle chosen' pool seats
-  | not (planechase chosen') = pure $ case filter (\seat -> brings seat) (NonEmpty.toList seats) of
+  | not (planechase chosen') = pure $ case filter brings (NonEmpty.toList seats) of
       seat : _ -> Left (Text.concat [Text.pack "Planechase is off, but ", seatLabel seat, Text.pack " brings a planar deck: turn Planechase on, or drop its Planar Deck section."])
       [] -> Right seats
   | singlePlanarDeck chosen' = do
@@ -1168,7 +1168,7 @@ seatLabels lobby = Name.labels (zip fallbacks (seatNames lobby))
   where
     fallbacks = case playingOn lobby of
       Nothing -> fmap (Text.pack . seatName) (MkMine : fmap MkTheirs [0 .. length (theirs lobby) - 1])
-      Just table -> fmap (\place -> Wording.player Wording.unnamed (PlayerId.MkPlayerId (Int.toNaturalSaturating place))) [0 .. length (places table) - 1]
+      Just table -> fmap (Wording.player Wording.unnamed . PlayerId.MkPlayerId . Int.toNaturalSaturating) [0 .. length (places table) - 1]
 
 -- | The label of the seat at this place at the table ('seatLabels').
 placeLabel :: Lobby -> Int -> Text.Text
@@ -1758,11 +1758,11 @@ optionsView lobby =
       <> [clockMenu lobby]
       <> ( do
              Monad.guard (deployOffered lobby)
-             [(toggle "option-deploy-creatures" MkDeployCreatures (deployCreatures chosen') "Deploy creatures" "Each creature can tap to give itself to a teammate, as a sorcery.")]
+             [toggle "option-deploy-creatures" MkDeployCreatures (deployCreatures chosen') "Deploy creatures" "Each creature can tap to give itself to a teammate, as a sorcery."]
          )
       <> ( do
              Monad.guard (sharedTurnsOffered lobby)
-             [(toggle "option-shared-team-turns" MkSharedTeamTurns (sharedTeamTurns chosen') "Shared team turns" "Each team takes its turns together, attacking and blocking as one.")]
+             [toggle "option-shared-team-turns" MkSharedTeamTurns (sharedTeamTurns chosen') "Shared team turns" "Each team takes its turns together, attacking and blocking as one."]
          )
       <> ( do
              Monad.guard (chosesAttacks lobby)

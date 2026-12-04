@@ -143,7 +143,7 @@ plottable snapshot pid gs =
   let candidates =
         ListUtils.nubOrd
           ( Game.zoneMembers Zone.Hand pid gs
-              <> concat (fmap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs))
+              <> concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs)
           )
    in do
         oid <- candidates

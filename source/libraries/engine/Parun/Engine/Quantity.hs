@@ -1,6 +1,7 @@
 module Parun.Engine.Quantity where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
@@ -2228,7 +2229,7 @@ controlClockOf gs oid = Maybe.fromMaybe Map.empty (Game.liveOrLastKnown Object.c
 -- nothing of the kind of die; no stored result is 0.
 greatestOfOneValue :: Map.Map StoredResult.StoredResult Natural.Type.Natural -> Natural.Type.Natural
 greatestOfOneValue stored =
-  Foldable.foldl' max 0 (Map.fromListWith (+) (fmap (\(result, n) -> (StoredResult.value result, n)) (Map.toList stored)))
+  Foldable.foldl' max 0 (Map.fromListWith (+) (fmap (Bifunctor.first StoredResult.value) (Map.toList stored)))
 
 -- | CR 607.2a / 613.7d: of the cards in exile that an ability of the context's
 -- source exiled, the last one `criterion` matches (Game.lastExiled) --

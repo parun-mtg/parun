@@ -319,8 +319,8 @@ static context attached enchants a
               let openings =
                     [Text.pack "As long as " <> words' <> Text.pack ", "] <> do
                       Monad.guard (words' == Text.pack "it's your turn")
-                      [(Text.pack "During your turn, ")]
-              (fmap (\opening -> word <> opening <> opened <> Text.pack ".") openings) <> fmap (\closed -> word <> Prose.sentence (closed <> Text.pack " as long as " <> after)) (full : alsos)
+                      [Text.pack "During your turn, "]
+              fmap (\opening -> word <> opening <> opened <> Text.pack ".") openings <> fmap (\closed -> word <> Prose.sentence (closed <> Text.pack " as long as " <> after)) (full : alsos)
   | otherwise = []
   where
     -- Free: the attached creature's own supertype or colour as the condition,

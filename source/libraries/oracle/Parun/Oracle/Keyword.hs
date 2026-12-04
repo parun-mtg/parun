@@ -530,7 +530,7 @@ standalone =
 -- name: one per basic land type (CR 702.14a, CR 305.6). Apart from
 -- 'standalone', which holds the keywords the codec writes as a bare tag.
 landwalks :: [Keyword.Keyword]
-landwalks = fmap (\subtype -> Keyword.Landwalk (Filter.Type.HasSubtype subtype)) [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
+landwalks = fmap (Keyword.Landwalk . Filter.Type.HasSubtype) [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
 
 -- | The keywords 'printed' answers for with a number alone, each as the
 -- function from it: "Crew 3". Backup is not among them: which keywords it

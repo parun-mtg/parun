@@ -40,6 +40,7 @@ module Parun.OutsideTheGameSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import Data.List ((\\))
 import qualified Data.List as List
@@ -232,7 +233,7 @@ extrapolateBoard s registry picks = do
   dragon <- S.printingOf s registry "Hoarding Dragon"
   let printings = [signInBlood, miasma, dragon]
       (board, spellId) = S.handOne spell (S.landsFor swamp S.alice 2 S.threePlayerGame)
-  pure (stockPool (fmap (\(i, n) -> (printings !! i, n)) picks) board, spellId, (signInBlood, miasma, dragon))
+  pure (stockPool (fmap (Bifunctor.first (printings !!)) picks) board, spellId, (signInBlood, miasma, dragon))
 
 -- The id a printing was interned under, if it was.
 printingIdIn :: Printing.Printing -> GameState.GameState -> Maybe PrintingId.PrintingId

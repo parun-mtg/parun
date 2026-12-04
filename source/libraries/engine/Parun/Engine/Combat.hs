@@ -2872,7 +2872,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
           let announceFrom earlier pending = case pending of
                 [] -> pure (reverse earlier)
                 oid : later -> do
-                  let open = Map.fromList (fmap (\(o, t) -> (o, Set.singleton t)) earlier <> fmap (\o -> (o, Set.fromList (announceableFor o))) later)
+                  let open = Map.fromList (fmap (Bifunctor.second Set.singleton) earlier <> fmap (\o -> (o, Set.fromList (announceableFor o))) later)
                       completes target = attackCreaturesAllowedGiven limits alone barred candidates bound (\o t -> maybe False (Set.member t) (Map.lookup o (Map.insert oid (Set.singleton target) open))) offered gs
                       own = announceableFor oid
                       -- One announcement is asked nothing either way, so not searched.

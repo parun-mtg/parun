@@ -229,7 +229,7 @@ decksView decks =
         "li"
         []
         []
-        [ Element.el "span" ["pips"] [] (fmap (\c -> Mana.symbol (Text.pack (Card.letterUpper c))) (Set.toList (colours deck))),
+        [ Element.el "span" ["pips"] [] (fmap (Mana.symbol . Text.pack . Card.letterUpper) (Set.toList (colours deck))),
           Element.button ["quiet", "deck-row-name"] (MkChoose (MkBrowseDecks (Just (name deck)))) [Element.text (shownAs deck)],
           Element.el "span" ["muted"] [] [Element.string (maybe "" (\n -> show n <> " cards") (size deck))],
           Element.button ["quiet"] (MkChoose (MkEditDeck (name deck))) [Element.string "Edit"]

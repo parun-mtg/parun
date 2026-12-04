@@ -69,7 +69,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   Spec.it s "the cards that do not render are exactly those listed" $ do
     let root = Registry.rootIn dataRoot
     markers <- Directory.listDirectory (root <> "/../oracle-unrendered")
-    let listed = Set.fromList (fmap (\name -> Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name))) (fmap Text.pack markers))
+    let listed = Set.fromList (fmap ((\name -> Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name))) . Text.pack) markers)
     let unrendered =
           Set.fromList
             ( do

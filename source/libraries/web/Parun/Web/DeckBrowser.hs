@@ -7,6 +7,7 @@
 module Parun.Web.DeckBrowser where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -271,7 +272,7 @@ setTitle browser code = maybe code setName (Map.lookup code (releases browser))
 formatTitle :: Text.Text -> Text.Text
 formatTitle key = Map.findWithDefault (titled key) key spelled
   where
-    spelled = Map.fromList (fmap (\(k, v) -> (Text.pack k, Text.pack v)) [("commanderdraft", "Commander Draft"), ("oldschool", "Old School"), ("penny", "Penny Dreadful")])
+    spelled = Map.fromList (fmap (Bifunctor.bimap Text.pack Text.pack) [("commanderdraft", "Commander Draft"), ("oldschool", "Old School"), ("penny", "Penny Dreadful")])
 
 -- | "entangling-webs" as "Entangling Webs".
 titled :: Text.Text -> Text.Text
@@ -494,7 +495,7 @@ colourWords colours
 
 -- | A deck's colours as mana symbols.
 pips :: Set.Set Color.Color -> Html.Html msg
-pips colours = Element.el "span" ["pips"] [] (fmap (\c -> Mana.symbol (Text.pack (Web.Card.letterUpper c))) (Set.toList colours))
+pips colours = Element.el "span" ["pips"] [] (fmap (Mana.symbol . Text.pack . Web.Card.letterUpper) (Set.toList colours))
 
 -- | A deck's provenance and its card count, as far as read: "Magic 2012 · 60
 -- cards".
@@ -559,7 +560,7 @@ filtersView wrap extra browser =
     menu :: String -> String -> Event -> Maybe Text.Text -> [(Text.Text, Text.Text)] -> [Html.Html Event]
     menu id' title event chosen options =
       [ Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack id')] [Element.string title],
-        Element.el "select" ["deck-menu"] [Element.attr "id" (Text.pack id'), Element.on "change" event] (fmap (\(value', label') -> option chosen value' label') options)
+        Element.el "select" ["deck-menu"] [Element.attr "id" (Text.pack id'), Element.on "change" event] (fmap (uncurry (option chosen)) options)
       ]
     option chosen value' label' =
       Element.el
@@ -616,7 +617,7 @@ tile pick picked browser name =
                    Monad.guard (not (null format))
                    [Element.el "span" ["deck-badges"] [] format]
                )
-            <> fmap (\counts -> curve ["spark"] counts) (Maybe.maybeToList (Map.lookup name (curves browser)))
+            <> fmap (curve ["spark"]) (Maybe.maybeToList (Map.lookup name (curves browser)))
         )
 
 -- | A deck's detail: its name, provenance, size, colours and format, then its
@@ -636,7 +637,7 @@ detailBody browser name =
                          Monad.guard (Map.member name (palette browser))
                          [colourWords colours]
                      )
-                  <> fmap (\f -> Text.unpack (formatTitle f)) (Maybe.maybeToList (Map.lookup name (formats browser)))
+                  <> fmap (Text.unpack . formatTitle) (Maybe.maybeToList (Map.lookup name (formats browser)))
               )
           )
       ]

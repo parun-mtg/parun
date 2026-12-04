@@ -273,7 +273,7 @@ ambiguities parsed = do
   fmap (\(path, n) -> name <> " is claimed by " <> path <> ", which repeats it across " <> show n <> " of its own faces") repeats
     <> do
       Monad.guard (Map.size contested > 1)
-      [(name <> " is claimed by " <> List.intercalate ", " (Map.keys contested))]
+      [name <> " is claimed by " <> List.intercalate ", " (Map.keys contested)]
 
 -- Where the file for a given slug lives, one file per card. What the slug IS
 -- varies by caller: for a single-faced card it is the card's own name, but

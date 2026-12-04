@@ -211,7 +211,7 @@ checkGame :: GameSettings.GameSettings -> [Deck.Deck] -> [Violation.Violation]
 checkGame settings decks = communal <> vanguards
   where
     players = Natural.length decks
-    pooled = Map.unionsWith (+) (fmap (\deck -> Map.findWithDefault Map.empty SideDeck.Planar (Deck.sideDecks deck)) decks)
+    pooled = Map.unionsWith (+) (fmap (Map.findWithDefault Map.empty SideDeck.Planar . Deck.sideDecks) decks)
     communal = if GameSettings.singlePlanarDeck settings && not (Map.null pooled) then planarDeck players pooled else []
     missing = Natural.length (filter (Maybe.isNothing . Deck.vanguard) decks)
     vanguards = do
@@ -341,7 +341,7 @@ noSideboard deck =
 commanders :: GameSettings.GameSettings -> Deck.Deck -> [Violation.Violation]
 commanders settings deck
   | Map.null (Deck.commander deck) = [Violation.NoCommander]
-  | Map.null (Commander.designations settings deck) = fmap (\printing -> Violation.IllegalCommander (Face.name (Card.combined (Printing.card printing)))) (Map.keys (Deck.commander deck))
+  | Map.null (Commander.designations settings deck) = fmap (Violation.IllegalCommander . Face.name . Card.combined . Printing.card) (Map.keys (Deck.commander deck))
   | otherwise = []
 
 -- CR 903.5c / 903.5d: each card of the deck inside the combined colour

@@ -208,7 +208,7 @@ view naming kept ending =
               [confetti]
           )
           <> [ Element.el "section" ["verdict", tone] [] $
-                 Element.el "h1" [] [] [Element.string headline] : fmap (\line -> Element.el "p" [] [] (Mana.rich line)) told,
+                 Element.el "h1" [] [] [Element.string headline] : fmap (Element.el "p" [] [] . Mana.rich) told,
                Element.el
                  "div"
                  ["ending-actions"]

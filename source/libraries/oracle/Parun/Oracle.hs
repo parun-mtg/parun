@@ -209,7 +209,7 @@ described face =
       bestowed = any (\k -> case k of Keyword.Type.Bestow _ -> True; _ -> False) (Map.keys (Face.keywords face))
       attached = Continuous.attachedWord subtypes bestowed
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities face) (Face.combatRestrictions face)
-      each k word xs = fmap (\x -> MkDescribed k (show x) (word x)) xs
+      each k word = fmap (\x -> MkDescribed k (show x) (word x))
       grouped k xs = fmap (MkDescribed k (show xs))
    in grouped Keyword (Face.keywords face) (Keyword.abilities self (Face.keywords face))
         <> each Enchant (Continuous.enchant context) (Face.enchant face)
@@ -329,8 +329,7 @@ triggered context creature t
       heading <-
         worded : do
           Monad.guard (Text.null worded)
-          opened <- Trigger.openingWord (Trigger.opening e) <> Trigger.effectWord effect
-          pure opened
+          Trigger.openingWord (Trigger.opening e) <> Trigger.effectWord effect
       [heading <> Trigger.opening e <> gate <> Text.pack ", " <> (if named' then effect else Prose.decapitalise effect)]
   | otherwise = []
 

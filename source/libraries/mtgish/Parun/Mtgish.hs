@@ -392,7 +392,7 @@ rule face n = case Node.tag n of
     (who, effects') <- pair n
     relation <- players who
     rows <- Common.asArray effects' >>= traverse (Node.node >=> playerRule)
-    pure face {Face.playerAbilities = Face.playerAbilities face <> fmap (\e -> PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing Set.empty Nothing e) rows}
+    pure face {Face.playerAbilities = Face.playerAbilities face <> fmap (PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing Set.empty Nothing) rows}
   -- "This land enters tapped" (CR 614.1d), or "... unless [condition]",
   -- which applies while the condition fails ('Oracle.Trigger.unless'); "This
   -- creature enters prepared" (CR 723.3a).
@@ -1343,7 +1343,7 @@ effects context n = case Node.tag n of
     pure [Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ref, CopyStackObject.targets = CopyTargets.ChosenByController, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing}]
   "AddMana" -> do
     produced <- Node.child n >>= productions context
-    pure (fmap (\p -> Effect.AddMana (addition p)) produced)
+    pure (fmap (Effect.AddMana . addition) produced)
   "PutPermanentIntoItsOwnersHand" -> move Zone.Hand =<< (Node.argument n >>= permanent context)
   "PutGraveyardCardIntoHand" -> move Zone.Hand =<< (Node.argument n >>= graveyardCard context)
   "Exile" -> do

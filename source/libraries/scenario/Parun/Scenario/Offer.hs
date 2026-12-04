@@ -81,8 +81,7 @@ offer namer gs action = R.Object ((Text.pack "action", R.Text (Text.pack kind)) 
       do
         Just k <- [ActivatedAbility.keyword ability]
         Monad.guard (all (\other -> other == ability || ActivatedAbility.keyword other /= Just k) abilities)
-        text <- Oracle.Keyword.printed (nameOf oid) k
-        pure text
+        Oracle.Keyword.printed (nameOf oid) k
     -- What the ability's Oracle text calls its source.
     nameOf oid = case Set.toList (ProjectedCharacteristics.names (Projection.project oid gs)) of
       [] -> Text.pack "this object"

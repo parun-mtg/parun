@@ -433,7 +433,7 @@ perColor context c = do
   base <- take 1 bases
   Monad.guard (length slots == length [minBound .. maxBound :: Color.Color] && all (== base) bases)
   Monad.guard (all (\slot -> slot {TargetSlot.filter = Nothing} == first {TargetSlot.filter = Nothing}) slots)
-  Monad.guard (and (fmap (\(s', m') -> m' == m {MoveToZone.ref = ObjectRef.InSlot s'}) moves))
+  Monad.guard (all (\(s', m') -> m' == m {MoveToZone.ref = ObjectRef.InSlot s'}) moves)
   let context' = context {Target.slots = Map.insert s first {TargetSlot.filter = Just base} (Target.slots context)}
   predicates <- instructions context' [Effect.MoveToZone m]
   (text, ms) <- joined context' (List.foldr addedTogether [] predicates)

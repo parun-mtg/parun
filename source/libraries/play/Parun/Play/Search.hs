@@ -895,7 +895,7 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
             | left == 0 || TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) > final -> pure (reverse path, \pid -> cut weights pid (Asked.game asked))
             | Just (MkNode branches) <- at,
               Just (mover, choices) <- decisionOf asked -> do
-                let keyed = ListUtils.nubOrdOn fst (fmap (\(move, answer) -> (edgeOf viewer (Asked.game asked) mover move, answer)) (NonEmpty.toList choices))
+                let keyed = ListUtils.nubOrdOn fst (fmap (Bifunctor.first (edgeOf viewer (Asked.game asked) mover)) (NonEmpty.toList choices))
                     legal = fmap fst keyed
                     pending = lapsing picks (Asked.prompt asked)
                 case ( null path,
@@ -1269,7 +1269,7 @@ blocks candidates
                       pure (Map.singleton blocker (Set.singleton attacker))
                   )
                   <> fmap (\attacker -> declared (fmap (\blocker -> (blocker, attacker)) blockers)) attacked
-                  <> concat (fmap (\k -> [declared (zip blockers (rotated k)), declared (zip blockers (take (length attacked) (rotated k)))]) [0 .. length attacked - 1])
+                  <> concatMap (\k -> [declared (zip blockers (rotated k)), declared (zip blockers (take (length attacked) (rotated k)))]) [0 .. length attacked - 1]
             )
 
 -- | The most declarations 'attacks' and 'blocks' search exhaustively, and
