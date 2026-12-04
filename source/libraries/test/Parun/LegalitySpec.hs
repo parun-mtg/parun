@@ -3,6 +3,7 @@
 -- and the format they start the game under.
 module Parun.LegalitySpec where
 
+import qualified Control.Monad.IO.Class as MonadIO
 import qualified Data.ByteString as ByteString
 import qualified Data.Functor.Identity as Identity
 import qualified Data.List as List
@@ -55,9 +56,9 @@ violationsIn s registry settings format table main side = fmap (Legality.check t
 
 -- The violations a deck raises in a shipped format, by name, in a game not
 -- for ante.
-violationsNamed :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
-violationsNamed dataRoot s registry name main side = do
-  checker <- Legality.named dataRoot (Text.pack name)
+violationsNamed :: (Stack.HasCallStack) => (Text.Text -> IO (Either Text.Text Legality.Checker)) -> Spec.Spec IO n -> Registry.Registry IO -> String -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
+violationsNamed checkerNamed s registry name main side = do
+  checker <- checkerNamed (Text.pack name)
   deck <- deckOf s registry main side
   either (Spec.assertFailure s . Text.unpack) (\known -> pure (known GameSettings.plain Nothing deck)) checker
 
@@ -75,9 +76,9 @@ ledViolations s registry family commanders main side = fmap (Legality.check noTa
 
 -- The violations a deck led by the commanders named raises in a shipped
 -- format, by name, in a game whose settings say nothing of Brawl.
-ledViolationsNamed :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> [String] -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
-ledViolationsNamed dataRoot s registry name commanders main side = do
-  checker <- Legality.named dataRoot (Text.pack name)
+ledViolationsNamed :: (Stack.HasCallStack) => (Text.Text -> IO (Either Text.Text Legality.Checker)) -> Spec.Spec IO n -> Registry.Registry IO -> String -> [String] -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
+ledViolationsNamed checkerNamed s registry name commanders main side = do
+  checker <- checkerNamed (Text.pack name)
   deck <- ledBy s registry commanders main side
   either (Spec.assertFailure s . Text.unpack) (\known -> pure (known GameSettings.plain Nothing deck)) checker
 
@@ -134,8 +135,16 @@ otherTen = fmap (\name -> (name, 1)) ["Inys Haen", "Prime Minister's Cabinet Roo
 copies :: String -> Natural.Natural -> Violation.Violation
 copies name count = Violation.TooManyCopies Nothing (CardName.MkCardName (Text.pack name)) count 4
 
-spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> Registry.Registry Identity.Identity -> n ()
-spec s dataRoot registry reference = Spec.describe s "Parun.Legality" $ do
+spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> Registry.Registry Identity.Identity -> n ()
+spec s dataRoot registry reference = do
+  -- The table read once and parsed at the first check that reaches it, then
+  -- shared; if it does not parse, Legality.named reports why.
+  table <- MonadIO.liftIO (Legality.loadTable (Legality.tablePath dataRoot))
+  let checkerNamed = either (const (Legality.named dataRoot)) (Legality.namedIn dataRoot) table
+  legalitySpec s dataRoot registry reference checkerNamed
+
+legalitySpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> Registry.Registry Identity.Identity -> (Text.Text -> IO (Either Text.Text Legality.Checker)) -> n ()
+legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legality" $ do
   Spec.it s "CR 100.2a: five Grizzly Bears in a constructed deck are one too many" $ do
     found <- violations s registry RuleFamily.Constructed [("Grizzly Bears", 5), ("Mountain", 55)] []
     Spec.assertEqWith s "violations" found [copies "Grizzly Bears" 5]
@@ -155,12 +164,12 @@ spec s dataRoot registry reference = Spec.describe s "Parun.Legality" $ do
 
   Spec.it s "CR 100.2a: assess returns a constructed deck's five Lightning Bolts as a violation" $ do
     listed <- DeckList.parse registry (Text.pack "5 Lightning Bolt\n55 Mountain\n") >>= either (S.brokenCorpus s) pure
-    (_, lines', found) <- Legality.assess (Legality.named dataRoot) GameSettings.plain (Just (Text.pack "constructed")) Nothing listed
+    (_, lines', found) <- Legality.assess checkerNamed GameSettings.plain (Just (Text.pack "constructed")) Nothing listed
     Spec.assertEqWith s "the lines and violations" (lines', found) ([], [copies "Lightning Bolt" 5])
 
   Spec.it s "assess says a header naming no shipped format, with no violations" $ do
     listed <- DeckList.parse registry (Text.pack "Format: nonsense\n5 Lightning Bolt\n") >>= either (S.brokenCorpus s) pure
-    (_, lines', found) <- Legality.assess (Legality.named dataRoot) GameSettings.plain Nothing Nothing listed
+    (_, lines', found) <- Legality.assess checkerNamed GameSettings.plain Nothing Nothing listed
     Spec.assertEqWith s "the lines and violations" (lines', found) ([Text.pack "not a format: nonsense"], [])
 
   Spec.it s "namedCard names the card of too many copies, and none for too few cards" $ do
@@ -457,27 +466,27 @@ spec s dataRoot registry reference = Spec.describe s "Parun.Legality" $ do
     Spec.assertEqWith s "rendered" (Encoding.encodeUtf8 (Legality.renderTable table)) bytes
 
   Spec.it s "vintage restricts Black Lotus to one copy" $ do
-    one <- violationsNamed dataRoot s registry "vintage" [("Black Lotus", 1), ("Mountain", 59)] []
+    one <- violationsNamed checkerNamed s registry "vintage" [("Black Lotus", 1), ("Mountain", 59)] []
     Spec.assertEqWith s "one" one []
-    two <- violationsNamed dataRoot s registry "vintage" [("Black Lotus", 1), ("Mountain", 59)] [("Black Lotus", 1)]
+    two <- violationsNamed checkerNamed s registry "vintage" [("Black Lotus", 1), ("Mountain", 59)] [("Black Lotus", 1)]
     Spec.assertEqWith s "two" two [Violation.TooManyCopies Nothing (nameOf "Black Lotus") 2 1]
 
   Spec.it s "legacy bans Black Lotus" $ do
-    found <- violationsNamed dataRoot s registry "legacy" [("Black Lotus", 1), ("Mountain", 59)] []
+    found <- violationsNamed checkerNamed s registry "legacy" [("Black Lotus", 1), ("Mountain", 59)] []
     Spec.assertEqWith s "violations" found [Violation.BannedCard (nameOf "Black Lotus")]
 
   Spec.it s "vintage and legacy ban Shahrazad" $ do
-    vintage <- violationsNamed dataRoot s registry "vintage" [("Shahrazad", 1), ("Mountain", 59)] []
+    vintage <- violationsNamed checkerNamed s registry "vintage" [("Shahrazad", 1), ("Mountain", 59)] []
     Spec.assertEqWith s "vintage" vintage [Violation.BannedCard (nameOf "Shahrazad")]
-    legacy <- violationsNamed dataRoot s registry "legacy" [("Mountain", 60)] [("Shahrazad", 1)]
+    legacy <- violationsNamed checkerNamed s registry "legacy" [("Mountain", 60)] [("Shahrazad", 1)]
     Spec.assertEqWith s "legacy" legacy [Violation.BannedCard (nameOf "Shahrazad")]
 
   Spec.it s "Black Lotus is not legal in modern" $ do
-    found <- violationsNamed dataRoot s registry "modern" [("Black Lotus", 1), ("Mountain", 59)] []
+    found <- violationsNamed checkerNamed s registry "modern" [("Black Lotus", 1), ("Mountain", 59)] []
     Spec.assertEqWith s "violations" found [Violation.NotLegalCard (nameOf "Black Lotus")]
 
   Spec.it s "a card the table does not have has no legality data, which is not not legal" $ do
-    found <- violationsNamed dataRoot s registry "vintage" [("Synthetic Ability Audit", 1), ("Mountain", 59)] []
+    found <- violationsNamed checkerNamed s registry "vintage" [("Synthetic Ability Audit", 1), ("Mountain", 59)] []
     Spec.assertEqWith s "violations" found [Violation.NoLegalityData (nameOf "Synthetic Ability Audit")]
 
   Spec.it s "CR 407.3: Amulet of Quoz is refused unless the game is for ante" $ do
@@ -520,19 +529,19 @@ spec s dataRoot registry reference = Spec.describe s "Parun.Legality" $ do
     Spec.assertEqWith s "violations" found [Violation.MiscircledCard (nameOf "Mountain") 2 0]
 
   Spec.it s "CR 903.5: Krenko leading Lightning Bolt and 98 Mountains is a legal Commander deck" $ do
-    found <- ledViolationsNamed dataRoot s registry "commander" ["Krenko, Mob Boss"] [("Lightning Bolt", 1), ("Mountain", 98)] []
+    found <- ledViolationsNamed checkerNamed s registry "commander" ["Krenko, Mob Boss"] [("Lightning Bolt", 1), ("Mountain", 98)] []
     Spec.assertEqWith s "violations" found []
 
   Spec.it s "CR 903.5c: Brainstorm is outside Krenko's colour identity" $ do
-    found <- ledViolationsNamed dataRoot s registry "commander" ["Krenko, Mob Boss"] [("Brainstorm", 1), ("Mountain", 98)] []
+    found <- ledViolationsNamed checkerNamed s registry "commander" ["Krenko, Mob Boss"] [("Brainstorm", 1), ("Mountain", 98)] []
     Spec.assertEqWith s "violations" found [Violation.OutsideColorIdentity (nameOf "Brainstorm")]
 
   Spec.it s "CR 903.5c: Transguild Courier is outside Krenko's colour identity by the colours it defines" $ do
-    found <- ledViolationsNamed dataRoot s registry "commander" ["Krenko, Mob Boss"] [("Transguild Courier", 1), ("Mountain", 98)] []
+    found <- ledViolationsNamed checkerNamed s registry "commander" ["Krenko, Mob Boss"] [("Transguild Courier", 1), ("Mountain", 98)] []
     Spec.assertEqWith s "violations" found [Violation.OutsideColorIdentity (nameOf "Transguild Courier")]
 
   Spec.it s "CR 903.5: the commander is checked against the pool too, which bans Golos" $ do
-    found <- ledViolationsNamed dataRoot s registry "commander" ["Golos, Tireless Pilgrim"] [("Mountain", 99)] []
+    found <- ledViolationsNamed checkerNamed s registry "commander" ["Golos, Tireless Pilgrim"] [("Mountain", 99)] []
     Spec.assertEqWith s "violations" found [Violation.BannedCard (nameOf "Golos, Tireless Pilgrim")]
 
   Spec.it s "CR 903.5d: a Plains is outside Krenko's colour identity by the mana it makes" $ do
@@ -554,31 +563,31 @@ spec s dataRoot registry reference = Spec.describe s "Parun.Legality" $ do
     Spec.assertEqWith s "101" large [Violation.TooManyCards 101 100]
 
   Spec.it s "CR 903.5e: Whtz, the Bibliophile lifts CR 903.5a's maximum for the deck it leads" $ do
-    whtz <- ledViolationsNamed dataRoot s registry "commander" ["Whtz, the Bibliophile"] [("Plains", 100)] []
+    whtz <- ledViolationsNamed checkerNamed s registry "commander" ["Whtz, the Bibliophile"] [("Plains", 100)] []
     Spec.assertEqWith s "Whtz leading 101" whtz []
-    other <- ledViolationsNamed dataRoot s registry "commander" ["Cho-Manno, Revolutionary"] [("Plains", 100)] []
+    other <- ledViolationsNamed checkerNamed s registry "commander" ["Cho-Manno, Revolutionary"] [("Plains", 100)] []
     Spec.assertEqWith s "Cho-Manno leading 101" other [Violation.TooManyCards 101 100]
-    small <- ledViolationsNamed dataRoot s registry "commander" ["Whtz, the Bibliophile"] [("Plains", 98)] []
+    small <- ledViolationsNamed checkerNamed s registry "commander" ["Whtz, the Bibliophile"] [("Plains", 98)] []
     Spec.assertEqWith s "Whtz leading 99" small [Violation.TooFewCards Nothing 99 100]
 
   Spec.it s "CR 903.5e: Seluma, Light of Aysen admits Angel and basic land cards of any colour identity" $ do
-    seluma <- ledViolationsNamed dataRoot s registry "commander" ["Seluma, Light of Aysen"] [("Illusory Angel", 1), ("Island", 1), ("Plains", 97)] []
+    seluma <- ledViolationsNamed checkerNamed s registry "commander" ["Seluma, Light of Aysen"] [("Illusory Angel", 1), ("Island", 1), ("Plains", 97)] []
     Spec.assertEqWith s "Seluma leading a blue Angel and an Island" seluma []
-    other <- ledViolationsNamed dataRoot s registry "commander" ["Cho-Manno, Revolutionary"] [("Illusory Angel", 1), ("Island", 1), ("Plains", 97)] []
+    other <- ledViolationsNamed checkerNamed s registry "commander" ["Cho-Manno, Revolutionary"] [("Illusory Angel", 1), ("Island", 1), ("Plains", 97)] []
     Spec.assertEqWith s "Cho-Manno leading both" other [Violation.OutsideColorIdentity (nameOf "Illusory Angel"), Violation.OutsideColorIdentity (nameOf "Island")]
-    brainstorm <- ledViolationsNamed dataRoot s registry "commander" ["Seluma, Light of Aysen"] [("Brainstorm", 1), ("Plains", 98)] []
+    brainstorm <- ledViolationsNamed checkerNamed s registry "commander" ["Seluma, Light of Aysen"] [("Brainstorm", 1), ("Plains", 98)] []
     Spec.assertEqWith s "Seluma leading a blue non-Angel" brainstorm [Violation.OutsideColorIdentity (nameOf "Brainstorm")]
 
   Spec.it s "CR 903.5e: Tolabow, Loch Rascal admits instant and sorcery cards of one chosen colour more" $ do
-    black <- ledViolationsNamed dataRoot s registry "commander" ["Tolabow, Loch Rascal"] [("Doom Blade", 1), ("Sign in Blood", 1), ("Swamp", 1), ("Island", 96)] []
+    black <- ledViolationsNamed checkerNamed s registry "commander" ["Tolabow, Loch Rascal"] [("Doom Blade", 1), ("Sign in Blood", 1), ("Swamp", 1), ("Island", 96)] []
     Spec.assertEqWith s "Tolabow leading a black instant, a black sorcery and a Swamp" black []
-    other <- ledViolationsNamed dataRoot s registry "commander" ["Tolabow, Loch Rascal"] [("Doom Blade", 1), ("Day of Judgment", 1), ("Island", 97)] []
+    other <- ledViolationsNamed checkerNamed s registry "commander" ["Tolabow, Loch Rascal"] [("Doom Blade", 1), ("Day of Judgment", 1), ("Island", 97)] []
     Spec.assertEqWith s "Tolabow leading a black instant and a white sorcery" other [Violation.OutsideColorIdentity (nameOf "Doom Blade")]
-    most <- ledViolationsNamed dataRoot s registry "commander" ["Tolabow, Loch Rascal"] [("Doom Blade", 1), ("Sign in Blood", 1), ("Day of Judgment", 1), ("Island", 96)] []
+    most <- ledViolationsNamed checkerNamed s registry "commander" ["Tolabow, Loch Rascal"] [("Doom Blade", 1), ("Sign in Blood", 1), ("Day of Judgment", 1), ("Island", 96)] []
     Spec.assertEqWith s "Tolabow leading two black spells and a white one" most [Violation.OutsideColorIdentity (nameOf "Day of Judgment")]
-    beyond <- ledViolationsNamed dataRoot s registry "commander" ["Tolabow, Loch Rascal"] [("Crackling Doom", 1), ("Phyrexian Arena", 1), ("Island", 97)] []
+    beyond <- ledViolationsNamed checkerNamed s registry "commander" ["Tolabow, Loch Rascal"] [("Crackling Doom", 1), ("Phyrexian Arena", 1), ("Island", 97)] []
     Spec.assertEqWith s "Tolabow leading a three-colour instant and a black enchantment" beyond [Violation.OutsideColorIdentity (nameOf "Crackling Doom"), Violation.OutsideColorIdentity (nameOf "Phyrexian Arena")]
-    control <- ledViolationsNamed dataRoot s registry "commander" ["Krenko, Mob Boss"] [("Lightning Bolt", 1), ("Doom Blade", 1), ("Mountain", 97)] []
+    control <- ledViolationsNamed checkerNamed s registry "commander" ["Krenko, Mob Boss"] [("Lightning Bolt", 1), ("Doom Blade", 1), ("Mountain", 97)] []
     Spec.assertEqWith s "Krenko leading a black instant" control [Violation.OutsideColorIdentity (nameOf "Doom Blade")]
 
   Spec.it s "CR 903.3: a Commander deck with no commander is refused" $ do
@@ -604,13 +613,13 @@ spec s dataRoot registry reference = Spec.describe s "Parun.Legality" $ do
     Spec.assertEqWith s "violations" found [Violation.TooFewCards Nothing 99 100, Violation.TooManyCopies Nothing (nameOf "Lightning Bolt") 2 1, Violation.SideboardTooLarge 1 0, Violation.OutsideColorIdentity (nameOf "Brainstorm")]
 
   Spec.it s "CR 903.12d: a Brawl deck is exactly 60 cards" $ do
-    legal <- ledViolationsNamed dataRoot s registry "brawl" ["Krenko, Mob Boss"] [("Mountain", 59)] []
+    legal <- ledViolationsNamed checkerNamed s registry "brawl" ["Krenko, Mob Boss"] [("Mountain", 59)] []
     Spec.assertEqWith s "60" legal []
-    large <- ledViolationsNamed dataRoot s registry "brawl" ["Krenko, Mob Boss"] [("Mountain", 99)] []
+    large <- ledViolationsNamed checkerNamed s registry "brawl" ["Krenko, Mob Boss"] [("Mountain", 99)] []
     Spec.assertEqWith s "100" large [Violation.TooManyCards 100 60]
 
   Spec.it s "CR 903.12b: Lightning Bolt is not in a Brawl deck's Standard pool" $ do
-    found <- ledViolationsNamed dataRoot s registry "brawl" ["Krenko, Mob Boss"] [("Lightning Bolt", 1), ("Mountain", 58)] []
+    found <- ledViolationsNamed checkerNamed s registry "brawl" ["Krenko, Mob Boss"] [("Lightning Bolt", 1), ("Mountain", 58)] []
     Spec.assertEqWith s "violations" found [Violation.NotLegalCard (nameOf "Lightning Bolt")]
 
   -- The settings say nothing of Brawl, so the format alone admits Karn.
@@ -629,7 +638,7 @@ spec s dataRoot registry reference = Spec.describe s "Parun.Legality" $ do
     piper <- S.printingOf s registry "The Prismatic Piper"
     deck <- deckOf s registry [("Lightning Bolt", 3), ("Mountain", 65)] []
     let led = deck {Deck.commander = Map.singleton piper {Printing.chosenColor = Just Color.Red} 2}
-    checker <- Legality.named dataRoot (Text.pack "commanderdraft")
+    checker <- checkerNamed (Text.pack "commanderdraft")
     draft <- either (Spec.assertFailure s . Text.unpack) (\known -> pure (known GameSettings.plain Nothing led)) checker
     Spec.assertEqWith s "Commander Draft" draft []
     let commander = Legality.check noTable GameSettings.plain (Format.MkFormat RuleFamily.Commander Nothing Set.empty) Nothing led
