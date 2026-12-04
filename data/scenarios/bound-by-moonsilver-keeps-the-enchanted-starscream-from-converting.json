@@ -1,0 +1,34 @@
+{
+  "description": "CR 701.28g: Bound by Moonsilver's \"can't transform\" keeps the enchanted Starscream, Power Hungry from converting when combat damage hits its controller",
+  "note": "alice controls two Starscreams, one enchanted. Bob's Grizzly Bears hits her, so both convert triggers resolve: the free one converts into Seeker Leader, the enchanted one stays Power Hungry.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "turn": 2,
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Starscream, Power Hungry", "label": "held", "ready": true },
+          { "attached": "held", "card": "Bound by Moonsilver", "label": "bound" },
+          { "card": "Starscream, Power Hungry", "label": "free", "ready": true }
+        ],
+        "library": [{ "card": "Swamp" }, { "card": "Swamp" }, { "card": "Swamp" }, { "card": "Swamp" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{ "card": "Grizzly Bears", "label": "bears", "ready": true }],
+        "library": [{ "card": "Swamp" }, { "card": "Swamp" }, { "card": "Swamp" }, { "card": "Swamp" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 2, "step": "DeclareAttackers", "player": "bob", "do": { "Attack": ["$bears"] } },
+    { "turn": 2, "step": "DeclareBlockers", "player": "alice", "do": { "Block": {} } },
+    { "turn": 2, "step": "CombatDamage", "player": "alice", "do": { "OrderTriggers": ["$held", "$free"] } },
+    { "turn": 2, "step": "EndOfCombat", "player": "bob", "check": { "Life": { "player": "alice", "life": 18 } } },
+    { "turn": 2, "step": "EndOfCombat", "player": "bob", "check": { "View": { "is": [], "of": "Stack" } } },
+    { "turn": 2, "step": "EndOfCombat", "player": "bob", "check": { "Names": { "object": "$free", "names": ["Starscream, Seeker Leader"] } } },
+    { "turn": 2, "step": "EndOfCombat", "player": "bob", "check": { "Names": { "object": "$held", "names": ["Starscream, Power Hungry"] } } }
+  ]
+}
