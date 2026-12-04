@@ -77,6 +77,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ReturnWatch as ReturnWatch
+import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StateDigest as StateDigest
@@ -234,9 +235,8 @@ fingerprint unlinked =
         Word64.mix
           ( ordered
               [ natural (PlayerId.unwrap (Object.owner obj)),
-                case Object.source obj of
-                  Source.OfCard printing -> natural (PrintingId.unwrap printing)
-                  _ -> maxBound,
+                source (Object.source obj),
+                maybe 0 (Word64.mix . natural . RoomIndex.unwrap) (Object.ventureRoom obj),
                 int (fromEnum (Object.zone obj)),
                 int (fromEnum (Object.tapped obj)),
                 natural (Object.damage obj),
@@ -245,6 +245,21 @@ fingerprint unlinked =
                 int (fromEnum (Object.flipped obj))
               ]
           )
+      printed :: Word.Word64 -> PrintingId.PrintingId -> Word.Word64
+      printed tag printing = Word64.combine tag (natural (PrintingId.unwrap printing))
+      -- Which kind of object, and which printing where it names one by id
+      -- alone; an ability's source, which names an object, is left out.
+      source from = case from of
+        Source.OfCard printing -> printed 1 printing
+        Source.OfMeld _ -> 2
+        Source.OfMerge _ -> 3
+        Source.OfToken printing -> printed 4 printing
+        Source.OfAbility _ -> 5
+        Source.OfTrigger _ -> 6
+        Source.OfEmblem printing -> printed 7 printing
+        Source.OfSpellCopy printing -> printed 8 printing
+        Source.OfCardCopy printing -> printed 9 printing
+        Source.OfInherentTrigger _ -> 10
       player p = ordered [natural (Integer.toNaturalSaturating (Player.life p)), natural (Integer.toNaturalSaturating (negate (Player.life p))), natural (sum (Player.counters p))]
       sizes :: Map.Map PlayerId.PlayerId (Seq.Seq ObjectId.ObjectId) -> Word.Word64
       sizes = Map.foldl' (\h oids -> Word64.combine h (int (length oids))) 0
