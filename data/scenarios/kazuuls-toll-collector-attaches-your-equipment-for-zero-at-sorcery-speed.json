@@ -83,7 +83,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.6: Kazuul's Toll Collector attaches an Equipment its controller controls to itself, at sorcery speed",
+  "description": "CR 701.3: Kazuul's Toll Collector attaches an Equipment its controller controls to itself, at sorcery speed",
   "note": "Alice controls Bonesplitter and Short Sword, so the target is a real choice: bob's Bonesplitter is no legal target and Short Sword stays unattached; the same activation in the beginning of combat is refused.",
   "timeline": [
     {

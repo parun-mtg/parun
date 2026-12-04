@@ -80,7 +80,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2, 400.3: Kozilek's Return in the graveyard exiles itself for 5 damage to each creature when its controller casts an Eldrazi creature spell with mana value 7 or more",
+  "description": "CR 603.2: Kozilek's Return in the graveyard exiles itself for 5 damage to each creature when its controller casts an Eldrazi creature spell with mana value 7 or more",
   "note": "The 6-mana Kozilek's Pathfinder does not trigger it; the 8-mana Eldrazi Devastator does. Its 5 damage kills Grizzly Bears, Hill Giant and the Pathfinder (5/5), while the Devastator is still a spell.",
   "timeline": [
     {

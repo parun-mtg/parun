@@ -83,7 +83,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.22: Oath of Jace draws three cards then discards two when it enters",
+  "description": "CR 701.9a: Oath of Jace draws three cards then discards two when it enters",
   "note": "The three drawn cards are Plains, Swamp and Forest; discarding two leaves Forest.",
   "timeline": [
     {

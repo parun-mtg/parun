@@ -71,7 +71,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 707.10, 701.5: Mirrorpool copies an instant spell its controller controls and the copy may take a new target",
+  "description": "CR 707.10: Mirrorpool copies an instant spell its controller controls and the copy may take a new target",
   "note": "Mirrorpool is sacrificed to copy Lightning Bolt: the original still hits bob for 3, the copy is aimed at Hill Giant.",
   "timeline": [
     {
