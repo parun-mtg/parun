@@ -48,6 +48,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Start as Start
+import qualified Parun.Web.Breath as Breath
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.DeckBrowser as DeckBrowser
@@ -105,7 +106,7 @@ data Start
 -- or conceding at any seat's, in a game of three or more or a subgame (CR
 -- 730.1a) dealt here, which leaves it at once, the rest playing on
 -- (Command.MkLeaving), else at its next concession question, the page live
--- while a remote seat decides (awaiting) or a search bot does (breathing); leaving
+-- while a remote seat decides (awaiting) or the engine works (breathing); leaving
 -- for the home screen through `leave`. The game picks up after the replies in
 -- `stored`, each made again (Protocol.resumed) and each bot's given back
 -- to it (Game.remembered), its clocks as the last reply left them, the
@@ -157,7 +158,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
         storedRef <- IORef.newIORef (fmap fst stored)
         -- What each guest's seat was sent.
         guestsRef <- IORef.newIORef (Ending.unseen <$ remotes)
-        breathRef <- IORef.newIORef Nothing
+        breathRef <- IORef.newIORef . Breath.new =<< Clock.getMonotonicTime
         -- The seat that conceded where that decided the game.
         concededRef <- IORef.newIORef Nothing
         -- The seats that left the game at a priority (leaveNow), or leave
@@ -230,7 +231,10 @@ game page registry cards table levelRef bots start names clock host goldfish rem
                     IORef.writeIORef pendingRef (Protocol.requestFor asked)
                     IORef.modifyIORef' runRef (Command.concessionRun asked)
                     IORef.writeIORef depthRef (Protocol.depthOf asked)
-                    IORef.modifyIORef' leftRef (Map.filter (<= Protocol.depthOf asked)),
+                    IORef.modifyIORef' leftRef (Map.filter (<= Protocol.depthOf asked))
+                    -- The page given its turn at every prompt, whoever
+                    -- answers it, judged against this one.
+                    breathe,
                   Observer.after = \_ _ -> pure ()
                 }
             -- Out of time in a game of three or more or a subgame,
@@ -251,7 +255,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
                   | otherwise -> live request
             here request = timed (Question.seat (Request.question request)) (exchange lookUp page seatRef leave (concedeAt request)) request
             -- The page stays live while another browser's seat decides,
-            -- and while a search bot does; a guest conceding at its own
+            -- and while the engine works; a guest conceding at its own
             -- question leaves at once where it can, else at its next
             -- concession question, its pass read.
             remoteConceded request seat = Nothing <$ (concedeAt request seat >>= \left -> Monad.unless left (leaves seat))
@@ -270,7 +274,8 @@ game page registry cards table levelRef bots start names clock host goldfish rem
             movedOn seat gs depth = do
               moving seatRef breathRef (host : Map.keys locals) (\s -> Map.member (PlayerId.unwrap s + 1) (PlayOptions.bots options)) seat gs depth
               banks >>= decides seat gs depth
-        (outcome, scenario) <- hearingGuests (played (Protocol.resumed next replayed keep (departing (Protocol.bySeat elsewhere here))) next keep [Link.deciding movedOn, watchPending] (breathing lookUp page seatRef leave concedeHeard breathRef) pooled)
+            breathe = breathing lookUp page seatRef leave concedeHeard breathRef
+        (outcome, scenario) <- hearingGuests (played (Protocol.resumed next replayed keep (departing (Protocol.bySeat elsewhere here))) next keep [Link.deciding movedOn, watchPending] breathe pooled)
         finished <- IORef.readIORef seatRef
         sent <- IORef.readIORef guestsRef
         conceded <- IORef.readIORef concededRef
@@ -292,12 +297,13 @@ game page registry cards table levelRef bots start names clock host goldfish rem
 
 -- | The game come to `seat`'s decision, as it then is at this depth
 -- (Link.deciding): each of `mine`, the seats this page plays, sees it stand
--- so, and a seat `bot` names is timed for breathing.
-moving :: IORef.IORef Seat.Seat -> IORef.IORef (Maybe Breath) -> [PlayerId.PlayerId] -> (PlayerId.PlayerId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> IO ()
+-- so, and `seat` is kept as asked for breathing, a search bot's if `bot`
+-- names it.
+moving :: IORef.IORef Seat.Seat -> IORef.IORef Breath.Breath -> [PlayerId.PlayerId] -> (PlayerId.PlayerId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> IO ()
 moving seatRef breathRef mine bot seat gs depth = do
   IORef.modifyIORef' seatRef (\s -> foldr (\one -> Seat.stand one (PlayerView.Engine.viewFor one gs) depth) s mine)
   asked <- Clock.getMonotonicTime
-  IORef.writeIORef breathRef (if bot seat then Just (MkBreath seat asked False) else Nothing)
+  IORef.modifyIORef' breathRef (Breath.ask seat (bot seat) asked)
 
 -- | Runs a game, then keeps the auto-pass level its seat ended on.
 keepingLevel :: IORef.IORef Web.Question.Level -> IORef.IORef Seat.Seat -> IO a -> IO a
@@ -342,7 +348,7 @@ exchange lookUp page seatRef leave concede request = do
             let seen = shown {PlayerView.priority = Nothing}
                 facingNow = if Web.Question.handsOver (Seat.yours now) (Seat.facing now) seat then Seat.facing now else Just seat
             shownClocks <- facesOf now
-            Monad.when (Seat.watched now /= Just seen) . Monad.forM_ (Web.Question.watching (Seat.names now) facingNow [] False request (Seat.watchedScreen lookUp seat now shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request now}) $ \board -> do
+            Monad.when (Seat.watched now /= Just seen) . Monad.forM_ (Web.Question.watching (Seat.names now) facingNow [] (Set.member seat (Seat.conceding now)) request (Seat.watchedScreen lookUp seat now shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request now}) $ \board -> do
               IORef.writeIORef seatRef now {Seat.watched = Just seen}
               Browser.display page (fmap Screen.MkQuestion board)
           pure (Just reply)
@@ -506,36 +512,23 @@ heedTaps lookUp seatRef leave concede events = do
       left <- leave (Seat.current after >>= Request.view)
       Monad.when (left == MkAbandon) (Exception.Extra.throw MkAbandonedGame)
 
--- | A search bot's seat deciding, `thinker`: since when, in seconds of the
--- monotonic clock, the page last had a turn, and whether it was drawn
--- waiting on that seat yet (breathing).
-data Breath = MkBreath
-  { thinker :: PlayerId.PlayerId,
-    since :: Double,
-    drawn :: Bool
-  }
-
--- | While a search bot decides (Search.search's breathe), the page given a
--- turn once 'breath' has passed since it last had one, or since the bot
--- was asked (`breathRef`): the first turn draws the board waiting on the
--- bot, and each tap taken is handled as while another browser's seat
--- decides (watcher), a concession given to `concede`, and each guest heard
--- (Browser.hearNow).
-breathing :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> IORef.IORef (Maybe Breath) -> IO ()
+-- | While the engine works, at every prompt and at each step of a search
+-- bot's search (Search.search's breathe), the page given a turn once it is
+-- due one (Breath.due): the board waiting on a search bot drawn the first
+-- time it is due (Breath.waiting), each tap taken handled as while another
+-- browser's seat decides (watcher), a concession given to `concede`, and
+-- each guest heard (Browser.hearNow).
+breathing :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> IORef.IORef Breath.Breath -> IO ()
 breathing lookUp page seatRef leave concede breathRef = do
   now <- Clock.getMonotonicTime
-  thinking <- IORef.readIORef breathRef
-  Monad.forM_ thinking $ \b -> Monad.when (now - since b >= breath) $ do
-    IORef.writeIORef breathRef (Just b {since = now, drawn = True})
-    let (draw, tap) = watcher lookUp page seatRef leave concede (const [thinker b])
+  b <- IORef.readIORef breathRef
+  Monad.when (Breath.due now b) $ do
+    IORef.writeIORef breathRef (Breath.taken now b)
+    let (draw, tap) = watcher lookUp page seatRef leave concede (const (Maybe.maybeToList (Breath.deciding b)))
     Browser.pause
     Browser.hearNow page
-    Monad.unless (drawn b) draw
+    Monad.when (Breath.waiting now b) draw
     Browser.drain page tap
-
--- | How long, in seconds, a search bot decides between the page's turns.
-breath :: Double
-breath = 0.1
 
 message :: [Text.Text] -> Html.Html msg
 message said = Element.el "main" ["message"] [] (fmap (\t -> Element.el "p" [] [] [Html.text t]) said)
