@@ -4340,6 +4340,13 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
          in (not searching || doubles || bounded) && any fits boards
    in filter payable costResolutions
 
+-- Whether some resolution of this cost pays life, which is the one thing
+-- `spend`'s and `plan`'s budget gates: where none does, every budget answers
+-- alike, so Parun.Engine.Cost.payManaWindowThen asks `lifeNeeded` (a sweep of
+-- the board) only where this holds.
+spendsLife :: ManaSpending.ManaSpending -> ManaCost.ManaCost -> Bool
+spendsLife spending cost = any (\(_, _, life) -> life > 0) (resolutions spending cost)
+
 -- The least life any payable resolution of this cost costs, or Nothing when none
 -- is payable. `resolutions` is sorted by life ascending and payableResolutions
 -- keeps that order, so the head is the minimum.

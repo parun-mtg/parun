@@ -7283,7 +7283,10 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
       -- mid-payment stops applying (CR 604.2) -- the opposite of `spending`, which
       -- rule 118.14 fixes when the cast was permitted.
       -- `life` is Mana.lifeNeeded's answer on `gs`.
-      settlement life gs = Mana.spend (PlayerEffect.spendManaAsThoughFor pid subject gs) spending (Maybe.fromMaybe 0 life) cost (Mana.Type.MkMana (fst (Mana.spendableFor subject pid gs)))
+      --
+      -- Asked only where some resolution pays life (Mana.spendsLife): the
+      -- budget gates nothing else, and the question sweeps the board.
+      settlement life gs = Mana.spend (PlayerEffect.spendManaAsThoughFor pid subject gs) spending (if Mana.spendsLife spending cost then Maybe.fromMaybe 0 life else 0) cost (Mana.Type.MkMana (fst (Mana.spendableFor subject pid gs)))
       -- `activated` is the mana abilities this window has run, in the order
       -- they finished, with what each wrote -- CR 734.1's "any legal mana
       -- abilities that player activated", gathered because that rule offers
@@ -7374,7 +7377,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
         -- unspent, it does not vanish because one cost could not use it).
         let shutWindow = ManaWindow.MkManaWindow {ManaWindow.payer = pid, ManaWindow.activated = activated, ManaWindow.segments = segments, ManaWindow.spent = [], ManaWindow.opened = entry, ManaWindow.closed = closed, ManaWindow.unreversible = False}
             (available, withheld) = Mana.spendableFor subject pid gs
-        case Mana.plan (PlayerEffect.spendManaAsThoughFor pid subject gs) spending (Maybe.fromMaybe 0 (Mana.lifeNeeded subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid residual gs)) residual (Mana.Type.MkMana available) of
+        case Mana.plan (PlayerEffect.spendManaAsThoughFor pid subject gs) spending (if Mana.spendsLife spending residual then Maybe.fromMaybe 0 (Mana.lifeNeeded subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid residual gs) else 0) residual (Mana.Type.MkMana available) of
           Nothing -> pure (False, extra, shutWindow)
           Just (steps, life) -> do
             (Mana.Type.MkMana left, spent) <- Mana.spendChosen pid (Mana.withSpending spending (PlayerEffect.spendManaAsThoughFor pid subject gs)) steps (Mana.Type.MkMana available)
