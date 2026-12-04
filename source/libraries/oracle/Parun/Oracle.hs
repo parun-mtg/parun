@@ -372,11 +372,14 @@ activated context a
         rs -> do
           clauses <- traverse restriction rs
           [Text.pack " Activate only " <> restrictions (zip rs clauses) <> Text.pack "."]
+      -- Cohort (CR 207.2c) heads the one cost "{T}, Tap an untapped Ally you
+      -- control"; it is the current wording, the bare cost its other.
+      let cohort = printed == Text.pack "{T}, Tap an untapped Ally you control"
       -- Free: an ability word (CR 207.2c), renew on a sorcery-speed ability
       -- exiling its card from a graveyard (Rot-Curse Rakshasa).
       word <-
-        Text.empty
-          : (Monad.guard (elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)) components && elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a)) *> [Text.pack "Renew \8212 "])
+        (if cohort then [Text.pack "Cohort \8212 ", Text.empty] else [Text.empty])
+          <> (Monad.guard (elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)) components && elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a)) *> [Text.pack "Renew \8212 "])
       [word <> cost <> Text.pack ": " <> effect <> rider]
   | otherwise = []
 
