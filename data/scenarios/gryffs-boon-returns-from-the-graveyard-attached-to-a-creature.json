@@ -96,7 +96,7 @@
     ],
     "step": "Upkeep"
   },
-  "description": "CR 602.2 / 303.4g Gryff's Boon's {3}{W} ability returns it from the graveyard attached to target creature at sorcery speed, giving +1/+0 and flying",
+  "description": "CR 602.2 / 303.4f Gryff's Boon's {3}{W} ability returns it from the graveyard attached to target creature at sorcery speed, giving +1/+0 and flying",
   "note": "Alice returns the Boon onto her Grizzly Bears: a 3/2 flier; it cannot be activated at instant speed.",
   "timeline": [
     {
