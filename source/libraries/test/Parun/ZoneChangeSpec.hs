@@ -23,6 +23,7 @@ import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Effect as Resolve
@@ -33,6 +34,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as A
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
+import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CounterKind as CounterKind
@@ -51,6 +53,7 @@ import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -751,6 +754,43 @@ zoneChangeSpec s registry = Spec.describe s "ZoneChange" $ do
     Spec.assertEqWith s "alice's graveyard holds her own piker" (namesIn Zone.Graveyard S.alice after) [Just (S.printingName piker)]
     Spec.assertEqWith s "carol's graveyard holds her own rats" (namesIn Zone.Graveyard S.carol after) [Just (S.printingName rats)]
     Spec.assertEqWith s "CR 101.4: asked in turn order from the active player, not the controller" asked [S.alice, S.carol]
+  -- Creeping Dread's "each player discards a card" on alice's upkeep, run
+  -- twice: alice discards Grizzly Bears, then Island. CR 101.4a keeps a card
+  -- chosen from a hand face down until all have chosen, so neither opponent's
+  -- view at its own prompt may move with alice's card; a discard of hers that
+  -- landed before they chose would show in her graveyard. The life loss then
+  -- compares each opponent's card with hers alone: bob's Hill Giant shares a
+  -- type with the Bears, carol's Lightning Bolt with neither.
+  Spec.it s "CR 101.4a / 701.9 Creeping Dread's discards are chosen face down, then compared with yours" $ do
+    dread <- S.printingOf s registry "Creeping Dread"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    giant <- S.printingOf s registry "Hill Giant"
+    bolt <- S.printingOf s registry "Lightning Bolt"
+    island <- S.printingOf s registry "Island"
+    let (_, placed) = S.addPermanent dread S.alice S.threePlayerGame
+        dealt = foldr (\(printing, pid) -> handCards printing pid 1) placed [(bears, S.alice), (island, S.alice), (giant, S.bob), (island, S.bob), (bolt, S.carol), (island, S.carol)]
+        onStack = settleAtAlicesUpkeep dealt
+        picks = Map.fromList [(S.bob, S.printingName giant), (S.carol, S.printingName bolt)]
+        run alices =
+          let answer :: Asked.Asked GameState.GameState r -> State.State [(PlayerId.PlayerId, PlayerView.Type.PlayerView)] r
+              answer asked = case Asked.prompt asked of
+                Prompt.ChooseDiscard _ victim held _ _ -> do
+                  let game = Asked.game asked
+                      wanted = Map.findWithDefault alices victim picks
+                  State.modify' (<> [(victim, PlayerView.viewFor victim game)])
+                  pure (take 1 (filter (\oid -> fmap S.nameOf (Game.cardOf oid game) == Just wanted) held))
+                prompt -> pure (S.identityAnswer prompt)
+           in State.runState (fmap snd (Engine.runGameAsked answer onStack Stack.resolveTop)) []
+        (afterBears, seenBears) = run (S.printingName bears)
+        (afterIsland, seenIsland) = run (S.printingName island)
+        opponents = filter ((/= S.alice) . fst)
+    Spec.assertEqWith s "CR 101.4: every seat asked, in turn order" (fmap fst seenBears) [S.alice, S.bob, S.carol]
+    Spec.assertEqWith s "CR 101.4a: no opponent's view at its prompt moves with alice's card" (opponents seenBears) (opponents seenIsland)
+    Spec.assertEqWith s "alice discarded the Bears" (namesIn Zone.Graveyard S.alice afterBears) [Just (S.printingName bears)]
+    Spec.assertEqWith s "bob, whose Hill Giant shares creature with the Bears, lost 3" (S.lifeOf S.bob afterBears) (fmap (subtract 3) (S.lifeOf S.bob onStack))
+    Spec.assertEqWith s "carol, whose Bolt shares nothing, lost none" (S.lifeOf S.carol afterBears) (S.lifeOf S.carol onStack)
+    Spec.assertEqWith s "alice lost none" (S.lifeOf S.alice afterBears) (S.lifeOf S.alice onStack)
+    Spec.assertEqWith s "against alice's Island, bob's Giant shares nothing" (S.lifeOf S.bob afterIsland) (S.lifeOf S.bob onStack)
 
 drawCardSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 drawCardSpec s registry = Spec.describe s "DrawCard" $ do

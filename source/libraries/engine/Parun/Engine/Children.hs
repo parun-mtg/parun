@@ -36,6 +36,7 @@ import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationC
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
@@ -762,15 +763,24 @@ filterChildren children predicate = case predicate of
   Filter.Unwritten f -> fmap Filter.Unwritten (connective children f)
 
 -- | An anchor's children: its slot, read at MANY (the whole set it names), or
--- the Filter it nests.
+-- the Filter it nests and the slot its pool ranges over.
 anchorChildren :: (Applicative f) => Children keyword f -> Anchor.Anchor (Filter.Filter keyword) -> f (Anchor.Anchor (Filter.Filter keyword))
 anchorChildren children anchor = case anchor of
   Anchor.Bound held name -> fmap (Anchor.Bound held) (slot children SlotArity.Many name)
   Anchor.Evaluated -> pure anchor
   Anchor.Source -> pure anchor
-  Anchor.AnyObject pool inclusion group -> fmap (Anchor.AnyObject pool inclusion) (nest children group)
+  Anchor.AnyObject pool inclusion group -> Anchor.AnyObject <$> anchorPoolChildren children pool <*> pure inclusion <*> nest children group
   Anchor.YourCommander -> pure anchor
   Anchor.Host -> pure anchor
+
+-- | A group anchor's pool's children: the slot it ranges over, read at MANY.
+anchorPoolChildren :: (Applicative f) => Children keyword f -> AnchorPool.AnchorPool -> f AnchorPool.AnchorPool
+anchorPoolChildren children pool = case pool of
+  AnchorPool.Permanents -> pure pool
+  AnchorPool.ExiledCards -> pure pool
+  AnchorPool.GraveyardCards -> pure pool
+  AnchorPool.LibraryTops -> pure pool
+  AnchorPool.BoundAt name -> fmap AnchorPool.BoundAt (slot children SlotArity.Many name)
 
 -- | A comparison's children: the slot its operand reads.
 measuresChildren :: (Applicative f) => Children keyword f -> Measures.Measures -> f Measures.Measures

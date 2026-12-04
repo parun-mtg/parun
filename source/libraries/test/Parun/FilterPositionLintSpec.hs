@@ -1428,9 +1428,9 @@ decodedAtoms tag wanted value =
 framedNameAtoms :: Value.Value -> Int
 framedNameAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Name (Anchor.Bound _ _) -> True; _ -> pooledAtom atom)
 
--- Name, Controller, Color, CreatureType or CardType at AnyObject's Permanents
--- or GraveyardCards (Filter.Context.battlefieldViews, graveyardViews), in an
--- encoding: the framedBySlots atoms that read no slot.
+-- Name, Controller, Color, CreatureType or CardType at AnyObject's Permanents,
+-- GraveyardCards or BoundAt (Filter.Context.battlefieldViews, graveyardViews,
+-- slotViews), in an encoding: the framedBySlots group atoms.
 pooledAtoms :: Value.Value -> Int
 pooledAtoms = decodedAtoms "Shares" pooledAtom
 
@@ -1442,6 +1442,7 @@ pooledAtom atom = case atom of
           AnchorPool.GraveyardCards -> True
           AnchorPool.ExiledCards -> False
           AnchorPool.LibraryTops -> False
+          AnchorPool.BoundAt _ -> True
         pooledTrait = case trait of
           Trait.Name -> True
           Trait.Controller -> True
@@ -1820,6 +1821,7 @@ sourceFramedPool pool = case pool of
   AnchorPool.LibraryTops -> True
   AnchorPool.Permanents -> False
   AnchorPool.GraveyardCards -> False
+  AnchorPool.BoundAt _ -> False
 
 -- How many source-framed-pool atoms this card asks where `sourceFramed` admits
 -- them, and how many elsewhere.
@@ -2479,6 +2481,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Light-Paws, Emperor's Voice", 1), -- its search's filter, negated, at AnyPermanent
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
         ("Frostpyre Arcanist", 1), -- its search's filter, at AnyGraveyardCard
+        ("Creeping Dread", 1), -- its life loss amount's Count filter, CardType at AnyBound
         ("Tibalt's Trickery", 2), -- its exile-until filter and its cast offer's filter, against its countered target
         ("Mondassian Colony Ship", 2) -- its pump's power and toughness Count filters, Controller at AnyPermanent
       ]
