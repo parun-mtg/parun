@@ -193,6 +193,19 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     -- 607.1), so the state still recurs.
     Spec.assertEqWith s "CR 733.3 Cyclopean Tomb leaves alice's repeated aim refused" (poppetAttempts poppet bears (Just tomb)) [(False, True), (False, False), (True, True)]
 
+  Spec.it s "the game's first object is the same state under a later id" $ do
+    island <- S.printingOf s registry "Island"
+    -- alice's Island minted first, as object 0, and minted under a later id,
+    -- as a re-created object is (CR 400.7), the card's identity carried: the
+    -- digest's blank id supply ranks with neither.
+    let blank = Setup.emptyGame S.bothPlayers
+        (firstId, first) = S.addPermanent island S.alice blank
+        (laterId, minted) = S.addPermanent island S.alice blank {GameState.bookkeeping = (GameState.bookkeeping blank) {Bookkeeping.nextObjectId = ObjectId.MkObjectId 5}}
+        identity = Object.identity (GameState.objects first Map.! firstId)
+        later = minted {GameState.objects = Map.adjust (\obj -> obj {Object.identity = identity}) laterId (GameState.objects minted)}
+    Spec.assertEqWith s "the Island is minted as object 0" firstId (ObjectId.MkObjectId 0)
+    Spec.assertEqWith s "CR 733.3 the Island under a later id is no new state" (Fragmented.digest later == Fragmented.digest first) True
+
   Spec.it s "a counter link is compared only where its source reads its own" $ do
     poppet <- S.printingOf s registry "Grim Poppet"
     tomb <- S.printingOf s registry "Cyclopean Tomb"
