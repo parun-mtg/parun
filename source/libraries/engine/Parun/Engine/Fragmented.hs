@@ -218,13 +218,13 @@ digest gs =
 
 -- | A hash of the fields of `unlinked`, a state as `digest` leaves it before
 -- the id-keyed trims, that its `canonical` renders with no object id or
--- timestamp in them, so two states it renders alike hash alike. Read before
--- the trims, which render the state to find the ids it holds. Objects are
+-- timestamp in them, so two states it renders alike hash alike. Objects are
 -- summed, not folded, so their order -- which a renaming (CR 400.7) changes --
--- is not read; a sum rather than an xor, which would cancel two alike. Partial: a field left out
--- costs a comparison its render, never a detection. Parun.FragmentedSpec's
--- Blinking Spirit and Animate Dead cases prove a renaming leaves it
--- equal, and its Islands case that alike objects do not cancel.
+-- is not read; a sum rather than an xor, which would cancel two alike.
+-- Partial: a field left out costs a comparison its render, never a detection.
+-- Parun.FragmentedSpec's Blinking Spirit and Animate Dead cases prove a
+-- renaming leaves it equal, and its Islands case that alike objects do not
+-- cancel.
 fingerprint :: GameState.GameState -> Fingerprint.Fingerprint
 fingerprint unlinked =
   let natural = Natural.toWord64Saturating
