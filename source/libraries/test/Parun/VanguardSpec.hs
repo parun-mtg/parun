@@ -14,6 +14,7 @@
 -- needs a game played from its decks, which no scenario board is, so it is here.
 module Parun.VanguardSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -476,7 +477,13 @@ spec s registry = Spec.describe s "Vanguard" $ do
         begunPaying n = S.openingUntil drawn 1 (paying n) ((S.alice, deckOf mountain (Just maralen)) :| [(S.bob, deckOf mountain Nothing)])
         five = begunPaying 5
         none = begunPaying 0
-        looked gs = length [() | GameEvent.Looked l <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs))), Looked.player l == S.alice]
+        looked gs =
+          length
+            ( do
+                GameEvent.Looked l <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
+                Monad.guard (Looked.player l == S.alice)
+                pure ()
+            )
         handOf pid gs = length (Game.zoneMembers Zone.Hand pid gs)
     Spec.assertEqWith s "CR 902.4's seventeen, less the five she paid" (S.lifeOf S.alice five) (Just 12)
     Spec.assertEqWith s "her third turn's draw step looked at five cards" (looked five) 5

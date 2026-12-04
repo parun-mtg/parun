@@ -1458,7 +1458,11 @@ firemindVesselSpec s registry =
     vessel <- S.printingOf s registry "Firemind Vessel"
     let (vesselId, gs) = S.addPermanent vessel S.alice (Setup.emptyGame S.bothPlayers)
         colors = [minBound .. maxBound] :: [Color.Color]
-        pairs = [[ManaType.Colored a, ManaType.Colored b] | (a, i) <- zip colors [0 :: Int ..], (b, j) <- zip colors [0 ..], i < j]
+        pairs = do
+          (a, i) <- zip colors [0 :: Int ..]
+          (b, j) <- zip colors [0 ..]
+          Monad.guard (i < j)
+          pure [ManaType.Colored a, ManaType.Colored b]
     Spec.assertEqWith
       s
       "each pair once, no colour twice"
@@ -1642,7 +1646,10 @@ circledSpec s registry = Spec.describe s "Mana of the circled colors (CR 207.5)"
   -- own.
   Spec.it s "CR 207.5 a deck list's two Cryptic Spires tap for the colours each line circled" $ do
     listed <- DeckList.parse registry (Text.pack "1 Cryptic Spires {circled: W U}\n1 Cryptic Spires {circled: B R}\n") >>= either (S.brokenCorpus s) pure
-    let brought = [printing | (printing, n) <- Map.toList (Deck.cards (DeckList.deck listed)), _ <- [1 .. n]]
+    let brought = do
+          (printing, n) <- Map.toList (Deck.cards (DeckList.deck listed))
+          _ <- [1 .. n]
+          pure printing
         board = List.foldl' (\gs printing -> snd (S.addPermanent printing S.alice gs)) (Setup.emptyGame S.bothPlayers) brought
         tapsFor = List.sort (fmap (`Mana.manaTypesOf` board) (Game.zoneMembers Zone.Battlefield S.alice board))
     -- THE GAMEPLAY ASSERTION: each copy taps for its own pair alone.
@@ -2692,7 +2699,13 @@ cryptexSpec s registry = Spec.describe s "Cryptex" $ do
 -- ChooseExilesTotalling.
 collectWorthThree :: Prompt.Prompt r -> r
 collectWorthThree p = case p of
-  Prompt.ChooseExilesTotalling _ _ _ _ candidates _ _ _ -> Set.fromList [candidate | (candidate, value) <- candidates, value == 3]
+  Prompt.ChooseExilesTotalling _ _ _ _ candidates _ _ _ ->
+    Set.fromList
+      ( do
+          (candidate, value) <- candidates
+          Monad.guard (value == 3)
+          pure candidate
+      )
   _ -> S.identityAnswer p
 
 -- Alice's Cryptex and two Islands, Bloodbraid Elf and the named card in her
@@ -3118,7 +3131,14 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
     Spec.assertEqWith s "but not three" (ask [blue, blue, blue]) (False, False)
     Spec.assertEqWith s "the Altar's three colorless take its {B}, which the walk finds" (ask [colorless, colorless, colorless]) (True, True)
     Spec.assertEqWith s "and no source makes a fourth" (ask [colorless, colorless, colorless, colorless]) (False, False)
-    Spec.assertEqWith s "no generic cost the ceiling refuses is one the walk pays" [n | (n, (False, True)) <- generics] []
+    Spec.assertEqWith
+      s
+      "no generic cost the ceiling refuses is one the walk pays"
+      ( do
+          (n, (False, True)) <- generics
+          pure n
+      )
+      []
     Spec.assertBool s (any (\(_, answer) -> answer == (False, False)) generics) "the ceiling refuses some generic cost"
     Spec.assertBool s (any (\(_, answer) -> answer == (True, False)) generics) "and leaves to the walk one only what it drops refuses"
     Spec.assertBool s (Maybe.isJust (Mana.sourceCeiling (sweep (board [cube])))) "Doubling Cube leaves the board a ceiling"
@@ -3134,7 +3154,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
         blue = ManaSymbol.OfType (ManaType.Colored Color.Blue)
     Spec.assertEqWith s "eight red, which the doubling alone reaches" (ask (replicate 8 red)) (True, True)
     Spec.assertEqWith s "but no blue" (ask [blue]) (False, False)
-    Spec.assertEqWith s "no generic cost the ceiling refuses is one the walk pays" [n | n <- [0 .. 12], ask [ManaSymbol.Generic n] == (False, True)] []
+    Spec.assertEqWith s "no generic cost the ceiling refuses is one the walk pays" (filter (\n -> ask [ManaSymbol.Generic n] == (False, True)) [0 .. 12]) []
   -- One Island and Channel's colorless at 20 life.
   Spec.it s "#6563 CR 116.2c life for mana bounds the types of mana, not the amount" $ do
     island <- S.printingOf s registry "Island"
@@ -3161,7 +3181,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
     Spec.assertEqWith s "a black beside a red" (ask [black, red]) (True, True)
     Spec.assertEqWith s "but not three black" (ask [black, black, black]) (False, False)
     Spec.assertEqWith s "nor a colorless" (ask [colorless]) (False, False)
-    Spec.assertEqWith s "no generic cost the ceiling refuses is one the walk pays" [n | n <- [0 .. 6], ask [ManaSymbol.Generic n] == (False, True)] []
+    Spec.assertEqWith s "no generic cost the ceiling refuses is one the walk pays" (filter (\n -> ask [ManaSymbol.Generic n] == (False, True)) [0 .. 6]) []
     Spec.assertEqWith s "a third generic is refused" (ask [ManaSymbol.Generic 3]) (False, False)
 
 -- Mana.ceilingAdmits beside the walk it stands in front of, for alice paying

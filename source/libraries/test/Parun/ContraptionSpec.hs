@@ -118,11 +118,11 @@ driving sprockets crank targets gs game =
 -- The Arms Depots on the battlefield, each with the sprockets it is on.
 depotsOn :: GameState.GameState -> [Set.Set Designation.Designation]
 depotsOn gs =
-  [ Set.filter (`elem` [Designation.Sprocket1, Designation.Sprocket2, Designation.Sprocket3]) (Object.designations obj)
-  | oid <- Set.toList (GameState.battlefield gs),
-    Projection.namesOf oid gs == Set.singleton armsDepot,
+  do
+    oid <- Set.toList (GameState.battlefield gs)
+    Monad.guard (Projection.namesOf oid gs == Set.singleton armsDepot)
     obj <- Maybe.maybeToList (Game.lookupObject oid gs)
-  ]
+    pure (Set.filter (`elem` [Designation.Sprocket1, Designation.Sprocket2, Designation.Sprocket3]) (Object.designations obj))
 
 plusCounters :: ObjectId.ObjectId -> GameState.GameState -> Integer
 plusCounters oid gs = maybe 0 (toInteger . Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
@@ -161,7 +161,7 @@ assembleSpec s registry = Spec.describe s "Assemble" $ do
   Spec.it s "a card in the Contraption deck is face down to every player, owner included" $ do
     depot <- S.printingOf s registry "Arms Depot"
     let gs = withDepots depot 2 S.alice (Setup.emptyGame S.bothPlayers)
-        sight oid = [Visibility.sees seat oid gs | seat <- [S.alice, S.bob]]
+        sight oid = fmap (\seat -> Visibility.sees seat oid gs) [S.alice, S.bob]
         obscured = [Visibility.Type.Obscured, Visibility.Type.Obscured]
     Spec.assertEqWith s "CR 708.5: the Contraption back hides both cards" (fmap sight (Game.sideDeckOf SideDeck.Contraption S.alice gs)) [obscured, obscured]
   Spec.it s "an empty Contraption deck assembles nothing and asks nothing" $ do

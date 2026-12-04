@@ -526,7 +526,9 @@ refusedMidPayment restriction = case restriction of
 -- (PaymentSubject.Activating): every SpendOnly's narrowing, intersected.
 spendable :: ObjectId.ObjectId -> [ActivationRestriction.ActivationRestriction] -> GameState.GameState -> ManaNarrowing.ManaNarrowing
 spendable srcId restrictions gs =
-  let narrowings = [narrowingFor srcId specified gs | ActivationRestriction.SpendOnly specified <- restrictions]
+  let narrowings = do
+        ActivationRestriction.SpendOnly specified <- restrictions
+        pure (narrowingFor srcId specified gs)
       types = case Maybe.mapMaybe ManaNarrowing.types narrowings of
         [] -> Nothing
         first : rest -> Just (List.foldl' Set.intersection first rest)

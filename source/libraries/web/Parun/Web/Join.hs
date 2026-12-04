@@ -6,6 +6,7 @@
 -- way, or to one whose decks are fixed (Route.MkSeated), skips the deck.
 module Parun.Web.Join where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
@@ -100,17 +101,17 @@ yourDeck screen = case picked screen of
 -- (Link.deckLabel), since the host sends no deck's name.
 labels :: Join -> [Text.Text]
 labels screen =
-  [ if Link.yours p then Maybe.fromMaybe (Link.deckLabel called pid Link.MkChoosing) (yourDeck screen) else Link.deckLabel called pid (Link.deck p)
-  | (n, p) <- zip [0 :: Int ..] (places screen),
+  do
+    (n, p) <- zip [0 :: Int ..] (places screen)
     let pid = PlayerId.MkPlayerId (Int.toNaturalSaturating n)
-  ]
+    pure (if Link.yours p then Maybe.fromMaybe (Link.deckLabel called pid Link.MkChoosing) (yourDeck screen) else Link.deckLabel called pid (Link.deck p))
   where
     called = Name.naming (seatNames screen)
 
 -- | Each place's name, in seat order: yours as this screen gives it
 -- ('yourName'), every other's as the host tells it (Link.who).
 seatNames :: Join -> [Maybe Name.Name]
-seatNames screen = [if Link.yours p then yourName screen else Link.who p >>= Name.listed | p <- places screen]
+seatNames screen = fmap (\p -> if Link.yours p then yourName screen else Link.who p >>= Name.listed) (places screen)
 
 -- | The screen a Rematch returns to, still connected: the match-up just
 -- played, nobody ready, until the host tells it afresh, in the lobby.
@@ -136,17 +137,28 @@ view screen =
           ["place"]
           []
           ( [Element.el "span" ["slot-title"] [] [Element.text label]]
-              <> [Element.el "span" ["chip", "bot"] [] [Element.string "Bot"] | Link.bot p]
+              <> ( do
+                     Monad.guard (Link.bot p)
+                     [Element.el "span" ["chip", "bot"] [] [Element.string "Bot"]]
+                 )
               <> [Element.el "span" ["slot-deck"] [] [Element.text deck]]
-              <> [Element.el "span" ["slot-ready"] [] [Element.string (if on then "Ready" else "Not ready")] | on <- Maybe.maybeToList (Link.ready p)]
+              <> fmap (\on -> Element.el "span" ["slot-ready"] [] [Element.string (if on then "Ready" else "Not ready")]) (Maybe.maybeToList (Link.ready p))
           )
       option (label, value) = Element.el "li" ["place"] [] [Element.el "span" ["slot-title"] [] [Element.text label], Element.el "span" ["slot-deck"] [] [Element.text value]]
-      optionsList = [Element.el "ul" ["places", "told-options"] [Element.attr "aria-label" (Text.pack "Game options")] (fmap option (options screen)) | not (null (options screen))]
+      optionsList = do
+        Monad.guard (not (null (options screen)))
+        [Element.el "ul" ["places", "told-options"] [Element.attr "aria-label" (Text.pack "Game options")] (fmap option (options screen))]
       readyButton =
         Element.el
           "button"
-          (["primary", "start", "ready"] <> ["is-ready" | isReady screen])
-          ([Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if isReady screen then "true" else "false")), Element.on "click" MkReady] <> [Element.attr "disabled" Text.empty | not (connected screen) || Maybe.isNothing (yourDeck screen) || null (places screen)])
+          ( ["primary", "start", "ready"] <> do
+              Monad.guard (isReady screen)
+              ["is-ready"]
+          )
+          ( [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if isReady screen then "true" else "false")), Element.on "click" MkReady] <> do
+              Monad.guard (not (connected screen) || Maybe.isNothing (yourDeck screen) || null (places screen))
+              [Element.attr "disabled" Text.empty]
+          )
           [Element.string (if isReady screen then "Ready \x2713 \x00b7 waiting for every player" else "Ready")]
    in Element.keyed
         "main"
@@ -170,7 +182,14 @@ view screen =
                   else case reply screen of
                     Nothing ->
                       [ Element.el "p" [] [] [Element.string (prompt (stage screen))],
-                        Element.el "button" ["primary", "make-reply"] ([Element.attr "type" (Text.pack "button"), Element.on "click" MkMakeReply] <> [Element.attr "disabled" Text.empty | not (canReply screen)]) [Element.string "Make my reply code"]
+                        Element.el
+                          "button"
+                          ["primary", "make-reply"]
+                          ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkMakeReply] <> do
+                              Monad.guard (not (canReply screen))
+                              [Element.attr "disabled" Text.empty]
+                          )
+                          [Element.string "Make my reply code"]
                       ]
                     Just code ->
                       [ Element.el "label" [] [Element.attr "for" (Text.pack "join-reply")] [Element.string "Send this code back to the host, who pastes it in:"],
@@ -179,7 +198,7 @@ view screen =
                       ]
             )
           ]
-          <> [(Text.pack "problem", Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) | p <- Maybe.maybeToList (problem screen)]
+          <> fmap (\p -> (Text.pack "problem", Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p])) (Maybe.maybeToList (problem screen))
           <> picker
   where
     browsing = browser screen

@@ -756,7 +756,10 @@ chosenPermanents purpose legal resolving controller source choice = do
       -- CR 608.2d: each pick within the total and sharing no differentIn
       -- value with those before it, chooseCardFromAmong's bounds.
       apart taken oid = length (differing differentIn gs (oid : taken)) == length taken + 1
-      bounds = Foldable.toList (fmap (withinTotal weighs amount) (ChosenPermanents.total choice)) <> [apart | not (Set.null differentIn)]
+      bounds =
+        Foldable.toList (fmap (withinTotal weighs amount) (ChosenPermanents.total choice)) <> do
+          Monad.guard (not (Set.null differentIn))
+          [apart]
       admits = if null bounds then Nothing else Just (\taken oid -> all (\bound -> bound taken oid) bounds)
   case ChosenPermanents.selection choice of
     -- Randomness asks no seat: chooseCardFromAmong's AtRandom, the count's
@@ -1174,7 +1177,10 @@ chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.
       -- Beside it, chosenPermanents' differentIn bound, proved by the Eerie
       -- Ultimatum scenarios.
       apart taken oid = length (differing differentIn gs (oid : taken)) == length taken + 1
-      bounds = Foldable.toList (fmap (withinTotal (Quantity.evaluateFor viewOf context gs resolving) amount) total) <> [apart | not (Set.null differentIn)]
+      bounds =
+        Foldable.toList (fmap (withinTotal (Quantity.evaluateFor viewOf context gs resolving) amount) total) <> do
+          Monad.guard (not (Set.null differentIn))
+          [apart]
       admits = if null bounds then Nothing else Just (\taken oid -> all (\bound -> bound taken oid) bounds)
       -- `made` is every card this pass has taken so far, beside
       -- who took it: CR 101.4b lets a later chooser know them.
@@ -1862,7 +1868,7 @@ storedClass legal resolving controller source gs =
   where
     bindings = Slots.slotBindings resolving gs
     context = Slots.effectContext gs resolving controller source legal bindings
-    related pids relation = Set.fromList [q | q <- Game.stillPlaying gs, any (\p -> PlayerRelation.holds (Game.teams gs) relation p q) pids]
+    related pids relation = Set.fromList (filter (\q -> any (\p -> PlayerRelation.holds (Game.teams gs) relation p q) pids) (Game.stillPlaying gs))
 
 -- CR 611.2c / 109.5: a rules-modifying continuous effect's class, storedClass's
 -- bake with its HeldBy relations read from the resolving controller too. The
@@ -1871,7 +1877,7 @@ storedClass legal resolving controller source gs =
 -- the-kingpin-of-crime-s-effect-outlasts-the-kingpin).
 liveClass :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword
 liveClass legal resolving controller source gs =
-  Filter.bakeRelations (\relation -> [q | q <- Game.stillPlaying gs, PlayerRelation.holds (Game.teams gs) relation controller q])
+  Filter.bakeRelations (\relation -> filter (PlayerRelation.holds (Game.teams gs) relation controller) (Game.stillPlaying gs))
     . storedClass legal resolving controller source gs
 
 -- CR 601.2c / 615.12: the same bake one carrier over. A stored CR 615.12 or CR
@@ -2493,7 +2499,10 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       weighs = Quantity.evaluateFor viewOf context gs resolving
       oneEach = onePerAdmits legal resolving source controller gs
       apart taken oid = length (differing differentIn gs (oid : taken)) == length taken + 1
-      bounds = Foldable.toList (fmap (withinTotal weighs amount) total) <> Foldable.toList (fmap oneEach onePer) <> [apart | not (Set.null differentIn)]
+      bounds =
+        Foldable.toList (fmap (withinTotal weighs amount) total) <> Foldable.toList (fmap oneEach onePer) <> do
+          Monad.guard (not (Set.null differentIn))
+          [apart]
       admits = if null bounds then Nothing else Just (\taken oid -> all (\bound -> bound taken oid) bounds)
       pick purpose = case selection of
         CardSelection.AtRandom -> \pool -> Game.drawDistinct Prompt.RandomObject (maybe (List.genericLength pool) amount (HowMany.quantity count)) pool
@@ -2931,7 +2940,14 @@ copyStatedTargets controller copier resolving source legal unminted newRef = do
   chosen <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who resolving) copier (Maybe.mapMaybe (Recipient.objectOf . fst) picks)
   pure $ case picks of
     [(_, slots)] -> [slots]
-    _ -> take 1 [slots | (new, slots) <- picks, Recipient.objectOf new == chosen]
+    _ ->
+      take
+        1
+        ( do
+            (new, slots) <- picks
+            Monad.guard (Recipient.objectOf new == chosen)
+            pure slots
+        )
 
 -- The objects an Effect.CopyStackObject names: objectRefObjects' live answer,
 -- plus CR 608.2h's last known information for the ABILITY'S OWN SOURCE where the
@@ -3259,13 +3275,13 @@ changeTargetsFor count onto source chooser controller oid = do
             swapsIn slot olds = Set.filter named (Target.inChooserRange source chooser gs (another olds (Map.findWithDefault Set.empty slot fresh)))
             options =
               Set.toList . Set.fromList $
-                [ picked
-                | (slot, olds) <- Map.toList current,
-                  new <- Set.toList (swapsIn slot olds),
-                  old <- Set.toList olds,
-                  let picked = Map.insert slot (Set.insert new (Set.delete old olds)) current,
-                  not (causes picked)
-                ]
+                do
+                  (slot, olds) <- Map.toList current
+                  new <- Set.toList (swapsIn slot olds)
+                  old <- Set.toList olds
+                  let picked = Map.insert slot (Set.insert new (Set.delete old olds)) current
+                  Monad.guard (not (causes picked))
+                  pure picked
             asked = Map.mapWithKey (\slot olds -> (Natural.length olds, Set.union olds (swapsIn slot olds))) current
         case options of
           [] -> pure ()
@@ -3366,7 +3382,14 @@ changeDivisions chooser oid bindings picked =
             leftOver x y = case (filter (/= x) (fmap fst olds), filter (/= y) news) of
               ([o], [m]) -> Recipient.sameReferent o m
               _ -> False
-            canTake y = Set.fromList [part | (x, part) <- olds, not (Recipient.sameReferent x y), not (leftOver x y)]
+            canTake y =
+              Set.fromList
+                ( do
+                    (x, part) <- olds
+                    Monad.guard (not (Recipient.sameReferent x y))
+                    Monad.guard (not (leftOver x y))
+                    pure part
+                )
             single s = case Set.toList s of
               [part] -> Just part
               _ -> Nothing
@@ -3520,7 +3543,10 @@ clauseIsImpossible asked resolving source controller legal gs clause =
       dependent defined effect =
         let refs = Slots.effectObjectRefs effect
          in not (null refs) && all (Map.null . Slots.playerRefSlots) (Slots.effectPlayerRefs effect) && all (readsOnly defined) refs
-      independent = [effect | (defined, effect) <- zip definedBefore effects, not (dependent defined effect)]
+      independent = do
+        (defined, effect) <- zip definedBefore effects
+        Monad.guard (not (dependent defined effect))
+        pure effect
    in any (offersForbiddenDraw resolving source controller legal gs) effects
         || (not (null independent) && all (effectIsImpossible asked resolving source controller legal gs) independent)
 
@@ -3617,7 +3643,13 @@ effectIsImpossible asked resolving source controller legal gs effect = case effe
           _ -> [Slots.objectRefObjects legal resolving controller source gs ref]
         grants = Projection.controlGrants gs
         inReach oid = all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective source controller gs)
-        groupMovesNothing movers = and [Maybe.isNothing (Attach.moveFor Attach.attachmentFor mover (Recipient.ToObject host) gs) | host <- filter inReach (Attach.groupHostsFor context movers filter_ gs), mover <- movers]
+        groupMovesNothing movers =
+          and
+            ( do
+                host <- filter inReach (Attach.groupHostsFor context movers filter_ gs)
+                mover <- movers
+                pure (Maybe.isNothing (Attach.moveFor Attach.attachmentFor mover (Recipient.ToObject host) gs))
+            )
      in not (all null groups) && all groupMovesNothing groups
   -- CR 701.3d: the sweep names at least one permanent and none of them is
   -- attached to anything, so there is nothing to move away (Akiri, Fearless
@@ -3752,7 +3784,10 @@ effectIsImpossible asked resolving source controller legal gs effect = case effe
   -- nothing here for another reason (objectRefObjects) and stays open.
   Effect.MoveCounters (MoveCounters.MkMoveCounters fromRef kinds _ toRef) ->
     let named = Slots.objectRefObjects legal resolving controller source gs
-        pairs = [(from, to) | from <- named fromRef, to <- named toRef]
+        pairs = do
+          from <- named fromRef
+          to <- named toRef
+          pure (from, to)
         crosses (from, to) = movablePair gs from to && kindsCanCross gs from to kinds
         emptySlot ref = case ref of
           ObjectRef.InSlot _ -> null (named ref)
@@ -4058,7 +4093,14 @@ effectIsImpossible asked resolving source controller legal gs effect = case effe
       Nothing -> False
     -- Movers and destinations both named, and no pairing moves anything.
     movesNothing legality movers destinations =
-      not (null movers) && not (null destinations) && and [Maybe.isNothing (Attach.moveFor legality mover destination gs) | mover <- movers, destination <- destinations]
+      not (null movers)
+        && not (null destinations)
+        && and
+          ( do
+              mover <- movers
+              destination <- destinations
+              pure (Maybe.isNothing (Attach.moveFor legality mover destination gs))
+          )
     -- A read that names objects, none of them exchangeable.
     namesOnlyTheGone ref =
       let named = Slots.objectRefObjects legal resolving controller source gs ref
@@ -4197,7 +4239,15 @@ giveAnotherOfEachKind source controller before permanents players = do
             let chosen = filter (`List.elem` Game.counterSharers kind pid before) players
             picked <- Players.chooseOne controller source Nothing chosen
             pure (done <> [(Maybe.fromMaybe pid picked, kind)])
-  given <- Monad.foldM pick [] [(pid, kind) | pid <- players, kind <- playerKinds before pid]
+  given <-
+    Monad.foldM
+      pick
+      []
+      ( do
+          pid <- players
+          kind <- playerKinds before pid
+          pure (pid, kind)
+      )
   -- CR 701.34a, 608.2f: ONE event, so a kind-free per-permanent or per-player
   -- trigger sees each recipient's kinds together. Object counters go through
   -- CR 122.6's funnel, so CR 614's counter replacements apply to a
@@ -4208,7 +4258,7 @@ giveAnotherOfEachKind source controller before permanents players = do
   Event.simultaneously $ do
     Monad.forM_ permanents $ \oid ->
       Monad.forM_ (objectKinds before oid) $ \kind -> Event.putCounters (CounterCause.ByEffect controller) oid kind 1
-    Monad.void (Event.putPlayerCounters [(CounterCause.ByEffect controller, pid, kind, 1) | (pid, kind) <- given])
+    Monad.void (Event.putPlayerCounters (fmap (\(pid, kind) -> (CounterCause.ByEffect controller, pid, kind, 1)) given))
 
 -- CR 603.7c: stamp the land an earthbend animated onto the resolving object, so
 -- the environment the arming opcode captures next carries it. Parun.Engine.Earthbend's
@@ -4328,7 +4378,10 @@ expandGrant legal resolving controller source gs modification = case modificatio
           <> fmap (Modification.GainAbility . GrantedAbility.Activated . activatedCarrying) (PC.activatedAbilities pc)
           <> fmap (Modification.GainAbility . GrantedAbility.Triggered . triggeredCarrying) (PC.triggeredAbilities pc)
           <> fmap (Modification.GainAbility . GrantedAbility.Static) (PC.staticAbilities pc)
-          <> [Modification.GainAbility (GrantedAbility.Rules (PC.ruleAbilities pc)) | PC.ruleAbilities pc /= mempty]
+          <> ( do
+                 Monad.guard (PC.ruleAbilities pc /= mempty)
+                 [Modification.GainAbility (GrantedAbility.Rules (PC.ruleAbilities pc))]
+             )
           <> fmap (Modification.GainAbility . GrantedAbility.Replacement) (PC.replacementEffects pc)
           <> fmap (Modification.GainAbility . GrantedAbility.Player) (PC.playerAbilities pc)
           <> fmap (Modification.GainAbility . GrantedAbility.SelfCostReduction) (PC.costReductions pc)
@@ -4336,7 +4389,9 @@ expandGrant legal resolving controller source gs modification = case modificatio
     let lenders = Slots.battlefieldMatching legal resolving controller source gs among
         named a = a {ActivatedAbility.name = Just (Binding.acquiredFrom resolving (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
         withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) oid gs (ActivatedAbility.modal a)}
-        recorded keyword count restrictions = [LentKeyword.MkLentKeyword keyword count (Binding.acquiredFrom resolving Nothing) False (restrictions <> extra) | Keyword.lends False keyword count]
+        recorded keyword count restrictions = do
+          Monad.guard (Keyword.lends False keyword count)
+          [LentKeyword.MkLentKeyword keyword count (Binding.acquiredFrom resolving Nothing) False (restrictions <> extra)]
         lent oid =
           let pc = Projection.project oid gs
               abilities = filter (Projection.lendsKind only loyalty) (Projection.intrinsicManaAbilitiesOf pc <> PC.activatedAbilities pc)
@@ -4363,11 +4418,11 @@ enteredBeside oid gs = case Game.entryGroup oid gs of
   Nothing -> Set.empty
   Just group ->
     Set.delete oid . Set.fromList $
-      [ ZoneChange.object zc
-      | logged <- Foldable.toList (Turn.eventsThisTurn gs),
-        LoggedEvent.group logged == group,
+      do
+        logged <- Foldable.toList (Turn.eventsThisTurn gs)
+        Monad.guard (LoggedEvent.group logged == group)
         Just zc <- [Game.enteredBattlefieldChange (LoggedEvent.event logged)]
-      ]
+        pure (ZoneChange.object zc)
 
 -- | CR 706.8a: note each of these results of a die of `sides` on `target` as
 -- a stored result, for the abilities acquired as `acquisition` (CR 607.5).
@@ -4376,7 +4431,7 @@ enteredBeside oid gs = case Game.entryGroup oid gs of
 storeOn :: Acquisition.Acquisition -> ObjectId.ObjectId -> Natural.Type.Natural -> [Natural.Type.Natural] -> GameState.GameState -> GameState.GameState
 storeOn acquisition target sides results gs =
   let noted :: Map.Map StoredResult.StoredResult Natural.Type.Natural
-      noted = Map.fromListWith (+) [(StoredResult.MkStoredResult {StoredResult.sides = sides, StoredResult.value = result}, 1) | result <- results]
+      noted = Map.fromListWith (+) (fmap (\result -> (StoredResult.MkStoredResult {StoredResult.sides = sides, StoredResult.value = result}, 1)) results)
       store o =
         if Object.zone o == Zone.Battlefield
           then o {Object.storedResults = Map.insertWith (Map.unionWith (+)) acquisition noted (Object.storedResults o)}
@@ -4491,10 +4546,10 @@ bindObjectsSlot holder slot targets = overHolderBindings holder (Map.insert slot
 -- 614 redirection, so a permanent Rest in Peace exiles instead still counts.
 sacrificedBetween :: GameState.GameState -> GameState.GameState -> [ObjectId.ObjectId]
 sacrificedBetween before after =
-  [ PermanentWasSacrificed.permanent sacrificed
-  | logged <- Foldable.toList (Seq.drop (Seq.length (TurnRegisters.events (GameState.turn before))) (TurnRegisters.events (GameState.turn after))),
+  do
+    logged <- Foldable.toList (Seq.drop (Seq.length (TurnRegisters.events (GameState.turn before))) (TurnRegisters.events (GameState.turn after)))
     GameEvent.PermanentSacrificed sacrificed <- [LoggedEvent.event logged]
-  ]
+    pure (PermanentWasSacrificed.permanent sacrificed)
 
 -- The one writer both binders above go through: rewrite the holder's bindings
 -- wherever the holder now is. GameState.objects while it is on the stack, and
@@ -4600,7 +4655,7 @@ bindPlayerSlot holder slot players gs =
 -- The counters of the kinds a removal reaches on each of these permanents, by
 -- kind, the ones carrying none dropped.
 removableAmong :: GameState.GameState -> WhichCounters.WhichCounters Keyword.Type.Keyword -> [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
-removableAmong gs which candidates = Map.filter (not . Map.null) (Map.fromList [(candidate, Cost.removableCounters which candidate gs) | candidate <- candidates])
+removableAmong gs which candidates = Map.filter (not . Map.null) (Map.fromList (fmap (\candidate -> (candidate, Cost.removableCounters which candidate gs)) candidates))
 
 -- CR 608.2d: does this answer divide the total among offered permanents, each
 -- one it names getting at least one?
@@ -4613,7 +4668,7 @@ distributes total offered answer =
 -- The objects a RemoveCountersAmong names that carry the kind, with how many
 -- each carries: Parun.Engine.Cost.spreadRemovalCandidates' shape.
 carrying :: GameState.GameState -> CounterKind.CounterKind Keyword.Type.Keyword -> [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId Natural.Type.Natural
-carrying gs kind candidates = Map.filter (> 0) (Map.fromList [(candidate, Replacement.countersOn kind candidate gs) | candidate <- candidates])
+carrying gs kind candidates = Map.filter (> 0) (Map.fromList (fmap (\candidate -> (candidate, Replacement.countersOn kind candidate gs)) candidates))
 
 -- CR 608.2c: a loop's bindings joined across its runs, for an instruction
 -- after it to name everything the body produced, over the fields a
@@ -4799,7 +4854,10 @@ matchDescriptions fits descriptions
   | otherwise = go []
   where
     indexed = zip [0 :: Int ..] (Foldable.toList descriptions)
-    fitting oid = [i | (i, d) <- indexed, fits oid d]
+    fitting oid = do
+      (i, d) <- indexed
+      Monad.guard (fits oid d)
+      pure i
     go kept [] = reverse kept
     go kept (oid : rest)
       | distinctlyAssigned (fmap fitting (oid : kept)) = go (oid : kept) rest
@@ -4994,7 +5052,14 @@ pileOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Maybe SideDeck.Side
 pileOf oid gs = case Game.lookupObject oid gs of
   Just obj
     | Object.zone obj == Zone.Library -> Just (Nothing, Object.owner obj)
-  _ -> Maybe.listToMaybe [(Just kind, holder) | (kind, decks) <- Map.toList (GameState.sideDecks gs), (holder, pile) <- Map.toList decks, List.elem oid pile]
+  _ ->
+    Maybe.listToMaybe
+      ( do
+          (kind, decks) <- Map.toList (GameState.sideDecks gs)
+          (holder, pile) <- Map.toList decks
+          Monad.guard (List.elem oid pile)
+          pure (Just kind, holder)
+      )
 
 -- Put `ordered` back at the positions `moving` occupies in `whole`, leaving
 -- every other card where it was. Game.permute answers a permutation of `moving`

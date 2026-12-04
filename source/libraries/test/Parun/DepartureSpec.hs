@@ -701,7 +701,7 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     let (pikerId, withPiker) = S.addPermanent piker S.alice S.threePlayerGame
         (shadowsId, board) = S.addPermanent shadows S.carol withPiker
         triggered gs = fmap (\oid -> fmap Object.source (Game.lookupObject oid gs)) (TurnRegisters.stack (GameState.turn gs))
-        bearer = [Just (Source.OfTrigger TriggeredAbilitySource.MkTriggeredAbilitySource {TriggeredAbilitySource.source = shadowsId, TriggeredAbilitySource.ability = ab, TriggeredAbilitySource.createdAt = Nothing, TriggeredAbilitySource.delayed = Map.empty, TriggeredAbilitySource.acquisition = Acquisition.Own}) | ab <- Face.triggeredAbilities (S.combinedFace shadows)]
+        bearer = fmap (\ab -> Just (Source.OfTrigger TriggeredAbilitySource.MkTriggeredAbilitySource {TriggeredAbilitySource.source = shadowsId, TriggeredAbilitySource.ability = ab, TriggeredAbilitySource.createdAt = Nothing, TriggeredAbilitySource.delayed = Map.empty, TriggeredAbilitySource.acquisition = Acquisition.Own})) (Face.triggeredAbilities (S.combinedFace shadows))
         destroyed = S.runPure S.identityAnswer board (Event.destroy Settle.none Regenerability.Regenerable [pikerId] >> Engine.settleForPriority)
         departed = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.alice >> Engine.settleForPriority)
     Spec.assertEqWith s "CR 700.4 the destroyed Piker died: the Shadows trigger is on the stack" (triggered destroyed) bearer

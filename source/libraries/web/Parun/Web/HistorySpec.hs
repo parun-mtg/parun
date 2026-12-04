@@ -47,7 +47,7 @@ spec s = Spec.describe s "Parun.Web.History" $ do
 
   Spec.describe s "adding" $ do
     Spec.it s "keeps the newest games up to the cap, dropping the oldest" $ do
-      let older = [game {History.ended = n} | n <- [1 .. toInteger History.cap]]
+      let older = fmap (\n -> game {History.ended = n}) [1 .. toInteger History.cap]
           (kept, dropped) = History.adding game {History.ended = 1000} older
       Spec.assertEqWith s "kept" (fmap History.ended kept) (1000 : [toInteger History.cap, toInteger History.cap - 1 .. 2])
       Spec.assertEqWith s "dropped" (fmap History.ended dropped) [1]
@@ -64,7 +64,11 @@ spec s = Spec.describe s "Parun.Web.History" $ do
 
   Spec.describe s "loaded" $ do
     Spec.it s "reads the games kept newest first, forgetting a summary that does not read and any past the cap" $ do
-      let kept = [(Text.pack "bad", Text.pack "{")] <> [(History.key g, History.encode g) | n <- [1 .. toInteger History.cap + 1], let g = game {History.ended = n}]
+      let kept =
+            [(Text.pack "bad", Text.pack "{")] <> do
+              n <- [1 .. toInteger History.cap + 1]
+              let g = game {History.ended = n}
+              pure (History.key g, History.encode g)
           (games, gone) = History.loaded kept
       Spec.assertEqWith s "kept" (fmap History.ended games) [toInteger History.cap + 1, toInteger History.cap .. 2]
       Spec.assertEqWith s "forgotten" gone [Text.pack "bad", Text.pack "1"]
@@ -116,7 +120,7 @@ spec s = Spec.describe s "Parun.Web.History" $ do
           shared = named {History.seats = take 1 (History.seats named) <> [(History.seats named !! 1) {History.who = History.MkHere}]}
       Spec.assertEqWith s "twice" (History.title twice) (Text.pack "Commander game versus Lucas (seat 2) and Lucas (seat 3)")
       Spec.assertEqWith s "shared" (History.title shared) (Text.pack "Commander game between Morgan and Lucas")
-      Spec.assertEqWith s "imported" (History.title game {History.imported = True, History.seats = [seat {History.who = History.MkPerson} | seat <- History.seats game]}) (Text.pack "Game between Player 1 and Player 2")
+      Spec.assertEqWith s "imported" (History.title game {History.imported = True, History.seats = fmap (\seat -> seat {History.who = History.MkPerson}) (History.seats game)}) (Text.pack "Game between Player 1 and Player 2")
 
   Spec.describe s "date" $ do
     Spec.it s "tells the day and time on the page's clock then" $ do

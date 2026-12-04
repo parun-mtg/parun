@@ -130,8 +130,8 @@ canPlaneswalk pid gs = isPlanechase gs && List.elem pid (Plane.planarControllers
 -- comes.
 markerOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Type.Natural
 markerOf pid gs =
-  let theirs = [m | m <- GameState.turnMarkers gs, Plane.markerController m gs == Just pid]
-      worked = [m | m <- theirs, Just (TurnMarker.number m) == Turn.workedMarker gs]
+  let theirs = filter (\m -> Plane.markerController m gs == Just pid) (GameState.turnMarkers gs)
+      worked = filter (\m -> Just (TurnMarker.number m) == Turn.workedMarker gs) theirs
    in if Plane.isGrandMelee gs then fmap TurnMarker.number (Maybe.listToMaybe (worked <> theirs)) else Nothing
 
 -- | CR 901.6: the controller of this face-up plane or phenomenon card on `gs`
@@ -250,18 +250,34 @@ playersLeft before pids = do
       isPlane oid = maybe False (not . Plane.isPhenomenonFace) (Game.faceOf oid before)
       ceases = GrandMelee.cost pids before > 0
       departing = maybe False (`List.elem` pids)
-      lapsing = [TurnMarker.number m | ceases, m <- GameState.turnMarkers before, departing (Plane.markerController m before)]
+      lapsing = do
+        Monad.guard ceases
+        m <- GameState.turnMarkers before
+        Monad.guard (departing (Plane.markerController m before))
+        pure (TurnMarker.number m)
       unheld gs n = maybe False (\m -> List.notElem (TurnMarker.holder m) (Game.stillPlaying gs)) (GrandMelee.markerNumbered n gs)
   -- CR 901.14b: "first ceases to be a planar controller". A marker already
   -- passed on (CR 807.4c) carries its new holder's.
   State.modify' (\gs -> List.foldl' (flip GrandMelee.lapse) gs (filter (unheld gs) lapsing))
   stayed <- State.gets faceUp
-  let ceased = [oid | ceases, oid <- stayed, departing (controllerOfFaceUp oid before)]
+  let ceased = do
+        Monad.guard ceases
+        oid <- stayed
+        Monad.guard (departing (controllerOfFaceUp oid before))
+        pure oid
   bottomAll ceased
   Monad.unless (null left) $ do
     Monad.when (any isPlane left) (State.modify' ceasePlaneswalking)
     gs <- State.get
-    let walkers = ListUtils.nubOrd [(walker, Object.planarMarker obj) | oid <- left, not (ceases && departing (controllerOfFaceUp oid before)), Just obj <- [Game.lookupObject oid before], Just walker <- [Plane.planarControllerOf obj gs]]
+    let walkers =
+          ListUtils.nubOrd
+            ( do
+                oid <- left
+                Monad.guard (not (ceases && departing (controllerOfFaceUp oid before)))
+                Just obj <- [Game.lookupObject oid before]
+                Just walker <- [Plane.planarControllerOf obj gs]
+                pure (walker, Object.planarMarker obj)
+            )
         away = Set.fromList (left <> filter (\oid -> isPlane oid && List.notElem oid ceased) (faceUp before))
     Monad.forM_ walkers (\(walker, marker) -> proposed PlaneswalkCause.OwnerLeft walker (encounterTop marker walker (walkedFrom before (Set.toList away)) away))
   markerlessToBottom
@@ -413,7 +429,14 @@ rollCost :: PlayerId.PlayerId -> GameState.GameState -> Cost.Type.Cost Keyword.K
 rollCost pid gs =
   let n = rollsThisTurn pid gs
    in Cost.Type.MkCost
-        { Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic n | n > 0]),
+        { Cost.Type.mana =
+            Just
+              ( ManaCost.MkManaCost
+                  ( do
+                      Monad.guard (n > 0)
+                      [ManaSymbol.Generic n]
+                  )
+              ),
           Cost.Type.components = []
         }
 

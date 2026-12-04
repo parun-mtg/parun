@@ -9,6 +9,7 @@
 -- Parun.ZoneTriggerSpec, which keeps the machinery.
 module Parun.LeavesTriggerSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -883,8 +884,14 @@ handArrivalSpec s registry =
         let moved = S.runPure S.identityAnswer gs move
             settled = S.runPure S.identityAnswer moved Engine.settleForPriority
          in (settled, resolveWholeStack settled)
-      handNames pid gs = List.sort [S.nameOf card | oid <- Game.zoneMembers Zone.Hand pid gs, Just card <- [Game.cardOf oid gs]]
-      named name gs = [oid | oid <- Game.zoneMembers Zone.Hand S.alice gs, fmap S.nameOf (Game.cardOf oid gs) == Just name]
+      handNames pid gs =
+        List.sort
+          ( do
+              oid <- Game.zoneMembers Zone.Hand pid gs
+              Just card <- [Game.cardOf oid gs]
+              pure (S.nameOf card)
+          )
+      named name gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just name) (Game.zoneMembers Zone.Hand S.alice gs)
       -- alice's Brinefarer, and `drawn` alone in her library.
       brinefarerDraws drawn = do
         brinefarer <- S.printingOf s registry "Kithkin Brinefarer"
@@ -910,7 +917,10 @@ handArrivalSpec s registry =
           let arrived = Game.zoneMembers Zone.Hand S.alice settled
               condition = TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Library) {LeavesZoneTrigger.card = ActingPermanent.Matching (Filter.Type.And []), LeavesZoneTrigger.to = Just Zone.Hand}
               bindingsOf = Event.eventBindings settled Nothing Map.empty (ObjectId.MkObjectId 0) S.alice condition
-              drew = [bindingsOf event | event@(GameEvent.Moved m) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn settled))), ZoneChange.to (Moved.change m) == Zone.Hand]
+              drew = do
+                event@(GameEvent.Moved m) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn settled)))
+                Monad.guard (ZoneChange.to (Moved.change m) == Zone.Hand)
+                pure (bindingsOf event)
           Spec.assertEqWith s "the arrival is the card in alice's hand" drew (fmap (Map.singleton Binding.handArrival . Binding.toObject) arrived)
         -- X counts COLORS, not permanents: the Rift (red and green), a white
         -- Forge-Tender, a red Piker and a colorless Forest are four permanents in

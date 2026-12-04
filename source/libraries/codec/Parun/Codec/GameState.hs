@@ -434,4 +434,4 @@ invert = Map.fromList . fmap (\(i, p) -> (p, i)) . Map.toList
 
 -- | A GameState.turnsBegun key: a TurnKind by its constructor's name.
 turnKindOf :: Text.Text -> Either Text.Text TurnKind.TurnKind
-turnKindOf key = maybe (Left (Text.pack "unknown turn kind: " <> key)) Right (List.lookup key [(Text.pack (show kind), kind) | kind <- [minBound .. maxBound]])
+turnKindOf key = maybe (Left (Text.pack "unknown turn kind: " <> key)) Right (List.lookup key (fmap (\kind -> (Text.pack (show kind), kind)) [minBound .. maxBound]))

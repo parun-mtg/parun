@@ -65,6 +65,7 @@
 -- observer besides the command zone.
 module Parun.CommanderSpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -220,7 +221,11 @@ colorIdentitySpec s registry = Spec.describe s "Color identity" $ do
 -- The objects named as `printing` is in `zone`, in id order.
 namedIn :: Printing.Printing -> Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
 namedIn printing zone gs =
-  [oid | oid <- Map.keys (GameState.objects gs), Game.zoneOf oid gs == Just zone, fmap S.nameOf (Game.cardOf oid gs) == Just (S.nameOf (Printing.card printing))]
+  do
+    oid <- Map.keys (GameState.objects gs)
+    Monad.guard (Game.zoneOf oid gs == Just zone)
+    Monad.guard (fmap S.nameOf (Game.cardOf oid gs) == Just (S.nameOf (Printing.card printing)))
+    pure oid
 
 -- CR 903.4b / 607.2p: the colour chosen for a commander before the game.
 chosenColorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -521,7 +526,9 @@ castSpec s registry = Spec.describe s "Cast" $ do
     let bare = commanderBoard plains isamaru 4
         agented = snd (S.addPermanent agent S.alice bare)
         isamaruName = CardName.MkCardName (Text.pack "Isamaru, Hound of Konda")
-        faceDownCasts gs = [(oid, facing) | A.Cast oid _ facing@(Facing.FaceDown _) <- Action.legalActions S.alice gs]
+        faceDownCasts gs = do
+          A.Cast oid _ facing@(Facing.FaceDown _) <- Action.legalActions S.alice gs
+          pure (oid, facing)
     Spec.assertEqWith s "CR 702.168a the Agent offers the commander face down, and without it nothing does" (fmap fst (faceDownCasts agented), faceDownCasts bare) (inCommandZone bare, [])
     case (inCommandZone bare, faceDownCasts agented) of
       ([oid], [(_, facing)]) -> do
@@ -560,7 +567,7 @@ taxSpec s registry = Spec.describe s "Tax" $ do
 -- `lands` Mountains and as many Plains, since Akiri's {R}{W} needs both colours.
 partnerBoard :: Maybe Format.Format -> Printing.Printing -> Printing.Printing -> Int -> [Printing.Printing] -> GameState.GameState
 partnerBoard format mountain plains lands commanders =
-  let deck = Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.fromListWith (+) [(printing, 1) | printing <- commanders], Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
+  let deck = Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.fromListWith (+) (fmap (\printing -> (printing, 1)) commanders), Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
       board =
         Game.overTurn
           ( \registers ->
@@ -592,7 +599,13 @@ inCommandZoneNamed printing gs =
 -- fresh object is placed as it is, and is no commander.
 asCommanderCard :: Printing.Printing -> (GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)) -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 asCommanderCard printing place gs =
-  let carried = Maybe.listToMaybe [(cid, identity) | cid <- inCommandZoneNamed printing gs, Just identity <- [Game.lookupObject cid gs >>= Object.identity]]
+  let carried =
+        Maybe.listToMaybe
+          ( do
+              cid <- inCommandZoneNamed printing gs
+              Just identity <- [Game.lookupObject cid gs >>= Object.identity]
+              pure (cid, identity)
+          )
       (oid, placed) = place (maybe gs (\(cid, _) -> Game.deleteObject cid gs) carried)
       keep obj = maybe obj (\(_, identity) -> obj {Object.identity = Just identity}) carried
    in (oid, placed {GameState.objects = Map.adjust keep oid (GameState.objects placed)})
@@ -987,7 +1000,12 @@ ninjaIn s registry name zone = do
   let (inHand, g0) = S.addHandCard printing S.alice board
       moved = if zone == Zone.Hand then g0 else S.runPure S.identityAnswer g0 (Event.changeZone Settle.none inHand zone)
       declared = declaredAttack moved
-  case [oid | oid <- Set.toList (Map.keysSet (GameState.objects declared)), fmap Object.zone (Game.lookupObject oid declared) == Just zone, fmap S.nameOf (Game.cardOf oid declared) == Just (S.nameOf (Printing.card printing))] of
+  case ( do
+           oid <- Set.toList (Map.keysSet (GameState.objects declared))
+           Monad.guard (fmap Object.zone (Game.lookupObject oid declared) == Just zone)
+           Monad.guard (fmap S.nameOf (Game.cardOf oid declared) == Just (S.nameOf (Printing.card printing)))
+           pure oid
+       ) of
     [oid] -> pure (oid, declared)
     _ -> Spec.assertFailure s ("setup: expected one " <> name <> " in " <> show zone)
 
@@ -1400,7 +1418,19 @@ restartSpec s registry = Spec.describe s "Restart" $ do
 -- against the printings the fixture was built with.
 commanderPrintingsOf :: GameState.GameState -> Player.Player -> [Printing.Printing]
 commanderPrintingsOf gs pl =
-  Maybe.mapMaybe (`Game.printingOf` gs) (Set.toAscList (Set.fromList [printingId | obj <- Map.elems (GameState.objects gs), Just identity <- [Object.identity obj], Set.member identity (Player.commander pl), Source.OfCard printingId <- [Object.source obj]]))
+  Maybe.mapMaybe
+    (`Game.printingOf` gs)
+    ( Set.toAscList
+        ( Set.fromList
+            ( do
+                obj <- Map.elems (GameState.objects gs)
+                Just identity <- [Object.identity obj]
+                Monad.guard (Set.member identity (Player.commander pl))
+                Source.OfCard printingId <- [Object.source obj]
+                pure printingId
+            )
+        )
+    )
 
 -- CR 903.9a with CR 702.26n: four seats, bob's commander Jedit Ojanen in his
 -- graveyard. alice reanimates it with Rise from the Grave, carol phases it out

@@ -4,6 +4,7 @@
 -- sits below Parun.Engine.Event.Match and Parun.Engine.Event.Trigger.
 module Parun.Engine.Event.Binding where
 
+import qualified Control.Monad as Monad
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -1223,8 +1224,14 @@ attackSlots trigger = case trigger of
   AttackTrigger.Attacker _ -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
   AttackTrigger.Attacked t ->
     Set.fromList
-      ( [Binding.triggerPlayer | attacksPlayersAlone (AttackedTrigger.attacked t)]
-          <> [Binding.attackingPlayer | Maybe.isJust (AttackedTrigger.attacker t)]
+      ( ( do
+            Monad.guard (attacksPlayersAlone (AttackedTrigger.attacked t))
+            [Binding.triggerPlayer]
+        )
+          <> ( do
+                 Monad.guard (Maybe.isJust (AttackedTrigger.attacker t))
+                 [Binding.attackingPlayer]
+             )
           <> [Binding.attackingCreatures]
       )
   AttackTrigger.Declaration t -> case DeclarationTrigger.attackers t of
@@ -1336,7 +1343,14 @@ entersSlots :: EntersTrigger.EntersTrigger -> (Set.Set SlotName.SlotName, Set.Se
 entersSlots t = case EntersTrigger.permanent t of
   ActingPermanent.Self -> (Set.empty, Set.singleton Binding.attachedHost)
   ActingPermanent.Matching f -> case EntersTrigger.batching t of
-    Batching.EachOccurrence -> (Set.fromList (Binding.became : Binding.triggerPlayer : [Binding.attackingCreature | entersAttacking t f]), Set.empty)
+    Batching.EachOccurrence ->
+      ( Set.fromList
+          ( Binding.became : Binding.triggerPlayer : do
+              Monad.guard (entersAttacking t f)
+              [Binding.attackingCreature]
+          ),
+        Set.empty
+      )
     Batching.OneOrMore -> (Set.singleton Binding.became, Set.empty)
 
 -- Does an Enters trigger name ONE entrant that its Filter requires to be
@@ -1559,7 +1573,7 @@ attackedBy board gs bearer you t (BecameAttacked.MkBecameAttacked attacker targe
 
 -- Count.declaredThisCombat, keyed by the creature.
 declarations :: GameState.GameState -> Map.Map ObjectId.ObjectId AttackerDeclared.AttackerDeclared
-declarations gs = Map.fromList [(AttackerDeclared.attacker d, d) | d <- Count.declaredThisCombat gs]
+declarations gs = Map.fromList (fmap (\d -> (AttackerDeclared.attacker d, d)) (Count.declaredThisCombat gs))
 
 -- CR 508.3: attackSlots, stamped. A Source subject binds no "that player":
 -- the match has already pinned the attacked to the bearer.
@@ -1799,8 +1813,14 @@ eventBindingSlots cond = case cond of
   TriggerCondition.PermanentsDealDamageToPlayer p ->
     Set.fromList
       ( [Binding.combatDamagers, Binding.eventAmount]
-          <> [Binding.damagersController | not (PermanentsDealDamageToPlayer.anyController p)]
-          <> [Binding.triggerPlayer | not (PermanentsDealDamageToPlayer.oneOrMorePlayers p), not (PermanentsDealDamageToPlayer.orBattle p)]
+          <> ( do
+                 Monad.guard (not (PermanentsDealDamageToPlayer.anyController p))
+                 [Binding.damagersController]
+             )
+          <> do
+            Monad.guard (not (PermanentsDealDamageToPlayer.oneOrMorePlayers p))
+            Monad.guard (not (PermanentsDealDamageToPlayer.orBattle p))
+            [Binding.triggerPlayer]
       )
   -- CR 726.2's damaging creature, and CR 727.2's with its controller beside it:
   -- both unconditional given a match, which admits only a creature in the
@@ -2177,8 +2197,24 @@ eventBindingSlotsSometimes cond = case cond of
 -- it names none.
 damageSlots :: DamageTrigger.DamageTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 damageSlots watched =
-  ( Set.fromList ([Binding.combatDamager, Binding.eventAmount] <> [Binding.triggerPlayer | players, not permanents] <> [Binding.became | permanents, not players]),
-    Set.fromList [slot | players, permanents, slot <- [Binding.triggerPlayer, Binding.became]]
+  ( Set.fromList
+      ( [Binding.combatDamager, Binding.eventAmount]
+          <> ( do
+                 Monad.guard players
+                 Monad.guard (not permanents)
+                 [Binding.triggerPlayer]
+             )
+          <> do
+            Monad.guard permanents
+            Monad.guard (not players)
+            [Binding.became]
+      ),
+    Set.fromList
+      ( do
+          Monad.guard players
+          Monad.guard permanents
+          [Binding.triggerPlayer, Binding.became]
+      )
   )
   where
     (players, permanents) = namesRecipients watched

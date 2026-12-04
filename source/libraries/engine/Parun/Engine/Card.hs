@@ -135,11 +135,19 @@ faceDownFace listed =
       Face.colorIndicator = Set.empty,
       Face.characteristicPT = Nothing,
       Face.characteristicColors = Nothing,
-      Face.staticAbilities = [a | GrantedAbility.Static a <- listedAbilities],
+      Face.staticAbilities = do
+        GrantedAbility.Static a <- listedAbilities
+        pure a,
       Face.spell = Face.defaultSpell,
-      Face.activatedAbilities = [a | GrantedAbility.Activated a <- listedAbilities],
-      Face.replacementEffects = [a | GrantedAbility.Replacement a <- listedAbilities],
-      Face.triggeredAbilities = [a | GrantedAbility.Triggered a <- listedAbilities],
+      Face.activatedAbilities = do
+        GrantedAbility.Activated a <- listedAbilities
+        pure a,
+      Face.replacementEffects = do
+        GrantedAbility.Replacement a <- listedAbilities
+        pure a,
+      Face.triggeredAbilities = do
+        GrantedAbility.Triggered a <- listedAbilities
+        pure a,
       Face.delayedAbilities = Map.empty,
       Face.lentKeywords = [],
       Face.rooms = Seq.empty,
@@ -155,9 +163,15 @@ faceDownFace listed =
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [],
       Face.minimumX = 0,
-      Face.alternativeCosts = [a | GrantedAbility.SelfAlternativeCost a <- listedAbilities],
-      Face.costReductions = [a | GrantedAbility.SelfCostReduction a <- listedAbilities],
-      Face.playerAbilities = [a | GrantedAbility.Player a <- listedAbilities],
+      Face.alternativeCosts = do
+        GrantedAbility.SelfAlternativeCost a <- listedAbilities
+        pure a,
+      Face.costReductions = do
+        GrantedAbility.SelfCostReduction a <- listedAbilities
+        pure a,
+      Face.playerAbilities = do
+        GrantedAbility.Player a <- listedAbilities
+        pure a,
       Face.blockRequirements = RuleAbilities.blockRequirements listedRules,
       Face.blockPermissions = RuleAbilities.blockPermissions listedRules,
       Face.attackRequirements = RuleAbilities.attackRequirements listedRules,
@@ -181,7 +195,12 @@ faceDownFace listed =
     }
   where
     listedAbilities = FaceDownCharacteristics.abilities listed
-    listedRules = mconcat [a | GrantedAbility.Rules a <- listedAbilities]
+    listedRules =
+      mconcat
+        ( do
+            GrantedAbility.Rules a <- listedAbilities
+            pure a
+        )
 
 -- The face a card shows where nothing has singled out one half for itself. WHICH
 -- face that is, is exactly what the layout decides, and the three rules disagree:
@@ -1643,20 +1662,22 @@ withOpenness unlocked card =
 lockedPositions :: Set.Set RoomHalf.RoomHalf -> Card.Card -> Set.Set RoomHalf.RoomHalf
 lockedPositions unlocked card =
   Set.fromList
-    [ position
-    | (position, _) <- zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card)),
-      not (Set.member position unlocked)
-    ]
+    ( do
+        (position, _) <- zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card))
+        Monad.guard (not (Set.member position unlocked))
+        pure position
+    )
 
 -- CR 709.5c: the name of the half at `position` on this card, halfPositionOf
 -- below's inverse. Nothing for a card with no face there.
 halfNameAt :: RoomHalf.RoomHalf -> Card.Card -> Maybe CardName.CardName
 halfNameAt position card =
   Maybe.listToMaybe
-    [ Face.name face
-    | (at, face) <- zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card)),
-      at == position
-    ]
+    ( do
+        (at, face) <- zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card))
+        Monad.guard (at == position)
+        pure (Face.name face)
+    )
 
 -- CR 709.5c: the position of the half named `name` on this card, which is how
 -- an unlock or a lock -- chosen by the half's name (CR 709.4a) -- becomes a
@@ -1664,10 +1685,11 @@ halfNameAt position card =
 halfPositionOf :: CardName.CardName -> Card.Card -> Maybe RoomHalf.RoomHalf
 halfPositionOf name card =
   Maybe.listToMaybe
-    [ position
-    | (position, face) <- zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card)),
-      Face.name face == name
-    ]
+    ( do
+        (position, face) <- zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card))
+        Monad.guard (Face.name face == name)
+        pure position
+    )
 
 -- CR 709.4a / 709.5: the names a Room permanent has -- one per UNLOCKED door,
 -- since the shared type line's static abilities take a locked half's name away.

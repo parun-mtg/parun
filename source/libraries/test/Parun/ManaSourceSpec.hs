@@ -1807,7 +1807,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         (elfA, elfB) = case NonEmpty.toList elves of
           a : b : _ -> (a, b)
           _ -> (NonEmpty.head elves, NonEmpty.head elves)
-        hit pairs gs = S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none [Event.damageEvent gs DamageKind.Combat source (Recipient.ToCreature victim) 1 | (source, victim) <- pairs])
+        hit pairs gs = S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none (fmap (\(source, victim) -> Event.damageEvent gs DamageKind.Combat source (Recipient.ToCreature victim) 1) pairs))
         apart = hit [(first, elfA), (second, elfB)] ready
         together = hit [(first, elfA), (first, elfB)] ready
         (offers, paid, after) = greenWindow apart
@@ -1835,7 +1835,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         (elfA, elfB) = case NonEmpty.toList elves of
           a : b : _ -> (a, b)
           _ -> (NonEmpty.head elves, NonEmpty.head elves)
-        hit pairs gs = S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none [Event.damageEvent gs DamageKind.Combat source (Recipient.ToCreature victim) 1 | (source, victim) <- pairs])
+        hit pairs gs = S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none (fmap (\(source, victim) -> Event.damageEvent gs DamageKind.Combat source (Recipient.ToCreature victim) 1) pairs))
         apart = Engine.beginTurnOf S.bob (hit [(first, elfA), (second, elfB)] ready)
         together = Engine.beginTurnOf S.bob (hit [(first, elfA), (first, elfB)] ready)
         (offers, paid, after) = greenWindow apart
@@ -1869,7 +1869,10 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         together = grow (block elfB (block elfA ready))
         (offers, paid, after) = greenWindow apart
         (alike, _, _) = greenWindow together
-        partnerPowers gs = [PC.power (ObjectSnapshot.characteristics snapshot) | GameEvent.BecameBlocking b <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)), let snapshot = BecameBlocking.attackerSnapshot b]
+        partnerPowers gs = do
+          GameEvent.BecameBlocking b <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
+          let snapshot = BecameBlocking.attackerSnapshot b
+          pure (PC.power (ObjectSnapshot.characteristics snapshot))
     Spec.assertEqWith s "asked once, with each blocking Elf a candidate of its own beside the untouched one" (fmap length offers) [3]
     Spec.assertEqWith s "and having blocked the same Bears alike, the two are one candidate" (fmap length alike) [2]
     -- The premises, after the assertions above.
@@ -1888,7 +1891,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         (elfA, elfB) = case NonEmpty.toList elves of
           a : b : _ -> (a, b)
           _ -> (NonEmpty.head elves, NonEmpty.head elves)
-        hit amounts gs = S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none [Event.damageEvent gs DamageKind.Noncombat source (Recipient.ToPlayer S.bob) amount | (source, amount) <- amounts])
+        hit amounts gs = S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none (fmap (\(source, amount) -> Event.damageEvent gs DamageKind.Noncombat source (Recipient.ToPlayer S.bob) amount) amounts))
         apart = hit [(elfA, 2), (elfB, 1)] ready
         together = hit [(elfA, 1), (elfB, 1)] ready
         (offers, paid, after) = greenWindow apart

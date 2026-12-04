@@ -150,7 +150,14 @@ spec s registry = Spec.describe s "Mutate" $ do
         Spec.assertEqWith s "CR 708.9 merged under, the pile is face down and revealed whole" (departureReveals under) [(S.alice, host, RevealCause.LeavingFaceDown)]
         Spec.assertEqWith s "CR 701.20a the reveal shows the Kirin card, neither the nameless 2/2 nor the Cubwarden pile over it" (departureRevealNames over) [Set.singleton (CardName.MkCardName (Text.pack "Misthoof Kirin"))]
         Spec.assertEqWith s "CR 701.20a the face-down pile is shown face up, its topmost Kirin's name" (departureRevealNames under) [Set.singleton (CardName.MkCardName (Text.pack "Misthoof Kirin"))]
-        Spec.assertEqWith s "CR 731.2a and with the lifelink of the Cubwarden merged under it" [Map.member Keyword.Lifelink (PC.keywords (Revealed.characteristics r)) | GameEvent.Revealed r <- S.eventsOf under] [True]
+        Spec.assertEqWith
+          s
+          "CR 731.2a and with the lifelink of the Cubwarden merged under it"
+          ( do
+              GameEvent.Revealed r <- S.eventsOf under
+              pure (Map.member Keyword.Lifelink (PC.keywords (Revealed.characteristics r)))
+          )
+          [True]
         Spec.assertBool s (all (Maybe.isNothing . Game.lookupObject host) [over, under]) "setup: Murder destroyed the pile on both legs"
   -- CR 701.20a over a stored copy effect: the same face-up pile over the
   -- face-down Kirin, but Mirrorweave first makes it a copy of bob's Hill Giant
@@ -220,7 +227,10 @@ spec s registry = Spec.describe s "Mutate" $ do
               Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just host) . Recipient.objectOf) . snd) sets
               Prompt.ChooseOptional {} -> OptionalDecision.Declines
               _ -> S.identityAnswer p
-            shown gs = [Revealed.characteristics r | GameEvent.Revealed r <- S.eventsOf gs, Revealed.card r == host]
+            shown gs = do
+              GameEvent.Revealed r <- S.eventsOf gs
+              Monad.guard (Revealed.card r == host)
+              pure (Revealed.characteristics r)
         case Activatable.abilitiesFor shriekerId armed of
           [ability] -> do
             let shrieked = S.runPure atPile armed (Activate.activateAbility S.bob shriekerId ability >> Engine.settleForPriority >> Stack.resolveTop >> Engine.settleForPriority)
@@ -271,7 +281,9 @@ spec s registry = Spec.describe s "Mutate" $ do
                         }
                   }
                 (S.cast S.alice moonmistId *> Stack.resolveTop)
-        transformed gs = [Transformed.object t | GameEvent.Transformed t <- S.eventsOf gs]
+        transformed gs = do
+          GameEvent.Transformed t <- S.eventsOf gs
+          pure (Transformed.object t)
     Spec.assertEqWith s "CR 712.12a the pile over the face-down Thallid did not transform" (transformed (misted manifested)) []
     Spec.assertEqWith s "CR 701.27a over the face-up Thallid, it did" (transformed (misted board)) [host]
     Spec.assertEqWith s "setup: CR 731.2e the pile over the face-down Thallid is a face-up Cubwarden" (Projection.namesOf host (humanPile manifested)) (Set.singleton (CardName.MkCardName (Text.pack "Cubwarden")))
@@ -701,7 +713,10 @@ spec s registry = Spec.describe s "Mutate" $ do
            in S.runPure S.identityAnswer withLeyline (Event.destroy Settle.none Regenerability.Regenerable [cat] >> Engine.settleForPriority)
         exiledNames gs = Maybe.mapMaybe (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Set.toList (GameState.exile gs))
         cubwardenName = CardName.MkCardName (Text.pack "Cubwarden")
-        died gs = [() | GameEvent.Moved m <- S.eventsOf gs, Moved.change m == ZoneChange.MkZoneChange cat (ZoneChange.object (Moved.change m)) Zone.Battlefield Zone.Graveyard]
+        died gs = do
+          GameEvent.Moved m <- S.eventsOf gs
+          Monad.guard (Moved.change m == ZoneChange.MkZoneChange cat (ZoneChange.object (Moved.change m)) Zone.Battlefield Zone.Graveyard)
+          pure ()
         under = dead MutateSide.Under
         over = dead MutateSide.Over
     Spec.assertBool s (Game.isToken cat (mergedAt MutateSide.Under)) "setup: CR 731.2d merged under the Cat, the permanent is a token"
@@ -709,7 +724,15 @@ spec s registry = Spec.describe s "Mutate" $ do
     Spec.assertEqWith s "CR 731.3e the card component under the token is exiled" (exiledNames under) [cubwardenName]
     Spec.assertBool s (notElem cubwardenName (graveyardNames under)) "CR 731.3e and not put into the graveyard"
     Spec.assertEqWith s "CR 700.4 the permanent itself dies, its token component put into the graveyard" (length (died under)) 1
-    Spec.assertEqWith s "CR 731.3e the token is put into the graveyard and announced there, the card into exile" [ZoneChange.to zc | GameEvent.CardArrived zc <- S.eventsOf under, ZoneChange.departed zc == cat] [Zone.Exile]
+    Spec.assertEqWith
+      s
+      "CR 731.3e the token is put into the graveyard and announced there, the card into exile"
+      ( do
+          GameEvent.CardArrived zc <- S.eventsOf under
+          Monad.guard (ZoneChange.departed zc == cat)
+          pure (ZoneChange.to zc)
+      )
+      [Zone.Exile]
     Spec.assertEqWith s "CR 731.3e merged over the Cat, both components follow Leyline of the Void" (exiledNames over) [cubwardenName]
     Spec.assertEqWith s "CR 731.3e and the permanent does not die" (length (died over)) 0
     Spec.assertEqWith s "CR 731.3e nor does anything reach the graveyard" (graveyardNames over) []
@@ -773,7 +796,13 @@ spec s registry = Spec.describe s "Mutate" $ do
         dead chosen = S.runPure (picking chosen) enchanting (Event.destroy Settle.none Regenerability.Regenerable [cat] >> Engine.settleForPriority)
         exiledNames gs = Maybe.mapMaybe (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Set.toList (GameState.exile gs))
         cubwardenName = CardName.MkCardName (Text.pack "Cubwarden")
-        reveals gs = length [() | GameEvent.Revealed r <- S.eventsOf gs, Revealed.cause r == RevealCause.Ordinary]
+        reveals gs =
+          length
+            ( do
+                GameEvent.Revealed r <- S.eventsOf gs
+                Monad.guard (Revealed.cause r == RevealCause.Ordinary)
+                pure ()
+            )
         byLeyline = dead leylineId
         byWheel = dead wheelId
     Spec.assertEqWith s "CR 731.3e Leyline picked, Cubwarden is exiled" (exiledNames byLeyline) [cubwardenName]
@@ -1150,15 +1179,15 @@ returningCommander p = case p of
 -- The names each CR 708.9 departure reveal showed, in log order.
 departureRevealNames :: GameState.GameState -> [Set.Set CardName.CardName]
 departureRevealNames gs =
-  [ PC.names (Revealed.characteristics r)
-  | GameEvent.Revealed r <- S.eventsOf gs,
-    Revealed.cause r `elem` [RevealCause.LeavingFaceDown, RevealCause.LeavingFaceDownComponent]
-  ]
+  do
+    GameEvent.Revealed r <- S.eventsOf gs
+    Monad.guard (Revealed.cause r `elem` [RevealCause.LeavingFaceDown, RevealCause.LeavingFaceDownComponent])
+    pure (PC.names (Revealed.characteristics r))
 
 -- Each CR 708.9 departure reveal on the log: revealer, object, and cause.
 departureReveals :: GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId, RevealCause.RevealCause)]
 departureReveals gs =
-  [ (Revealed.player r, Revealed.card r, Revealed.cause r)
-  | GameEvent.Revealed r <- S.eventsOf gs,
-    Revealed.cause r `elem` [RevealCause.LeavingFaceDown, RevealCause.LeavingFaceDownComponent]
-  ]
+  do
+    GameEvent.Revealed r <- S.eventsOf gs
+    Monad.guard (Revealed.cause r `elem` [RevealCause.LeavingFaceDown, RevealCause.LeavingFaceDownComponent])
+    pure (Revealed.player r, Revealed.card r, Revealed.cause r)

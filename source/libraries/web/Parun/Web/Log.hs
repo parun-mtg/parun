@@ -3,6 +3,7 @@
 -- already shows set apart as minor.
 module Parun.Web.Log where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -59,12 +60,24 @@ unseen naming seen view =
       before = pregame view
       (opening, played) = List.genericSplitAt before entries
       -- This turn's entries from the nth on, its heading where the turn began.
-      from n = told naming view (List.genericDrop n opening) <> [MkTurn turn (PlayerView.active view) | PlayerView.begun view, n <= before] <> told naming view (List.genericDrop (n `less` before) played)
+      from n =
+        told naming view (List.genericDrop n opening)
+          <> ( do
+                 Monad.guard (PlayerView.begun view)
+                 Monad.guard (n <= before)
+                 [MkTurn turn (PlayerView.active view)]
+             )
+          <> told naming view (List.genericDrop (n `less` before) played)
       missed = case Map.lookup mark seen of
         Just (t, n)
           | t == turn -> from n
           | t + 1 == turn -> told naming view (List.genericDrop n (PlayerView.witnessedLastTurn view)) <> from 0
-        _ -> [MkPregame | before > 0 || not (PlayerView.begun view)] <> from 0
+        _ ->
+          ( do
+              Monad.guard (before > 0 || not (PlayerView.begun view))
+              [MkPregame]
+          )
+            <> from 0
    in (Map.insert mark (turn, Natural.length entries) seen, missed)
   where
     less a b = if a > b then a - b else 0
@@ -122,7 +135,10 @@ sentence naming viewer entry = case entry of
 -- | The entries less each heading with no event under it: a turn nothing
 -- has happened in yet, or one whose events a cut left out.
 headed :: (x -> Entry) -> [x] -> [x]
-headed entry xs = [x | (x, next) <- zip xs (fmap Just (drop 1 xs) <> [Nothing]), not (isTurn (entry x)) || maybe False (not . isTurn . entry) next]
+headed entry xs = do
+  (x, next) <- zip xs (fmap Just (drop 1 xs) <> [Nothing])
+  Monad.guard (not (isTurn (entry x)) || maybe False (not . isTurn . entry) next)
+  pure x
 
 -- | Whether an entry is a heading.
 isTurn :: Entry -> Bool
@@ -142,7 +158,19 @@ item naming viewer linked fresh entry = case entry of
   MkEvent w t -> said (w == MkMinor) t
   MkMana _ _ -> said False (sentence naming viewer entry)
   where
-    said isMinor t = Element.el "li" (["fresh" | fresh] <> ["minor" | isMinor]) [] (maybe (Mana.rich t) (\(known, reading) -> linking known reading t) linked)
+    said isMinor t =
+      Element.el
+        "li"
+        ( ( do
+              Monad.guard fresh
+              ["fresh"]
+          )
+            <> do
+              Monad.guard isMinor
+              ["minor"]
+        )
+        []
+        (maybe (Mana.rich t) (\(known, reading) -> linking known reading t) linked)
 
 -- | Entries in the order given, each beside its place in the log, as a list
 -- per turn under that turn's heading ("Turn 5 · You"), a turn with no
@@ -164,7 +192,16 @@ grouped naming viewer linked lit entries =
           [ ( Text.pack (show i),
               Element.el "section" ["log-turn"] [] $
                 heading first
-                  <> [Element.keyed "ul" ["log-list"] [] [(Text.pack (show i'), item naming viewer (linked j) (lit i') e) | (j, i', e) <- items, not (isTurn e)]]
+                  <> [ Element.keyed
+                         "ul"
+                         ["log-list"]
+                         []
+                         ( do
+                             (j, i', e) <- items
+                             Monad.guard (not (isTurn e))
+                             pure (Text.pack (show i'), item naming viewer (linked j) (lit i') e)
+                         )
+                     ]
             )
           ]
         [] -> []
@@ -174,7 +211,12 @@ grouped naming viewer linked lit entries =
 -- together), the rest drawn as Mana.rich draws it.
 linking :: Map.Map Text.Text ObjectId.ObjectId -> (ObjectId.ObjectId -> msg) -> Text.Text -> [Html.Html msg]
 linking known reading t =
-  let found = [(Text.length before, name, oid) | (name, oid) <- Map.toList known, not (Text.null name), let (before, after) = Text.Extra.breakOn name t, not (Text.null after)]
+  let found = do
+        (name, oid) <- Map.toList known
+        Monad.guard (not (Text.null name))
+        let (before, after) = Text.Extra.breakOn name t
+        Monad.guard (not (Text.null after))
+        pure (Text.length before, name, oid)
    in case List.sortOn (\(at, name, _) -> (at, negate (Text.length name))) found of
         [] -> Mana.rich t
         (at, name, oid) : _ ->
@@ -188,8 +230,21 @@ linking known reading t =
 linkable :: PlayerView.PlayerView -> Map.Map Text.Text ObjectId.ObjectId
 linkable view =
   let shown = PlayerView.battlefield view <> PlayerView.stack view <> concatMap (\seat -> SeatView.hand seat <> SeatView.graveyard seat <> SeatView.exile seat <> SeatView.ante seat) (PlayerView.seats view)
-      remembered = [(name, oid) | oid <- Map.keys (Wording.snapshots view), Map.notMember oid (Wording.objects view), Just name <- [Wording.knownName view oid]]
-   in Map.fromListWith (\_ first -> first) ([(Wording.cardName o, ObjectView.object o) | o <- shown, Maybe.isNothing (ObjectView.ability o), Maybe.isJust (ObjectView.characteristics o)] <> remembered)
+      remembered = do
+        oid <- Map.keys (Wording.snapshots view)
+        Monad.guard (Map.notMember oid (Wording.objects view))
+        Just name <- [Wording.knownName view oid]
+        pure (name, oid)
+   in Map.fromListWith
+        (\_ first -> first)
+        ( ( do
+              o <- shown
+              Monad.guard (Maybe.isNothing (ObjectView.ability o))
+              Monad.guard (Maybe.isJust (ObjectView.characteristics o))
+              pure (Wording.cardName o, ObjectView.object o)
+          )
+            <> remembered
+        )
 
 -- | Entries, each beside something (its place), newest turn first, each
 -- turn's heading above its entries and those newest first.

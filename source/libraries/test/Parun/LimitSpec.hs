@@ -30,7 +30,11 @@ activating :: Asked.Asked GameState.GameState r -> r
 activating asked = case Asked.prompt asked of
   Prompt.ChooseAction _ _ actions
     | Map.size (GameState.objects (Asked.game asked)) < 20,
-      activation : _ <- [action | action@Action.Activate {} <- actions] ->
+      activation : _ <-
+        ( do
+            action@Action.Activate {} <- actions
+            pure action
+        ) ->
         activation
     | otherwise -> Action.Pass
   p -> S.identityAnswer p

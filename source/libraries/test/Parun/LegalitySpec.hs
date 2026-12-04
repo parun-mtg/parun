@@ -66,7 +66,7 @@ ledBy :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> [Stri
 ledBy s registry commanders main side = do
   deck <- deckOf s registry main side
   named <- traverse (S.printingOf s registry) commanders
-  pure deck {Deck.commander = Map.fromListWith (+) [(printing, 1) | printing <- named]}
+  pure deck {Deck.commander = Map.fromListWith (+) (fmap (\printing -> (printing, 1)) named)}
 
 -- The violations a deck led by the commanders named raises under a rule
 -- family with no pool, in a game whose settings say nothing of Brawl.
@@ -416,7 +416,14 @@ spec s dataRoot registry reference = Spec.describe s "Parun.Legality" $ do
     let root = Legality.formatsRoot dataRoot
     names <- shippedNames dataRoot
     loaded <- traverse (Legality.loadFormat root) names
-    Spec.assertEqWith s "problems" [(name, problem) | (name, Just (Left problem)) <- zip names loaded] []
+    Spec.assertEqWith
+      s
+      "problems"
+      ( do
+          (name, Just (Left problem)) <- zip names loaded
+          pure (name, problem)
+      )
+      []
     Spec.assertEqWith s "constructed" (lookup (Text.pack "constructed") (zip names loaded)) (Just (Just (Right (Format.MkFormat RuleFamily.Constructed Nothing Set.empty))))
     Spec.assertEqWith s "limited" (lookup (Text.pack "limited") (zip names loaded)) (Just (Just (Right (Format.MkFormat RuleFamily.Limited Nothing Set.empty))))
     Spec.assertEqWith s "commander" (lookup (Text.pack "commander") (zip names loaded)) (Just (Just (Right (Format.MkFormat RuleFamily.Commander (Just (Text.pack "commander")) Set.empty))))
@@ -431,7 +438,14 @@ spec s dataRoot registry reference = Spec.describe s "Parun.Legality" $ do
   Spec.it s "every shipped format's pool is a pool of the shipped table" $ do
     let root = Legality.formatsRoot dataRoot
     names <- shippedNames dataRoot
-    pools <- fmap (\loaded -> [pool | Just (Right format) <- loaded, Just pool <- [Format.pool format]]) (traverse (Legality.loadFormat root) names)
+    pools <-
+      fmap
+        ( \loaded -> do
+            Just (Right format) <- loaded
+            Just pool <- [Format.pool format]
+            pure pool
+        )
+        (traverse (Legality.loadFormat root) names)
     table <- Legality.loadTable (Legality.tablePath dataRoot) >>= either (Spec.assertFailure s . Text.unpack) pure
     let known = foldMap Map.keysSet (LegalityTable.cards table)
     Spec.assertEqWith s "unknown pools" (filter (`Set.notMember` known) pools) []

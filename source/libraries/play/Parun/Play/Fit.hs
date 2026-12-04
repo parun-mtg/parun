@@ -48,9 +48,14 @@ main arguments = do
       Left problem -> TextIO.hPutStrLn IO.stderr problem >> Exit.exitFailure
       Right fitted -> do
         mapM_ TextIO.putStrLn (report fitted)
-        Monad.forM_ [path | Out path <- flags] $ \path -> do
-          ByteString.writeFile path (Encoding.encodeUtf8 (Common.render (Codec.encode Weights.Codec.codec (weights fitted)) <> Text.pack "\n"))
-          IO.hPutStrLn IO.stderr ("Saved " <> path <> ".")
+        Monad.forM_
+          ( do
+              Out path <- flags
+              pure path
+          )
+          $ \path -> do
+            ByteString.writeFile path (Encoding.encodeUtf8 (Common.render (Codec.encode Weights.Codec.codec (weights fitted)) <> Text.pack "\n"))
+            IO.hPutStrLn IO.stderr ("Saved " <> path <> ".")
 
 -- | The flags on a command line and the positions files it names; throws
 -- at an unknown option, or at no file unless the usage is asked for.
@@ -62,7 +67,14 @@ fromArguments arguments = do
 
 -- | Whether the last help flag asks for the usage.
 helped :: [Flag] -> Bool
-helped flags = List.foldl' (\_ flag -> flag) False [shown | Help shown <- flags]
+helped flags =
+  List.foldl'
+    (\_ flag -> flag)
+    False
+    ( do
+        Help shown <- flags
+        pure shown
+    )
 
 -- | One flag on the command line.
 data Flag
@@ -87,7 +99,14 @@ command = (Completion.Command.new "fit" options) {Completion.Command.values = [(
 -- | The first line of a positions file: the game, the turn, the winning
 -- seat, then each seat's features.
 header :: Text.Text
-header = Text.intercalate (Text.pack "\t") ([Text.pack "game", Text.pack "turn", Text.pack "winner"] <> [name <> Text.pack (show n) | n <- seats, (name, _) <- Search.featureFields])
+header =
+  Text.intercalate
+    (Text.pack "\t")
+    ( [Text.pack "game", Text.pack "turn", Text.pack "winner"] <> do
+        n <- seats
+        (name, _) <- Search.featureFields
+        pure (name <> Text.pack (show n))
+    )
 
 -- | A position of the game `key` that `winner` won, as a line of a positions
 -- file.
@@ -95,7 +114,10 @@ row :: Text.Text -> PlayerId.PlayerId -> Position.Position -> Text.Text
 row key winner position =
   Text.intercalate (Text.pack "\t") $
     [key, Text.pack (show (Position.turn position)), Text.pack (show (seatOf winner))]
-      <> [Text.pack (show (field (Map.findWithDefault absent (Command.idOf n) (Position.features position)))) | n <- seats, (_, field) <- Search.featureFields]
+      <> do
+        n <- seats
+        (_, field) <- Search.featureFields
+        pure (Text.pack (show (field (Map.findWithDefault absent (Command.idOf n) (Position.features position)))))
   where
     absent = Features.MkFeatures 0 0 0 0 0 0
 
@@ -116,7 +138,7 @@ rowsOf contents = case Text.lines contents of
         pure (key, Command.idOf seat, Position.MkPosition {Position.turn = turnNumber, Position.features = Map.fromList features})
       _ -> Nothing
     width = length Search.featureFields
-    chunked numbers = [take width (drop (width * k) numbers) | k <- [0 .. length seats - 1]]
+    chunked numbers = fmap (\k -> take width (drop (width * k) numbers)) [0 .. length seats - 1]
 
 -- | The features of a 'row's counts, in Search.featureFields's order.
 featuresFrom :: [Integer] -> Maybe Features.Features
@@ -160,8 +182,10 @@ type Sample = (Double, Bool, [Double])
 -- loss on held-out games; Left for positions from fewer than two games.
 fit :: [(Text.Text, PlayerId.PlayerId, Position.Position)] -> Either Text.Text Fitted
 fit rows = do
-  let count = Natural.length (Set.fromList [key | (key, _, _) <- rows])
-      summed samples = [(w, won, [sum x]) | (w, won, x) <- samples]
+  let count = Natural.length (Set.fromList (fmap (\(key, _, _) -> key) rows))
+      summed samples = do
+        (w, won, x) <- samples
+        pure (w, won, [sum x])
       fitted with kept = newton (crossValidated with kept) (samplesOf with kept)
       chosen = crossValidated plain rows
   Monad.when (count < 2) $ Left (Text.pack "too few games to hold any out: fit needs positions from at least two games")
@@ -179,7 +203,13 @@ fit rows = do
 
 -- | The games of every `k`th fifth, by the order of their keys.
 fifth :: Integer -> [(Text.Text, PlayerId.PlayerId, Position.Position)] -> Set.Set Text.Text
-fifth k rows = Set.fromList [key | (n, key) <- zip [0 :: Integer ..] (Set.toAscList (Set.fromList [key | (key, _, _) <- rows])), mod n 5 == k]
+fifth k rows =
+  Set.fromList
+    ( do
+        (n, key) <- zip [0 :: Integer ..] (Set.toAscList (Set.fromList (fmap (\(key, _, _) -> key) rows)))
+        Monad.guard (mod n 5 == k)
+        pure key
+    )
 
 -- | The log loss of each fifth of the games under the coefficients `train`
 -- fits to the other four, pooled over the five; each game held out once.
@@ -196,7 +226,7 @@ crossLoss train samples rows =
 -- predicts the other fifth best ('crossLoss'), the first on a tie.
 crossValidated :: (Features.Features -> Features.Features -> [Double]) -> [(Text.Text, PlayerId.PlayerId, Position.Position)] -> Double
 crossValidated with rows =
-  let scored = [(crossLoss (newton candidate . samplesOf with) (samplesOf with) rows, candidate) | candidate <- ridges]
+  let scored = fmap (\candidate -> (crossLoss (newton candidate . samplesOf with) (samplesOf with) rows, candidate)) ridges
    in maybe 0 snd (Maybe.listToMaybe (List.sortOn fst scored))
 
 -- | The ridges cross-validation chooses among, from none to one holding the
@@ -209,9 +239,18 @@ ridges = [0, 1e-4, 1e-3, 1e-2, 1e-1, 1, 10, 1e4]
 -- samples merged.
 samplesOf :: (Features.Features -> Features.Features -> [Double]) -> [(Text.Text, PlayerId.PlayerId, Position.Position)] -> [Sample]
 samplesOf with rows =
-  let counts = Map.fromListWith (+) [(key, 1 :: Integer) | (key, _, _) <- rows]
-      merged = Map.fromListWith (+) [((won, x), 1 / Integer.toDouble (Map.findWithDefault 1 key counts)) | (key, winner, position) <- rows, (won, x) <- examples with winner position]
-   in [(w, won, x) | ((won, x), w) <- Map.toList merged]
+  let counts = Map.fromListWith (+) (fmap (\(key, _, _) -> (key, 1 :: Integer)) rows)
+      merged =
+        Map.fromListWith
+          (+)
+          ( do
+              (key, winner, position) <- rows
+              (won, x) <- examples with winner position
+              pure ((won, x), 1 / Integer.toDouble (Map.findWithDefault 1 key counts))
+          )
+   in do
+        ((won, x), w) <- Map.toList merged
+        pure (w, won, x)
 
 -- | A position's examples, one from each seat's side: whether the seat won,
 -- and its features ('plain' or 'clocked') less its opponent's, the shape
@@ -223,7 +262,7 @@ examples with winner position = case Map.toList (Position.features position) of
 
 -- | A player's features, in Search.featureFields's order.
 plain :: Features.Features -> Features.Features -> [Double]
-plain mine _ = [Integer.toDouble (field mine) | (_, field) <- Search.featureFields]
+plain mine _ = fmap (\(_, field) -> Integer.toDouble (field mine)) Search.featureFields
 
 -- | A player's features and their damage clock ('clock'), negated so a
 -- faster clock counts up as every other feature does.
@@ -247,14 +286,17 @@ longest = 20
 -- Search.won / 2 per unit of that sum where p is a half.
 weighted :: [Double] -> Weights.Weights
 weighted betas =
-  let integral = [round (beta * Integer.toDouble Search.won / 2) :: Integer | beta <- betas]
+  let integral = fmap (\beta -> round (beta * Integer.toDouble Search.won / 2) :: Integer) betas
       width = length Search.featureFields
       side = Maybe.fromMaybe (Features.MkFeatures 0 0 0 0 0 0) . featuresFrom
    in Weights.MkWeights {Weights.ours = side (take width integral), Weights.theirs = side (take width (drop width integral))}
 
 -- | The coefficients integer weights stand for, as 'weighted' writes them.
 unweighted :: Weights.Weights -> [Double]
-unweighted given = [Integer.toDouble (field (side given)) * 2 / Integer.toDouble Search.won | side <- [Weights.ours, Weights.theirs], (_, field) <- Search.featureFields]
+unweighted given = do
+  side <- [Weights.ours, Weights.theirs]
+  (_, field) <- Search.featureFields
+  pure (Integer.toDouble (field (side given)) * 2 / Integer.toDouble Search.won)
 
 -- | The report of a fit, a line each.
 report :: Fitted -> [Text.Text]
@@ -268,7 +310,7 @@ report fitted =
   ]
   where
     decimal x = Numeric.showFFloat (Just 4) x ""
-    listed features = List.intercalate ", " [Text.unpack name <> " " <> show (field features) | (name, field) <- Search.featureFields]
+    listed features = List.intercalate ", " (fmap (\(name, field) -> Text.unpack name <> " " <> show (field features)) Search.featureFields)
 
 -- | The weighted mean negative log-likelihood of the samples' results under
 -- the logistic of the coefficients times their features.
@@ -280,7 +322,7 @@ logLoss betas samples = let (loss, weight) = lossTotal betas samples in loss / m
 lossTotal :: [Double] -> [Sample] -> (Double, Double)
 lossTotal betas samples =
   let one (w, won, x) = let p = logistic (dotted betas x) in w * negate (log (max tiny (if won then p else 1 - p)))
-   in (sum (fmap one samples), sum [w | (w, _, _) <- samples])
+   in (sum (fmap one samples), sum (fmap (\(w, _, _) -> w) samples))
   where
     tiny = 1e-12 :: Double
 
@@ -298,13 +340,13 @@ dotted xs ys = sum (zipWith (*) xs ys)
 newton :: Double -> [Sample] -> [Double]
 newton penalty samples = go (50 :: Integer) (fmap (const 0) columns)
   where
-    weights' = [w | (w, _, _) <- samples]
-    results = [if won then 1 else 0 :: Double | (_, won, _) <- samples]
-    columns = List.transpose [x | (_, _, x) <- samples]
+    weights' = fmap (\(w, _, _) -> w) samples
+    results = fmap (\(_, won, _) -> if won then 1 else 0 :: Double) samples
+    columns = List.transpose (fmap (\(_, _, x) -> x) samples)
     total = sum weights'
     width = Natural.toDouble (Natural.length columns)
     -- The penalty's matrix: penalty * total * (I - J / width), plus the trace.
-    penalized = [[(if i == j then penalty * total + 1e-9 * total else 0) - penalty * total / width | (j, _) <- indexed] | (i, _) <- indexed]
+    penalized = fmap (\(i, _) -> fmap (\(j, _) -> (if i == j then penalty * total + 1e-9 * total else 0) - penalty * total / width) indexed) indexed
     indexed = zip [0 :: Integer ..] columns
     go left betas
       | left <= 0 = betas
@@ -313,7 +355,7 @@ newton penalty samples = go (50 :: Integer) (fmap (const 0) columns)
               residuals = zipWith3 (\w p y -> w * (p - y)) weights' predicted results
               curvatures = zipWith (\w p -> w * p * (1 - p)) weights' predicted
               gradient = zipWith (+) (fmap (dotted betas) penalized) (fmap (dotted residuals) columns)
-              hessian = zipWith (zipWith (+)) penalized [[sum (zipWith3 (\c a b -> c * a * b) curvatures one two) | two <- columns] | one <- columns]
+              hessian = zipWith (zipWith (+)) penalized (fmap (\one -> fmap (sum . zipWith3 (\c a b -> c * a * b) curvatures one) columns) columns)
            in case solve hessian gradient of
                 Nothing -> betas
                 Just step ->
@@ -331,7 +373,7 @@ solve matrix vector = backward <$> forward (zipWith (\r v -> r <> [v]) matrix ve
         let pivot = List.maximumBy (\a b -> compare (abs (head' a)) (abs (head' b))) rows
             rest = List.delete pivot rows
         Monad.guard (abs (head' pivot) > 1e-12)
-        let eliminated = [zipWith (\x y -> x - y * (head' r / head' pivot)) (drop 1 r) (drop 1 pivot) | r <- rest]
+        let eliminated = fmap (\r -> zipWith (\x y -> x - y * (head' r / head' pivot)) (drop 1 r) (drop 1 pivot)) rest
         (pivot :) <$> forward eliminated
     head' entries = Maybe.fromMaybe 0 (Maybe.listToMaybe entries)
     backward :: [[Double]] -> [Double]

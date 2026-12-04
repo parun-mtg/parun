@@ -1650,7 +1650,9 @@ heartsBoards s registry = do
 -- Every number CR 601.2c's announcement carried while casting this spell.
 announcedCounts :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> [Natural.Natural]
 announcedCounts spellId gs = do
-  counts <- [c | Response.AnnouncedTargets c <- snd (Replay.record S.identityAnswer gs (S.cast S.alice spellId))]
+  counts <- do
+    Response.AnnouncedTargets c <- snd (Replay.record S.identityAnswer gs (S.cast S.alice spellId))
+    pure c
   Map.elems counts
 
 -- CR 702.127a, aftermath, all three of the static abilities the one word stands

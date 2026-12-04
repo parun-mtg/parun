@@ -40,6 +40,7 @@
 -- holds the same cards either way, and only how they got there differs.
 module Parun.ExileSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -349,7 +350,9 @@ foretold s registry = Spec.describe s "Augury Raven" $ do
             }
         foretoldGs = S.runPure S.identityAnswer before (Foretell.foretell S.manaPerformer S.alice handRaven)
         concede board = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.alice)
-        revealsIn board = [(Revealed.player r, Revealed.card r) | GameEvent.Revealed r <- S.eventsOf board]
+        revealsIn board = do
+          GameEvent.Revealed r <- S.eventsOf board
+          pure (Revealed.player r, Revealed.card r)
     case faceDownExiled foretoldGs of
       [ravenId] -> do
         Spec.assertEqWith s "CR 702.143f alice revealed her foretold card" (revealsIn (concede foretoldGs)) [(S.alice, ravenId)]
@@ -776,11 +779,12 @@ watchingPayment asked = do
 facesShown :: PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 facesShown pid gs =
   Set.fromList
-    [ ObjectView.object view
-    | seat <- PlayerView.Type.seats (PlayerView.viewFor pid gs),
-      view <- SeatView.exile seat,
-      Maybe.isJust (ObjectView.face view)
-    ]
+    ( do
+        seat <- PlayerView.Type.seats (PlayerView.viewFor pid gs)
+        view <- SeatView.exile seat
+        Monad.guard (Maybe.isJust (ObjectView.face view))
+        pure (ObjectView.object view)
+    )
 
 -- The two halves of CR 406.4's last sentence over one cast or activation off
 -- pileBoardUncast: nothing face down is shown to either seat at any prompt
@@ -792,7 +796,15 @@ revealedOncePaid :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> CardName.C
 revealedOncePaid s drawn other before after seen = do
   let named name = List.find (\oid -> namesOf [oid] after == Set.singleton name) (faceDownExiled after)
       sightings = Maybe.fromMaybe [] seen
-  Spec.assertEqWith s "while it is paid for, neither seat sees a face-down card" [(a, b) | (_, a, b) <- sightings, not (Set.null a && Set.null b)] []
+  Spec.assertEqWith
+    s
+    "while it is paid for, neither seat sees a face-down card"
+    ( do
+        (_, a, b) <- sightings
+        Monad.guard (not (Set.null a && Set.null b))
+        pure (a, b)
+    )
+    []
   case (named drawn, named other) of
     (Just drawnId, Just otherId) -> do
       Spec.assertEqWith s "once paid for, alice witnesses the drawn card revealed and not the rest of its pile" (revealsWitnessed S.alice after) [drawnId]
@@ -808,7 +820,9 @@ revealedOncePaid s drawn other before after seen = do
 -- The cards this seat witnessed revealed this turn (CR 701.20a), in log order.
 revealsWitnessed :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 revealsWitnessed pid gs =
-  [Revealed.card r | GameEvent.Revealed r <- fmap LoggedEvent.event (PlayerView.Type.witnessed (PlayerView.viewFor pid gs))]
+  do
+    GameEvent.Revealed r <- fmap LoggedEvent.event (PlayerView.Type.witnessed (PlayerView.viewFor pid gs))
+    pure (Revealed.card r)
 
 -- The first draw a slot may name out of a pile, which is the only one a
 -- single-target slot is offered (CR 406.4).

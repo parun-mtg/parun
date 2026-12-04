@@ -61,7 +61,7 @@ spec s = Spec.describe s "Parun.Web.Home" $ do
       Spec.assertEqWith s "open" (tapping "Red Deck Wins" saved) (Just (Home.MkChoose (Home.MkBrowseDecks (Just (Text.pack "saved/red-deck-wins")))))
 
     Spec.it s "lists the last games finished here, each to watch, and the way to all of them" $ do
-      let games = [HistorySpec.game {History.ended = n} | n <- [10, 9 .. 1]]
+      let games = fmap (\n -> HistorySpec.game {History.ended = n}) [10, 9 .. 1]
           recent = Home.new {Home.finished = games}
           rows :: Int
           rows = length (Text.breakOnAll (Text.pack "class=\"game-row\"") (Html.toText (Home.view recent)))

@@ -59,7 +59,11 @@ isArchenemy pid gs = Map.member pid (Game.sideDecksOf SideDeck.Scheme gs)
 -- player is an archenemy and which keeps a random starting player (CR
 -- 904.12c), nor for a game with no archenemy.
 sole :: [(PlayerId.PlayerId, Deck.Deck)] -> Maybe PlayerId.PlayerId
-sole matchup = case [pid | (pid, deck) <- matchup, not (Map.null (Map.findWithDefault Map.empty SideDeck.Scheme (Deck.sideDecks deck)))] of
+sole matchup = case ( do
+                        (pid, deck) <- matchup
+                        Monad.guard (not (Map.null (Map.findWithDefault Map.empty SideDeck.Scheme (Deck.sideDecks deck))))
+                        pure pid
+                    ) of
   [pid] -> Just pid
   _ -> Nothing
 
@@ -75,7 +79,7 @@ setUp archenemy gs =
             (GameState.match gs)
               { MatchScope.settings =
                   (MatchScope.settings (GameState.match gs))
-                    { GameSettings.teams = Teams.MkTeams (Map.fromList [(pid, teamOf pid) | pid <- GameState.seating gs]),
+                    { GameSettings.teams = Teams.MkTeams (Map.fromList (fmap (\pid -> (pid, teamOf pid)) (GameState.seating gs))),
                       GameSettings.sharedTeamTurns = True,
                       GameSettings.attackOption = Just AttackOption.MultiplePlayers
                     }

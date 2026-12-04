@@ -7,6 +7,7 @@
 -- which imports Parun.Engine.Card.
 module Parun.Engine.Modal where
 
+import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -196,7 +197,10 @@ perPlayerMark = Text.pack "#player"
 chosenModes :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> [(ModeInstance.ModeInstance, Mode.Mode card ability)]
 chosenModes chosen m =
   let modeAt mi = fmap ((,) mi) (modeAtIndex (ModeInstance.index mi) m)
-      shared = [(sharedInstance m, sharedMode m) | not (Seq.null (Modal.shared m)), not (Seq.null chosen)]
+      shared = do
+        Monad.guard (not (Seq.null (Modal.shared m)))
+        Monad.guard (not (Seq.null chosen))
+        [(sharedInstance m, sharedMode m)]
    in Maybe.mapMaybe modeAt (instancesOf chosen) <> shared
 
 -- The chosen indices numbered by occurrence, sorted (CR 608.2c). Split out
@@ -598,7 +602,13 @@ selections legal selection =
         | otherwise = case pool of
             [] -> []
             m : rest -> fmap (m :) (choose (n - 1) (if allowsRepeatsIn selection then pool else rest)) <> choose n rest
-   in filter (withinPawprints selection) [Seq.fromList picked | n <- selectionSizes (Natural.length legal) selection, picked <- choose n (Set.toAscList legal)]
+   in filter
+        (withinPawprints selection)
+        ( do
+            n <- selectionSizes (Natural.length legal) selection
+            picked <- choose n (Set.toAscList legal)
+            pure (Seq.fromList picked)
+        )
 
 -- How many modes are PRINTED, which is not the same question as how many the
 -- selection demands. CR 702.42a's entwine is what asks it: this is the count

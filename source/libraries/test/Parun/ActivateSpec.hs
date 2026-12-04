@@ -8,6 +8,7 @@
 -- its unhoisted wrappers give, at hoistDifferentialSpec.
 module Parun.ActivateSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
 import qualified Data.List as List
@@ -4376,14 +4377,32 @@ hoistDifferentialSpec s registry = do
     revoke <- S.printingOf s registry "Revoke Privileges"
     let board = hoistMixedBoard printings 1
         offered gs = activationsIn (Action.legalActions S.alice gs)
-        crews gs = length (filter (== dreadnoughtId) [oid | A.Activate oid _ <- offered gs])
+        crews gs =
+          length
+            ( filter
+                (== dreadnoughtId)
+                ( do
+                    A.Activate oid _ <- offered gs
+                    pure oid
+                )
+            )
         -- hoistMixedBoard adds them in `printings`' order, ids ascending.
         (vampireId, dreadnoughtId, giantId) = (Set.elemAt 0 (GameState.battlefield board), Set.elemAt 1 (GameState.battlefield board), Set.elemAt 2 (GameState.battlefield board))
         (auraId, unattached) = S.addPermanent revoke S.alice board
         enchanted = S.attach auraId giantId unattached
     Spec.assertEqWith s "the Dreadnought's crew is offered with the Giant free" (crews board) 1
     Spec.assertEqWith s "and refused with the Giant under Revoke Privileges" (crews enchanted) 0
-    Spec.assertEqWith s "the Vampire's sacrifice is offered" (length [oid | A.Activate oid _ <- offered enchanted, oid == vampireId]) 1
+    Spec.assertEqWith
+      s
+      "the Vampire's sacrifice is offered"
+      ( length
+          ( do
+              A.Activate oid _ <- offered enchanted
+              Monad.guard (oid == vampireId)
+              pure oid
+          )
+      )
+      1
     Spec.assertEqWith s "and the hoisted enumeration answers the wrappers action for action" (offered enchanted) (referenceActivations S.alice enchanted)
 
   -- The off-battlefield arms Snapshot.offBoard serves (#6472): Reassembling
@@ -4398,7 +4417,16 @@ hoistDifferentialSpec s registry = do
         (_, withMountain) = S.addGraveyardCard mountain S.alice buried
         (macabreId, board) = S.addHandCard macabre S.alice withMountain
         offered = activationsIn (Action.legalActions S.alice board)
-    Spec.assertEqWith s "the Skeleton and the Macabre each offer their ability" (List.sort [oid | A.Activate oid _ <- offered]) (List.sort [skeletonId, macabreId])
+    Spec.assertEqWith
+      s
+      "the Skeleton and the Macabre each offer their ability"
+      ( List.sort
+          ( do
+              A.Activate oid _ <- offered
+              pure oid
+          )
+      )
+      (List.sort [skeletonId, macabreId])
     Spec.assertEqWith s "and the hoisted enumeration answers the wrappers action for action" offered (referenceActivations S.alice board)
 
 -- CR 101.1 / 602.2b / 601.2c, the two halves of an activation's announced X that
@@ -4737,8 +4765,12 @@ locusSpec s registry =
           [ability] -> S.runPure S.identityAnswer board (Activate.activateAbility S.alice jewelId ability >> Stack.resolveTop)
           _ -> board
         withMountains = List.foldl' (\g _ -> snd (S.addPermanent mountain S.alice g)) crafted [1 .. 10 :: Int]
-        locusIds = [o | o <- Game.zoneMembers Zone.Battlefield S.alice withMountains, Set.member (CardName.MkCardName (Text.pack "Locus of Enlightenment")) (Projection.namesOf o withMountains)]
-        offered printing g = [(o, a) | A.Activate o a <- Action.legalActions S.alice g, o `elem` locusIds, ActivatedAbility.modal a `elem` modalsOf printing]
+        locusIds = filter (\o -> Set.member (CardName.MkCardName (Text.pack "Locus of Enlightenment")) (Projection.namesOf o withMountains)) (Game.zoneMembers Zone.Battlefield S.alice withMountains)
+        offered printing g = do
+          A.Activate o a <- Action.legalActions S.alice g
+          Monad.guard (o `elem` locusIds)
+          Monad.guard (ActivatedAbility.modal a `elem` modalsOf printing)
+          pure (o, a)
         activate g = case offered brothers g of
           (o, a) : _ -> S.runPure (aimAt S.bob) g (Activate.activateAbility S.alice o a >> Stack.resolveTop)
           [] -> g
@@ -4774,7 +4806,7 @@ silencedSentinelSpec s registry = Spec.describe s "Synthetic Silenced Sentinel (
           S.beginningOfCombat
       silencing = S.on S.beginningOfCombat S.alice (S.activateAction sentinel Choices.none {Choices.manaSources = Seq.singleton (Just (S.aliasRef "mana"))})
       attacking = S.on S.declareAttackers S.alice (S.attack [sentinel])
-      sentinelsOf gs = [o | o <- Game.zoneMembers Zone.Battlefield S.alice gs, Set.member (CardName.MkCardName (Text.pack "Synthetic Silenced Sentinel")) (Projection.namesOf o gs)]
+      sentinelsOf gs = filter (\o -> Set.member (CardName.MkCardName (Text.pack "Synthetic Silenced Sentinel")) (Projection.namesOf o gs)) (Game.zoneMembers Zone.Battlefield S.alice gs)
   Spec.it s "CR 603.2 without the {W} the attack gains alice 1 life" $ do
     built <- S.buildBoardOrFail s registry board
     (_, after) <- S.runScriptOrFail s (S.turn 1 [attacking]) built S.combatGame
@@ -4803,7 +4835,7 @@ mutedCaptainSpec s registry = Spec.describe s "Synthetic Muted Captain (CR 613.1
           S.beginningOfCombat
       muting = S.on S.beginningOfCombat S.alice (S.activateAction captain Choices.none {Choices.manaSources = Seq.singleton (Just (S.aliasRef "mana"))})
       noAttack = S.on S.declareAttackers S.alice (S.attack [])
-      named name gs = [o | o <- Game.zoneMembers Zone.Battlefield S.alice gs, Set.member (CardName.MkCardName (Text.pack name)) (Projection.namesOf o gs)]
+      named name gs = filter (\o -> Set.member (CardName.MkCardName (Text.pack name)) (Projection.namesOf o gs)) (Game.zoneMembers Zone.Battlefield S.alice gs)
       powers name gs = fmap (`Projection.powerOf` gs) (named name gs)
   Spec.it s "CR 604.2 without the {W} the Piker gets +1/+0" $ do
     built <- S.buildBoardOrFail s registry board
@@ -4834,7 +4866,7 @@ groundedSentrySpec s registry = Spec.describe s "Synthetic Grounded Sentry (CR 6
       freeing = S.on S.beginningOfCombat S.bob (S.activateAction sentry Choices.none {Choices.manaSources = Seq.singleton (Just (S.aliasRef "mana"))})
       attacking = S.on S.declareAttackers S.alice (S.attack [S.aliasRef "bears"])
       blocking = S.on S.declareBlockers S.bob (S.block [(sentry, S.aliasRef "bears")])
-      sentriesOf gs = [o | o <- Game.zoneMembers Zone.Battlefield S.bob gs, Set.member (CardName.MkCardName (Text.pack "Synthetic Grounded Sentry")) (Projection.namesOf o gs)]
+      sentriesOf gs = filter (\o -> Set.member (CardName.MkCardName (Text.pack "Synthetic Grounded Sentry")) (Projection.namesOf o gs)) (Game.zoneMembers Zone.Battlefield S.bob gs)
   Spec.it s "CR 509.1b without the {W} the Sentry can't block" $ do
     built <- S.buildBoardOrFail s registry board
     Spec.assertBool s (Either.isLeft (Scenario.rehearse (S.turn 1 [attacking, blocking]) built S.combatGame)) "the block is never offered"
@@ -4861,7 +4893,7 @@ hushedWardenSpec s registry = Spec.describe s "Synthetic Hushed Warden (CR 613.1
       unhushing = S.on S.beginningOfCombat S.alice (S.activateAction warden Choices.none {Choices.manaSources = Seq.singleton (Just (S.aliasRef "mana"))})
       attacking = S.on S.declareAttackers S.bob (S.attack [S.aliasRef "sentinel"])
       noBlock = S.on S.declareBlockers S.alice (S.block [])
-      wardensOf gs = [o | o <- Game.zoneMembers Zone.Battlefield S.alice gs, Set.member (CardName.MkCardName (Text.pack "Synthetic Hushed Warden")) (Projection.namesOf o gs)]
+      wardensOf gs = filter (\o -> Set.member (CardName.MkCardName (Text.pack "Synthetic Hushed Warden")) (Projection.namesOf o gs)) (Game.zoneMembers Zone.Battlefield S.alice gs)
   Spec.it s "CR 604.2 without the {W} bob gains no life" $ do
     built <- S.buildBoardOrFail s registry board
     (_, after) <- S.runScriptOrFail s (S.turn 1 [attacking, noBlock]) built S.combatGame
@@ -4897,7 +4929,7 @@ tetheringCharmSpec s registry = Spec.describe s "Synthetic Tethering Charm (CR 6
       untethering = S.on S.beginningOfCombat S.bob (S.activateAction (S.aliasRef "charm") Choices.none {Choices.manaSources = Seq.singleton (Just (S.aliasRef "mana"))})
       attacking = S.on S.declareAttackers S.alice (S.attack [S.aliasRef "bears"])
       blocking = S.on S.declareBlockers S.bob (S.block [(giant, S.aliasRef "bears")])
-      charmsOf gs = [o | o <- Game.zoneMembers Zone.Battlefield S.bob gs, Set.member (CardName.MkCardName (Text.pack "Synthetic Tethering Charm")) (Projection.namesOf o gs)]
+      charmsOf gs = filter (\o -> Set.member (CardName.MkCardName (Text.pack "Synthetic Tethering Charm")) (Projection.namesOf o gs)) (Game.zoneMembers Zone.Battlefield S.bob gs)
   Spec.it s "CR 509.1b without the {W} the enchanted Giant can't block" $ do
     built <- S.buildBoardOrFail s registry board
     Spec.assertBool s (Either.isLeft (Scenario.rehearse (S.turn 1 [attacking, blocking]) built S.combatGame)) "the block is never offered"
@@ -4921,7 +4953,7 @@ rememberedModesGateSpec s registry = Spec.describe s "Three Bowls of Porridge (C
         (srcId, g0) = S.addPermanent porridge S.alice (S.landsInPlay mountain 2)
         remembering n =
           g0
-            { GameState.objects = Map.adjust (\o -> o {Object.chosenModes = Map.singleton (StackedAbility.Activated ability) (Map.fromList [(ModeIndex.MkModeIndex i, 1) | i <- take n [0 ..]])}) srcId (GameState.objects g0),
+            { GameState.objects = Map.adjust (\o -> o {Object.chosenModes = Map.singleton (StackedAbility.Activated ability) (Map.fromList (fmap (\i -> (ModeIndex.MkModeIndex i, 1)) (take n [0 ..])))}) srcId (GameState.objects g0),
               GameState.turn = (GameState.turn g0) {TurnRegisters.priority = Just S.alice}
             }
     Spec.assertEqWith s "offered with a mode left, and not with none" (fmap (Activatable.activatable S.alice srcId ability . remembering) [0, 2, 3]) [True, True, False]
@@ -4969,8 +5001,12 @@ locusLicidSpec s registry =
                 [ability] -> S.runPure S.identityAnswer board (Activate.activateAbility S.alice jewelId ability >> Stack.resolveTop)
                 _ -> board
            in List.foldl' (\g _ -> snd (S.addPermanent island S.alice g)) crafted [1 .. 3 :: Int]
-        locusIn g = [o | o <- Game.zoneMembers Zone.Battlefield S.alice g, Set.member (CardName.MkCardName (Text.pack "Locus of Enlightenment")) (Projection.namesOf o g)]
-        offered g = [(o, a) | A.Activate o a <- Action.legalActions S.alice g, o `elem` locusIn g, ActivatedAbility.modal a `elem` licidModals]
+        locusIn g = filter (\o -> Set.member (CardName.MkCardName (Text.pack "Locus of Enlightenment")) (Projection.namesOf o g)) (Game.zoneMembers Zone.Battlefield S.alice g)
+        offered g = do
+          A.Activate o a <- Action.legalActions S.alice g
+          Monad.guard (o `elem` locusIn g)
+          Monad.guard (ActivatedAbility.modal a `elem` licidModals)
+          pure (o, a)
         untapLocus g = g {GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.tapped = TapState.Untapped}))) (GameState.objects g) (locusIn g)}
         animate g = case offered g of
           (o, a) : _ -> untapLocus (S.runPure (aimAtOffered giantId) g (Activate.activateAbility S.alice o a))
@@ -4979,10 +5015,14 @@ locusLicidSpec s registry =
     Spec.assertEqWith s "CR 602.5c / 113.2c with one Licid ability spent, the Locus's other Licid ability is still offered" (null (offered once)) False
     Spec.assertEqWith s "CR 602.5b but neither is offered a third time this turn" (fmap fst (offered (animate once))) []
     Spec.assertEqWith s "CR 602.5b a Locus with one Licid ability is offered it, then not again" (fmap (null . offered) [craftWith single, animate (craftWith single)]) [False, True]
-    let licidsOn g = [a | o <- locusIn g, a <- Projection.abilitiesOf o g, ActivatedAbility.modal a `elem` licidModals]
+    let licidsOn g = do
+          o <- locusIn g
+          a <- Projection.abilitiesOf o g
+          Monad.guard (ActivatedAbility.modal a `elem` licidModals)
+          pure a
         resolved = S.runPure (aimAtOffered giantId) once Stack.resolveTop
     Spec.assertEqWith s "CR 613.7e / 613.9 the attached Locus's later grant gives back the ability the Licid's resolution removed" (length (licidsOn resolved)) 2
-    Spec.assertEqWith s "the resolution attached the Locus" (length [o | o <- locusIn resolved, ((Object.attachedTo =<< Game.lookupObject o resolved) >>= Recipient.objectOf) == Just giantId]) 1
+    Spec.assertEqWith s "the resolution attached the Locus" (length (filter (\o -> ((Object.attachedTo =<< Game.lookupObject o resolved) >>= Recipient.objectOf) == Just giantId) (locusIn resolved))) 1
 
 -- CR 113.6 / 604.2: Villainous Ogre's "As long as you control a Demon, this
 -- creature has '{B}: Regenerate this creature.'" is a static ability, so it
@@ -5015,7 +5055,11 @@ craftGrantZoneSpec s registry = Spec.describe s "CR 113.6 an as-long-as grant of
       withGraveyard names g = do
         printings <- mapM (S.printingOf s registry) names
         pure (List.foldl' (\acc p -> snd (S.addGraveyardCard p S.alice acc)) g printings)
-      craftOffers jewelId g = [a | A.Activate o a <- Action.legalActions S.alice g, o == jewelId, isCraftAbility a]
+      craftOffers jewelId g = do
+        A.Activate o a <- Action.legalActions S.alice g
+        Monad.guard (o == jewelId)
+        Monad.guard (isCraftAbility a)
+        pure a
   Spec.it s "CR 118.3 / 702.167b a Villainous Ogre card in the graveyard is no material with activated abilities" $ do
     (jewelId, g1) <- setup
     withOgre <- withGraveyard ["Brothers of Fire", "Withered Wretch", "Omen Hawker", "Villainous Ogre"] g1
@@ -5037,11 +5081,15 @@ craftGrantZoneSpec s registry = Spec.describe s "CR 113.6 an as-long-as grant of
           [ability] -> S.runPure S.identityAnswer board (Activate.activateAbility S.alice jewelId ability >> Stack.resolveTop)
           _ -> board
         paid = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) crafted [swamp, mountain, mountain, mountain]
-        locusIds = [o | o <- Game.zoneMembers Zone.Battlefield S.alice paid, Set.member (CardName.MkCardName (Text.pack "Locus of Enlightenment")) (Projection.namesOf o paid)]
-        offered modals = [o | A.Activate o a <- Action.legalActions S.alice paid, o `elem` locusIds, ActivatedAbility.modal a `elem` modals]
+        locusIds = filter (\o -> Set.member (CardName.MkCardName (Text.pack "Locus of Enlightenment")) (Projection.namesOf o paid)) (Game.zoneMembers Zone.Battlefield S.alice paid)
+        offered modals = do
+          A.Activate o a <- Action.legalActions S.alice paid
+          Monad.guard (o `elem` locusIds)
+          Monad.guard (ActivatedAbility.modal a `elem` modals)
+          pure o
     Spec.assertEqWith s "CR 604.2 the Ogre on the battlefield has regenerate with alice's Demon" (length ogreModals) 1
     Spec.assertEqWith s "CR 113.6 / 702.167c the Locus is not offered the exiled Ogre's regenerate" (offered ogreModals) []
-    Spec.assertEqWith s "and the craft happened: the Ogre card is in exile" (length [o | o <- Game.zoneMembers Zone.Exile S.alice paid, Set.member (CardName.MkCardName (Text.pack "Villainous Ogre")) (Projection.namesOf o paid)]) 1
+    Spec.assertEqWith s "and the craft happened: the Ogre card is in exile" (length (filter (\o -> Set.member (CardName.MkCardName (Text.pack "Villainous Ogre")) (Projection.namesOf o paid)) (Game.zoneMembers Zone.Exile S.alice paid))) 1
     Spec.assertBool s (not (null (offered brothersModals))) "and the Locus is offered the exiled Brothers of Fire's ability"
 
 -- Saheeli's Lattice on alice's battlefield with five Mountains, which is exactly
@@ -5078,7 +5126,10 @@ isCraftAbility ability = case ActivatedAbility.keyword ability of
 -- The projected power of every Mastercraft Raptor on alice's battlefield: the
 -- crafted permanent is a new object (CR 400.7), so it is found by its name.
 mastercraftPower :: GameState.GameState -> [Maybe Integer]
-mastercraftPower gs = [Projection.powerOf o gs | o <- Game.zoneMembers Zone.Battlefield S.alice gs, Set.member (CardName.MkCardName (Text.pack "Mastercraft Raptor")) (Projection.namesOf o gs)]
+mastercraftPower gs = do
+  o <- Game.zoneMembers Zone.Battlefield S.alice gs
+  Monad.guard (Set.member (CardName.MkCardName (Text.pack "Mastercraft Raptor")) (Projection.namesOf o gs))
+  pure (Projection.powerOf o gs)
 
 craftSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 craftSpec s registry = Spec.describe s "Craft (CR 702.167)" $ do

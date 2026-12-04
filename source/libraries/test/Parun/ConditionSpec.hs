@@ -8,6 +8,7 @@
 -- DamageDealtThisTurn, WasBlockedThisTurn and TimesHappened.
 module Parun.ConditionSpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map as Map
@@ -775,7 +776,13 @@ enterFromHand oid gs =
 
 -- How many times a player has scried this turn (CR 701.22b's scry event).
 scriesBy :: PlayerId.PlayerId -> GameState.GameState -> Int
-scriesBy pid gs = length [() | GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Scry p) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs))), p == pid]
+scriesBy pid gs =
+  length
+    ( do
+        GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Scry p) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
+        Monad.guard (p == pid)
+        pure ()
+    )
 
 -- CR 404.1 read from inside a CONDITION: Scope.InPosition, which names ONE
 -- position in a graveyard so that a Filter over it TESTS that card rather than

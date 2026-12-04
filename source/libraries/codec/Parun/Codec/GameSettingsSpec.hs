@@ -112,10 +112,10 @@ spec s = Spec.describe s "Parun.Codec.GameSettings" $ do
       GameSettings.MkGameSettings
         { GameSettings.brawl = False,
           GameSettings.attackOption = Just AttackOption.Adjacent,
-          GameSettings.teams = Teams.MkTeams (Map.fromList [(PlayerId.MkPlayerId p, TeamId.MkTeamId (if p < 3 then 0 else 1)) | p <- [0 .. 5]]),
+          GameSettings.teams = Teams.MkTeams (Map.fromList (fmap (\p -> (PlayerId.MkPlayerId p, TeamId.MkTeamId (if p < 3 then 0 else 1))) [0 .. 5])),
           GameSettings.sharedTeamTurns = False,
           GameSettings.sharedTeamLife = False,
-          GameSettings.rangeOfInfluence = RangeOfInfluence.MkRangeOfInfluence (Map.fromList [(PlayerId.MkPlayerId p, if p == 1 || p == 4 then 2 else 1) | p <- [0 .. 5]]),
+          GameSettings.rangeOfInfluence = RangeOfInfluence.MkRangeOfInfluence (Map.fromList (fmap (\p -> (PlayerId.MkPlayerId p, if p == 1 || p == 4 then 2 else 1)) [0 .. 5])),
           GameSettings.deployCreatures = True,
           GameSettings.emperors = Emperors.MkEmperors (Map.fromList [(TeamId.MkTeamId 0, PlayerId.MkPlayerId 1), (TeamId.MkTeamId 1, PlayerId.MkPlayerId 4)]),
           GameSettings.twoHeadedGiant = False,
@@ -160,7 +160,7 @@ spec s = Spec.describe s "Parun.Codec.GameSettings" $ do
       s
       GameSettings.codec
       GameSettings.plain
-        { GameSettings.teams = Teams.MkTeams (Map.fromList [(PlayerId.MkPlayerId p, TeamId.MkTeamId (mod p 2)) | p <- [0 .. 3]]),
+        { GameSettings.teams = Teams.MkTeams (Map.fromList (fmap (\p -> (PlayerId.MkPlayerId p, TeamId.MkTeamId (mod p 2))) [0 .. 3])),
           GameSettings.alternatingTeams = True,
           GameSettings.ante = False,
           GameSettings.singlePlanarDeck = False,

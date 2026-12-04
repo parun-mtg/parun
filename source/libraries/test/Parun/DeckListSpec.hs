@@ -5,6 +5,7 @@
 module Parun.DeckListSpec where
 
 import Control.Monad ((>=>))
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -75,13 +76,13 @@ printings =
 
 -- The lights of each printing in a deck's Attraction deck, by count.
 attractionLights :: Deck.Deck -> [(Set.Set Natural.Natural, Natural.Natural)]
-attractionLights deck = [(Printing.lights printing, count) | (printing, count) <- Map.toList (Map.findWithDefault Map.empty SideDeck.Attraction (Deck.sideDecks deck))]
+attractionLights deck = fmap (Bifunctor.first Printing.lights) (Map.toList (Map.findWithDefault Map.empty SideDeck.Attraction (Deck.sideDecks deck)))
 
 -- A section's contents as sorted (name, count) pairs. Named through
 -- Parun.Engine.Card.combined rather than Parun.DeckList.written, so what an
 -- assertion reads is not the same function the parser and renderer agree by.
 entriesOf :: Map.Map Printing.Printing Natural.Natural -> [(Text.Text, Natural.Natural)]
-entriesOf cards = List.sort [(CardName.unwrap (S.nameOf (Printing.card printing)), count) | (printing, count) <- Map.toList cards]
+entriesOf cards = List.sort (fmap (\(printing, count) -> (CardName.unwrap (S.nameOf (Printing.card printing)), count)) (Map.toList cards))
 
 -- The deck a list means, failing the case rather than escaping when a line did
 -- not resolve.
@@ -503,7 +504,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
     . withPool dataRoot "circled"
     $ \registry -> do
       deck <- deckOf s "circled" registry "1 Cryptic Spires {circled: W U}\n2 Cryptic Spires {circled: r b}\n"
-      Spec.assertEqWith s "two printings, each circling its pair" (List.sort [(Printing.circled printing, count) | (printing, count) <- Map.toList (Deck.cards deck)]) [(Set.fromList [Color.White, Color.Blue], 1), (Set.fromList [Color.Black, Color.Red], 2)]
+      Spec.assertEqWith s "two printings, each circling its pair" (List.sort (fmap (Bifunctor.first Printing.circled) (Map.toList (Deck.cards deck)))) [(Set.fromList [Color.White, Color.Blue], 1), (Set.fromList [Color.Black, Color.Red], 2)]
       let text = DeckList.render (Registry.printings registry) Nothing deck
       Spec.assertEqWith s "one line each" text (Text.pack "2 Cryptic Spires {circled: B R}\n1 Cryptic Spires {circled: W U}\n")
       again <- deckOf s "circled-again" registry (Text.unpack text)

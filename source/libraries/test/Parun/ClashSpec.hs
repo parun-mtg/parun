@@ -105,12 +105,12 @@ spec s registry = Spec.describe s "Clash" $ do
             p@(Prompt.ChooseDiscard _ pid _ _ _) | pid == S.carol -> note "discard" >> pure (S.identityAnswer p)
             p -> pure (casting p)
         ((_, after), seen) = State.runState (Engine.runGameAsked watching before (S.cast S.alice spell >> Stack.resolveTop)) []
-        discarded = lookup "discard" [(label, (ids, views)) | (label, ids, views) <- seen]
+        discarded = lookup "discard" (fmap (\(label, ids, views) -> (label, (ids, views))) seen)
     -- THE gameplay reading, and first: carol no longer sees alice's bottomed
     -- card, and still sees bob's, which stayed where it was.
     Spec.assertEqWith s "CR 701.20d at carol's discard prompt she sees bob's kept card and not alice's bottomed one" (fmap snd discarded) (Just [Visibility.Type.Obscured, Visibility.Type.Visible])
     -- Alice's card is a new object (CR 701.20d); bob's is the object it was.
     Spec.assertEqWith s "CR 701.20d only the bottomed card is a new object" (fmap (filter (`elem` revealedTops) . fst) discarded) (Just (topOf S.bob before))
     -- The control, off the same run: before the cards moved, carol saw both.
-    Spec.assertEqWith s "CR 701.20a at alice's clash prompt carol sees both revealed cards" (lookup "clash" [(label, views) | (label, _, views) <- seen]) (Just [Visibility.Type.Visible, Visibility.Type.Visible])
+    Spec.assertEqWith s "CR 701.20a at alice's clash prompt carol sees both revealed cards" (lookup "clash" (fmap (\(label, _, views) -> (label, views)) seen)) (Just [Visibility.Type.Visible, Visibility.Type.Visible])
     Spec.assertEqWith s "CR 701.30d carol discarded two" (length (Game.zoneMembers Zone.Graveyard S.carol after)) 2

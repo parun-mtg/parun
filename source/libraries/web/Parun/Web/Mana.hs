@@ -3,6 +3,7 @@
 -- drawings, its own text kept as its tooltip and read aloud as words.
 module Parun.Web.Mana where
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Text as Text
 import qualified Numeric
@@ -17,7 +18,9 @@ import qualified Parun.Web.Html as Html
 rich :: Text.Text -> [Html.Html msg]
 rich t =
   let (before, rest) = Text.break (\c -> c == '{' || c == '[') t
-      plain = [Element.text before | not (Text.null before)]
+      plain = do
+        Monad.guard (not (Text.null before))
+        [Element.text before]
    in case Text.uncons rest of
         Nothing -> plain
         Just (opening, afterOpening) ->

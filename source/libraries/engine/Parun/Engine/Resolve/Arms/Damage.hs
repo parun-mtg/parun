@@ -7,6 +7,7 @@ module Parun.Engine.Resolve.Arms.Damage where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
@@ -174,9 +175,9 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
       dealers = case dealer of
         Nothing -> [(source, Slots.effectContext gs resolving controller source legal bindings)]
         Just slot ->
-          [ (oid, Slots.effectContextNaming slot oid gs resolving controller source legal bindings)
-          | oid <- ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs (Maybe.fromMaybe (ObjectRef.InSlot slot) sweep))
-          ]
+          do
+            oid <- ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs (Maybe.fromMaybe (ObjectRef.InSlot slot) sweep))
+            pure (oid, Slots.effectContextNaming slot oid gs resolving controller source legal bindings)
   (dealtEvents, excessDealt) <- do
     -- HOW MUCH, read ONCE PER RECIPIENT off the clause that named it: Acidic
     -- Soil's "damage to each player equal to the number of lands they
@@ -213,13 +214,13 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         -- data/scenarios/allies-at-last-a-shield-is-divided-between-its-two-dealers.json
         -- proves the batch.
         aimed =
-          [ Event.damageEvent gs DamageKind.Noncombat dealt recipient (Integer.toNaturalSaturating n)
-          | (dealt, context) <- dealers,
-            part <- Foldable.toList parts,
-            recipient <- recipientsOf (DamagePart.ref part),
-            Just n <- [amountFor context (DamagePart.quantity part) recipient],
-            n > 0
-          ]
+          do
+            (dealt, context) <- dealers
+            part <- Foldable.toList parts
+            recipient <- recipientsOf (DamagePart.ref part)
+            Just n <- [amountFor context (DamagePart.quantity part) recipient]
+            Monad.guard (n > 0)
+            pure (Event.damageEvent gs DamageKind.Noncombat dealt recipient (Integer.toNaturalSaturating n))
         events = Replacement.oneEventPerRecipient aimed
         -- CR 120.4a, and BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state every amount was read against.
@@ -244,7 +245,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         -- (CR 120.10). Each dealer's is counted against its own bar, and
         -- Parun.Codec.DealDamage refuses several dealers beside a tally.
         let dealtBy dealt = filter ((== dealt) . DamageEvent.source) settled
-        pure (filter ((`elem` fmap fst dealers) . DamageEvent.source) settled, sum [Damage.excessDealt gs dealt (fmap DamageEvent.target events) (dealtBy dealt) | (dealt, _) <- dealers])
+        pure (filter ((`elem` fmap fst dealers) . DamageEvent.source) settled, sum (fmap (\(dealt, _) -> Damage.excessDealt gs dealt (fmap DamageEvent.target events) (dealtBy dealt)) dealers))
   -- Syphon Soul's "the damage dealt this way": the SETTLED total, after CR
   -- 615's prevention had its say, so a shielded player contributes only what
   -- got through. Bound even at 0, LoseLife's tally's posture.
@@ -452,7 +453,7 @@ modifyTarget resolving source controller legal chosen (ModifyTarget.MkModifyTarg
               freezeFor objs ctx = (objs, Projection.freezeQuantities (Slots.effectViewOf resolving source legal gs) gs resolving source ctx asRead)
               frozenSets = case each of
                 Nothing -> [freezeFor targets context]
-                Just slot -> [freezeFor [t] (Slots.effectContextNaming slot t gs resolving controller source legal (Slots.slotBindings resolving gs)) | t <- targets]
+                Just slot -> fmap (\t -> freezeFor [t] (Slots.effectContextNaming slot t gs resolving controller source legal (Slots.slotBindings resolving gs))) targets
               -- CR 113.11: a part adding a keyword is not created for an
               -- object that can't have it now, and never comes back. The
               -- scenario archetype-of-courage/cr-113-11-a-resolved-grant-is-not-created-and-stays-gone-after-the-archetype-leaves
@@ -958,7 +959,12 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 answer <- Game.choose (Prompt.ChooseSearchZones (Decide.deciderFor searcher gsZones) searcher places)
                 let kept = Set.intersection answer places
                 pure (if Set.null kept then places else kept)
-          let chosenZones = Set.fromList [zone | SearchPlace.InZone zone <- Set.toList chosenPlaces]
+          let chosenZones =
+                Set.fromList
+                  ( do
+                      SearchPlace.InZone zone <- Set.toList chosenPlaces
+                      pure zone
+                  )
               searchedZones = if prohibited then Set.delete Zone.Library chosenZones else chosenZones
               -- CR 701.23j: "a card THEY own", so the pool is the searcher's,
               -- whoever `owner` names. Read LIVE, the zones' reason above.
@@ -1271,7 +1277,13 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- and, several finds in one library,
         -- cr-107-3a-whole-card-insidious-dreams-discards-two-finds-two-and-stacks-them-in-order
         -- are the proof.
-        let readLibraries = ListUtils.nubOrd [owner | (_, owner, chosenZones, _, _, _) <- decisions, Set.member Zone.Library chosenZones]
+        let readLibraries =
+              ListUtils.nubOrd
+                ( do
+                    (_, owner, chosenZones, _, _, _) <- decisions
+                    Monad.guard (Set.member Zone.Library chosenZones)
+                    pure owner
+                )
             shuffled
               | not (Common.shufflesAfter destination) = []
               | otherwise = readLibraries
@@ -1563,7 +1575,7 @@ chooseGroup resolving source controller legal (ChooseGroup.MkChooseGroup among s
       pure (foldMap (\sector -> filter (inSector sector) (Set.toList (GameState.battlefield gs))) picked)
     (Just who, Grouping.Piles slots) -> do
       gs <- State.get
-      let piles = ListUtils.nubOrd [Set.fromList (Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot pile)) | pile <- NonEmpty.toList slots]
+      let piles = ListUtils.nubOrd (fmap (Set.fromList . Slots.objectRefObjects legal resolving controller source gs . ObjectRef.InSlot) (NonEmpty.toList slots))
       earlier <- State.gets (Maybe.fromMaybe Seq.empty . Scratch.loopPicks . GameState.scratch)
       foldMap Set.toList <$> Game.chooseAmong (\decider asked offered -> Prompt.ChoosePile decider asked subject offered earlier) who piles
   Monad.unless (null members) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList members)))
@@ -1712,7 +1724,9 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
                 _ -> pure ()
             pure (Replacement.at results index (NonEmpty.head offered))
         pure (roller, used, results)
-      usedBy current = [(roller, n) | (roller, Just n, _) <- current]
+      usedBy current = do
+        (roller, Just n, _) <- current
+        pure (roller, n)
       -- Ricochet's "reroll to break ties, if necessary": the players tied for
       -- the lowest result reroll, each a fresh roll of the instruction's own
       -- (CR 706.1), in APNAP order, until one is lowest (docs/decisions.md,
@@ -1724,9 +1738,12 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
       -- cr-706-1-the-players-tied-for-the-lowest-roll-reroll-until-one-is-lowest--bystander
       -- proves. Returns the renewed table and the lowest contenders.
       breakTies contenders current =
-        let standing = [(roller, n) | (roller, n) <- usedBy current, roller `elem` contenders]
+        let standing = filter (\(roller, _) -> roller `elem` contenders) (usedBy current)
             lowest = case fmap minimum (NonEmpty.nonEmpty (fmap snd standing)) of
-              Just low -> [roller | (roller, n) <- standing, n == low]
+              Just low -> do
+                (roller, n) <- standing
+                Monad.guard (n == low)
+                pure roller
               Nothing -> []
          in if length lowest > 1
               then do
@@ -1744,7 +1761,10 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
     State.modify' (Common.bindAmountSlot resolving source (RollDie.slot rollDie) (maximum results))
     Foldable.for_ (RollDie.extreme rollDie) $ \(RollExtreme.MkRollExtreme end slot) -> do
       let extremes = case end of
-            RollEnd.Highest -> [roller | (roller, m) <- kept, m == maximum results]
+            RollEnd.Highest -> do
+              (roller, m) <- kept
+              Monad.guard (m == maximum results)
+              pure roller
             RollEnd.LowestBreakingTies -> lowest
       State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList extremes))
   -- CR 706.1: each roller's total, filed against the rolling ability for
@@ -1843,7 +1863,7 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
     answer <- Game.choose (Prompt.ChooseStoredRerolls (Decide.deciderFor controller gs) controller target stored)
     -- FILTERED, NOT TRUSTED: each count clamped to what the object holds.
     let rerolled = Map.filter (> 0) (Map.intersectionWith min answer stored)
-        kinds = Map.fromListWith (+) [(StoredResult.sides result, n) | (result, n) <- Map.toList rerolled]
+        kinds = Map.fromListWith (+) (fmap (Bifunctor.first StoredResult.sides) (Map.toList rerolled))
     thrown <- Monad.forM (Map.toList kinds) $ \(dieSides, n) -> do
       (results, throwers, rolled) <- throwDice runSubgame controller dieSides n 0 (pure 0)
       Monad.unless (null rolled) (Common.recordRoll controller throwers rolled)
@@ -2001,7 +2021,14 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
     -- rakdos-the-showstopper-destroys-each-creature-whose-coin-comes-up-tails
     -- proves which creature each coin is.
     Just objects -> do
-      let sided want = ListUtils.nubOrd [object | flips <- outcomes, (object, hit) <- zip objects flips, hit == want]
+      let sided want =
+            ListUtils.nubOrd
+              ( do
+                  flips <- outcomes
+                  (object, hit) <- zip objects flips
+                  Monad.guard (hit == want)
+                  pure object
+              )
           bindSide slot members = Monad.unless (null members) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList members)))
       bindSide (FlipCoin.slot flipCoin) (sided True)
       Foldable.for_ (FlipCoin.misses flipCoin) (`bindSide` sided False)

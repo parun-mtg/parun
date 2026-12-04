@@ -63,7 +63,12 @@ play page lookUp levelRef channel link rejoin called seat seen leave = do
           pure (Monad.join answered)
         -- While the host's game goes on, the page stays live, waiting on
         -- that seat, or every other before the host names one.
-        others state = [SeatView.player s | request <- Maybe.maybeToList (Seat.current state), shown <- Maybe.maybeToList (Request.view request), s <- PlayerView.seats shown, SeatView.player s /= seat]
+        others state = do
+          request <- Maybe.maybeToList (Seat.current state)
+          shown <- Maybe.maybeToList (Request.view request)
+          s <- PlayerView.seats shown
+          Monad.guard (SeatView.player s /= seat)
+          pure (SeatView.player s)
         loop = do
           deciding <- IORef.readIORef decidingRef
           heard <- Hotseat.awaiting lookUp page seatRef leave concede (\state -> maybe (others state) pure deciding) (Link.receive channel)

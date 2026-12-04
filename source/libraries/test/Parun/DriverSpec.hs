@@ -32,7 +32,10 @@ spec s registry = Spec.describe s "Driver" $ do
     matchup <- S.redRed (S.printingOf s registry)
     let answerer = Driver.bySeat (Map.fromList [(S.alice, tagged "alice"), (S.bob, tagged "bob")]) (tagged "chance")
         seen = State.execState (S.playedThrough 2 [] answerer matchup) []
-        by tag = [seat | (t, seat) <- seen, t == tag]
+        by tag = do
+          (t, seat) <- seen
+          Monad.guard (t == tag)
+          pure seat
     Spec.assertBool s (not (null (by "alice"))) "alice answered"
     Spec.assertBool s (not (null (by "bob"))) "bob answered"
     Spec.assertBool s (not (null (by "chance"))) "chance answered"

@@ -196,7 +196,10 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
   -- the-book-of-vile-darkness-creates-vecna-with-the-triggered-abilities-of-the-exiled-cards
   -- and the-book-of-vile-darkness-s-vecna-copied-by-spark-double-keeps-the-triggered-abilities
   -- prove it.
-  let lending = [oid | ref <- Maybe.maybeToList lenders, Recipient.ToObject oid <- Common.objectRefRecipients legal resolving controller source gs ref]
+  let lending = do
+        ref <- Maybe.maybeToList lenders
+        Recipient.ToObject oid <- Common.objectRefRecipients legal resolving controller source gs ref
+        pure oid
       written = withLentTriggers gs lending card
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -293,7 +296,12 @@ withLentTriggers :: GameState.GameState -> [ObjectId.ObjectId] -> Card.Type.Card
 withLentTriggers gs lenders card =
   let lent lender =
         let pc = Projection.copiableCharacteristics lender gs
-         in (Projection.lentTriggersOf lender pc, [LentKeyword.MkLentKeyword k n (Binding.acquiredFrom lender Nothing) True [] | (k, n) <- Map.toAscList (PC.keywords pc), not (null (Keyword.abilitiesFor k n))])
+         in ( Projection.lentTriggersOf lender pc,
+              do
+                (k, n) <- Map.toAscList (PC.keywords pc)
+                Monad.guard (not (null (Keyword.abilitiesFor k n)))
+                pure (LentKeyword.MkLentKeyword k n (Binding.acquiredFrom lender Nothing) True [])
+            )
       ((triggers, delayeds), keywords) = foldMap lent lenders
       onFace face = face {Face.triggeredAbilities = Face.triggeredAbilities face <> triggers, Face.delayedAbilities = Map.union (Face.delayedAbilities face) delayeds, Face.lentKeywords = Face.lentKeywords face <> keywords}
    in if null lenders then card else card {Card.Type.faces = fmap onFace (Card.Type.faces card)}
@@ -1007,11 +1015,17 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
         -- map per candidate, in the order its controller chose, and CR
         -- 707.10e's single map for the target the effect states. The list's
         -- LENGTH is how both of the latter two say "a copy isn't created".
-        planned <- each [() | not (cantBeCopied original obj kind gs), _ <- [1 .. copies]] $ \() -> case targets of
-          CopyTargets.Copied -> pure [Map.empty]
-          CopyTargets.ChosenByController -> pure [Map.empty]
-          CopyTargets.ForEach candidates -> Common.copyForEachTargets controller copier resolving source legal original candidates
-          CopyTargets.Stated newRef -> Common.copyStatedTargets controller copier resolving source legal unminted newRef
+        planned <- each
+          ( do
+              Monad.guard (not (cantBeCopied original obj kind gs))
+              _ <- [1 .. copies]
+              pure ()
+          )
+          $ \() -> case targets of
+            CopyTargets.Copied -> pure [Map.empty]
+            CopyTargets.ChosenByController -> pure [Map.empty]
+            CopyTargets.ForEach candidates -> Common.copyForEachTargets controller copier resolving source legal original candidates
+            CopyTargets.Stated newRef -> Common.copyStatedTargets controller copier resolving source legal unminted newRef
         arranged <- additionalCopies copier original kind planned
         Monad.forM arranged $ \(retarget, additional) -> do
           -- CR 707.10d / 707.10e with CR 115.7f: a target the effect re-aims
@@ -1335,7 +1349,11 @@ preventNextDamage resolving source controller legal chosen (PreventNextDamage.Mk
       -- named shield no recipient, so there is nothing to shield. A DESCRIBED
       -- shield always has its one row, its recipients being read at the
       -- damage event rather than settled here.
-      shields = [(row, Integer.toNaturalSaturating n) | row <- rows, Just n <- [amountOf row], n > 0]
+      shields = do
+        row <- rows
+        Just n <- [amountOf row]
+        Monad.guard (n > 0)
+        pure (row, Integer.toNaturalSaturating n)
   Monad.unless (null shields) $ do
     -- CR 609.7a: "the source is chosen when the effect is created", so the
     -- choice is made ONCE here and every shield this resolution installs
@@ -1709,13 +1727,16 @@ affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers d
         -- opponents each have a different next turn, so the set is fixed as
         -- the effect begins.
         armed = case Expiry.perSeat duration of
-          Nothing -> [(scope, expiry) | expiry <- Maybe.maybeToList (Expiry.arm (Just resolving) legal controller source duration gs), scope <- baked]
+          Nothing -> do
+            expiry <- Maybe.maybeToList (Expiry.arm (Just resolving) legal controller source duration gs)
+            scope <- baked
+            pure (scope, expiry)
           Just seated ->
-            [ (AffectedPlayers.Named pid, expiry)
-            | pid <- Game.stillPlaying gs,
-              any (PlayerEffect.applies pid controller gs) baked,
+            do
+              pid <- Game.stillPlaying gs
+              Monad.guard (any (PlayerEffect.applies pid controller gs) baked)
               expiry <- Maybe.maybeToList (Expiry.arm (Just resolving) legal controller source (seated pid) gs)
-            ]
+              pure (AffectedPlayers.Named pid, expiry)
         install g ((scope, expiry), bakedEffect) =
           let (ts, g1) = Game.freshTimestamp g
               active =

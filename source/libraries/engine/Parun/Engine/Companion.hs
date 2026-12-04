@@ -134,13 +134,25 @@ fulfilled condition pid gs =
    in case condition of
         CompanionCondition.EachCard predicate -> all (admits predicate . fst) deck
         CompanionCondition.DifferentNames predicate ->
-          let named = concat [replicate (Natural.toIntSaturating n) (Card.combinedNames card) | (printingId, n) <- deck, admits predicate printingId, Just card <- [Game.cardOfPrinting printingId gs]]
+          let named =
+                concat
+                  ( do
+                      (printingId, n) <- deck
+                      Monad.guard (admits predicate printingId)
+                      Just card <- [Game.cardOfPrinting printingId gs]
+                      pure (replicate (Natural.toIntSaturating n) (Card.combinedNames card))
+                  )
               go seen names = case names of
                 [] -> True
                 these : rest -> not (Set.null these) && Set.disjoint seen these && go (Set.union seen these) rest
            in go Set.empty named
         CompanionCondition.SharedCardType predicate ->
-          case [Filter.cardTypes view | (printingId, _) <- deck, Just view <- [viewOf printingId], Filter.matches context view predicate] of
+          case ( do
+                   (printingId, _) <- deck
+                   Just view <- [viewOf printingId]
+                   Monad.guard (Filter.matches context view predicate)
+                   pure (Filter.cardTypes view)
+               ) of
             [] -> True
             first : rest -> not (Set.null (List.foldl' Set.intersection first rest))
         CompanionCondition.CardsOverMinimum extra -> case GameSettings.format (MatchScope.settings (GameState.match gs)) of

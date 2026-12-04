@@ -3,6 +3,7 @@
 -- derived from them for a scenario's Take and Offered view.
 module Parun.Scenario.Offer where
 
+import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -47,7 +48,16 @@ offer namer gs action = R.Object ((Text.pack "action", R.Text (Text.pack kind)) 
       Action.Pass -> ("Pass", [])
       Action.Play oid name -> ("PlayLand", on oid <> foldMap named name)
       Action.Cast oid name facing -> ("Cast", on oid <> named name <> faceDown facing)
-      Action.Activate oid ability -> let abilities = Projection.abilitiesOf oid gs in ("Activate", on oid <> [("ability", natural (Natural.length (takeWhile (/= ability) abilities))) | ability `elem` abilities] <> [("text", R.Text text) | text <- take 1 (Oracle.activated (Oracle.contextOf (nameOf oid) []) ability <> keyworded oid abilities ability)])
+      Action.Activate oid ability ->
+        let abilities = Projection.abilitiesOf oid gs
+         in ( "Activate",
+              on oid
+                <> ( do
+                       Monad.guard (ability `elem` abilities)
+                       [("ability", natural (Natural.length (takeWhile (/= ability) abilities)))]
+                   )
+                <> fmap (\text -> ("text", R.Text text)) (take 1 (Oracle.activated (Oracle.contextOf (nameOf oid) []) ability <> keyworded oid abilities ability))
+            )
       Action.ActivateManaAbility oid -> ("ActivateManaAbility", on oid)
       Action.TurnFaceUp oid procedure -> ("TurnFaceUp", on oid <> [("procedure", Reply.encode (Reply.viaCodec Codec.TurnUpProcedure.codec) namer procedure)])
       Action.TurnConspiracyFaceUp oid -> ("TurnConspiracyFaceUp", on oid)
@@ -68,11 +78,10 @@ offer namer gs action = R.Object ((Text.pack "action", R.Text (Text.pack kind)) 
     -- where that keyword mints no other ability of the source; reconfigure's
     -- two (CR 702.151a) keep their places instead.
     keyworded oid abilities ability =
-      [ text
-      | Just k <- [ActivatedAbility.keyword ability],
-        all (\other -> other == ability || ActivatedAbility.keyword other /= Just k) abilities,
-        text <- Oracle.Keyword.printed (nameOf oid) k
-      ]
+      do
+        Just k <- [ActivatedAbility.keyword ability]
+        Monad.guard (all (\other -> other == ability || ActivatedAbility.keyword other /= Just k) abilities)
+        Oracle.Keyword.printed (nameOf oid) k
     -- What the ability's Oracle text calls its source.
     nameOf oid = case Set.toList (ProjectedCharacteristics.names (Projection.project oid gs)) of
       [] -> Text.pack "this object"
@@ -93,7 +102,10 @@ linesOf offers = fmap lineOf offers
   where
     lineOf o =
       let pairs = pairsOf o
-          kept = [word value | (i, (key, value)) <- zip [0 :: Int ..] pairs, key == Text.pack "action" || key == Text.pack "object" || differs (take i pairs) key value]
+          kept = do
+            (i, (key, value)) <- zip [0 :: Int ..] pairs
+            Monad.guard (key == Text.pack "action" || key == Text.pack "object" || differs (take i pairs) key value)
+            pure (word value)
        in Text.unwords kept
     differs before key value = any (\other -> all (\(k, v) -> lookup k (pairsOf other) == Just v) before && lookup key (pairsOf other) /= Just value) offers
     pairsOf o = case o of

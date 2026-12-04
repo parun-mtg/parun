@@ -218,8 +218,14 @@ adjectiveText number qs = do
   let (negated, plain) = List.partition (Text.isPrefixOf (Text.pack "non")) as
       ordered = List.sortOn (\a -> elem (Text.drop 3 a) (fmap color [minBound .. maxBound])) negated
       plain' = List.sortOn (/= Text.pack "other") plain
-      negated' = [Text.intercalate (Text.pack ", ") ordered | not (null ordered)]
-  [plain' <> negated'] <> [negated' <> plain' | not (null plain'), not (null negated'), notElem (Text.pack "other") plain']
+      negated' = do
+        Monad.guard (not (null ordered))
+        [Text.intercalate (Text.pack ", ") ordered]
+  [plain' <> negated'] <> do
+    Monad.guard (not (null plain'))
+    Monad.guard (not (null negated'))
+    Monad.guard (notElem (Text.pack "other") plain')
+    [negated' <> plain']
 
 empty :: Phrase
 empty = MkPhrase [] [] []
@@ -309,7 +315,11 @@ disjunction joining ps
           manys = Prose.listing conjunction (fmap many adjs)
       -- Free for colours: "creature or planeswalker that's black or red"
       -- (Devout Decree).
-      MkPhrase [MkQualifier ones manys] [] [] : [qualifier (Text.pack "that's " <> ones) (Text.pack "that are " <> manys) | colours]
+      MkPhrase [MkQualifier ones manys] [] []
+        : ( do
+              Monad.guard colours
+              [qualifier (Text.pack "that's " <> ones) (Text.pack "that are " <> manys)]
+          )
   | not (any (null . nouns) ps) = do
       let (one', many') = case joining of
             Plain -> ("or", "and")

@@ -44,15 +44,19 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- says what the face's Oracle text says, in one of the wordings Oracle uses
   -- for it.
   Spec.it s "each card that renders says what its Oracle text says" $ do
-    let rendered = [card | entry@(_, Right card) <- corpus, Maybe.isJust (Registry.referenceCard entry), Maybe.isJust (Oracle.render card)]
+    let rendered = do
+          entry@(_, Right card) <- corpus
+          Monad.guard (Maybe.isJust (Registry.referenceCard entry))
+          Monad.guard (Maybe.isJust (Oracle.render card))
+          pure card
         disagreements =
-          [ (Text.unpack (Slug.unwrap (Registry.filedAs card)), fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace face))
-          | card <- rendered,
-            face <- NonEmpty.toList (Card.faces card),
+          do
+            card <- rendered
+            face <- NonEmpty.toList (Card.faces card)
             let name = Face.name face
-                text = Face.oracleText face,
-            maybe True (not . Oracle.says card name) text
-          ]
+                text = Face.oracleText face
+            Monad.guard (maybe True (not . Oracle.says card name) text)
+            pure (Text.unpack (Slug.unwrap (Registry.filedAs card)), fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace face))
     Spec.assertBool s (not (null rendered)) "no card renders"
     Spec.assertEq s disagreements []
 
@@ -65,8 +69,15 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   Spec.it s "the cards that do not render are exactly those listed" $ do
     let root = Registry.rootIn dataRoot
     markers <- Directory.listDirectory (root <> "/../oracle-unrendered")
-    let listed = Set.fromList [Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name)) | name <- fmap Text.pack markers]
-    let unrendered = Set.fromList [Text.unpack (Slug.unwrap (Registry.filedAs card)) | entry@(_, Right card) <- corpus, Maybe.isJust (Registry.referenceCard entry), Maybe.isNothing (Oracle.render card)]
+    let listed = Set.fromList (fmap ((\name -> Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name))) . Text.pack) markers)
+    let unrendered =
+          Set.fromList
+            ( do
+                entry@(_, Right card) <- corpus
+                Monad.guard (Maybe.isJust (Registry.referenceCard entry))
+                Monad.guard (Maybe.isNothing (Oracle.render card))
+                pure (Text.unpack (Slug.unwrap (Registry.filedAs card)))
+            )
     Spec.assertEqWith s "listed, but renders or is no pool card (run `parun oracle`)" (Set.toList (Set.difference listed unrendered)) []
     Spec.assertEqWith s "does not render, but unlisted (run `parun oracle`)" (Set.toList (Set.difference unrendered listed)) []
 
@@ -74,13 +85,13 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- 309) is not among them, since MTGJSON files dungeons with the tokens.
   Spec.it s "every face of the reference carries its Oracle text" $ do
     let missing =
-          [ Text.unpack (CardName.unwrap (Face.name face))
-          | entry@(_, Right card) <- corpus,
-            Maybe.isJust (Registry.referenceCard entry),
-            face <- NonEmpty.toList (Card.faces card),
-            Maybe.isNothing (Face.oracleText face),
-            CardType.Dungeon `Set.notMember` TypeLine.types (Face.typeLine face)
-          ]
+          do
+            entry@(_, Right card) <- corpus
+            Monad.guard (Maybe.isJust (Registry.referenceCard entry))
+            face <- NonEmpty.toList (Card.faces card)
+            Monad.guard (Maybe.isNothing (Face.oracleText face))
+            Monad.guard (CardType.Dungeon `Set.notMember` TypeLine.types (Face.typeLine face))
+            pure (Text.unpack (CardName.unwrap (Face.name face)))
     Spec.assertEq s missing []
 
   Spec.it s "render answers for a pool card it renders and not for a split card" $ do
@@ -124,13 +135,32 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
           Keyword.Type.Devour d -> Maybe.isJust (Devour.quality d)
           Keyword.Type.Splice _ -> True
           _ -> False
-        keywords = Set.fromList [k | (_, Right card) <- corpus, face <- NonEmpty.toList (Card.faces card), k <- Map.keys (Face.keywords face), not (excluded k)]
-        lines' = [(k, Text.toLower p) | k <- Set.toList keywords, [p] <- [Keyword.printed Text.empty k], payloaded (Text.toLower p)]
+        keywords =
+          Set.fromList
+            ( do
+                (_, Right card) <- corpus
+                face <- NonEmpty.toList (Card.faces card)
+                k <- Map.keys (Face.keywords face)
+                Monad.guard (not (excluded k))
+                pure k
+            )
+        lines' = do
+          k <- Set.toList keywords
+          [p] <- [Keyword.printed Text.empty k]
+          Monad.guard (payloaded (Text.toLower p))
+          pure (k, Text.toLower p)
         payloaded :: Text.Text -> Bool
         payloaded line = case Text.Extra.breakOnEnd (Text.pack " ") line of
           (name, payload) -> Text.all (\c -> Char.isLetter c || c `elem` " -") name && not (Text.null payload) && Text.all (\c -> Char.isAlphaNum c || c `elem` "{}/\8212") payload && Text.any (\c -> Char.isDigit c || c == '{') payload
     Spec.assertBool s (length lines' > 50) "too few payload keywords in the pool"
-    Spec.assertEq s [(show k, line) | (k, line) <- lines', Ingest.keyword line /= Right k] []
+    Spec.assertEq
+      s
+      ( do
+          (k, line) <- lines'
+          Monad.guard (Ingest.keyword line /= Right k)
+          pure (show k, line)
+      )
+      []
 
   -- Each record as script/ingest/candidates.jq writes it, against a card
   -- written by hand and checked against Scryfall, so the two are independent.

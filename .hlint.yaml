@@ -22,7 +22,7 @@
 - ignore: {name: "Use <$>"} # prefer named functions over operators
 - ignore: {name: "Use infix"} # prefer `elem x xs` over ``x `elem` xs``
 - ignore: {name: "Avoid lambda using `infix`"} # prefer `\x -> elem x xs`
-- ignore: {name: "Use list comprehension"} # avoid the `[x | p]` trick
+- ignore: {name: "Use list comprehension"} # rules/no-list-comprehensions.yml forbids them
 - ignore: {name: "Use lambda-case"} # LambdaCase is not on the allowlist
 - ignore: {name: "Use tuple-section"} # TupleSections is not on the allowlist
 - ignore: {name: "Use nub"} # nub is restricted below

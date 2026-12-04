@@ -83,7 +83,6 @@ neither tool can state, or cannot state in full. Code compiles under
   shows the shape better (`foldr (+) 0` is fine, `((. f) . compare .)` is not).
 - Prefer functions to operators, and never backticks: `elem x xs`, not ``x
   `elem` xs``.
-- Avoid list comprehensions; `map`/`filter`, or `do` with `guard`.
 - Avoid multi-layered nesting of `case`: pull one value out at a time.
 - Avoid duplicate guards: `y | p y -> a | q y -> b`, not two `y | ...` arms.
 - `g $ f x` over `g (f x)`.
