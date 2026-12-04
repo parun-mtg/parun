@@ -10,11 +10,11 @@ import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 -- nested PlayerScope, or the thing the second arm names.
 --
 -- PARAMETRIC in that second thing, because both of the type's instantiations are
--- now serialized: a CARD writes @AffectedPlayers SlotName@ (Parun.Codec.AffectPlayers
--- passes Parun.Codec.SlotName's codec) and the store holds @AffectedPlayers PlayerId@
+-- now serialized: a CARD writes @AffectedPlayers PlayerRef@ (Parun.Codec.AffectPlayers
+-- passes Parun.Codec.PlayerRef's codec) and the store holds @AffectedPlayers PlayerId@
 -- on Parun.Types.ActivePlayerEffect (Parun.Codec.ActivePlayerEffect passes
--- Parun.Codec.PlayerId's). Neither instantiation gains an arm it cannot answer,
--- so no lint is owed to keep a card from writing a seat.
+-- Parun.Codec.PlayerId's). Parun.FilterPositionLintSpec's "no card writes a
+-- Specific PlayerRef" keeps a seat out of a card.
 codec ::
   (Typeable.Typeable player) =>
   Codec.Codec player ->

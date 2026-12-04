@@ -1077,8 +1077,6 @@ data EffectChildren card ability f = MkEffectChildren
     onFaceDown :: FaceDownCharacteristics.FaceDownCharacteristics ability -> f (FaceDownCharacteristics.FaceDownCharacteristics ability),
     -- | A mana addition (CR 605), whole.
     onManaAddition :: ManaAddition.ManaAddition -> f ManaAddition.ManaAddition,
-    -- | The players a player effect covers, whole.
-    onAffectedPlayers :: AffectedPlayers.AffectedPlayers SlotName.SlotName -> f (AffectedPlayers.AffectedPlayers SlotName.SlotName),
     -- | When a delayed trigger starts watching (CR 603.7a), whole.
     onOnset :: Onset.Onset -> f Onset.Onset,
     -- | How long a moved object stays moved, whole.
@@ -1090,6 +1088,13 @@ data EffectChildren card ability f = MkEffectChildren
     -- | A subtype a choice of a quality lists (CR 205.3).
     onSubtype :: Subtype.Subtype -> f Subtype.Subtype
   }
+
+-- | The player an AffectedPlayers names, through a visitor; Scoped names none.
+affectedPlayersChildren :: (Applicative f) => (player -> f player') -> AffectedPlayers.AffectedPlayers player -> f (AffectedPlayers.AffectedPlayers player')
+affectedPlayersChildren f affected = case affected of
+  AffectedPlayers.Scoped playerScope -> pure (AffectedPlayers.Scoped playerScope)
+  AffectedPlayers.Named named -> fmap AffectedPlayers.Named (f named)
+  AffectedPlayers.AllBut named -> fmap AffectedPlayers.AllBut (f named)
 
 -- | Every child of an effect left as it is: the base a walk overrides.
 effectLeaves :: (Applicative f) => EffectChildren card ability f
@@ -1122,7 +1127,6 @@ effectLeaves =
       onCopyException = pure,
       onFaceDown = pure,
       onManaAddition = pure,
-      onAffectedPlayers = pure,
       onOnset = pure,
       onMoveDuration = pure,
       onAimedPlayers = pure,
@@ -1343,7 +1347,7 @@ effectChildren c effect = case effect of
   Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger name onset duration ability boon) ->
     fmap Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger name <$> onOnset c onset <*> traverse (onDuration c) duration <*> traverse (onAbility c) ability <*> traverse (onPlayer c) boon)
   Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration players playerEffect) ->
-    fmap Effect.AffectPlayers (AffectPlayers.MkAffectPlayers <$> onDuration c duration <*> onAffectedPlayers c players <*> onPlayerEffect c playerEffect)
+    fmap Effect.AffectPlayers (AffectPlayers.MkAffectPlayers <$> onDuration c duration <*> affectedPlayersChildren (onPlayer c) players <*> onPlayerEffect c playerEffect)
   Effect.RequireBlock (RequireBlock.MkRequireBlock duration blocker attacker arity) ->
     fmap Effect.RequireBlock (RequireBlock.MkRequireBlock <$> onDuration c duration <*> restrictedChildren c blocker <*> traverse (restrictedChildren c) attacker <*> pure arity)
   Effect.RequireAttack (RequireAttack.MkRequireAttack duration attacker defender) ->

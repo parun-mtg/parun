@@ -278,7 +278,10 @@
                           },
                           "players": {
                             "type": "Named",
-                            "value": "opponent"
+                            "value": {
+                              "type": "InSlot",
+                              "value": "opponent"
+                            }
                           }
                         }
                       }

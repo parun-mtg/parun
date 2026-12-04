@@ -104,7 +104,10 @@
                           },
                           "players": {
                             "type": "Named",
-                            "value": "thatPlayer"
+                            "value": {
+                              "type": "InSlot",
+                              "value": "thatPlayer"
+                            }
                           }
                         }
                       }

@@ -39,7 +39,6 @@ import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.AffectPlayers as AffectPlayers
-import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.Again as Again
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AimedAt as AimedAt
@@ -554,13 +553,6 @@ playerRefSlots ref = case ref of
   -- Each part's reads, joined.
   PlayerRef.Together refs -> joinSlots (fmap playerRefSlots (NonEmpty.toList refs))
 
--- The slots an AffectedPlayers reads. Only Named and AllBut do, and only ever one player.
-affectedPlayersSlots :: AffectedPlayers.AffectedPlayers SlotName.SlotName -> Map.Map SlotName.SlotName SlotArity.SlotArity
-affectedPlayersSlots affected = case affected of
-  AffectedPlayers.Scoped _ -> Map.empty
-  AffectedPlayers.Named slot -> Map.singleton slot SlotArity.One
-  AffectedPlayers.AllBut slot -> Map.singleton slot SlotArity.One
-
 -- The slots a Chooser reads: only BoundInSlot, and only ever one player.
 chooserSlots :: Chooser.Chooser -> Map.Map SlotName.SlotName SlotArity.SlotArity
 chooserSlots chooser = case chooser of
@@ -1018,7 +1010,8 @@ effectPlayerRefs effect = case effect of
   -- than in a field of the opcode -- so the walk is
   -- Parun.Engine.PlayerEffect.playerRefsIn's and this arm joins it in, which is
   -- what puts Sen Triplets' "that player's hand" slot into slotsOf's answer.
-  Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ playerEffect) -> PlayerEffect.playerRefsIn playerEffect
+  -- The players the effect covers too: Reflector Mage's "that creature's owner".
+  Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ affected playerEffect) -> Functor.getConst (Children.affectedPlayersChildren (Functor.Const . pure) affected) <> PlayerEffect.playerRefsIn playerEffect
   Effect.RequireBlock {} -> []
   Effect.Prohibit {} -> []
   Effect.RequireAttack (RequireAttack.MkRequireAttack duration _ defender) -> case defender of
@@ -1535,18 +1528,17 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.GainControl {} -> Map.empty
   Effect.ExchangeControl sides -> controlSidesSlots sides
   Effect.ArmDelayedTrigger {} -> Map.empty
-  -- Two reads, on the two halves of one opcode: the seat AffectedPlayers.Named
-  -- names, and CR 601.2c's RECIPIENT a stored damage-pattern effect names
-  -- (Whippoorwill's "that creature"). The second is Many, and for
+  -- The seat AffectedPlayers.Named names is effectPlayerRefs' half, joined at
+  -- the head. Beside it, CR 601.2c's RECIPIENT a stored damage-pattern effect names
+  -- (Whippoorwill's "that creature"), at arity Many for
   -- ObjectRef.InSlot's reason: Resolve.bakeDamagePatternRecipient reads the
   -- whole set and stores one effect per recipient, so a slot holding two is not
-  -- silently narrowed to one. A third, the numbers the effect fixes as it is
-  -- stored (Mutated Cultist's tallies). A fourth, the slots its Filters name,
+  -- silently narrowed to one. Then the numbers the effect fixes as it is
+  -- stored (Mutated Cultist's tallies), and the slots its Filters name,
   -- captured into the row (Vexing Shusher's "target spell").
-  Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ affected playerEffect) ->
+  Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ playerEffect) ->
     joinSlots
-      [ affectedPlayersSlots affected,
-        joinSlots (fmap (\slot -> Map.singleton slot SlotArity.Many) (PlayerEffect.boundRecipientSlots playerEffect)),
+      [ joinSlots (fmap (\slot -> Map.singleton slot SlotArity.Many) (PlayerEffect.boundRecipientSlots playerEffect)),
         joinSlots (fmap quantitySlots (PlayerEffect.resolutionQuantitiesIn playerEffect)),
         playerEffectFilterSlots playerEffect
       ]

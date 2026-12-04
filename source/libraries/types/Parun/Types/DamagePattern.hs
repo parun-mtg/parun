@@ -122,7 +122,7 @@ import qualified Parun.Types.SlotName as SlotName
 -- own resolution filled (CR 601.2c), which is Whippoorwill's "that creature".
 -- Parun.Engine.Resolve.Arms.Objects's Effect.AffectPlayers arm reads the slot, writes
 -- the recipient it named into `whichRecipient` and clears this field, exactly as
--- AffectedPlayers.Named beside it turns a slot into a seat -- so nothing
+-- AffectedPlayers.Named beside it turns a player reference into a seat -- so nothing
 -- downstream of that arm ever reads a slot, and CR 608.2b's unfilled or illegal
 -- slot stores no effect at all.
 --

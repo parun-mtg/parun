@@ -8,20 +8,19 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 --
 -- Two kinds of reading, which is exactly Parun.Types.ZoneScope's split one axis over:
 -- a card either names a CLASS of players relative to the effect's controller
--- ("your opponents"), or names a seat a slot holds ("target player"), or
--- every seat but that one and the controller's (AllBut). The
+-- ("your opponents"), or names the seat a player reference answers ("target
+-- player", "that creature's owner"), or every seat but that one and the
+-- controller's (AllBut). The
 -- printed carrier (Parun.Types.PlayerStaticAbility) keeps the bare PlayerScope,
 -- because a static ability has no slots for the second reading to be resolved
 -- against; the stored carrier has them, since a resolution binds slots.
 --
 -- PARAMETRIC over what the second arm names, and instantiated twice rather than
 -- carrying both readings as separate arms: a CARD writes
--- @AffectedPlayers SlotName@, and the store holds @AffectedPlayers PlayerId@,
+-- @AffectedPlayers PlayerRef@, and the store holds @AffectedPlayers PlayerId@,
 -- with Parun.Engine.Resolve baking the one into the other as the effect begins.
--- So neither instantiation has an arm it cannot answer, and no lint is owed to
--- keep a card from writing a PlayerId -- the shape Parun.Types.PlayerRef needs a
--- Parun.CardSpec sweep for, since its Specific arm rides in a type the codec
--- round-trips whole.
+-- Parun.FilterPositionLintSpec's "no card writes a Specific PlayerRef" keeps a
+-- seat out of the card's reference.
 --
 -- BAKED rather than dynamic, and CR 611.2c is not the reason: that rule's freeze
 -- is about the set of OBJECTS a continuous effect modifies, and its carve-out
@@ -36,9 +35,9 @@ data AffectedPlayers player
   = -- | CR 109.5, resolved against the effect's controller on every read --
     -- Silence's "your opponents".
     Scoped PlayerScope.PlayerScope
-  | -- | The players named from outside the effect: a target slot on the card
-    -- (Cease-Fire's "target player"), and the seat that slot was answered with
-    -- once Resolve has baked it.
+  | -- | The players named from outside the effect: a player reference on the
+    -- card (Cease-Fire's "target player", Reflector Mage's "that creature's
+    -- owner"), and the seat it answered once Resolve has baked it.
     Named player
   | -- | CR 101.2: every player but the effect's controller and the one named, as
     -- Named names it -- Choose Your Champion's "only you and the chosen player".

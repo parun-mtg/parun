@@ -79,7 +79,10 @@
                           },
                           "players": {
                             "type": "Named",
-                            "value": "damaged"
+                            "value": {
+                              "type": "InSlot",
+                              "value": "damaged"
+                            }
                           }
                         }
                       }

@@ -70,7 +70,6 @@ import qualified Parun.Types.ActiveLaterPayment as ActiveLaterPayment
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.Affected as Affected
-import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.AsCopy as AsCopy
@@ -403,12 +402,6 @@ affectedNames asking =
           Children.affectedOrdinal = \(TurnOrdinal.MkTurnOrdinal scope _) -> Const.Const (turnScopeNames asking scope <> history asking HistoryRead.Casts)
         }
 
-affectedPlayersNames :: (Monoid r) => Asking r -> (player -> r) -> AffectedPlayers.AffectedPlayers player -> r
-affectedPlayersNames _asking onPlayer x = case x of
-  AffectedPlayers.Scoped _playerScope -> mempty
-  AffectedPlayers.Named player -> onPlayer player
-  AffectedPlayers.AllBut player -> onPlayer player
-
 aimedPlayersNames :: (Monoid r) => Asking r -> AimedPlayers.AimedPlayers -> r
 aimedPlayersNames asking x = case x of
   AimedPlayers.Scoped _playerScope -> mempty
@@ -731,7 +724,6 @@ effectNames asking onCard onAbility =
           Children.onCopyException = Const.Const . copyExceptionNames asking onAbility,
           Children.onFaceDown = Const.Const . faceDownCharacteristicsNames asking onAbility,
           Children.onManaAddition = Const.Const . manaAdditionNames asking,
-          Children.onAffectedPlayers = Const.Const . affectedPlayersNames asking (slotNames asking),
           Children.onOnset = Const.Const . onsetNames asking,
           Children.onMoveDuration = Const.Const . moveDurationNames asking,
           Children.onAimedPlayers = Const.Const . aimedPlayersNames asking,

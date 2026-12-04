@@ -45,7 +45,10 @@
                           },
                           "players": {
                             "type": "AllBut",
-                            "value": "champion"
+                            "value": {
+                              "type": "InSlot",
+                              "value": "champion"
+                            }
                           }
                         }
                       },
@@ -64,7 +67,10 @@
                           },
                           "players": {
                             "type": "AllBut",
-                            "value": "champion"
+                            "value": {
+                              "type": "InSlot",
+                              "value": "champion"
+                            }
                           }
                         }
                       }

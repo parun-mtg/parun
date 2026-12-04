@@ -1498,9 +1498,11 @@ pooledAtom atom = case atom of
 -- -- a MODE's target slot filter (Harness the Storm), a CR 701.23 search filter
 -- (Bifurcate), a CR 608.2c hand sweep's (Hour of Glory), a resolution's
 -- amount's Count filter (Grim Reminder's CR 119.3 life loss), an effect's own object
--- (Legion's End), a CR 603.4 intervening "if" (Spellweaver Helix) or a mode
+-- (Legion's End), a CR 603.4 intervening "if" (Spellweaver Helix), a mode
 -- clause's own "if" (Jester's Scepter, read by Parun.Engine.Resolve.gateHolds
--- through effectContext) -- and how many anywhere else. The second number is the offence.
+-- through effectContext) or a stored player effect's filter (Reflector Mage,
+-- whose row Parun.Engine.PlayerEffect.contextFor frames by the slots it
+-- captured) -- and how many anywhere else. The second number is the offence.
 --
 -- An ALLOWLIST rather than "wherever Filter.Context.slotNames is filled",
 -- which is the wider set: every position a resolution
@@ -1528,7 +1530,7 @@ pooledAtom atom = case atom of
 -- live pools, not `atEvent`'s.
 framedNameCounts :: CardSpec.Surveyed -> (Int, Int)
 framedNameCounts card =
-  let total wanted = sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
       inside =
         sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card)))
           + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card)))
@@ -1569,11 +1571,12 @@ discardCostCriteria card =
     pure (DiscardCards.whichCards discard)
 
 -- CR 709.4a's framed name comparisons (framedNameAtoms) are answerable only
--- where Filter.Context.slotNames and battlefieldViews are filled, which two
--- callers do, both through Parun.Engine.Projection.framedBySlots:
--- Parun.Engine.Target.admittedGiven, matching a MODE's target slot Filter, and
+-- where Filter.Context.slotNames and battlefieldViews are filled, which these
+-- callers do, all through Parun.Engine.Projection.framedBySlots:
+-- Parun.Engine.Target.admittedGiven, matching a MODE's target slot Filter,
 -- Parun.Engine.Resolve.Slots.effectContext, which all but one of a resolution's
--- positions go through -- the search filter and the mill tally among them.
+-- positions go through -- the search filter and the mill tally among them --
+-- and Parun.Engine.PlayerEffect.contextFor, a stored player effect's row.
 -- Filter.contextFor leaves both empty, so
 -- either atom in a Count filter read outside a resolution, an
 -- affected set or a cost criterion is a silent False rather than a rejected card. This is where that is made loud.
@@ -2493,6 +2496,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- intervening "if" (framedByBindings, Spellweaver Helix), the five before it since
   -- their arms take their context from the resolution (Parun.ResolveSpec's
   -- Bifurcate, Hour of Glory and Grim Reminder cases; Legion's End's scenario),
+  -- a stored player effect's filter, its row framed by the slots it captured
+  -- (PlayerEffect.contextFor; Reflector Mage's scenarios),
   -- an activated ability's discard cost criterion (framedNameCounts; Key to
   -- the Side-Door's scenario), and, for the pooled atoms alone, the spell
   -- filter of a cast trigger with no ordinal (castTriggerCriteria; Volo, Guide
@@ -2501,9 +2506,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- -- so this rejects in the safe direction only. See framedNameOffends
   -- for the two offences and Framing for why CR 303.4a's enchant slot is not one
   -- of the safe positions.
-  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a discard cost or a cast trigger's spell" $ do
+  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost or a cast trigger's spell" $ do
     let offenders = fmap fst (filter (any framedNameOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a discard cost's or a cast trigger spell's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's or a cast trigger spell's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous, the way the sibling sweeps would be alone: the pool authors the
     -- atom, and the cards that do are ACCEPTED here rather than skipped -- one in
     -- each admitted position, so no member of the set is unwitnessed.
@@ -2553,7 +2558,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Frostpyre Arcanist", 1), -- its search's filter, at AnyGraveyardCard
         ("Creeping Dread", 1), -- its life loss amount's Count filter, CardType at AnyBound
         ("Tibalt's Trickery", 2), -- its exile-until filter and its cast offer's filter, against its countered target
-        ("Mondassian Colony Ship", 2) -- its pump's power and toughness Count filters, Controller at AnyPermanent
+        ("Mondassian Colony Ship", 2), -- its pump's power and toughness Count filters, Controller at AnyPermanent
+        ("Reflector Mage", 1) -- its stored cast prohibition's filter, against its bounced target
       ]
     -- The cast trigger admits the pooled atoms alone: the same trigger asking a
     -- Bound name is an offence.
