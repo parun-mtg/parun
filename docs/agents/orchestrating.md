@@ -71,7 +71,13 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    every pool card's whole name, its faces joined by ` // ` (`jq -r
    '[.faces[].name] | join(" // ")' data/cards/*.json`), never against face
    names (a one-faced card matches another card's face of the same name) or
-   names a card's text mentions. Put each missing card in exactly one place:
+   names a card's text mentions. Meld is the exception: AllPrintings names
+   a meld front `Front // Melded` and the melded card alone, where the pool
+   stores the pair under its fronts' names, so take a meld front by its face
+   name and drop the melded card (`jq -r '.data[SET].cards[] | if
+   .layout=="meld" then (if .side=="a" then .faceName else empty end) else
+   .name end'`); the set list spells them the same way. Put each missing
+   card in exactly one place:
    - added in the census PR: what `parun translate` accepts;
    - a batch issue: what the DSL expresses but translate rejects, in name
      order, about 20 a batch, each card with the mtgish node translate stops
@@ -88,8 +94,10 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    capability cards. Batch 1 takes every card using a shape no pool card
    has yet (an ability word, a token, a keyword's wording) that another of
    the set's cards also needs, or one card per shape where that is more than
-   about 20. The rest are name runs. A run needing a batch-1 shape names it in
-   its body and is linked as blocked by batch 1, and no run blocks another,
+   about 20. The rest are name runs, except that a meld pair goes in one
+   unit: `Parun.EffectLintSpec`'s `unpairedMelds` fails a meld card whose
+   partner is absent, so a pair split across two units holds both back. A
+   run needing a batch-1 shape names it in its body and is linked as blocked by batch 1, and no run blocks another,
    so every run is labellable once batch 1 merges. Then append the census snapshot to the tracker's body:
    the date, the count per place, and the two trend numbers (the first dry
    run's translations, and the cards needing a capability).
@@ -244,7 +252,8 @@ Every unit issue but the finish ends with **Footer**.
 > - CARD: `NODE`
 >
 > Translate first, hand-write on rejection. Verify each card's Oracle text,
-> cost, type line and P/T on Scryfall; stamp `oracleText` via `parun ingest`;
+> cost, type line and P/T on Scryfall; stamp `oracleText` via `parun ingest`,
+> restoring the `data/legalities.json` it rewrites (the finish's alone);
 > one scenario per new ability wording, the PR body naming each card left
 > without its own and the scenario covering it. Each verdict above is a
 > claim: a card that needs a capability goes to a capability issue (file
