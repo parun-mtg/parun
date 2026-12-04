@@ -9291,11 +9291,14 @@ remint oid gs = case Game.lookupObject oid gs of
 -- one that a shuffle ends (forgetShown).
 settleRevealedTops :: GameState.GameState -> GameState.GameState
 settleRevealedTops gs =
-  let now = Map.fromList [(pid, top) | pid <- Map.keys (GameState.players gs), Just top <- [Visibility.revealedTop pid gs]]
+  let printed = PlayerEffect.printedRows gs
+      now = Map.fromList [(pid, top) | pid <- Map.keys (GameState.players gs), Just top <- [Visibility.revealedTop printed pid gs]]
       lapsed = [oid | (pid, oid) <- Map.toList (GameState.revealedTops gs), Map.lookup pid now /= Just oid, Game.zoneOf oid gs == Just Zone.Library]
       reminted = Foldable.foldl' (\g oid -> snd (remint oid g)) gs lapsed
+      -- Taken anew only once a remint has changed the state.
+      printedReminted = if null lapsed then printed else PlayerEffect.printedRows reminted
       seated = Map.keys (GameState.players reminted)
-      seen = [top | pid <- seated, Just top <- [Game.shownTop pid reminted], any (\seat -> Visibility.sees seat top reminted == Visibility.Type.Visible) seated]
+      seen = [top | pid <- seated, Just top <- [Game.shownTop pid reminted], any (\seat -> Visibility.seesGiven printedReminted seat top reminted == Visibility.Type.Visible) seated]
    in (Foldable.foldl' (flip expose) reminted seen) {GameState.revealedTops = now}
 
 -- forgetShown over every card an instruction reordered, in the order given.
@@ -10051,7 +10054,8 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               let revealedHere logged = case LoggedEvent.event logged of
                     GameEvent.Revealed r -> Revealed.card r == oid
                     _ -> False
-              revealedLeaving <- pure $! any revealedHere loggedByLeaving || all (\seat -> (Visibility.revealedNow oid gs <> Visibility.sees seat oid lki) == Visibility.Type.Visible) (Game.stillPlaying gs)
+              let lkiPrinted = PlayerEffect.printedRows lki
+              revealedLeaving <- pure $! any revealedHere loggedByLeaving || all (\seat -> (Visibility.revealedNow oid gs <> Visibility.seesGiven lkiPrinted seat oid lki) == Visibility.Type.Visible) (Game.stillPlaying gs)
               -- CR 701.27j's rollback point; see the branch after the entry loop.
               unentered <- State.get
               State.modify' $ \g ->

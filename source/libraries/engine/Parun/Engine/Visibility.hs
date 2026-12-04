@@ -44,10 +44,15 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- outside the game (CR 400.11) is seen by its owner alone, never through
 -- control.
 sees :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
-sees pid oid gs =
+sees pid oid gs = seesGiven (PlayerEffect.printedRows gs) pid oid gs
+
+-- `sees` over printedRows already taken of this same `gs`, for a caller asking
+-- about several seats or objects on one state.
+seesGiven :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
+seesGiven printed pid oid gs =
   revealedNow oid gs <> case Game.zoneOf oid gs of
-    Nothing -> base pid oid gs
-    Just _ -> foldMap (\seat -> base seat oid gs) (pid : controlledBy pid gs)
+    Nothing -> base printed pid oid gs
+    Just _ -> foldMap (\seat -> base printed seat oid gs) (pid : controlledBy pid gs)
 
 -- | CR 701.20a: a revealed card is seen by every player while any of its
 -- windows is live.
@@ -157,7 +162,9 @@ witnessed pid logged = case LoggedEvent.event logged of
 -- | CR 400.2: whether every player still in the game may see an object's face
 -- now.
 seenByEveryone :: ObjectId.ObjectId -> GameState.GameState -> Bool
-seenByEveryone oid gs = all (\seat -> sees seat oid gs == Visibility.Visible) (Game.stillPlaying gs)
+seenByEveryone oid gs =
+  let printed = PlayerEffect.printedRows gs
+   in all (\seat -> seesGiven printed seat oid gs == Visibility.Visible) (Game.stillPlaying gs)
 
 -- | CR 724.5: the players whose decisions this player makes, by the reading
 -- Parun.Engine.Decide.deciderFor makes, so a dormant row waiting for its spell
@@ -171,16 +178,16 @@ controlledBy pid gs =
   ]
 
 -- One player's own sight, before CR 724.4.
-base :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
-base pid oid gs = case Game.lookupObject oid gs of
+base :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
+base printed pid oid gs = case Game.lookupObject oid gs of
   Nothing -> Visibility.Obscured
   Just obj -> case Game.zoneOf oid gs of
     Nothing -> visibleIf (Object.owner obj == pid) -- CR 400.11
-    Just Zone.Library -> shownTo pid oid gs -- CR 401.2, 401.5
+    Just Zone.Library -> shownTo printed pid oid gs -- CR 401.2, 401.5
     Just Zone.Hand ->
       if Game.keptFaceDown oid gs
         then Visibility.Obscured -- CR 121.8, 708.5
-        else visibleIf (reviewsHandOf pid (Object.owner obj) gs) <> shownTo pid oid gs -- CR 400.2
+        else visibleIf (reviewsHandOf pid (Object.owner obj) gs) <> shownTo printed pid oid gs -- CR 400.2
     Just Zone.Exile -> visibleIf (Exile.mayLookAt pid oid gs) -- CR 406.3
     -- A supplementary deck's cards are face down (CR 314.6, 701.31b, 701.51b,
     -- 730.5a; the Unstable FAQ's Contraption back), owner included (CR 708.5).
@@ -188,7 +195,7 @@ base pid oid gs = case Game.lookupObject oid gs of
     Just zone -> case Object.facing obj of
       Facing.FaceUp -> Visibility.Visible
       Facing.FaceDown _
-        | zone == Zone.Battlefield || zone == Zone.Stack -> visibleIf (View.controllerOf oid gs == Just pid) <> shownTo pid oid gs -- CR 708.5
+        | zone == Zone.Battlefield || zone == Zone.Stack -> visibleIf (View.controllerOf oid gs == Just pid) <> shownTo printed pid oid gs -- CR 708.5
         | Conspiracy.isFaceDownConspiracy oid gs -> visibleIf (View.controllerOf oid gs == Just pid) -- CR 315.7
         | otherwise -> Visibility.Obscured -- CR 708.5
 
@@ -205,8 +212,8 @@ reviewsHandOf pid owner gs =
 
 -- | CR 401.5 / 400.2 / 708.5: a player effect showing a player's hand, top card
 -- or face-down creatures.
-shownTo :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
-shownTo seat oid gs = case Game.lookupObject oid gs of
+shownTo :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
+shownTo printed seat oid gs = case Game.lookupObject oid gs of
   Nothing -> Visibility.Obscured
   Just obj ->
     let owner = Object.owner obj
@@ -226,15 +233,15 @@ shownTo seat oid gs = case Game.lookupObject oid gs of
      in -- Only the top card of a library can be shown, so skip the grants below it.
         if zone == Just Zone.Library && not isTop
           then Visibility.Obscured
-          else visibleIf (any (\row -> covers row && reaches row) (foldMap (`PlayerEffect.shownGrants` gs) holder))
+          else visibleIf (any (\row -> covers row && reaches row) (foldMap (\h -> PlayerEffect.shownGrantsGiven printed h gs) holder))
 
 -- | CR 401.6: the top card of a player's library, if a player effect reveals it
 -- to every player now. A grant showing it to its owner alone is a look, not a
--- reveal.
-revealedTop :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
-revealedTop pid gs =
+-- reveal. Over printedRows taken of this same `gs`.
+revealedTop :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
+revealedTop printed pid gs =
   let reveals (_, grant) = Shows.cards grant == ShownCards.TopOfLibrary && Shows.to grant == Audience.Everyone
-   in if any reveals (PlayerEffect.shownGrants pid gs) then Game.shownTop pid gs else Nothing
+   in if any reveals (PlayerEffect.shownGrantsGiven printed pid gs) then Game.shownTop pid gs else Nothing
 
 visibleIf :: Bool -> Visibility.Visibility
 visibleIf seen = if seen then Visibility.Visible else Visibility.Obscured
