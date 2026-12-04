@@ -1552,6 +1552,8 @@ damageOf event = case event of
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
+  GameEvent.PickedToChooseStarter _ -> Nothing
+  GameEvent.StartingPlayerDetermined _ -> Nothing
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.Revealed {} -> Nothing
@@ -1649,6 +1651,8 @@ revealOf event = case event of
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
+  GameEvent.PickedToChooseStarter _ -> Nothing
+  GameEvent.StartingPlayerDetermined _ -> Nothing
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.AttackerDeclared {} -> Nothing
@@ -14459,6 +14463,8 @@ abilityTriggeredOf event = case event of
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
+  GameEvent.PickedToChooseStarter _ -> Nothing
+  GameEvent.StartingPlayerDetermined _ -> Nothing
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.Revealed {} -> Nothing

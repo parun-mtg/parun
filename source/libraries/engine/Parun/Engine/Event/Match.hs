@@ -1126,6 +1126,8 @@ anyTriggerReads event = case event of
   GameEvent.BecameMonarch {} -> True
   GameEvent.TookInitiative {} -> True
   GameEvent.MulliganDeclared {} -> False
+  GameEvent.PickedToChooseStarter {} -> False
+  GameEvent.StartingPlayerDetermined {} -> False
   GameEvent.Discarded {} -> True
   GameEvent.Milled {} -> False
   GameEvent.Drew {} -> True
