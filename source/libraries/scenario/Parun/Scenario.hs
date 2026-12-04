@@ -369,7 +369,7 @@ type Steps = Map.Map Natural.Type.Natural (GameState.GameState, Rehearsal)
 seatsOf :: Scenario.Scenario -> [Label.Label]
 seatsOf scenario = case Scenario.start scenario of
   Start.FromBoard board -> fmap Seat.name (NonEmpty.toList (Board.seats board))
-  Start.FromDecks _ entrants _ -> fmap Entrant.name (NonEmpty.toList entrants)
+  Start.FromDecks _ entrants _ _ -> fmap Entrant.name (NonEmpty.toList entrants)
 
 -- | Nothing kept, and nothing to keep: a single run.
 unkept :: Kept
@@ -440,7 +440,7 @@ fresh :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural.Type.Natural 
 fresh registry kept stop scenario = do
   staging <- case Scenario.start scenario of
     Start.FromBoard board -> fmap (fmap (\placed' -> (placed', pure (Staged.state placed')))) (stage registry board)
-    Start.FromDecks settings entrants starter -> fmap (fmap (\(seated, matchup) -> (seated, dealt matchup (Staged.state seated)))) (enter registry settings entrants starter)
+    Start.FromDecks settings entrants starter picked -> fmap (fmap (\(seated, matchup) -> (seated, dealt matchup (Staged.state seated)))) (enter registry settings entrants starter picked)
   let fromDecks = case Scenario.start scenario of
         Start.FromBoard _ -> False
         Start.FromDecks {} -> True
@@ -509,7 +509,7 @@ branch :: (Monad m) => Registry.Registry m -> Natural.Type.Natural -> Answerer.A
 branch registry at onward scenario = do
   staging <- case Scenario.start scenario of
     Start.FromBoard board -> fmap (fmap (\placed' -> (placed', Nothing))) (stage registry board)
-    Start.FromDecks settings entrants starter -> fmap (fmap (fmap Just)) (enter registry settings entrants starter)
+    Start.FromDecks settings entrants starter picked -> fmap (fmap (fmap Just)) (enter registry settings entrants starter picked)
   case staging of
     Left failure -> pure (Left failure)
     Right (board, matchup) ->
@@ -550,9 +550,11 @@ answerBranch registry onward asked = do
 -- deck list read and its graveyard order set (CR 404.3), under `settings`'
 -- options and format (CR 800.2, 100.2), nothing yet created, the matchup in
 -- turn order from the starting player `starter` names, else the first (CR
--- 103.1); Setup.newGame builds the libraries.
-enter :: (Monad m) => Registry.Registry m -> GameSettings.GameSettings -> NonEmpty.NonEmpty Entrant.Entrant -> Maybe Label.Label -> m (Either Failure.ScenarioFailure (Staged.Staged, NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)))
-enter registry settings entrants starter = do
+-- 103.1), its log opening on the player `picked` names as picked at random to
+-- choose it, if one was (Driver.pickedToChoose); Setup.newGame builds the
+-- libraries.
+enter :: (Monad m) => Registry.Registry m -> GameSettings.GameSettings -> NonEmpty.NonEmpty Entrant.Entrant -> Maybe Label.Label -> Maybe Label.Label -> m (Either Failure.ScenarioFailure (Staged.Staged, NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)))
+enter registry settings entrants starter picked = do
   let seated = NonEmpty.zip entrants (fmap PlayerId.MkPlayerId (0 :| [1 ..]))
       ids = Map.fromList (fmap (Bifunctor.first Entrant.name) (NonEmpty.toList seated))
   decks <- traverse (\(entrant, pid) -> fmap (either (Left . Failure.MkInvalidCorpus) (Bifunctor.bimap (Failure.MkUnreadableDeck (Entrant.name entrant) . Text.intercalate (Text.pack "; ") . fmap (DeckList.explain (const Nothing))) ((,) pid) . DeckList.sound)) (DeckList.parse registry (Text.unlines (Entrant.deck entrant)))) seated
@@ -561,11 +563,12 @@ enter registry settings entrants starter = do
     _ -> do
       -- The starting player is the first turn's active player.
       first <- maybe (Right (PlayerId.MkPlayerId 0)) (\label -> maybe (Left (Failure.MkUnknownActivePlayer label)) Right (Map.lookup label ids)) starter
+      chooser <- traverse (\label -> maybe (Left (Failure.MkNotAPlayer label)) Right (Map.lookup label ids)) picked
       matchup <- sequence decks
       let (before, from) = NonEmpty.break ((== first) . fst) matchup
           turnOrder = Maybe.fromMaybe matchup (NonEmpty.nonEmpty (from <> before))
           base = Setup.gameWith settings (fmap fst turnOrder)
-          ordered = foldr (\(entrant, pid) -> Game.setGraveyardOrder pid (Entrant.graveyardOrder entrant)) base seated
+          ordered = Driver.pickedToChoose chooser (foldr (\(entrant, pid) -> Game.setGraveyardOrder pid (Entrant.graveyardOrder entrant)) base seated)
       pure (Staged.MkStaged ordered ids Map.empty, turnOrder)
 
 -- | How many steps a replayed game may run: a whole game's worth.
