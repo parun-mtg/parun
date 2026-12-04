@@ -1186,7 +1186,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         marksOn focused oid = fmap (Card.marks . Board.object (Question.Web.cues Wording.unnamed request Set.empty focused)) (List.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor S.alice gs)))
     Spec.assertEqWith s "each blocker's own attackers" (fmap (fmap (fmap fst . Question.Web.options) . Question.Web.groups) (Question.Web.picker Wording.unnamed request)) (Just [[ref walker], [ref flier, ref walker]])
     Spec.assertEqWith s "the walker's block" (Question.Web.step Wording.unnamed request (picking request [Question.Web.MkToggle 0 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Array [ref grounded, R.Array [ref walker]]]))
-    Spec.assertEqWith s "the flier, not choosable for the grounded blocker" (marksOn (Just 0) flier) (Just ["attacking"])
+    Spec.assertEqWith s "the flier, not choosable for the grounded blocker" (marksOn (Just 0) flier) (Just ["attacking", "reads"])
     Spec.assertEqWith s "the walker, choosable for it" (marksOn (Just 0) walker) (Just ["attacking", "choosable"])
     Spec.assertEqWith s "the flier, choosable for the other" (marksOn (Just 1) flier) (Just ["attacking", "choosable"])
 
