@@ -1,0 +1,14 @@
+{
+  "board": {"active": "alice", "seats": [{"name": "alice", "battlefield": [{"card": "Plains", "label": "f1"}, {"card": "Plains", "label": "f2"}, {"card": "Plains", "label": "f3"}], "hand": [{"card": "Call the Gatewatch"}], "library": [{"card": "Grizzly Bears", "label": "gb"}, {"card": "Jace Beleren", "label": "jb"}, {"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}, {"card": "Island", "label": "i3"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}], "step": "PrecombatMain"},
+  "description": "CR 701.23a / 701.24a Call the Gatewatch searches your library for a planeswalker card, reveals it and puts it into your hand",
+  "note": "Grizzly Bears is refused; Jace Beleren goes to hand.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$f1", "$f2", "$f3"], "object": "Call the Gatewatch"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"refuse": {"Answer": {"prompt": "Search", "with": ["$gb"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "Search", "with": ["$jb"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "Shuffle", "with": ["$gb", "$i1", "$i2", "$i3"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Jace Beleren", "count": 1, "player": "alice", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Grizzly Bears", "count": 1, "player": "alice", "zone": "Library"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

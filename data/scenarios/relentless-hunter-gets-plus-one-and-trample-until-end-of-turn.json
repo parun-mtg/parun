@@ -1,0 +1,13 @@
+{
+  "board": {"active": "alice", "seats": [{"name": "alice", "battlefield": [{"card": "Relentless Hunter", "label": "rh"}, {"card": "Mountain", "label": "m1"}, {"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 613.4c / 702.19b Relentless Hunter's {1}{R}{G} gives it +1/+1 and trample until end of turn",
+  "note": "The Hunter is 4/4 with trample after the activation and back to 3/3 without it on bob's turn.",
+  "timeline": [
+    {"do": {"Activate": {"mana": ["$m1", "$f1", "$f2"], "object": "$rh"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$rh", "power": 4, "toughness": 4}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Trample"}, "object": "$rh"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$rh", "power": 3, "toughness": 3}}, "player": "bob", "step": "Upkeep", "turn": 2},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Trample"}, "object": "$rh"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

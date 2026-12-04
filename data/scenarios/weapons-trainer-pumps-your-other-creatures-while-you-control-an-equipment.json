@@ -1,0 +1,13 @@
+{
+  "board": {"active": "alice", "seats": [{"name": "alice", "battlefield": [{"card": "Weapons Trainer", "label": "wt"}, {"card": "Grizzly Bears", "label": "gb"}, {"card": "Plains", "label": "p1"}], "hand": [{"card": "Bonesplitter", "label": "bs"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "hg"}, {"card": "Bonesplitter", "label": "bbs"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}], "step": "PrecombatMain"},
+  "description": "CR 611.3a / 613.4c / 301.5 Weapons Trainer gives other creatures you control +1/+0 as long as you control an Equipment",
+  "note": "Bob's Bonesplitter does not count; once alice's Bonesplitter enters, her Bears is 3/2 while the Trainer itself and bob's Hill Giant are unchanged.",
+  "timeline": [
+    {"check": {"PowerToughness": {"object": "$gb", "power": 2, "toughness": 2}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Cast": {"mana": ["$p1"], "object": "$bs"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$gb", "power": 3, "toughness": 2}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$wt", "power": 3, "toughness": 2}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$hg", "power": 3, "toughness": 3}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

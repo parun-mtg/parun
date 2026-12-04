@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "seats": [{"name": "alice", "battlefield": [{"card": "Swamp", "label": "s1"}, {"card": "Swamp", "label": "s2"}, {"card": "Swamp", "label": "s3"}], "hand": [{"card": "Tar Snare"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Serra Angel", "label": "sa"}, {"card": "Hill Giant", "label": "hg"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}], "step": "PrecombatMain"},
+  "description": "CR 611.2a / 613.4c / 514.2 Tar Snare gives target creature -3/-2 until end of turn",
+  "note": "Serra Angel is 1/2 after it resolves and 4/4 again on bob's turn.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$s1", "$s2", "$s3"], "object": "Tar Snare", "targets": ["$sa"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$sa", "power": 1, "toughness": 2}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$hg", "power": 3, "toughness": 3}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$sa", "power": 4, "toughness": 4}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

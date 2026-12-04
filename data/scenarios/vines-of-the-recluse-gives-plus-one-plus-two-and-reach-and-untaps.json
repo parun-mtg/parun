@@ -1,0 +1,16 @@
+{
+  "board": {"active": "alice", "seats": [{"name": "alice", "battlefield": [{"card": "Grizzly Bears", "label": "bears", "tapped": true}, {"card": "Hill Giant", "label": "giant", "tapped": true}, {"card": "Forest", "label": "f1"}], "hand": [{"card": "Vines of the Recluse"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}], "step": "PrecombatMain"},
+  "description": "CR 608.2c / 611.2a / 701.26b / 702.17b Vines of the Recluse gives target creature +1/+2 and reach until end of turn and untaps it",
+  "note": "Alice's tapped Bears untaps as a 3/4 with reach while her tapped Hill Giant is unchanged; on bob's turn the Bears is a 2/2 without reach.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$f1"], "object": "Vines of the Recluse", "targets": ["$bears"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Tapped": {"object": "$bears", "tapped": false}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bears", "power": 3, "toughness": 4}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Reach"}, "object": "$bears"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Tapped": {"object": "$giant", "tapped": true}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$giant", "power": 3, "toughness": 3}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bears", "power": 2, "toughness": 2}}, "player": "bob", "step": "Upkeep", "turn": 2},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Reach"}, "object": "$bears"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}
