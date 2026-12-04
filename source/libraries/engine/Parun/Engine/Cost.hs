@@ -7282,7 +7282,8 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
       -- permission the cast carried in, so a Celestial Dawn that leaves
       -- mid-payment stops applying (CR 604.2) -- the opposite of `spending`, which
       -- rule 118.14 fixes when the cast was permitted.
-      settlement gs = Mana.spend (PlayerEffect.spendManaAsThoughFor pid subject gs) spending (Maybe.fromMaybe 0 (Mana.lifeNeeded subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid cost gs)) cost (Mana.Type.MkMana (fst (Mana.spendableFor subject pid gs)))
+      -- `life` is Mana.lifeNeeded's answer on `gs`.
+      settlement life gs = Mana.spend (PlayerEffect.spendManaAsThoughFor pid subject gs) spending (Maybe.fromMaybe 0 life) cost (Mana.Type.MkMana (fst (Mana.spendableFor subject pid gs)))
       -- `activated` is the mana abilities this window has run, in the order
       -- they finished, with what each wrote -- CR 734.1's "any legal mana
       -- abilities that player activated", gathered because that rule offers
@@ -7301,11 +7302,12 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
           Nothing -> sourcesPass refused activated
       sourcesPass refused activated = do
         gs <- State.get
-        let covered = Maybe.isJust (settlement gs)
-            -- One projection per pass, shared by the enumeration and the
-            -- interchangeability test rather than computed twice: Mana.manaSources
-            -- is this same call.
+        let covered = Maybe.isJust (settlement (Mana.lifeNeededGiven subject windowCapacity spending grants pcs off pid cost gs) gs)
+            -- One projection per pass, shared by the settlement, the enumeration
+            -- and the interchangeability test rather than computed again:
+            -- Mana.manaSources is this same call.
             (pcs, off) = Projection.projectBoard gs
+            grants = Projection.controlGrants gs
             -- CR 605.3a offers every source, and this window narrows it by CR
             -- 605.3c alone: the ABILITY mid-activation is off its own window and
             -- off every window nested inside it, while the permanent's other mana
@@ -7324,7 +7326,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
             -- The routes this window saw REFUSED join the in-flight ones for the
             -- offer alone: a permanent stays on while some other route of it is
             -- open, and `refused` is not handed down to a nested window.
-            offered = Mana.manaSourcesGiven (Set.union inFlight refused) windowCapacity (Projection.controlGrants gs) pcs off effects pid gs
+            offered = Mana.manaSourcesGiven (Set.union inFlight refused) windowCapacity grants pcs off effects pid gs
         case offered of
           [] -> shut activated
           candidate : rest -> do

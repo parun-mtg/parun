@@ -889,9 +889,9 @@ entwineSpec s registry = Spec.describe s "Entwine" $ do
     Spec.assertEqWith
       s
       "two Islands: the additional cost is {1}"
-      (Cast.entwineOffer ManaSpending.AsProduced S.alice richSpell (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName dreamsGrip) richSpell rich)) rich)
+      (Cast.entwineOffer ManaSpending.AsProduced S.alice richSpell (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName dreamsGrip) richSpell rich)) (Cast.pricedBoard S.alice richSpell rich))
       (Just (Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.Type.components = []}))
-    Spec.assertEqWith s "one Island: unaffordable, so not offered" (Cast.entwineOffer ManaSpending.AsProduced S.alice poorSpell (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName dreamsGrip) poorSpell poor)) poor) Nothing
+    Spec.assertEqWith s "one Island: unaffordable, so not offered" (Cast.entwineOffer ManaSpending.AsProduced S.alice poorSpell (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName dreamsGrip) poorSpell poor)) (Cast.pricedBoard S.alice poorSpell poor)) Nothing
   -- CR 702.42 states no limit on how many entwine abilities an object has --
   -- contrast CR 702.41b for affinity and CR 702.43b for modular, which each say
   -- what multiple instances do -- and CR 118.8a's "any number of additional
@@ -946,7 +946,7 @@ entwineSpec s registry = Spec.describe s "Entwine" $ do
     Spec.assertEqWith
       s
       "five Forests: the additional cost is {1}{G} plus {2}"
-      (Cast.entwineOffer ManaSpending.AsProduced S.alice spellId (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName braid) spellId gs)) gs)
+      (Cast.entwineOffer ManaSpending.AsProduced S.alice spellId (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName braid) spellId gs)) (Cast.pricedBoard S.alice spellId gs))
       ( Just
           ( Cost.Type.MkCost
               { Cost.Type.mana =
@@ -969,7 +969,7 @@ entwineSpec s registry = Spec.describe s "Entwine" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (gs0, spellId) = S.handOne chaosCharm (S.landsInPlay mountain 3)
         (_, gs) = S.addPermanent piker S.bob gs0
-    Spec.assertEqWith s "no entwine cost to offer" (Cast.entwineOffer ManaSpending.AsProduced S.alice spellId (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName chaosCharm) spellId gs)) gs) Nothing
+    Spec.assertEqWith s "no entwine cost to offer" (Cast.entwineOffer ManaSpending.AsProduced S.alice spellId (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName chaosCharm) spellId gs)) (Cast.pricedBoard S.alice spellId gs)) Nothing
 
 -- Burst Lightning's one mode is "Burst Lightning deals 2 damage to any target",
 -- slot "target" (CR 702.33 / data/cards/burst-lightning.json), plus "Kicker {4}"
