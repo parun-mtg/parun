@@ -747,8 +747,9 @@ checkStateBasedActions instead = Monad.void (performStateBasedActions instead []
 -- which this module cannot import: they run INSIDE the pass, CR 614.1a's
 -- "instead", before the pass moves anything (checkOnce says why). `boards` are
 -- Engine.settlePasses', for CR 704.5v's triggered-but-not-placed abilities
--- (Event.triggeredSources).
-performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> [GameState.GameState] -> Game.Type.Game Bool
+-- (Event.triggeredSources). Also answers the Snapshot the pass judged by, with
+-- the state it was taken of (Engine.settlePasses).
+performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> [GameState.GameState] -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState))
 performStateBasedActions instead boards = Event.causedBy Nothing $ do
   -- CR 704.1 / 704.2: a state-based action is a game rule's, never the effect
   -- (CR 609.1) of a spell resolving around a mid-resolution check (CR 725.1c),
@@ -763,9 +764,9 @@ performStateBasedActions instead boards = Event.causedBy Nothing $ do
   -- CR 800.4a's fourth clause comes "Then", after the departures this pass
   -- performs, so it runs once the pass's event has closed
   -- (Departure.leaveTogether).
-  (acted, thenExile) <- Event.simultaneously (checkOnce instead boards)
+  (acted, judged, thenExile) <- Event.simultaneously (checkOnce instead boards)
   thenExile
-  pure acted
+  pure (acted, judged)
 
 -- The objects `act` moves out of their zones, run on `gs` and discarded:
 -- what a destruction's replacement in a check would move, which a loss's
@@ -784,7 +785,7 @@ wouldMove act gs =
 
 -- The pass itself, which is one event; `performStateBasedActions` above says why
 -- CR 800.4a's fourth clause is handed back rather than run here.
-checkOnce :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> [GameState.GameState] -> Game.Type.Game (Bool, Game.Type.Game ())
+checkOnce :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> [GameState.GameState] -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState), Game.Type.Game ())
 checkOnce instead boards = do
   gs <- State.get
   let -- CR 704.5f/g are checked against the state BEFORE any of them apply: SBAs
@@ -797,7 +798,8 @@ checkOnce instead boards = do
       -- see #430. Both stay THUNKS -- a board with no filtered Aura on it forces
       -- neither -- which is the posture Target.legalRecipientsGiven argues for.
       grants = Projection.controlGrants gs
-      pools = Target.poolsOf (Snapshot.given pcs offBoard grants gs) gs
+      snapshot = Snapshot.given pcs offBoard grants gs
+      pools = Target.poolsOf snapshot gs
       classify oid = case Map.lookup oid pcs of
         Nothing -> Nothing
         Just pc
@@ -1260,4 +1262,4 @@ checkOnce instead boards = do
     settled <- State.get
     let walkers = ListUtils.nubOrd (Maybe.mapMaybe (`Planechase.controllerOfFaceUp` settled) spentPhenomena)
     Monad.forM_ walkers (Planechase.planeswalk PlaneswalkCause.Phenomenon PlaneswalkAway.FromEveryCard Nothing)
-  pure (acted, thenExile)
+  pure (acted, (snapshot, gs), thenExile)

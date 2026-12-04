@@ -72,6 +72,7 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Engine.Saga as Saga
+import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
 import qualified Parun.Engine.Subtype as Subtype.Engine
@@ -14238,10 +14239,10 @@ reachCombatPhase begins gs =
 --
 -- Takes the GROUPED events, because eventTriggers is the one gatherer whose
 -- answer depends on which of them were simultaneous (CR 603.10a). The other two
--- take the events alone. `boards` are the states CR 603.8 reads
--- (Trigger.stateTriggers).
-gatherTriggers :: [LoggedEvent.LoggedEvent] -> [GameState.GameState] -> GameState.GameState -> Game.Type.Game ([PendingTrigger.PendingTrigger], Seq.Seq DelayedTrigger.DelayedTrigger)
-gatherTriggers grouped boards gs = do
+-- take the events alone. `boards` are the states CR 603.8 reads, and `given`
+-- a snapshot it may read of `gs` (Trigger.stateTriggers).
+gatherTriggers :: Maybe Snapshot.Snapshot -> [LoggedEvent.LoggedEvent] -> [GameState.GameState] -> GameState.GameState -> Game.Type.Game ([PendingTrigger.PendingTrigger], Seq.Seq DelayedTrigger.DelayedTrigger)
+gatherTriggers given grouped boards gs = do
   -- Already CR 603.4-filtered: delayedPending has to run the check itself,
   -- since which entries survive in its second component depends on the
   -- answer. Running it over these again would be a redundant no-op, the
@@ -14251,7 +14252,7 @@ gatherTriggers grouped boards gs = do
   -- for the entry's controller, and every prompt goes through Game.ask. The
   -- other two gatherers stay pure and are merged in here.
   (fromDelayed, surviving) <- Trigger.delayedPending grouped gs
-  pure (Maybe.mapMaybe (Trigger.asTriggered gs) (Trigger.eventTriggers grouped gs) <> Trigger.stateTriggers boards gs <> fromDelayed, surviving)
+  pure (Maybe.mapMaybe (Trigger.asTriggered gs) (Trigger.eventTriggers grouped gs) <> Trigger.stateTriggers given boards gs <> fromDelayed, surviving)
 
 -- | CR 603.3b: the abilities a round of GameEvent.AbilityTriggered records fires,
 -- for Parun.Engine.Engine.reactions to fold into the same batch.
@@ -14291,7 +14292,7 @@ reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (Trigger.asTrigg
 triggeredSources :: [GameState.GameState] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 triggeredSources boards gs =
   let reflexive = [Trigger.reflexiveFiring entry | entry <- Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs)), Trigger.isReflexive entry, Trigger.delayedArmed gs entry]
-      pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (unscannedGrouped gs) gs <> reflexive) <> Trigger.stateTriggers boards gs
+      pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (unscannedGrouped gs) gs <> reflexive) <> Trigger.stateTriggers Nothing boards gs
    in Set.fromList [oid | TriggerSource.OfObject oid <- fmap PendingTrigger.source (withinTriggerLimit gs pending)]
 
 -- The printed riders "This ability triggers only once each turn" and "This

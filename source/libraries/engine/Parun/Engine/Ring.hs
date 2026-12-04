@@ -668,21 +668,19 @@ tempt pid = do
 -- control read happens only if there are any (#200's posture, at the one place a
 -- third per-settle sample was added to a loop that already pays two). Almost every
 -- board has no Ring-bearer at all, and such a board pays one battlefield walk and
--- no projection.
-endOnControlChange :: Game.Type.Game ()
+-- no projection. Reports whether it cleared any mark.
+endOnControlChange :: Game.Type.Game Bool
 endOnControlChange = do
   gs <- State.get
   let marked =
         Maybe.mapMaybe
           (\oid -> fmap ((,) oid) (Game.lookupObject oid gs >>= Object.ringBearerFor))
           (Set.toList (GameState.battlefield gs))
-  Monad.unless (null marked) $ do
-    let grants = Projection.controlGrants gs
-        lapsed (oid, p) objs =
-          if Projection.controllerOfGiven grants oid gs == Just p
-            then objs
-            else Map.adjust (\o -> o {Object.ringBearerFor = Nothing}) oid objs
-    State.put gs {GameState.objects = foldr lapsed (GameState.objects gs) marked}
+  let grants = Projection.controlGrants gs
+      lapsed = filter (\(oid, p) -> Projection.controllerOfGiven grants oid gs /= Just p) marked
+  Monad.unless (null lapsed) $
+    State.put gs {GameState.objects = foldr (Map.adjust (\o -> o {Object.ringBearerFor = Nothing}) . fst) (GameState.objects gs) lapsed}
+  pure (not (null lapsed))
 
 -- | CR 701.54e: is this permanent that player's Ring-bearer? True for one on the
 -- battlefield under their control carrying the designation, which is the rule's

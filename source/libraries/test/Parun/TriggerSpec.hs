@@ -130,7 +130,7 @@ castWave tidalWave island =
 -- reached; Parun.EventTriggerSpec's Synthetic Singular Cure is where the
 -- question is.
 gatheredIn :: [LoggedEvent.LoggedEvent] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
-gatheredIn grouped gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers grouped [] gs)))
+gatheredIn grouped gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers Nothing grouped [] gs)))
 
 gathered :: GameState.GameState -> [PendingTrigger.PendingTrigger]
 gathered gs = gatheredIn (Event.unscannedGrouped gs) gs
