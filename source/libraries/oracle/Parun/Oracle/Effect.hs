@@ -780,8 +780,9 @@ joined context predicates = case predicates of
           (vx, e) <- equalToX (Predicate.verb p),
           Text.pack " X damage to " `Text.isInfixOf` vx || Text.pack " X life" `Text.isSuffixOf` vx
         ]
-  -- Free: one subject's series, whose last step alone keeps "then"
-  -- (Faithful Mending's "You gain 2 life, draw two cards, then discard two
+  -- Free: one subject's series, or one of imperatives (Pore Over the Pages's
+  -- "Draw three cards, untap up to two lands, then discard a card."), whose
+  -- last step alone keeps "then" (Faithful Mending's "You gain 2 life, draw two cards, then discard two
   -- cards.") or "and" (Demogorgon's Clutches's "discards two cards, mills two
   -- cards, and loses 2 life").
   p : rest@(_ : _ : _) -> ListUtils.nubOrd (apart <> series <> spliced)
@@ -809,11 +810,12 @@ joined context predicates = case predicates of
         | Just body <- [Text.stripSuffix (Text.pack ".") text],
           not (Text.isInfixOf (Text.pack ". ") body)
         ]
+      imperatives = all (\q -> Predicate.implied q || Maybe.isNothing (Predicate.subject q)) predicates
       series =
         [ (Prose.sentence (Text.intercalate (Text.pack ", ") (opening : middle') <> Text.pack last' <> q') <> trailing q, allMentions p <> foldMap Predicate.mentions rest)
-        | all (sameSubject p) rest,
+        | all (sameSubject p) rest || imperatives,
           -- Free: an imperative series drops its "you" (Mascot Exhibition).
-          opening <- clauseText p : [Predicate.verb p | all Predicate.implied predicates],
+          opening <- clauseText p : [Predicate.verb p | imperatives],
           Just (middle, q) <- [List.unsnoc rest],
           all (null . Predicate.after) (p : middle),
           all (Maybe.isNothing . Predicate.mana) predicates,

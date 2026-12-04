@@ -91,6 +91,18 @@ spec s = Spec.describe s "Parun.Codec.Anchor" $ do
       codec
       (Anchor.AnyObject AnchorPool.LibraryTops SelfInclusion.ExcludesCandidate (Filter.Type.HasCardType CardType.Creature))
       " {\"type\":\"AnyOtherLibraryTop\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "AnyBound" $
+    Common.assertCodec
+      s
+      codec
+      (Anchor.AnyObject (AnchorPool.BoundAt (SlotName.MkSlotName (Text.pack "discarded"))) SelfInclusion.IncludesCandidate (Filter.Type.HasCardType CardType.Creature))
+      " {\"type\":\"AnyBound\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"slot\":\"discarded\"}} "
+  Spec.it s "AnyOtherBound" $
+    Common.assertCodec
+      s
+      codec
+      (Anchor.AnyObject (AnchorPool.BoundAt (SlotName.MkSlotName (Text.pack "discarded"))) SelfInclusion.ExcludesCandidate (Filter.Type.HasCardType CardType.Creature))
+      " {\"type\":\"AnyOtherBound\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"slot\":\"discarded\"}} "
   Spec.it s "YourCommander" $
     Common.assertCodec
       s

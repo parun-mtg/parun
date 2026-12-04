@@ -319,7 +319,11 @@ static context attached enchants a
         _ -> []
       Monad.guard (not (null qualities))
       (verb, defined) <- modifications Static Filter.Singular False context {Target.self = Text.pack "it"} (Foldable.toList (StaticAbility.modifications a))
-      [Prose.sentence (Text.pack "as long as " <> word <> Text.pack " creature is " <> Prose.listing "and" qualities <> Text.pack ", it " <> verb <> defined)]
+      -- Free: "an additional" where the grant adds to the Equipment's own
+      -- bonus (True-Faith Censer's "As long as equipped creature is a Human,
+      -- it gets an additional +1/+0.").
+      change <- verb : [Text.pack "gets an additional " <> rest | rest <- Maybe.maybeToList (Text.stripPrefix (Text.pack "gets ") verb)]
+      [Prose.sentence (Text.pack "as long as " <> word <> Text.pack " creature is " <> Prose.listing "and" qualities <> Text.pack ", it " <> change <> defined)]
     hosted = Filter.Type.HasAttached Filter.Type.IsSource
     quality f = case f of
       Filter.Type.HasSupertype s -> Just (Filter.supertype s)

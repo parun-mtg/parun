@@ -2800,20 +2800,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardMovesOntoGroupUnasked (binding MovedKinds.EachAbsentKind)) "and onto a slot a plural move bound is rejected"
     Spec.assertEqWith s "and the asked arms onto a group are accepted" (fmap (\kinds -> cardMovesOntoGroupUnasked (moving kinds group)) asked) [False, False, False]
     Spec.assertEqWith s "and onto plural slots too" (fmap (\kinds -> (cardMovesOntoGroupUnasked (targeting (TargetSlot.upTo 2 Pool.Creatures Nothing) kinds), cardMovesOntoGroupUnasked (binding kinds))) asked) (replicate 3 (False, False))
-  -- OwnerChooses asks a player which END of a library a card arrives at (CR
+  -- EndChosenBy asks a player which END of a library a card arrives at (CR
   -- 401.2), and only a library HAS ends -- so on any other destination it would
   -- put a question on the wire with no board behind it. A stated position on a
   -- non-library move is merely inert card data; this one is not, which is why it
   -- gets a lint of its own.
   Spec.it s "no MoveToZone leaves the end to an owner off a library" $ do
     let offends effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone _ _ _ placement _) -> ownerPicks placement && zone /= Zone.Library
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone _ _ _ placement _) -> endAsked placement && zone /= Zone.Library
           _ -> False
         asks effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ _ _ _ placement _) -> ownerPicks placement
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ _ _ _ placement _) -> endAsked placement
           _ -> False
-        ownerPicks placement = case placement of
-          LibraryPlacement.OwnerChooses -> True
+        endAsked placement = case placement of
+          LibraryPlacement.EndChosenBy _ -> True
           LibraryPlacement.BeneathOrBottom _ -> True
           LibraryPlacement.Stated _ -> False
           LibraryPlacement.RandomOrder _ -> False

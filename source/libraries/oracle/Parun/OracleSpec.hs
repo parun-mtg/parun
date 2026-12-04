@@ -812,7 +812,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let hand = countOf (Filter.And []) (InZone.MkInZone Zone.Hand (PlayerRef.Relative PlayerRelation.You))
     Spec.assertEq s [[Text.pack "You gain 2 life for each card in your hand."]] (Oracle.abilities (spell [clause [gainLifeBy (Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal 2) hand)))]] []))
     let tapped = countOf (Filter.And [Filter.HasCardType CardType.Creature, Filter.IsTapped, Filter.HeldByBound Holder.Controller target]) (onBattlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
-        opponent = [(target, TargetSlot.required Pool.Players (Just (Filter.IsPlayer PlayerRelation.Opponent)))]
+        opponent = [(target, TargetSlot.required Pool.Players (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))))]
     Spec.assertEq s [[Text.pack "Draw a card for each tapped creature target opponent controls.", Text.pack "Draw cards equal to the number of tapped creatures target opponent controls."]] (Oracle.abilities (spell [clause [Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) tapped Nothing Nothing)]] opponent))
     -- An instant-or-sorcery count reads "and" (Cosmic Epiphany, Tribute to
     -- Urborg).
@@ -1059,6 +1059,8 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let lands = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo (Just (Quantity.Literal 3))) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
         search = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2, discard (PlayerRef.Relative PlayerRelation.You) 2, Effect.Untap lands]] []
     Spec.assertBool s (Oracle.says search spark (Text.pack "Draw two cards, then discard two cards. Untap up to three lands.")) "Frantic Search's wording unsaid"
+    let pore = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 3, Effect.Untap lands, discard (PlayerRef.Relative PlayerRelation.You) 1]] []
+    Spec.assertBool s (Oracle.says pore spark (Text.pack "Draw three cards, untap up to three lands, then discard a card.")) "Pore Over the Pages's wording unsaid"
     let creature = [(target, TargetSlot.required Pool.Creatures Nothing)]
         stasis = spell [clause [Effect.Tap (Tap.plain (ObjectRef.InSlot target)), counters CounterKind.Stun 1 (ObjectRef.InSlot target)]] creature
     Spec.assertEq s (Just (Text.pack "Tap target creature and put a stun counter on it.")) (Oracle.render stasis)

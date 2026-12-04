@@ -275,8 +275,14 @@ document.addEventListener("visibilitychange", () => {
 // event made on it, so the engine drops one made on a view it has moved past.
 let shownVersion = 0;
 
-function apply(json) {
+// The page no longer busy: no button left pending.
+function idle() {
   document.body.classList.remove("busy");
+  for (const pending of root.querySelectorAll('button[aria-busy="true"]')) pending.removeAttribute("aria-busy");
+}
+
+function apply(json) {
+  idle();
   const { version, patches } = JSON.parse(json);
   shownVersion = version;
   const hadSheet = root.querySelector(".sheet-backdrop:not(.peek) .sheet") !== null;
@@ -423,9 +429,13 @@ for (const type of events) {
       localStorage.setItem("parun-level", chosen.dataset.level);
       chosen.closest("details").open = false;
     }
-    // A tap shows the page busy until the engine next patches it.
-    if (type === "click" && event.target.closest("button")) {
+    // A tap shows the page busy until the engine next patches it, and a
+    // button that answers (data-pending) pending: style.css words it, so the
+    // view the engine diffs against (Parun.Browser.render) stays the page's.
+    const tapped = type === "click" ? event.target.closest("button") : null;
+    if (tapped) {
       document.body.classList.add("busy");
+      if (tapped.hasAttribute("data-pending")) tapped.setAttribute("aria-busy", "true");
     }
     // A file chosen is sent as its text (Parun.Web.Replay's MkImportFile),
     // the box cleared so choosing it again sends it again.
@@ -845,7 +855,7 @@ document.addEventListener("keydown", (event) => {
 
 engine.onmessage = ({ data }) => {
   if ("patches" in data) apply(data.patches);
-  else if ("dropped" in data) document.body.classList.remove("busy");
+  else if ("dropped" in data) idle();
   else if ("phase" in data) note(data.phase);
   else if ("cardChunks" in data) cardChunks = data.cardChunks;
   else if ("save" in data) localStorage.setItem(deckKey + data.save.slug, data.save.text);

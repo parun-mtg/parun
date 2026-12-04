@@ -29,11 +29,22 @@ codec filterCodec =
       anyObject "AnyOtherGraveyardCard" AnchorPool.GraveyardCards SelfInclusion.ExcludesCandidate,
       anyObject "AnyLibraryTop" AnchorPool.LibraryTops SelfInclusion.IncludesCandidate,
       anyObject "AnyOtherLibraryTop" AnchorPool.LibraryTops SelfInclusion.ExcludesCandidate,
+      anyBound "AnyBound" SelfInclusion.IncludesCandidate,
+      anyBound "AnyOtherBound" SelfInclusion.ExcludesCandidate,
       Arm.nullary "YourCommander" Anchor.YourCommander,
       Arm.nullary "Host" Anchor.Host
     ]
   where
     anyObject tag pool inclusion = Arm.payload tag filterCodec (Anchor.AnyObject pool inclusion) (\x -> case x of Anchor.AnyObject p i y | p == pool, i == inclusion -> Just y; _ -> Nothing)
+    anyBound tag inclusion = Arm.payload tag (boundGroup filterCodec) (\(name, y) -> Anchor.AnyObject (AnchorPool.BoundAt name) inclusion y) (\x -> case x of Anchor.AnyObject (AnchorPool.BoundAt name) i y | i == inclusion -> Just (name, y); _ -> Nothing)
+
+-- | The slot whose objects the group ranges over, and the filter admitting them.
+boundGroup :: (Typeable.Typeable nested) => Codec.Codec nested -> Codec.Codec (SlotName.Type.SlotName, nested)
+boundGroup filterCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "slot" SlotName.codec fst
+      <*> Fields.required "filter" filterCodec snd
 
 -- | The slot, and the holder its members are narrowed by, absent for the whole group.
 bound :: Codec.Codec (Maybe Holder.Type.Holder, SlotName.Type.SlotName)
@@ -56,5 +67,7 @@ tagOf x = case x of
   Anchor.AnyObject AnchorPool.GraveyardCards SelfInclusion.ExcludesCandidate _ -> "AnyOtherGraveyardCard"
   Anchor.AnyObject AnchorPool.LibraryTops SelfInclusion.IncludesCandidate _ -> "AnyLibraryTop"
   Anchor.AnyObject AnchorPool.LibraryTops SelfInclusion.ExcludesCandidate _ -> "AnyOtherLibraryTop"
+  Anchor.AnyObject (AnchorPool.BoundAt _) SelfInclusion.IncludesCandidate _ -> "AnyBound"
+  Anchor.AnyObject (AnchorPool.BoundAt _) SelfInclusion.ExcludesCandidate _ -> "AnyOtherBound"
   Anchor.YourCommander {} -> "YourCommander"
   Anchor.Host {} -> "Host"
