@@ -165,7 +165,7 @@ digest gs =
       fixedTo row = case ContinuousEffect.affected row of
         Affected.TheseObjects oids -> Just oids
         _ -> Nothing
-      unkeyed = show unlinked {GameState.movedUntil = Map.empty, GameState.exiledWith = Map.empty, GameState.enteredWith = Map.empty, GameState.counteredWith = Map.empty, GameState.notes = Map.empty, GameState.notedCards = Map.empty, GameState.namedCopyChoices = Map.empty, GameState.haunting = Map.empty, GameState.encoded = Map.empty, GameState.exilePiles = Map.empty, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter (Maybe.isNothing . fixedTo) effects}}
+      unkeyed = without blankRendered (show unlinked {GameState.movedUntil = Map.empty, GameState.exiledWith = Map.empty, GameState.enteredWith = Map.empty, GameState.counteredWith = Map.empty, GameState.notes = Map.empty, GameState.notedCards = Map.empty, GameState.namedCopyChoices = Map.empty, GameState.haunting = Map.empty, GameState.encoded = Map.empty, GameState.exilePiles = Map.empty, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter (Maybe.isNothing . fixedTo) effects}})
       linked = rankedIds unkeyed
       watched = Map.restrictKeys (GameState.movedUntil unlinked) linked
       exiled = Map.restrictKeys (GameState.exiledWith unlinked) linked
@@ -208,6 +208,22 @@ digest gs =
           StateDigest.activations = TurnRegisters.activationsThisTurn (GameState.turn gs),
           StateDigest.parkedLogs = fmap logs (GameState.parkedTurns gs)
         }
+
+-- | The blank Bookkeeping the digest puts in place of the state's, as the
+-- derived Show writes it. Cut from the rendering, so its zero id and
+-- timestamp supplies rank with no object 0, which a recurrence may hold
+-- re-created under a later id (CR 400.7). Parun.FragmentedSpec's first-object
+-- case proves it.
+blankRendered :: String
+blankRendered = show Game.blankBookkeeping
+
+-- | `rendered` less the first occurrence of `needle`.
+without :: String -> String -> String
+without needle rendered = case List.stripPrefix needle rendered of
+  Just rest -> rest
+  Nothing -> case rendered of
+    [] -> []
+    c : rest -> c : without needle rest
 
 -- | A turn's registers less what the digest drops: its logs and their
 -- watermarks, which `lapIsRead` asks after instead, and the trail of the loop
