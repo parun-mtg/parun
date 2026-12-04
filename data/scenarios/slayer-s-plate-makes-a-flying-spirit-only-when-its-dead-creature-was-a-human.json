@@ -278,6 +278,17 @@
     },
     {
       "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
         "Count": {
           "card": "Grizzly Bears",
           "count": 1,
