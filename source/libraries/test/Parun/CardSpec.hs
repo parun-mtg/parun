@@ -7573,6 +7573,20 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (offending grantingMana) "the lint itself catches a granted mana ability that exerts"
     Spec.assertBool s (offending grantingExert) "the lint itself catches a granted attack exert"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 106.6 / 107.4c: Parun.Engine.Mana's offer road asks a nested mana
+  -- ability's own payment as one whose cost holds no {C}, so Cultivator Drone's
+  -- clause could not buy one that did. No printing writes such a mana ability,
+  -- so none may; Llanowar Elves doctored to cost {C} proves it is not vacuous.
+  Spec.it s "CR 106.6 no card writes a mana ability whose cost contains {C}" $ do
+    ps <- S.allPrintings s corpus
+    elves <- S.combinedFace <$> S.printingOf s registry "Llanowar Elves"
+    let colorless = ManaSymbol.OfType ManaType.Colorless
+        costsColorless ability = ManaAbility.isManaAbility ability && any (elem colorless . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost ability))
+        offending f = any costsColorless (Face.activatedAbilities f <> grantedActivatedAbilities f)
+        doctored = elves {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.cost = (ActivatedAbility.cost a) {Cost.Type.mana = Just (ManaCost.MkManaCost [colorless])}}) (Face.activatedAbilities elves)}
+    Spec.assertBool s (not (offending elves)) "Llanowar Elves is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches a mana ability costing {C}"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
   -- CR 608.2d's either-or, whose two branches must name each other: the corpus
   -- half, with the same shape the slot-name pair above has.
   Spec.it s "no card's either-or names a sibling that does not name it back" $ do
@@ -7832,11 +7846,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.AffectPlayers affect | PlayerEffect.MayTapForMana grant <- AffectPlayers.effect affect -> Effect.AffectPlayers affect {AffectPlayers.effect = PlayerEffect.MayTapForMana grant {TapForMana.restriction = Just r}}
           other -> other
         doctor r = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap (restricted r) (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell face))}}
-        harbor = doctor (ManaRestriction.MkManaRestriction Nothing (Just (Filter.Type.And [])) Nothing Nothing Nothing Nothing False True)
+        harbor = doctor (ManaRestriction.MkManaRestriction Nothing (Just (Filter.Type.And [])) Nothing Nothing Nothing Nothing False True False)
         names = any (maybe False tapForManaNamesActivations) . cardTapForManaRestrictions
     Spec.assertBool s (not (names face) && not (tapForManaRestrictionsDiffer [face, face])) "Piracy, its restriction naming casts alone, is accepted, twice over"
     Spec.assertBool s (names harbor) "a grant whose mana only activates abilities is rejected"
-    Spec.assertBool s (tapForManaRestrictionsDiffer [face, doctor (ManaRestriction.MkManaRestriction (Just (Filter.Type.HasCardType CardType.Artifact)) Nothing Nothing Nothing Nothing Nothing False True)]) "Piracy beside a grant whose mana only casts artifact spells is rejected"
+    Spec.assertBool s (tapForManaRestrictionsDiffer [face, doctor (ManaRestriction.MkManaRestriction (Just (Filter.Type.HasCardType CardType.Artifact)) Nothing Nothing Nothing Nothing Nothing False True False)]) "Piracy beside a grant whose mana only casts artifact spells is rejected"
   -- Parun.Engine.Cost.tapForManaWith adds a clause's shares as one, so an
   -- addition whose colour is chosen is its clause's only one: the corpus half.
   Spec.it s "CR 608.2c an addition choosing its source's colour is its clause's only addition" $ do

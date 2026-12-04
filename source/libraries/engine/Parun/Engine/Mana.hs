@@ -2056,6 +2056,9 @@ restrictUnit extra unit = unit {ManaUnit.restriction = Just (meetRestriction ext
 -- and Parun.CardSpec's "CR 106.6 no card writes a tap-for-mana grant naming
 -- activations, or a second restriction" keeps one naming activations out of
 -- card data.
+--
+-- Not implemented: Cultivator Drone's "or pay a cost that contains {C}" kept
+-- where only one side carries it, which no per-kind record can hold (#10980).
 meetRestriction :: ManaRestriction.ManaRestriction -> Maybe ManaRestriction.ManaRestriction -> ManaRestriction.ManaRestriction
 meetRestriction one = maybe one (\other -> if ManaRestriction.prohibits one then (if ManaRestriction.prohibits other then eitherProhibits one other else excluding other one) else (if ManaRestriction.prohibits other then excluding one other else alongside one other))
   where
@@ -2077,7 +2080,8 @@ meetRestriction one = maybe one (\other -> if ManaRestriction.prohibits one then
               ManaRestriction.turnsFaceUp = both <$> ManaRestriction.turnsFaceUp a <*> ManaRestriction.turnsFaceUp b,
               ManaRestriction.foretells = both <$> ManaRestriction.foretells a <*> ManaRestriction.foretells b,
               ManaRestriction.prohibits = False,
-              ManaRestriction.paysGeneric = generic a b
+              ManaRestriction.paysGeneric = generic a b,
+              ManaRestriction.paysColorlessCosts = ManaRestriction.paysColorlessCosts a && ManaRestriction.paysColorlessCosts b
             }
     -- A permission less a prohibition: each half the permission admits, less
     -- what the prohibition names.
@@ -2092,7 +2096,8 @@ meetRestriction one = maybe one (\other -> if ManaRestriction.prohibits one then
               ManaRestriction.turnsFaceUp = less ManaRestriction.turnsFaceUp,
               ManaRestriction.foretells = less ManaRestriction.foretells,
               ManaRestriction.prohibits = False,
-              ManaRestriction.paysGeneric = generic permit prohibit
+              ManaRestriction.paysGeneric = generic permit prohibit,
+              ManaRestriction.paysColorlessCosts = False
             }
     -- Two prohibitions: each half refuses what either names.
     eitherProhibits a b =
@@ -2113,7 +2118,8 @@ meetRestriction one = maybe one (\other -> if ManaRestriction.prohibits one then
               ManaRestriction.turnsFaceUp = named ManaRestriction.turnsFaceUp,
               ManaRestriction.foretells = named ManaRestriction.foretells,
               ManaRestriction.prohibits = True,
-              ManaRestriction.paysGeneric = generic a b
+              ManaRestriction.paysGeneric = generic a b,
+              ManaRestriction.paysColorlessCosts = ManaRestriction.paysColorlessCosts a || ManaRestriction.paysColorlessCosts b
             }
 
 -- Does this route's ability name someone besides its controller (CR 602.1b)?
@@ -2227,15 +2233,15 @@ paysGeneric = maybe True ManaRestriction.paysGeneric . ManaUnit.restriction
 -- Pillar of Origins' "of the chosen type" is the printing that wants one, and
 -- Ice Cauldron's "the last card exiled with this artifact" the second
 -- (Parun.Types.ManaUnit.sourceLastExiled).
-spendableFor :: PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> GameState.GameState -> ([ManaUnit.ManaUnit], [ManaUnit.ManaUnit])
-spendableFor subject pid gs = spendableAmong subject pid gs (unitsOf (Game.poolOf pid gs))
+spendableFor :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId.PlayerId -> GameState.GameState -> ([ManaUnit.ManaUnit], [ManaUnit.ManaUnit])
+spendableFor subject cost pid gs = spendableAmong subject cost pid gs (unitsOf (Game.poolOf pid gs))
 
 -- The same split asked of units that are NOT in the pool: what an untapped
 -- source's yield would be worth to this payment. CR 605.3b's mana ability adds
 -- its mana inline, restriction and all (manaOptionsOfGiven's stamp), so
 -- Parun.Engine.Cost's payment road has to ask this of a yield before spending it.
-spendableAmong :: PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> GameState.GameState -> [ManaUnit.ManaUnit] -> ([ManaUnit.ManaUnit], [ManaUnit.ManaUnit])
-spendableAmong subject pid gs = List.partition (admitsUnder subject pid gs)
+spendableAmong :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId.PlayerId -> GameState.GameState -> [ManaUnit.ManaUnit] -> ([ManaUnit.ManaUnit], [ManaUnit.ManaUnit])
+spendableAmong subject cost pid gs = List.partition (admitsUnder subject cost pid gs)
 
 -- CR 106.6 asked of ONE payment: may this mana be spent on it? THE one reader of
 -- Parun.Types.ManaUnit.restriction, which is what keeps the payment road
@@ -2257,8 +2263,12 @@ spendableAmong subject pid gs = List.partition (admitsUnder subject pid gs)
 -- The SUBJECT can narrow the units too, ahead of any of that: its
 -- Parun.Types.ManaNarrowing (ActivationRestriction.SpendOnly,
 -- AlternativeCost.spendOnly), `subjectAllows` below.
-admitsUnder :: PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> GameState.GameState -> ManaUnit.ManaUnit -> Bool
-admitsUnder subject pid gs =
+--
+-- The COST is read for one clause alone, Cultivator Drone's "or pay a cost that
+-- contains {C}" (Parun.Types.ManaRestriction.paysColorlessCosts), the one
+-- question asked of the payment's symbols rather than of what it is for.
+admitsUnder :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId.PlayerId -> GameState.GameState -> ManaUnit.ManaUnit -> Bool
+admitsUnder subject cost pid gs =
   let paidFor = case subject of
         PaymentSubject.ForNeither -> Nothing
         PaymentSubject.Casting oid _ -> Just (ManaRestriction.casts, oid)
@@ -2280,12 +2290,14 @@ admitsUnder subject pid gs =
         PaymentSubject.Casting oid _ -> Game.asSpell pid oid gs
         _ -> gs
       asked = fmap (\(half, oid) -> (half, Filter.contextIn board (Just pid) Nothing, Projection.viewOfObject oid board)) paidFor
+      -- CR 107.4c: the {C} symbol, and not a hybrid naming colorless.
+      colorlessCost = elem (ManaSymbol.OfType ManaType.Colorless) (ManaCost.unwrap cost)
    in \unit ->
         subjectAllows subject unit && case ManaUnit.restriction unit of
           Nothing -> True
           Just restriction ->
             let named =
-                  byKeyword restriction || case asked of
+                  byKeyword restriction || (colorlessCost && ManaRestriction.paysColorlessCosts restriction) || case asked of
                     Nothing -> False
                     Just (half, context, view) -> case half restriction of
                       Nothing -> False
@@ -3314,7 +3326,7 @@ plainPayable subject spending costClauses swept pid committed committedEnergy cl
     withheld = Map.restrictKeys (sourcePlain swept) (Set.unions (fmap Claim.Type.pool claimed))
     lessen total less = if total > less then Just (total - less) else Nothing
     sourced = Map.differenceWith lessen (sourcePlainTotal swept) (Map.fromListWith (+) (concat (Map.elems withheld)))
-    pooled = fmap (rewriteSupply clauses . supplyOf (const Set.empty)) (filter (admitsUnder subject pid gs) (unitsOf (Game.poolOf pid gs)))
+    pooled = fmap (rewriteSupply clauses . supplyOf (const Set.empty)) (filter (admitsUnder subject cost pid gs) (unitsOf (Game.poolOf pid gs)))
     supplies = Map.toList (Map.unionWith (+) sourced (Map.fromListWith (+) (fmap (\supply -> (supply, 1)) pooled)))
     payable (demands, generic, life) =
       let wanted_ = demands <> List.genericReplicate generic anyTypeDemand
@@ -4220,7 +4232,14 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- CR 717.2c clause names a class level bar, whose ability sets a level and
       -- so is no mana ability (CR 605.1a).
       subjects = Set.toList (Set.fromList (subject : fmap (\oid -> PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none) sources))
-      admittedBy = fmap (\each -> (each, admitsUnder each pid gs)) subjects
+      --
+      -- Only the outer subject's cost is the one being paid; a nested source's
+      -- is its mana ability's, asked of as having no {C}.
+      --
+      -- Unprinted: a mana ability whose cost contains {C}. Parun.CardSpec's "CR
+      -- 106.6 no card writes a mana ability whose cost contains {C}" keeps it
+      -- out of card data.
+      admittedBy = fmap (\each -> (each, admitsUnder each (if each == subject then cost else ManaCost.MkManaCost []) pid gs)) subjects
       -- A unit carrying no CR 106.6 restriction is admitted by every payment
       -- whose ability does not narrow its mana (subjectAllows), and those are
       -- one shared set rather than one walk of every payment per unit: the
