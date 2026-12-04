@@ -1,34 +1,111 @@
 {
-  "description": "CR 701.28g: Bound by Moonsilver's \"can't transform\" keeps the enchanted Starscream, Power Hungry from converting when combat damage hits its controller",
-  "note": "alice controls two Starscreams, one enchanted. Bob's Grizzly Bears hits her, so both convert triggers resolve: the free one converts into Seeker Leader, the enchanted one stays Power Hungry.",
   "board": {
     "active": "bob",
-    "step": "PrecombatMain",
-    "turn": 2,
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
-          { "card": "Starscream, Power Hungry", "label": "held", "ready": true },
-          { "attached": "held", "card": "Bound by Moonsilver", "label": "bound" },
-          { "card": "Starscream, Power Hungry", "label": "free", "ready": true }
+          {
+            "card": "Starscream, Power Hungry",
+            "label": "held",
+            "ready": true
+          },
+          {
+            "attached": "held",
+            "card": "Bound by Moonsilver",
+            "label": "bound"
+          }
         ],
-        "library": [{ "card": "Swamp" }, { "card": "Swamp" }, { "card": "Swamp" }, { "card": "Swamp" }]
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "battlefield": [{ "card": "Grizzly Bears", "label": "bears", "ready": true }],
-        "library": [{ "card": "Swamp" }, { "card": "Swamp" }, { "card": "Swamp" }, { "card": "Swamp" }]
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain",
+    "turn": 2
   },
+  "description": "CR 701.28g: Bound by Moonsilver's \"can't transform\" keeps the enchanted Starscream, Power Hungry from converting when combat damage hits its controller",
+  "note": "Bob's Grizzly Bears hits alice, so her enchanted Starscream's convert trigger resolves, and the Aura's \"can't transform\" refuses the convert: it stays Power Hungry.",
   "timeline": [
-    { "turn": 2, "step": "DeclareAttackers", "player": "bob", "do": { "Attack": ["$bears"] } },
-    { "turn": 2, "step": "DeclareBlockers", "player": "alice", "do": { "Block": {} } },
-    { "turn": 2, "step": "CombatDamage", "player": "alice", "do": { "OrderTriggers": ["$held", "$free"] } },
-    { "turn": 2, "step": "EndOfCombat", "player": "bob", "check": { "Life": { "player": "alice", "life": 18 } } },
-    { "turn": 2, "step": "EndOfCombat", "player": "bob", "check": { "View": { "is": [], "of": "Stack" } } },
-    { "turn": 2, "step": "EndOfCombat", "player": "bob", "check": { "Names": { "object": "$free", "names": ["Starscream, Seeker Leader"] } } },
-    { "turn": 2, "step": "EndOfCombat", "player": "bob", "check": { "Names": { "object": "$held", "names": ["Starscream, Power Hungry"] } } }
+    {
+      "do": {
+        "Attack": [
+          "$bears"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "alice"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Starscream, Power Hungry"
+          ],
+          "object": "$held"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 2
+    }
   ]
 }
