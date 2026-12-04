@@ -1,0 +1,154 @@
+{
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "manaPool": "WWW",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Shoulder to Shoulder",
+      "label": "sts"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "ready": true
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "description": "Shoulder to Shoulder supports 2 on any creatures, then draws.",
+ "note": "Bob's creature is a legal target (no 'other', no control restriction); the draw follows the counters.",
+ "timeline": [
+  {
+   "do": {
+    "Cast": {
+     "object": "$sts",
+     "targetsBySlot": {
+      "creatures": [
+       "$bears",
+       "$giant"
+      ]
+     }
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": "Pass",
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Counters": {
+     "count": 1,
+     "kind": {
+      "type": "PlusOnePlusOne"
+     },
+     "object": "$bears"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Counters": {
+     "count": 1,
+     "kind": {
+      "type": "PlusOnePlusOne"
+     },
+     "object": "$giant"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 1,
+     "player": "alice",
+     "zone": "Hand"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  }
+ ]
+}
