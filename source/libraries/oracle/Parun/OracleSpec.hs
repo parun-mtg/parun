@@ -1059,6 +1059,8 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let lands = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo (Just (Quantity.Literal 3))) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
         search = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2, discard (PlayerRef.Relative PlayerRelation.You) 2, Effect.Untap lands]] []
     Spec.assertBool s (Oracle.says search spark (Text.pack "Draw two cards, then discard two cards. Untap up to three lands.")) "Frantic Search's wording unsaid"
+    let pore = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 3, Effect.Untap lands, discard (PlayerRef.Relative PlayerRelation.You) 1]] []
+    Spec.assertBool s (Oracle.says pore spark (Text.pack "Draw three cards, untap up to three lands, then discard a card.")) "Pore Over the Pages's wording unsaid"
     let creature = [(target, TargetSlot.required Pool.Creatures Nothing)]
         stasis = spell [clause [Effect.Tap (Tap.plain (ObjectRef.InSlot target)), counters CounterKind.Stun 1 (ObjectRef.InSlot target)]] creature
     Spec.assertEq s (Just (Text.pack "Tap target creature and put a stun counter on it.")) (Oracle.render stasis)
