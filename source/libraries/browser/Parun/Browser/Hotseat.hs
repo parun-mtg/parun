@@ -489,7 +489,7 @@ watcher lookUp page seatRef leave concede deciders = (draw, tap)
 -- concession given to `concede` at once, and the home screen run through
 -- `leave`, the game's channels held for it, giving the game up unwinding it
 -- (game).
-heedTaps :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO a) -> [Screen.Event] -> IO ()
+heedTaps :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO a) -> [Screen.Event] -> IO ()
 heedTaps lookUp seatRef leave concede events = do
   (after, asks) <- Seat.heed lookUp [e | Screen.MkQuestion e <- events] <$> IORef.readIORef seatRef
   IORef.writeIORef seatRef after
