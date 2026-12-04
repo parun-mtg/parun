@@ -16,6 +16,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
+import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Text as Text.Extra
@@ -35,16 +36,16 @@ import qualified Parun.Web.Wire as Wire
 dataRoot :: DataRoot.DataRoot
 dataRoot = DataRoot.MkDataRoot "/data"
 
--- | The view the page shows, the events its handlers took that no one
--- has waited for yet, each with the value of the element it came from, the
--- data chunks that arrived since last read, what the page's data
--- channels said since, what takes a tap while a channel is waited on
--- (meanwhile), whether what they say is held for a game set aside
--- (aside), when, on the monotonic clock in seconds, waiting gives up
--- (within), the data channel whose word gives it up (heeding), and what
--- reads each data channel heard while the page waits (hearing).
+-- | The view the page shows and its version, counting from 1, the events
+-- its handlers took that no one has waited for yet, each with the value of
+-- the element it came from, the data chunks that arrived since last read,
+-- what the page's data channels said since, what takes a tap while a
+-- channel is waited on (meanwhile), whether what they say is held for a
+-- game set aside (aside), when, on the monotonic clock in seconds, waiting
+-- gives up (within), the data channel whose word gives it up (heeding), and
+-- what reads each data channel heard while the page waits (hearing).
 data Page msg = MkPage
-  { shown :: IORef.IORef (Maybe (Html.Html msg)),
+  { shown :: IORef.IORef (Maybe (Natural.Natural, Html.Html msg)),
     taken :: IORef.IORef (Seq.Seq (msg, Text.Text)),
     arrived :: IORef.IORef (Seq.Seq Arrival),
     heard :: IORef.IORef (Seq.Seq Linked),
@@ -86,13 +87,14 @@ mount = do
   listen =<< wrap (dispatch page)
   pure page
 
--- | Brings the page to the view: the patches from the last one, or the whole
--- view the first time.
+-- | Brings the page to the view, its version the next: the patches from the
+-- last one, or the whole view the first time.
 display :: Page msg -> Html.Html msg -> IO ()
 display page html = do
   before <- IORef.readIORef $ shown page
-  IORef.writeIORef (shown page) $ Just html
-  json <- Exception.evaluate . Wire.patches $ maybe (Seq.singleton $ Patch.MkReplace Seq.empty html) (`Diff.diff` html) before
+  let version = maybe 1 ((+ 1) . fst) before
+  IORef.writeIORef (shown page) $ Just (version, html)
+  json <- Exception.evaluate . Wire.patches version $ maybe (Seq.singleton $ Patch.MkReplace Seq.empty html) ((`Diff.diff` html) . snd) before
   applyJson $ Prim.toJSString json
 
 -- | The next event the shown view's handlers take, waiting for one.
@@ -354,14 +356,18 @@ drain page handle = do
 flush :: Page msg -> IO [msg]
 flush page = IORef.atomicModifyIORef' (taken page) $ \events -> (Seq.empty, fmap fst (Foldable.toList events))
 
-dispatch :: Page msg -> Prim.JSString -> Prim.JSString -> Prim.JSString -> IO ()
-dispatch page event path value = do
+-- | Takes the event the page sent, made on the view of the version it names
+-- (Wire.eventAt). One made on an older view, or that nothing there takes,
+-- is dropped, and the page told, so it stops showing busy.
+dispatch :: Page msg -> Prim.JSString -> Prim.JSString -> Prim.JSString -> Prim.JSString -> IO ()
+dispatch page event version path value = do
   html <- IORef.readIORef $ shown page
-  case (html, Wire.eventPath . Text.pack $ Prim.fromJSString path) of
-    (Just view, Just at) | Just msg <- Html.handler (Text.pack $ Prim.fromJSString event) at view -> do
+  let resolved (current, view) = Wire.eventAt current (Text.pack $ Prim.fromJSString version) (Text.pack $ Prim.fromJSString path) >>= \at -> Html.handler (Text.pack $ Prim.fromJSString event) at view
+  case html >>= resolved of
+    Just msg -> do
       IORef.atomicModifyIORef' (taken page) $ \events -> (events |> (msg, Text.pack $ Prim.fromJSString value), ())
       wake
-    _ -> pure ()
+    Nothing -> dropped
 
 -- | Waits for the next tap or chunk without taking it.
 idle :: (Stack.HasCallStack) => Page msg -> IO ()
@@ -457,7 +463,10 @@ foreign import javascript unsafe "parunListen($1)"
   listen :: Prim.JSVal -> IO ()
 
 foreign import javascript "wrapper"
-  wrap :: (Prim.JSString -> Prim.JSString -> Prim.JSString -> IO ()) -> IO Prim.JSVal
+  wrap :: (Prim.JSString -> Prim.JSString -> Prim.JSString -> Prim.JSString -> IO ()) -> IO Prim.JSVal
+
+foreign import javascript unsafe "globalThis.parunDropped()"
+  dropped :: IO ()
 
 foreign import javascript safe "await new Promise((resolve) => { globalThis.parunWake = resolve; })"
   waitPromise :: IO ()

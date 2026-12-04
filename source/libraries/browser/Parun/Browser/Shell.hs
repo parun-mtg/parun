@@ -974,7 +974,7 @@ tracked down i channel =
 -- link pasted.
 rejoin :: (Stack.HasCallStack) => Shell -> Int -> Rejoin.Rejoin -> IO Bool
 rejoin shell n initial = do
-  before <- IORef.readIORef (Browser.shown (page shell))
+  before <- fmap snd <$> IORef.readIORef (Browser.shown (page shell))
   Monad.when hosting (Browser.linkHost n Route.MkUnderWay)
   let go shown = do
         Browser.display (page shell) (fmap Screen.MkRejoin (Rejoin.view shown))
