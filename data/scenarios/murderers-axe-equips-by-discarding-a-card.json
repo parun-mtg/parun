@@ -1,0 +1,15 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Murderer's Axe", "label": "axe"}, {"card": "Grizzly Bears", "label": "bears"}, {"card": "Glory Seeker", "label": "gs"}], "hand": [{"card": "Forest", "label": "forest"}, {"card": "Plains", "label": "plains"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Glory Seeker", "label": "bgs"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 702.6a / 301.5 / 602.2 Murderer's Axe equips for the cost of discarding a card and gives +2/+2",
+  "note": "No mana is paid: the discard is the whole equip cost. Bob's creature is refused as the equip target.",
+  "timeline": [
+    {"do": {"Activate": {"object": "$axe", "targets": ["$bears"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$forest"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bears", "power": 4, "toughness": 4}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$gs", "power": 2, "toughness": 2}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"View": {"is": "$bears", "object": "$axe", "of": "AttachedTo"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"player": "alice", "refuse": {"Activate": {"object": "$axe", "targets": ["$bgs"]}}, "step": "PrecombatMain", "turn": 1}
+  ]
+}

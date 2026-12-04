@@ -1,0 +1,15 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Howlpack Resurgence"}, {"card": "Russet Wolves", "label": "rw"}, {"card": "Daybreak Ranger", "face": "Nightfall Predator", "label": "np"}, {"card": "Grizzly Bears", "label": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Watchwolf", "label": "bww"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 604.2 / 613.4c / 702.19b Howlpack Resurgence gives Wolf or Werewolf creatures you control +1/+1 and trample",
+  "note": "Alice's Russet Wolves (a Wolf) and Nightfall Predator (a Werewolf) grow and gain trample; her Bears and bob's Watchwolf do not.",
+  "timeline": [
+    {"check": {"PowerToughness": {"object": "$rw", "power": 4, "toughness": 4}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Trample"}, "object": "$rw"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$np", "power": 5, "toughness": 5}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Trample"}, "object": "$np"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bears", "power": 2, "toughness": 2}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Trample"}, "object": "$bears"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bww", "power": 3, "toughness": 3}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Trample"}, "object": "$bww"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

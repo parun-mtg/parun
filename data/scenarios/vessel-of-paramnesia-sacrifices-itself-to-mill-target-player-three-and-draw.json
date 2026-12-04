@@ -1,0 +1,13 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Vessel of Paramnesia", "label": "vp"}, {"card": "Island", "label": "i1"}], "library": [{"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}, {"card": "Forest"}], "name": "alice"}, {"library": [{"card": "Mountain"}, {"card": "Mountain"}, {"card": "Mountain"}, {"card": "Mountain"}, {"card": "Mountain"}, {"card": "Mountain"}, {"card": "Mountain"}, {"card": "Mountain"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 701.17a / 121.1 Vessel of Paramnesia's {U}, sacrifice ability has target player mill three cards, then you draw a card",
+  "note": "Bob, the target, mills three Mountains; alice, not the target, draws a Forest and mills nothing.",
+  "timeline": [
+    {"do": {"Activate": {"mana": ["$i1"], "object": "$vp", "targets": ["$bob"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Mountain", "count": 3, "player": "bob", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 1, "player": "alice", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Vessel of Paramnesia", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 0, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

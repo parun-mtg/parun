@@ -1,0 +1,19 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Plains", "label": "p1"}, {"card": "Plains", "label": "p2"}, {"card": "Plains", "label": "p3"}, {"card": "Plains", "label": "p4"}, {"card": "Plains", "label": "p5"}, {"card": "Plains", "label": "p6"}, {"card": "Plains", "label": "p7"}, {"card": "Plains", "label": "p8"}, {"card": "Plains", "label": "p9"}, {"card": "Plains", "label": "p10"}, {"card": "Plains", "label": "p11"}], "hand": [{"card": "Drogskol Cavalry", "label": "dc"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 111.1 / 603.2 / 119.3 Drogskol Cavalry's {3}{W} creates a 1/1 white Spirit with flying, and another Spirit you control entering gains you 2 life",
+  "note": "The Cavalry entering itself gains nothing; the Spirit token its ability makes then triggers it for 2.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$p1", "$p2", "$p3", "$p4", "$p5", "$p6", "$p7", null], "object": "$dc"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"View": {"is": [], "of": "Stack"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Life": {"life": 20, "player": "alice"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Activate": {"mana": ["$p8", "$p9", "$p10", "$p11"], "object": "Drogskol Cavalry"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Spirit Token", "count": 1, "player": "alice", "zone": "Battlefield"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Life": {"life": 22, "player": "alice"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "Spirit Token", "power": 1, "toughness": 1}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Flying"}, "object": "Spirit Token"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"View": {"is": ["White"], "object": "Spirit Token", "of": "Colors"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

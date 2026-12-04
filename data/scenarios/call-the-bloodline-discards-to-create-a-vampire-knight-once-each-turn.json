@@ -1,0 +1,17 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Call the Bloodline", "label": "ctb"}, {"card": "Swamp", "label": "s1"}, {"card": "Swamp", "label": "s2"}], "hand": [{"card": "Forest", "label": "forest"}, {"card": "Plains", "label": "plains"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 602.5b / 111.1 Call the Bloodline's {1}, discard-a-card ability creates a 1/1 black Vampire Knight with lifelink, once each turn",
+  "note": "The first activation makes the token and discards the Forest; a second the same turn, with mana and a card to discard, is refused.",
+  "timeline": [
+    {"do": {"Activate": {"mana": ["$s1", null], "object": "$ctb"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$forest"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Vampire Knight Token", "count": 1, "player": "alice", "zone": "Battlefield"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "Vampire Knight Token", "power": 1, "toughness": 1}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Lifelink"}, "object": "Vampire Knight Token"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Subtypes": {"object": "Vampire Knight Token", "subtypes": ["Vampire", "Knight"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"View": {"is": ["Black"], "object": "Vampire Knight Token", "of": "Colors"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"player": "alice", "refuse": {"Activate": {"mana": ["$s2"], "object": "$ctb"}}, "step": "PrecombatMain", "turn": 1}
+  ]
+}

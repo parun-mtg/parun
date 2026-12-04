@@ -1,0 +1,15 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Plains", "label": "p1"}, {"card": "Plains", "label": "p2"}], "hand": [{"card": "Open the Armory"}], "library": [{"card": "Grizzly Bears", "label": "gb"}, {"card": "Pacifism", "label": "pac"}, {"card": "Bonesplitter", "label": "bs"}, {"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}, {"card": "Island", "label": "i3"}], "name": "alice"}, {"library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 701.23a / 701.24a Open the Armory searches your library for an Aura or Equipment card, reveals it and puts it into your hand",
+  "note": "Grizzly Bears is refused; Bonesplitter is chosen over Pacifism (both admitted) and goes to hand.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$p1", "$p2"], "object": "Open the Armory"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"player": "alice", "refuse": {"Answer": {"prompt": "Search", "with": ["$gb"]}}, "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "Search", "with": ["$bs"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "Shuffle", "with": ["$gb", "$pac", "$i1", "$i2", "$i3"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Bonesplitter", "count": 1, "player": "alice", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Pacifism", "count": 1, "player": "alice", "zone": "Library"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Grizzly Bears", "count": 1, "player": "alice", "zone": "Library"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Vessel of Volatility", "label": "vv"}, {"card": "Mountain", "label": "m1"}, {"card": "Mountain", "label": "m2"}], "hand": [{"card": "Lightning Bolt"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 605.1a / 605.3b / 106.4 Vessel of Volatility's {1}{R}, sacrifice mana ability adds {R}{R}{R}{R}",
+  "note": "Both Mountains pay {1}{R}; four red mana float, and Lightning Bolt cast from that pool leaves three. Hand-formatted: the ManaPool view compares key order.",
+  "timeline": [
+    {"do": {"Take": {"action": "ActivateManaAbility $vv", "mana": ["$m1", "$m2"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Vessel of Volatility", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Cast": {"object": "Lightning Bolt", "targets": ["$bob"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Life": {"life": 17, "player": "bob"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

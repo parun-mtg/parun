@@ -1,0 +1,14 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Vessel of Ephemera", "label": "ve"}, {"card": "Plains", "label": "p1"}, {"card": "Plains", "label": "p2"}, {"card": "Plains", "label": "p3"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 701.21a / 111.1 Vessel of Ephemera's {2}{W}, sacrifice ability creates two 1/1 white Spirit tokens with flying",
+  "note": "The Vessel is in the graveyard while the ability is on the stack; it resolves into two tokens.",
+  "timeline": [
+    {"do": {"Activate": {"mana": ["$p1", "$p2", "$p3"], "object": "$ve"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Vessel of Ephemera", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Spirit Token", "count": 2, "player": "alice", "zone": "Battlefield"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "Spirit Token#2", "power": 1, "toughness": 1}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Flying"}, "object": "Spirit Token#2"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"View": {"is": ["White"], "object": "Spirit Token", "of": "Colors"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

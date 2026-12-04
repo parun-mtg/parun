@@ -1,0 +1,14 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Stern Constable", "label": "sc", "ready": true}], "hand": [{"card": "Forest", "label": "forest"}, {"card": "Plains", "label": "plains"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Hill Giant", "label": "giant"}, {"card": "Grizzly Bears", "label": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 701.26a Stern Constable's {T}, discard-a-card ability taps target creature",
+  "note": "Bob's Hill Giant is tapped and his Bears is not; the Constable taps and alice discards her Forest.",
+  "timeline": [
+    {"do": {"Activate": {"costOrder": [0, 1], "object": "$sc", "targets": ["$giant"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$forest"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Tapped": {"object": "$giant", "tapped": true}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Tapped": {"object": "$bears", "tapped": false}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Tapped": {"object": "$sc", "tapped": true}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

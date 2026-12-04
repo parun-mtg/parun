@@ -1,0 +1,15 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Indulgent Aristocrat", "label": "ia"}, {"card": "Barony Vampire", "label": "bv"}, {"card": "Grizzly Bears", "label": "bears"}, {"card": "Glory Seeker", "label": "gs"}, {"card": "Swamp", "label": "s1"}, {"card": "Swamp", "label": "s2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Falkenrath Reaver", "label": "bfr"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 701.21a / 122.1 Indulgent Aristocrat's {2}, sacrifice-a-creature ability puts a +1/+1 counter on each Vampire you control",
+  "note": "Sacrificing the Bears puts a counter on the Aristocrat and the Barony Vampire; alice's Glory Seeker and bob's Falkenrath Reaver (a Vampire) get none.",
+  "timeline": [
+    {"do": {"Activate": {"mana": ["$s1", "$s2"], "object": "$ia"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "ChooseSacrifices", "with": ["$bears"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Counters": {"count": 1, "kind": {"type": "PlusOnePlusOne"}, "object": "$ia"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Counters": {"count": 1, "kind": {"type": "PlusOnePlusOne"}, "object": "$bv"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Counters": {"count": 0, "kind": {"type": "PlusOnePlusOne"}, "object": "$bfr"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Counters": {"count": 0, "kind": {"type": "PlusOnePlusOne"}, "object": "$gs"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Grizzly Bears", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

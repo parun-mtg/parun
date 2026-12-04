@@ -1,0 +1,16 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Olivia's Bloodsworn", "label": "ob"}, {"card": "Barony Vampire", "label": "bv"}, {"card": "Grizzly Bears", "label": "bears"}, {"card": "Mountain", "label": "m1"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Falkenrath Reaver", "label": "bfr"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 115.1 / 702.10b / 302.6 Olivia's Bloodsworn's {R} gives target Vampire haste until end of turn",
+  "note": "The non-Vampire Bears is refused; the Barony Vampire, which came under alice's control this turn, gains haste and attacks for 3.",
+  "timeline": [
+    {"player": "alice", "refuse": {"Activate": {"mana": ["$m1"], "object": "$ob", "targets": ["$bears"]}}, "step": "PrecombatMain", "turn": 1},
+    {"do": {"Activate": {"mana": ["$m1"], "object": "$ob", "targets": ["$bv"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Haste"}, "object": "$bv"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Haste"}, "object": "$bfr"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Attack": ["$bv"]}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"do": {"Block": {}}, "player": "bob", "step": "DeclareBlockers", "turn": 1},
+    {"check": {"Life": {"life": 17, "player": "bob"}}, "player": "alice", "step": "PostcombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Haste"}, "object": "$bv"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

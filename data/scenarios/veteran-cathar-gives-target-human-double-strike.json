@@ -1,0 +1,15 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Veteran Cathar", "label": "vc"}, {"card": "Elite Vanguard", "label": "ev", "ready": true}, {"card": "Grizzly Bears", "label": "bears"}, {"card": "Plains", "label": "p1"}, {"card": "Plains", "label": "p2"}, {"card": "Plains", "label": "p3"}, {"card": "Plains", "label": "p4"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 115.1 / 702.4b / 611.2a Veteran Cathar's {3}{W} gives target Human double strike until end of turn",
+  "note": "The non-Human Bears is refused; the Elite Vanguard gains double strike and deals 2 twice to bob.",
+  "timeline": [
+    {"player": "alice", "refuse": {"Activate": {"mana": ["$p1", "$p2", "$p3", "$p4"], "object": "$vc", "targets": ["$bears"]}}, "step": "PrecombatMain", "turn": 1},
+    {"do": {"Activate": {"mana": ["$p1", "$p2", "$p3", "$p4"], "object": "$vc", "targets": ["$ev"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "DoubleStrike"}, "object": "$ev"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "DoubleStrike"}, "object": "$vc"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Attack": ["$ev"]}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"check": {"Life": {"life": 16, "player": "bob"}}, "player": "alice", "step": "PostcombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "DoubleStrike"}, "object": "$ev"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}
