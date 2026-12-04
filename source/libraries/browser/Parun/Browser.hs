@@ -36,14 +36,14 @@ import qualified Parun.Web.Wire as Wire
 dataRoot :: DataRoot.DataRoot
 dataRoot = DataRoot.MkDataRoot "/data"
 
--- | The view the page shows and its version, counting from 1, the events its handlers took that no one
--- has waited for yet, each with the value of the element it came from, the
--- data chunks that arrived since last read, what the page's data
--- channels said since, what takes a tap while a channel is waited on
--- (meanwhile), whether what they say is held for a game set aside
--- (aside), when, on the monotonic clock in seconds, waiting gives up
--- (within), the data channel whose word gives it up (heeding), and what
--- reads each data channel heard while the page waits (hearing).
+-- | The view the page shows and its version, counting from 1, the events
+-- its handlers took that no one has waited for yet, each with the value of
+-- the element it came from, the data chunks that arrived since last read,
+-- what the page's data channels said since, what takes a tap while a
+-- channel is waited on (meanwhile), whether what they say is held for a
+-- game set aside (aside), when, on the monotonic clock in seconds, waiting
+-- gives up (within), the data channel whose word gives it up (heeding), and
+-- what reads each data channel heard while the page waits (hearing).
 data Page msg = MkPage
   { shown :: IORef.IORef (Maybe (Natural.Natural, Html.Html msg)),
     taken :: IORef.IORef (Seq.Seq (msg, Text.Text)),
