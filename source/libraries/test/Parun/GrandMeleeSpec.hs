@@ -512,7 +512,7 @@ driveMarker n done = go (400 :: Int) . Engine.workOn n
 -- Every running turn's number and marker, the worked one's first.
 runningTurns :: GameState.GameState -> [(Natural.Natural, Natural.Natural)]
 runningTurns gs =
-  [(TurnRegisters.turnNumber (GameState.turn gs), w) | w <- Maybe.maybeToList (Turn.workedMarker gs)] <> [(TurnRegisters.turnNumber r, n) | (n, r) <- Map.toList (GameState.parkedTurns gs)]
+  fmap (\w -> (TurnRegisters.turnNumber (GameState.turn gs), w)) (Maybe.maybeToList (Turn.workedMarker gs)) <> fmap (\(n, r) -> (TurnRegisters.turnNumber r, n)) (Map.toList (GameState.parkedTurns gs))
 
 -- The next `n` turns to begin, in the order CR 807.4b numbers them, each with
 -- the state as it begins, its turn worked. Bounded at 400 units a turn.
@@ -524,8 +524,8 @@ turnStates n gs0 =
         | otherwise =
             let next = S.runPure S.identityAnswer gs Engine.runStep
                 begun = List.sortOn fst (filter ((> highest gs) . fst) (runningTurns next))
-                states = [Engine.workOn marker next | (_, marker) <- begun]
-                entries = [((TurnRegisters.activePlayer (GameState.turn st), Maybe.isJust (TurnRegisters.extraTurnUnderWay (GameState.turn st))), st) | st <- states]
+                states = fmap (\(_, marker) -> Engine.workOn marker next) begun
+                entries = fmap (\st -> ((TurnRegisters.activePlayer (GameState.turn st), Maybe.isJust (TurnRegisters.extraTurnUnderWay (GameState.turn st))), st)) states
              in if null begun
                   then go k (budget - 1) next
                   else take k entries <> go (k - length entries) 400 next
@@ -617,13 +617,19 @@ lapping laps p = case p of
   Prompt.ChooseAction _ pid actions -> do
     lapped <- State.get
     let activationsOf oid = filter (activates oid) actions
-        own = [(tapping, tapperId) | (tapping, (rousing, tapperId)) <- Map.toList laps, pid == tapping || pid == rousing]
+        own = do
+          (tapping, (rousing, tapperId)) <- Map.toList laps
+          Monad.guard (pid == tapping || pid == rousing)
+          pure (tapping, tapperId)
     case own of
       (tapping, tapperId) : _ -> do
         let (stage, activations, offered) = Map.findWithDefault (0, 0, []) tapping lapped
             rousing = maybe tapping fst (Map.lookup tapping laps)
             put entry action = action <$ State.put (Map.insert tapping entry lapped)
-            rouses = [action | action@(Action.Activate source _) <- actions, source /= tapperId]
+            rouses = do
+              action@(Action.Activate source _) <- actions
+              Monad.guard (source /= tapperId)
+              pure action
         case stage :: Int of
           0 | pid == tapping -> case activationsOf tapperId of
             action : _ | activations < (3 :: Int) -> put (1, activations + 1, offered <> [True]) action
@@ -636,7 +642,7 @@ lapping laps p = case p of
           _ -> pure Action.Pass
       [] -> pure Action.Pass
   -- Each Rouser reaches only the tapper beside it (CR 807.2a).
-  Prompt.ChooseTargets _ _ _ sets -> pure (fmap (Set.filter (`elem` [Recipient.ToCreature tapperId | (_, tapperId) <- Map.elems laps]) . snd) sets)
+  Prompt.ChooseTargets _ _ _ sets -> pure (fmap (Set.filter (`elem` fmap (\(_, tapperId) -> Recipient.ToCreature tapperId) (Map.elems laps)) . snd) sets)
   _ -> pure (S.identityAnswer p)
   where
     activates oid action = case action of

@@ -2,6 +2,7 @@
 -- at the same moment. One function, shared by every road that restamps a batch.
 module Parun.Engine.Restamp where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -156,7 +157,11 @@ reassign start ordered gs =
       fresh ts = ts >= start
       blockOf oid =
         let own = foldMap (\obj -> Object.timestamp obj : filter fresh (Map.elems (Object.counterTimestamps obj) <> fmap StickerPlacement.timestamp (Foldable.toList (Object.stickers obj)))) (Map.lookup oid objects)
-            sourced = [ContinuousEffect.timestamp e | e <- effects, ContinuousEffect.source e == oid, fresh (ContinuousEffect.timestamp e)]
+            sourced = do
+              e <- effects
+              Monad.guard (ContinuousEffect.source e == oid)
+              Monad.guard (fresh (ContinuousEffect.timestamp e))
+              pure (ContinuousEffect.timestamp e)
          in Set.toAscList (Set.fromList (own <> sourced))
       -- A stamp two blocks share -- one an instruction minted for all of them --
       -- stays with the first, so the pool deals each stamp out once.

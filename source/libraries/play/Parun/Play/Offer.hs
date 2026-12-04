@@ -170,8 +170,12 @@ optionName naming view reply = case reply of
 -- permission.
 permissionPlaces :: R.Reply -> Maybe [Text.Text]
 permissionPlaces reply =
-  let outside = [Text.pack "outside the game" | Protocol.field "outsideTheGame" reply == Just (R.Boolean True)]
-      zone = [Text.pack "the " <> Text.toLower z | Just z <- [Protocol.field "from" reply >>= Protocol.field "zone" >>= textOf]]
+  let outside = do
+        Monad.guard (Protocol.field "outsideTheGame" reply == Just (R.Boolean True))
+        [Text.pack "outside the game"]
+      zone = do
+        Just z <- [Protocol.field "from" reply >>= Protocol.field "zone" >>= textOf]
+        pure (Text.pack "the " <> Text.toLower z)
    in if null (outside <> zone) then Nothing else Just (outside <> zone)
 
 -- | A ChooseCost candidate's cost as Oracle text prints it (Oracle.Cost.cost),
@@ -182,7 +186,10 @@ candidateName self candidate =
   where
     -- Its mana and each component apart, where the whole does not print.
     piecewise =
-      let mana = [Wording.manaCost m | Just m <- [Protocol.field "mana" candidate >>= decoded Codec.ManaCost.codec], not (null (ManaCost.unwrap m))]
+      let mana = do
+            Just m <- [Protocol.field "mana" candidate >>= decoded Codec.ManaCost.codec]
+            Monad.guard (not (null (ManaCost.unwrap m)))
+            pure (Wording.manaCost m)
           components = foldMap (fmap (componentName self)) (Protocol.field "components" candidate >>= Protocol.arrayOf)
        in if null (mana <> components) then plainName candidate else Text.intercalate (Text.pack ", ") (mana <> components)
 
@@ -206,7 +213,11 @@ plainName reply = Text.unwords (filter (not . Text.null) (go reply))
       R.Array xs -> concatMap go xs
       R.Object pairs
         | Just (R.Text tag) <- lookup (Text.pack "type") pairs ->
-            [Text.toLower (Wording.spaced tag) | tag `notElem` fmap Text.pack ["Fixed", "And", "Literal", "Exactly"]] <> foldMap go (lookup (Text.pack "value") pairs)
+            ( do
+                Monad.guard (tag `notElem` fmap Text.pack ["Fixed", "And", "Literal", "Exactly"])
+                [Text.toLower (Wording.spaced tag)]
+            )
+              <> foldMap go (lookup (Text.pack "value") pairs)
         | otherwise -> concatMap (go . snd) pairs
 
 decoded :: Codec.Codec a -> R.Reply -> Maybe a
@@ -257,7 +268,14 @@ distinct view = reverse . snd . List.foldl' keep ([], []) . zip [0 ..]
     keep (keys, kept) (i, option) = case key option of
       Just k | k `elem` keys -> (keys, kept)
       k -> (maybe keys (: keys) k, (i, option) : kept)
-    held = Map.fromList [(ObjectView.object o, o) | s <- PlayerView.seats view, SeatView.player s == PlayerView.viewer view, o <- SeatView.hand s]
+    held =
+      Map.fromList
+        ( do
+            s <- PlayerView.seats view
+            Monad.guard (SeatView.player s == PlayerView.viewer view)
+            o <- SeatView.hand s
+            pure (ObjectView.object o, o)
+        )
     key option = do
       kind <- Protocol.field "action" option >>= textOf
       Monad.guard (kind `elem` fmap Text.pack ["PlayLand", "Cast", "Plot"])
@@ -428,13 +446,33 @@ sourcedName noun view entry =
 unitName :: ManaUnit.ManaUnit -> Text.Text
 unitName unit =
   let notes =
-        [Text.pack "from a snow source" | Set.member ProductionTag.Snow (ManaUnit.tags unit)]
-          <> [Text.pack "from a " <> Subtype.subtypeWord st | ProductionTag.Subtype st <- Set.toList (ManaUnit.tags unit)]
-          <> [Text.pack "from " <> article (Oracle.Filter.cardType Oracle.Filter.Singular ct) | ProductionTag.CardType ct <- Set.toList (ManaUnit.tags unit)]
-          <> [Text.pack "kept until end of turn" | ManaUnit.retention unit == ManaRetention.UntilEndOfTurn]
-          <> [Text.pack "kept until end of combat" | ManaUnit.retention unit == ManaRetention.UntilEndOfCombat]
-          <> [Text.pack "restricted" | Maybe.isJust (ManaUnit.restriction unit)]
-          <> [Text.pack "with an effect when spent" | Maybe.isJust (ManaUnit.rider unit) || Maybe.isJust (ManaUnit.spendTrigger unit)]
+        ( do
+            Monad.guard (Set.member ProductionTag.Snow (ManaUnit.tags unit))
+            [Text.pack "from a snow source"]
+        )
+          <> ( do
+                 ProductionTag.Subtype st <- Set.toList (ManaUnit.tags unit)
+                 pure (Text.pack "from a " <> Subtype.subtypeWord st)
+             )
+          <> ( do
+                 ProductionTag.CardType ct <- Set.toList (ManaUnit.tags unit)
+                 pure (Text.pack "from " <> article (Oracle.Filter.cardType Oracle.Filter.Singular ct))
+             )
+          <> ( do
+                 Monad.guard (ManaUnit.retention unit == ManaRetention.UntilEndOfTurn)
+                 [Text.pack "kept until end of turn"]
+             )
+          <> ( do
+                 Monad.guard (ManaUnit.retention unit == ManaRetention.UntilEndOfCombat)
+                 [Text.pack "kept until end of combat"]
+             )
+          <> ( do
+                 Monad.guard (Maybe.isJust (ManaUnit.restriction unit))
+                 [Text.pack "restricted"]
+             )
+          <> do
+            Monad.guard (Maybe.isJust (ManaUnit.rider unit) || Maybe.isJust (ManaUnit.spendTrigger unit))
+            [Text.pack "with an effect when spent"]
       article noun = (if Text.take 1 noun `elem` fmap Text.singleton "aeiou" then Text.pack "an " else Text.pack "a ") <> noun
    in Text.pack "{" <> Wording.manaType (ManaUnit.manaType unit) <> Text.pack "}" <> (if null notes then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") notes <> Text.pack ")")
 
@@ -513,7 +551,10 @@ rerollQuestion self offer = do
 resultName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> R.Reply -> Text.Text
 resultName naming view result carry =
   let seat = fmap PlayerId.MkPlayerId (Protocol.field "thrower" carry >>= textOf >>= Read.readMaybe . Text.unpack)
-      thrower = [Text.pack "thrown by " <> Wording.player naming pid | Just pid <- [seat], pid /= PlayerView.viewer view]
+      thrower = do
+        Just pid <- [seat]
+        Monad.guard (pid /= PlayerView.viewer view)
+        pure (Text.pack "thrown by " <> Wording.player naming pid)
       who pid = if pid == PlayerView.viewer view then Text.pack "you" else Wording.player naming pid
       event reply
         | reply == R.Null = Text.pack "something you did not see"
@@ -521,7 +562,10 @@ resultName naming view result carry =
           DieResult.reading r == RollReading.NaturalResult =
             who (DieResult.roller r) <> Text.pack (" rolled " <> show (DieResult.result r))
         | otherwise = entryName naming view reply
-      rerolls = [Text.pack ("from the roll's reroll " <> show place) | Just places <- [Protocol.field "rerolls" carry >>= Protocol.arrayOf], Just place <- fmap Protocol.naturalOf places]
+      rerolls = do
+        Just places <- [Protocol.field "rerolls" carry >>= Protocol.arrayOf]
+        Just place <- fmap Protocol.naturalOf places
+        pure (Text.pack ("from the roll's reroll " <> show place))
       notes = thrower <> foldMap (fmap event) (Protocol.field "events" carry >>= Protocol.arrayOf) <> rerolls
    in optionName naming view result <> (if null notes then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack "; ") notes <> Text.pack ")")
 
@@ -564,11 +608,11 @@ amountKeyName naming view key
 told :: Naming.Naming -> PlayerView.PlayerView -> Text.Text -> R.Reply -> [Text.Text]
 told naming view self offer = case offer of
   R.Object pairs ->
-    [ label key <> Text.pack ": " <> value key reply
-    | (key, reply) <- pairs,
-      key `notElem` fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind"],
-      reply /= R.Array []
-    ]
+    do
+      (key, reply) <- pairs
+      Monad.guard (key `notElem` fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind"])
+      Monad.guard (reply /= R.Array [])
+      pure (label key <> Text.pack ": " <> value key reply)
   _ -> []
   where
     label key = capitalised (Wording.spaced key)
@@ -596,7 +640,7 @@ wordSwap offer = do
   families <- Protocol.field "families" offer >>= decoded (Common.set Codec.WordFamily.codec)
   let forbidden = Maybe.fromMaybe Set.empty (Protocol.field "forbidden" offer >>= decoded (Common.set Codec.TextWord.codec))
       every = fmap TextWord.ColorWord [minBound ..] <> fmap TextWord.SubtypeWord [minBound ..]
-      words' = [w | w <- every, any (`TextWord.Engine.choosable` w) families]
+      words' = filter (\w -> any (`TextWord.Engine.choosable` w) families) every
       option w = (encoded Codec.TextWord.codec w, wordName w)
   pure (fmap option words', fmap option (filter (`Set.notMember` forbidden) words'))
 

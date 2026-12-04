@@ -73,7 +73,7 @@ given pcs offBoard_ grants_ gs =
           unsacrificeable = ObjectRestriction.restricted RestrictedAction.Sacrifice battlefield gs,
           cantPayKeywordCost = Map.Lazy.fromSet (\part -> KeywordCostRestriction.prohibited part battlefield gs) (Set.fromList [minBound .. maxBound]),
           printedPlayerRows = printed,
-          playerRows = Map.Lazy.fromList [(pid, PlayerEffect.applyingGiven printed pid gs) | pid <- Game.stillPlaying gs]
+          playerRows = Map.Lazy.fromList (fmap (\pid -> (pid, PlayerEffect.applyingGiven printed pid gs)) (Game.stillPlaying gs))
         }
 
 -- The whole board projected at once: for a caller about to ask about most of

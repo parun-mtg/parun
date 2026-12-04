@@ -135,10 +135,10 @@ type Contents = (Source.Source, Maybe CardIdentity.CardIdentity)
 known :: Prior
 known = MkPrior $ \memory viewer gs owner ->
   fmap ((,) gs) . Generator.shuffle $
-    [ (Object.source object, Object.identity object)
-    | oid <- unseen memory viewer gs owner,
+    do
+      oid <- unseen memory viewer gs owner
       object <- Foldable.toList (Engine.Game.lookupObject oid gs)
-    ]
+      pure (Object.source object, Object.identity object)
 
 -- | A meta's decks, each with its share, for lists not known: the viewer's
 -- own cards dealt as 'known' deals them, and each other owner's from one deck
@@ -188,7 +188,12 @@ dealtAs :: GameState.GameState -> [(ObjectId.ObjectId, Printing.Printing)] -> (G
 dealtAs gs dealt =
   let (world, ids) = Foldable.foldl' (\(w, acc) printing -> let (pid, w') = Engine.Game.intern printing w in (w', Map.insert printing pid acc)) (gs, Map.empty) (ListUtils.nubOrd (fmap snd dealt))
       identityOf oid = Object.identity =<< Engine.Game.lookupObject oid gs
-   in (world, [(Source.OfCard pid, identityOf oid) | (oid, printing) <- dealt, pid <- Foldable.toList (Map.lookup printing ids)])
+   in ( world,
+        do
+          (oid, printing) <- dealt
+          pid <- Foldable.toList (Map.lookup printing ids)
+          pure (Source.OfCard pid, identityOf oid)
+      )
 
 -- | Each printing as many times as its count.
 spread :: Map.Map Printing.Printing Natural.Type.Natural -> [Printing.Printing]
@@ -204,14 +209,21 @@ seen memory viewer gs owner =
     (+)
     [ Map.fromListWith
         (+)
-        [ (printing, 1)
-        | (oid, object) <- Map.toList (GameState.objects gs),
-          Object.owner object == owner,
-          maybe False (/= Zone.Command) (Engine.Game.zoneOf oid gs),
-          Visibility.sees viewer oid gs == Visibility.Type.Visible,
-          printing <- Foldable.toList (printingOf object gs)
-        ],
-      Map.fromListWith (+) [(printing, 1) | oid <- pinned memory viewer gs owner, (_, _, printing) <- Foldable.toList (Map.lookup oid (remembered memory))],
+        ( do
+            (oid, object) <- Map.toList (GameState.objects gs)
+            Monad.guard (Object.owner object == owner)
+            Monad.guard (maybe False (/= Zone.Command) (Engine.Game.zoneOf oid gs))
+            Monad.guard (Visibility.sees viewer oid gs == Visibility.Type.Visible)
+            printing <- Foldable.toList (printingOf object gs)
+            pure (printing, 1)
+        ),
+      Map.fromListWith
+        (+)
+        ( do
+            oid <- pinned memory viewer gs owner
+            (_, _, printing) <- Foldable.toList (Map.lookup oid (remembered memory))
+            pure (printing, 1)
+        ),
       Map.findWithDefault Map.empty owner (loose memory)
     ]
 
@@ -231,7 +243,7 @@ posterior meta shown =
       choose n k = if k > n then 0 else toRational (product [n - k + 1 .. n] `div` product [1 .. k])
       likelihood deck =
         let ways = choose (sum (Deck.cards deck)) (sum shown)
-         in if ways == 0 then 0 else product [choose (Map.findWithDefault 0 printing (Deck.cards deck)) k | (printing, k) <- Map.toList shown] / ways
+         in if ways == 0 then 0 else product (fmap (\(printing, k) -> choose (Map.findWithDefault 0 printing (Deck.cards deck)) k) (Map.toList shown)) / ways
       normalised weights =
         let total = sum (fmap fst weights)
          in if total == 0 then Nothing else Just (fmap (Bifunctor.first (/ total)) weights)
@@ -328,13 +340,17 @@ remember viewer gs memory
           (present, gone) = Map.partitionWithKey (\oid _ -> Map.member oid (GameState.objects gs)) (remembered followed)
           loosened = Foldable.foldl' (\m (owner, zone, printing) -> if Engine.Game.isHiddenZone zone then loosen owner printing m else m) followed {remembered = present} gone
           sighted =
-            [ (oid, (Object.owner object, Object.zone object, printing))
-            | (oid, object) <- Map.toList (GameState.objects gs),
-              Maybe.isJust (Engine.Game.zoneOf oid gs),
-              Visibility.sees viewer oid gs == Visibility.Type.Visible,
+            do
+              (oid, object) <- Map.toList (GameState.objects gs)
+              Monad.guard (Maybe.isJust (Engine.Game.zoneOf oid gs))
+              Monad.guard (Visibility.sees viewer oid gs == Visibility.Type.Visible)
               printing <- Foldable.toList (printingOf object gs)
-            ]
-          newly = [(owner, printing) | (oid, (owner, zone, printing)) <- sighted, Map.notMember oid present, Engine.Game.isHiddenZone zone]
+              pure (oid, (Object.owner object, Object.zone object, printing))
+          newly = do
+            (oid, (owner, zone, printing)) <- sighted
+            Monad.guard (Map.notMember oid present)
+            Monad.guard (Engine.Game.isHiddenZone zone)
+            pure (owner, printing)
           unloosened = Foldable.foldl' (\m (owner, printing) -> unloose owner printing m) loosened newly
        in unloosened {remembered = Map.union (Map.fromList sighted) present, logged = Seq.length whole, lastRead = Seq.lookup (Seq.length whole - 1) whole}
   where
@@ -348,7 +364,7 @@ remembering keep =
   Observer.MkObserver
     { Observer.before = \asked ->
         let gs = Asked.game asked
-         in Game.underneath (keep (\memories -> let brought = Map.fromList [(pid, remember pid gs (Map.findWithDefault blank pid memories)) | pid <- Map.keys (GameState.players gs)] in foldr seq brought brought)),
+         in Game.underneath (keep (\memories -> let brought = Map.fromList (fmap (\pid -> (pid, remember pid gs (Map.findWithDefault blank pid memories))) (Map.keys (GameState.players gs))) in foldr seq brought brought)),
       Observer.after = \_ _ -> pure ()
     }
 
@@ -416,7 +432,10 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
             Nothing -> do
               deal <- dealing pid (decisionGame at)
               probe <- deal
-              let onwards = [(step, answer, line) | line@(step :| _) <- onward pid at probe, Just answer <- [fits step]]
+              let onwards = do
+                    line@(step :| _) <- onward pid at probe
+                    Just answer <- [fits step]
+                    pure (step, answer, line)
                   taking (step, answer, line) = answer <$ hold aim (Just at {stepsAnswered = stepsAnswered at <> [step], stepsAhead = NonEmpty.tail line})
               case onwards of
                 [only] -> taking only
@@ -581,7 +600,7 @@ linesAfter through forcing pid action world =
               _ : _ <- offers ->
                 let after = fmap (`Natural.minusSaturating` 1) left
                  in if after == Just 0
-                      then [reverse (step : taken) | (step, _) <- offers]
+                      then fmap (\(step, _) -> reverse (step : taken)) offers
                       else foldMap (\(step, answer) -> go acted [] after (step : taken) (k answer)) offers
             | acted,
               Just (payer, answer) <- paymentAnswer prompt (Asked.game asked),
@@ -607,30 +626,30 @@ lined :: Prompt.Prompt r -> Maybe (Decider.Decider, PlayerId.PlayerId, Lined r)
 lined prompt = case prompt of
   Prompt.ChooseModes decider chooser _ legal selection ->
     let picks = Engine.Modal.selections legal selection
-     in Just (decider, chooser, MkLined [(Moded modes, modes) | modes <- picks] (\step -> case step of Moded modes | elem modes picks -> Just modes; _ -> Nothing))
+     in Just (decider, chooser, MkLined (fmap (\modes -> (Moded modes, modes)) picks) (\step -> case step of Moded modes | elem modes picks -> Just modes; _ -> Nothing))
   Prompt.ChooseKicker decider chooser _ keyword which limit ->
     let paid = fmap KickerDecision.Pays [0 .. Maybe.fromMaybe 1 limit]
-     in Just (decider, chooser, MkLined [(Kicked keyword which times, times) | times <- paid] (\step -> case step of Kicked k i (KickerDecision.Pays times) | k == keyword && i == which && maybe True (times <=) limit -> Just (KickerDecision.Pays times); _ -> Nothing))
+     in Just (decider, chooser, MkLined (fmap (\times -> (Kicked keyword which times, times)) paid) (\step -> case step of Kicked k i (KickerDecision.Pays times) | k == keyword && i == which && maybe True (times <=) limit -> Just (KickerDecision.Pays times); _ -> Nothing))
   Prompt.ChooseEntwine decider chooser _ _ ->
     let decisions = [EntwineDecision.Declines, EntwineDecision.Entwines]
-     in Just (decider, chooser, MkLined [(Entwined decision, decision) | decision <- decisions] (\step -> case step of Entwined decision | elem decision decisions -> Just decision; _ -> Nothing))
+     in Just (decider, chooser, MkLined (fmap (\decision -> (Entwined decision, decision)) decisions) (\step -> case step of Entwined decision | elem decision decisions -> Just decision; _ -> Nothing))
   Prompt.ChooseBuyback decider chooser _ _ ->
     let decisions = [BuybackDecision.Declines, BuybackDecision.BuysBack]
-     in Just (decider, chooser, MkLined [(BoughtBack decision, decision) | decision <- decisions] (\step -> case step of BoughtBack decision | elem decision decisions -> Just decision; _ -> Nothing))
+     in Just (decider, chooser, MkLined (fmap (\decision -> (BoughtBack decision, decision)) decisions) (\step -> case step of BoughtBack decision | elem decision decisions -> Just decision; _ -> Nothing))
   Prompt.ChooseSplice decider chooser _ offers ->
     let spliced = concatMap List.permutations (List.subsequences (fmap fst offers))
-     in Just (decider, chooser, MkLined [(Spliced cards, cards) | cards <- spliced] (\step -> case step of Spliced cards | elem cards spliced -> Just cards; _ -> Nothing))
+     in Just (decider, chooser, MkLined (fmap (\cards -> (Spliced cards, cards)) spliced) (\step -> case step of Spliced cards | elem cards spliced -> Just cards; _ -> Nothing))
   Prompt.ChooseAssistant decider chooser _ candidates ->
     let asked = Nothing : fmap Just (NonEmpty.toList candidates)
-     in Just (decider, chooser, MkLined [(Assisted assistant, assistant) | assistant <- asked] (\step -> case step of Assisted assistant | elem assistant asked -> Just assistant; _ -> Nothing))
+     in Just (decider, chooser, MkLined (fmap (\assistant -> (Assisted assistant, assistant)) asked) (\step -> case step of Assisted assistant | elem assistant asked -> Just assistant; _ -> Nothing))
   Prompt.ChooseCost decider chooser _ candidates _ _ ->
-    Just (decider, chooser, MkLined [(Costed candidate, candidate) | candidate <- candidates] (\step -> case step of Costed candidate | elem candidate candidates -> Just candidate; _ -> Nothing))
+    Just (decider, chooser, MkLined (fmap (\candidate -> (Costed candidate, candidate)) candidates) (\step -> case step of Costed candidate | elem candidate candidates -> Just candidate; _ -> Nothing))
   Prompt.ChooseX decider chooser _ slot least greatest ->
-    Just (decider, chooser, MkLined [(Valued slot value, XDecision.Announces value) | value <- [least .. greatest]] (\step -> case step of Valued named value | named == slot && least <= value && value <= greatest -> Just (XDecision.Announces value); _ -> Nothing))
+    Just (decider, chooser, MkLined (fmap (\value -> (Valued slot value, XDecision.Announces value)) [least .. greatest]) (\step -> case step of Valued named value | named == slot && least <= value && value <= greatest -> Just (XDecision.Announces value); _ -> Nothing))
   Prompt.AnnounceTargets decider chooser _ offers ->
-    Just (decider, chooser, MkLined [(Announced counts, counts) | counts <- announcements offers] (\step -> case step of Announced counts | announcing offers counts -> Just counts; _ -> Nothing))
+    Just (decider, chooser, MkLined (fmap (\counts -> (Announced counts, counts)) (announcements offers)) (\step -> case step of Announced counts | announcing offers counts -> Just counts; _ -> Nothing))
   Prompt.ChooseTargets decider chooser _ offered ->
-    Just (decider, chooser, MkLined [(Targeted targets, targets) | targets <- aims offered] (\step -> case step of Targeted targets | fitting offered targets -> Just targets; _ -> Nothing))
+    Just (decider, chooser, MkLined (fmap (\targets -> (Targeted targets, targets)) (aims offered)) (\step -> case step of Targeted targets | fitting offered targets -> Just targets; _ -> Nothing))
   _ -> Nothing
 
 -- | The first of the steps that answers a prompt as `fits` says, its answer
@@ -866,7 +885,7 @@ data Branch = MkBranch
 descend :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Game.Play m () -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> Maybe Forced -> Tree -> GameState.GameState -> Game.Play m ([([Edge], Edge)], PlayerId.PlayerId -> Integer)
 descend registry budget weights breathe restart viewer forced (MkTree root range) world =
   let scale = maybe 1 (\(lowest, highest) -> max 1 (highest - lowest)) range
-      seats = Game.consulting registry (Map.fromList [(seat, policyOf registry budget) | seat <- Map.keys (GameState.players world)])
+      seats = Game.consulting registry (Map.fromList (fmap (\seat -> (seat, policyOf registry budget)) (Map.keys (GameState.players world))))
       final = TurnRegisters.turnNumber (GameState.turn world) + SearchBudget.turns budget
       go :: Natural.Type.Natural -> Maybe Node -> [([Edge], Edge)] -> [Pick] -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState) -> Game.Play m ([([Edge], Edge)], PlayerId.PlayerId -> Integer)
       go left at path picks program =
@@ -876,10 +895,22 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
             | left == 0 || TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) > final -> pure (reverse path, \pid -> cut weights pid (Asked.game asked))
             | Just (MkNode branches) <- at,
               Just (mover, choices) <- decisionOf asked -> do
-                let keyed = ListUtils.nubOrdOn fst [(edgeOf viewer (Asked.game asked) mover move, answer) | (move, answer) <- NonEmpty.toList choices]
+                let keyed = ListUtils.nubOrdOn fst (fmap (Bifunctor.first (edgeOf viewer (Asked.game asked) mover)) (NonEmpty.toList choices))
                     legal = fmap fst keyed
                     pending = lapsing picks (Asked.prompt asked)
-                case (null path, [(taken, answer, rest) | MkForced taken opened rest <- Foldable.toList forced, (edge, answer) <- keyed, edge == opened], NonEmpty.nonEmpty [choice | choice@(edge, _) <- keyed, Map.notMember edge branches]) of
+                case ( null path,
+                       do
+                         MkForced taken opened rest <- Foldable.toList forced
+                         (edge, answer) <- keyed
+                         Monad.guard (edge == opened)
+                         pure (taken, answer, rest),
+                       NonEmpty.nonEmpty
+                         ( do
+                             choice@(edge, _) <- keyed
+                             Monad.guard (Map.notMember edge branches)
+                             pure choice
+                         )
+                     ) of
                   (True, (taken, answer, rest) : _, _) -> go (left - 1) (fmap child (Map.lookup taken branches)) ((legal, taken) : path) rest (k answer)
                   (_, _, Just untried) -> do
                     (edge, answer) <- Generator.pick untried
@@ -896,11 +927,11 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
 decisionOf :: Asked.Asked GameState.GameState r -> Maybe (PlayerId.PlayerId, NonEmpty.NonEmpty (Move, r))
 decisionOf asked = case Asked.prompt asked of
   Prompt.ChooseAction decider pid menu
-    | searchable asked decider pid (options menu) -> (,) pid <$> NonEmpty.nonEmpty [(Acted action, action) | action <- options menu]
+    | searchable asked decider pid (options menu) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\action -> (Acted action, action)) (options menu))
   Prompt.DeclareAttackers decider pid offered
-    | searchable asked decider pid (attacks offered) -> (,) pid <$> NonEmpty.nonEmpty [(Attacked declared, declared) | declared <- attacks offered]
+    | searchable asked decider pid (attacks offered) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\declared -> (Attacked declared, declared)) (attacks offered))
   Prompt.DeclareBlockers decider pid candidates _
-    | searchable asked decider pid (blocks candidates) -> (,) pid <$> NonEmpty.nonEmpty [(Blocked declared, declared) | declared <- blocks candidates]
+    | searchable asked decider pid (blocks candidates) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\declared -> (Blocked declared, declared)) (blocks candidates))
   _ -> Nothing
 
 -- | UCB1 over a node's legal edges, all tried, by availability (SO-ISMCTS):
@@ -935,7 +966,9 @@ backup value path (MkTree root range) =
           let offered = Foldable.foldl' (flip (Map.adjust (\branch -> branch {available = available branch + 1}))) branches (filter (/= taken) legal)
               before = Map.findWithDefault (MkBranch 0 0 0 (MkNode Map.empty)) taken offered
            in MkNode (Map.insert taken before {reward = reward before + value mover, visits = visits before + 1, available = available before + 1, child = along rest (child before)} offered)
-      rewards = [value mover | (_, MkEdge mover _ _) <- path]
+      rewards = do
+        (_, MkEdge mover _ _) <- path
+        pure (value mover)
       widened = foldr (\r -> Just . maybe (r, r) (\(lowest, highest) -> (min lowest r, max highest r))) range rewards
    in MkTree (along path root) widened
 
@@ -946,11 +979,37 @@ backup value path (MkTree root range) =
 slipping :: (Monad m, Ord s) => SearchBudget.SearchBudget -> (a -> Bool) -> NonEmpty.NonEmpty (s, a) -> State.StateT Generator.Type.Generator m a
 slipping budget resting scored = do
   let top = maximum (fmap fst scored)
-      passing = fmap maximum (NonEmpty.nonEmpty [total | (total, option) <- NonEmpty.toList scored, resting option])
+      passing =
+        fmap
+          maximum
+          ( NonEmpty.nonEmpty
+              ( do
+                  (total, option) <- NonEmpty.toList scored
+                  Monad.guard (resting option)
+                  pure total
+              )
+          )
       above total = maybe True (total >=) passing
   slipped <- mistaken budget
-  let aim = if slipped then maybe top maximum (NonEmpty.nonEmpty [total | (total, _) <- NonEmpty.toList scored, total < top, above total]) else top
-      tied = [option | (total, option) <- NonEmpty.toList scored, total == aim]
+  let aim =
+        if slipped
+          then
+            maybe
+              top
+              maximum
+              ( NonEmpty.nonEmpty
+                  ( do
+                      (total, _) <- NonEmpty.toList scored
+                      Monad.guard (total < top)
+                      Monad.guard (above total)
+                      pure total
+                  )
+              )
+          else top
+      tied = do
+        (total, option) <- NonEmpty.toList scored
+        Monad.guard (total == aim)
+        pure option
   case (List.find resting tied, NonEmpty.nonEmpty tied) of
     (Just option, _) -> pure option
     (Nothing, Just drawn) -> Generator.pick drawn
@@ -1029,20 +1088,28 @@ worlds budget prior memory plays viewer gs
 -- first (Engine.resumePriority).
 plausibility :: (Monad m) => Prior -> Memory -> PlayerId.PlayerId -> [Watched] -> GameState.GameState -> GameState.GameState -> Game.Play m Rational
 plausibility prior memory viewer plays gs world =
-  fmap product . Monad.forM [play | play@(pid, _, _) <- plays, pid /= viewer, not (stale gs play)] $ \(pid, past, action) -> do
-    let hiddenNow = Set.fromList (unseen memory viewer gs pid)
-        hiddenThen = unseen memory viewer past pid
-        shared = filter (`Set.member` hiddenNow) hiddenThen
-        named = filter (`elem` hiddenThen) (fst (objectsIn (\oid -> ([oid], oid)) action))
-        heldThen = Map.findWithDefault mempty pid (GameState.hand past)
-    if not (any (`elem` heldThen) shared)
-      then pure 1
-      else do
-        redealt <- sample prior memory viewer past
-        let carried = Foldable.foldl' (carry world) redealt ([(oid, oid) | oid <- shared] <> [(became past gs oid, oid) | oid <- named])
-        pure $ case menuAgain pid carried of
-          Just menu | n <- length (options menu), n > 0 -> if elem action menu then 1 / toRational n else 0
-          _ -> 1
+  fmap product
+    . Monad.forM
+      ( do
+          play@(pid, _, _) <- plays
+          Monad.guard (pid /= viewer)
+          Monad.guard (not (stale gs play))
+          pure play
+      )
+    $ \(pid, past, action) -> do
+      let hiddenNow = Set.fromList (unseen memory viewer gs pid)
+          hiddenThen = unseen memory viewer past pid
+          shared = filter (`Set.member` hiddenNow) hiddenThen
+          named = filter (`elem` hiddenThen) (fst (objectsIn (\oid -> ([oid], oid)) action))
+          heldThen = Map.findWithDefault mempty pid (GameState.hand past)
+      if not (any (`elem` heldThen) shared)
+        then pure 1
+        else do
+          redealt <- sample prior memory viewer past
+          let carried = Foldable.foldl' (carry world) redealt (fmap (\oid -> (oid, oid)) shared <> fmap (\oid -> (became past gs oid, oid)) named)
+          pure $ case menuAgain pid carried of
+            Just menu | n <- length (options menu), n > 0 -> if elem action menu then 1 / toRational n else 0
+            _ -> 1
 
 -- | The object `oid` of `past` became in `gs`, following each move of it
 -- logged since ('logOf'), as each makes it a new object (CR 400.7).
@@ -1170,7 +1237,7 @@ paymentSource pid cost candidates gs =
 attacks :: [ObjectId.ObjectId] -> [[ObjectId.ObjectId]]
 attacks offered
   | 2 ^ length offered <= widest = List.subsequences offered
-  | otherwise = ListUtils.nubOrd ([[], offered] <> fmap pure offered <> [List.delete oid offered | oid <- offered])
+  | otherwise = ListUtils.nubOrd ([[], offered] <> fmap pure offered <> fmap (\oid -> List.delete oid offered) offered)
 
 -- | The declarations of blockers searched, from the creatures offered, each
 -- with the attackers it may block (CR 509.1a-b): every one blocking at most
@@ -1181,18 +1248,28 @@ attacks offered
 -- (CR 509.1b, 509.1c).
 blocks :: [(ObjectId.ObjectId, [ObjectId.ObjectId])] -> [Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)]
 blocks candidates
-  | product (fmap (toInteger . (+ 1) . length . snd) candidates) <= toInteger widest = fmap (Map.fromList . Maybe.catMaybes) (traverse (\(blocker, blockable) -> Nothing : [Just (blocker, Set.singleton attacker) | attacker <- blockable]) candidates)
+  | product (fmap (toInteger . (+ 1) . length . snd) candidates) <= toInteger widest = fmap (Map.fromList . Maybe.catMaybes) (traverse (\(blocker, blockable) -> Nothing : fmap (\attacker -> Just (blocker, Set.singleton attacker)) blockable) candidates)
   | otherwise =
       let blockers = fmap fst candidates
           attacked = ListUtils.nubOrd (concatMap snd candidates)
           offered blocker attacker = maybe False (elem attacker) (lookup blocker candidates)
-          declared pairs = Map.fromList [(blocker, Set.singleton attacker) | (blocker, attacker) <- pairs, offered blocker attacker]
+          declared pairs =
+            Map.fromList
+              ( do
+                  (blocker, attacker) <- pairs
+                  Monad.guard (offered blocker attacker)
+                  pure (blocker, Set.singleton attacker)
+              )
           rotated k = foldMap (drop k . NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty attacked)
        in ListUtils.nubOrd
             ( Map.empty
-                : [Map.singleton blocker (Set.singleton attacker) | (blocker, blockable) <- candidates, attacker <- blockable]
-                  <> [declared [(blocker, attacker) | blocker <- blockers] | attacker <- attacked]
-                  <> concat [[declared (zip blockers (rotated k)), declared (zip blockers (take (length attacked) (rotated k)))] | k <- [0 .. length attacked - 1]]
+                : ( do
+                      (blocker, blockable) <- candidates
+                      attacker <- blockable
+                      pure (Map.singleton blocker (Set.singleton attacker))
+                  )
+                  <> fmap (\attacker -> declared (fmap (\blocker -> (blocker, attacker)) blockers)) attacked
+                  <> concatMap (\k -> [declared (zip blockers (rotated k)), declared (zip blockers (take (length attacked) (rotated k)))]) [0 .. length attacked - 1]
             )
 
 -- | The most declarations 'attacks' and 'blocks' search exhaustively, and
@@ -1232,7 +1309,7 @@ restartable asked decider pid =
 -- 'cut' at the prompt it stopped at.
 rollout :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Game.Play m () -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> [Pick] -> GameState.GameState -> Game.Play m Integer
 rollout registry budget weights breathe restart pid picked world =
-  let seats = Game.consulting registry (Map.fromList [(seat, policyOf registry budget) | seat <- Map.keys (GameState.players world)])
+  let seats = Game.consulting registry (Map.fromList (fmap (\seat -> (seat, policyOf registry budget)) (Map.keys (GameState.players world))))
       final = TurnRegisters.turnNumber (GameState.turn world) + SearchBudget.turns budget
       go :: Natural.Type.Natural -> [Pick] -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState) -> Game.Play m Integer
       go left picks program =
@@ -1278,7 +1355,17 @@ evaluate weights pid gs =
   let position = featuresOfAll gs
       weighed side player = dot (side weights) (Map.findWithDefault none player position)
       none = Features.MkFeatures 0 0 0 0 0 0
-   in weighed Weights.ours pid - maybe 0 maximum (NonEmpty.nonEmpty [weighed Weights.theirs other | other <- Map.keys position, other /= pid])
+   in weighed Weights.ours pid
+        - maybe
+          0
+          maximum
+          ( NonEmpty.nonEmpty
+              ( do
+                  other <- Map.keys position
+                  Monad.guard (other /= pid)
+                  pure (weighed Weights.theirs other)
+              )
+          )
 
 -- | Every player's 'features' in `played` as it stands once this turn's effects
 -- end (CR 514.2), the board projected once: an effect lasting the turn
@@ -1294,7 +1381,7 @@ featuresOfAll played =
 -- | The weighted sum of a player's features.
 dot :: Features.Features -> Features.Features -> Integer
 dot weight count =
-  sum [field weight * field count | (_, field) <- featureFields]
+  sum (fmap (\(_, field) -> field weight * field count) featureFields)
 
 -- | Every feature, named as Parun.Codec.Features names it, in the order of
 -- Features.MkFeatures's fields.
@@ -1313,7 +1400,10 @@ featureFields =
 -- no effect's identity.
 features :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.View.ControlGrant] -> PlayerId.PlayerId -> GameState.GameState -> Features.Features
 features board grants pid gs =
-  let controlled = [characteristics | (oid, characteristics) <- Map.toList board, Projection.View.controllerOfGiven grants oid gs == Just pid]
+  let controlled = do
+        (oid, characteristics) <- Map.toList board
+        Monad.guard (Projection.View.controllerOfGiven grants oid gs == Just pid)
+        pure characteristics
       typed cardType = filter (Set.member cardType . ProjectedCharacteristics.cardTypes) controlled
       total stat = sum (fmap (max 0 . Maybe.fromMaybe 0 . stat) (typed CardType.Creature))
    in Features.MkFeatures
@@ -1378,14 +1468,20 @@ classifiedModes chooser oid gs legal selection =
           | otherwise -> -1 :: Integer
       modeScore idx =
         sum
-          [ sum (fmap (slotScore (Mode.allEffects mode)) (Map.toList (Mode.targetSlots mode)))
-          | modal <- modals,
-            mode <- Foldable.toList (Engine.Modal.modeAtIndex idx modal)
-          ]
-      scored = [(sign * sum (fmap modeScore modes), modes) | modes <- Engine.Modal.selections legal selection]
+          ( do
+              modal <- modals
+              mode <- Foldable.toList (Engine.Modal.modeAtIndex idx modal)
+              pure (sum (fmap (slotScore (Mode.allEffects mode)) (Map.toList (Mode.targetSlots mode))))
+          )
+      scored = fmap (\modes -> (sign * sum (fmap modeScore modes), modes)) (Engine.Modal.selections legal selection)
    in case NonEmpty.nonEmpty scored of
         Nothing -> []
-        Just some -> let top = maximum (fmap fst some) in [modes | (worth, modes) <- scored, worth == top]
+        Just some ->
+          let top = maximum (fmap fst some)
+           in do
+                (worth, modes) <- scored
+                Monad.guard (worth == top)
+                pure modes
 
 -- | Whether `payer` takes the CR 118.12 offer the resolving `oid` makes at
 -- `clause` of `mode`, Nothing where the classification does not separate the
@@ -1398,19 +1494,26 @@ classifiedPayment :: PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeInd
 classifiedPayment payer oid mode clause gs =
   let targets = Projection.View.targetSlotsOfStackObject gs oid
       gated =
-        [ (PayGate.branch gate, Foldable.toList (Clause.effects c))
-        | modal <- snd (stackModals oid gs),
-          m <- Foldable.toList (Engine.Modal.resolvingModeAt mode modal),
-          (i, c) <- zip [0 ..] (Foldable.toList (Mode.clauses m)),
-          Just gate <- [Clause.payGate c],
-          Maybe.fromMaybe (ClauseIndex.MkClauseIndex i) (PayGate.offeredAt gate) == clause
-        ]
+        do
+          modal <- snd (stackModals oid gs)
+          m <- Foldable.toList (Engine.Modal.resolvingModeAt mode modal)
+          (i, c) <- zip [0 ..] (Foldable.toList (Mode.clauses m))
+          Just gate <- [Clause.payGate c]
+          Monad.guard (Maybe.fromMaybe (ClauseIndex.MkClauseIndex i) (PayGate.offeredAt gate) == clause)
+          pure (PayGate.branch gate, Foldable.toList (Clause.effects c))
       toward polarity recipient
         | Maybe.isNothing (recipientSide gs recipient) = 0
         | favouredBy payer gs polarity recipient = 1
         | otherwise = -1 :: Integer
-      worth effects = sum [toward polarity recipient | (slot, recipients) <- Map.toList targets, Just polarity <- [Polarity.slotPolarity slot effects], recipient <- Set.toList recipients]
-      paying = sum [(if branch == PayBranch.IfPaid then 1 else -1) * worth effects | (branch, effects) <- gated]
+      worth effects =
+        sum
+          ( do
+              (slot, recipients) <- Map.toList targets
+              Just polarity <- [Polarity.slotPolarity slot effects]
+              recipient <- Set.toList recipients
+              pure (toward polarity recipient)
+          )
+      paying = sum (fmap (\(branch, effects) -> (if branch == PayBranch.IfPaid then 1 else -1) * worth effects) gated)
    in case compare paying 0 of
         GT -> Just PaymentDecision.Pays
         LT -> Just PaymentDecision.Declines
@@ -1424,10 +1527,15 @@ classifiedPayment payer oid mode clause gs =
 -- worse with polar targets (Playout.Polar) as well as random ones.
 greedyAction :: (Monad m) => GameState.GameState -> [Action.Action] -> State.StateT Generator.Type.Generator m Action.Action
 greedyAction gs menu =
-  let plays = [action | action@Action.Play {} <- menu]
+  let plays = do
+        action@Action.Play {} <- menu
+        pure action
       permanent oid = any Engine.Card.isPermanentType (ProjectedCharacteristics.cardTypes (Projection.project oid gs))
-      casts = [action | action@(Action.Cast oid _ _) <- menu, permanent oid]
-      rest = [action | action <- options menu, notElem action (Action.Pass : plays <> casts)]
+      casts = do
+        action@(Action.Cast oid _ _) <- menu
+        Monad.guard (permanent oid)
+        pure action
+      rest = filter (\action -> notElem action (Action.Pass : plays <> casts)) (options menu)
    in case (NonEmpty.nonEmpty plays, NonEmpty.nonEmpty casts) of
         (Just some, _) -> Generator.pick some
         (_, Just some) -> Generator.pick some

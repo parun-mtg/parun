@@ -84,7 +84,11 @@ offers = ListUtils.nubOrdOn snd . fmap (Bifunctor.second PaidExpiry.resolution) 
 offerIndex :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Int
 offerIndex source resolution gs =
   let payerOf r = fmap (PaidExpiry.player . snd) (offerToEnd r gs)
-      siblings = [r | (s, r) <- offers gs, s == source, payerOf r == payerOf resolution]
+      siblings = do
+        (s, r) <- offers gs
+        Monad.guard (s == source)
+        Monad.guard (payerOf r == payerOf resolution)
+        pure r
    in length (takeWhile (/= resolution) siblings)
 
 -- CR 116.2c, in order: pay the cost, then end the effect.

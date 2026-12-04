@@ -18,6 +18,7 @@ module Parun.CardSpec where
 -- triggered ability's effects (Card.allEffects only reaches the spell).
 -- whole card written by somebody else and so an independent witness to the
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
@@ -1361,7 +1362,12 @@ sacrificesAsCost =
 -- Asked of both halves of the lint: Swallow Whole's "the creature tapped to pay
 -- this spell's additional cost" is the cast side's.
 turnedAsCost :: Cost.Type.Cost Keyword.Keyword -> Set.Set SlotName.SlotName
-turnedAsCost cost = Set.fromList [Binding.tapStatePermanent (TapPermanents.becoming turned) | CostComponent.TapPermanents turned <- Cost.Type.components cost]
+turnedAsCost cost =
+  Set.fromList
+    ( do
+        CostComponent.TapPermanents turned <- Cost.Type.components cost
+        pure (Binding.tapStatePermanent (TapPermanents.becoming turned))
+    )
 
 -- Does this cost DISCARD a card? sacrificesAsCost's shape, for
 -- Binding.discardedCard (Parun.Engine.Cost.payComponent's DiscardThis and
@@ -1412,7 +1418,9 @@ spellCostsOf face =
     <> fmap snd (KeywordEngine.plainAlternativeCosts (Face.keywordSet face))
     -- A stated foretell cost too (CR 702.143a), cast from exile rather than
     -- hand, so not plainAlternativeCosts': Starnheim Unleashed's {X}{X}{W}.
-    <> [cost | Keyword.Foretell (ForetellCost.Stated cost) <- Set.toList (Face.keywordSet face)]
+    <> do
+      Keyword.Foretell (ForetellCost.Stated cost) <- Set.toList (Face.keywordSet face)
+      pure cost
     -- A madness cost too (CR 702.35b), cast from exile: From Under the
     -- Floorboards' {X}{B}{B}.
     <> fmap (KeywordEngine.madnessCostFor (Face.manaCost face)) (KeywordEngine.madnessCosts (Face.keywordSet face))
@@ -1478,7 +1486,15 @@ payGatesOf modal =
 -- resolve through that fold.
 payGateBound :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
 payGateBound modal =
-  Set.fromList ([Binding.sacrificedPermanent | any sacrificesAsCost (payGateCostsOf modal)] <> [Binding.exiledCard | any exilesCardAsCost (payGateCostsOf modal)])
+  Set.fromList
+    ( ( do
+          Monad.guard (any sacrificesAsCost (payGateCostsOf modal))
+          [Binding.sacrificedPermanent]
+      )
+        <> do
+          Monad.guard (any exilesCardAsCost (payGateCostsOf modal))
+          [Binding.exiledCard]
+    )
 
 -- Does this cost EXILE a card it names? sacrificesAsCost's shape, for
 -- Binding.exiledCard (Parun.Engine.Cost.payComponent's MoveThisFrom and
@@ -1552,7 +1568,10 @@ delayedDeclarations card = Map.elems (Face.delayedAbilities card) <> carriedDela
 
 -- delayedDeclarations' carried half.
 carriedDelayedAbilities :: Face.Face Card.Type.Card -> [TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
-carriedDelayedAbilities card = [ability | Effect.ArmDelayedTrigger arm <- cardAuthoredEffects card, Just ability <- [Game.carriedDelayedAbility arm]]
+carriedDelayedAbilities card = do
+  Effect.ArmDelayedTrigger arm <- cardAuthoredEffects card
+  Just ability <- [Game.carriedDelayedAbility arm]
+  pure ability
 
 -- The limbs of cardCarrierEffects that do NOT go through a grant, one face
 -- visitor per carrier. Split out so grantedModifications below can walk them
@@ -1600,7 +1619,12 @@ handActions =
     . Children.faceChildren
       Children.faceLeaves
         { Children.faceHandAction = \action -> Const.Const [HandAction.effects action],
-          Children.faceSpecialAction = \action -> Const.Const [Foldable.toList effects | SpecialAction.PerformAsASorcery effects <- [action]]
+          Children.faceSpecialAction = \action ->
+            Const.Const
+              ( do
+                  SpecialAction.PerformAsASorcery effects <- [action]
+                  pure (Foldable.toList effects)
+              )
         }
 
 -- Every effect a card AUTHORS, its pregame actions included: what
@@ -1775,14 +1799,15 @@ modalSlotsOffend armed abilityBound modal =
 armedReads :: Face.Face Card.Type.Card -> Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
 armedReads card mode =
   Set.unions
-    [ Set.union (Set.fromList (triggerConditionSlots condition)) (Set.difference (foldMap (Filter.boundSlots . snd) (triggeredAbilityFilters delayed)) own)
-    | Effect.ArmDelayedTrigger arm <- Foldable.toList (Mode.allEffects mode),
-      Just delayed <- [Map.lookup (ArmDelayedTrigger.name arm) (Face.delayedAbilities card)],
-      let condition = TriggeredAbility.condition delayed
-          modal = TriggeredAbility.modal delayed
-          declared = Modal.allTargetSlots modal
-          own = Set.unions [Event.eventBindingSlots condition, Map.keysSet declared, foldMap perPlayerSlots declared, Resolve.definedSlots (Foldable.toList (Modal.allEffects modal))]
-    ]
+    ( do
+        Effect.ArmDelayedTrigger arm <- Foldable.toList (Mode.allEffects mode)
+        Just delayed <- [Map.lookup (ArmDelayedTrigger.name arm) (Face.delayedAbilities card)]
+        let condition = TriggeredAbility.condition delayed
+            modal = TriggeredAbility.modal delayed
+            declared = Modal.allTargetSlots modal
+            own = Set.unions [Event.eventBindingSlots condition, Map.keysSet declared, foldMap perPlayerSlots declared, Resolve.definedSlots (Foldable.toList (Modal.allEffects modal))]
+        pure (Set.union (Set.fromList (triggerConditionSlots condition)) (Set.difference (foldMap (Filter.boundSlots . snd) (triggeredAbilityFilters delayed)) own))
+    )
 
 -- What performing a hand action binds, and the whole of it:
 -- Parun.Engine.Resolve.Effect.performHandAction hands applyEffect an environment holding
@@ -1865,12 +1890,13 @@ modalReadsAnnouncedX modal =
 entersTargetFilterReadsX :: Face.Face Card.Type.Card -> Bool
 entersTargetFilterReadsX face =
   or
-    [ Set.member Binding.variableX (Filter.boundSlots f)
-    | ability <- Face.triggeredAbilities face,
-      TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _) <- [TriggeredAbility.condition ability],
-      slot <- Map.elems (Modal.allTargetSlots (TriggeredAbility.modal ability)),
-      f <- Maybe.maybeToList (TargetSlot.filter slot)
-    ]
+    ( do
+        ability <- Face.triggeredAbilities face
+        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _) <- [TriggeredAbility.condition ability]
+        slot <- Map.elems (Modal.allTargetSlots (TriggeredAbility.modal ability))
+        f <- Maybe.maybeToList (TargetSlot.filter slot)
+        pure (Set.member Binding.variableX (Filter.boundSlots f))
+    )
 
 -- CR 700.2: does this mode count read the announced X?
 selectionReadsX :: ModeSelection.ModeSelection -> Bool
@@ -2053,7 +2079,13 @@ faceModals card =
 adaptGatedOnCounters :: Face.Face Card.Type.Card -> Bool
 adaptGatedOnCounters card =
   maybe False (Text.isInfixOf (Text.pack "Adapt ")) (Face.oracleText card)
-    && any gated [clause | modal <- faceModals card, mode <- Foldable.toList (Modal.modes modal), clause <- Foldable.toList (Mode.clauses mode)]
+    && any
+      gated
+      ( do
+          modal <- faceModals card
+          mode <- Foldable.toList (Modal.modes modal)
+          Foldable.toList (Mode.clauses mode)
+      )
   where
     gated clause = readsOwnCounters (Clause.condition clause) && any putsPlusOne (Clause.effects clause)
     readsOwnCounters condition = case condition of
@@ -2170,7 +2202,12 @@ modeDivisionDangles :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility C
 modeDivisionDangles mode =
   let divided =
         Map.keysSet (Map.filter (Maybe.isJust . TargetSlot.divided) (Mode.targetSlots mode))
-          <> Set.fromList [Divide.slot divide | clause <- Foldable.toList (Mode.clauses mode), Effect.Divide divide <- Foldable.toList (Clause.effects clause)]
+          <> Set.fromList
+            ( do
+                clause <- Foldable.toList (Mode.clauses mode)
+                Effect.Divide divide <- Foldable.toList (Clause.effects clause)
+                pure (Divide.slot divide)
+            )
       -- Each (ref, amount) pair whose amount is read per recipient: a damage
       -- clause, a named prevention shield (CR 615.7) and a counter placement.
       amounts = do
@@ -2181,8 +2218,16 @@ modeDivisionDangles mode =
           Effect.PreventNextDamage shield -> [(PreventNextDamage.ref shield, PreventNextDamage.quantity shield)]
           Effect.PutCounters put -> [(Just (PutCounters.ref put), PutCounters.quantity put)]
           _ -> []
-      sharing = [(slot, ref) | (Just ref, Quantity.Type.Share slot) <- amounts]
-      reads_ = Set.fromList [slot | (slot, ObjectRef.InSlot named) <- sharing, slot == named]
+      sharing = do
+        (Just ref, Quantity.Type.Share slot) <- amounts
+        pure (slot, ref)
+      reads_ =
+        Set.fromList
+          ( do
+              (slot, ObjectRef.InSlot named) <- sharing
+              Monad.guard (slot == named)
+              pure slot
+          )
       offends (slot, ref) = ref /= ObjectRef.InSlot slot || not (Set.member slot divided)
    in any offends sharing || not (Set.isSubsetOf divided reads_)
 
@@ -2194,13 +2239,14 @@ cardKindChoiceReachesPlayer = any (any offends . Modal.modes) . faceModals
   where
     offends mode =
       or
-        [ maybe True (\slot -> not (Card.poolWithin (TargetSlot.pool slot) Pool.Permanents)) (Map.lookup named (Mode.targetSlots mode))
-        | Effect.Proliferate (Just targeted) <- Foldable.toList (Mode.allEffects mode),
-          named <- case targeted of
-            AnotherCounter.EachKind (EachKind.MkEachKind named KindStep.AnotherOrRemoveOne) -> [named]
-            AnotherCounter.EachKind (EachKind.MkEachKind _ KindStep.Another) -> []
-            AnotherCounter.ChosenKind _ -> []
-        ]
+        ( do
+            Effect.Proliferate (Just targeted) <- Foldable.toList (Mode.allEffects mode)
+            named <- case targeted of
+              AnotherCounter.EachKind (EachKind.MkEachKind named KindStep.AnotherOrRemoveOne) -> [named]
+              AnotherCounter.EachKind (EachKind.MkEachKind _ KindStep.Another) -> []
+              AnotherCounter.ChosenKind _ -> []
+            pure (maybe True (\slot -> not (Card.poolWithin (TargetSlot.pool slot) Pool.Permanents)) (Map.lookup named (Mode.targetSlots mode)))
+        )
 
 -- Whether any player effect a face writes offends: its own, those it grants,
 -- and those its effects store.
@@ -2208,7 +2254,9 @@ cardWritesPlayerEffect :: (PlayerEffect.PlayerEffect -> Bool) -> Face.Face Card.
 cardWritesPlayerEffect offends card =
   let rows =
         fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
-          <> [effect | Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card]
+          <> do
+            Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
+            pure effect
    in any offends rows
 
 -- Whether any EntriesTrigger row a face writes offends.
@@ -2278,7 +2326,9 @@ cardCastLimitMovable :: Face.Face Card.Type.Card -> Bool
 cardCastLimitMovable card =
   let rows =
         fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
-          <> [effect | Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card]
+          <> do
+            Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
+            pure effect
       fixed criterion = case criterion of
         Filter.Type.And fs -> all fixed fs
         Filter.Type.Or fs -> all fixed fs
@@ -2298,7 +2348,9 @@ cardCastLimitMovable card =
 cardCastLimitCountedOutOfTurn :: Face.Face Card.Type.Card -> Bool
 cardCastLimitCountedOutOfTurn card =
   let printed = fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
-      resolved = [(duration, effect) | Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration _ effect) <- cardAuthoredEffects card]
+      resolved = do
+        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration _ effect) <- cardAuthoredEffects card
+        pure (duration, effect)
       counted effect = case effect of
         PlayerEffect.CantCastMoreThan _ _ c -> Just c
         _ -> Nothing
@@ -2314,8 +2366,12 @@ cardTapForManaRestrictions :: Face.Face Card.Type.Card -> [Maybe ManaRestriction
 cardTapForManaRestrictions card =
   let rows =
         fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
-          <> [effect | Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card]
-   in [TapForMana.restriction grant | PlayerEffect.MayTapForMana grant <- rows]
+          <> do
+            Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
+            pure effect
+   in do
+        PlayerEffect.MayTapForMana grant <- rows
+        pure (TapForMana.restriction grant)
 
 -- Unprinted: a grant whose restriction names activations, which
 -- Parun.Engine.Mana.meetRestriction can't always conjoin with the land's own.
@@ -2971,7 +3027,9 @@ protectionGroups face =
     : qualities (concatMap grantedBy (cardResolutionEffects face))
     : fmap (qualities . Maybe.mapMaybe granted . NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face)
   where
-    qualities keywords = [Protection.quality protection | Keyword.Protection protection <- keywords]
+    qualities keywords = do
+      Keyword.Protection protection <- keywords
+      pure (Protection.quality protection)
     granted modification = case modification of
       Modification.GainKeyword keyword -> Just keyword
       _ -> Nothing
@@ -2984,8 +3042,18 @@ protectionGroups face =
 protectionDomains :: [Filter.Type.Filter Keyword.Keyword] -> [(String, Bool)]
 protectionDomains qualities =
   Maybe.catMaybes
-    [ domain "color" [color | Filter.Type.HasColor color <- fmap unwritten qualities],
-      domain "card type" [cardType | Filter.Type.HasCardType cardType <- fmap unwritten qualities]
+    [ domain
+        "color"
+        ( do
+            Filter.Type.HasColor color <- fmap unwritten qualities
+            pure color
+        ),
+      domain
+        "card type"
+        ( do
+            Filter.Type.HasCardType cardType <- fmap unwritten qualities
+            pure cardType
+        )
     ]
   where
     unwritten quality = case quality of
@@ -3005,17 +3073,20 @@ protectionDomains qualities =
 protectionOffences :: Face.Face Card.Type.Card -> [String]
 protectionOffences face =
   concatMap judge (concatMap protectionDomains (protectionGroups face))
-    <> [ "protection from each holds a written quality"
-       | Set.member (Face.name face) protectionFromEach,
-         quality <- concat (protectionGroups face),
-         not (isUnwritten quality)
-       ]
+    <> do
+      Monad.guard (Set.member (Face.name face) protectionFromEach)
+      quality <- concat (protectionGroups face)
+      Monad.guard (not (isUnwritten quality))
+      pure "protection from each holds a written quality"
   where
     isUnwritten quality = case quality of
       Filter.Type.Unwritten _ -> True
       _ -> False
     judge (label, complete)
-      | Set.member (Face.name face) protectionFromEach = ["protection from each " <> label <> " misses one" | not complete]
+      | Set.member (Face.name face) protectionFromEach =
+          do
+            Monad.guard (not complete)
+            ["protection from each " <> label <> " misses one"]
       | Set.member (Face.name face) protectionListed = []
       | otherwise = ["protection from two or more of one " <> label <> " is in neither protectionFromEach nor protectionListed"]
 
@@ -3934,7 +4005,12 @@ objectRefFilters ref = case ref of
   -- source as it dealt the damage.
   ObjectRef.LastDamagerController f -> unframed [f]
   -- The arm above's source Filter, and a permanent recipient's qualifier.
-  ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) by) -> unframed (by : [qualifier | DamageRecipient.Permanent _ qualifier <- Set.toList recipients])
+  ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) by) ->
+    unframed
+      ( by : do
+          DamageRecipient.Permanent _ qualifier <- Set.toList recipients
+          pure qualifier
+      )
   ObjectRef.FromAnywhere _ -> []
   ObjectRef.OneAmong _ inner -> objectRefFilters inner
   ObjectRef.AllOf refs -> foldMap objectRefFilters refs
@@ -4357,7 +4433,11 @@ triggerConditionFilters triggerCondition = case triggerCondition of
   -- readings carry nothing, and a recipient holds no Filter.
   TriggerCondition.DealsDamage watched ->
     actingFilters (DamageTrigger.actor watched)
-      <> unframed [f | DamageRecipient.Permanent _ f <- Set.toList (DamageTrigger.recipients watched)]
+      <> unframed
+        ( do
+            DamageRecipient.Permanent _ f <- Set.toList (DamageTrigger.recipients watched)
+            pure f
+        )
   TriggerCondition.IsDealtDamage watched -> actingFilters (DealtDamage.recipient (PermanentIsDealtDamage.dealt watched))
   TriggerCondition.PlayerIsDealtDamage _ -> []
   -- CR 603.2c's batch reading of the same written form carries the same Filter,
@@ -4377,13 +4457,27 @@ triggerConditionFilters triggerCondition = case triggerCondition of
     AttackTrigger.Attacker (AttackerTrigger.MkAttackerTrigger creature target company _ while_) ->
       unframed
         ( creature
-            : [f | AttackerTarget.Permanent f <- [target]]
-              <> [f | AttackCompany.WithAnother f <- [company]]
+            : ( do
+                  AttackerTarget.Permanent f <- [target]
+                  pure f
+              )
+              <> do
+                AttackCompany.WithAnother f <- [company]
+                pure f
         )
         <> foldMap (frame Unframed . conditionFilters) while_
-    AttackTrigger.Attacked t -> unframed [AttackCount.filter count | Just count <- [AttackedTrigger.attackers t]]
+    AttackTrigger.Attacked t ->
+      unframed
+        ( do
+            Just count <- [AttackedTrigger.attackers t]
+            pure (AttackCount.filter count)
+        )
     AttackTrigger.Declaration t ->
-      unframed [AttackCount.filter count | Just count <- [DeclarationTrigger.attackers t]]
+      unframed
+        ( do
+            Just count <- [DeclarationTrigger.attackers t]
+            pure (AttackCount.filter count)
+        )
         <> foldMap (frame Unframed . conditionFilters) (DeclarationTrigger.while t)
     AttackTrigger.Unblocked f -> unframed [f]
   -- CR 509.3 names a quality of the creature that blocks or becomes blocked
@@ -5940,12 +6034,28 @@ effectFilters effect = case effect of
   -- An EachMatching ref's Filter is card text like RequireBlock's below, and the
   -- count's and the riders' Filters are as much card text as Create's. The
   -- exceptions frame themselves, BecomeCopy's arm below.
-  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) -> frame Unframed (quantityFilters quantity <> riderFilters riders <> copyOriginalReferenceFilters original) <> frame SourceHostFramed (copyOriginalFilters original) <> concatMap copyExceptionFilters exceptions <> concat [overFaces cardFilters card | CopyOriginal.Defined card <- [original]]
+  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) ->
+    frame Unframed (quantityFilters quantity <> riderFilters riders <> copyOriginalReferenceFilters original)
+      <> frame SourceHostFramed (copyOriginalFilters original)
+      <> concatMap copyExceptionFilters exceptions
+      <> concat
+        ( do
+            CopyOriginal.Defined card <- [original]
+            pure (overFaces cardFilters card)
+        )
   -- BOTH refs, RequireBlock's arm below: each EachMatching Filter is card text.
   -- The exceptions beside them carry Filters through a KEYWORD, and frame them
   -- themselves (copyExceptionFilters) -- EntryRewrite's AsCopy arm takes the same
   -- walk over the same list.
-  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject duration exceptions _) -> frame SourceHostFramed (copyOriginalFilters original <> objectRefFilters subject) <> frame Unframed (foldMap durationFilters duration <> copyOriginalReferenceFilters original) <> concatMap copyExceptionFilters exceptions <> concat [overFaces cardFilters card | CopyOriginal.Defined card <- [original]]
+  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject duration exceptions _) ->
+    frame SourceHostFramed (copyOriginalFilters original <> objectRefFilters subject)
+      <> frame Unframed (foldMap durationFilters duration <> copyOriginalReferenceFilters original)
+      <> concatMap copyExceptionFilters exceptions
+      <> concat
+        ( do
+            CopyOriginal.Defined card <- [original]
+            pure (overFaces cardFilters card)
+        )
   -- BOTH refs, CreateCopy's arm above: an EachMatching Filter is card text, and
   -- CR 707.10d's candidates are named by one.
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets quantity _ exceptions _) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters ref <> copyTargetsFilters targets) <> concatMap copyExceptionFilters exceptions
@@ -6197,13 +6307,17 @@ modalFilters modal =
 -- so every corpus lint that reads a printed activated ability has to read these
 -- too.
 grantedActivatedAbilities :: Face.Face Card.Type.Card -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
-grantedActivatedAbilities card = [ability | GrantedAbility.Activated ability <- grantedAbilities card]
+grantedActivatedAbilities card = do
+  GrantedAbility.Activated ability <- grantedAbilities card
+  pure ability
 
 -- The TRIGGERED half of the same grant, swept for the same reason: Sixth Sense's
 -- quoted "whenever this creature deals combat damage to a player" is text
 -- printed on the Aura.
 grantedTriggeredAbilities :: Face.Face Card.Type.Card -> [TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
-grantedTriggeredAbilities card = [ability | GrantedAbility.Triggered ability <- grantedAbilities card]
+grantedTriggeredAbilities card = do
+  GrantedAbility.Triggered ability <- grantedAbilities card
+  pure ability
 
 -- Every Filter the fifteen CR 613.11 rule-ability families carry, a printed
 -- face's (cardFilters) and a granted bundle's alike.
@@ -6250,33 +6364,47 @@ ruleAbilitiesFilters rules =
 
 -- The RULE kind of the same grant (CR 613.11), swept for the same reason.
 grantedRuleAbilities :: Face.Face Card.Type.Card -> [RuleAbilities.RuleAbilities]
-grantedRuleAbilities card = [ability | GrantedAbility.Rules ability <- grantedAbilities card]
+grantedRuleAbilities card = do
+  GrantedAbility.Rules ability <- grantedAbilities card
+  pure ability
 
 -- The REPLACEMENT kind of the same grant, swept for the same reason.
 grantedReplacements :: Face.Face Card.Type.Card -> [PrintedReplacement.PrintedReplacement Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
-grantedReplacements card = [ability | GrantedAbility.Replacement ability <- grantedAbilities card]
+grantedReplacements card = do
+  GrantedAbility.Replacement ability <- grantedAbilities card
+  pure ability
 
 -- The PLAYER kind of the same grant (CR 613.10), swept for the same reason.
 grantedPlayerAbilities :: Face.Face Card.Type.Card -> [PlayerStaticAbility.PlayerStaticAbility]
-grantedPlayerAbilities card = [ability | GrantedAbility.Player ability <- grantedAbilities card]
+grantedPlayerAbilities card = do
+  GrantedAbility.Player ability <- grantedAbilities card
+  pure ability
 
 -- The COST-REDUCTION kind of the same grant (CR 601.2f), swept for the same
 -- reason.
 grantedCostReductions :: Face.Face Card.Type.Card -> [CostReduction.CostReduction]
-grantedCostReductions card = [ability | GrantedAbility.SelfCostReduction ability <- grantedAbilities card]
+grantedCostReductions card = do
+  GrantedAbility.SelfCostReduction ability <- grantedAbilities card
+  pure ability
 
 -- The ALTERNATIVE-COST kind of the same grant (CR 118.9), swept for the same
 -- reason.
 grantedAlternativeCosts :: Face.Face Card.Type.Card -> [AlternativeCost.AlternativeCost]
-grantedAlternativeCosts card = [ability | GrantedAbility.SelfAlternativeCost ability <- grantedAbilities card]
+grantedAlternativeCosts card = do
+  GrantedAbility.SelfAlternativeCost ability <- grantedAbilities card
+  pure ability
 
 -- CR 708.2: the replacement effects a face-down listing's abilities carry.
 listedReplacements :: FaceDownCharacteristics.FaceDownCharacteristics (GrantedAbility.GrantedAbility Card.Type.Card) -> [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
-listedReplacements listed = [PrintedReplacement.effect r | GrantedAbility.Replacement r <- FaceDownCharacteristics.abilities listed]
+listedReplacements listed = do
+  GrantedAbility.Replacement r <- FaceDownCharacteristics.abilities listed
+  pure (PrintedReplacement.effect r)
 
 -- The STATIC kind of the same grant, swept for the same reason.
 grantedStaticAbilities :: Face.Face Card.Type.Card -> [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card)]
-grantedStaticAbilities card = [ability | GrantedAbility.Static ability <- grantedAbilities card]
+grantedStaticAbilities card = do
+  GrantedAbility.Static ability <- grantedAbilities card
+  pure ability
 
 -- Every modification this face carries, the shared walk the grant sweeps above
 -- index into. TWO sources, not one: a PRINTED static ability's modifications (CR
@@ -6540,9 +6668,15 @@ cardFilters card =
         <> unframed (Maybe.mapMaybe CostReduction.whichTargets (Face.costReductions card))
         <> concatMap (slotlessCost . specialActionFilters) (Face.specialActions card)
         <> ruleAbilitiesFilters (Projection.ruleAbilitiesOfFace card)
-        <> [(Unframed, matching) | CommanderDeckRule.AnyColorIdentity matching <- Set.toList (Face.commanderDeckRules card)]
-        <> [(Unframed, matching) | CommanderDeckRule.ChosenExtraColor matching <- Set.toList (Face.commanderDeckRules card)]
-        <> [(Unframed, PregameExile.filter exile) | exile <- Maybe.maybeToList (Face.pregameExile card)]
+        <> ( do
+               CommanderDeckRule.AnyColorIdentity matching <- Set.toList (Face.commanderDeckRules card)
+               pure (Unframed, matching)
+           )
+        <> ( do
+               CommanderDeckRule.ChosenExtraColor matching <- Set.toList (Face.commanderDeckRules card)
+               pure (Unframed, matching)
+           )
+        <> fmap (\exile -> (Unframed, PregameExile.filter exile)) (Maybe.maybeToList (Face.pregameExile card))
     )
     -- AffectedSetFramed: CR 604.3's characteristic-defining ability is a static
     -- ability whose Counts Parun.Engine.Projection.applyCharacteristicPT reads
@@ -6681,7 +6815,9 @@ encodeFace = Codec.encode (Face.Codec.codec Card.Codec.codec)
 -- Every card that loaded, each face surveyed. S.allPrintings is what fails a
 -- case over a file that did not load.
 surveyedPool :: [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [Surveyed])]
-surveyedPool loaded = [(Printing.ofCard card, fmap survey (Foldable.toList (Card.Type.faces card))) | (_, Right card) <- loaded]
+surveyedPool loaded = do
+  (_, Right card) <- loaded
+  pure (Printing.ofCard card, fmap survey (Foldable.toList (Card.Type.faces card)))
 
 -- anyFace over withMinted, for a lint a minted face owes as much as a printed
 -- one: CR 111.3's token, CR 114.4's emblem and a conjured card each answer for
@@ -7095,7 +7231,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (any (any offends . surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "no card flips a per-object coin otherwise" (fmap (S.nameOf . Printing.card) offenders) []
     rakdos <- S.printingOf s registry "Rakdos, the Showstopper"
-    let flips = [flipCoin | Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace rakdos), Maybe.isJust (FlipCoin.each flipCoin)]
+    let flips = do
+          Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace rakdos)
+          Monad.guard (Maybe.isJust (FlipCoin.each flipCoin))
+          pure flipCoin
     Spec.assertBool s (not (null flips) && not (any (offends . Effect.FlipCoin) flips)) "the real Rakdos, the Showstopper is accepted"
     Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.Coins (Quantity.Type.Literal 2)})) flips) "two coins an object are rejected"
     Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.UntilLoss})) flips) "coins an object until a loss are rejected"
@@ -7111,7 +7250,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (any (any offends . surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "no card flips for faces, or by another player, until a loss" (fmap (S.nameOf . Printing.card) offenders) []
     march <- S.printingOf s registry "Mirror March"
-    let flips = [flipCoin | Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace march), FlipCoin.count flipCoin == FlipCount.UntilLoss]
+    let flips = do
+          Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace march)
+          Monad.guard (FlipCoin.count flipCoin == FlipCount.UntilLoss)
+          pure flipCoin
     Spec.assertBool s (not (null flips) && not (any (offends . Effect.FlipCoin) flips)) "the real Mirror March is accepted"
     Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.reading = CoinReading.Heads})) flips) "an until-loss flip for faces is rejected"
     Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.flipper = PlayerRef.Relative PlayerRelation.AnyPlayer})) flips) "an until-loss flip by every player is rejected"
@@ -7263,7 +7405,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = filter (anyFace cardRemembersUnread . Printing.card) ps
         onSpell = face {Face.spell = (Face.spell face) {Modal.memory = ModeMemory.ObjectLifetime}}
         elvesFace = S.combinedFace elves
-        onMana = elvesFace {Face.activatedAbilities = [ability {ActivatedAbility.modal = (ActivatedAbility.modal ability) {Modal.memory = ModeMemory.ObjectLifetime}} | ability <- Face.activatedAbilities elvesFace]}
+        onMana = elvesFace {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = (ActivatedAbility.modal ability) {Modal.memory = ModeMemory.ObjectLifetime}}) (Face.activatedAbilities elvesFace)}
     Spec.assertBool s (remembering face && not (cardRemembersUnread face)) "Demonic Pact's trigger remembers, and is accepted"
     Spec.assertBool s (not (cardRemembersUnread (S.combinedFace porridge))) "Three Bowls of Porridge's activated ability remembers, and is accepted"
     Spec.assertBool s (cardRemembersUnread onSpell) "a spell's memory is rejected"
@@ -7275,7 +7417,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     planetarium <- S.printingOf s registry "Planetarium of Wan Shi Tong"
     let face = S.combinedFace planetarium
-        renamed n = face {Face.triggeredAbilities = [ability {TriggeredAbility.limit = TriggerLimit.OncePerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex n))} | ability <- Face.triggeredAbilities face]}
+        renamed n = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.limit = TriggerLimit.OncePerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex n))}) (Face.triggeredAbilities face)}
         offenders = filter (anyFace cardLimitDangles . Printing.card) ps
     Spec.assertBool s (not (null (Face.triggeredAbilities face)) && not (cardLimitDangles face)) "Planetarium's limit names its second clause, and is accepted"
     Spec.assertBool s (not (cardLimitDangles (renamed 0))) "as is one naming its first"
@@ -7290,7 +7432,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
         offends ability = Maybe.isNothing (TriggeredAbility.intervening ability) && TriggeredAbility.checked ability /= InterveningCheck.OnTriggerAndResolution
         offending f = any offends (triggers f)
-        doctored = face {Face.triggeredAbilities = [a {TriggeredAbility.intervening = Nothing} | a <- Face.triggeredAbilities face]}
+        doctored = face {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.intervening = Nothing}) (Face.triggeredAbilities face)}
         offenders = filter (anyFace offending . Printing.card) ps
     Spec.assertBool s (any (\a -> TriggeredAbility.checked a == InterveningCheck.OnTriggerOnly) (triggers face) && not (offending face)) "Quakebringer's checked condition is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a check with no condition"
@@ -7307,7 +7449,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
         watched = concatMap (counterTriggersOf . TriggeredAbility.condition) . triggers
         offending = any playerKindUnreached . watched
-        doctor g = face {Face.triggeredAbilities = [a {TriggeredAbility.condition = g (TriggeredAbility.condition a)} | a <- Face.triggeredAbilities face]}
+        doctor g = face {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.condition = g (TriggeredAbility.condition a)}) (Face.triggeredAbilities face)}
         rewrite g condition = case condition of
           TriggerCondition.CountersChange counterTrigger -> TriggerCondition.CountersChange (g counterTrigger)
           _ -> condition
@@ -7369,7 +7511,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     levitation <- S.combinedFace <$> S.printingOf s registry "Levitation"
     let exertsAttacking keywords = any (\keyword -> case keyword of Keyword.Exert _ -> True; _ -> False) (keywords :: [Keyword.Keyword])
         exertsForMana ability = ManaAbility.isManaAbility ability && elem CostComponent.ExertThis (Cost.Type.components (ActivatedAbility.cost ability))
-        grantedKeywords f = [keyword | Modification.GainKeyword keyword <- concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities f) <> [ModifyTarget.modification m | Effect.ModifyTarget m <- cardResolutionEffects f]]
+        grantedKeywords f = do
+          Modification.GainKeyword keyword <-
+            concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities f) <> do
+              Effect.ModifyTarget m <- cardResolutionEffects f
+              pure (ModifyTarget.modification m)
+          pure keyword
         offending f =
           (exertsAttacking (Map.keys (Face.keywords f)) && any exertsForMana (Face.activatedAbilities f))
             || any exertsForMana (grantedActivatedAbilities f)
@@ -7978,7 +8125,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- spellReadsSpent below.
         entryCountersRead readsOff rows =
           or $ do
-            rewrite <- [r | ReplacementEffect.EntryR (EntryR.MkEntryR _ r) <- rows]
+            rewrite <- do
+              ReplacementEffect.EntryR (EntryR.MkEntryR _ r) <- rows
+              pure r
             -- CR 707.9e's additional counters are the same reader one rewrite
             -- over: Altered Ego's "except it enters with X additional +1/+1
             -- counters on it" announces X on the spell and reads it at the entry.
@@ -8000,14 +8149,18 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Parun.Engine.Resolve.Effect.runEntryEffect answers with the announcement.
         entryEffectsReadX rows =
           or $ do
-            effects <- [e | ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects e)) <- rows]
+            effects <- do
+              ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects e)) <- rows
+              pure e
             pure (Resolve.hasRead StaticRead.ReadsX (Foldable.toList effects))
         -- The same rule's reader in a CR 614.1c as-enters exile: Frankenstein's
         -- Monster's "exile X creature cards", through the count or the counters
         -- each card buys.
         entryExileReadsX rows =
           or $ do
-            exile <- [e | ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ExileFromGraveyard e)) <- rows]
+            exile <- do
+              ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ExileFromGraveyard e)) <- rows
+              pure e
             q <- Foldable.toList (HowMany.quantity (ExileFromGraveyard.count exile)) <> [ExileFromGraveyard.each exile]
             pure (Set.member Binding.variableX (QuantitySlot.slots q))
         -- CR 107.3m's third reader, the enters-the-battlefield TRIGGER beside the
@@ -8041,7 +8194,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         mintedCountersReadX c = any (entryCountersReadX . flip KeywordEngine.mintedReplacementsFor 1) (Map.keys (Face.keywords c))
         -- CR 702.153a's reader: the copy's loyalty is the X its casualty cost
         -- announced (Ob Nixilis, the Adversary's "Casualty X").
-        casualtyCopyReadsX c = or [Casualty.copyLoyalty casualty == Just Loyalty.Variable | Keyword.Casualty casualty <- Set.toList (Face.keywordSet c)]
+        casualtyCopyReadsX c =
+          or
+            ( do
+                Keyword.Casualty casualty <- Set.toList (Face.keywordSet c)
+                pure (Casualty.copyLoyalty casualty == Just Loyalty.Variable)
+            )
         readsX c =
           Resolve.hasRead StaticRead.ReadsX (Card.allEffects c)
             || Face.loyalty c == Just Loyalty.Variable
@@ -8103,7 +8261,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- at the entry like entryCountersRead's counters.
         asCopyAmountRead readsOff rows =
           or $ do
-            asCopy <- [a | ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy a)) <- rows]
+            asCopy <- do
+              ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy a)) <- rows
+              pure a
             fmap readsOff (Maybe.maybeToList (AsCopy.amount asCopy))
         offends f =
           let spellDeclaresX = any declaresVariable (spellCostsOf f)
@@ -8504,8 +8664,22 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 702.16h every protection from each domain names the whole domain" $ do
     ps <- S.allPrintings s corpus
     let faces = concatMap (overFaces withMinted . Printing.card) ps
-        grouped = Set.fromList [Face.name face | face <- faces, not (all (null . protectionDomains) (protectionGroups face))]
-    Spec.assertEqWith s "no protection group is misclassified" [(Face.name face, offence) | face <- faces, offence <- protectionOffences face] []
+        grouped =
+          Set.fromList
+            ( do
+                face <- faces
+                Monad.guard (not (all (null . protectionDomains) (protectionGroups face)))
+                pure (Face.name face)
+            )
+    Spec.assertEqWith
+      s
+      "no protection group is misclassified"
+      ( do
+          face <- faces
+          offence <- protectionOffences face
+          pure (Face.name face, offence)
+      )
+      []
     Spec.assertEqWith s "no card is classified both ways" (Set.intersection protectionFromEach protectionListed) Set.empty
     Spec.assertEqWith s "every classified card prints such a group" (Set.difference (Set.union protectionFromEach protectionListed) grouped) Set.empty
   -- The rejecting direction, one limb of protectionGroups each: Iridescent

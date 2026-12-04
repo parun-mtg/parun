@@ -3,6 +3,7 @@
 -- a replay played on (Parun.Web.Replay).
 module Parun.Web.BotSettings where
 
+import qualified Control.Monad as Monad
 import qualified Data.Text as Text
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Types.Difficulty as Difficulty
@@ -45,7 +46,17 @@ botView suffix pickLevel pickStyle (level, style) =
         "select"
         [kind, "deck-menu"]
         [Element.attr "id" (Text.pack field), Element.on "change" event]
-        [ Element.el "option" [] ([Element.attr "value" (Text.pack value)] <> [Element.attr "selected" Text.empty | option == current]) [Element.string label]
-        | option <- [minBound .. maxBound],
-          let (value, label) = nameOf option
-        ]
+        ( do
+            option <- [minBound .. maxBound]
+            let (value, label) = nameOf option
+            pure
+              ( Element.el
+                  "option"
+                  []
+                  ( [Element.attr "value" (Text.pack value)] <> do
+                      Monad.guard (option == current)
+                      [Element.attr "selected" Text.empty]
+                  )
+                  [Element.string label]
+              )
+        )

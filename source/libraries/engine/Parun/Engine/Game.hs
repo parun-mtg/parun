@@ -236,7 +236,18 @@ markChosenExile pile card gs =
 -- cards by it, so the latest stamp is "last" there too. Nothing for none.
 lastExiled :: [ObjectId.ObjectId] -> GameState.GameState -> Maybe ObjectId.ObjectId
 lastExiled cards gs =
-  fmap snd (Maybe.listToMaybe (List.sortOn Ord.Down [(Object.timestamp obj, o) | o <- cards, Just obj <- [lookupObject o gs]]))
+  fmap
+    snd
+    ( Maybe.listToMaybe
+        ( List.sortOn
+            Ord.Down
+            ( do
+                o <- cards
+                Just obj <- [lookupObject o gs]
+                pure (Object.timestamp obj, o)
+            )
+        )
+    )
 
 -- CR 400.1 / 400.11: the zone an object is in, Nothing for an id naming no
 -- object and for one outside the game (GameState.outsideCopies). The zone read
@@ -251,7 +262,7 @@ zoneOf oid gs
 -- `pid` owns outside the game, and for the copies a StoredEffects.copyCasts row
 -- lets them cast, which a priority action may play or cast.
 standInsOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-standInsOf pid gs = [oid | oid <- Map.keys (GameState.outsideFinds gs) <> Map.keys (GameState.copyStandIns gs), fmap Object.owner (lookupObject oid gs) == Just pid]
+standInsOf pid gs = filter (\oid -> fmap Object.owner (lookupObject oid gs) == Just pid) (Map.keys (GameState.outsideFinds gs) <> Map.keys (GameState.copyStandIns gs))
 
 -- CR 601.3: the StoredEffects.copyCasts row a copy Parun.Engine.Event.offerOutside
 -- stood in for (GameState.copyStandIns) permits; Nothing for any other object
@@ -439,7 +450,11 @@ tokenOfLot owner printing lot ts =
 -- The permanents that ARE a die (Object.die), in id order: what "reroll any
 -- die" reaches outside a roll (Pippa, Duchess of Dice's rulings).
 diceOnBattlefield :: GameState.GameState -> [ObjectId.ObjectId]
-diceOnBattlefield gs = [oid | oid <- Set.toAscList (GameState.battlefield gs), Just obj <- [lookupObject oid gs], Maybe.isJust (Object.die obj)]
+diceOnBattlefield gs = do
+  oid <- Set.toAscList (GameState.battlefield gs)
+  Just obj <- [lookupObject oid gs]
+  Monad.guard (Maybe.isJust (Object.die obj))
+  pure oid
 
 freshPrintingId :: GameState.GameState -> (PrintingId.PrintingId, GameState.GameState)
 freshPrintingId gs =
@@ -679,7 +694,12 @@ sideDeckBack oid gs = case fmap Object.source (lookupObject oid gs) of
 sideDeckBackOf :: Card.Type.Card -> Maybe SideDeck.SideDeck
 sideDeckBackOf card =
   let printed subtype = any (elem subtype . TypeLine.subtypes . Face.typeLine) (Card.Type.faces card)
-   in Maybe.listToMaybe [kind | (subtype, kind) <- [(Subtype.Attraction, SideDeck.Attraction), (Subtype.Contraption, SideDeck.Contraption)], printed subtype]
+   in Maybe.listToMaybe
+        ( do
+            (subtype, kind) <- [(Subtype.Attraction, SideDeck.Attraction), (Subtype.Contraption, SideDeck.Contraption)]
+            Monad.guard (printed subtype)
+            pure kind
+        )
 
 -- | CR 108.2a: is this a nontraditional card? A card type CR 309.1, 311.1,
 -- 312.1, 313.1 and 314.1 see only on one, or a supplementary deck's back
@@ -960,7 +980,13 @@ atPosition position source zone pid gs =
 -- Each library's top card, by its player; a player with an empty library is
 -- absent.
 libraryTops :: GameState.GameState -> Map.Map PlayerId.PlayerId ObjectId.ObjectId
-libraryTops gs = Map.fromList [(pid, top) | pid <- Map.keys (GameState.players gs), Just top <- [topOf Zone.Library pid gs]]
+libraryTops gs =
+  Map.fromList
+    ( do
+        pid <- Map.keys (GameState.players gs)
+        Just top <- [topOf Zone.Library pid gs]
+        pure (pid, top)
+    )
 
 -- | CR 401.5: the top card of a player's library, unless it became the top while
 -- a spell is being cast or an ability activated (Scratch.announcedTops) or
@@ -3400,7 +3426,11 @@ areOpponents gs = Teams.areOpponents (teams gs)
 -- keeping their row equal keeps every member's Player.life the team's.
 lifeSharers :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 lifeSharers pid gs =
-  pid : [other | GameSettings.sharedTeamLife (MatchScope.settings (GameState.match gs)), other <- Map.keys (GameState.players gs), Teams.sameTeam (teams gs) pid other]
+  pid : do
+    Monad.guard (GameSettings.sharedTeamLife (MatchScope.settings (GameState.match gs)))
+    other <- Map.keys (GameState.players gs)
+    Monad.guard (Teams.sameTeam (teams gs) pid other)
+    pure other
 
 -- CR 810.10: the players whose counters of this kind are this player's -- the
 -- player, and in Two-Headed Giant every teammate (CR 102.3) for poison, which the
@@ -3410,7 +3440,12 @@ lifeSharers pid gs =
 -- Archenemy Commander, whose teams share life but not poison.
 counterSharers :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 counterSharers kind pid gs =
-  pid : [other | kind == PlayerCounterKind.Poison, GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)), other <- Map.keys (GameState.players gs), Teams.sameTeam (teams gs) pid other]
+  pid : do
+    Monad.guard (kind == PlayerCounterKind.Poison)
+    Monad.guard (GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)))
+    other <- Map.keys (GameState.players gs)
+    Monad.guard (Teams.sameTeam (teams gs) pid other)
+    pure other
 
 -- CR 122.1 / 810.10b: remove up to this many counters of this kind from this
 -- player, floored at what they have, off the team's shared count where every
@@ -3531,7 +3566,12 @@ primaryOf gs pid =
   let seats = filter (\p -> List.elem p (stillPlaying gs) || not (mate p)) (GameState.seating gs)
       mate = Turn.sharesTurn gs pid
       before = drop (length seats - 1) seats <> seats
-   in case [seat | (previous, seat) <- zip before seats, mate seat, not (mate previous)] of
+   in case ( do
+               (previous, seat) <- zip before seats
+               Monad.guard (mate seat)
+               Monad.guard (not (mate previous))
+               pure seat
+           ) of
         primary : _ -> primary
         [] -> pid
 
@@ -4132,7 +4172,10 @@ wouldCreateTokensThisTurn pid gs = Set.member pid (Turn.tallyThisTurn TurnRegist
 -- entered this turn: an entry mints none (Parun.Engine.Event.sampleControl).
 controlChangesThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [ControlChanged.ControlChanged]
 controlChangesThisTurn oid gs =
-  [change | GameEvent.ControlChanged change <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)), ControlChanged.object change == oid]
+  do
+    GameEvent.ControlChanged change <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
+    Monad.guard (ControlChanged.object change == oid)
+    pure change
 
 -- CR 110.2 / 608.2i: this object's first controller this turn: the `before`
 -- of its first control change, else `current`, the controller it has or last
@@ -4156,15 +4199,29 @@ enteredUnderThisTurn oid current gs
 discardedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Bool
 discardedThisTurn oid gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
-      discards = [d | GameEvent.Discarded d <- events]
-      exiledForMadness = Set.fromList [Discarded.card d | d <- discards, Maybe.isJust (Discarded.madness d)]
+      discards = do
+        GameEvent.Discarded d <- events
+        pure d
+      exiledForMadness =
+        Set.fromList
+          ( do
+              d <- discards
+              Monad.guard (Maybe.isJust (Discarded.madness d))
+              pure (Discarded.card d)
+          )
       declined moved =
         let change = Moved.change moved
          in ZoneChange.object change == oid
               && ZoneChange.from change == Zone.Exile
               && Set.member (ZoneChange.departed change) exiledForMadness
               && fmap Cause.source (Moved.causedBy moved) == Just (ZoneChange.departed change)
-   in discardedThisTurnBy Nothing oid gs || any declined [m | GameEvent.Moved m <- events]
+   in discardedThisTurnBy Nothing oid gs
+        || any
+          declined
+          ( do
+              GameEvent.Moved m <- events
+              pure m
+          )
 
 -- CR 400.7 / 608.2i: the zone change this turn that made this object the object
 -- it is now, keyed on the ARRIVAL's id. Every arrival counts: a move's leading
@@ -4904,10 +4961,11 @@ attackersDeclaredThisTurn gs pid =
   Natural.length
     ( Set.toList
         ( Set.fromList
-            [ AttackerDeclared.attacker declared
-            | declared <- Foldable.toList (attacksInLog (Turn.eventsThisTurn gs)),
-              AttackerDeclared.attackingPlayer declared == pid
-            ]
+            ( do
+                declared <- Foldable.toList (attacksInLog (Turn.eventsThisTurn gs))
+                Monad.guard (AttackerDeclared.attackingPlayer declared == pid)
+                pure (AttackerDeclared.attacker declared)
+            )
         )
     )
 
@@ -4918,10 +4976,11 @@ attackersDeclaredThisTurn gs pid =
 attackedThisTurnBy :: GameState.GameState -> PlayerId.PlayerId -> Set.Set AttackTarget.AttackTarget
 attackedThisTurnBy gs pid =
   Set.fromList
-    [ AttackerDeclared.target declared
-    | declared <- Foldable.toList (attacksInLog (Turn.eventsThisTurn gs)),
-      AttackerDeclared.attackingPlayer declared == pid
-    ]
+    ( do
+        declared <- Foldable.toList (attacksInLog (Turn.eventsThisTurn gs))
+        Monad.guard (AttackerDeclared.attackingPlayer declared == pid)
+        pure (AttackerDeclared.target declared)
+    )
 
 -- CR 508.1a: a log's attacker declarations, in order.
 attacksInLog :: Seq.Seq LoggedEvent.LoggedEvent -> Seq.Seq AttackerDeclared.AttackerDeclared

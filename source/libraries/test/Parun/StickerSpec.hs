@@ -145,7 +145,10 @@ tightropeBoard dataRoot s registry land lands card = do
   loaded <- StickerSheets.loadRoot root
   landPrinting <- S.printingOf s registry land
   cardPrinting <- S.printingOf s registry card
-  let sheets = [sheet | (_, Right sheet) <- loaded, StickerSheet.name sheet == Text.pack "Eldrazi Guacamole Tightrope"]
+  let sheets = do
+        (_, Right sheet) <- loaded
+        Monad.guard (StickerSheet.name sheet == Text.pack "Eldrazi Guacamole Tightrope")
+        pure sheet
       (oid, base) = S.addGraveyardCard cardPrinting S.alice (mainPhaseForAlice (S.landsFor landPrinting S.alice lands (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))))
   pure (oid, Sticker.put S.alice oid (aliceSticker 0 StickerKind.Ability 1) Nothing base)
 
@@ -173,7 +176,12 @@ committedSheets :: DataRoot.DataRoot -> IO [StickerSheet.StickerSheet]
 committedSheets dataRoot = do
   let root = StickerSheets.rootIn dataRoot
   loaded <- StickerSheets.loadRoot root
-  let byName = Map.fromList [(StickerSheet.name sheet, sheet) | (_, Right sheet) <- loaded]
+  let byName =
+        Map.fromList
+          ( do
+              (_, Right sheet) <- loaded
+              pure (StickerSheet.name sheet, sheet)
+          )
   pure (Maybe.mapMaybe (\n -> Map.lookup (Text.pack n) byName) ["Night Brushwagg Ringmaster", "Slimy Burrito Illusion", "Contortionist Otter Storm", "Ancestral Hot Dog Minotaur"])
 
 -- One Oracle line, "{TK}{TK} — rest", as its ticket count and its rest.
@@ -266,7 +274,12 @@ withJuggler dataRoot = do
   sheets <- committedSheets dataRoot
   let root = StickerSheets.rootIn dataRoot
   loaded <- StickerSheets.loadRoot root
-  pure (sheets <> [sheet | (_, Right sheet) <- loaded, StickerSheet.name sheet == Text.pack "Unsanctioned Ancient Juggler"])
+  pure
+    ( sheets <> do
+        (_, Right sheet) <- loaded
+        Monad.guard (StickerSheet.name sheet == Text.pack "Unsanctioned Ancient Juggler")
+        pure sheet
+    )
 
 -- The names an object shows, as text.
 nameTexts :: ObjectId.ObjectId -> GameState.GameState -> [Text.Text]
@@ -279,7 +292,10 @@ namingTarget oid p = case p of
   _ -> S.identityAnswer p
 
 stickersIn :: Zone.Zone -> GameState.GameState -> [(Seq.Seq StickerPlacement.StickerPlacement, Timestamp.Timestamp)]
-stickersIn zone gs = [(Object.stickers obj, Object.timestamp obj) | oid <- Game.zoneMembers zone S.alice gs, Just obj <- [Game.lookupObject oid gs]]
+stickersIn zone gs = do
+  oid <- Game.zoneMembers zone S.alice gs
+  Just obj <- [Game.lookupObject oid gs]
+  pure (Object.stickers obj, Object.timestamp obj)
 
 -- Answers ChooseCopyTarget with `oid`.
 copying :: ObjectId.ObjectId -> Prompt.Prompt r -> r
@@ -445,11 +461,13 @@ castKicking kicks ref card gs =
 
 -- The battlefield objects `after` has that `before` did not.
 arrivals :: GameState.GameState -> GameState.GameState -> [ObjectId.ObjectId]
-arrivals before after = [oid | oid <- Set.toList (GameState.battlefield after), Set.notMember oid (GameState.battlefield before)]
+arrivals before after = filter (\oid -> Set.notMember oid (GameState.battlefield before)) (Set.toList (GameState.battlefield after))
 
 -- The characteristics each GameEvent.SpellCast in the log recorded.
 castSnapshots :: GameState.GameState -> [PC.ProjectedCharacteristics]
-castSnapshots gs = [SpellWasCast.characteristics w | GameEvent.SpellCast w <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))]
+castSnapshots gs = do
+  GameEvent.SpellCast w <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
+  pure (SpellWasCast.characteristics w)
 
 -- alice's Wicker Picker beside `lands` Forests, her sheets and `tickets`
 -- tickets, in her main phase, with `card` in her hand.
@@ -543,7 +561,10 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
                 ptStickers = Foldable.toList (StickerSheet.powerToughness sheet)
                 ptText p = Text.pack (show (PowerToughnessSticker.power p) <> "/" <> show (PowerToughnessSticker.toughness p))
                 keywordsAgree a (_, rest) =
-                  let printed = [Oracle.Keyword.printed Text.empty k | (k, n) <- Map.toList (AbilitySticker.keywords a), _ <- [1 .. n]]
+                  let printed = do
+                        (k, n) <- Map.toList (AbilitySticker.keywords a)
+                        _ <- [1 .. n]
+                        pure (Oracle.Keyword.printed Text.empty k)
                    in not (null (AbilitySticker.abilities a)) || not (null (AbilitySticker.castingPermissions a)) || any (\p -> length p /= 1) printed || List.sort (Normalise.normalise (CardName.MkCardName Text.empty) rest) == List.sort (fmap Text.toLower (concat printed))
                 checks =
                   [ ("file named for the sheet", Slug.unwrap (Slug.fromText (StickerSheet.name sheet)) <> Text.pack ".json" == Text.pack (reverse (takeWhile (/= '/') (reverse path)))),
@@ -555,7 +576,10 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
                     ("P/T values", fmap ptText ptStickers == fmap snd ptLines),
                     ("keyword stickers", and (zipWith keywordsAgree abilityStickers abilityLines))
                   ]
-             in case [what | (what, False) <- checks] of
+             in case ( do
+                         (what, False) <- checks
+                         pure what
+                     ) of
                   [] -> Nothing
                   failed -> Just (path <> ": " <> show failed)
     Spec.assertEqWith s "every sheet agrees with its text" (Maybe.mapMaybe offends loaded) []
@@ -953,7 +977,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         stickered = Sticker.put S.alice bearsId otter (Just 1) g1
         (_, staged) = S.spellOnStack clone S.alice stickered
         cloned = S.settleSba (S.runPure (copying bearsId) staged Stack.resolveTop)
-        clones = [oid | oid <- Set.toList (GameState.battlefield cloned), Set.notMember oid (GameState.battlefield stickered)]
+        clones = filter (\oid -> Set.notMember oid (GameState.battlefield stickered)) (Set.toList (GameState.battlefield cloned))
     Spec.assertEqWith s "CR 707.2 the Clone is named Grizzly Bears" (fmap (\oid -> nameTexts oid cloned) clones) [[Text.pack "Grizzly Bears"]]
     Spec.assertEqWith s "while the original is Grizzly Otter Bears" (nameTexts bearsId cloned) [Text.pack "Grizzly Otter Bears"]
   -- The positions run to the longest name, and a shorter one takes the word at
@@ -1410,7 +1434,14 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "the five sheets load" (length sheets) 5
     Spec.assertEqWith s "CR 123.3c four, two, none and none" (fmap (\ref -> Sticker.ticketCost ref gs) [jugglerIndestructible, otterFiveOne, night, aliceSticker 2 StickerKind.Art 0]) [4, 2, 0, 0]
     Spec.assertEqWith s "CR 123.8 Otter's sticker is a 5/1" (Game.stickerContent otterFiveOne gs) (Just (StickerContent.PowerToughness PowerToughnessSticker.MkPowerToughnessSticker {PowerToughnessSticker.tickets = 2, PowerToughnessSticker.power = 5, PowerToughnessSticker.toughness = 1}))
-    Spec.assertEqWith s "CR 123.7 Juggler's second ability sticker is indestructible" [Map.keys (AbilitySticker.keywords a) | Just (StickerContent.Ability a) <- [Game.stickerContent jugglerIndestructible gs]] [[Keyword.Indestructible]]
+    Spec.assertEqWith
+      s
+      "CR 123.7 Juggler's second ability sticker is indestructible"
+      ( do
+          Just (StickerContent.Ability a) <- [Game.stickerContent jugglerIndestructible gs]
+          pure (Map.keys (AbilitySticker.keywords a))
+      )
+      [[Keyword.Indestructible]]
   -- A player or self-cost ability on an ability sticker, or a keyword rule
   -- 702 states as a static ability, does not reach the stickered object: the
   -- gates in front of them ask no sticker, and no sheet prints one.
@@ -1429,7 +1460,16 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
           GrantedAbility.Triggered _ -> False
           GrantedAbility.Replacement _ -> False
         offends a = any selfOnly (AbilitySticker.abilities a) || not (null (KeywordEngine.mintedStaticAbilitiesOf (Map.keysSet (AbilitySticker.keywords a))))
-    Spec.assertEqWith s "no such sheet" [StickerSheet.name sheet | (_, Right sheet) <- loaded, a <- Foldable.toList (StickerSheet.abilities sheet), offends a] []
+    Spec.assertEqWith
+      s
+      "no such sheet"
+      ( do
+          (_, Right sheet) <- loaded
+          a <- Foldable.toList (StickerSheet.abilities sheet)
+          Monad.guard (offends a)
+          pure (StickerSheet.name sheet)
+      )
+      []
   -- Mystic Doom Sandwich's second ability sticker on an attacking Grizzly
   -- Bears, against bob's untapped Goblin Piker; the unstickered Bears is the
   -- control.
@@ -1438,7 +1478,10 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     loaded <- StickerSheets.loadRoot root
     bears <- S.printingOf s registry "Grizzly Bears"
     piker <- S.printingOf s registry "Goblin Piker"
-    let sheets = [sheet | (_, Right sheet) <- loaded, StickerSheet.name sheet == Text.pack "Mystic Doom Sandwich"]
+    let sheets = do
+          (_, Right sheet) <- loaded
+          Monad.guard (StickerSheet.name sheet == Text.pack "Mystic Doom Sandwich")
+          pure sheet
         sandwich = aliceSticker 0 StickerKind.Ability 1
     case S.combatBoardOf [bears] [piker] of
       (board, [bearsId], [pikerId]) -> do
@@ -1459,7 +1502,10 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     let root = StickerSheets.rootIn dataRoot
     loaded <- StickerSheets.loadRoot root
     bears <- S.printingOf s registry "Grizzly Bears"
-    let sheets = [sheet | (_, Right sheet) <- loaded, StickerSheet.name sheet == Text.pack "Trained Blessed Mind"]
+    let sheets = do
+          (_, Right sheet) <- loaded
+          Monad.guard (StickerSheet.name sheet == Text.pack "Trained Blessed Mind")
+          pure sheet
         base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
         filled n gs = List.foldl' (\g _ -> snd (S.addGraveyardCard bears S.alice g)) gs [1 .. n :: Int]
         threshold = aliceSticker 0 StickerKind.Ability 1
@@ -1494,7 +1540,10 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     forest <- S.printingOf s registry "Forest"
     bears <- S.printingOf s registry "Grizzly Bears"
     jailer <- S.printingOf s registry "Yixlid Jailer"
-    let sheets = [sheet | (_, Right sheet) <- loaded, StickerSheet.name sheet == Text.pack "Eldrazi Guacamole Tightrope"]
+    let sheets = do
+          (_, Right sheet) <- loaded
+          Monad.guard (StickerSheet.name sheet == Text.pack "Eldrazi Guacamole Tightrope")
+          pure sheet
         (card, base) = S.addGraveyardCard bears S.alice (mainPhaseForAlice (S.landsFor forest S.alice 2 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))))
         stickered = Sticker.put S.alice card (aliceSticker 0 StickerKind.Ability 1) Nothing base
         (_, jailed) = S.addPermanent jailer S.bob base
@@ -1662,7 +1711,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         stickered = Sticker.put S.alice bearsId hotDogFlying Nothing (Sticker.put S.alice bearsId otterFiveOne Nothing g1)
         (_, staged) = S.spellOnStack clone S.alice stickered
         cloned = S.settleSba (S.runPure (copying bearsId) staged Stack.resolveTop)
-        clones = [oid | oid <- Game.zoneMembers Zone.Battlefield S.alice cloned, oid /= bearsId]
+        clones = filter (\oid -> oid /= bearsId) (Game.zoneMembers Zone.Battlefield S.alice cloned)
         shape oid = (Projection.powerOf oid cloned, Projection.toughnessOf oid cloned, Projection.hasKeyword Keyword.Flying oid cloned)
     Spec.assertEqWith s "CR 707.2 the Clone is a 2/2 without flying" (fmap shape clones) [(Just 2, Just 2, False)]
     Spec.assertEqWith s "and the Bears it copied is a 5/1 that flies" (shape bearsId) (Just 5, Just 1, True)
@@ -1962,7 +2011,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         ((_, returned), targets) = case Activatable.abilitiesFor scampId board of
           [ability] -> State.runState (Engine.runGame recording board (Activate.activateAbility S.alice scampId ability >> Stack.resolveTop)) []
           _ -> (((), board), [])
-        arrived = [oid | oid <- Set.toList (GameState.battlefield returned), Set.notMember oid (GameState.battlefield board)]
+        arrived = filter (\oid -> Set.notMember oid (GameState.battlefield board)) (Set.toList (GameState.battlefield returned))
     Spec.assertEqWith s "CR 123.3 the Bears card in the graveyard has the art sticker" (stickerKindsOn bearsCard stickered, stickerKindsOn giantCard stickered) ([StickerKind.Art], [])
     Spec.assertEqWith s "CR 123.4 only the stickered Bears is a legal target, so nobody was asked" targets []
     Spec.assertEqWith s "CR 123.5 the returned Bears keeps its sticker and has haste" (fmap (\oid -> (stickerKindsOn oid returned, Projection.hasKeyword Keyword.Haste oid returned)) arrived) [([StickerKind.Art], True)]

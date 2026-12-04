@@ -3889,7 +3889,10 @@ mayhemSpec s registry = Spec.describe s "Mayhem" $ do
         oscorpIn gs = case Scenario.namedObjects Existence.Live (S.printingName oscorp) gs of
           oid : _ -> Just oid
           [] -> Nothing
-        plays gs = [oid | A.Play oid _ <- Action.legalActions S.alice gs, Game.zoneOf oid gs == Just Zone.Graveyard]
+        plays gs = do
+          A.Play oid _ <- Action.legalActions S.alice gs
+          Monad.guard (Game.zoneOf oid gs == Just Zone.Graveyard)
+          pure oid
         played = case oscorpIn discarded of
           Just oid ->
             let entered = S.runPure S.identityAnswer discarded (Cast.playLand Settle.none False S.alice oid Nothing)
@@ -4129,7 +4132,7 @@ dominionUpkeep answer resolved =
 -- How many permanents alice controls that bob owns, and that carol owns.
 dominionHaul :: GameState.GameState -> (Int, Int)
 dominionHaul gs =
-  let taken owner = length [oid | oid <- Projection.controls S.alice gs, fmap Object.owner (Game.lookupObject oid gs) == Just owner]
+  let taken owner = length (filter (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just owner) (Projection.controls S.alice gs))
    in (taken S.bob, taken S.carol)
 
 epicSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -4357,7 +4360,13 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
             (place S.addGraveyardCard buried (place S.addPermanent (anthem : extra <> lands) (Setup.emptyGame S.bothPlayers)))
 
         plain gs = filter (\(oid, name, facing) -> Cast.castable S.alice oid name facing gs) (Cast.castProposals (const True) S.alice gs)
-        offered gs = Set.fromList [S.nameOf card | (oid, _, _) <- Cast.castableSpells S.alice gs, Just card <- [Game.cardOf oid gs]]
+        offered gs =
+          Set.fromList
+            ( do
+                (oid, _, _) <- Cast.castableSpells S.alice gs
+                Just card <- [Game.cardOf oid gs]
+                pure (S.nameOf card)
+            )
         names = Set.fromList . fmap (CardName.MkCardName . Text.pack)
     Spec.assertEqWith s "under the anthem alone only Think Twice is cast from the graveyard" (offered (board [])) (names ["Think Twice"])
     Spec.assertEqWith s "and the enumeration offers what the plain one does" (Cast.castableSpells S.alice (board [])) (plain (board []))
@@ -4527,8 +4536,8 @@ announcedTopSpec s registry = Spec.describe s "CR 401.5" $ do
       board library held =
         let alice =
               (S.battlefield S.alice [S.ready (S.aliased "snoop" (S.permanent "Conspicuous Snoop")), S.ready (S.aliased "other" (S.permanent "Goblin Piker")), S.ready (S.permanent "Mountain"), S.ready (S.permanent "Island")])
-                { Seat.hand = Seq.fromList [S.aliased alias (S.cardSetup name) | (alias, name) <- held],
-                  Seat.library = Seq.fromList ([S.aliased alias (S.cardSetup name) | (alias, name) <- library] <> replicate 3 (S.cardSetup "Island"))
+                { Seat.hand = Seq.fromList (fmap (\(alias, name) -> S.aliased alias (S.cardSetup name)) held),
+                  Seat.library = Seq.fromList (fmap (\(alias, name) -> S.aliased alias (S.cardSetup name)) library <> replicate 3 (S.cardSetup "Island"))
                 }
          in S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
       idOf :: (Stack.HasCallStack) => String -> Staged.Staged -> m ObjectId.ObjectId
@@ -4562,8 +4571,8 @@ announcedTopSpec s registry = Spec.describe s "CR 401.5" $ do
       nocturnusBoard library held =
         let alice =
               (S.battlefield S.alice [S.permanent "Future Sight", S.aliased "nocturnus" (S.permanent "Vampire Nocturnus"), S.ready (S.aliased "leafkin" (S.permanent "Leafkin Avenger")), S.ready (S.aliased "forest" (S.permanent "Forest"))])
-                { Seat.hand = Seq.fromList [S.aliased alias (S.cardSetup name) | (alias, name) <- held],
-                  Seat.library = Seq.fromList ([S.aliased alias (S.cardSetup name) | (alias, name) <- library] <> replicate 3 (S.cardSetup "Island"))
+                { Seat.hand = Seq.fromList (fmap (\(alias, name) -> S.aliased alias (S.cardSetup name)) held),
+                  Seat.library = Seq.fromList (fmap (\(alias, name) -> S.aliased alias (S.cardSetup name)) library <> replicate 3 (S.cardSetup "Island"))
                 }
          in S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
       leafkinFirst :: ObjectId.ObjectId -> Prompt.Prompt r -> r

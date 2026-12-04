@@ -1,5 +1,6 @@
 module Parun.Engine.Activatable where
 
+import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
@@ -412,8 +413,18 @@ loyaltyOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.Activate
 loyaltyOk pid srcId ability gs =
   not (Loyalty.isLoyaltyCost (ActivatedAbility.cost ability))
     || let grants = PlayerEffect.loyaltyGrants pid srcId gs
-           additional = length [() | LoyaltyClause.OncePerTurn <- grants]
-           times = maximum (1 : [n | LoyaltyClause.TimesEachTurn n <- grants])
+           additional =
+             length
+               ( do
+                   LoyaltyClause.OncePerTurn <- grants
+                   pure ()
+               )
+           times =
+             maximum
+               ( 1 : do
+                   LoyaltyClause.TimesEachTurn n <- grants
+                   pure n
+               )
            grace = Natural.toIntSaturating times - 1 + additional
         in (Turn.sorcerySpeedWindow pid gs || LoyaltyClause.Window `elem` grants)
              && (not (loyaltyActivatedThisTurn srcId gs) || graceUsed pid srcId gs < grace)
@@ -442,11 +453,11 @@ loyaltyActivatedThisTurn srcId gs = any (loyaltyOf . LoggedEvent.event) (Turn.ev
 graceUsed :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Int
 graceUsed pid srcId gs =
   let activators =
-        [ PastActivation.activator past
-        | past <- Foldable.toList (Turn.activationsThisTurn gs),
-          ObjectSnapshot.object (PastActivation.source past) == srcId,
-          any (Loyalty.isLoyaltyCost . ActivatedAbility.cost) (PastActivation.ability past)
-        ]
+        do
+          past <- Foldable.toList (Turn.activationsThisTurn gs)
+          Monad.guard (ObjectSnapshot.object (PastActivation.source past) == srcId)
+          Monad.guard (any (Loyalty.isLoyaltyCost . ActivatedAbility.cost) (PastActivation.ability past))
+          pure (PastActivation.activator past)
       theirs = length (filter (== pid) activators)
    in case activators of
         first : _ | first == pid -> theirs - 1
@@ -680,7 +691,11 @@ criterionReadsX cost = not (all (null . CostAmount.Engine.criterionReadsOfX) (Co
 gateXs :: Maybe Natural.Type.Natural -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
 gateXs mCeiling floorX pid srcId gs cost =
   let compared = fmap (Filter.measureOf . Measures.measure) (concatMap CostAmount.Engine.criterionReadsOfX (Cost.Type.components cost))
-      totals = [x | x <- Cost.totallingXs pid srcId gs cost, x > floorX, all (x <=) mCeiling]
+      totals = do
+        x <- Cost.totallingXs pid srcId gs cost
+        Monad.guard (x > floorX)
+        Monad.guard (all (x <=) mCeiling)
+        pure x
    in floorX : Set.toAscList (Set.fromList (breakpointXs [0, 1] mCeiling floorX gs compared <> totals))
 
 -- The values of X, past the floor and up to CR 101.1's ceiling, lying at one of
@@ -690,8 +705,18 @@ gateXs mCeiling floorX pid srcId gs cost =
 breakpointXs :: [Integer] -> Maybe Natural.Type.Natural -> Natural.Type.Natural -> GameState.GameState -> [Filter.View -> Maybe Integer] -> [Natural.Type.Natural]
 breakpointXs offsets mCeiling floorX gs compared =
   let viewOf = Projection.viewsOf gs
-      values = [v | readOf <- compared, oid <- Map.keys (GameState.objects gs), Just v <- [readOf (viewOf oid)]]
-   in [n | v <- values, offset <- offsets, Just n <- [Integer.toNatural (v + offset)], n > floorX, all (n <=) mCeiling]
+      values = do
+        readOf <- compared
+        oid <- Map.keys (GameState.objects gs)
+        Just v <- [readOf (viewOf oid)]
+        pure v
+   in do
+        v <- values
+        offset <- offsets
+        Just n <- [Integer.toNatural (v + offset)]
+        Monad.guard (n > floorX)
+        Monad.guard (all (n <=) mCeiling)
+        pure n
 
 -- Does a target slot read CR 601.2b's X, through its computed bound
 -- (TargetSlot.amount: Sidisi, Regent of the Mire's "mana value X plus 1",

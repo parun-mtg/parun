@@ -293,13 +293,30 @@ spec s registry = Spec.describe s "Bot" $ do
     let attackers = fmap ObjectId.MkObjectId [8 .. 11]
         bands = filter ((> 1) . length) (List.subsequences attackers)
         disjoint a b = null (List.intersect a b)
-        declarations = [[]] <> fmap pure bands <> [[a, b] | a <- bands, b <- bands, a < b, disjoint a b]
+        declarations =
+          [[]] <> fmap pure bands <> do
+            a <- bands
+            b <- bands
+            Monad.guard (a < b)
+            Monad.guard (disjoint a b)
+            pure [a, b]
     Spec.assertEqWith s "bands" (drawn (Prompt.DeclareBands decider S.alice attackers)) (Set.fromList (fmap (List.sort . fmap Set.fromList) declarations))
 
   -- CR 612.2: Sleight of Mind swaps any color word for any other.
   Spec.it s "swaps any two different words of the family" $ do
     let colors = fmap TextWord.ColorWord [minBound .. maxBound]
-    Spec.assertEqWith s "swaps" (drawn (Prompt.ChooseWordSwap decider S.alice oid (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.Color) Set.empty)) (Set.fromList [(from, to) | from <- colors, to <- colors, from /= to])
+    Spec.assertEqWith
+      s
+      "swaps"
+      (drawn (Prompt.ChooseWordSwap decider S.alice oid (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.Color) Set.empty))
+      ( Set.fromList
+          ( do
+              from <- colors
+              to <- colors
+              Monad.guard (from /= to)
+              pure (from, to)
+          )
+      )
 
   -- CR 105.4 / 106.3: Traitorous Greed's "two mana of any one color" is any
   -- of them.
@@ -330,7 +347,10 @@ spec s registry = Spec.describe s "Bot" $ do
     let one = ObjectId.MkObjectId 8
         two = ObjectId.MkObjectId 9
         bearers = Map.fromList [(one, 2), (two, 1)] :: Map.Map ObjectId.ObjectId Natural.Natural
-        every = [Map.filter (> 0) (Map.fromList [(one, a), (two, b)]) | a <- [0 .. 2], b <- [0 .. 1 :: Natural.Natural]]
+        every = do
+          a <- [0 .. 2]
+          b <- [0 .. 1 :: Natural.Natural]
+          pure (Map.filter (> 0) (Map.fromList [(one, a), (two, b)]))
         totalling p = Set.fromList (filter (p . sum) every)
     Spec.assertEqWith s "bearer" (drawn (Prompt.ChooseCounterRemoval decider S.alice oid (one :| [two]))) (Set.fromList [one, two])
     Spec.assertEqWith s "among" (drawn (Prompt.ChooseCounterRemovalAmong decider S.alice oid 2 bearers)) (totalling (== 2))
@@ -346,8 +366,18 @@ spec s registry = Spec.describe s "Bot" $ do
         bearers :: Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
         bearers = Map.fromList [(one, Map.fromList [(CounterKind.PlusOnePlusOne, 1), (CounterKind.Shield, 1)]), (two, Map.singleton CounterKind.PlusOnePlusOne 1)]
         every :: [(Natural.Natural, Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))]
-        every = [(a + b + c, Map.filter (not . Map.null) (Map.fromList [(one, Map.filter (> 0) (Map.fromList [(CounterKind.PlusOnePlusOne, a), (CounterKind.Shield, b)])), (two, Map.filter (> 0) (Map.singleton CounterKind.PlusOnePlusOne c))])) | a <- [0, 1], b <- [0, 1], c <- [0, 1 :: Natural.Natural]]
-        totalling p = Set.fromList [division | (total, division) <- every, p total]
+        every = do
+          a <- [0, 1]
+          b <- [0, 1]
+          c <- [0, 1 :: Natural.Natural]
+          pure (a + b + c, Map.filter (not . Map.null) (Map.fromList [(one, Map.filter (> 0) (Map.fromList [(CounterKind.PlusOnePlusOne, a), (CounterKind.Shield, b)])), (two, Map.filter (> 0) (Map.singleton CounterKind.PlusOnePlusOne c))]))
+        totalling p =
+          Set.fromList
+            ( do
+                (total, division) <- every
+                Monad.guard (p total)
+                pure division
+            )
     Spec.assertEqWith s "among" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 2 bearers)) (totalling (== 2))
     Spec.assertEqWith s "at least" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmongAtLeast 2 bearers)) (totalling (>= 2))
     Spec.assertEqWith s "from one" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromOne 2 bearers)) (Set.singleton (Map.singleton one (Map.fromList [(CounterKind.PlusOnePlusOne, 1), (CounterKind.Shield, 1)])))
@@ -365,7 +395,10 @@ spec s registry = Spec.describe s "Bot" $ do
         offered :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural
         offered = Map.fromList [(CounterKind.PlusOnePlusOne, 2), (CounterKind.Shield, 1)]
         every :: [Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural]
-        every = [Map.filter (> 0) (Map.fromList [(CounterKind.PlusOnePlusOne, a), (CounterKind.Shield, b)]) | a <- [0 .. 2], b <- [0, 1 :: Natural.Natural]]
+        every = do
+          a <- [0 .. 2]
+          b <- [0, 1 :: Natural.Natural]
+          pure (Map.filter (> 0) (Map.fromList [(CounterKind.PlusOnePlusOne, a), (CounterKind.Shield, b)]))
         result = StoredResult.MkStoredResult {StoredResult.sides = 6, StoredResult.value = 5}
     Spec.assertEqWith s "any number" (drawn (Prompt.ChooseMovedCounters decider S.alice oid to offered)) (Set.fromList every)
     Spec.assertEqWith s "one or more" (drawn (Prompt.ChooseMovedCountersAtLeastOne decider S.alice oid to offered)) (Set.fromList (filter (not . Map.null) every))
@@ -380,8 +413,19 @@ spec s registry = Spec.describe s "Bot" $ do
         offered = Map.fromList [(CounterKind.PlusOnePlusOne, 2), (CounterKind.Shield, 1)]
         onto at plus shield = (at, Map.filter (> 0) (Map.fromList [(CounterKind.PlusOnePlusOne, plus), (CounterKind.Shield, shield)]))
         every :: [((Natural.Natural, Natural.Natural), Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))]
-        every = [((pa + pb, sa + sb), Map.filter (not . Map.null) (Map.fromList [onto one pa sa, onto two pb sb])) | pa <- [0 .. 2], pb <- [0 .. 2 - pa], sa <- [0, 1], sb <- [0 .. 1 - sa :: Natural.Natural]]
-        moving p = Set.fromList [answer | (totals, answer) <- every, p totals]
+        every = do
+          pa <- [0 .. 2]
+          pb <- [0 .. 2 - pa]
+          sa <- [0, 1]
+          sb <- [0 .. 1 - sa :: Natural.Natural]
+          pure ((pa + pb, sa + sb), Map.filter (not . Map.null) (Map.fromList [onto one pa sa, onto two pb sb]))
+        moving p =
+          Set.fromList
+            ( do
+                (totals, answer) <- every
+                Monad.guard (p totals)
+                pure answer
+            )
         spread kind = drawn (Prompt.ChooseDistributedMovedCounters decider S.alice oid kind offered (one :| [two]))
     Spec.assertEqWith s "any number" (spread MoveSpread.AnyNumber) (moving (const True))
     Spec.assertEqWith s "one or more" (spread MoveSpread.AtLeastOne) (moving (/= (0, 0)))
@@ -509,7 +553,13 @@ spec s registry = Spec.describe s "Bot" $ do
     let candidates = fmap ObjectId.MkObjectId [8, 9, 10, 11]
         valued = zip candidates
         reaching :: [Integer] -> Integer -> Set.Set (Set.Set ObjectId.ObjectId)
-        reaching values threshold = Set.fromList [Set.fromList (fmap fst group) | group <- List.subsequences (valued values), sum (fmap snd group) >= threshold]
+        reaching values threshold =
+          Set.fromList
+            ( do
+                group <- List.subsequences (valued values)
+                Monad.guard (sum (fmap snd group) >= threshold)
+                pure (Set.fromList (fmap fst group))
+            )
     Spec.assertEqWith s "crews" (drawn (Prompt.ChooseTapsForTotalPower decider S.alice oid (valued [2, 1, -1, 3]) 3)) (reaching [2, 1, -1, 3] 3)
     Spec.assertEqWith s "collects" (drawn (Prompt.ChooseExilesTotalling decider S.alice oid CardTally.ManaValue (valued [0, 2, 3, 1]) Comparison.AtLeast 4 0)) (reaching [0, 2, 3, 1] 4)
     Spec.assertEqWith s "out of reach" (drawn (Prompt.ChooseTapsForTotalPower decider S.alice oid (valued [1, 1, -1, 0]) 3)) (Set.singleton (Set.fromList candidates))
@@ -600,7 +650,17 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "one or more materials" (drawn (Prompt.ChooseMaterials decider S.alice oid cards 2 True)) (groups (>= 2))
     Spec.assertEqWith s "loop members" (drawn (Prompt.ChooseLoopMembers decider S.alice oid LoopMembers.AnyNumber recipients)) (Set.fromList (fmap Set.fromList (List.subsequences recipients)))
     Spec.assertEqWith s "one loop member" (drawn (Prompt.ChooseLoopMembers decider S.alice oid LoopMembers.One recipients)) (Set.fromList (fmap Set.singleton recipients))
-    Spec.assertEqWith s "proliferates" (drawn (Prompt.ChooseProliferate decider S.alice objects [S.alice, S.bob])) (Set.fromList [(Set.fromList os, Set.fromList ps) | os <- List.subsequences objects, ps <- List.subsequences [S.alice, S.bob]])
+    Spec.assertEqWith
+      s
+      "proliferates"
+      (drawn (Prompt.ChooseProliferate decider S.alice objects [S.alice, S.bob]))
+      ( Set.fromList
+          ( do
+              os <- List.subsequences objects
+              ps <- List.subsequences [S.alice, S.bob]
+              pure (Set.fromList os, Set.fromList ps)
+          )
+      )
 
   -- CR 701.56a: each of two objects left alone, given a counter or losing one;
   -- CR 400.11c: one or two cards from two offers, either named twice.
@@ -610,8 +670,28 @@ spec s registry = Spec.describe s "Bot" $ do
         ways = [Nothing, Just TimeTravelChoice.Add, Just TimeTravelChoice.Remove]
         outside = (OutsideCard.InPool (PrintingId.MkPrintingId 7), 1 :: Natural.Natural) :| [(OutsideCard.InPool (PrintingId.MkPrintingId 8), 1)]
         offers = fmap fst (NonEmpty.toList outside)
-    Spec.assertEqWith s "time travels" (drawn (Prompt.ChooseTimeTravel decider S.alice oid [one, two])) (Set.fromList [Map.fromList (Maybe.catMaybes [fmap ((,) one) a, fmap ((,) two) b]) | a <- ways, b <- ways])
-    Spec.assertEqWith s "outside" (drawn (Prompt.ChooseFromOutsideTheGame decider S.alice outside 1 2)) (Set.fromList (fmap pure offers <> [[a, b] | a <- offers, b <- offers]))
+    Spec.assertEqWith
+      s
+      "time travels"
+      (drawn (Prompt.ChooseTimeTravel decider S.alice oid [one, two]))
+      ( Set.fromList
+          ( do
+              a <- ways
+              b <- ways
+              pure (Map.fromList (Maybe.catMaybes [fmap ((,) one) a, fmap ((,) two) b]))
+          )
+      )
+    Spec.assertEqWith
+      s
+      "outside"
+      (drawn (Prompt.ChooseFromOutsideTheGame decider S.alice outside 1 2))
+      ( Set.fromList
+          ( fmap pure offers <> do
+              a <- offers
+              b <- offers
+              pure [a, b]
+          )
+      )
 
   -- CR 700.3: Fact or Fiction's either pile; Camouflage's three creatures in
   -- two piles, either possibly empty (CR 700.3d).
@@ -619,7 +699,20 @@ spec s registry = Spec.describe s "Bot" $ do
     let first = Set.fromList (fmap ObjectId.MkObjectId [8, 9])
         second = Set.singleton (ObjectId.MkObjectId 10)
         creatures = fmap ObjectId.MkObjectId [8, 9, 10]
-        divided = [[Set.fromList [c | (c, at) <- zip creatures ats, at == pile] | pile <- [0, 1 :: Int]] | ats <- Monad.replicateM 3 [0, 1]]
+        divided = do
+          ats <- Monad.replicateM 3 [0, 1]
+          pure
+            ( do
+                pile <- [0, 1 :: Int]
+                pure
+                  ( Set.fromList
+                      ( do
+                          (c, at) <- zip creatures ats
+                          Monad.guard (at == pile)
+                          pure c
+                      )
+                  )
+            )
     Spec.assertEqWith s "piles" (drawn (Prompt.ChoosePile decider S.alice oid (first :| [second]) Seq.empty)) (Set.fromList [first, second])
     Spec.assertEqWith s "divisions" (drawn (Prompt.DividePiles decider S.alice creatures 2)) (Set.fromList divided)
 
@@ -675,7 +768,17 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "paid energy" (drawn (Prompt.ChoosePaidEnergy decider S.alice oid 3)) (Set.fromList [0 .. 3])
     Spec.assertEqWith s "chapters" (drawn (Prompt.ChooseReadAheadChapter decider S.alice oid 3)) (Set.fromList [1 .. 3])
     Spec.assertEqWith s "dice rerolled" (drawn (Prompt.RerollDice decider S.alice (3 :| [2]) Nothing)) (Set.fromList (fmap Set.fromList [[], [0], [1], [0, 1]]))
-    Spec.assertEqWith s "die adjustments" (drawn (Prompt.AdjustDieRoll decider S.alice (4 :| [-1]) 1 Nothing)) (Set.fromList (Nothing : [Just (index, adjustment) | index <- [0, 1], adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]]))
+    Spec.assertEqWith
+      s
+      "die adjustments"
+      (drawn (Prompt.AdjustDieRoll decider S.alice (4 :| [-1]) 1 Nothing))
+      ( Set.fromList
+          ( Nothing : do
+              index <- [0, 1]
+              adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]
+              pure (Just (index, adjustment))
+          )
+      )
 
 -- Every answer the bot gives the prompt over many seeds.
 drawn :: (Ord r) => Prompt.Prompt r -> Set.Set r

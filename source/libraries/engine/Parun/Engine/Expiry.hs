@@ -1054,7 +1054,9 @@ endCombatControl gs =
 -- which is all CR 116.2c needs. WHICH of the resolution's effects is not asked,
 -- since one printed sentence stores several and the rule ends the sentence.
 paidExpiries :: GameState.GameState -> [(ObjectId.ObjectId, PaidExpiry.PaidExpiry)]
-paidExpiries gs = [(source, paid) | (source, Expiry.WhenPaid paid) <- sourcedExpiries gs]
+paidExpiries gs = do
+  (source, Expiry.WhenPaid paid) <- sourcedExpiries gs
+  pure (source, paid)
 
 -- Every stored expiry in the game, paired with the object it came from:
 -- traverseExpiries read rather than rebuilt.

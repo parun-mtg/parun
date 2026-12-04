@@ -392,7 +392,7 @@ rule face n = case Node.tag n of
     (who, effects') <- pair n
     relation <- players who
     rows <- Common.asArray effects' >>= traverse (Node.node >=> playerRule)
-    pure face {Face.playerAbilities = Face.playerAbilities face <> [PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing Set.empty Nothing e | e <- rows]}
+    pure face {Face.playerAbilities = Face.playerAbilities face <> fmap (PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing Set.empty Nothing) rows}
   -- "This land enters tapped" (CR 614.1d), or "... unless [condition]",
   -- which applies while the condition fails ('Oracle.Trigger.unless'); "This
   -- creature enters prepared" (CR 723.3a).
@@ -425,7 +425,7 @@ rule face n = case Node.tag n of
     Monad.unless (within {Face.staticAbilities = []} == face {Face.staticAbilities = []}) (Node.untranslated n)
     case Face.staticAbilities within of
       [] -> Node.untranslated n
-      as -> pure face {Face.staticAbilities = Face.staticAbilities face <> [a {StaticAbility.condition = Just gate} | a <- as]}
+      as -> pure face {Face.staticAbilities = Face.staticAbilities face <> fmap (\a -> a {StaticAbility.condition = Just gate}) as}
   "CDA_Power" -> defining n (\q pt -> pt {CharacteristicPT.power = q})
   "CDA_Toughness" -> defining n (\q pt -> pt {CharacteristicPT.toughness = q})
   "Equip" -> do
@@ -718,7 +718,13 @@ costed =
 
 -- | The keywords that stand alone, by their printed name run together.
 standalones :: Map.Map Text.Text Keyword.Keyword
-standalones = Map.fromList [(Text.toLower (Text.filter Char.isAlpha p), k) | k <- Oracle.Keyword.standalone, p : _ <- [Oracle.Keyword.printed Text.empty k]]
+standalones =
+  Map.fromList
+    ( do
+        k <- Oracle.Keyword.standalone
+        p : _ <- [Oracle.Keyword.printed Text.empty k]
+        pure (Text.toLower (Text.filter Char.isAlpha p), k)
+    )
 
 colour :: Node.Node -> Translated Color.Color
 colour n = case Node.family n of
@@ -848,7 +854,9 @@ trigger n = case Node.tag n of
     (who, what) <- pair n
     relation <- players who
     f <- spells what
-    let caster = [Filter.HeldBy Holder.Controller (ControllerRelation.Related relation) | relation /= PlayerRelation.AnyPlayer]
+    let caster = do
+          Monad.guard (relation /= PlayerRelation.AnyPlayer)
+          [Filter.HeldBy Holder.Controller (ControllerRelation.Related relation)]
         spellCast = SpellCast.matching (conjoined (foldMap conjuncts f <> caster))
     Right (TriggerCondition.SpellCast spellCast, bound [("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer), ("Trigger_ThatSpell", Oracle.Trigger.castSpell)])
   -- CR 904.9: "When you set this scheme in motion".
@@ -935,7 +943,9 @@ trigger n = case Node.tag n of
             _ -> Node.untranslated n
       -- Erosion's "that player" is the AST's HostController, where Soul Bleed's
       -- is Trigger_ThatPlayer.
-      let hostController = [("HostController", Oracle.Trigger.thatPlayer) | singlePlayer whose == Just "HostController"]
+      let hostController = do
+            Monad.guard (singlePlayer whose == Just "HostController")
+            [("HostController", Oracle.Trigger.thatPlayer)]
       Right (TriggerCondition.StepBegins (StepBegins.MkStepBegins phase Nothing scope), bound (("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer) : hostController))
 
 -- | A condition of the game's state: an intervening "if" clause's (CR
@@ -1333,7 +1343,7 @@ effects context n = case Node.tag n of
     pure [Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ref, CopyStackObject.targets = CopyTargets.ChosenByController, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing}]
   "AddMana" -> do
     produced <- Node.child n >>= productions context
-    pure [Effect.AddMana (addition p) | p <- produced]
+    pure (fmap (Effect.AddMana . addition) produced)
   "PutPermanentIntoItsOwnersHand" -> move Zone.Hand =<< (Node.argument n >>= permanent context)
   "PutGraveyardCardIntoHand" -> move Zone.Hand =<< (Node.argument n >>= graveyardCard context)
   "Exile" -> do
@@ -1411,14 +1421,14 @@ effects context n = case Node.tag n of
         _ -> Node.untranslated n
       rs <- Common.asArray rules >>= traverse (Node.node >=> combatRestriction (Affected.Matching Filter.IsSource))
       barred <- traverse (maybe (Node.untranslated n) pure . unblockable) rs
-      pure [Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = duration, ForbidBeingBlocked.affected = Filter.IsBound bound, ForbidBeingBlocked.blockers = blockers} | blockers <- barred]
+      pure (fmap (\blockers -> Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = duration, ForbidBeingBlocked.affected = Filter.IsBound bound, ForbidBeingBlocked.blockers = blockers}) barred)
     unblockable r = case r of
       CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy _ blockers PairwiseFrame.Attacker Nothing Nothing) -> Just blockers
       _ -> Nothing
     modify ref changes until' = do
       duration <- Node.node until' >>= expiration
       ms <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
-      pure [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = duration, ModifyTarget.modification = m, ModifyTarget.ref = ref, ModifyTarget.each = Nothing} | m <- concat ms]
+      pure (fmap (\m -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = duration, ModifyTarget.modification = m, ModifyTarget.ref = ref, ModifyTarget.each = Nothing}) (concat ms))
 
 -- | An instruction a player follows: "you", or the player named.
 playerEffects :: Context -> PlayerRef.PlayerRef -> Node.Node -> Translated [Effect]
@@ -1457,7 +1467,7 @@ playerEffects context who n = case Node.tag n of
     (tokensValue, riders) <- pair n
     Common.asArray riders >>= \rs -> Monad.unless (null rs) (Node.untranslated n)
     tokens <- Common.asArray tokensValue >>= traverse (Node.node >=> creatable context)
-    pure [Effect.Create Create.MkCreate {Create.quantity = q, Create.card = c, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing} | (q, c) <- tokens]
+    pure (fmap (\(q, c) -> Effect.Create Create.MkCreate {Create.quantity = q, Create.card = c, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing}) tokens)
   _ -> Node.untranslated n
   where
     draw q = pure [Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = q, Draw.slot = Nothing, Draw.drawers = Nothing}]

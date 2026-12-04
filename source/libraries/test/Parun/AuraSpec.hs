@@ -24,6 +24,7 @@
 module Parun.AuraSpec where
 
 import Control.Monad ((<=<))
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -1015,7 +1016,10 @@ replenishSpec s registry =
                 Prompt.ChooseOpponent _ _ _ _ offered -> nth 2 offered
                 _ -> S.castAnswer p
               (after, _) = run choosing spell gs
-              hosts = [Game.lookupObject oid after >>= Object.attachedTo | oid <- Set.toList (GameState.battlefield after), Game.cardOf oid after == Just (Printing.card archnemesis)]
+              hosts = do
+                oid <- Set.toList (GameState.battlefield after)
+                Monad.guard (Game.cardOf oid after == Just (Printing.card archnemesis))
+                pure (Game.lookupObject oid after >>= Object.attachedTo)
           Spec.assertEqWith s "Archnemesis enchants carol" hosts [Just (Recipient.ToPlayer S.carol)]
         -- CR 708.2a against CR 303.4f, on Soul Summons rather than Replenish: an
         -- Aura card MANIFESTED off a library (CR 701.40a) enters as a 2/2 with no

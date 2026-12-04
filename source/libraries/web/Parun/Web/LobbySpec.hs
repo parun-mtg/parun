@@ -1,5 +1,6 @@
 module Parun.Web.LobbySpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
@@ -107,7 +108,12 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
     Spec.it s "never moves the seat chosen for on a pick" $ do
       let seats = [Lobby.MkMine, Lobby.MkTheirs 0, Lobby.MkTheirs 1, Lobby.MkTheirs 2]
           three = Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty (Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty lobby)
-          moved = [(slot, deck) | slot <- seats, let held = Lobby.update (Lobby.MkChoose slot) Text.empty three, deck <- [a, b, c, d], Lobby.choosing (Lobby.update (Lobby.MkPick deck) Text.empty held) /= slot]
+          moved = do
+            slot <- seats
+            let held = Lobby.update (Lobby.MkChoose slot) Text.empty three
+            deck <- [a, b, c, d]
+            Monad.guard (Lobby.choosing (Lobby.update (Lobby.MkPick deck) Text.empty held) /= slot)
+            pure (slot, deck)
       Spec.assertEq s moved []
 
     Spec.it s "picks the bot's deck once its seat is chosen" $ do
@@ -242,7 +248,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
           chosen l = set Lobby.MkRangeOfInfluence "1" (set Lobby.MkAttackOption "left" (set Lobby.MkSinglePlanarDeck "" (set Lobby.MkPlanechase "" (set Lobby.MkAnte "" l))))
           page = Lobby.view (chosen three)
           handled prefix l = Html.search (Text.isPrefixOf (Text.pack prefix) . Html.toText) (Lobby.view l) >>= \path -> Html.handler (Text.pack "change") path (Lobby.view l)
-          everyOne n = RangeOfInfluence.MkRangeOfInfluence (Map.fromList [(PlayerId.MkPlayerId k, n) | k <- [0 .. 2]])
+          everyOne n = RangeOfInfluence.MkRangeOfInfluence (Map.fromList (fmap (\k -> (PlayerId.MkPlayerId k, n)) [0 .. 2]))
       Spec.assertEqWith s "none unless told otherwise" (Lobby.settings three) (Right GameSettings.plain)
       Spec.assertEqWith
         s
@@ -265,7 +271,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       let set event value = Lobby.update event (Text.pack value)
           four = Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty (Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty lobby)
           three = Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty lobby
-          teamsOf ns = Teams.MkTeams (Map.fromList [(PlayerId.MkPlayerId k, TeamId.MkTeamId n) | (k, n) <- zip [0 ..] ns])
+          teamsOf ns = Teams.MkTeams (Map.fromList (fmap (Bifunctor.bimap PlayerId.MkPlayerId TeamId.MkTeamId) (zip [0 ..] ns)))
           giant = set Lobby.MkVariant "two-headed-giant" four
           alternating = set Lobby.MkVariant "alternating-teams" four
           versus = set Lobby.MkVariant "team-vs-team" three
@@ -297,7 +303,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
     Spec.it s "CR 809 plays Emperor over each team and the emperor it chose" $ do
       let set event value = Lobby.update event (Text.pack value)
           six = set Lobby.MkVariant "emperor" (withBots 5)
-          teamsOf ns = Teams.MkTeams (Map.fromList [(PlayerId.MkPlayerId k, TeamId.MkTeamId n) | (k, n) <- zip [0 ..] ns])
+          teamsOf ns = Teams.MkTeams (Map.fromList (fmap (Bifunctor.bimap PlayerId.MkPlayerId TeamId.MkTeamId) (zip [0 ..] ns)))
           handled prefix l = Html.search (Text.isPrefixOf (Text.pack prefix) . Html.toText) (Lobby.view l) >>= \path -> Html.handler (Text.pack "change") path (Lobby.view l)
           refused = either (const True) (const False) . Lobby.settings
           pairs :: [(Text.Text, Text.Text)] -> [(String, String)]
@@ -391,7 +397,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
         s
         "CR 807.2: range of influence 1, attack left"
         (Lobby.settings ten)
-        (Right GameSettings.plain {GameSettings.grandMelee = True, GameSettings.rangeOfInfluence = RangeOfInfluence.MkRangeOfInfluence (Map.fromList [(PlayerId.MkPlayerId k, 1) | k <- [0 .. 9]]), GameSettings.attackOption = Just AttackOption.Leftward})
+        (Right GameSettings.plain {GameSettings.grandMelee = True, GameSettings.rangeOfInfluence = RangeOfInfluence.MkRangeOfInfluence (Map.fromList (fmap (\k -> (PlayerId.MkPlayerId k, 1)) [0 .. 9])), GameSettings.attackOption = Just AttackOption.Leftward})
       Spec.assertEqWith s "CR 807.1: no team" (handled "<select class=\"deck-menu\" id=\"team-0\"" ten) Nothing
       Spec.assertEqWith s "CR 807.2c: no attack option" (handled "<select class=\"deck-menu\" id=\"option-attack\"" ten) Nothing
 
@@ -522,19 +528,19 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
 
   Spec.describe s "sectioned" $ do
     Spec.it s "keeps each line's section" $ do
-      Spec.assertEq s ([(section, n) | (section, n, _) <- Lobby.sectioned (Text.pack "4 Island\nSideboard\n3 Bolt\nDeck\n2 Shock\n")]) [(DeckList.Main, 4), (DeckList.Side, 3), (DeckList.Main, 2)]
+      Spec.assertEq s (fmap (\(section, n, _) -> (section, n)) (Lobby.sectioned (Text.pack "4 Island\nSideboard\n3 Bolt\nDeck\n2 Shock\n"))) [(DeckList.Main, 4), (DeckList.Side, 3), (DeckList.Main, 2)]
 
   Spec.describe s "planarDealt" $ do
     let planar, phenomenon :: Int -> CardName.CardName
         planar n = CardName.MkCardName (Text.pack ("Plane " <> show n))
         phenomenon n = CardName.MkCardName (Text.pack ("Phenomenon " <> show n))
         -- Three phenomena first, so the third is passed over (CR 901.3).
-        pool planes = [(phenomenon n, True) | n <- [1 .. 3]] <> [(planar n, False) | n <- [1 .. planes]]
+        pool planes = fmap (\n -> (phenomenon n, True)) [1 .. 3] <> fmap (\n -> (planar n, False)) [1 .. planes]
         list = Text.pack "Deck\n20 Forest\n"
         bringing = Text.pack "20 Forest\nPlanar Deck\n1 Plane 1\n"
         options planechase single = Lobby.noOptions {Lobby.planechase = planechase, Lobby.singlePlanarDeck = single}
         seats :: (Stack.HasCallStack) => Int -> [deck] -> NonEmpty.NonEmpty (Text.Text, deck)
-        seats n lists = NonEmpty.fromList [(Text.pack ("seat " <> show i), contents) | (i, contents) <- zip [1 .. n :: Int] lists]
+        seats n lists = NonEmpty.fromList (fmap (\(i, contents) -> (Text.pack ("seat " <> show i), contents)) (zip [1 .. n :: Int] lists))
         deal chosen' planes = Identity.runIdentity . Lobby.planarDealt pure chosen' (pool planes)
         decksOf :: Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)) -> Either Text.Text [[CardName.CardName]]
         decksOf = fmap (fmap (Lobby.sideNames SideDeck.Planar . snd) . NonEmpty.toList)
@@ -573,7 +579,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
         bringing = Text.pack "20 Forest\nScheme Deck\n2 Scheme 1\n"
         options archenemy = Lobby.noOptions {Lobby.archenemy = archenemy}
         seats :: (Stack.HasCallStack) => [deck] -> NonEmpty.NonEmpty (Text.Text, deck)
-        seats lists = NonEmpty.fromList [(Text.pack ("seat " <> show i), contents) | (i, contents) <- zip [1 :: Int ..] lists]
+        seats lists = NonEmpty.fromList (fmap (\(i, contents) -> (Text.pack ("seat " <> show i), contents)) (zip [1 :: Int ..] lists))
         deal chosen' schemes = Identity.runIdentity . Lobby.schemeDealt pure chosen' (fmap scheme [1 .. schemes])
         decksOf :: Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)) -> Either Text.Text [[CardName.CardName]]
         decksOf = fmap (fmap (Lobby.sideNames SideDeck.Scheme . snd) . NonEmpty.toList)
@@ -701,7 +707,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "each menu" (fmap (`changed` three) ["<select class=\"deck-menu\" id=\"play-on-1\"", "<select class=\"bot-difficulty deck-menu\" id=\"bot-difficulty-play-on-2\""]) [Just (Lobby.MkFill 1), Just (Lobby.MkDifficulty 2)]
       Spec.assertEqWith s "a bot's settings" (filled 1 styled) (Just bot)
       Spec.assertEqWith s "a bot chosen again keeps them" (filled 1 (set (Lobby.MkFill 1) "bot" styled)) (Just bot)
-      Spec.assertEqWith s "each other kind" [filled 1 (set (Lobby.MkFill 1) value three) | value <- ["here", "yours", "goldfish"]] (fmap Just [Link.MkFilledHere Link.MkHandedOver, Link.MkFilledHere Link.MkYours, Link.MkFilledByGoldfish])
+      Spec.assertEqWith s "each other kind" (fmap (\value -> filled 1 (set (Lobby.MkFill 1) value three)) ["here", "yours", "goldfish"]) (fmap Just [Link.MkFilledHere Link.MkHandedOver, Link.MkFilledHere Link.MkYours, Link.MkFilledByGoldfish])
       Spec.assertEqWith s "no bot menus for the goldfish" (has "bot-difficulty-play-on-1" (set (Lobby.MkFill 1) "goldfish" three)) False
       Spec.assertEqWith s "the host's seat, a seat past the last and a kind unknown, unfilled" (fmap (\l -> at l == at three) [set (Lobby.MkFill 0) "goldfish" three, set (Lobby.MkFill 3) "goldfish" three, set (Lobby.MkFill 1) "nobody" three]) [True, True, True]
       Spec.assertEqWith s "the host's seat has no menu" (has "id=\"play-on-0\"" three) False
@@ -931,7 +937,10 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
 
     Spec.it s "heads the decks with the seat chosen for, and marks that seat alone" $ do
       let forBot = Lobby.update (Lobby.MkChoose (Lobby.MkTheirs 0)) Text.empty lobby
-          marked page = [Html.content seat | seat <- seatPicks page, pressed seat]
+          marked page = do
+            seat <- seatPicks page
+            Monad.guard (pressed seat)
+            pure (Html.content seat)
       Spec.assertEqWith s "yours" (marked (Lobby.view lobby)) [Text.pack "YYouChoosing a deckNo deck yetChoose one to start"]
       Spec.assertEqWith s "the bot's" (marked (Lobby.view forBot)) [Text.pack "Player 2BotChoosing a deckRandom deckDrawn when the game starts"]
       Spec.assertBool s (Text.isInfixOf (Text.pack "<h2>Deck for Player 2</h2>") (Html.toText (Lobby.view forBot))) "heading"
@@ -959,7 +968,10 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
     Spec.it s "calls Ready Start game once every player invited is ready, since it starts the game" $ do
       let invited = Lobby.browsed (\b' -> b' {DeckBrowser.illegal = Map.empty}) (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty flaggedMine)
           guest ready' = Lobby.heard 0 (Link.MkReady ready') (Lobby.linked 0 (\invite -> invite {Lobby.connected = True, Lobby.guestDeck = Just (Text.pack "list c")}) invited)
-          label lobby' = [Html.content button | button <- Html.elements (Text.pack "button") (Lobby.view lobby'), propertyOf "class" button == Just (Text.pack "primary start ready")]
+          label lobby' = do
+            button <- Html.elements (Text.pack "button") (Lobby.view lobby')
+            Monad.guard (propertyOf "class" button == Just (Text.pack "primary start ready"))
+            pure (Html.content button)
       Spec.assertEqWith s "the guest not ready" (label (guest False)) [Text.pack "Ready"]
       Spec.assertEqWith s "the guest ready" (label (guest True)) [Text.pack "Start game"]
 
@@ -1055,7 +1067,13 @@ coloured = Lobby.browsed (\b' -> b' {DeckBrowser.palette = Map.fromList [(a, Set
 -- | An element's property by name, if it has it.
 propertyOf :: String -> Html.Html msg -> Maybe Text.Text
 propertyOf name html = case html of
-  Html.MkElement node -> Maybe.listToMaybe [v | Attribute.MkProperty k v <- Foldable.toList (Html.attributes node), k == Text.pack name]
+  Html.MkElement node ->
+    Maybe.listToMaybe
+      ( do
+          Attribute.MkProperty k v <- Foldable.toList (Html.attributes node)
+          Monad.guard (k == Text.pack name)
+          pure v
+      )
   Html.MkText _ -> Nothing
 
 -- | The lobby with these decks' lists read.
@@ -1104,7 +1122,7 @@ rebuilds patch = case patch of
   Patch.MkSetProperty _ name value | name == Text.pack "id" -> [value]
   _ -> []
   where
-    fields html = [field | field <- [Text.pack "import-text", Text.pack "import-name", Text.pack "deck-search"], Text.isInfixOf (Text.pack "id=\"" <> field <> Text.pack "\"") (Html.toText html)]
+    fields html = filter (\field -> Text.isInfixOf (Text.pack "id=\"" <> field <> Text.pack "\"") (Html.toText html)) [Text.pack "import-text", Text.pack "import-name", Text.pack "deck-search"]
 
 -- | Every deck a roll may pick among these, as the list monad's branches,
 -- so 'Lobby.dealt' over it is every deal; nothing among none, as the

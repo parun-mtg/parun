@@ -621,7 +621,7 @@ plottingFromLibrary s registry = Spec.describe s "CR 702.170f Fblthp, Lost on th
           Prompt.ChooseSacrifices _ _ _ candidates _ _ -> Set.filter (== progenitusId) (Set.fromList candidates)
           _ -> S.identityAnswer p
         after = S.runPure answer revealed (Plot.plot S.manaPerformer S.alice topId sphereCost)
-        progenitusInLibrary = [oid | oid <- Game.zoneMembers Zone.Library S.alice after, S.soleFaceName oid after == S.printingName progenitus]
+        progenitusInLibrary = filter (\oid -> S.soleFaceName oid after == S.printingName progenitus) (Game.zoneMembers Zone.Library S.alice after)
     -- THE gameplay reading, and first: the Sphere is a plotted card in exile.
     Spec.assertEqWith
       s

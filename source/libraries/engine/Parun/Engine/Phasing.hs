@@ -373,10 +373,11 @@ phaseInDue gs =
       batches =
         Map.fromListWith
           (flip (<>))
-          [ (maybe (Right ()) Left group, [oid])
-          | (oid, PhasedOut.Until _ (Just ending) _) <- Map.toList rows,
-            Just group <- [MoveDuration.dueIn ending gs]
-          ]
+          ( do
+              (oid, PhasedOut.Until _ (Just ending) _) <- Map.toList rows
+              Just group <- [MoveDuration.dueIn ending gs]
+              pure (maybe (Right ()) Left group, [oid])
+          )
       indirect = Map.keysSet (Map.filter isIndirect rows)
       spent row = case row of
         PhasedOut.Until under _ _ -> PhasedOut.Until under Nothing Nothing

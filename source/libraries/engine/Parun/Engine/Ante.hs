@@ -35,7 +35,10 @@ cardsOf obj =
   let components = Game.componentsOf (Object.source obj)
    in if Seq.null components
         then Maybe.maybeToList ((,) <$> Game.printingIdOfSource (Object.source obj) <*> Object.identity obj)
-        else [(ComponentCard.printing card, identity) | Just card <- fmap Game.cardOfComponent (Foldable.toList components), Just identity <- [ComponentCard.identity card]]
+        else do
+          Just card <- fmap Game.cardOfComponent (Foldable.toList components)
+          Just identity <- [ComponentCard.identity card]
+          pure (ComponentCard.printing card, identity)
 
 -- | Whether some card of the object is owned by a player who did not begin the
 -- game owning it (CR 108.3, 407.3).

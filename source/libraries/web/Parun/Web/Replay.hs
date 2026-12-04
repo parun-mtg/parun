@@ -223,8 +223,14 @@ view :: Naming.Naming -> Frame -> Html.Html Event
 view naming frame =
   let asked = question frame >>= \r -> if Question.seat (Request.question r) == viewer frame then Just r {Request.view = board frame} else Nothing
       logged = snd (readOn naming (earlier frame) (Maybe.maybeToList (board frame)))
-   in Element.el "main" (["game", "replay"] <> ["autoplaying" | playing frame && position frame < positions frame]) [] $
-        foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing]) b]) (board frame)
+   in Element.el
+        "main"
+        ( ["game", "replay"] <> do
+            Monad.guard (playing frame && position frame < positions frame)
+            ["autoplaying"]
+        )
+        []
+        $ foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing]) b]) (board frame)
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming readOnly (written frame) b]) (board frame))]
           <> foldMap (Board.hand naming readOnly) (board frame)
           <> Web.Question.side (Text.pack "Replay") (controls naming frame <> stop naming frame asked) (reading frame) (sheet naming frame) (fmap (fmap MkTable) (Web.Question.logView naming (board frame) (viewer frame) Web.Question.blank {Web.Question.logged = logged}))
@@ -300,9 +306,18 @@ controls naming frame =
               Element.attr "title" (Text.pack (hint <> " (" <> key <> ")")),
               Element.on "click" (MkStep way)
             ]
-              <> [Element.attr "disabled" Text.empty | not enabled]
+              <> do
+                Monad.guard (not enabled)
+                [Element.attr "disabled" Text.empty]
           )
-          [Icon.icon ["back" | back] icon, Element.el "span" [] [] [Element.string caption]]
+          [ Icon.icon
+              ( do
+                  Monad.guard back
+                  ["back"]
+              )
+              icon,
+            Element.el "span" [] [] [Element.string caption]
+          ]
    in [ Element.el
           "div"
           ["replay-head"]
@@ -311,7 +326,10 @@ controls naming frame =
               Element.el "p" ["replay-description"] [] (Mana.rich (description frame))
             ]
               -- Hidden until the end, so it does not spoil the replay.
-              <> [Element.el "p" ["replay-outcome"] [] [Element.text (outcome frame)] | at >= count, not (Text.null (outcome frame))]
+              <> do
+                Monad.guard (at >= count)
+                Monad.guard (not (Text.null (outcome frame)))
+                [Element.el "p" ["replay-outcome"] [] [Element.text (outcome frame)]]
           ),
         Element.el
           "div"
@@ -350,7 +368,10 @@ controls naming frame =
                       Element.attr "title" (Text.pack (if on then "Stop playing (P)" else "Step on by itself, a step a second (P)")),
                       Element.on "click" (MkPlay (not on))
                     ]
-                      <> [Element.attr "disabled" Text.empty | not on, at >= count]
+                      <> do
+                        Monad.guard (not on)
+                        Monad.guard (at >= count)
+                        [Element.attr "disabled" Text.empty]
                   )
                   [Icon.icon [] (if on then Icon.MkPause else Icon.MkStep), Element.el "span" [] [] [Element.string (if on then "Pause" else "Play")]]
           ],
@@ -359,7 +380,7 @@ controls naming frame =
           ["replay-actions"]
           []
           ( [Element.button ["branch"] MkBranch [Element.string "Play on from here"]]
-              <> [Element.button ["download"] (MkDownload k) [Element.string "Download"] | k <- Maybe.maybeToList (kept frame)]
+              <> fmap (\k -> Element.button ["download"] (MkDownload k) [Element.string "Download"]) (Maybe.maybeToList (kept frame))
               <> [Element.button ["back"] MkBack [Element.string "All replays"]]
           ),
         Element.el "p" ["subhead"] [] [Element.string "View as"],
@@ -367,10 +388,20 @@ controls naming frame =
           "div"
           ["segmented", "seats"]
           [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "View as")]
-          [ Element.el "button" ["on" | pid == viewer frame] [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if pid == viewer frame then "true" else "false")), Element.on "click" (MkSeat pid)] [Element.text (if label == table then label else label <> Text.pack " (" <> table <> Text.pack ")")]
-          | (pid, label) <- seats frame,
-            let table = tableName naming frame pid
-          ]
+          ( do
+              (pid, label) <- seats frame
+              let table = tableName naming frame pid
+              pure
+                ( Element.el
+                    "button"
+                    ( do
+                        Monad.guard (pid == viewer frame)
+                        ["on"]
+                    )
+                    [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if pid == viewer frame then "true" else "false")), Element.on "click" (MkSeat pid)]
+                    [Element.text (if label == table then label else label <> Text.pack " (" <> table <> Text.pack ")")]
+                )
+          )
       ]
 
 -- | What the run does at the position: the entry it takes, in a line, then
@@ -378,8 +409,8 @@ controls naming frame =
 -- replay only watches), or why it stopped.
 stop :: Naming.Naming -> Frame -> Maybe Request.Request -> [Html.Html Event]
 stop naming frame asked =
-  [Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text problem] | problem <- Maybe.maybeToList (failure frame)]
-    <> [Element.el "p" ["entry-line"] [] [Element.text l] | l <- Maybe.maybeToList (entryLine frame)]
+  fmap (\problem -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text problem]) (Maybe.maybeToList (failure frame))
+    <> fmap (\l -> Element.el "p" ["entry-line"] [] [Element.text l]) (Maybe.maybeToList (entryLine frame))
     <> case (question frame, asked) of
       (_, Just r) ->
         [ Element.el
@@ -403,12 +434,12 @@ nameTo naming viewed pid = if pid == viewed then Text.pack "You" else Board.name
 -- | Each seat by the name `names` gives its label, else by its number
 -- (Parun.Web.Board.name), never by the label a scenario writes.
 seatsNamed :: Naming.Naming -> Map.Map Text.Text Text.Text -> [(PlayerId.PlayerId, Text.Text)] -> [(PlayerId.PlayerId, Text.Text)]
-seatsNamed naming names labelled = [(pid, Map.findWithDefault (Board.name naming pid) label names) | (pid, label) <- labelled]
+seatsNamed naming names = fmap (\(pid, label) -> (pid, Map.findWithDefault (Board.name naming pid) label names))
 
 -- | Each seat's label, mapped to its name as the table shows it to the seat
 -- `viewed` (nameTo): what a scenario's entry lines call it (lineOf).
 tableNames :: Naming.Naming -> PlayerId.PlayerId -> [(PlayerId.PlayerId, Text.Text)] -> Map.Map Text.Text Text.Text
-tableNames naming viewed labelled = Map.fromList [(label, nameTo naming viewed pid) | (pid, label) <- labelled]
+tableNames naming viewed labelled = Map.fromList (fmap (\(pid, label) -> (label, nameTo naming viewed pid)) labelled)
 
 seatName :: Frame -> PlayerId.PlayerId -> Text.Text
 seatName frame pid = maybe (Wording.player Wording.unnamed pid) snd (List.find ((== pid) . fst) (seats frame))
@@ -418,7 +449,10 @@ seatName frame pid = maybe (Wording.player Wording.unnamed pid) snd (List.find (
 turnStarts :: [Timed.Timed] -> [Natural.Type.Natural]
 turnStarts timed =
   let turned = fmap (When.turn . Timed.when) timed
-   in [i | (i, t, before) <- zip3 [0 ..] turned (Nothing : fmap Just turned), Just t /= before]
+   in do
+        (i, t, before) <- zip3 [0 ..] turned (Nothing : fmap Just turned)
+        Monad.guard (Just t /= before)
+        pure i
 
 -- | A timeline entry in a line, its seat named as `names` names it by its
 -- label, else by the label, saying what the entry does as the question
@@ -512,14 +546,20 @@ picker shown listedScenarios =
         "div"
         ["shelves"]
         [Element.attr "role" (Text.pack "tablist"), Element.attr "aria-label" (Text.pack "Replays to list")]
-        [ Element.el
-            "button"
-            (["tab"] <> ["on" | on])
-            [Element.attr "type" (Text.pack "button"), Element.attr "role" (Text.pack "tab"), Element.attr "aria-selected" (Text.pack (if on then "true" else "false")), Element.on "click" (MkShow which)]
-            [Element.string label]
-        | (which, label) <- [(MkYourGames, "Your games"), (MkScenarios, "Scenarios")],
-          let on = which == shelf shown
-        ]
+        ( do
+            (which, label) <- [(MkYourGames, "Your games"), (MkScenarios, "Scenarios")]
+            let on = which == shelf shown
+            pure
+              ( Element.el
+                  "button"
+                  ( ["tab"] <> do
+                      Monad.guard on
+                      ["on"]
+                  )
+                  [Element.attr "type" (Text.pack "button"), Element.attr "role" (Text.pack "tab"), Element.attr "aria-selected" (Text.pack (if on then "true" else "false")), Element.on "click" (MkShow which)]
+                  [Element.string label]
+              )
+        )
     ]
       <> case shelf shown of
         MkYourGames -> yourGames shown
@@ -557,7 +597,10 @@ playedRows shown played =
               History.row
                 game
                 ( [Element.button [] (MkWatch k) [Element.string "Watch"]]
-                    <> [Element.button [] (MkPlayAgain k) [Element.string "Play again"] | all (Maybe.isJust . History.deckName) (History.seats game)]
+                    <> ( do
+                           Monad.guard (all (Maybe.isJust . History.deckName) (History.seats game))
+                           [Element.button [] (MkPlayAgain k) [Element.string "Play again"]]
+                       )
                     <> [Element.button [] (MkDownload k) [Element.string "Download"]]
                     <> [Element.button ["danger"] (MkForget (MkForgetGame k)) [Element.string "Delete"]]
                 )
@@ -585,8 +628,21 @@ importView shown =
         Element.el "label" [] [Element.attr "for" (Text.pack "import-text")] [Element.string "Or its text"],
         Element.el "textarea" ["import-text"] [Element.attr "id" (Text.pack "import-text"), Element.attr "rows" (Text.pack "6"), Element.attr "spellcheck" (Text.pack "false"), Element.attr "aria-describedby" (Text.pack "import-hint"), Element.on "input" MkImportText] []
       ]
-      <> [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] [Element.el "li" [] [] [Element.text problem]] | problem <- Maybe.maybeToList (refused shown)]
-      <> [Element.el "div" ["import-tools"] [] [Element.el "button" ["primary"] ([Element.attr "type" (Text.pack "button"), Element.on "click" MkImport] <> [Element.attr "disabled" Text.empty | Text.null (Text.strip (pasted shown))]) [Element.string "Import"]]]
+      <> fmap (\problem -> Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] [Element.el "li" [] [] [Element.text problem]]) (Maybe.maybeToList (refused shown))
+      <> [ Element.el
+             "div"
+             ["import-tools"]
+             []
+             [ Element.el
+                 "button"
+                 ["primary"]
+                 ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkImport] <> do
+                     Monad.guard (Text.null (Text.strip (pasted shown)))
+                     [Element.attr "disabled" Text.empty]
+                 )
+                 [Element.string "Import"]
+             ]
+         ]
 
 -- | The list of scenarios once fetched: a filter, then the scenarios whose
 -- name or title holds it, those the manifest names first under their themes
@@ -604,10 +660,17 @@ scenarioList typed' listedScenarios =
               matches n = any (Text.isInfixOf (Text.toLower typed') . Text.toLower) [n, title n]
               links = Element.keyed "ul" ["scenario-list"] [] . fmap (\n -> (n, Element.el "li" [] [] [Element.button [] (MkOpen n) [Element.text (title n)]]))
               matching = filter matches names
-              featured = [Element.el "section" ["theme"] [] [Element.el "h2" [] [] [Element.text theme], links named'] | (theme, named) <- Map.toList themes, let named' = filter matches named, not (null named')]
+              featured = do
+                (theme, named) <- Map.toList themes
+                let named' = filter matches named
+                Monad.guard (not (null named'))
+                pure (Element.el "section" ["theme"] [] [Element.el "h2" [] [] [Element.text theme], links named'])
            in [Element.el "input" ["search"] [Element.attr "type" (Text.pack "search"), Element.attr "placeholder" (Text.pack "Filter scenarios"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "aria-label" (Text.pack "Filter scenarios"), Element.on "input" MkSearch] []]
                 <> featured
-                <> [Element.el "h2" [] [] [Element.string "Every scenario"] | not (null featured)]
+                <> ( do
+                       Monad.guard (not (null featured))
+                       [Element.el "h2" [] [] [Element.string "Every scenario"]]
+                   )
                 <> [ Element.el "p" ["count"] [] [Element.string (show (length matching) <> " of " <> show (length names) <> (if length matching > shown then ", the first " <> show shown <> " shown" else ""))],
                      links (take shown matching)
                    ]
@@ -621,7 +684,7 @@ ended said =
     "main"
     ["message", "branch-ended"]
     []
-    ( [Element.el "p" [] [] [Element.text line] | line <- said]
+    ( fmap (\line -> Element.el "p" [] [] [Element.text line]) said
         <> [ Element.el
                "p"
                ["ending-actions"]

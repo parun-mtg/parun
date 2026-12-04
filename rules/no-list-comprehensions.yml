@@ -1,0 +1,6 @@
+id: no-list-comprehensions
+language: haskell
+severity: error
+message: Use map/filter, or do with guard, not a list comprehension.
+rule:
+  kind: list_comprehension

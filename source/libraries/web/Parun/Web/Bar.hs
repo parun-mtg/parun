@@ -3,6 +3,7 @@
 -- carries instead.
 module Parun.Web.Bar where
 
+import qualified Control.Monad as Monad
 import qualified Data.Text as Text
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
@@ -50,7 +51,10 @@ view current =
       Element.el
         "button"
         ["section"]
-        ([Element.attr "type" (Text.pack "button"), Element.on "click" section] <> [Element.attr "aria-current" (Text.pack "page") | current == Just section])
+        ( [Element.attr "type" (Text.pack "button"), Element.on "click" section] <> do
+            Monad.guard (current == Just section)
+            [Element.attr "aria-current" (Text.pack "page")]
+        )
         [Element.string (title section)]
 
 -- | A screen under the bar, its section taps sent as `nav` makes them.

@@ -8,6 +8,7 @@
 -- Parun.TriggerSpec.
 module Parun.ZoneTriggerSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -1700,7 +1701,9 @@ representativeEvents cond =
       one e = noTable e :| []
       becameTargetEvents c =
         let targeting recipient = noTable (GameEvent.BecameTarget (BecameTarget.MkBecameTarget recipient arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c)))
-         in targeting (Recipient.ToObject departed) :| [targeting (Recipient.ToPlayer S.alice) | Maybe.isJust (TargetedSubject.playerOf (BecomesTargetedTrigger.subject c))]
+         in targeting (Recipient.ToObject departed) :| do
+              Monad.guard (Maybe.isJust (TargetedSubject.playerOf (BecomesTargetedTrigger.subject c)))
+              [targeting (Recipient.ToPlayer S.alice)]
       -- The batch's CR 400.7e table, with the sacrificed permanent's graveyard
       -- arrival in it -- Event.Trigger.eventTriggersGiven's `becameInGraveyard` for a sacrifice
       -- that reached a graveyard.
@@ -1736,7 +1739,10 @@ representativeEvents cond =
                 DamageRecipient.Permanent CardType.Planeswalker _ -> Recipient.ToPlaneswalker arrived
                 DamageRecipient.Permanent CardType.Battle _ -> Recipient.ToBattle arrived
                 DamageRecipient.Permanent {} -> Recipient.ToCreature arrived
-              events = [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent departed recipient 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing kind)) | kind <- kinds, recipient <- recipients]
+              events = do
+                kind <- kinds
+                recipient <- recipients
+                pure (noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent departed recipient 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing kind)))
            in case events of
                 event : rest -> event :| rest
                 [] -> one combatDamage
@@ -1877,9 +1883,13 @@ representativeEvents cond =
         -- CR 603.2c's scoping living in Event.eventTriggers instead. An
         -- excluded zone's departure is dropped, the trigger refusing it, so a
         -- second public destination stands in for a refused graveyard.
-        TriggerCondition.Leaves t -> case NonEmpty.nonEmpty [noTable (moved Zone.Battlefield (OwnedZone.zone z)) | z <- Set.toList (LeavesTrigger.destinations t)] of
+        TriggerCondition.Leaves t -> case NonEmpty.nonEmpty (fmap (noTable . moved Zone.Battlefield . OwnedZone.zone) (Set.toList (LeavesTrigger.destinations t))) of
           Just events -> events
-          Nothing -> noTable (leftTheGameFrom Zone.Battlefield) :| [noTable (moved Zone.Battlefield zone) | zone <- [Zone.Graveyard, Zone.Exile, Zone.Hand], zone `notElem` Set.map OwnedZone.zone (LeavesTrigger.excluded t)]
+          Nothing ->
+            noTable (leftTheGameFrom Zone.Battlefield) :| do
+              zone <- [Zone.Graveyard, Zone.Exile, Zone.Hand]
+              Monad.guard (zone `notElem` Set.map OwnedZone.zone (LeavesTrigger.excluded t))
+              pure (noTable (moved Zone.Battlefield zone))
         -- The zone read on the DEPARTURE side instead: every destination the
         -- trigger admits has the same floor, so one event out of the zone it
         -- names says as much as a list would. With none named, a move reaching
@@ -2602,9 +2612,17 @@ everyTriggerCondition =
     -- reasoning: an eventBindings arm that had cased on either field and stamped
     -- nothing under one value would go unseen if only one were listed. Each
     -- frequency too, for the same reason.
-    <> [TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed action relation) frequency) | action <- [minBound .. maxBound], relation <- [minBound .. maxBound], frequency <- [minBound .. maxBound]]
+    <> do
+      action <- [minBound .. maxBound]
+      relation <- [minBound .. maxBound]
+      frequency <- [minBound .. maxBound]
+      pure (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed action relation) frequency))
     -- EVERY permanent action under both subjects, for the same reason.
-    <> [TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action subject Nothing) batching) | action <- [minBound .. maxBound], subject <- [ActingPermanent.Self, ActingPermanent.Matching (Filter.Type.And [])], batching <- [minBound .. maxBound]]
+    <> do
+      action <- [minBound .. maxBound]
+      subject <- [ActingPermanent.Self, ActingPermanent.Matching (Filter.Type.And [])]
+      batching <- [minBound .. maxBound]
+      pure (TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action subject Nothing) batching))
 
 -- CR 702.46 soulshift N, the first minted keyword ability that TARGETS A CARD IN
 -- A GRAVEYARD -- CR 115.2's clause (a) pool, which until now only card data

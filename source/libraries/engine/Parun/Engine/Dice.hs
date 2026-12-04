@@ -6,6 +6,7 @@
 -- 706 lives here.
 module Parun.Engine.Dice where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -89,13 +90,13 @@ rerollOffers reach sides natural modifiers =
 -- roll". One with no object behind it has no payer and is not offered.
 shownDieRerolls :: GameState.GameState -> [(ObjectId.ObjectId, ModifiedRoll.ModifiedRoll, ObjectId.ObjectId, PlayerId.PlayerId)]
 shownDieRerolls gs =
-  [ (stated, offer, die, roller)
-  | die <- Game.diceOnBattlefield gs,
-    Just obj <- [Game.lookupObject die gs],
-    let roller = Object.owner obj,
-    Just shown <- [Object.die obj],
+  do
+    die <- Game.diceOnBattlefield gs
+    Just obj <- [Game.lookupObject die gs]
+    let roller = Object.owner obj
+    Just shown <- [Object.die obj]
     (Just stated, offer) <- rerollOffers RerollReach.ThatDie (ShownDie.sides shown) Nothing (PlayerEffect.rollModifiers roller gs)
-  ]
+    pure (stated, offer, die, roller)
 
 -- | CR 706.2b's SECOND step: which of the modifiers in force offer to increase
 -- or decrease the result of a die of `sides`, each tagged with the object that
@@ -248,7 +249,10 @@ ignoreLowest :: (Ord k) => PlayerId.PlayerId -> (a -> Integer) -> (a -> k) -> (a
 ignoreLowest roller valueOf keyOf shownOf n rolls = case NonEmpty.nonEmpty rolls of
   Just held | n > 0 -> do
     let low = minimum (fmap valueOf held)
-        tied = [i | (i, roll) <- zip [0 :: Int ..] rolls, valueOf roll == low]
+        tied = do
+          (i, roll) <- zip [0 :: Int ..] rolls
+          Monad.guard (valueOf roll == low)
+          pure i
         firstOfEach seen indices = case indices of
           [] -> []
           i : rest -> case drop i rolls of

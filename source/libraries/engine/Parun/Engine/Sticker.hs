@@ -38,10 +38,10 @@ import qualified Parun.Types.StickerSheet as StickerSheet
 -- | CR 123.3a: every sticker on one sheet, by position.
 refsOn :: PlayerId.PlayerId -> Natural.Natural -> StickerSheet.StickerSheet -> [StickerRef.StickerRef]
 refsOn pid slot sheet =
-  [ StickerRef.MkStickerRef {StickerRef.owner = pid, StickerRef.sheet = slot, StickerRef.kind = kind, StickerRef.index = i}
-  | kind <- [minBound .. maxBound],
+  do
+    kind <- [minBound .. maxBound]
     i <- takeWhile (Maybe.isJust . Game.sheetContent sheet kind) [0 ..]
-  ]
+    pure (StickerRef.MkStickerRef {StickerRef.owner = pid, StickerRef.sheet = slot, StickerRef.kind = kind, StickerRef.index = i})
 
 -- | CR 123.3 / 123.2c: the stickers of these kinds on the player's chosen
 -- sheets that are on no object they own, in any zone. CR 123.3 reads current
@@ -53,14 +53,21 @@ available :: PlayerId.PlayerId -> Set.Set StickerKind.StickerKind -> GameState.G
 available pid kinds gs = case Map.lookup pid (GameState.players gs) of
   Nothing -> []
   Just player ->
-    let used = Set.fromList [StickerPlacement.sticker p | obj <- Map.elems (GameState.objects gs), Object.owner obj == pid, p <- Foldable.toList (Object.stickers obj)]
+    let used =
+          Set.fromList
+            ( do
+                obj <- Map.elems (GameState.objects gs)
+                Monad.guard (Object.owner obj == pid)
+                p <- Foldable.toList (Object.stickers obj)
+                pure (StickerPlacement.sticker p)
+            )
         printed =
-          [ ref
-          | (slot, sheet) <- zip [0 :: Natural.Natural ..] (Foldable.toList (Player.stickerSheets player)),
-            Set.member slot (Player.chosenStickerSheets player),
-            ref <- refsOn pid slot sheet,
-            Set.member (StickerRef.kind ref) kinds
-          ]
+          do
+            (slot, sheet) <- zip [0 :: Natural.Natural ..] (Foldable.toList (Player.stickerSheets player))
+            Monad.guard (Set.member slot (Player.chosenStickerSheets player))
+            ref <- refsOn pid slot sheet
+            Monad.guard (Set.member (StickerRef.kind ref) kinds)
+            pure ref
      in filter (\ref -> Set.notMember ref used) printed
 
 -- | CR 123.3c / 107.17a: a sticker's ticket cost, printed on its sheet; a name

@@ -1,5 +1,6 @@
 module Parun.Web.CardIndexSpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import Data.Sequence ((<|))
@@ -43,7 +44,7 @@ spec s = Spec.describe s "Parun.Web.CardIndex" $ do
       Spec.assertEq s (at 1, at 7) (["Lightning Bolt", "Llanowar Elves", "Wood Elf"], ["Big One", "Bigger One"])
 
     Spec.it s "caps the results and counts every match" $ do
-      let many = Seq.fromList [entry ("Card " <> show n) [] 1 [] "" | n <- [1 .. 61 :: Int]]
+      let many = Seq.fromList (fmap (\n -> entry ("Card " <> show n) [] 1 [] "") [1 .. 61 :: Int])
           (count, shown) = CardIndex.search CardIndex.cap CardIndex.everything many
       Spec.assertEq s (count, Seq.length shown) (61, CardIndex.cap)
 
@@ -130,7 +131,9 @@ entry name colours value kinds rules =
       CardIndex.colours = Set.fromList colours,
       CardIndex.types = Set.fromList kinds,
       CardIndex.typeLine = Text.unwords (fmap (Text.pack . show) kinds),
-      CardIndex.rules = [(Text.pack name, [Text.pack rules]) | not (null rules)],
+      CardIndex.rules = do
+        Monad.guard (not (null rules))
+        [(Text.pack name, [Text.pack rules])],
       CardIndex.folded = Text.toCaseFold (Text.unwords [Text.pack name, Text.pack rules]),
       CardIndex.basic = False,
       CardIndex.choices = Set.empty

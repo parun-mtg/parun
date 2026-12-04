@@ -212,10 +212,11 @@ returnDue settle = do
       batches =
         Map.fromListWith
           (flip (<>))
-          [ (maybe (Right ()) Left group, [(oid, watch)])
-          | (oid, watch) <- Map.toList (GameState.movedUntil gs),
-            Just group <- [dueIn (ReturnWatch.ending watch) gs]
-          ]
+          ( do
+              (oid, watch) <- Map.toList (GameState.movedUntil gs)
+              Just group <- [dueIn (ReturnWatch.ending watch) gs]
+              pure (maybe (Right ()) Left group, [(oid, watch)])
+          )
       discharge g oid = g {GameState.movedUntil = Map.delete oid (GameState.movedUntil g)}
   if Map.null batches
     then pure False

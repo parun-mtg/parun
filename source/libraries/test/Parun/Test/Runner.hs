@@ -263,7 +263,12 @@ progressLine count tally elapsed =
 -- | A command running only the cases that failed, one pattern each, when any
 -- did.
 rerunLine :: [Result] -> Maybe Text.Text
-rerunLine ran = case List.sort [title r | r <- ran, Maybe.isJust (failure r)] of
+rerunLine ran = case List.sort
+  ( do
+      r <- ran
+      Monad.guard (Maybe.isJust (failure r))
+      pure (title r)
+  ) of
   [] -> Nothing
   failing -> Just . Text.unwords $ Text.pack "Rerun the failures with: cabal run parun -- test" : foldMap (\t -> [Text.pack "-p", quoted t]) failing
   where

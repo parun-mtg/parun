@@ -2,6 +2,7 @@
 -- and the query that filters and orders them.
 module Parun.Web.CardIndex where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
@@ -95,9 +96,19 @@ entryOf c
             colours = Lobby.cardColours c,
             types = kindsOf,
             typeLine = typeWords (Face.typeLine front),
-            rules = [(CardName.unwrap (Face.name face), foldMap Text.lines (Face.oracleText face)) | face <- faces, Maybe.isJust (Face.oracleText face)],
+            rules = do
+              face <- faces
+              Monad.guard (Maybe.isJust (Face.oracleText face))
+              pure (CardName.unwrap (Face.name face), foldMap Text.lines (Face.oracleText face)),
             folded = Text.toCaseFold (Text.unlines (named <> fmap (typeWords . Face.typeLine) faces <> said)),
-            choices = Set.fromList [(section, choice) | section <- [DeckList.Main, DeckList.Side, DeckList.Commander], choice <- [minBound .. maxBound], DeckList.makes section choice c],
+            choices =
+              Set.fromList
+                ( do
+                    section <- [DeckList.Main, DeckList.Side, DeckList.Commander]
+                    choice <- [minBound .. maxBound]
+                    Monad.guard (DeckList.makes section choice c)
+                    pure (section, choice)
+                ),
             basic = Set.member Supertype.Basic (TypeLine.supertypes (Face.typeLine front)) && Set.member CardType.Land (TypeLine.types (Face.typeLine front))
           }
   where
@@ -138,5 +149,19 @@ search most query entries =
       pooled e = basic e || maybe True (Set.member (Text.toCaseFold (CardName.unwrap (name e)))) (among query)
       atValue e = maybe True (\v -> if v >= 7 then value e >= 7 else value e == v) (valued query)
       -- Stable, so each rank keeps the entries' own order.
-      ranked = Seq.sortOn fst (Seq.fromList [(r, e) | e <- Foldable.toList entries, pileOf e == pile query, pooled e, within e, ofKind e, atValue e, Just r <- [rank e]])
+      ranked =
+        Seq.sortOn
+          fst
+          ( Seq.fromList
+              ( do
+                  e <- Foldable.toList entries
+                  Monad.guard (pileOf e == pile query)
+                  Monad.guard (pooled e)
+                  Monad.guard (within e)
+                  Monad.guard (ofKind e)
+                  Monad.guard (atValue e)
+                  Just r <- [rank e]
+                  pure (r, e)
+              )
+          )
    in (Seq.length ranked, fmap snd (Seq.take most ranked))

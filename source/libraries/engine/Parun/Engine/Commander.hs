@@ -229,11 +229,11 @@ creatureCard :: Printing.Printing -> Bool
 creatureCard printing =
   let face = Card.frontFace (Printing.card printing)
       added =
-        [ cardType
-        | ability <- Face.staticAbilities face,
-          Set.member Zone.Command (StaticAbility.functionsFrom ability),
+        do
+          ability <- Face.staticAbilities face
+          Monad.guard (Set.member Zone.Command (StaticAbility.functionsFrom ability))
           Modification.CardType _ cardType <- NonEmpty.toList (StaticAbility.modifications ability)
-        ]
+          pure cardType
    in Set.member CardType.Creature (printedTypes printing)
         || elem CardType.Creature added
 
@@ -267,7 +267,11 @@ sharesPartnerText a b = not (Set.null (Set.intersection (partnerTexts a) (partne
 -- reason `designations` gives.
 partnerTexts :: Printing.Printing -> Set.Set PartnerText.PartnerText
 partnerTexts printing =
-  Set.fromList [text | Keyword.PartnerText text <- Set.toList (Face.keywordSet (Card.frontFace (Printing.card printing)))]
+  Set.fromList
+    ( do
+        Keyword.PartnerText text <- Set.toList (Face.keywordSet (Card.frontFace (Printing.card printing)))
+        pure text
+    )
 
 -- | CR 702.124j's requirement of the pair: "two legendary cards ... if each has
 -- a 'partner with [name]' ability with the other's name". Both memberships,
@@ -291,7 +295,11 @@ namesEachOther a b =
 -- more than one partner ability.
 partnerWithNames :: Printing.Printing -> Set.Set CardName.CardName
 partnerWithNames printing =
-  Set.fromList [name | Keyword.PartnerWith name <- Set.toList (Face.keywordSet (Card.frontFace (Printing.card printing)))]
+  Set.fromList
+    ( do
+        Keyword.PartnerWith name <- Set.toList (Face.keywordSet (Card.frontFace (Printing.card printing)))
+        pure name
+    )
 
 -- | CR 702.124j's "[name]", matched against the printed front face's name -- CR
 -- 201.2a's identity, and the same face every other limb here reads.
@@ -418,7 +426,12 @@ commanderCardOf oid gs = do
       designated identity = maybe False (Set.member identity . Player.commander) (Map.lookup (CardIdentity.startingOwner identity) (GameState.players gs))
   -- CR 702.124e: with two designations this answers WHICH of them this object
   -- is; each is its own card, so no object is both.
-  Foldable.find (designated . snd) [(printingId, identity) | (printingId, Just identity) <- cards]
+  Foldable.find
+    (designated . snd)
+    ( do
+        (printingId, Just identity) <- cards
+        pure (printingId, identity)
+    )
 
 -- | CR 903.9c: the one card of a melded or merged permanent that goes to the
 -- command zone when its owner accepts CR 903.9b's offer -- "the card that
@@ -446,7 +459,13 @@ designatedName identity gs =
 commanderDamageTo :: PlayerId.PlayerId -> GameState.GameState -> Map.Map PlayerId.PlayerId (Map.Map CardName.CardName Natural.Type.Natural)
 commanderDamageTo pid gs =
   let tally = foldMap (Map.toList . Player.commanderDamage) (Map.lookup pid (GameState.players gs))
-   in Map.fromListWith (Map.unionWith (+)) [(CardIdentity.startingOwner identity, Map.singleton name amount) | (identity, amount) <- tally, Just name <- [designatedName identity gs]]
+   in Map.fromListWith
+        (Map.unionWith (+))
+        ( do
+            (identity, amount) <- tally
+            Just name <- [designatedName identity gs]
+            pure (CardIdentity.startingOwner identity, Map.singleton name amount)
+        )
 
 -- | CR 903.3e: the objects that are this player's commanders, in every zone of
 -- the game, by `commanderCardOf`'s reading: a commander card, or the melded or
@@ -454,12 +473,12 @@ commanderDamageTo pid gs =
 commandersOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 commandersOf pid gs =
   let mine identity = maybe False (Set.member identity . Player.commander) (Map.lookup pid (GameState.players gs))
-   in [ oid
-      | oid <- Map.keys (GameState.objects gs),
-        Maybe.isJust (Game.zoneOf oid gs),
-        Just (_, identity) <- [commanderCardOf oid gs],
-        mine identity
-      ]
+   in do
+        oid <- Map.keys (GameState.objects gs)
+        Monad.guard (Maybe.isJust (Game.zoneOf oid gs))
+        Just (_, identity) <- [commanderCardOf oid gs]
+        Monad.guard (mine identity)
+        pure oid
 
 -- | CR 903.4 / 702.124c: the combined colour identity of this player's
 -- commanders, or Nothing without one, which CR 903.4f leaves undefined.

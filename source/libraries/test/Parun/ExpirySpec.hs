@@ -18,6 +18,7 @@
 -- one.
 module Parun.ExpirySpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -744,7 +745,14 @@ monarchSpec s registry = Spec.describe s "Monarch" $ do
     Spec.assertEqWith s "Palace Jailer left the game with alice" (Game.lookupObject jailer gone) Nothing
     -- CR 726.4's crowning goes through Monarch.crown like any other, so the
     -- watch is marked as carol takes the crown, before this settle returns it.
-    Spec.assertEqWith s "but the watch survived her departure, still keyed to her and now marked by carol's crowning" [(MonarchWatch.controller watch, Maybe.isJust (MonarchWatch.due watch)) | ReturnEnding.OpponentCrowned watch <- fmap ReturnWatch.ending (Map.elems (GameState.movedUntil gone))] [(S.alice, True)]
+    Spec.assertEqWith
+      s
+      "but the watch survived her departure, still keyed to her and now marked by carol's crowning"
+      ( do
+          ReturnEnding.OpponentCrowned watch <- fmap ReturnWatch.ending (Map.elems (GameState.movedUntil gone))
+          pure (MonarchWatch.controller watch, Maybe.isJust (MonarchWatch.due watch))
+      )
+      [(S.alice, True)]
     -- CR 726.4, first sentence.
     Spec.assertEqWith s "carol, the active player, is the monarch" (GameState.monarch gone) (Just S.carol)
     -- CR 800.4i: carol is in departed alice's frozen opponent set, so the
@@ -1370,12 +1378,12 @@ suspendAggressionSpec s registry = Spec.describe s "SuspendAggression" $ do
     (pikerId, mineId, resolved) <- suspendAggressionBoard s registry
     let logged = Foldable.toList (TurnRegisters.events (GameState.turn resolved))
         arrivals =
-          [ (LoggedEvent.group entry, (ZoneChange.from change, ZoneChange.object change))
-          | entry <- logged,
-            GameEvent.Moved moved <- [LoggedEvent.event entry],
-            let change = Moved.change moved,
-            ZoneChange.to change == Zone.Exile
-          ]
+          do
+            entry <- logged
+            GameEvent.Moved moved <- [LoggedEvent.event entry]
+            let change = Moved.change moved
+            Monad.guard (ZoneChange.to change == Zone.Exile)
+            pure (LoggedEvent.group entry, (ZoneChange.from change, ZoneChange.object change))
     Spec.assertEqWith
       s
       "CR 608.2f bob's permanent and alice's library card arrived in exile, and the two arrivals carry one EventGroup"

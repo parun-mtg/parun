@@ -46,6 +46,7 @@
 -- Stormchaser's Talent, BLB, and data/scenarios/class proves it.
 module Parun.ClassSpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
@@ -202,7 +203,13 @@ levelOf oid gs = Game.lookupObject oid gs >>= Object.classLevel
 -- enumeration a player is offered. Counts activations of one source, so the
 -- Plains' mana abilities and the Piker cannot be mistaken for one.
 barsOffered :: ObjectId.ObjectId -> GameState.GameState -> Int
-barsOffered oid gs = length [() | Action.Type.Activate o _ <- Action.legalActions S.alice gs, o == oid]
+barsOffered oid gs =
+  length
+    ( do
+        Action.Type.Activate o _ <- Action.legalActions S.alice gs
+        Monad.guard (o == oid)
+        pure ()
+    )
 
 -- Activate the first bar alice is OFFERED on this permanent and resolve it.
 -- Offered rather than merely present: CR 717.2a leaves every bar on the Class at
@@ -211,7 +218,11 @@ barsOffered oid gs = length [() | Action.Type.Activate o _ <- Action.legalAction
 -- loop: the narrowest path that shows the write, with no settle in between that
 -- could sweep something.
 gainLevel :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-gainLevel oid gs = case [ability | Action.Type.Activate o ability <- Action.legalActions S.alice gs, o == oid] of
+gainLevel oid gs = case ( do
+                            Action.Type.Activate o ability <- Action.legalActions S.alice gs
+                            Monad.guard (o == oid)
+                            pure ability
+                        ) of
   [] -> gs
   ability : _ ->
     let activated = S.runPure S.identityAnswer gs (Activate.activateAbility S.alice oid ability)

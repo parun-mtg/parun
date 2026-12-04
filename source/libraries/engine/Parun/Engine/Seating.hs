@@ -2,6 +2,7 @@
 -- (GameState.seating) is one its teams and emperors allow.
 module Parun.Engine.Seating where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -30,7 +31,12 @@ misseated gs =
         then if AlternatingTeams.seated teams seats then Nothing else Maybe.listToMaybe seats
         else
           let opened = openings teams seats
-           in case Maybe.listToMaybe [seat | ((seat, team), earlier) <- zip opened (List.inits opened), team `elem` fmap snd earlier] of
+           in case Maybe.listToMaybe
+                ( do
+                    ((seat, team), earlier) <- zip opened (List.inits opened)
+                    Monad.guard (team `elem` fmap snd earlier)
+                    pure seat
+                ) of
                 Just seat -> Just seat
                 Nothing
                   | Map.null (Emperors.unwrap (GameSettings.emperors settings)) -> Nothing
@@ -41,7 +47,11 @@ misseated gs =
 openings :: Teams.Teams -> [PlayerId.PlayerId] -> [(PlayerId.PlayerId, TeamId.TeamId)]
 openings teams seats =
   let previous = drop (length seats - 1) seats <> seats
-   in [(seat, team) | (seat, prior) <- zip seats previous, Just team <- [Teams.teamOf teams seat], Teams.teamOf teams prior /= Just team]
+   in do
+        (seat, prior) <- zip seats previous
+        Just team <- [Teams.teamOf teams seat]
+        Monad.guard (Teams.teamOf teams prior /= Just team)
+        pure (seat, team)
 
 -- | An Emperor game's seating faults over a table whose teams each sit
 -- together, first found first: a seat on no team, or a table of fewer than two
@@ -59,7 +69,12 @@ emperorFault gs =
       emperors = Emperors.unwrap (GameSettings.emperors settings)
       seats = GameState.seating gs
       members team = filter ((== Just team) . Teams.teamOf teams) seats
-      byTeam = Map.fromList [(team, members team) | Just team <- fmap (Teams.teamOf teams) seats]
+      byTeam =
+        Map.fromList
+          ( do
+              Just team <- fmap (Teams.teamOf teams) seats
+              pure (team, members team)
+          )
       firstOf team = Maybe.listToMaybe (members team)
       size = maybe 0 length (Maybe.listToMaybe seats >>= Teams.teamOf teams >>= (`Map.lookup` byTeam))
       ownEmperor team = case Map.lookup team emperors of
@@ -71,13 +86,32 @@ emperorFault gs =
       centred run emperor = case List.elemIndex emperor run of
         Just i -> abs (2 * i - (length run - 1)) <= 1
         Nothing -> False
-      offCentre = [emperor | opened@(_, team) <- openings teams seats, Just emperor <- [Map.lookup team emperors], not (centred (runOf opened) emperor)]
-      exposed = [emperor | emperor <- Map.elems emperors, other <- Map.elems emperors, other /= emperor, Game.inRangeOf other emperor gs]
+      offCentre = do
+        opened@(_, team) <- openings teams seats
+        Just emperor <- [Map.lookup team emperors]
+        Monad.guard (not (centred (runOf opened) emperor))
+        pure emperor
+      exposed = do
+        emperor <- Map.elems emperors
+        other <- Map.elems emperors
+        Monad.guard (other /= emperor)
+        Monad.guard (Game.inRangeOf other emperor gs)
+        pure emperor
    in Foldable.asum
         [ List.find (Maybe.isNothing . Teams.teamOf teams) seats,
           if Map.size byTeam < 2 then Maybe.listToMaybe seats else Nothing,
-          Foldable.asum [firstOf team | (team, seated) <- Map.toList byTeam, length seated /= size],
-          Foldable.asum [firstOf team | team <- Map.keys byTeam, not (ownEmperor team)],
+          Foldable.asum
+            ( do
+                (team, seated) <- Map.toList byTeam
+                Monad.guard (length seated /= size)
+                pure (firstOf team)
+            ),
+          Foldable.asum
+            ( do
+                team <- Map.keys byTeam
+                Monad.guard (not (ownEmperor team))
+                pure (firstOf team)
+            ),
           Maybe.listToMaybe offCentre,
           Maybe.listToMaybe exposed
         ]

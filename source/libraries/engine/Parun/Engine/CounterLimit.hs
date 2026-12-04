@@ -29,7 +29,7 @@ excess oid gs = case Object.counters <$> Game.lookupObject oid gs of
   Just held | not (Map.null held) -> case limits of
     [] -> []
     _ ->
-      let mosts = Map.fromListWith min [(CounterLimit.kind limit, CounterLimit.atMost limit) | limit <- limits]
+      let mosts = Map.fromListWith min (fmap (\limit -> (CounterLimit.kind limit, CounterLimit.atMost limit)) limits)
           over kind most = case Map.lookup kind held of
             Just count | count > most -> Just (count - most)
             _ -> Nothing

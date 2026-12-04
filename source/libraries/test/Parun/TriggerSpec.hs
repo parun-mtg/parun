@@ -13,6 +13,7 @@
 
 module Parun.TriggerSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -1876,7 +1877,10 @@ towershellSkipSpec s registry = Spec.describe s "DelayedOnsetSkipped" $ do
       -- phase leaves none, which is CR 614.6's "if an event is replaced, it never
       -- happens" -- and is why this is read before the turn ends, since
       -- Engine.handoffTurn clears the log.
-      combatStepsOf pid gs = [ph | GameEvent.StepBegan (StepBegan.MkStepBegan ph@(Phase.Combat _) who) <- S.eventsOf gs, who == pid]
+      combatStepsOf pid gs = do
+        GameEvent.StepBegan (StepBegan.MkStepBegan ph@(Phase.Combat _) who) <- S.eventsOf gs
+        Monad.guard (who == pid)
+        pure ph
   -- THE PROVING CASE. bob's Dignitary, cast on turn 2, takes alice's turn-3
   -- combat phase away -- so the declare attackers step the return watches for
   -- never happens on the one turn "your next turn" named, and CR 603.7a's "other

@@ -34,7 +34,12 @@ deckFiles dir = do
     nested <- Directory.doesDirectoryExist path
     if nested
       then deckFiles path
-      else pure [path | List.isSuffixOf ".txt" entry]
+      else
+        pure
+          ( do
+              Monad.guard (List.isSuffixOf ".txt" entry)
+              [path]
+          )
 
 -- | One deck file's text, decoded as UTF-8 explicitly for
 -- Parun.Registry.parseCard's reason.

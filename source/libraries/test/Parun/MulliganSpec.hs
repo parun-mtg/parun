@@ -1047,7 +1047,10 @@ spec s registry =
               | otherwise -> MulliganDecision.Keep
             _ -> S.identityAnswer p
           after = run3 answer (libraryGame3 mountain 20)
-          declarations = [(d, Visibility.witnessed S.bob logged) | logged <- foldr (:) [] (TurnRegisters.events (GameState.turn after)), GameEvent.MulliganDeclared d <- [LoggedEvent.event logged]]
+          declarations = do
+            logged <- foldr (:) [] (TurnRegisters.events (GameState.turn after))
+            GameEvent.MulliganDeclared d <- [LoggedEvent.event logged]
+            pure (d, Visibility.witnessed S.bob logged)
           declaredBy pid decision n = (MulliganDeclared.MkMulliganDeclared pid decision n, Visibility.Type.Visible)
       Spec.assertEqWith
         s

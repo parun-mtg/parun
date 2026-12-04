@@ -146,7 +146,12 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
         bobs = Deck.fromCards (Map.singleton forest 20)
         dealt = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) :| [(S.bob, bobs)]))
         started = S.landsFor timesifter S.alice 1 dealt
-        drawsLogged = length [() | GameEvent.Drew _ <- fmap LoggedEvent.event (Foldable.toList (Game.turnLog WhichTurn.ThisTurn Nothing started))]
+        drawsLogged =
+          length
+            ( do
+                GameEvent.Drew _ <- fmap LoggedEvent.event (Foldable.toList (Game.turnLog WhichTurn.ThisTurn Nothing started))
+                pure ()
+            )
         atDraw n = upTo n (Phase.Beginning BeginningStep.DrawStep) started
         schemes gs = names (Archenemy.faceUp gs) gs
         whose gs = TurnRegisters.activePlayer (GameState.turn gs)

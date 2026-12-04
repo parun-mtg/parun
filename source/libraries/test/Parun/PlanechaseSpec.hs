@@ -393,7 +393,11 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
           Prompt.ChooseTargets _ _ _ sets -> fmap snd sets
           _ -> S.identityAnswer p
         chaos = S.runPure takeEverything ranged (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
-        cybermen = [oid | oid <- Set.toList (GameState.battlefield chaos), Projection.controllerOf oid chaos == Just S.alice, maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid chaos)]
+        cybermen = do
+          oid <- Set.toList (GameState.battlefield chaos)
+          Monad.guard (Projection.controllerOf oid chaos == Just S.alice)
+          Monad.guard (maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid chaos))
+          pure oid
     Spec.assertEqWith s "CR 801.18 carol's Piker left her graveyard with bob's" (fmap (\pid -> length (Game.zoneMembers Zone.Graveyard pid chaos)) [S.bob, S.carol]) [0, 0]
     Spec.assertEqWith s "both entered face down under alice" (length cybermen) 2
     Spec.assertBool s (not (Game.inRangeOf S.alice S.carol ranged)) "carol is outside alice's range"
@@ -794,8 +798,8 @@ grandMeleeSpec s registry = Spec.describe s "CR 901.14" $ do
         pids = fmap PlayerId.MkPlayerId [0 .. 7]
         start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
         started = S.runPure S.identityAnswer start (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) (fmap (\pid -> (pid, deck)) (PlayerId.MkPlayerId 0 :| drop 1 pids)))
-        faceUps = List.sort [(Projection.controllerOf oid started, fmap Object.owner (Game.lookupObject oid started)) | oid <- Planechase.faceUp started]
-        holders = List.sort [(Just pid, Just pid) | pid <- fmap TurnMarker.holder (GameState.turnMarkers started)]
+        faceUps = List.sort (fmap (\oid -> (Projection.controllerOf oid started, fmap Object.owner (Game.lookupObject oid started))) (Planechase.faceUp started))
+        holders = List.sort (fmap ((\pid -> (Just pid, Just pid)) . TurnMarker.holder) (GameState.turnMarkers started))
     Spec.assertEqWith s "the premise: two markers" (length (GameState.turnMarkers started)) 2
     Spec.assertEqWith s "CR 901.14a each holder's own plane is face up, under their control" faceUps holders
 
@@ -934,7 +938,11 @@ grandMeleeSpec s registry = Spec.describe s "CR 901.14" $ do
     board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem"]), (seat 4, ["Two Streams Facility"])]
     let zeros = Melee.untilPhase Phase.PrecombatMain board
         fours = Melee.untilPhase Phase.PrecombatMain (Engine.workOn 2 zeros)
-        choosers gs = [Map.keys (Map.unions (Map.elems (Object.chosenNumberBy obj))) | oid <- Planechase.faceUp gs, fmap Face.name (Game.faceOf oid gs) == cardName "Two Streams Facility", obj <- Maybe.maybeToList (Game.lookupObject oid gs)]
+        choosers gs = do
+          oid <- Planechase.faceUp gs
+          Monad.guard (fmap Face.name (Game.faceOf oid gs) == cardName "Two Streams Facility")
+          obj <- Maybe.maybeToList (Game.lookupObject oid gs)
+          pure (Map.keys (Map.unions (Map.elems (Object.chosenNumberBy obj))))
     Spec.assertEqWith s "seat 4's turn is worked" (TurnRegisters.activePlayer (GameState.turn fours)) (seat 4)
     Spec.assertEqWith s "CR 807.4b / 801.10 seats 3 to 5 chose" (choosers fours) [[seat 3, seat 4, seat 5]]
   where
@@ -1784,7 +1792,10 @@ controllersNamed name gs = fmap (`Projection.controllerOf` gs) (named name gs)
 
 -- The controllers of the face-up planar cards with this name.
 faceUpControllers :: String -> GameState.GameState -> [Maybe PlayerId.PlayerId]
-faceUpControllers name gs = [Projection.controllerOf oid gs | oid <- Planechase.faceUp gs, fmap Face.name (Game.faceOf oid gs) == cardName name]
+faceUpControllers name gs = do
+  oid <- Planechase.faceUp gs
+  Monad.guard (fmap Face.name (Game.faceOf oid gs) == cardName name)
+  pure (Projection.controllerOf oid gs)
 
 -- The names of the cards in this player's zone, ordered.
 zoneNames :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]

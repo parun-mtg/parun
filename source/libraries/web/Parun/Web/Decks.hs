@@ -129,8 +129,8 @@ refused problems screen = screen {renaming = fmap (\(typed, _) -> (typed, proble
 copyName :: Seq.Seq Text.Text -> Text.Text -> Text.Text
 copyName names name =
   let base = name <> Text.pack "-copy"
-      candidates = base : [base <> Text.pack ("-" <> show n) | n <- [2 :: Int ..]]
-   in head' [candidate | candidate <- candidates, Foldable.notElem candidate names]
+      candidates = base : fmap (\n -> base <> Text.pack ("-" <> show n)) [2 :: Int ..]
+   in head' (filter (\candidate -> Foldable.notElem candidate names) candidates)
   where
     head' xs = case xs of
       x : _ -> x
@@ -159,7 +159,10 @@ view :: Decks -> Html.Html Event
 view screen =
   Element.keyed
     "main"
-    (["decks-screen"] <> ["detailing" | Maybe.isJust (selected screen)])
+    ( ["decks-screen"] <> do
+        Monad.guard (Maybe.isJust (selected screen))
+        ["detailing"]
+    )
     []
     [ (Text.pack "browser", browserView screen),
       (Text.pack "detail", detailView screen)
@@ -209,23 +212,30 @@ browserView screen =
 -- asks first; a precon's Play, Edit a copy and Export.
 detailView :: Decks -> Html.Html Event
 detailView screen =
-  Element.el "aside" (["detail"] <> ["none" | Maybe.isNothing (selected screen)]) [Element.attr "aria-label" (Text.pack "Deck selected")] $ case selected screen of
-    Nothing ->
-      [ Element.el "span" ["eyebrow"] [] [Element.string "Deck"],
-        Element.el "p" ["muted"] [] [Element.string "Pick a deck to see it here."]
-      ]
-    Just name ->
-      [ Element.el
-          "div"
-          ["detail-head"]
-          []
-          [ Element.el "span" ["eyebrow"] [] [Element.string (if DeckBrowser.isSaved name then "Saved deck" else "Precon")],
-            Element.el "button" ["quiet", "close-detail"] [Element.attr "type" (Text.pack "button"), Element.on "click" MkClose, Element.attr "aria-label" (Text.pack "Close the deck")] [Element.string "Close"]
-          ]
-      ]
-        <> DeckBrowser.detailBody (browser screen) name
-        <> actions name
-        <> fmap (fmap MkBrowse) (DeckBrowser.exportedView (browser screen) name)
+  Element.el
+    "aside"
+    ( ["detail"] <> do
+        Monad.guard (Maybe.isNothing (selected screen))
+        ["none"]
+    )
+    [Element.attr "aria-label" (Text.pack "Deck selected")]
+    $ case selected screen of
+      Nothing ->
+        [ Element.el "span" ["eyebrow"] [] [Element.string "Deck"],
+          Element.el "p" ["muted"] [] [Element.string "Pick a deck to see it here."]
+        ]
+      Just name ->
+        [ Element.el
+            "div"
+            ["detail-head"]
+            []
+            [ Element.el "span" ["eyebrow"] [] [Element.string (if DeckBrowser.isSaved name then "Saved deck" else "Precon")],
+              Element.el "button" ["quiet", "close-detail"] [Element.attr "type" (Text.pack "button"), Element.on "click" MkClose, Element.attr "aria-label" (Text.pack "Close the deck")] [Element.string "Close"]
+            ]
+        ]
+          <> DeckBrowser.detailBody (browser screen) name
+          <> actions name
+          <> fmap (fmap MkBrowse) (DeckBrowser.exportedView (browser screen) name)
   where
     actions name
       | deleting screen == Just name =
@@ -250,7 +260,10 @@ detailView screen =
                 -- data-focus and data-enter).
                 Element.el "input" ["rename-name"] [Element.attr "id" (Text.pack "rename-name"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "value" typed, Element.attr "data-focus" Text.empty, Element.attr "data-enter" (Text.pack "save-rename"), Element.on "input" MkRenameName] []
               ]
-                <> [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] [Element.el "li" [] [] [Element.text p] | p <- problems] | not (null problems)]
+                <> ( do
+                       Monad.guard (not (null problems))
+                       [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) problems)]
+                   )
                 <> [ Element.el
                        "div"
                        ["saved-tools"]

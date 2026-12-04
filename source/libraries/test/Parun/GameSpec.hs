@@ -2095,7 +2095,7 @@ cleanupStepSpec s registry = Spec.describe s "extra cleanup step (CR 514.3a)" $ 
 -- The CR 730.1b board played for ante (CR 407.1); the subgame inherits it.
 -- Ante.ownershipChanges as (starting owner, owner) pairs, in its order.
 changesOf :: GameState.GameState -> [(PlayerId.PlayerId, PlayerId.PlayerId)]
-changesOf gs = [(OwnershipChange.startingOwner c, OwnershipChange.owner c) | c <- Foldable.toList (Ante.ownershipChanges gs)]
+changesOf gs = fmap (\c -> (OwnershipChange.startingOwner c, OwnershipChange.owner c)) (Foldable.toList (Ante.ownershipChanges gs))
 
 forAnte :: GameState.GameState -> GameState.GameState
 forAnte gs = gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.ante = True}}}

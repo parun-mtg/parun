@@ -79,10 +79,11 @@ plotCostsOf snapshot pid oid gs = case Game.cardOfHandMember oid gs of
         inHand = elem oid (Game.zoneMembers Zone.Hand pid gs)
         fromPile =
           or
-            [ PlayerEffect.mayPlotFrom pid zone oid gs
-            | (zone, owner) <- PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs,
-              elem oid (Cast.pileCandidates zone owner gs)
-            ]
+            ( do
+                (zone, owner) <- PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs
+                Monad.guard (elem oid (Cast.pileCandidates zone owner gs))
+                pure (PlayerEffect.mayPlotFrom pid zone oid gs)
+            )
      in ListUtils.nubOrd ((if inHand then own else []) <> (if fromPile then own <> [granted] else []))
 
 -- CR 702.170a / 116.2k: may this player plot this card for this cost right now?
@@ -142,9 +143,13 @@ plottable snapshot pid gs =
   let candidates =
         ListUtils.nubOrd
           ( Game.zoneMembers Zone.Hand pid gs
-              <> concat [Cast.pileCandidates zone owner gs | (zone, owner) <- PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs]
+              <> concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs)
           )
-   in [(oid, cost) | oid <- candidates, cost <- plotCostsOf snapshot pid oid gs, canPlot snapshot pid oid cost gs]
+   in do
+        oid <- candidates
+        cost <- plotCostsOf snapshot pid oid gs
+        Monad.guard (canPlot snapshot pid oid cost gs)
+        pure (oid, cost)
 
 -- CR 702.170a, in the rule's own order: exile the card from where it is (the hand,
 -- or CR 702.170f's other zone) and pay the cost, leaving it a plotted card.

@@ -648,7 +648,13 @@ delayedAsRead reader declared = case pairOf reader of
   Nothing -> declared
   Just card ->
     let prefix = AbilityName.unwrap (qualified card (AbilityName.MkAbilityName Text.empty))
-        lent = Map.fromList [(AbilityName.MkAbilityName name, ability) | (key, ability) <- Map.toList declared, Just name <- [Text.stripPrefix prefix (AbilityName.unwrap key)]]
+        lent =
+          Map.fromList
+            ( do
+                (key, ability) <- Map.toList declared
+                Just name <- [Text.stripPrefix prefix (AbilityName.unwrap key)]
+                pure (AbilityName.MkAbilityName name, ability)
+            )
      in Map.union lent declared
 
 -- | CR 607.2a / 607.5: whether `link`, as `src` sees it (linkAsSeenBy), files

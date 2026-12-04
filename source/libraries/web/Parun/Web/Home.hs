@@ -5,6 +5,7 @@
 -- notice.
 module Parun.Web.Home where
 
+import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
@@ -108,10 +109,11 @@ pausedOn naming decks board = case board of
   Just b ->
     MkPaused
       (Just (PlayerView.turn b))
-      [ (if p == PlayerView.viewer b then Text.pack "You" else Wording.player naming p, Maybe.listToMaybe (List.genericDrop (PlayerId.unwrap p) decks), SeatView.life s)
-      | s <- PlayerView.seats b,
-        let p = SeatView.player s
-      ]
+      ( do
+          s <- PlayerView.seats b
+          let p = SeatView.player s
+          pure (if p == PlayerView.viewer b then Text.pack "You" else Wording.player naming p, Maybe.listToMaybe (List.genericDrop (PlayerId.unwrap p) decks), SeatView.life s)
+      )
 
 -- | What a tap on the top bar's section means here.
 navigate :: Bar.Section -> Event
@@ -130,19 +132,32 @@ update event home = case event of
 view :: Home -> Html.Html Event
 view home =
   Element.el "main" ["home"] [] $
-    [Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p] | p <- Maybe.maybeToList (problem home)]
+    fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (problem home))
       <> foldMap (pure . pausedView) (paused home)
       <> [ Element.el
              "nav"
              ["tiles"]
              [Element.attr "aria-label" (Text.pack "What to do")]
-             [ tile ["lead" | Maybe.isNothing (paused home)] (MkNewGame Nothing) "New game" "Pick your deck, then add a seat for each bot or player, or play alone.",
+             [ tile
+                 ( do
+                     Monad.guard (Maybe.isNothing (paused home))
+                     ["lead"]
+                 )
+                 (MkNewGame Nothing)
+                 "New game"
+                 "Pick your deck, then add a seat for each bot or player, or play alone.",
                tile [] MkBuildDeck "Build a deck" "Start from a blank list, then save it to play.",
                tile [] MkReplays "Replays" "Watch your games again, or the scenarios the rules are tested on."
              ]
          ]
-      <> [recentView (take recentCount (finished home)) | not (null (finished home))]
-      <> [decksView (saved home) | not (null (saved home))]
+      <> ( do
+             Monad.guard (not (null (finished home)))
+             [recentView (take recentCount (finished home))]
+         )
+      <> ( do
+             Monad.guard (not (null (saved home)))
+             [decksView (saved home)]
+         )
       <> [legal]
   where
     tile classes choice title said =
@@ -171,11 +186,14 @@ pausedView game =
         "dl"
         ["lives"]
         []
-        [ Element.el "div" ["seat-life"] [] $
-            [Element.el "dt" ["eyebrow"] [] [Element.text who], Element.el "dd" [] [] [Element.string (show life)]]
-              <> [Element.el "dd" ["seat-deck", "muted"] [] [Element.text d] | d <- Maybe.maybeToList deck]
-        | (who, deck, life) <- lives game
-        ],
+        ( do
+            (who, deck, life) <- lives game
+            pure
+              ( Element.el "div" ["seat-life"] [] $
+                  [Element.el "dt" ["eyebrow"] [] [Element.text who], Element.el "dd" [] [] [Element.string (show life)]]
+                    <> fmap (\d -> Element.el "dd" ["seat-deck", "muted"] [] [Element.text d]) (Maybe.maybeToList deck)
+              )
+        ),
       Element.button ["primary", "resume"] MkResume [Element.string "Resume"]
     ]
 
@@ -191,7 +209,7 @@ recentView games =
     ["panel", "recent-games"]
     []
     [ Element.el "div" ["panel-head"] [] [Element.el "h2" [] [] [Element.string "Recent games"], Element.button ["quiet"] (MkChoose MkReplays) [Element.string "All games"]],
-      Element.el "ul" ["game-rows"] [] [History.row game [Element.button ["quiet"] (MkChoose (MkWatch (Replay.MkPlayed (History.key game)))) [Element.string "Watch"]] | game <- games]
+      Element.el "ul" ["game-rows"] [] (fmap (\game -> History.row game [Element.button ["quiet"] (MkChoose (MkWatch (Replay.MkPlayed (History.key game)))) [Element.string "Watch"]]) games)
     ]
 
 -- | The decks saved in this browser, each opening the Decks screen on it,
@@ -211,7 +229,7 @@ decksView decks =
         "li"
         []
         []
-        [ Element.el "span" ["pips"] [] [Mana.symbol (Text.pack (Card.letterUpper c)) | c <- Set.toList (colours deck)],
+        [ Element.el "span" ["pips"] [] (fmap (Mana.symbol . Text.pack . Card.letterUpper) (Set.toList (colours deck))),
           Element.button ["quiet", "deck-row-name"] (MkChoose (MkBrowseDecks (Just (name deck)))) [Element.text (shownAs deck)],
           Element.el "span" ["muted"] [] [Element.string (maybe "" (\n -> show n <> " cards") (size deck))],
           Element.button ["quiet"] (MkChoose (MkEditDeck (name deck))) [Element.string "Edit"]

@@ -33,6 +33,7 @@
 -- which is why the combat case can read the whole defending group.
 module Parun.TeamSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -316,7 +317,13 @@ sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
               interleave p = case p of
                 Prompt.OrderTriggers _ pid entries -> do
                   State.modify' (<> [pid])
-                  pure [i | source <- wanted, (i, entry) <- zip [0 ..] entries, TriggerEntry.source entry == source]
+                  pure
+                    ( do
+                        source <- wanted
+                        (i, entry) <- zip [0 ..] entries
+                        Monad.guard (TriggerEntry.source entry == source)
+                        pure i
+                    )
                 _ -> pure (S.identityAnswer p)
               ((_, placed), asked) = State.runState (Engine.runGame interleave began (Engine.placePendingTriggers [])) []
               sourceOf oid = case fmap Object.source (Game.lookupObject oid placed) of

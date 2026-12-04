@@ -1,5 +1,6 @@
 module Parun.Engine.Action where
 
+import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -102,7 +103,7 @@ import qualified Parun.Types.Zone as Zone
 -- turned up first by CR 406.3a's Cast.turnedUpForPlay: a land exiled face down
 -- is face up by the time it is played.
 playableLands :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Maybe CardName.CardName)]
-playableLands pid gs = [(oid, mName) | (oid, mName, _) <- landPlays (Projection.projectOffBoard gs) (PlayerEffect.applying pid gs) pid gs]
+playableLands pid gs = fmap (\(oid, mName, _) -> (oid, mName)) (landPlays (Projection.projectOffBoard gs) (PlayerEffect.applying pid gs) pid gs)
 
 -- playableLands, each play saying whether it is made as a copy (True), whose
 -- timing Cast.playAsCopyCandidates has already asked. `offBoard` is a
@@ -115,14 +116,20 @@ landPlays offBoard effects pid gs =
           let native =
                 if PlayerEffect.prohibitsPlayingLand (Cast.playedRows effects pid oid Nothing gs) pid oid (Cast.asPlayed oid Nothing gs)
                   then []
-                  else [(oid, mName, False) | (mName, _) <- Game.landFacesOf obj card, Set.member oid open || permitted oid mName]
+                  else do
+                    (mName, _) <- Game.landFacesOf obj card
+                    Monad.guard (Set.member oid open || permitted oid mName)
+                    pure (oid, mName, False)
               -- CR 305.1 / 707.2: a card a play-as-copy permission opens
               -- (Dakkon Blackblade Avatar), played as no face of its own, and
               -- only while some card it could be a copy of may be played now,
               -- CR 101.2's prohibitions and the timing asked of each copy
               -- (Cast.playAsCopyCandidates). Where the card is playable as
               -- itself as well, Cast.playLand asks the printed "may" instead.
-              asCopy = [(oid, Nothing, True) | null native, not (null (Cast.playAsCopyCandidates effects pid oid gs))]
+              asCopy = do
+                Monad.guard (null native)
+                Monad.guard (not (null (Cast.playAsCopyCandidates effects pid oid gs)))
+                [(oid, Nothing, True)]
            in native <> asCopy
         _ -> []
       -- CR 305.1's own zone, which needs no permission.
@@ -151,7 +158,11 @@ landPlays offBoard effects pid gs =
       -- incarnation naming ONE player: an exiled one, or a graveyard one
       -- GrantPlayFromExile's zone wrote it on (Ark of Hunger's "Mill a card.
       -- You may play that card this turn").
-      fromPermission = [oid | zone <- [Zone.Exile, Zone.Graveyard], oid <- Cast.zoneCandidates zone pid gs, Cast.permitsLandPlayUnderPermission pid oid gs]
+      fromPermission = do
+        zone <- [Zone.Exile, Zone.Graveyard]
+        oid <- Cast.zoneCandidates zone pid gs
+        Monad.guard (Cast.permitsLandPlayUnderPermission pid oid gs)
+        pure oid
       -- CR 702.187c: per card as well, the permission being the card's own
       -- costless mayhem and the discard that arms it this player's.
       fromMayhem = filter (\oid -> PlayerEffect.mayPlayByMayhem pid oid gs) (Game.zoneMembers Zone.Graveyard pid gs)
@@ -245,7 +256,15 @@ legalMenuGiven snapshot pid gs =
       -- timing is the copy's, asked by Cast.playAsCopyCandidates before
       -- playableLands offers it.
       landTimingOk (oid, mName, asCopy) = asCopy || Cast.landTimingOk (Cast.playedRows rows pid oid mName gs) pid oid (fmap (Game.resolveFace mName) (Game.cardOf oid gs)) (Cast.asPlayed oid mName gs)
-      lands = if canPlayLand then [Action.Play oid mName | play@(oid, mName, _) <- landPlays offBoard rows pid gs, landTimingOk play] else []
+      lands =
+        if canPlayLand
+          then
+            ( do
+                play@(oid, mName, _) <- landPlays offBoard rows pid gs
+                Monad.guard (landTimingOk play)
+                pure (Action.Play oid mName)
+            )
+          else []
       -- CR 709.3: one action per castable HALF, so choosing a half is choosing
       -- an action and the engine never asks which one. CR 702.37d adds one more
       -- per half with morph, for the same reason: casting face down is a second
@@ -357,12 +376,13 @@ legalMenuGiven snapshot pid gs =
       -- action; like one it uses no stack and the player keeps priority.
       shownDieRerolls =
         ListUtils.nubOrd
-          [ Action.RerollShownDie stated die
-          | (stated, offer, die, _) <- Dice.shownDieRerolls gs,
-            Projection.controllerOf stated gs == Just pid,
-            Dice.withinLimit gs pid (Just stated) offer,
-            all (\cost -> Cost.canPay PaymentSubject.ForNeither pid stated cost gs) (ModifiedRoll.cost offer)
-          ]
+          ( do
+              (stated, offer, die, _) <- Dice.shownDieRerolls gs
+              Monad.guard (Projection.controllerOf stated gs == Just pid)
+              Monad.guard (Dice.withinLimit gs pid (Just stated) offer)
+              Monad.guard (all (\cost -> Cost.canPay PaymentSubject.ForNeither pid stated cost gs) (ModifiedRoll.cost offer))
+              pure (Action.RerollShownDie stated die)
+          )
       -- CR 116.2j / 702.106c: any time they have priority, CR 116.2b's window.
       conspiracies = fmap Action.TurnConspiracyFaceUp (Conspiracy.turnable pid gs)
       -- CR 702.29a: a HAND is a source of activations too, not just the

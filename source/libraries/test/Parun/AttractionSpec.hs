@@ -100,7 +100,7 @@ carsF = lit [4, 5, 6]
 -- `pid` brings these Attractions, and nothing else.
 withAttractions :: PlayerId.PlayerId -> [Printing.Printing] -> GameState.GameState -> GameState.GameState
 withAttractions pid printings gs =
-  S.runPure S.identityAnswer gs (Setup.createDeck pid (Deck.fromCards Map.empty) {Deck.sideDecks = Map.singleton SideDeck.Attraction (Map.fromListWith (+) [(p, 1) | p <- printings])})
+  S.runPure S.identityAnswer gs (Setup.createDeck pid (Deck.fromCards Map.empty) {Deck.sideDecks = Map.singleton SideDeck.Attraction (Map.fromListWith (+) (fmap (\p -> (p, 1)) printings))})
 
 -- CR 701.51: opening an Attraction.
 openSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -112,7 +112,7 @@ openSpec s registry = Spec.describe s "Open an Attraction" $ do
     let (gs, spellId) = S.handOne attendant (withAttractions S.alice [carsA cars, carsF cars] (S.landsInPlay swamp 2))
         cast = S.runPure S.identityAnswer gs (S.cast S.alice spellId)
         after = S.runPure S.identityAnswer cast Engine.priorityLoop
-        sight board oid = [Visibility.sees seat oid board | seat <- [S.alice, S.bob]]
+        sight board oid = fmap (\seat -> Visibility.sees seat oid board) [S.alice, S.bob]
         opened = filter (\oid -> Game.lightsOf oid after /= Set.empty) (Set.toList (GameState.battlefield after))
         obscured = [Visibility.Type.Obscured, Visibility.Type.Obscured]
     Spec.assertEqWith s "CR 708.5: neither player, owner included, sees the deck before the open" (fmap (sight gs) (Attraction.deckOf S.alice gs)) [obscured, obscured]
@@ -139,7 +139,7 @@ openSpec s registry = Spec.describe s "Open an Attraction" $ do
 -- every shuffle by reversing it. Answers the final board and every shuffle asked.
 started :: Printing.Printing -> [Printing.Printing] -> (GameState.GameState, [[ObjectId.ObjectId]])
 started swamp attractions =
-  let deck = (Deck.fromCards (Map.singleton swamp 10)) {Deck.sideDecks = Map.singleton SideDeck.Attraction (Map.fromListWith (+) [(p, 1) | p <- attractions])}
+  let deck = (Deck.fromCards (Map.singleton swamp 10)) {Deck.sideDecks = Map.singleton SideDeck.Attraction (Map.fromListWith (+) (fmap (\p -> (p, 1)) attractions))}
       answering :: Prompt.Prompt r -> State.State [[ObjectId.ObjectId]] r
       answering p = case p of
         Prompt.Shuffle ids -> State.modify' (ids :) >> pure (reverse ids)
@@ -214,7 +214,10 @@ visitSpec s registry = Spec.describe s "Roll to visit" $ do
   Spec.it s "CR 718.1 a deck list's two Bumper Cars printings light their own numbers" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     listed <- DeckList.parse registry (Text.pack "Attraction Deck\n1 Bumper Cars (UNF) 202a\n1 Bumper Cars (UNF) 202f\n") >>= either (S.brokenCorpus s) pure
-    let brought = [printing | (printing, n) <- Map.toList (Map.findWithDefault Map.empty SideDeck.Attraction (Deck.sideDecks (DeckList.deck listed))), _ <- [1 .. n]]
+    let brought = do
+          (printing, n) <- Map.toList (Map.findWithDefault Map.empty SideDeck.Attraction (Deck.sideDecks (DeckList.deck listed)))
+          _ <- [1 .. n]
+          pure printing
     case brought of
       [first, second] -> do
         let (gs, mine, _, firstId) = visitBoard piker first
