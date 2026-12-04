@@ -50,9 +50,9 @@ import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.Binding as Binding
+import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
-import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ComponentCard as ComponentCard
