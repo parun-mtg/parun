@@ -576,7 +576,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "the menu's Concede leaves at once" (stepped request) (Just Question.Web.MkConceded)
     Spec.assertEqWith s "CR 724.6 but passes where the seat decides for another" (stepped request {Request.question = (Request.question request) {Question.for = Just S.bob}}) (Just (Question.Web.MkReplied (R.Number 0)))
     Spec.assertEqWith s "CR 730.1a in a subgame too" (stepped request {Request.depth = 1}) (Just Question.Web.MkConceded)
-    Spec.assertEqWith s "no concession while watching" (conceding watched) Nothing
+    Spec.assertEqWith s "and while the engine moves on, the board only watched" (conceding watched) (Just Question.Web.MkConcede)
     Spec.assertEqWith s "the level is chosen in the turn bar" (level asked) (Just (Question.Web.MkLevel Question.Web.MkAutoPass))
     Spec.assertEqWith s "and while watching" (level watched) (Just (Question.Web.MkLevel Question.Web.MkAutoPass))
     Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "aria-pressed=\"false\">Auto</button>") . Html.toText) (bar watched)) "not disabled while watching"
@@ -612,14 +612,14 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (not (any (`Text.isInfixOf` page) [Text.pack "untap step", Text.pack "aria-current=\"step\"", Text.pack "Your turn"])) "no step, no turn"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Waiting for the game to begin") watched) "watching"
 
-  Spec.it s "the turn bar's menu leaves the game while the seat is asked, and not while it watches" $ do
+  Spec.it s "the turn bar's menu leaves the game while the seat is asked, and while the engine moves on" $ do
     let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         asked = Question.Web.view Wording.unnamed request Question.Web.blank
         watched = Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [] False request Question.Web.blank)
         menu = Html.search (\node -> Text.pack "<button class=\"settings-button\"" `Text.isPrefixOf` Html.toText node)
         home html = menu html >>= \path -> Html.handler (Text.pack "home") path html
     Spec.assertEqWith s "asked" (home asked) (Just Question.Web.MkHome)
-    Spec.assertEqWith s "watching" (home watched) Nothing
+    Spec.assertEqWith s "watching" (home watched) (Just Question.Web.MkHome)
     Spec.assertBool s (not (Text.isInfixOf (Text.pack ">Home</button>") (Html.toText asked))) "no Home button of its own"
 
   Spec.it s "the board kept while another browser's seat decides names it, and a card read there offers no action" $ do
@@ -641,6 +641,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "concedes" (on "concede" (waiting False)) (Just Question.Web.MkConcede)
     Spec.assertEqWith s "and once conceded, leaves" (on "home" (waiting True)) (Just Question.Web.MkHome)
     Spec.assertEqWith s "but concedes no more" (on "concede" (waiting True)) Nothing
+    Spec.assertBool s (Text.isInfixOf (Text.pack "You concede when you next have priority.") (Html.toText (Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [] True request Question.Web.blank)))) "saying so while the engine moves on too"
     Spec.assertBool s (Text.isInfixOf (Text.pack "You concede when you next have priority.") (Html.toText (waiting True))) "saying when it lands"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "You concede") (Html.toText (waiting False)))) "and only once conceded"
 

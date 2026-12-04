@@ -348,7 +348,7 @@ exchange lookUp page seatRef leave concede request = do
             let seen = shown {PlayerView.priority = Nothing}
                 facingNow = if Web.Question.handsOver (Seat.yours now) (Seat.facing now) seat then Seat.facing now else Just seat
             shownClocks <- facesOf now
-            Monad.when (Seat.watched now /= Just seen) . Monad.forM_ (Web.Question.watching (Seat.names now) facingNow [] False request (Seat.watchedScreen lookUp seat now shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request now}) $ \board -> do
+            Monad.when (Seat.watched now /= Just seen) . Monad.forM_ (Web.Question.watching (Seat.names now) facingNow [] (Set.member seat (Seat.conceding now)) request (Seat.watchedScreen lookUp seat now shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request now}) $ \board -> do
               IORef.writeIORef seatRef now {Seat.watched = Just seen}
               Browser.display page (fmap Screen.MkQuestion board)
           pure (Just reply)

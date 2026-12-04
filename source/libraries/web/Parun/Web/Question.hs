@@ -473,25 +473,26 @@ eyebrow naming board = Element.el "p" (["eyebrow", "moment"] <> ["yours" | Board
 -- offered, so a card's sheet carries no action; in place of a question
 -- what the game is waiting on, the seats of `deciding` if any; and
 -- the auto-pass level, which Hotseat keeps for the seat's next request.
--- While those seats decide, the menu leaves for the home screen, and,
--- unless the seat has conceded (`conceded`) or left the game, concedes (CR
--- 104.3a): at once where that decides the game (decisive), else at its next
--- priority. Nothing unless the screen faces (the first) the
--- seat asked, since the board shows that seat's hidden cards.
+-- Whoever decides, the engine included, the menu leaves for the home
+-- screen, and, unless the seat has conceded (`conceded`) or left the game,
+-- concedes (CR 104.3a): at once where that decides the game (decisive),
+-- else at its next priority. Nothing unless the screen faces (the first)
+-- the seat asked, since the board shows that seat's hidden cards.
 watching :: Naming.Naming -> Maybe PlayerId.PlayerId -> [PlayerId.PlayerId] -> Bool -> Request.Request -> Screen -> Maybe (Html.Html Event)
 watching naming facing deciding conceded request screen = do
   Monad.guard $ facing == Just (Question.seat (Request.question request))
   let -- CR 800.4a: a seat that left the game has nothing left to concede.
       left = any (\b -> any (\seat -> SeatView.player seat == PlayerView.viewer b && SeatView.status seat /= Status.Playing) (PlayerView.seats b)) (Request.view request)
-      status = case (deciding, Request.view request) of
-        (_ : _, _) -> waitingOn naming deciding <> (if conceded && not left && not (decisive request) then " You concede when you next have priority." else "")
+      status = moving <> (if conceded && not left && not (decisive request) then " You concede when you next have priority." else "")
+      moving = case (deciding, Request.view request) of
+        (_ : _, _) -> waitingOn naming deciding
         (_, Just b)
           | not (PlayerView.begun b) -> "Waiting for the game to begin\x2026"
           | not (null (PlayerView.stack b)) -> "Resolving\x2026"
           | PlayerView.active b /= PlayerView.viewer b -> Text.unpack (Wording.player naming (PlayerView.active b)) <> " is taking their turn\x2026"
         _ -> "Moving on\x2026"
       shown = request {Request.view = fmap (\b -> b {PlayerView.priority = Nothing}) (Request.view request), Request.question = (Request.question request) {Question.offer = R.Null}}
-  pure . table naming shown screen (autoPass (level screen)) (if null deciding then barControls False Nothing else barControls True (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing)) $
+  pure . table naming shown screen (autoPass (level screen)) (barControls True (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing)) $
     foldMap (pure . eyebrow naming) (Request.view request) <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
 
 -- | What the game waits on while these seats decide, or the other
