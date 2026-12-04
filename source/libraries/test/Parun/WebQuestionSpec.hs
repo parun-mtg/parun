@@ -163,7 +163,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.pack "<h3 class=\"subhead\">Gone once you pass or end the turn</h3><div class=\"actions\"><button type=\"button\">Play Mountain</button>" `Text.isInfixOf` page) "the land play lapses, under its heading, and keeps its name's case"
     -- The hand's Mountain is lit, since the seat may play it, and tapping it reads it.
     Spec.assertBool s (Text.pack "<section class=\"hand\"" `Text.isInfixOf` page) "hand"
-    Spec.assertBool s (Text.pack "class=\"card c-land playable\"" `Text.isInfixOf` page) "playable"
+    Spec.assertBool s (Text.pack "class=\"card c-land playable reads\"" `Text.isInfixOf` page) "playable"
     Spec.assertBool s (Text.pack "<span class=\"type\">Land</span><span class=\"keywords\"></span>" `Text.isInfixOf` page) "a land's tile has a spell's lines"
     Spec.assertEqWith s "a card in hand is tapped to read it" (Html.search isCard view >>= \path -> Html.handler (Text.pack "click") path view) (Just (Question.Web.MkRead land))
     -- Reading it opens its sheet, whose button plays it.

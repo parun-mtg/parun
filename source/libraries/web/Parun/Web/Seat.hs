@@ -4,6 +4,7 @@
 module Parun.Web.Seat where
 
 import qualified Control.Exception as Exception
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -146,3 +147,32 @@ reread r state = state {onScreen = Just (fmap (\screen -> screen {Web.Question.r
 -- it plays at, and these clocks.
 watchedScreen :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> PlayerId.PlayerId -> Seat -> [Web.Clock.Face] -> PlayerView.PlayerView -> Web.Question.Screen
 watchedScreen lookUp seat state shownClocks shown = Web.Question.blank {Web.Question.logged = loggedFor seat state, Web.Question.fresh = freshOf seat state, Web.Question.level = level state, Web.Question.written = Web.Card.written lookUp shown, Web.Question.seatNamed = seatNamed seat state, Web.Question.clocks = shownClocks}
+
+-- | What a tap made while the board was only watched asks of the page
+-- beyond its state (heed).
+data Heeded
+  = -- | This seat conceding at once (Web.Question.MkConcede).
+    MkConcedes PlayerId.PlayerId
+  | -- | The home screen (Web.Question.MkHome).
+    MkGoesHome
+  deriving (Eq, Show)
+
+-- | The taps made while the board was only watched, handled in the order
+-- made: a card tapped read as the board the screen faces shows it
+-- (current), its sheet closed, an auto-pass level kept, the seat the screen
+-- faces kept among those conceding, the menu leaving for the home screen.
+-- Every other tap is dropped, so none answers a question the seat has not
+-- seen. Gives the page's state after, its watched board drawn afresh where
+-- a tap was handled, and what the taps ask beyond it.
+heed :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> [Web.Question.Event] -> Seat -> (Seat, [Heeded])
+heed lookUp events start = Foldable.foldl' step (start, []) events
+  where
+    step (state, asks) event = case event of
+      Web.Question.MkRead object -> handled (reread (current state >>= \request -> readingOf lookUp request object True) state) []
+      Web.Question.MkClose -> handled (reread Nothing state) []
+      Web.Question.MkLevel l -> handled state {level = l} []
+      Web.Question.MkConcede -> handled state {conceding = foldr Set.insert (conceding state) (facing state)} (MkConcedes <$> Maybe.maybeToList (facing state))
+      Web.Question.MkHome -> handled state [MkGoesHome]
+      _ -> (state, asks)
+      where
+        handled after more = (after {watched = Nothing}, asks <> more)
