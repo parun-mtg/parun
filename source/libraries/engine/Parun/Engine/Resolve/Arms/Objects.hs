@@ -272,7 +272,7 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
       _ -> pure []
   -- CR 701.16a: each Clue asked for is one investigate by its creator, in
   -- APNAP order, so "investigate twice" is two. No scenario sees the count
-  -- past the first: MTGJSON's cards reading "you investigate" or
+  -- past the first: MTGJSON's cards reading "whenever you investigate" or
   -- "investigated" (2026-12-04) are Erdwal Illuminator, which reads only the
   -- first, and Wernog, Rider's Chaplain, which counts players.
   Monad.when investigate . Monad.forM_ creators $ \creating ->
