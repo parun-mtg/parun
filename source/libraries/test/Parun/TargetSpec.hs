@@ -1784,6 +1784,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
               ManaUnit.tags = Set.empty,
               ManaUnit.retention = ManaRetention.Ordinary,
               ManaUnit.restriction = Nothing,
+              ManaUnit.grantRestriction = Nothing,
               ManaUnit.rider = Nothing,
               ManaUnit.spendTrigger = Nothing,
               ManaUnit.sourceChoices = Nothing,

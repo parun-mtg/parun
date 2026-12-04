@@ -84,7 +84,6 @@ import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.ExiledPile as ExiledPile
-import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -770,6 +769,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
             ManaUnit.tags = Set.empty,
             ManaUnit.retention = ManaRetention.Ordinary,
             ManaUnit.restriction = Nothing,
+            ManaUnit.grantRestriction = Nothing,
             ManaUnit.rider = Nothing,
             ManaUnit.spendTrigger = Nothing,
             ManaUnit.sourceChoices = Nothing,
@@ -1072,6 +1072,7 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
               ManaUnit.tags = productionTagsGiven sourceHere source gs,
               ManaUnit.retention = ManaAddition.retention addition,
               ManaUnit.restriction = ManaAddition.restriction addition,
+              ManaUnit.grantRestriction = Nothing,
               ManaUnit.rider = ManaAddition.rider addition,
               ManaUnit.spendTrigger = spendTriggerOf (TriggeredAbility.name (PendingTrigger.ability pending)) controller source gs =<< ManaAddition.whenSpent addition,
               ManaUnit.sourceChoices = sourceChoicesOf source gs,
@@ -1237,6 +1238,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
             ManaUnit.tags = tags,
             ManaUnit.retention = ManaAddition.retention addition,
             ManaUnit.restriction = ManaAddition.restriction addition,
+            ManaUnit.grantRestriction = Nothing,
             ManaUnit.rider = ManaAddition.rider addition,
             ManaUnit.spendTrigger = do
               controller <- Projection.controllerOf oid gs
@@ -1634,6 +1636,7 @@ lifeForManaUnit manaType =
       ManaUnit.tags = Set.empty,
       ManaUnit.retention = ManaRetention.Ordinary,
       ManaUnit.restriction = Nothing,
+      ManaUnit.grantRestriction = Nothing,
       ManaUnit.rider = Nothing,
       ManaUnit.spendTrigger = Nothing,
       ManaUnit.sourceChoices = Nothing,
@@ -2025,11 +2028,11 @@ candidatesGiven grants pcs off pid gs =
 --
 -- Nothing where the route is refused; otherwise the CR 106.6 restriction the
 -- permission adds to the mana, Nothing for none. Taken under a grant, the mana
--- carries the grant's restriction.
+-- carries the grant's restriction (ManaUnit.grantRestriction).
 --
 -- Unprinted: a choice between two grants whose restrictions differ; the first
--- is taken. Parun.CardSpec's "CR 106.6 no card writes a tap-for-mana grant
--- naming activations, or a second restriction" keeps it out of card data.
+-- is taken. Parun.CardSpec's "CR 106.6 no card writes a second tap-for-mana
+-- restriction" keeps it out of card data.
 routeAccess :: (Activator.Activator -> Bool) -> [Maybe ManaRestriction.ManaRestriction] -> Cost.Cost Keyword.Keyword -> Maybe (ActivatedAbility.ActivatedAbility c g) -> Maybe (Maybe ManaRestriction.ManaRestriction)
 routeAccess mayTake borrowed cost ability
   | mayTake (maybe (Activator.Related PlayerRelation.You) ActivatedAbility.activator ability) = Just Nothing
@@ -2044,83 +2047,16 @@ restrictMana :: ManaRestriction.ManaRestriction -> Mana.Mana -> Mana.Mana
 restrictMana extra = Mana.MkMana . fmap (restrictUnit extra) . unitsOf
 
 restrictUnit :: ManaRestriction.ManaRestriction -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
-restrictUnit extra unit = unit {ManaUnit.restriction = Just (meetRestriction extra (ManaUnit.restriction unit))}
+restrictUnit extra unit = unit {ManaUnit.grantRestriction = Just extra}
 
--- CR 106.6: the restriction admitting the payments both admit, as
--- `admitsUnder` reads them. Parun.ScenarioSpec's "CR 106.6 mana alice taps from
--- bob's Workshop under Piracy" proves the Workshop's half survives.
---
--- Unprinted: an exact conjunction where both name activations, one by keyword
--- and the other by filter, or a keyword each under two prohibitions; the
--- activation half is refused instead. Only a grant's restriction meets another,
--- and Parun.CardSpec's "CR 106.6 no card writes a tap-for-mana grant naming
--- activations, or a second restriction" keeps one naming activations out of
--- card data.
---
--- Not implemented: Cultivator Drone's "or pay a cost that contains {C}" kept
--- where only one side carries it, which no per-kind record can hold (#10980).
-meetRestriction :: ManaRestriction.ManaRestriction -> Maybe ManaRestriction.ManaRestriction -> ManaRestriction.ManaRestriction
-meetRestriction one = maybe one (\other -> if ManaRestriction.prohibits one then (if ManaRestriction.prohibits other then eitherProhibits one other else excluding other one) else (if ManaRestriction.prohibits other then excluding one other else alongside one other))
-  where
-    both a b = Filter.Type.And [a, b]
-    -- CR 107.4b: barred from generic mana where either is.
-    generic a b = ManaRestriction.paysGeneric a && ManaRestriction.paysGeneric b
-    -- Two permissions: each half admits what both admit.
-    alongside a b =
-      let halves r = (ManaRestriction.activations r, ManaRestriction.keywordActivations r)
-          (activations, keywords) = case (halves a, halves b) of
-            (x, y) | x == y -> x
-            ((Just f, Nothing), (Just g, Nothing)) -> (Just (both f g), Nothing)
-            _ -> (Nothing, Nothing)
-       in ManaRestriction.MkManaRestriction
-            { ManaRestriction.casts = both <$> ManaRestriction.casts a <*> ManaRestriction.casts b,
-              ManaRestriction.activations = activations,
-              ManaRestriction.keywordActivations = keywords,
-              ManaRestriction.unlocks = both <$> ManaRestriction.unlocks a <*> ManaRestriction.unlocks b,
-              ManaRestriction.turnsFaceUp = both <$> ManaRestriction.turnsFaceUp a <*> ManaRestriction.turnsFaceUp b,
-              ManaRestriction.foretells = both <$> ManaRestriction.foretells a <*> ManaRestriction.foretells b,
-              ManaRestriction.prohibits = False,
-              ManaRestriction.paysGeneric = generic a b,
-              ManaRestriction.paysColorlessCosts = ManaRestriction.paysColorlessCosts a && ManaRestriction.paysColorlessCosts b
-            }
-    -- A permission less a prohibition: each half the permission admits, less
-    -- what the prohibition names.
-    excluding permit prohibit =
-      let less half = fmap (\allowed -> maybe allowed (both allowed . Filter.Type.Not) (half prohibit)) (half permit)
-          keywordFree = Maybe.isNothing (ManaRestriction.keywordActivations prohibit)
-       in ManaRestriction.MkManaRestriction
-            { ManaRestriction.casts = less ManaRestriction.casts,
-              ManaRestriction.activations = if keywordFree then less ManaRestriction.activations else Nothing,
-              ManaRestriction.keywordActivations = if keywordFree && Maybe.isNothing (ManaRestriction.activations prohibit) then ManaRestriction.keywordActivations permit else Nothing,
-              ManaRestriction.unlocks = less ManaRestriction.unlocks,
-              ManaRestriction.turnsFaceUp = less ManaRestriction.turnsFaceUp,
-              ManaRestriction.foretells = less ManaRestriction.foretells,
-              ManaRestriction.prohibits = False,
-              ManaRestriction.paysGeneric = generic permit prohibit,
-              ManaRestriction.paysColorlessCosts = False
-            }
-    -- Two prohibitions: each half refuses what either names.
-    eitherProhibits a b =
-      let named half = case (half a, half b) of
-            (Just x, Just y) -> Just (Filter.Type.Or [x, y])
-            (x, Nothing) -> x
-            (Nothing, y) -> y
-          keywords = case (ManaRestriction.keywordActivations a, ManaRestriction.keywordActivations b) of
-            (x, Nothing) -> Right x
-            (Nothing, y) -> Right y
-            (x, y) | x == y -> Right x
-            _ -> Left ()
-       in ManaRestriction.MkManaRestriction
-            { ManaRestriction.casts = named ManaRestriction.casts,
-              ManaRestriction.activations = either (const (Just (Filter.Type.And []))) (const (named ManaRestriction.activations)) keywords,
-              ManaRestriction.keywordActivations = Either.fromRight Nothing keywords,
-              ManaRestriction.unlocks = named ManaRestriction.unlocks,
-              ManaRestriction.turnsFaceUp = named ManaRestriction.turnsFaceUp,
-              ManaRestriction.foretells = named ManaRestriction.foretells,
-              ManaRestriction.prohibits = True,
-              ManaRestriction.paysGeneric = generic a b,
-              ManaRestriction.paysColorlessCosts = ManaRestriction.paysColorlessCosts a || ManaRestriction.paysColorlessCosts b
-            }
+-- CR 106.6: every restriction a unit's spending must satisfy, its producer's
+-- and its grant's. Kept apart rather than met into one record, which loses
+-- Cultivator Drone's "or pay a cost that contains {C}" under Piracy.
+-- data/scenarios' "CR 106.6 Cultivator Drone mana tapped under Piracy casts a
+-- colored spell costing {C}" proves the conjunction, and "CR 106.6 mana alice
+-- taps from bob's Mishra's Workshop under Piracy" the producer's half.
+restrictionsOf :: ManaUnit.ManaUnit -> [ManaRestriction.ManaRestriction]
+restrictionsOf unit = Maybe.catMaybes [ManaUnit.restriction unit, ManaUnit.grantRestriction unit]
 
 -- Does this route's ability name someone besides its controller (CR 602.1b)?
 namesAnother :: Maybe (ActivatedAbility.ActivatedAbility c g) -> Bool
@@ -2168,7 +2104,7 @@ data Demand = MkDemand
 -- payableResolutionsGiven builds it from the outer subject plus one
 -- PaymentSubject.Activating per source -- so `admits` asks a membership rather
 -- than re-reading a filter per demand, and `admitsUnder` stays the one reader of
--- Parun.Types.ManaUnit.restriction.
+-- a unit's restrictions (`restrictionsOf`).
 data Supply = MkSupply
   { supplyTypes :: Set.Set ManaType.ManaType,
     -- | The types the mana is, or could be made as: `supplyTypes` before CR
@@ -2205,11 +2141,11 @@ serves supply demand =
 
 -- CR 106.6 / 107.4b: may this unit pay generic mana?
 paysGeneric :: ManaUnit.ManaUnit -> Bool
-paysGeneric = maybe True ManaRestriction.paysGeneric . ManaUnit.restriction
+paysGeneric = all ManaRestriction.paysGeneric . restrictionsOf
 
 -- CR 106.6, split over one player's pool: the units this payment may draw on,
 -- and the ones it may not. Built on `admitsUnder` below, which is THE one reader
--- of Parun.Types.ManaUnit.restriction, so payment and payability cannot disagree
+-- of a unit's restrictions (`restrictionsOf`), so payment and payability cannot disagree
 -- about which mana is available -- the reason `serves` just above gives for
 -- being one relation.
 --
@@ -2244,7 +2180,7 @@ spendableAmong :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId
 spendableAmong subject cost pid gs = List.partition (admitsUnder subject cost pid gs)
 
 -- CR 106.6 asked of ONE payment: may this mana be spent on it? THE one reader of
--- Parun.Types.ManaUnit.restriction, which is what keeps the payment road
+-- a unit's restrictions (`restrictionsOf`), which is what keeps the payment road
 -- (`spendableAmong` above) and the offer road (payableResolutionsGiven's
 -- `supplyAdmits`) from ever disagreeing -- the reason `serves` gives for being
 -- one relation.
@@ -2293,18 +2229,17 @@ admitsUnder subject cost pid gs =
       -- CR 107.4c: the {C} symbol, and not a hybrid naming colorless.
       colorlessCost = elem (ManaSymbol.OfType ManaType.Colorless) (ManaCost.unwrap cost)
    in \unit ->
-        subjectAllows subject unit && case ManaUnit.restriction unit of
-          Nothing -> True
-          Just restriction ->
-            let named =
-                  byKeyword restriction || (colorlessCost && ManaRestriction.paysColorlessCosts restriction) || case asked of
-                    Nothing -> False
-                    Just (half, context, view) -> case half restriction of
+        let admits restriction =
+              let named =
+                    byKeyword restriction || (colorlessCost && ManaRestriction.paysColorlessCosts restriction) || case asked of
                       Nothing -> False
-                      Just wanted -> Filter.matches ((maybe id SourceContext.withChoices (ManaUnit.sourceChoices unit) context) {Filter.sourceLastExiled = ManaUnit.sourceLastExiled unit}) view wanted
-             in -- A prohibition (Hydraulic Helper) admits exactly the payments a
-                -- permission would refuse, ForNeither among them.
-                if ManaRestriction.prohibits restriction then not named else named
+                      Just (half, context, view) -> case half restriction of
+                        Nothing -> False
+                        Just wanted -> Filter.matches ((maybe id SourceContext.withChoices (ManaUnit.sourceChoices unit) context) {Filter.sourceLastExiled = ManaUnit.sourceLastExiled unit}) view wanted
+               in -- A prohibition (Hydraulic Helper) admits exactly the payments a
+                  -- permission would refuse, ForNeither among them.
+                  if ManaRestriction.prohibits restriction then not named else named
+         in subjectAllows subject unit && all admits (restrictionsOf unit)
 
 -- The ability's own narrowing of what may pay for it (Throne of Eldraine's
 -- "Spend only mana of the chosen color"), asked of every unit before CR 106.6's
@@ -3275,7 +3210,7 @@ plainSupplies clauses oid routes = case ListUtils.nubOrd (fmap (\(activations, _
       Activations.energy activations == 0,
       all ownClaim (Activations.claims activations),
       all plainRoute routes,
-      all (Maybe.isNothing . ManaUnit.restriction) units ->
+      all (null . restrictionsOf) units ->
         let times = Activations.times activations
             supply unitsOfOne = rewriteSupply clauses MkSupply {supplyTypes = typesIn unitsOfOne, supplyMade = typesIn unitsOfOne, supplyTags = Set.unions (fmap ManaUnit.tags unitsOfOne), supplyAdmits = Set.empty, supplyGeneric = True}
          in if all ((<= 1) . length) yields
@@ -4247,9 +4182,9 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- source (#6432).
       (narrowed, unnarrowedList) = List.partition ((/= ManaNarrowing.none) . narrowingOf) subjects
       unnarrowed = Set.fromList unnarrowedList
-      admitting unit = case ManaUnit.restriction unit of
-        Nothing -> foldr Set.insert unnarrowed (filter (`subjectAllows` unit) narrowed)
-        Just _ -> Set.fromList (fmap fst (filter (\(_, ok) -> ok unit) admittedBy))
+      admitting unit = case restrictionsOf unit of
+        [] -> foldr Set.insert unnarrowed (filter (`subjectAllows` unit) narrowed)
+        _ -> Set.fromList (fmap fst (filter (\(_, ok) -> ok unit) admittedBy))
       -- CR 609.4b, resolved ONCE for this whole question and applied to both
       -- halves of the board: a rewrite reaching the pool but not the untapped
       -- sources (or the other way round) would make this disagree with `spend`

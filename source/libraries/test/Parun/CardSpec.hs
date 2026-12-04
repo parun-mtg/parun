@@ -2371,11 +2371,6 @@ cardTapForManaRestrictions card =
         PlayerEffect.MayTapForMana grant <- rows
         pure (TapForMana.restriction grant)
 
--- Unprinted: a grant whose restriction names activations, which
--- Parun.Engine.Mana.meetRestriction can't always conjoin with the land's own.
-tapForManaNamesActivations :: ManaRestriction.ManaRestriction -> Bool
-tapForManaNamesActivations r = Maybe.isJust (ManaRestriction.activations r) || Maybe.isJust (ManaRestriction.keywordActivations r)
-
 -- Unprinted: two grants with different restrictions, between which
 -- Parun.Engine.Mana.routeAccess takes the first instead of asking: do the
 -- faces' restricted grants carry more than one distinct restriction?
@@ -7827,29 +7822,23 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctorFeat duration counted = featFace {Face.spell = (Face.spell featFace) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap (reshaped duration counted) (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell featFace))}}
     Spec.assertBool s (cardCastLimitCountedOutOfTurn (doctorFeat Duration.UntilEndOfTurn (CastsCounted.Since EventGroup.first))) "a limit card data bakes itself is rejected"
     Spec.assertBool s (cardCastLimitCountedOutOfTurn (doctorFeat Duration.Indefinite CastsCounted.FromNow)) "a limit counted from now past this turn is rejected"
-  -- Unprinted: a CR 602.2 grant to tap another player's permanents for mana
-  -- whose CR 106.6 restriction names activations, or a second grant whose
-  -- restriction differs (Parun.Engine.Mana's routeAccess and meetRestriction):
+  -- Unprinted: a second CR 602.2 grant to tap another player's permanents for
+  -- mana whose CR 106.6 restriction differs (Parun.Engine.Mana's routeAccess):
   -- the corpus half.
-  Spec.it s "CR 106.6 no card writes a tap-for-mana grant naming activations, or a second restriction" $ do
+  Spec.it s "CR 106.6 no card writes a second tap-for-mana restriction" $ do
     let faces = concatMap (\c -> surveyedFace c : surveyedMinted c) (concatMap snd pool)
-        naming = anySurveyedOrMinted (any (maybe False tapForManaNamesActivations) . cardTapForManaRestrictions) . snd
     Spec.assertBool s (not (all (all (null . surveyedMinted) . snd) pool)) "the pool mints faces"
     Spec.assertBool s (not (all (null . cardTapForManaRestrictions) faces)) "the pool has a tap-for-mana grant"
-    Spec.assertEqWith s "no grant naming activations" (fmap (S.nameOf . Printing.card . fst) (filter naming pool)) []
     Spec.assertBool s (not (tapForManaRestrictionsDiffer faces)) "the pool's grants carry one restriction"
   -- And the rejecting direction, against Piracy misauthored on purpose.
-  Spec.it s "the lint itself catches a tap-for-mana grant naming activations, and a second restriction" $ do
+  Spec.it s "the lint itself catches a second tap-for-mana restriction" $ do
     piracy <- S.printingOf s registry "Piracy"
     let face = S.combinedFace piracy
         restricted r effect = case effect of
           Effect.AffectPlayers affect | PlayerEffect.MayTapForMana grant <- AffectPlayers.effect affect -> Effect.AffectPlayers affect {AffectPlayers.effect = PlayerEffect.MayTapForMana grant {TapForMana.restriction = Just r}}
           other -> other
         doctor r = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap (restricted r) (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell face))}}
-        harbor = doctor (ManaRestriction.MkManaRestriction Nothing (Just (Filter.Type.And [])) Nothing Nothing Nothing Nothing False True False)
-        names = any (maybe False tapForManaNamesActivations) . cardTapForManaRestrictions
-    Spec.assertBool s (not (names face) && not (tapForManaRestrictionsDiffer [face, face])) "Piracy, its restriction naming casts alone, is accepted, twice over"
-    Spec.assertBool s (names harbor) "a grant whose mana only activates abilities is rejected"
+    Spec.assertBool s (not (tapForManaRestrictionsDiffer [face, face])) "Piracy is accepted twice over"
     Spec.assertBool s (tapForManaRestrictionsDiffer [face, doctor (ManaRestriction.MkManaRestriction (Just (Filter.Type.HasCardType CardType.Artifact)) Nothing Nothing Nothing Nothing Nothing False True False)]) "Piracy beside a grant whose mana only casts artifact spells is rejected"
   -- Parun.Engine.Cost.tapForManaWith adds a clause's shares as one, so an
   -- addition whose colour is chosen is its clause's only one: the corpus half.

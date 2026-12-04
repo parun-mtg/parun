@@ -587,6 +587,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
             ManaUnit.tags = Mana.productionTagsGiven sourceHere source gs0,
             ManaUnit.retention = retention,
             ManaUnit.restriction = restriction,
+            ManaUnit.grantRestriction = Nothing,
             ManaUnit.rider = rider,
             ManaUnit.spendTrigger = Mana.spendTriggerOf (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
             ManaUnit.sourceChoices = Mana.sourceChoicesOf source gs0,

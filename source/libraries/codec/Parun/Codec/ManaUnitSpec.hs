@@ -36,6 +36,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.tags = Set.empty,
           ManaUnit.retention = ManaRetention.Ordinary,
           ManaUnit.restriction = Nothing,
+          ManaUnit.grantRestriction = Nothing,
           ManaUnit.rider = Nothing,
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Nothing,
@@ -56,6 +57,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.tags = Set.singleton ProductionTag.Snow,
           ManaUnit.retention = ManaRetention.UntilEndOfTurn,
           ManaUnit.restriction = Just (ManaRestriction.onlyCasts (Filter.HasCardType CardType.Creature)),
+          ManaUnit.grantRestriction = Nothing,
           ManaUnit.rider = Nothing,
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Just SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.singleton Color.Red, SourceChoices.subtype = Just (NonEmpty.singleton Subtype.Goblin), SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
@@ -63,6 +65,25 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.producer = Nothing
         }
       " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[\"Snow\"],\"retention\":\"UntilEndOfTurn\",\"restriction\":{\"casts\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"rider\":null,\"sourceChoices\":{\"colors\":[\"Red\"],\"subtype\":[\"Goblin\"]},\"sourceLastExiled\":7} "
+  -- Cultivator Drone's {C} tapped under Piracy: the grant's restriction beside
+  -- the producer's, written only when set.
+  Spec.it s "mana taken under a grant carrying its restriction" $
+    Common.assertCodec
+      s
+      ManaUnit.codec
+      ManaUnit.MkManaUnit
+        { ManaUnit.manaType = ManaType.Colorless,
+          ManaUnit.tags = Set.empty,
+          ManaUnit.retention = ManaRetention.Ordinary,
+          ManaUnit.restriction = Just ManaRestriction.none {ManaRestriction.paysColorlessCosts = True},
+          ManaUnit.grantRestriction = Just (ManaRestriction.onlyCasts (Filter.And [])),
+          ManaUnit.rider = Nothing,
+          ManaUnit.spendTrigger = Nothing,
+          ManaUnit.sourceChoices = Nothing,
+          ManaUnit.sourceLastExiled = Nothing,
+          ManaUnit.producer = Nothing
+        }
+      " {\"manaType\":{\"type\":\"Colorless\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":{\"paysColorlessCosts\":true},\"grantRestriction\":{\"casts\":{\"type\":\"And\",\"value\":[]}},\"rider\":null,\"sourceChoices\":null} "
   -- Pyromancer's Goggles' red: CR 106.6's third shape, written only when set.
   Spec.it s "mana carrying a spend trigger" $
     Common.assertCodec
@@ -73,6 +94,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.tags = Set.empty,
           ManaUnit.retention = ManaRetention.Ordinary,
           ManaUnit.restriction = Nothing,
+          ManaUnit.grantRestriction = Nothing,
           ManaUnit.rider = Nothing,
           ManaUnit.spendTrigger =
             Just
@@ -100,6 +122,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.tags = Set.empty,
           ManaUnit.retention = ManaRetention.Ordinary,
           ManaUnit.restriction = Nothing,
+          ManaUnit.grantRestriction = Nothing,
           ManaUnit.rider = Nothing,
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Nothing,
