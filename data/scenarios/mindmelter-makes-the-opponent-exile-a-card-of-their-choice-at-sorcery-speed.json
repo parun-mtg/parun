@@ -9,6 +9,12 @@
             "label": "melter"
           }
         ],
+        "hand": [
+          {
+            "card": "Memnite",
+            "label": "memnite"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -69,8 +75,18 @@
     "step": "PrecombatMain"
   },
   "description": "Mindmelter's {3}{C} ability makes bob exile a card of his own choice from hand, at sorcery speed only",
-  "note": "The first activation, in the beginning of combat, is refused (sorcery speed); in the main phase bob picks Hill Giant and keeps Grizzly Bears.",
+  "note": "The activation with Memnite on the stack is refused (sorcery speed); once it resolves, bob picks Hill Giant and keeps Grizzly Bears.",
   "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$memnite"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
     {
       "player": "alice",
       "refuse": {
@@ -79,7 +95,13 @@
           "object": "$melter"
         }
       },
-      "step": "BeginningOfCombat",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
       "turn": 1
     },
     {
