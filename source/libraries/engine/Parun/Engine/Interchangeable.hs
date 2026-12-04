@@ -19,6 +19,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Monoid as Monoid
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Count as Count
@@ -45,11 +46,13 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ComponentCard as ComponentCard
@@ -83,6 +86,7 @@ import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.PendingEntryEffect as PendingEntryEffect
 import qualified Parun.Types.PendingSkipEffect as PendingSkipEffect
 import qualified Parun.Types.PhasedOut as PhasedOut
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RepeatPicks as RepeatPicks
@@ -136,20 +140,47 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 --   * The board must be QUIET: the entry bookkeeping, which no traversal here
 --     reads, is required EMPTY instead.
 objects :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
-objects pcs gs a b =
-  let sameObject = case (Map.lookup a (GameState.objects gs), Map.lookup b (GameState.objects gs)) of
-        -- An identity's serial is bookkeeping, on the object and on each card a
-        -- merged or melded one is made of, save for the one rule that reads it:
-        -- CR 903.3's designation names one card (Commander.commanderCardOf), so
-        -- a commander is never alike with another copy of its printing, and two
-        -- commanders are never alike either. The starting owner is compared,
-        -- since Ante.ownershipChanges tells two cards apart by it.
-        -- Object.exposed is bookkeeping too: whether an id reached a seat
-        -- changes no rule's answer, only which ids a shuffle re-mints.
-        (Just x, Just y) ->
-          withoutSerials x {Object.timestamp = Object.timestamp y, Object.exposed = Object.exposed y, Object.controlClock = if sameClock then Object.controlClock x else Object.controlClock y} == withoutSerials y
-            && fmap snd (Commander.commanderCardOf a gs) == fmap snd (Commander.commanderCardOf b gs)
-        _ -> False
+objects pcs gs = objectsAmong pcs gs []
+
+-- | objects, building each listed candidate's Lone once and sharing it across
+-- every pair it is in, so N candidates cost N views rather than one per pair.
+-- An id not listed has its Lone built per comparison, as objects does.
+objectsAmong :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
+objectsAmong pcs gs candidates =
+  let grants = Projection.View.controlGrants gs
+      isQuiet = quiet gs
+      built = Map.fromList [(oid, lone pcs grants gs oid) | oid <- candidates]
+      loneOf oid = Maybe.fromMaybe (lone pcs grants gs oid) (Map.lookup oid built)
+   in \a b -> a == b || (isQuiet && alike gs (loneOf a) (loneOf b))
+
+-- What objects reads of one object alone. Every field is lazy, so a pair
+-- rejected early builds no more of either than it reads.
+data Lone = MkLone
+  { loneId :: ObjectId.ObjectId,
+    loneProjected :: Maybe PC.ProjectedCharacteristics,
+    -- | Less its serials (withoutSerials).
+    loneObject :: Maybe Object.Object,
+    loneCommander :: Maybe CardIdentity.CardIdentity,
+    loneView :: Filter.Engine.View,
+    loneBlockPartners :: [(AttackWindow.AttackWindow, BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)],
+    loneDealtAmounts :: [Natural.Natural],
+    loneActedOnBy :: (Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId),
+    loneBeforeRecord :: Maybe LastKnown.LastKnown,
+    loneBeforeNamed :: Bool,
+    -- | namedByRelation, namedByAnother or namedByStored.
+    loneNamed :: Bool,
+    lonePendingAttacks :: [(PlayerId.PlayerId, Bool)]
+  }
+
+-- One object's Lone, over a projection and grant list taken of that same `gs`.
+lone :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.View.ControlGrant] -> GameState.GameState -> ObjectId.ObjectId -> Lone
+lone pcs grants gs oid =
+  let -- An identity's serial is bookkeeping, on the object and on each card a
+      -- merged or melded one is made of, save for the one rule that reads it:
+      -- CR 903.3's designation names one card (Commander.commanderCardOf), so
+      -- a commander is never alike with another copy of its printing, and two
+      -- commanders are never alike either. The starting owner is compared,
+      -- since Ante.ownershipChanges tells two cards apart by it.
       unserial identity = identity {CardIdentity.serial = 0}
       unserialCard card = card {ComponentCard.identity = fmap unserial (ComponentCard.identity card)}
       unserialMeld meld = meld {MeldSource.components = fmap unserialCard (MeldSource.components meld)}
@@ -168,6 +199,41 @@ objects pcs gs a b =
         Source.OfSpellCopy _ -> source
         Source.OfCardCopy _ -> source
         Source.OfInherentTrigger _ -> source
+      withoutSerials obj = obj {Object.identity = fmap unserial (Object.identity obj), Object.source = unserialSource (Object.source obj)}
+      -- What Filter.BeforeMove's nest reads: the record of what it was before
+      -- its move, and any slot naming that earlier id, which no search for the
+      -- two ids would find.
+      before = Count.departedAs gs oid
+   in MkLone
+        { loneId = oid,
+          loneProjected = Map.lookup oid pcs,
+          loneObject = fmap withoutSerials (Map.lookup oid (GameState.objects gs)),
+          loneCommander = fmap snd (Commander.commanderCardOf oid gs),
+          loneView = Projection.viewOfObjectGiven pcs grants oid gs,
+          loneBlockPartners = Count.blockPartnersThisTurn oid gs,
+          -- Quantity.DamageDealtThisTurn's totals, which no View field carries: two
+          -- objects that dealt damage to the same recipients but in different amounts.
+          loneDealtAmounts = fmap (\direction -> Game.damageDealtThisTurn direction (const True) gs oid) [minBound .. maxBound :: DamageDirection.DamageDirection],
+          loneActedOnBy = actedOnBy oid gs,
+          loneBeforeRecord = before >>= \gone -> Map.lookup gone (Snapshots.lastKnown (GameState.snapshots gs)),
+          loneBeforeNamed = maybe False (\gone -> namedByAnother gone gs) before,
+          loneNamed = namedByRelation oid gs || namedByAnother oid gs || namedByStored oid gs,
+          -- The queued entries rowNames leaves unsearched, keyed by their object.
+          lonePendingAttacks = [(PendingEntryEffect.controller row, PendingEntryEffect.attacking row) | row <- Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs)), PendingEntryEffect.object row == oid, Seq.null (PendingEntryEffect.effects row)]
+        }
+
+-- objects' answer for two distinct objects on a quiet board, from their Lones.
+alike :: GameState.GameState -> Lone -> Lone -> Bool
+alike gs x y =
+  let a = loneId x
+      b = loneId y
+      sameObject = case (loneObject x, loneObject y) of
+        -- Object.exposed is bookkeeping too: whether an id reached a seat
+        -- changes no rule's answer, only which ids a shuffle re-mints.
+        (Just ox, Just oy) ->
+          ox {Object.timestamp = Object.timestamp oy, Object.exposed = Object.exposed oy, Object.controlClock = if sameClock then Object.controlClock ox else Object.controlClock oy} == oy
+            && loneCommander x == loneCommander y
+        _ -> False
       -- CR 702.30a's window (Object.controlClock) is read only by
       -- Quantity.ControlGained's SinceLastUpkeep arm, which only echo's
       -- trigger asks, of its own source (Keyword.echo). The projections are
@@ -175,46 +241,35 @@ objects pcs gs a b =
       -- land played this turn cycle is the older one's twin. A new reader owes a
       -- line here. Compared where the projection is missing, which cannot make
       -- a player's choice.
-      sameClock = maybe True (any ((== Just KeywordFamily.Echo) . Keyword.Engine.familyOf) . Map.keys . Keyword.Engine.heldBy) (Map.lookup a pcs)
-      withoutSerials obj = obj {Object.identity = fmap unserial (Object.identity obj), Object.source = unserialSource (Object.source obj)}
-      grants = Projection.View.controlGrants gs
-      viewOf oid = Projection.viewOfObjectGiven pcs grants oid gs
+      sameClock = maybe True (any ((== Just KeywordFamily.Echo) . Keyword.Engine.familyOf) . Map.keys . Keyword.Engine.heldBy) (loneProjected x)
       -- Every View field Parun.Engine.Projection.View fills from the turn's log
       -- or the finished turns' (CR 608.2i), Game.damageBeforeThisTurn (CR 120.1) or
       -- TurnRegisters.couldAttackThisTurn (CR 508.1).
       -- Hand-kept: a new look-back field owes a line here.
-      lookBack oid view =
-        ( -- Paired, and each block by its partner's snapshot (CR 608.2i): the
-          -- live view laid over it differs only by what the id tells apart.
-          (Filter.Engine.declaredThisTurn view, Count.blockPartnersThisTurn oid gs),
-          Filter.Engine.couldAttackThisTurn view,
-          Filter.Engine.leftLibraryThisTurn view,
-          -- Less each event's recipient, which is the viewed object itself.
-          fmap (\ev -> ev {DamageEvent.target = Recipient.ToObject (DamageEvent.source ev)}) (Filter.Engine.dealtDamageThisTurn view),
-          Filter.Engine.lostLifeThisTurn view,
-          Filter.Engine.activatedThisTurn view,
-          Filter.Engine.actedThisTurn view,
-          -- Paired: the tuple is at its Eq instance's width.
-          (Filter.Engine.arrivalThisTurn view, Filter.Engine.enteredUnderThisTurn view, Filter.Engine.discardedThisTurn view),
-          (Filter.Engine.arrivalSinceOwnLastTurn view, Filter.Engine.arrivalThisCombat view),
-          Filter.Engine.crewedThisTurn view,
-          Filter.Engine.convokedThisTurn view,
-          Filter.Engine.saddledThisTurn view,
-          Filter.Engine.countersMovedThisTurn view,
-          Filter.Engine.dealtDamageTo view,
-          Filter.Engine.dealtDamageEarlier view
-        )
-      -- Quantity.DamageDealtThisTurn's totals, which no View field carries: two
-      -- objects that dealt damage to the same recipients but in different amounts.
-      dealtAmounts oid = fmap (\direction -> Game.damageDealtThisTurn direction (const True) gs oid) [minBound .. maxBound :: DamageDirection.DamageDirection]
-      -- What Filter.BeforeMove's nest reads: the record of what each was before
-      -- its move, and any slot naming that earlier id, which no search for the
-      -- two ids below would find.
-      before = Count.departedAs gs
-      beforeRecord oid = before oid >>= \gone -> Map.lookup gone (Snapshots.lastKnown (GameState.snapshots gs))
-      beforeNamed oid = maybe False (\gone -> namedByAnother gone gs) (before oid)
-      sameBefore = beforeRecord a == beforeRecord b && not (beforeNamed a) && not (beforeNamed b)
-      sameView = lookBack a (viewOf a) == lookBack b (viewOf b) && dealtAmounts a == dealtAmounts b && actedOnBy a gs == actedOnBy b gs && sameBefore
+      lookBack l =
+        let view = loneView l
+         in ( -- Paired, and each block by its partner's snapshot (CR 608.2i): the
+              -- live view laid over it differs only by what the id tells apart.
+              (Filter.Engine.declaredThisTurn view, loneBlockPartners l),
+              Filter.Engine.couldAttackThisTurn view,
+              Filter.Engine.leftLibraryThisTurn view,
+              -- Less each event's recipient, which is the viewed object itself.
+              fmap (\ev -> ev {DamageEvent.target = Recipient.ToObject (DamageEvent.source ev)}) (Filter.Engine.dealtDamageThisTurn view),
+              Filter.Engine.lostLifeThisTurn view,
+              Filter.Engine.activatedThisTurn view,
+              Filter.Engine.actedThisTurn view,
+              -- Paired: the tuple is at its Eq instance's width.
+              (Filter.Engine.arrivalThisTurn view, Filter.Engine.enteredUnderThisTurn view, Filter.Engine.discardedThisTurn view),
+              (Filter.Engine.arrivalSinceOwnLastTurn view, Filter.Engine.arrivalThisCombat view),
+              Filter.Engine.crewedThisTurn view,
+              Filter.Engine.convokedThisTurn view,
+              Filter.Engine.saddledThisTurn view,
+              Filter.Engine.countersMovedThisTurn view,
+              Filter.Engine.dealtDamageTo view,
+              Filter.Engine.dealtDamageEarlier view
+            )
+      sameBefore = loneBeforeRecord x == loneBeforeRecord y && not (loneBeforeNamed x) && not (loneBeforeNamed y)
+      sameView = lookBack x == lookBack y && loneDealtAmounts x == loneDealtAmounts y && loneActedOnBy x == loneActedOnBy y && sameBefore
       -- Keyed by every permanent alike, so compared rather than searched. A
       -- CR 603.10 sample's attachers (BattlefieldCandidate.attached) are
       -- searched: a host's entry may name one of the two and not the other.
@@ -224,27 +279,18 @@ objects pcs gs a b =
       -- CR 305.1's GameState.cardsPlayed is never cleared, so it keys every
       -- permanent a play made; its one reader (Quantity.PlayedBy) asks only
       -- WHO played the object, so it is compared rather than searched too.
-      -- The queued entries rowNames leaves unsearched, keyed by their object.
-      pendingAttacks oid = [(PendingEntryEffect.controller row, PendingEntryEffect.attacking row) | row <- Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs)), PendingEntryEffect.object row == oid, Seq.null (PendingEntryEffect.effects row)]
       sameSamples =
         sameSample (Snapshots.controlSample (GameState.snapshots gs))
           && sameSample (GameState.cardsPlayed gs)
           && all (\m -> sameSample m && all namesOne m) (Map.elems (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)))
-   in a == b
-        || ( quiet gs
-               && Map.lookup a pcs == Map.lookup b pcs
-               && sameObject
-               && sameView
-               && sameSamples
-               && not (namedByRelation a gs)
-               && not (namedByRelation b gs)
-               && not (namedByAnother a gs)
-               && not (namedByAnother b gs)
-               && not (namedByStored a gs)
-               && not (namedByStored b gs)
-               && pendingAttacks a == pendingAttacks b
-               && not (layeredBetween a b gs)
-           )
+   in loneProjected x == loneProjected y
+        && sameObject
+        && sameView
+        && sameSamples
+        && not (loneNamed x)
+        && not (loneNamed y)
+        && lonePendingAttacks x == lonePendingAttacks y
+        && not (layeredBetween a b gs)
 
 -- CR 608.2i from the other end: which objects the turn's log, or an earlier
 -- turn's (Game.damageBeforeThisTurn), says dealt this one damage (CR
@@ -273,7 +319,8 @@ actedOnBy oid gs =
 -- and several callers read the head of a candidate list.
 representatives :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> NonEmpty.NonEmpty ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId
 representatives pcs gs candidates =
-  let keep kept oid = if any (objects pcs gs oid) kept then kept else kept <> [oid]
+  let same = objectsAmong pcs gs (NonEmpty.toList candidates)
+      keep kept oid = if any (same oid) kept then kept else kept <> [oid]
    in case List.foldl' keep [] (NonEmpty.toList candidates) of
         -- Unreachable: keep drops nothing it has not already got a class for.
         [] -> candidates

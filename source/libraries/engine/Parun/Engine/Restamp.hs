@@ -73,7 +73,7 @@ order oids = do
       pcs = Projection.projectAll gs
       stampOf oid = fmap Object.timestamp (Game.lookupObject oid gs)
       alike group = case List.sortOn stampOf group of
-        earliest : rest -> all (Interchangeable.objects pcs gs earliest) rest
+        earliest : rest -> all (Interchangeable.objectsAmong pcs gs (earliest : rest) earliest) rest
         [] -> True
       ask group = case group of
         first_ : _ : _
