@@ -572,7 +572,7 @@ crewingsOf bearer gs =
 -- is a fence resting on the rule's ordering rather than a behaviour a test
 -- proves.
 --
--- Unprinted: a pooled atom (Filter.Shares at AnyObject's Permanents or GraveyardCards)
+-- Unprinted: a pooled atom (Filter.Shares at AnyObject's Permanents, GraveyardCards or BoundAt)
 -- in a spell filter that also carries an ordinal. Each earlier cast is matched
 -- against the live pools rather than its own board (CR 603.2), so
 -- Parun.FilterPositionLintSpec's castTriggerCriteria admits the atom only in a

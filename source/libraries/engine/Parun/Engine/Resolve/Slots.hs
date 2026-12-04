@@ -430,7 +430,7 @@ riderQuantities riders = Map.elems (EntryRiders.counters riders) <> foldMap Proj
 placementQuantities :: LibraryPlacement.LibraryPlacement -> [Quantity.Type.Quantity]
 placementQuantities placement = case placement of
   LibraryPlacement.Stated _ -> []
-  LibraryPlacement.OwnerChooses -> []
+  LibraryPlacement.EndChosenBy _ -> []
   LibraryPlacement.RandomOrder _ -> []
   LibraryPlacement.ArrangedBy _ -> []
   LibraryPlacement.Beneath quantity -> [quantity]
@@ -914,6 +914,7 @@ effectPlayerRefs effect = case effect of
   Effect.MoveToZone move ->
     riderPlayerRefs (MoveToZone.riders move) <> case MoveToZone.placement move of
       LibraryPlacement.ArrangedBy arrival -> [ArrangedArrival.chooser arrival]
+      LibraryPlacement.EndChosenBy chooser -> Maybe.maybeToList chooser
       _ -> []
   Effect.Draw (Draw.MkDraw ref _ _ _) -> [ref]
   Effect.Mill (Mill.MkMill ref _ _ _) -> [ref]

@@ -1525,9 +1525,9 @@ decodedAtoms tag wanted value =
 framedNameAtoms :: Value.Value -> Int
 framedNameAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Name (Anchor.Bound _ _) -> True; _ -> pooledAtom atom)
 
--- Name, Controller, Color, CreatureType or CardType at AnyObject's Permanents
--- or GraveyardCards (Filter.Context.battlefieldViews, graveyardViews), in an
--- encoding: the framedBySlots atoms that read no slot.
+-- Name, Controller, Color, CreatureType or CardType at AnyObject's Permanents,
+-- GraveyardCards or BoundAt (Filter.Context.battlefieldViews, graveyardViews,
+-- slotViews), in an encoding: the framedBySlots group atoms.
 pooledAtoms :: Value.Value -> Int
 pooledAtoms = decodedAtoms "Shares" pooledAtom
 
@@ -1539,6 +1539,7 @@ pooledAtom atom = case atom of
           AnchorPool.GraveyardCards -> True
           AnchorPool.ExiledCards -> False
           AnchorPool.LibraryTops -> False
+          AnchorPool.BoundAt _ -> True
         pooledTrait = case trait of
           Trait.Name -> True
           Trait.Controller -> True
@@ -1852,12 +1853,13 @@ hostOfSourceOffends card =
   let (framed, elsewhere) = hostOfSourceCounts card
    in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms hostOfSourceTag card
 
--- The two atoms reading a ControllerRelation, by tag, and the relation each
+-- The three atoms reading a ControllerRelation, by tag, and the relation each
 -- carries.
 relationAtoms :: [(String, Filter.Type.Filter Keyword.Keyword -> Maybe ControllerRelation.ControllerRelation)]
 relationAtoms =
   [ ("IsAttackingPlayer", \atom -> case atom of Filter.Type.IsAttackingPlayer rel -> Just rel; _ -> Nothing),
-    ("HeldBy", \atom -> case atom of Filter.Type.HeldBy _ rel -> Just rel; _ -> Nothing)
+    ("HeldBy", \atom -> case atom of Filter.Type.HeldBy _ rel -> Just rel; _ -> Nothing),
+    ("IsPlayer", \atom -> case atom of Filter.Type.IsPlayer rel -> Just rel; _ -> Nothing)
   ]
 
 -- How many of relationAtoms' atoms in this encoding carry a relation `wanted`
@@ -1875,7 +1877,7 @@ sourceRelation rel = case rel of
   ControllerRelation.NamedBySource _ -> True
   _ -> False
 
--- How many sourceRelation atoms (IsAttackingPlayer, HeldBy) this card asks
+-- How many sourceRelation atoms (IsAttackingPlayer, HeldBy, IsPlayer) this card asks
 -- where `sourceFramed` admits them, and how many elsewhere.
 enchantedAttackedCounts :: CardSpec.Surveyed -> (Int, Int)
 enchantedAttackedCounts card
@@ -1892,7 +1894,8 @@ enchantedAttackedCounts card
 
 -- The atom asked outside `sourceFramed`, the traversal and the codec disagreeing
 -- about how many the card holds (hostOfSourceOffends' fence), a relation
--- naming a resolution's players, or an attacked player to someone's left.
+-- naming a resolution's players, or an attacked player or a candidate player
+-- to someone's left.
 attackedPlayerOffends :: CardSpec.Surveyed -> Bool
 attackedPlayerOffends card =
   holdsRelationAtoms card
@@ -1906,6 +1909,7 @@ attackedPlayerOffends card =
              || framed + elsewhere /= relationAtomsIn sourceRelation encoded
              || relationAtomsIn baked encoded /= 0
              || decodedAtoms "IsAttackingPlayer" (\atom -> case atom of Filter.Type.IsAttackingPlayer (ControllerRelation.LeftOf _) -> True; _ -> False) encoded /= 0
+             || decodedAtoms "IsPlayer" (\atom -> case atom of Filter.Type.IsPlayer (ControllerRelation.LeftOf _) -> True; _ -> False) encoded /= 0
 
 -- The pools Parun.Engine.SourceContext.framedWith fills as Filter.Shares
 -- anchors them, in an encoding: Anchor.AnyObject's ExiledCards (CR 406.1,
@@ -1920,6 +1924,7 @@ sourceFramedPool pool = case pool of
   AnchorPool.LibraryTops -> True
   AnchorPool.Permanents -> False
   AnchorPool.GraveyardCards -> False
+  AnchorPool.BoundAt _ -> False
 
 -- How many source-framed-pool atoms this card asks where `sourceFramed` admits
 -- them, and how many elsewhere.
@@ -2627,6 +2632,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Light-Paws, Emperor's Voice", 1), -- its search's filter, negated, at AnyPermanent
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
         ("Frostpyre Arcanist", 1), -- its search's filter, at AnyGraveyardCard
+        ("Creeping Dread", 1), -- its life loss amount's Count filter, CardType at AnyBound
         ("Tibalt's Trickery", 2), -- its exile-until filter and its cast offer's filter, against its countered target
         ("Mondassian Colony Ship", 2) -- its pump's power and toughness Count filters, Controller at AnyPermanent
       ]
@@ -3242,7 +3248,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter cannot read" $ do
     let offenders = fmap fst (filter (any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Bow to My Command", 1), ("Curse of Clinging Webs", 1), ("Curse of Hospitality", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Trespasser's Curse", 1), ("Two Streams Facility", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Bow to My Command", 1), ("Curse of Clinging Webs", 1), ("Curse of Hospitality", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Trespasser's Curse", 1), ("Two Streams Facility", 1)]
     -- The rejected side: the atom in a spell's life-gain amount, which no source
     -- frames, and an InSlot relation in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -3266,9 +3272,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (counting (Filter.Type.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted))))) "and HeldBy's atom is one too"
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (counting (Filter.Type.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen))))) "and so is the chosen player's"
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.HeldBy Holder.Controller (ControllerRelation.InSlot (SlotName.MkSlotName (Text.pack "target"))))))) "as is HeldBy's InSlot relation"
+    Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (counting (Filter.Type.IsPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted))))) "and IsPlayer's enchanted player too"
+    Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsPlayer (ControllerRelation.InSlot (SlotName.MkSlotName (Text.pack "target"))))))) "as is IsPlayer's InSlot relation"
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (S.combinedFace curse)))) "and the Curse itself is not"
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsAttackingPlayer (ControllerRelation.LeftOf Nothing))))) "an attacked player to your left is an offence"
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.HeldBy Holder.Controller (ControllerRelation.LeftOf Nothing)))))) "and HeldBy's is not"
+    Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsPlayer (ControllerRelation.LeftOf Nothing))))) "but IsPlayer's is"
   -- A holder's player view is answerable only where Filter.Context.playerViews
   -- is filled, which Parun.Engine.SourceContext.framedWith fills: the
   -- positions `sourceFramed` admits. See heldByMatchingOffends.
@@ -4510,7 +4519,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     troi <- S.printingOf s registry "Cmdr. Troi, Outgoing Empath"
     Spec.assertEqWith s "the Gargoyle's gate carries the atom" (atoms (S.combinedFace gargoyle)) 1
     Spec.assertEqWith s "and nothing outside it does" (elsewhere (S.combinedFace gargoyle)) 0
-    let targetSlot = TargetSlot.required Pool.Players (Just (Filter.Type.And [Filter.Type.IsPlayer PlayerRelation.Opponent, Filter.Type.IsPlayerInRole TurnRole.Defending]))
+    let targetSlot = TargetSlot.required Pool.Players (Just (Filter.Type.And [Filter.Type.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.Type.IsPlayerInRole TurnRole.Defending]))
         planted =
           (S.combinedFace piker)
             { Face.spell =

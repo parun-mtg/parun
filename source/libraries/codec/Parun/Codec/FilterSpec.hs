@@ -246,8 +246,14 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.IsPlayer PlayerRelation.Opponent)
+      (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent))
       " {\"type\":\"IsPlayer\",\"value\":\"Opponent\"} "
+  Spec.it s "IsPlayer NamedBySource Enchanted" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.IsPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted))
+      " {\"type\":\"IsPlayer\",\"value\":{\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}}} "
   Spec.it s "IsControllerOfBound" $
     Common.assertCodec
       s
@@ -1096,7 +1102,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
         controlled = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
         bySubtype = Filter.HasSubtype Subtype.Wall
         isSource = Filter.IsSource
-        ravenousRats = Filter.IsPlayer PlayerRelation.Opponent
+        ravenousRats = Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)
         killShot = Filter.IsAttacking Nothing
         flashFoliage = Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)
         -- Soul Snare's whole target filter, the composite the new atom ships in.

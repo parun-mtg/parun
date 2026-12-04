@@ -317,9 +317,10 @@ data Filter keyword
     -- to OfSpecificPlayer as a resolution stores it; vacuously False unbaked.
     OfBoundPlayer SlotName.SlotName
   | -- | CR 115.1: the candidate is a PLAYER who relates thus to the perspective
-    -- -- "target opponent". Separate from HeldBy, which asks who holds
+    -- -- "target opponent" -- or whom the source names (CR 303.4b, "target
+    -- enchanted player"). Separate from HeldBy, which asks who holds
     -- an object candidate rather than who the candidate is (CR 109.1, CR 108.4).
-    IsPlayer PlayerRelation.PlayerRelation
+    IsPlayer ControllerRelation.ControllerRelation
   | -- | CR 102.1 / 115.1: the candidate is a PLAYER holding this role (Cmdr. Troi's "target opponent whose turn it is").
     IsPlayerInRole TurnRole.TurnRole
   | -- | The candidate PLAYER is the controller of the object a slot names --

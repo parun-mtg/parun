@@ -34,7 +34,8 @@ tagOf x = case x of
   ControllerRelation.LeftOf {} -> "LeftOf"
 
 -- | 'codec' with its nullary arms written bare, Arm.enum's wire: Filter.HeldBy's
--- relation, which every card spelled as a bare PlayerRelation before the wrapper.
+-- and Filter.IsPlayer's relation, which every card spelled as a bare
+-- PlayerRelation before the wrapper.
 -- Reads the tagged object too.
 bare :: Codec.Codec ControllerRelation.ControllerRelation
 bare =

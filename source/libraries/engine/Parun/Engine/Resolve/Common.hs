@@ -1239,11 +1239,12 @@ handChoosers legal resolving source controller gs player =
 -- moving object arrives at, and hand back the batch in the order the moves must
 -- then be PERFORMED in. Both questions are asked before anything moves (CR
 -- 608.2f): CR 608.2d once per object, asked of the OWNER in the sweep's APNAP
--- order (CR 101.4); CR 401.4 once per (owner, end) group of two or more, whose
--- decider is the owner rather than CR 608.2f's resolving controller -- except
--- where the effect states a RANDOM order, which takes that arrangement back from
--- the owner and randomises the group instead (CR 701.24a's standard), or names
--- who orders it (LibraryPlacement.ArrangedBy, asked through `chooserOf`).
+-- order (CR 101.4) unless the effect names who picks the end
+-- (LibraryPlacement.EndChosenBy, asked through `chooserOf`); CR 401.4 once per
+-- (owner, end) group of two or more, whose decider is the owner rather than CR
+-- 608.2f's resolving controller -- except where the effect states a RANDOM
+-- order, which takes that arrangement back from the owner and randomises the
+-- group instead (CR 701.24a's standard), or names who orders it (LibraryPlacement.ArrangedBy, asked through `chooserOf`).
 --
 -- The arrangement answer names the cards from the chosen end INWARD, and
 -- Game.insertIntoZone puts every arrival AT that end, so the batch is performed
@@ -1257,12 +1258,12 @@ handChoosers legal resolving source controller gs player =
 -- that far, so a depth group arranged from the top inward lands in that order.
 settleArrivals :: (PlayerRef.PlayerRef -> Game.Type.Game (Maybe PlayerId.PlayerId)) -> (Quantity.Type.Quantity -> Natural.Type.Natural) -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> [ObjectId.ObjectId] -> Game.Type.Game [(ObjectId.ObjectId, (LibraryPosition.LibraryPosition, Natural.Type.Natural))]
 settleArrivals chooserOf depthOf zone placement targets =
-  let upperOrBottom above owner oid gs = do
-        position <- Game.choose (Prompt.ChooseLibraryEnd (Decide.deciderFor owner gs) owner oid above)
+  let upperOrBottom above chooser oid gs = do
+        position <- Game.choose (Prompt.ChooseLibraryEnd (Decide.deciderFor chooser gs) chooser oid above)
         pure $ case position of
           LibraryPosition.Top -> (LibraryPosition.Top, above)
           LibraryPosition.Bottom -> (LibraryPosition.Bottom, 0)
-      settleEnd oid = do
+      settleEnd named oid = do
         gs <- State.get
         case fmap Object.owner (Game.lookupObject oid gs) of
           -- Already gone (CR 603.7c). moveOne is a no-op, so nobody to ask.
@@ -1272,7 +1273,7 @@ settleArrivals chooserOf depthOf zone placement targets =
               LibraryPlacement.Stated stated -> pure (stated, 0)
               LibraryPlacement.RandomOrder stated -> pure (stated, 0)
               LibraryPlacement.ArrangedBy arrival -> pure (ArrangedArrival.position arrival, 0)
-              LibraryPlacement.OwnerChooses -> upperOrBottom 0 owner oid gs
+              LibraryPlacement.EndChosenBy _ -> upperOrBottom 0 (Maybe.fromMaybe owner named) oid gs
               LibraryPlacement.Beneath quantity -> pure (LibraryPosition.Top, depthOf quantity)
               LibraryPlacement.BeneathOrBottom quantity -> upperOrBottom (depthOf quantity) owner oid gs
             pure ((Just owner, spot), oid)
@@ -1308,7 +1309,15 @@ settleArrivals chooserOf depthOf zone placement targets =
           _ -> pure (fmap (\oid -> (oid, spot)) batch)
    in case zone of
         Zone.Library -> do
-          settled <- Monad.mapM settleEnd targets
+          -- CR 608.2d: a named end chooser is read once for the batch, and only
+          -- when something is left to move; naming nobody leaves each end to
+          -- its object's owner.
+          gs <- State.get
+          named <- case placement of
+            LibraryPlacement.EndChosenBy (Just chooser)
+              | any (\oid -> Maybe.isJust (Game.lookupObject oid gs)) targets -> chooserOf chooser
+            _ -> pure Nothing
+          settled <- Monad.mapM (settleEnd named) targets
           fmap concat (Monad.mapM (arrange settled) (ListUtils.nubOrd (fmap fst settled)))
         -- No other destination has ends, so nothing to settle and the funnel ignores
         -- the position it is handed.

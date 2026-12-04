@@ -1850,7 +1850,7 @@ data Context = MkContext
     -- CR 303.4b / 607.2d / 607.2f: the players the SOURCE names (its enchanted
     -- player, sourceAttachedTo's other destination, its chosen player, and the
     -- players who last chose each of its words), for
-    -- IsAttackingPlayer's and HeldBy's NamedBySource. Filled beside sourceAttachedTo
+    -- IsAttackingPlayer's, HeldBy's and IsPlayer's NamedBySource. Filled beside sourceAttachedTo
     -- by Parun.Engine.SourceContext through Game.sourcePlayersWithLastKnown.
     -- Empty in contextFor, where the atom answers False; Parun.FilterPositionLintSpec's
     -- "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the
@@ -2123,6 +2123,13 @@ data Context = MkContext
     -- Anchor.AnyObject's LibraryTops; filled and left empty exactly as
     -- exiledViews is.
     libraryTopViews :: Seq.Seq View,
+    -- CR 608.2c: the views of the objects each slot holds, for Shares at
+    -- Anchor.AnyObject's BoundAt -- Creeping Dread's "the card you discarded"
+    -- out of everyone's. Filled lazily by Parun.Engine.Projection.framedBySlots
+    -- through CR 608.2h's last-known reader, slotCardTypes' reading; empty in
+    -- contextFor below, so the atom is vacuously False there, and
+    -- Parun.FilterPositionLintSpec keeps a card to the positions it is filled in.
+    slotViews :: Map.Map SlotName.SlotName (Seq.Seq View),
     -- | CR 107.2 / 208.3: an object's missing power or toughness reads 0 in
     -- Parun.Engine.Quantity's Measure arm rather than Nothing. Set by
     -- Parun.Engine.Condition.holds and Parun.Engine.Resolve.Slots.effectContext,
@@ -2198,7 +2205,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, playerViews = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, playerViews = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -2580,6 +2587,7 @@ sharesAnchored trait anchor = case anchor of
           AnchorPool.ExiledCards -> exiledViews context
           AnchorPool.GraveyardCards -> graveyardViews context
           AnchorPool.LibraryTops -> libraryTopViews context
+          AnchorPool.BoundAt slot -> Map.findWithDefault Seq.empty slot (slotViews context)
         peerShares traitOf = Just (\context view -> any (\permanent -> eligible view permanent && matches context permanent group && meets (traitOf view) (traitOf permanent)) (pooled context))
         eligible view permanent = case inclusion of
           SelfInclusion.IncludesCandidate -> True
@@ -3083,11 +3091,21 @@ matches context view predicate = case predicate of
   -- Keyword.withQualityPlayers), so vacuously False if it survives to one.
   Filter.OfBoundPlayer _ -> False
   -- CR 115.1's "target opponent". The same CR 102.3 reading the HeldBy Controller arm
-  -- above argues for. Vacuously False for an object candidate,
-  -- which has no playerIdentity, and for a match with no perspective.
-  Filter.IsPlayer relation -> case (playerIdentity view, perspective context) of
-    (Just candidate, Just you) -> relationHolds context relation you candidate
-    _ -> False
+  -- above argues for, and HeldBy's CR 303.4b enchanted player (Infectious
+  -- Curse's "target enchanted player"). Vacuously False for an object
+  -- candidate, which has no playerIdentity, and for a Related match with no
+  -- perspective.
+  --
+  -- Unprinted: an InSlot, Among or LeftOf relation, which admit nobody.
+  -- Parun.FilterPositionLintSpec's "CR 303.4b no card asks IsAttackingPlayer
+  -- or HeldBy of a player the filter cannot read" rejects each.
+  Filter.IsPlayer rel -> case (playerIdentity view, rel) of
+    (Nothing, _) -> False
+    (Just candidate, ControllerRelation.Related relation) -> maybe False (\you -> relationHolds context relation you candidate) (perspective context)
+    (Just candidate, ControllerRelation.NamedBySource which) -> any (Set.member candidate) (Map.lookup which (sourcePlayers context))
+    (Just _, ControllerRelation.InSlot _) -> False
+    (Just _, ControllerRelation.Among _) -> False
+    (Just _, ControllerRelation.LeftOf _) -> False
   -- ControlledByRole's two readings, asked of the candidate PLAYER rather than
   -- an object's controller. Vacuously False for an object candidate. Vantress
   -- Gargoyle's CR 508.1c gate reads it per defending player; its scenario

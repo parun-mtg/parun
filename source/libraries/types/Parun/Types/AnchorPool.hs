@@ -1,5 +1,7 @@
 module Parun.Types.AnchorPool where
 
+import qualified Parun.Types.SlotName as SlotName
+
 -- | Which objects a Parun.Types.Anchor.AnyObject group ranges over.
 data AnchorPool
   = -- | CR 109.2: the permanents on the battlefield (Pattern Matcher).
@@ -10,4 +12,6 @@ data AnchorPool
     GraveyardCards
   | -- | CR 401.2: the top card of every library (Skybreen).
     LibraryTops
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  | -- | CR 608.2c: the objects an earlier clause bound at this slot (Creeping Dread).
+    BoundAt SlotName.SlotName
+  deriving (Eq, Ord, Show)

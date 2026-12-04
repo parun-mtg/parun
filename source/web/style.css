@@ -696,6 +696,74 @@ body.busy .turn-bar .settings-button > svg {
   animation: spin 1.2s 0.15s linear infinite;
 }
 
+/* A button tapped to answer (page.js's aria-busy), once the engine takes a
+   moment: held and dimmed, a spinner beside what it is doing
+   (Parun.Web.Question's data-pending) in place of its label. */
+#app button[data-pending][aria-busy="true"] {
+  --pending-ink: var(--text);
+  position: relative;
+  animation: pending 0s 0.15s both;
+}
+
+#app button.primary[data-pending][aria-busy="true"] {
+  --pending-ink: var(--on-act);
+}
+
+#app button.turn[data-pending][aria-busy="true"] {
+  --pending-ink: var(--turn);
+}
+
+#app button[data-pending][aria-busy="true"] > * {
+  animation: pending-hidden 0s 0.15s both;
+}
+
+#app button[data-pending][aria-busy="true"]::after {
+  content: attr(data-pending);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  color: var(--pending-ink);
+  white-space: nowrap;
+  visibility: hidden;
+  animation: pending-shown 0s 0.15s both;
+}
+
+#app button[data-pending][aria-busy="true"]::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 0.45em);
+  left: 0.6em;
+  width: 0.9em;
+  height: 0.9em;
+  box-sizing: border-box;
+  border: 2px solid var(--pending-ink);
+  border-right-color: transparent;
+  border-radius: 50%;
+  visibility: hidden;
+  animation:
+    pending-shown 0s 0.15s both,
+    spin 0.8s 0.15s linear infinite;
+}
+
+@keyframes pending {
+  to {
+    color: transparent;
+    opacity: 0.7;
+    cursor: progress;
+  }
+}
+
+@keyframes pending-hidden {
+  to { visibility: hidden; }
+}
+
+@keyframes pending-shown {
+  to { visibility: visible; }
+}
+
 /* ---------- Components ---------- */
 
 .panel {
