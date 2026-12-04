@@ -4037,6 +4037,27 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (any (isDevotionIncrease . PlayerStaticAbility.effect) (Face.playerAbilities card)) "setup: Altar of the Pantheon prints a devotion increase"
     Spec.assertBool s (devotionIncreaseOffends widened) "the lint rejects Altar rescoped to every player"
     Spec.assertEqWith s "CR 700.5a: every devotion increase is printed, yours and unconditional" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: "every player but you and those players" with several seats
+  -- named. Parun.Engine.Resolve.Arms.Objects.affectPlayers bakes one AllBut
+  -- row per seat, and Parun.Engine.PlayerEffect.applies reads each row alone,
+  -- so each excepted seat is caught by another's row. Choose Your Champion's
+  -- "only you and the chosen player" names one.
+  Spec.it s "no card excepts several seats from a stored player effect" $ do
+    ps <- S.allPrintings s corpus
+    let offends = any (allButOffends . fst) . cardPlayerScopes
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
+    Spec.assertEqWith s "an AllBut reference names at most one seat" (fmap (S.nameOf . Printing.card) offenders) []
+    champion <- S.printingOf s registry "Choose Your Champion"
+    let scopes = fmap fst (CardSpec.overFaces cardPlayerScopes (Printing.card champion))
+        isAllBut scope = case scope of
+          AffectedPlayers.AllBut _ -> True
+          _ -> False
+        plural scope = case scope of
+          AffectedPlayers.AllBut (PlayerRef.InSlot slot) -> AffectedPlayers.AllBut (PlayerRef.EachInSlot slot)
+          other -> other
+    Spec.assertBool s (any isAllBut scopes) "setup: Choose Your Champion stores an AllBut player effect"
+    Spec.assertBool s (not (any allButOffends scopes)) "its one chosen player is accepted"
+    Spec.assertBool s (any (allButOffends . plural) scopes) "and the same effect excepting every player its slot names is rejected"
   -- The rejecting direction, proven against Spider-Punk rescoped rather than
   -- against a card file, exactly as the two cases above are.
   Spec.it s "the lint itself catches a narrowed unpreventable-damage carrier" $ do
@@ -5019,6 +5040,14 @@ namesOneGraveyard scope = case scope of
   ZoneScope.InSlot _ -> True
   ZoneScope.ControllerOfBound _ -> True
   ZoneScope.BoundPlayer _ -> True
+
+-- Does a stored player effect except several seats (Unprinted, see its
+-- lint)? Exhaustive, so a new carrier arm breaks this build.
+allButOffends :: AffectedPlayers.AffectedPlayers PlayerRef.PlayerRef -> Bool
+allButOffends affected = case affected of
+  AffectedPlayers.Scoped _ -> False
+  AffectedPlayers.Named _ -> False
+  AffectedPlayers.AllBut player -> not (namesOneSeat player)
 
 -- Does this PlayerRef name at most ONE seat? A per-player count over it
 -- -- a library's top card, a card chosen out of a hand -- moves at most
