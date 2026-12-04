@@ -196,6 +196,19 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     -- 607.1), so the state still recurs.
     Spec.assertEqWith s "CR 733.3 Cyclopean Tomb leaves alice's repeated aim refused" (poppetAttempts poppet bears (Just tomb)) [(False, True), (False, False), (True, True)]
 
+  Spec.it s "the game's first object is the same state under a later id" $ do
+    island <- S.printingOf s registry "Island"
+    -- alice's Island minted first, as object 0, and minted under a later id,
+    -- as a re-created object is (CR 400.7), the card's identity carried: the
+    -- digest's blank id supply ranks with neither.
+    let blank = Setup.emptyGame S.bothPlayers
+        (firstId, first) = S.addPermanent island S.alice blank
+        (laterId, minted) = S.addPermanent island S.alice blank {GameState.bookkeeping = (GameState.bookkeeping blank) {Bookkeeping.nextObjectId = ObjectId.MkObjectId 5}}
+        identity = Object.identity (GameState.objects first Map.! firstId)
+        later = minted {GameState.objects = Map.adjust (\obj -> obj {Object.identity = identity}) laterId (GameState.objects minted)}
+    Spec.assertEqWith s "the Island is minted as object 0" firstId (ObjectId.MkObjectId 0)
+    Spec.assertEqWith s "CR 733.3 the Island under a later id is no new state" (Fragmented.digest later == Fragmented.digest first) True
+
   Spec.it s "a counter link is compared only where its source reads its own" $ do
     poppet <- S.printingOf s registry "Grim Poppet"
     tomb <- S.printingOf s registry "Cyclopean Tomb"
@@ -388,14 +401,13 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     -- fingerprint. Two untapped Islands and two tapped ones are
     -- not four tapped ones, though an xor of alike objects would say so.
     let fingerprint = StateDigest.fingerprint . Fragmented.digest
-        twoTapped = islands island 1 2
+        twoTapped = islands island 0 2
     Spec.assertEqWith s "CR 733.3 the renamed board is the same state" (StateDigest.canonical (Fragmented.digest (islands island 10 2))) (StateDigest.canonical (Fragmented.digest twoTapped))
     Spec.assertEqWith s "CR 733.3 and hashes alike" (fingerprint (islands island 10 2)) (fingerprint twoTapped)
-    Spec.assertEqWith s "CR 733.3 another tap state hashes apart" (fingerprint (islands island 1 4) == fingerprint twoTapped) False
+    Spec.assertEqWith s "CR 733.3 another tap state hashes apart" (fingerprint (islands island 0 4) == fingerprint twoTapped) False
 
 -- Four Islands under alice, the first `tapped` of them tapped, and every id and
--- stamp moved up by `by`. Never by zero: the blank Bookkeeping.nextObjectId
--- the digest renders is id zero (#10882).
+-- stamp moved up by `by`.
 islands :: Printing.Printing -> Word.Word64 -> Int -> GameState.GameState
 islands island by tapped =
   let add (oids, gs) _ = Bifunctor.first (: oids) (S.addPermanent island S.alice gs)
