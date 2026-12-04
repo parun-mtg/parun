@@ -31,6 +31,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.Mana as Engine.Mana
 import qualified Parun.Engine.Modal as Engine.Modal
+import qualified Parun.Engine.PlayerEffect as Engine.PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Target as Target
@@ -51,6 +52,8 @@ import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Claim as Claim
+import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Combat as Combat
@@ -73,6 +76,7 @@ import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
@@ -86,6 +90,7 @@ import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
+import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -103,7 +108,6 @@ import qualified Parun.Types.SearchMethod as SearchMethod
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackObjectKind as StackObjectKind
-import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -1143,12 +1147,18 @@ options = filter $ \action -> case action of
 -- | The first candidate a fewest group of `pid`'s mana sources paying
 -- `cost` beside the pool needs (CR 601.2g): the others set aside one at a
 -- time while the rest still pays, the cost is not paid without it. Setting a
--- source aside taps it in a copy of `gs`, so one whose ability does not tap
--- it is never needed; Nothing where no candidate is.
+-- source aside claims it on the tapping axis (CR 118.3), so one whose ability
+-- does not tap it is never needed; Nothing where no candidate is. One sweep
+-- of `gs`'s board answers every set aside (Mana.canPayCommittingGiven).
 paymentSource :: PlayerId.PlayerId -> ManaCost.ManaCost -> NonEmpty.NonEmpty ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 paymentSource pid cost candidates gs =
-  let sources = Engine.Mana.manaSources Engine.Cost.manaActivations pid gs
-      paysWithout aside = Engine.Mana.canPay Engine.Cost.manaActivations pid cost gs {GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.tapped = TapState.Tapped}))) (GameState.objects gs) aside}
+  let (pcs, off) = Projection.projectBoard gs
+      grants = Projection.View.controlGrants gs
+      swept = Engine.Mana.supplySourcesGiven Engine.Cost.manaActivations grants pcs off pid gs
+      clauses = Engine.Mana.costClausesFor ManaSpending.AsProduced (Engine.Mana.sourceClauses swept) pid PaymentSubject.ForNeither gs
+      sources = Engine.Mana.manaSourcesGiven Set.empty Engine.Cost.manaActivations grants pcs off (Engine.PlayerEffect.applying pid gs) pid gs
+      tapping oid = Claim.MkClaim {Claim.axis = ClaimAxis.Tapping, Claim.pool = Set.singleton oid, Claim.count = 1, Claim.selection = Nothing}
+      paysWithout aside = Engine.Mana.canPayCommittingGiven PaymentSubject.ForNeither ManaSpending.AsProduced clauses swept pcs pid 0 0 (fmap tapping aside) cost gs
       needed candidate =
         let aside = List.foldl' (\kept source -> if paysWithout (source : kept) then source : kept else kept) [] (filter (/= candidate) sources)
          in paysWithout aside && not (paysWithout (candidate : aside))
