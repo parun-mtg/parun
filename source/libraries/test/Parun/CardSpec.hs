@@ -6731,18 +6731,49 @@ oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout 
 -- and it is what keeps the second half of a card going unlinted from being
 -- possible at all.
 -- CR 701.16a: do a face's Oracle text and its Create.investigate flags
--- disagree? A face saying "investigate" outside reminder text flags at least one
--- Create, each making a Clue (CR 111.10f); any other face flags none, so a bare
--- "create a Clue token" (Air Nomad Legacy) is no investigate.
+-- disagree, ability by ability? As many lines outside reminder text say
+-- "investigate" as abilities or modes (investigateUnits) hold a flagged Create,
+-- each making a Clue (CR 111.10f). So a face with two investigating abilities,
+-- one written as a bare Clue Create, offends, and so does a bare "create a Clue
+-- token" (Air Nomad Legacy) written flagged beside an investigate.
 investigateMisflagged :: Face.Face Card.Type.Card -> Bool
-investigateMisflagged face = says /= not (null flagged) || not (all makesClue flagged)
+investigateMisflagged face = length (filter says paragraphs) /= length (filter (not . null) flagged) || not (all (all makesClue) flagged)
   where
-    says = any (`elem` fmap Text.pack ["investigate", "investigates"]) (Text.split (not . Char.isAlpha) (Text.toLower (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))))
-    flagged = fmap Create.card (filter Create.investigate (Maybe.mapMaybe created (cardAuthoredEffects face)))
-    created effect = case effect of
-      Effect.Create c -> Just c
+    paragraphs = Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))
+    says line = any (`elem` fmap Text.pack ["investigate", "investigates"]) (Text.split (not . Char.isAlpha) (Text.toLower line))
+    flagged = fmap (concatMap (Maybe.mapMaybe flaggedClue . effectWithNested)) (investigateUnits face)
+    flaggedClue effect = case effect of
+      Effect.Create c | Create.investigate c -> Just (Create.card c)
       _ -> Nothing
     makesClue token = any (elem Subtype.Clue . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
+
+-- The effects of each ability or mode a face prints, one list per Oracle
+-- paragraph it is written in: each mode of its spell, rooms and printed and
+-- granted abilities, its shared clauses, and each pregame action. Nested
+-- effects are left to the reader to close over.
+investigateUnits :: Face.Face Card.Type.Card -> [[Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]]
+investigateUnits face =
+  Const.getConst
+    ( Children.faceChildren
+        Children.faceLeaves
+          { Children.faceModal = Const.Const . modalUnits,
+            Children.faceActivated = Children.activatedAbilityChildren units,
+            Children.faceReplacement = Children.printedReplacementChildren units,
+            Children.faceTriggered = Children.triggeredAbilityChildren units,
+            Children.faceRoom = Const.Const . modalUnits . DungeonRoom.ability
+          }
+        face
+    )
+    <> concatMap (modalUnits . ActivatedAbility.modal) (grantedActivatedAbilities face)
+    <> concatMap (modalUnits . TriggeredAbility.modal) (grantedTriggeredAbilities face)
+    <> handActions face
+  where
+    modalUnits modal = Foldable.toList (Mode.allEffects (Modal.sharedMode modal)) : Modal.modeEffects modal
+    units =
+      Children.abilityLeaves
+        { Children.abilityModal = Const.Const . modalUnits,
+          Children.abilityReplacement = Const.Const . pure . replacementPrintedEffects
+        }
 
 anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
 anyFace p = any p . Card.Type.faces
@@ -7914,11 +7945,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 carries = any (Maybe.isJust . Face.deckLimit) faces
              in if prints == carries then Nothing else Just (path <> ": prints a deck limit " <> show prints <> " but carries one " <> show carries)
     Spec.assertEqWith s "every card printing a deck limit carries one, and only those" (Maybe.mapMaybe offends corpus) []
-  -- CR 701.16a: a face flags Create.investigate exactly when its Oracle text
-  -- investigates, so a card written as a bare Clue Create is caught. Thraben
-  -- Inspector unflagged, Air Nomad Legacy flagged and a flagged non-Clue prove
-  -- the lint is not vacuous.
-  Spec.it s "CR 701.16a a card flags Create.investigate exactly when it investigates" $ do
+  -- CR 701.16a: an ability flags Create.investigate exactly when its Oracle
+  -- text investigates, so a card written as a bare Clue Create is caught.
+  -- Thraben Inspector unflagged, Air Nomad Legacy flagged, a flagged non-Clue,
+  -- and Thraben Inspector's ability doubled with one copy unflagged or its
+  -- second line a bare Clue prove the lint is not vacuous.
+  Spec.it s "CR 701.16a each ability flags Create.investigate exactly when it investigates" $ do
     ps <- S.allPrintings s corpus
     inspector <- S.printingOf s registry "Thraben Inspector"
     legacy <- S.printingOf s registry "Air Nomad Legacy"
@@ -7934,6 +7966,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (investigateMisflagged (doctor (flag False) (S.combinedFace inspector))) "an unflagged investigate is rejected"
     Spec.assertBool s (investigateMisflagged (doctor (flag True) (S.combinedFace legacy))) "a flagged bare Clue is rejected"
     Spec.assertBool s (investigateMisflagged (doctor unClue (S.combinedFace inspector))) "a flagged non-Clue is rejected"
+    let doubled second text face = face {Face.triggeredAbilities = Face.triggeredAbilities face <> Face.triggeredAbilities (second face), Face.oracleText = fmap (<> Text.pack ("\n" <> text)) (Face.oracleText face)}
+        inspectorText = maybe "" Text.unpack (Face.oracleText (S.combinedFace inspector))
+    Spec.assertBool s (not (investigateMisflagged (doubled id inspectorText (S.combinedFace inspector)))) "two flagged investigates are accepted"
+    Spec.assertBool s (investigateMisflagged (doubled (doctor (flag False)) inspectorText (S.combinedFace inspector))) "an unflagged investigate beside a flagged one is rejected"
+    Spec.assertBool s (investigateMisflagged (doubled id "Create a Clue token." (S.combinedFace inspector))) "a flagged bare Clue beside an investigate is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace investigateMisflagged . Printing.card) ps)) []
   -- CR 407.3: only an ante card adds a card to the ante or changes a card's
   -- owner, and CR 407.4 makes Effect.Ante the only road into the ante: a
