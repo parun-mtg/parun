@@ -71,7 +71,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 508.1 / 701.28a: Insidious Mist, unblocked, lets its controller pay {2}{B} to transform it back into Elusive Tormentor",
+  "description": "CR 508.1 / 701.27a: Insidious Mist, unblocked, lets its controller pay {2}{B} to transform it back into Elusive Tormentor",
   "note": "The Mist can't be blocked, so its trigger always goes on the stack; alice pays with three Swamps and the 0/1 becomes the 4/4.",
   "timeline": [
     {

@@ -64,7 +64,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.28a / 712.18: Elusive Tormentor's {1}, discard a card transforms it into the 0/1 Insidious Mist",
+  "description": "CR 701.27a: Elusive Tormentor's {1}, discard a card transforms it into the 0/1 Insidious Mist",
   "note": "Alice pays {1} and discards the Island; the 4/4 becomes the 0/1 with the same label.",
   "timeline": [
     {

@@ -68,7 +68,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.16a / 701.37a: Expose Evil taps both target creatures and creates a Clue token for its controller",
+  "description": "CR 701.16a: Expose Evil taps both target creatures and creates a Clue token for its controller",
   "note": "Bob's Bears and Hill Giant are the two targets; Alice's Clue is the investigate, bob gets none.",
   "timeline": [
     {

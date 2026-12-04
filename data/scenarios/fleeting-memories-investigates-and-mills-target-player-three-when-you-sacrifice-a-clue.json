@@ -58,7 +58,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.16a / 701.9 : Fleeting Memories investigates on entering, and sacrificing a Clue makes the chosen player mill three cards",
+  "description": "CR 701.16a / 701.17a: Fleeting Memories investigates on entering, and sacrificing a Clue makes the chosen player mill three cards",
   "note": "Alice pays {2} to sacrifice her new Clue and names bob; his three Islands go to the graveyard and hers stay.",
   "timeline": [
     {

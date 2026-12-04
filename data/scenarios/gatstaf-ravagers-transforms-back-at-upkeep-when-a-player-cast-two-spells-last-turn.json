@@ -67,7 +67,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.28a / 603.4: Gatstaf Ravagers transforms at the beginning of an upkeep only if a player cast two or more spells the turn before",
+  "description": "CR 701.27a / 603.4: Gatstaf Ravagers transforms at the beginning of an upkeep only if a player cast two or more spells the turn before",
   "note": "Alice Shocks bob twice on turn 1; bob's upkeep on turn 2 transforms the 6/5 Ravagers into the 5/4 Arsonists.",
   "timeline": [
     {

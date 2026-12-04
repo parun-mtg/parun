@@ -58,7 +58,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 602.2 / 307.1: Ghoulcaller's Accomplice's graveyard ability exiles it for a 2/2 Zombie token, only at sorcery speed",
+  "description": "CR 602.2 / 602.5d: Ghoulcaller's Accomplice's graveyard ability exiles it for a 2/2 Zombie token, only at sorcery speed",
   "note": "Alice activates in her main phase with an empty stack; the card is exiled and the token enters.",
   "timeline": [
     {
