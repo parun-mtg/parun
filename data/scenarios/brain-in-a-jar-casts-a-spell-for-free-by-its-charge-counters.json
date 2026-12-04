@@ -89,7 +89,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 122.1 / 601.2f: Brain in a Jar puts a charge counter, then its controller may cast an instant or sorcery card from hand with mana value equal to the counters without paying its mana cost.",
+  "description": "CR 122.1 / 118.9: Brain in a Jar puts a charge counter, then its controller may cast an instant or sorcery card from hand with mana value equal to the counters without paying its mana cost.",
   "timeline": [
     {
       "do": {

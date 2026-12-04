@@ -93,7 +93,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.131 / 603.4: Autumnal Gloom mills for {B}, and at its controller's end step transforms only if four or more card types are among cards in their graveyard.",
+  "description": "CR 207.2c / 603.4: Autumnal Gloom mills for {B}, and at its controller's end step transforms only if four or more card types are among cards in their graveyard.",
   "timeline": [
     {
       "check": {

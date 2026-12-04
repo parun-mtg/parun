@@ -106,7 +106,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.28 / 603.4: Avacynian Missionaries transforms at its controller's end step only if equipped; Lunarch Inquisitors may exile another target creature until it leaves the battlefield.",
+  "description": "CR 701.27 / 603.4: Avacynian Missionaries transforms at its controller's end step only if equipped; Lunarch Inquisitors may exile another target creature until it leaves the battlefield.",
   "timeline": [
     {
       "do": "Pass",

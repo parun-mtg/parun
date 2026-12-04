@@ -94,7 +94,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 606 / 701.28: Arlinn, Embraced by the Moon's plus ability gives your creatures +1/+1 and trample; its minus ability deals 3 damage to any target and transforms it.",
+  "description": "CR 606 / 701.27: Arlinn, Embraced by the Moon's plus ability gives your creatures +1/+1 and trample; its minus ability deals 3 damage to any target and transforms it.",
   "timeline": [
     {
       "do": {

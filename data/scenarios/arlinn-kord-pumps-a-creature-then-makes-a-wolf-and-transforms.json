@@ -93,7 +93,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 606 / 701.28: Arlinn Kord's plus ability pumps up to one target creature +2/+2 with vigilance and haste; its zero ability makes a 2/2 Wolf and transforms it.",
+  "description": "CR 606 / 701.27: Arlinn Kord's plus ability pumps up to one target creature +2/+2 with vigilance and haste; its zero ability makes a 2/2 Wolf and transforms it.",
   "timeline": [
     {
       "do": {

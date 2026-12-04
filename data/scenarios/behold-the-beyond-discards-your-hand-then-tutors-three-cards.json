@@ -90,7 +90,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.19: Behold the Beyond discards its controller's hand, then searches their library for three cards.",
+  "description": "CR 701.9 / 701.23: Behold the Beyond discards its controller's hand, then searches their library for three cards.",
   "timeline": [
     {
       "do": {

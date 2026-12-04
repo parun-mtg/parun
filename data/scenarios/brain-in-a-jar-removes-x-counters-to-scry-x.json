@@ -72,7 +72,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 107.3 / 602.2: Brain in a Jar removes X charge counters as a cost and scries X.",
+  "description": "CR 107.3 / 701.22a: Brain in a Jar removes X charge counters as a cost and scries X.",
   "timeline": [
     {
       "do": {

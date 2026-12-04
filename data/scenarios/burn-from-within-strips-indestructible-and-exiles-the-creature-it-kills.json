@@ -98,7 +98,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 115.1 / 701.21: Burn from Within deals X damage to any target; a creature it damages loses indestructible and is exiled if it would die this turn.",
+  "description": "CR 702.12b / 614.1a: Burn from Within deals X damage to any target; a creature it damages loses indestructible and is exiled if it would die this turn.",
   "timeline": [
     {
       "do": {

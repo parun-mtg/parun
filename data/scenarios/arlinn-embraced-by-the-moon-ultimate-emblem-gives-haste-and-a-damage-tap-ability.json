@@ -94,7 +94,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 114 / 606: Arlinn, Embraced by the Moon's ultimate gives you an emblem: your creatures have haste and {T}: deal damage equal to their power to any target.",
+  "description": "CR 114.1 / 606: Arlinn, Embraced by the Moon's ultimate gives you an emblem: your creatures have haste and {T}: deal damage equal to their power to any target.",
   "timeline": [
     {
       "do": {

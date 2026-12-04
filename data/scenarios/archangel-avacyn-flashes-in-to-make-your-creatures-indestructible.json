@@ -114,7 +114,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.36 / 614: Archangel Avacyn has flash, and when it enters your creatures gain indestructible until end of turn.",
+  "description": "CR 702.8a / 702.12b: Archangel Avacyn has flash, and when it enters your creatures gain indestructible until end of turn.",
   "timeline": [
     {
       "do": {
