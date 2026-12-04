@@ -1129,11 +1129,7 @@ heaviestBySize groups roomAt creatures =
         all
           ( \(index, (_, room)) ->
               sum
-                ( do
-                    (sig, n) <- counts
-                    Monad.guard (Set.member index sig)
-                    pure n
-                )
+                (fmap snd (filter (\(sig, _) -> Set.member index sig) counts))
                 <= room
           )
           bounds
@@ -1188,9 +1184,7 @@ flowBySize classOf counts roomAt creatures =
             Monad.guard (Maybe.maybe True (> carried) capacity)
             [(from, to, cost, (index, 1 :: Integer))]
           )
-          <> do
-            Monad.guard (carried > 0)
-            [(to, from, negate cost, (index, -1))]
+          <> (Monad.guard (carried > 0) *> [(to, from, negate cost, (index, -1))])
       -- Bellman-Ford from the start, each node's distance and the residual arc
       -- it was last improved through.
       shortest flows =
@@ -3405,11 +3399,7 @@ payTolls perform handed before held charged = do
               perform
               before
               ( Set.fromList
-                  ( do
-                      (p, oid) <- held
-                      Monad.guard (p == payer)
-                      pure oid
-                  )
+                  (fmap snd (filter (\(p, _) -> p == payer) held))
               )
               earlier
               payer

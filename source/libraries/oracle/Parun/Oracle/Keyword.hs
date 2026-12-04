@@ -54,9 +54,7 @@ abilities :: Text.Text -> Map.Map Keyword.Keyword Natural.Natural -> [[Text.Text
 abilities self keywords =
   let instances = concatMap (\(k, n) -> List.genericReplicate n k) (Map.toAscList keywords)
       (protections, others) = List.partition isProtection instances
-   in fmap (printed self) others <> do
-        Monad.guard (not (null protections))
-        [protectionLine self protections]
+   in fmap (printed self) others <> (Monad.guard (not (null protections)) *> [protectionLine self protections])
 
 -- | Whether the keyword is a protection (CR 702.16).
 isProtection :: Keyword.Keyword -> Bool
@@ -96,9 +94,7 @@ printed self keyword = case keyword of
         options -> do
           before <- Cost.cost self (keywordWord self) (Equip.cost e)
           choices <- traverse (fmap fst . Cost.paymentChoice self (keywordWord self)) options
-          let shared = do
-                Monad.guard (not (null (Cost.Type.components (Equip.cost e))) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (Equip.cost e)))
-                [before]
+          let shared = Monad.guard (not (null (Cost.Type.components (Equip.cost e))) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (Equip.cost e))) *> [before]
           [Text.pack "Equip\8212" <> Prose.sentence (Text.intercalate (Text.pack ", ") (shared <> choices))]
       -- CR 602.5b: its own sentence, after "Equip {0}" (Leather Armor) or the
       -- cost's (Shredder's Armor).
@@ -373,9 +369,7 @@ family f = case f of
   KeywordFamily.BandsWithOther -> [Text.pack "all \"bands with other\" abilities"]
   _ ->
     let name = Text.pack (show f)
-     in do
-          Monad.guard (Text.length (Text.filter Char.isUpper name) == 1)
-          [Text.toLower name]
+     in (Monad.guard (Text.length (Text.filter Char.isUpper name) == 1) *> [Text.toLower name])
 
 -- | A keyword counting a printed number: "Mobilize 3".
 counted :: String -> KeywordCount.KeywordCount keyword -> [Text.Text]

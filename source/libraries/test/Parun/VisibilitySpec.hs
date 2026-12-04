@@ -369,10 +369,7 @@ specialActionTopSpec s registry =
               pure (filter (/= top) cards <> filter (== top) cards)
             p -> pure (S.identityAnswer p)
         ((_, after), (_, seen)) = State.runState (Engine.runGameAsked answer (Staged.state built) Engine.priorityLoop) (False, [])
-        at label = do
-          (l, visibility) <- seen
-          Monad.guard (l == label)
-          pure visibility
+        at label = fmap snd (filter (\(l, _) -> l == label) seen)
     -- THE gameplay reading, and first: with the payment still under way, bob
     -- does not see the card the shuffle put on top.
     Spec.assertBool s (not (null (at "payment after"))) "alice was asked for mana after the shuffle"

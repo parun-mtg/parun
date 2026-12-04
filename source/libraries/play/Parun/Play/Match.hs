@@ -118,10 +118,7 @@ match options searchers prior registry format decks = do
                       prior
                       seed
                       index
-                      ( do
-                          Monad.guard (Maybe.isJust (MatchOptions.positions options))
-                          [positioning]
-                      )
+                      (Monad.guard (Maybe.isJust (MatchOptions.positions options)) *> [positioning])
                       (both decks)
                   )
           TextIO.hPutStrLn IO.stderr (Text.pack ("Game " <> show (index + 1) <> ", seed ") <> Key.toHex (seedAt seed index) <> Text.pack (", seat " <> show (firstAt index) <> " first: ") <> ended outcome)

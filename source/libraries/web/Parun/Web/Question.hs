@@ -271,10 +271,7 @@ automatic setting request = case Text.unpack (Question.kind question) of
       Just total <- Protocol.field "total" offer >>= Protocol.naturalOf ->
         Just $
           R.Array
-            ( do
-                Monad.guard (total > 0)
-                [R.Array [fst recipient, R.Number $ toInteger total]]
-            )
+            (Monad.guard (total > 0) *> [R.Array [fst recipient, R.Number $ toInteger total]])
   _ -> Nothing
   where
     question = Request.question request
@@ -462,11 +459,7 @@ turnBegun naming viewer screen =
 -- or that it is unblocked (CR 509.1h), a line each.
 combatPairs :: Naming.Naming -> PlayerView.PlayerView -> [Html.Html msg]
 combatPairs naming shown =
-  do
-    Monad.guard (PlayerView.phase shown > Phase.Combat CombatStep.DeclareAttackers)
-    Monad.guard (PlayerView.phase shown <= Phase.Combat CombatStep.EndOfCombat)
-    attacker <- Map.keys (PlayerView.attackers shown)
-    pure (nudge (Wording.choosable naming shown attacker <> maybe (Text.pack " is unblocked.") blockedBy (Map.lookup attacker (PlayerView.blockers shown))))
+  fmap (\attacker -> nudge (Wording.choosable naming shown attacker <> maybe (Text.pack " is unblocked.") blockedBy (Map.lookup attacker (PlayerView.blockers shown)))) (filter (\_ -> (PlayerView.phase shown > Phase.Combat CombatStep.DeclareAttackers) && (PlayerView.phase shown <= Phase.Combat CombatStep.EndOfCombat)) (Map.keys (PlayerView.attackers shown)))
   where
     -- CR 509.1h: still blocked once every blocker is removed from combat.
     blockedBy bs
@@ -480,10 +473,7 @@ eyebrow :: Naming.Naming -> PlayerView.PlayerView -> Html.Html msg
 eyebrow naming board =
   Element.el
     "p"
-    ( ["eyebrow", "moment"] <> do
-        Monad.guard (Board.yours board)
-        ["yours"]
-    )
+    (["eyebrow", "moment"] <> (Monad.guard (Board.yours board) *> ["yours"]))
     []
     [Element.text (Board.moment naming board)]
 
@@ -526,16 +516,12 @@ waitingOn naming deciding = case deciding of
 -- | The seat the board shows, on the turn bar, where the screen names it.
 seatChip :: Naming.Naming -> Bool -> PlayerView.PlayerView -> [Html.Html msg]
 seatChip naming named board =
-  do
-    Monad.guard named
-    [Element.el "span" ["seat-chip", "seat-" <> show (mod (PlayerId.unwrap (PlayerView.viewer board)) 6)] [Element.attr "title" (Text.pack "The seat this screen shows")] [Html.text (Wording.player naming (PlayerView.viewer board))]]
+  Monad.guard named *> [Element.el "span" ["seat-chip", "seat-" <> show (mod (PlayerId.unwrap (PlayerView.viewer board)) 6)] [Element.attr "title" (Text.pack "The seat this screen shows")] [Html.text (Wording.player naming (PlayerView.viewer board))]]
 
 -- | A subgame's mark on the turn bar (CR 730.1a), and how deep it is.
 subgameChip :: Natural.Type.Natural -> [Html.Html msg]
 subgameChip depth =
-  do
-    Monad.guard (depth > 0)
-    [Element.el "span" ["subgame"] [Element.attr "title" (Text.pack "A subgame: the main game waits until it ends (CR 730)")] [Element.string (if depth == 1 then "Subgame" else "Subgame, " <> show depth <> " deep")]]
+  Monad.guard (depth > 0) *> [Element.el "span" ["subgame"] [Element.attr "title" (Text.pack "A subgame: the main game waits until it ends (CR 730)")] [Element.string (if depth == 1 then "Subgame" else "Subgame, " <> show depth <> " deep")]]
 
 -- | The auto-pass level, at the end of the turn bar's phases: chosen from
 -- a disclosure.
@@ -550,20 +536,7 @@ autoPass current =
         "div"
         ["segmented"]
         [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Automatic passing")]
-        ( do
-            l <- [minBound .. maxBound]
-            pure
-              ( pressable
-                  ( do
-                      Monad.guard (l == current)
-                      ["on"]
-                  )
-                  [Element.attr "data-level" (Text.pack (fst (levelName l)))]
-                  (pressedIf (l == current))
-                  (MkLevel l)
-                  [Element.string (snd (levelName l))]
-              )
-        )
+        (fmap (\l -> pressable (Monad.guard (l == current) *> ["on"]) [Element.attr "data-level" (Text.pack (fst (levelName l)))] (pressedIf (l == current)) (MkLevel l) [Element.string (snd (levelName l))]) [minBound .. maxBound])
     ]
 
 -- | The turn bar's controls: the menu button, whose menu (page.js) leaves
@@ -609,10 +582,7 @@ side label prompt opened sheetOf entries =
           [ Element.el "section" ["prompt"] [Element.attr "aria-label" label] prompt,
             Element.el
               "section"
-              ( ["inspector"] <> do
-                  Monad.guard (Maybe.isNothing card)
-                  ["empty"]
-              )
+              (["inspector"] <> (Monad.guard (Maybe.isNothing card) *> ["empty"]))
               [Element.attr "aria-label" (Text.pack "Card")]
               [Maybe.fromMaybe (Element.el "p" ["inspector-hint"] [] [Element.string "Select a card to read it here."]) card]
           ]
@@ -790,18 +760,12 @@ cues naming request chosen focused =
               (_, _, Just gi, _) -> toggled gi
               (_, _, _, Just source) ->
                 Card.MkCue
-                  ( ["choosable"] <> do
-                      Monad.guard (auto request == Just source)
-                      ["auto-next"]
-                  )
+                  (["choosable"] <> (Monad.guard (auto request == Just source) *> ["auto-next"]))
                   (MkAnswer source)
                   Nothing
               _ ->
                 reader
-                  ( do
-                      Monad.guard (Set.member oid acting)
-                      ["playable"]
-                  )
+                  (Monad.guard (Set.member oid acting) *> ["playable"])
                   oid
       -- Every tile previews its sheet under a resting pointer, and opens it
       -- on a long press, which leaves a pick it toggles unmade.
@@ -940,11 +904,7 @@ step naming request picked event typed = case event of
          in MkReplied $
               R.Array
                 [ pile
-                    ( do
-                        (k, j) <- placed
-                        Monad.guard (odd k)
-                        pure j
-                    ),
+                    (fmap snd (filter (\(k, _) -> odd k) placed)),
                   pile
                     ( ( do
                           (k, j) <- placed
@@ -964,10 +924,7 @@ step naming request picked event typed = case event of
                   Monad.guard (Set.member (g, i) picked)
                   pure reply
               )
-          wrong = do
-            (group, picks) <- zip (groups chooser) chosen
-            Monad.guard (Natural.length picks < least group || Natural.length picks > most group)
-            pure (group, Natural.length picks)
+          wrong = fmap (Bifunctor.second Natural.length) (filter (\(group, picks) -> Natural.length picks < least group || Natural.length picks > most group) (zip (groups chooser) chosen))
        in case wrong of
             -- The heading states the question; a lone group's refusal says
             -- only what is wrong with the picks.
@@ -1111,11 +1068,7 @@ picker naming request = do
                     then
                       Right
                         ( R.Array
-                            ( do
-                                (p, giver) <- zip players givers
-                                Monad.guard (giver /= p)
-                                pure (R.Array [p, giver])
-                            )
+                            (fmap (\(p, giver) -> R.Array [p, giver]) (filter (\(p, giver) -> giver /= p) (zip players givers)))
                         )
                     else Left (Text.pack "Give each life total to exactly one player.")
           )
@@ -1331,10 +1284,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
             -- Where in this turn the seat may ask to pass to; its own combat
             -- starts with its declaration, which ends a skip anyway.
             steps =
-              ( do
-                  Monad.guard (not yours)
-                  [(Phase.Combat CombatStep.BeginningOfCombat, "Pass to their combat")]
-              )
+              (Monad.guard (not yours) *> [(Phase.Combat CombatStep.BeginningOfCombat, "Pass to their combat")])
                 <> [(Phase.Ending EndingStep.EndStep, if yours then "Pass to end step" else "Pass to their end step")]
             prompt
               | not settled = "Respond, or pass to let the top of the stack resolve."
@@ -1352,22 +1302,14 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
               Monad.guard (ManaUnit.retention u == ManaRetention.Ordinary)
               pure u
             nudges =
-              do
-                Monad.guard (not (null floating))
-                [nudge (Text.pack "You have " <> foldMap (\u -> Text.pack "{" <> Wording.manaType (ManaUnit.manaType u) <> Text.pack "}") floating <> Text.pack " unspent. It empties when this step ends.")]
+              Monad.guard (not (null floating)) *> [nudge (Text.pack "You have " <> foldMap (\u -> Text.pack "{" <> Wording.manaType (ManaUnit.manaType u) <> Text.pack "}") floating <> Text.pack " unspent. It empties when this step ends.")]
             -- What passing gives up, the offer's `lapses`, under a heading of
             -- its own above the rest, so the buttons are the reminder; passing
             -- to the turn's end gives up at least as much.
             (lapsing, kept) = if yours && settled then List.partition (lapses . snd) rest else ([], rest)
             actionGroup title' group =
-              ( do
-                  Monad.guard (not (null lapsing))
-                  Monad.guard (not (null group))
-                  [Element.el "h3" ["subhead"] [] [Element.string title']]
-              )
-                <> do
-                  Monad.guard (not (null group))
-                  [Element.el "div" ["actions"] [] (fmap (\(i, option) -> pendingAs (pendingFor option) (button (MkAnswer $ R.Number i) (actionLabel texts shown option))) group)]
+              (Monad.guard (not (null lapsing) && not (null group)) *> [Element.el "h3" ["subhead"] [] [Element.string title']])
+                <> (Monad.guard (not (null group)) *> [Element.el "div" ["actions"] [] (fmap (\(i, option) -> pendingAs (pendingFor option) (button (MkAnswer $ R.Number i) (actionLabel texts shown option))) group)])
          in heading prompt
               : combatPairs naming shown
                 <> nudges
@@ -1375,21 +1317,14 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
                 <> actionGroup "Still yours after you pass" kept
                 <> [ Element.el "div" ["passes"] [] $
                        fmap (\(i, option) -> pendingAs (pendingFor option) (primary (MkAnswer $ R.Number i) (Text.pack (if settled then "Pass" else "Pass and resolve")))) passes
-                         <> do
-                           Monad.guard settled
-                           Monad.guard (not (null passes))
-                           [shortcut ["turn"] "E" (MkSkip (MkTurns (if yours then MkThisTurn turn else MkOwnTurn))) (Text.pack (if yours then "End turn" else "Pass to my turn"))]
+                         <> (Monad.guard (settled && not (null passes)) *> [shortcut ["turn"] "E" (MkSkip (MkTurns (if yours then MkThisTurn turn else MkOwnTurn))) (Text.pack (if yours then "End turn" else "Pass to my turn"))])
                    ]
                 <> do
                   Monad.guard settled
                   Monad.guard (not (null passes))
                   List.singleton
                     ( Element.el "div" ["until"] [] $
-                        ( do
-                            (target, label) <- steps
-                            Monad.guard (PlayerView.phase shown < target)
-                            pure (control ["quiet"] [] (MkSkip (MkStep turn target)) [Element.string label])
-                        )
+                        fmap (\(target, label) -> control ["quiet"] [] (MkSkip (MkStep turn target)) [Element.string label]) (filter (\(target, _) -> PlayerView.phase shown < target) steps)
                           <> [control ["quiet"] [] (MkSkip MkStacked) [Element.string "Pass until a spell or ability"]]
                     )
   kind
@@ -1403,10 +1338,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
             owed = do
               (colored, generic) <- Offer.owing shown offer
               let symbols =
-                    ( do
-                        Monad.guard (generic > 0)
-                        [ManaSymbol.Generic generic]
-                    )
+                    (Monad.guard (generic > 0) *> [ManaSymbol.Generic generic])
                       <> fmap ManaSymbol.OfType colored
               Monad.guard (not (null symbols))
               pure (ManaCost.MkManaCost symbols)
@@ -1462,9 +1394,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
          in heading (Text.unpack what <> range)
               : ( if shownTo - least' <= 20
                     then
-                      [Element.el "div" ["actions", "numbers"] [] (fmap (\n -> button (MkAnswer . R.Number $ toInteger n) (Text.pack $ show n)) [least' .. shownTo])] <> do
-                        Monad.guard (Maybe.isNothing greatest)
-                        [numberInput]
+                      [Element.el "div" ["actions", "numbers"] [] (fmap (\n -> button (MkAnswer . R.Number $ toInteger n) (Text.pack $ show n)) [least' .. shownTo])] <> (Monad.guard (Maybe.isNothing greatest) *> [numberInput])
                     else [numberInput]
                 )
                 <> do
@@ -1481,9 +1411,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
                   )
             )
             <> [ Element.el "div" ["passes"] [] $
-                   primary MkSubmit (Text.pack (if Set.null picked then "Keep this order" else "Done")) : do
-                     Monad.guard (not (Set.null picked))
-                     [button MkClear (Text.pack "Start over")]
+                   primary MkSubmit (Text.pack (if Set.null picked then "Keep this order" else "Done")) : (Monad.guard (not (Set.null picked)) *> [button MkClear (Text.pack "Start over")])
                ]
   _
     | Just ((title', other), from) <- piles request,
@@ -1498,20 +1426,13 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
                     (n, j') <-
                       zip
                         [1 :: Int ..]
-                        ( do
-                            (p', c) <- placed
-                            Monad.guard (p' == p)
-                            pure c
-                        )
+                        (fmap snd (filter (\(p', _) -> p' == p) placed))
                     pure (j', (p, n))
                 )
             choice j p label =
               let on = fmap fst (at j) == Just p
                in pressable
-                    ( do
-                        Monad.guard on
-                        ["on"]
-                    )
+                    (Monad.guard on *> ["on"])
                     []
                     (pressedIf on)
                     (MkToggle p j)
@@ -1531,9 +1452,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
                 )
                 <> zipWith row [0 ..] from
                 <> [ Element.el "div" ["passes"] [] $
-                       primary MkSubmit (Text.pack (if Set.null picked then "Keep all on top" else "Done")) : do
-                         Monad.guard (not (Set.null picked))
-                         [button MkClear (Text.pack "Start over")]
+                       primary MkSubmit (Text.pack (if Set.null picked then "Keep all on top" else "Done")) : (Monad.guard (not (Set.null picked)) *> [button MkClear (Text.pack "Start over")])
                    ]
   "ChooseCardName" -> [heading "Name a card.", Html.element (Text.pack "input") [Attribute.MkProperty (Text.pack "placeholder") (Text.pack "A card's name"), Attribute.MkProperty (Text.pack "data-clear") Text.empty, Attribute.MkOn (Text.pack "change") MkTyped] []]
   -- A yes or no about paying a cost (CR 118.12), Channel's life for mana
@@ -1588,9 +1507,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
               Element.el "div" ["actions"] [] (toggles Nothing 0 (Natural.length attackers) (fmap (Bifunctor.second (Offer.listedName naming shown)) (zip [0 ..] attackers))),
               Element.el "div" ["passes"] [] $
                 [(if count == 0 then id else pendingAs attacking) (primary MkSubmit (Text.pack (if count == 0 then "No attack" else "Attack with " <> show count)))]
-                  <> do
-                    Monad.guard (count < length attackers)
-                    [pendingAs attacking (shortcut [] "A" (MkAnswer (R.Array attackers)) (Text.pack "Attack with all"))]
+                  <> (Monad.guard (count < length attackers) *> [pendingAs attacking (shortcut [] "A" (MkAnswer (R.Array attackers)) (Text.pack "Attack with all"))])
             ]
   kind
     | amounted request || kind `elem` ["ChooseRedistribution", "DividePiles"] || (kind == "ChooseWordSwap" && maybe False (all ((<= 12) . length . options) . groups) (picker naming request)),
@@ -1638,10 +1555,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
                             (i, (_, label)) <- zip [0 ..] (options group)
                             pure
                               ( pressable
-                                  ( do
-                                      Monad.guard (on i)
-                                      ["on"]
-                                  )
+                                  (Monad.guard (on i) *> ["on"])
                                   []
                                   (pressedIf (on i))
                                   (MkToggle (Int.toNaturalSaturating g) i)
@@ -1707,11 +1621,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
         -- filters through it, any later one shows them all.
         let boxed =
               Maybe.listToMaybe
-                ( do
-                    (g, group) <- zip [0 :: Natural.Type.Natural ..] (groups chooser)
-                    Monad.guard (length (collapsed (const True) (options group)) > comboPast)
-                    pure g
-                )
+                (fmap fst (filter (\(_, group) -> length (collapsed (const True) (options group)) > comboPast) (zip [0 :: Natural.Type.Natural ..] (groups chooser))))
          in concat
               ( do
                   (g, group) <- zip [0 ..] (groups chooser)
@@ -1732,10 +1642,7 @@ form naming request texts picked focused typed = case Text.unpack (Question.kind
               <> [ Element.el "div" ["passes"] [] $
                      control
                        ["primary"]
-                       ( do
-                           Monad.guard (not (all fits (zip [0 ..] (groups chooser))))
-                           [Element.attr "disabled" Text.empty]
-                       )
+                       (Monad.guard (not (all fits (zip [0 ..] (groups chooser)))) *> [Element.attr "disabled" Text.empty])
                        MkSubmit
                        (Mana.rich (send chooser))
                        : ( do
@@ -1884,22 +1791,15 @@ comboFilter typed total entered =
         Element.attr "data-focus" Text.empty,
         Element.on "input" MkFilter
       ]
-        <> do
-          Monad.guard entered
-          [Element.attr "data-enter" comboFirst]
+        <> (Monad.guard entered *> [Element.attr "data-enter" comboFirst])
     )
     []
 
 -- | What a combo box says of this many matches, this many shown.
 comboNudges :: Int -> Int -> [Html.Html msg]
 comboNudges matching shown =
-  ( do
-      Monad.guard (matching == 0)
-      [nudge (Text.pack "Nothing matches.")]
-  )
-    <> do
-      Monad.guard (matching > shown)
-      [nudge (Text.pack (show (matching - shown) <> " more match. Keep typing to narrow them."))]
+  (Monad.guard (matching == 0) *> [nudge (Text.pack "Nothing matches.")])
+    <> (Monad.guard (matching > shown) *> [nudge (Text.pack (show (matching - shown) <> " more match. Keep typing to narrow them."))])
 
 -- | A field to type a number into, answering with it.
 numberInput :: Html.Html Event
@@ -2010,10 +1910,7 @@ collapsed shareable labelled =
         pure (if shareable x then Left label else Right i, (x, label))
    in do
         key <- ListUtils.nubOrd (fmap fst keyed)
-        let xs = do
-              (k, v) <- keyed
-              Monad.guard (k == key)
-              pure v
+        let xs = fmap snd (filter (\(k, _) -> k == key) keyed)
         (_, label) : _ <- [xs]
         pure (fmap fst xs, label, length xs)
 

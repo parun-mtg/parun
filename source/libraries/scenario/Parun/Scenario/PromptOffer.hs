@@ -203,9 +203,7 @@ offerOf namer gs prompt = case prompt of
                  Monad.guard (any (Maybe.isJust . CandidateCost.arms) candidates)
                  [("arming", Reply.encode (Reply.list (Reply.maybeOf (Reply.viaCodec Codec.AbilityName.codec))) namer (fmap CandidateCost.arms candidates))]
              )
-          <> do
-            Monad.guard (any (Maybe.isJust . CandidateCost.spends) candidates)
-            [("spending", Reply.encode (Reply.list (Reply.maybeOf Reply.object)) namer (fmap (fmap fst . CandidateCost.spends) candidates))]
+          <> (Monad.guard (any (Maybe.isJust . CandidateCost.spends) candidates) *> [("spending", Reply.encode (Reply.list (Reply.maybeOf Reply.object)) namer (fmap (fmap fst . CandidateCost.spends) candidates))])
       )
   Prompt.PayLifeForMana _ _ life mana -> fields [("life", natural life), ("mana", Reply.encode (Reply.viaCodec Codec.ManaType.codec) namer mana)]
   Prompt.ChooseManaYield _ _ source options -> fields [("source", object namer source), ("yields", Reply.encode (Reply.list (Reply.list (Reply.viaCodec Codec.ManaType.codec))) namer (fmap (fmap ManaUnit.manaType . Mana.yieldUnits) (Foldable.toList options)))]
@@ -355,10 +353,7 @@ offerOf namer gs prompt = case prompt of
       (case NonEmpty.head choices of BallotChoice.ForPlayer _ -> "players"; _ -> "options")
       (Just source)
       []
-      ( fmap Just (NonEmpty.toList choices) <> do
-          Monad.guard abstain
-          [Nothing]
-      )
+      (fmap Just (NonEmpty.toList choices) <> (Monad.guard abstain *> [Nothing]))
   Prompt.ChooseCounterKind _ _ _ kinds -> choosing namer prompt "options" Nothing [] (NonEmpty.toList kinds)
   -- CR 122.5: the object the counters move off, and the one they move onto.
   Prompt.ChooseMovedCounterOrNone _ _ off onto kinds -> choosing namer prompt "options" Nothing [("off", object namer off), ("onto", object namer onto)] (orNone kinds)
@@ -525,16 +520,7 @@ offerOf namer gs prompt = case prompt of
           List.singleton
             ( "carries",
               R.Array
-                ( do
-                    (_, thrower, events, rerolls) <- NonEmpty.toList results
-                    pure
-                      ( fields
-                          ( [("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> do
-                              Monad.guard (not (null rerolls))
-                              [("rerolls", R.Array (fmap natural rerolls))]
-                          )
-                      )
-                )
+                (fmap (\(_, thrower, events, rerolls) -> fields ([("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> (Monad.guard (not (null rerolls)) *> [("rerolls", R.Array (fmap natural rerolls))]))) (NonEmpty.toList results))
             )
       )
       (fmap (\(n, _, _, _) -> natural n) (NonEmpty.toList results))
@@ -550,10 +536,7 @@ offerOf namer gs prompt = case prompt of
           "options"
           (Just source)
           [("earlier", R.Array (fmap (\(pid, announced) -> R.Array [Reply.encode Reply.player namer pid, maybe R.Null branch announced]) (Foldable.toList earlier))), ("entries", R.Array (fmap branch (NonEmpty.toList clauses)))]
-          ( fmap Just (NonEmpty.toList clauses) <> do
-              Monad.guard neither
-              [Nothing]
-          )
+          (fmap Just (NonEmpty.toList clauses) <> (Monad.guard neither *> [Nothing]))
   -- CR 700.3 / 101.4b: each pile, and what earlier choosers took.
   Prompt.ChoosePile _ _ source piles earlier -> choosing namer prompt "options" (Just source) [("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.setOf Reply.object))) namer earlier)] (NonEmpty.toList piles)
   -- CR 103.5b / 103.6: each card's action, then none.
@@ -883,16 +866,7 @@ delayedEvent namer seat event
 handActions :: Reply.Namer -> [(ObjectId.ObjectId, HandActionIndex.HandActionIndex)] -> R.Reply
 handActions namer actions =
   R.Array
-    ( do
-        (oid, i) <- actions
-        pure
-          ( fields
-              ( ("source", object namer oid) : do
-                  Monad.guard (length (filter ((== oid) . fst) actions) > 1)
-                  [("ability", natural (HandActionIndex.unwrap i))]
-              )
-          )
-    )
+    (fmap (\(oid, i) -> fields (("source", object namer oid) : (Monad.guard (length (filter ((== oid) . fst) actions) > 1) *> [("ability", natural (HandActionIndex.unwrap i))]))) actions)
 
 -- | Each of a "may" prompt's options, then declining, spelled null.
 orNone :: NonEmpty.NonEmpty a -> [Maybe a]
@@ -942,10 +916,7 @@ substitutingKeywords gs payer cost = case TurnRegisters.stack (GameState.turn gs
 manaSources :: Reply.Namer -> GameState.GameState -> NonEmpty.NonEmpty ObjectId.ObjectId -> R.Reply
 manaSources namer gs sources =
   R.Array
-    ( do
-        oid <- Foldable.toList sources
-        pure (fields [("source", object namer oid), ("makes", Reply.encode (Reply.list (Reply.list (Reply.viaCodec Codec.ManaType.codec))) namer (fmap (fmap ManaUnit.manaType . Mana.Type.unwrap) (Mana.manaYieldsOf oid gs)))])
-    )
+    (fmap (\oid -> fields [("source", object namer oid), ("makes", Reply.encode (Reply.list (Reply.list (Reply.viaCodec Codec.ManaType.codec))) namer (fmap (fmap ManaUnit.manaType . Mana.Type.unwrap) (Mana.manaYieldsOf oid gs)))]) (Foldable.toList sources))
 
 -- | CR 608.2h: under @"departed"@, each of these whose id no longer names an
 -- object (CR 400.7), which no view shows, as its id and its last known name.

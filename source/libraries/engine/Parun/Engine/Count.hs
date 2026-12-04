@@ -1541,14 +1541,8 @@ blockPartnersThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [(AttackWin
 blockPartnersThisTurn oid gs =
   let partnered (window, event) = case event of
         GameEvent.BecameBlocking b ->
-          ( do
-              Monad.guard (BecameBlocking.blocker b == oid)
-              Monad.guard (BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield)
-              [(window, BlockRole.Blocker, BecameBlocking.attackerSnapshot b)]
-          )
-            <> do
-              Monad.guard (BecameBlocking.attacker b == oid)
-              [(window, BlockRole.Attacker, BecameBlocking.blockerSnapshot b)]
+          (Monad.guard ((BecameBlocking.blocker b == oid) && (BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield)) *> [(window, BlockRole.Blocker, BecameBlocking.attackerSnapshot b)])
+            <> (Monad.guard (BecameBlocking.attacker b == oid) *> [(window, BlockRole.Attacker, BecameBlocking.blockerSnapshot b)])
         _ -> []
    in foldMap partnered (windowedEventsThisTurn gs)
 
@@ -1627,9 +1621,7 @@ leftLibraryThisTurn oid gs =
                    Monad.guard drawn
                    [LibraryDeparture.Drawn]
                )
-            <> do
-              Monad.guard drawnLast
-              [LibraryDeparture.LastDrawn]
+            <> (Monad.guard drawnLast *> [LibraryDeparture.LastDrawn])
         )
 
 -- CR 120.1 / 608.2i: was this object dealt damage this turn? Never
@@ -1724,11 +1716,7 @@ dealtDamageTo oid gs =
 dealtDamageEarlier :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (Recipient.Recipient, DamageKind.DamageKind, Set.Set CardType.CardType)
 dealtDamageEarlier oid gs =
   Set.fromList
-    ( do
-        ev <- Foldable.toList (Game.damageBeforeThisTurn gs)
-        Monad.guard (DamageEvent.source ev == oid)
-        pure (DamageEvent.target ev, DamageEvent.kind ev, DamageEvent.recipientCardTypes ev)
-    )
+    (fmap (\ev -> (DamageEvent.target ev, DamageEvent.kind ev, DamageEvent.recipientCardTypes ev)) (filter (\ev -> DamageEvent.source ev == oid) (Foldable.toList (Game.damageBeforeThisTurn gs))))
 
 -- CR 702.51c: which spells did this object convoke, and which permanents did
 -- those spells become? GameEvent.Convoked is written as the cast's cost is paid
@@ -1842,9 +1830,7 @@ insetFramesOf pc =
           Monad.guard (elem spellType (TypeLine.subtypes (Face.typeLine half)))
           pure layout
       )
-        <> do
-          Monad.guard (Maybe.isJust (PC.prepare pc))
-          [Layout.Preparation]
+        <> (Monad.guard (Maybe.isJust (PC.prepare pc)) *> [Layout.Preparation])
     )
 
 -- The Filter.View a recorded snapshot yields, shared by every arm of

@@ -2694,11 +2694,7 @@ unpermittedInGraveyard printed gs =
       opensNothing g = let l = Projection.layer (Projection.gModification g) in l == Layer.Color || (l >= Layer.CharacteristicPT && l <= Layer.SwitchPT)
       reached =
         Set.unions
-          ( do
-              g <- ungated
-              Monad.guard (not (opensNothing g))
-              pure (Projection.candidatesFor (Projection.gAffected g) gs)
-          )
+          (fmap (\g -> Projection.candidatesFor (Projection.gAffected g) gs) (filter (not . opensNothing) ungated))
       quiet = castFromQuiet printed ungated gs
       keywordsPermitNothing face =
         let keywords = Face.keywordSet face
@@ -4719,11 +4715,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
             Just cost ->
               payableOn (pricedUnder (CandidateCost.keyword candidate)) (Just chosenModes) (CandidateCost.reductions candidate <> less) (widerSpending baseSpending wayGives) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (folded cost))
           payableCandidates =
-            do
-              (shown, candidate) <- withFolded
-              Monad.guard (settledFor candidate)
-              Monad.guard (any (payableUnder candidate) (wayCosts (permissions (CandidateCost.keyword candidate))))
-              pure shown
+            fmap fst (filter (\(_, candidate) -> settledFor candidate && any (payableUnder candidate) (wayCosts (permissions (CandidateCost.keyword candidate)))) withFolded)
       if withdrawn || null payableCandidates || overKickerLimit || not spliceValid
         then reject
         else do

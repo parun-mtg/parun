@@ -1701,9 +1701,7 @@ representativeEvents cond =
       one e = noTable e :| []
       becameTargetEvents c =
         let targeting recipient = noTable (GameEvent.BecameTarget (BecameTarget.MkBecameTarget recipient arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c)))
-         in targeting (Recipient.ToObject departed) :| do
-              Monad.guard (Maybe.isJust (TargetedSubject.playerOf (BecomesTargetedTrigger.subject c)))
-              [targeting (Recipient.ToPlayer S.alice)]
+         in targeting (Recipient.ToObject departed) :| (Monad.guard (Maybe.isJust (TargetedSubject.playerOf (BecomesTargetedTrigger.subject c))) *> [targeting (Recipient.ToPlayer S.alice)])
       -- The batch's CR 400.7e table, with the sacrificed permanent's graveyard
       -- arrival in it -- Event.Trigger.eventTriggersGiven's `becameInGraveyard` for a sacrifice
       -- that reached a graveyard.
@@ -1886,10 +1884,7 @@ representativeEvents cond =
         TriggerCondition.Leaves t -> case NonEmpty.nonEmpty (fmap (noTable . moved Zone.Battlefield . OwnedZone.zone) (Set.toList (LeavesTrigger.destinations t))) of
           Just events -> events
           Nothing ->
-            noTable (leftTheGameFrom Zone.Battlefield) :| do
-              zone <- [Zone.Graveyard, Zone.Exile, Zone.Hand]
-              Monad.guard (zone `notElem` Set.map OwnedZone.zone (LeavesTrigger.excluded t))
-              pure (noTable (moved Zone.Battlefield zone))
+            noTable (leftTheGameFrom Zone.Battlefield) :| fmap (noTable . moved Zone.Battlefield) (filter (\zone -> zone `notElem` Set.map OwnedZone.zone (LeavesTrigger.excluded t)) [Zone.Graveyard, Zone.Exile, Zone.Hand])
         -- The zone read on the DEPARTURE side instead: every destination the
         -- trigger admits has the same floor, so one event out of the zone it
         -- names says as much as a list would. With none named, a move reaching

@@ -1192,12 +1192,7 @@ processDamage settle events = do
         ( oid,
           kind,
           sum
-            ( do
-                ev <- survivors
-                Monad.guard (permanentHit ev == Just oid)
-                Monad.guard (Set.member cardType (damagedTypesOf ev))
-                pure (DamageEvent.amount ev)
-            )
+            (fmap DamageEvent.amount (filter (\ev -> (permanentHit ev == Just oid) && Set.member cardType (damagedTypesOf ev)) survivors))
         )
       -- onPermanent's classification, hoisted so `counterResults` below shares it:
       -- CR 120.3d's counters go to a CREATURE recipient, the same card type CR
@@ -1418,10 +1413,7 @@ processDamage settle events = do
                       -- placements go through putPlayerCounters together.
                       Recipient.ToPlayer pid ->
                         pure
-                          ( do
-                              Monad.guard (poison > 0)
-                              [(cause, pid, PlayerCounterKind.Poison, poison)]
-                          )
+                          (Monad.guard (poison > 0) *> [(cause, pid, PlayerCounterKind.Poison, poison)])
                       Recipient.ToPile _ -> pure []
   -- CR 120.3f: lifelink damage gains its source's controller that much life, IN
   -- ADDITION to the damage's other results. A pass of its own over the same

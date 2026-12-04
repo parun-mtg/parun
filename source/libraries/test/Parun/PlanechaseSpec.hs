@@ -393,11 +393,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
           Prompt.ChooseTargets _ _ _ sets -> fmap snd sets
           _ -> S.identityAnswer p
         chaos = S.runPure takeEverything ranged (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
-        cybermen = do
-          oid <- Set.toList (GameState.battlefield chaos)
-          Monad.guard (Projection.controllerOf oid chaos == Just S.alice)
-          Monad.guard (maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid chaos))
-          pure oid
+        cybermen = filter (\oid -> (Projection.controllerOf oid chaos == Just S.alice) && maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid chaos)) (Set.toList (GameState.battlefield chaos))
     Spec.assertEqWith s "CR 801.18 carol's Piker left her graveyard with bob's" (fmap (\pid -> length (Game.zoneMembers Zone.Graveyard pid chaos)) [S.bob, S.carol]) [0, 0]
     Spec.assertEqWith s "both entered face down under alice" (length cybermen) 2
     Spec.assertBool s (not (Game.inRangeOf S.alice S.carol ranged)) "carol is outside alice's range"
@@ -1792,10 +1788,7 @@ controllersNamed name gs = fmap (`Projection.controllerOf` gs) (named name gs)
 
 -- The controllers of the face-up planar cards with this name.
 faceUpControllers :: String -> GameState.GameState -> [Maybe PlayerId.PlayerId]
-faceUpControllers name gs = do
-  oid <- Planechase.faceUp gs
-  Monad.guard (fmap Face.name (Game.faceOf oid gs) == cardName name)
-  pure (Projection.controllerOf oid gs)
+faceUpControllers name gs = fmap (\oid -> Projection.controllerOf oid gs) (filter (\oid -> fmap Face.name (Game.faceOf oid gs) == cardName name) (Planechase.faceUp gs))
 
 -- The names of the cards in this player's zone, ordered.
 zoneNames :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]

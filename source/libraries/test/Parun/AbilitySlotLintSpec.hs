@@ -931,9 +931,7 @@ chosenSubtypeCardOffends face =
       count mode = Map.size (Map.filter chosen (Mode.targetSlots mode))
       spell = Face.spell face
       printed = Seq.fromList (fmap ModeIndex.MkModeIndex [0 .. Modal.modeCount spell - 1])
-      entwined = do
-        Monad.guard (not (null (Keyword.Engine.entwineCosts (Map.keysSet (Face.keywords face)))))
-        [printed]
+      entwined = Monad.guard (not (null (Keyword.Engine.entwineCosts (Map.keysSet (Face.keywords face))))) *> [printed]
       together = Modal.selections (Set.fromList (Foldable.toList printed)) (Modal.selection spell) <> entwined
       counted picked = sum (fmap count (Maybe.mapMaybe (`Modal.modeAtIndex` spell) (Foldable.toList picked)))
       abilities = drop 1 (CardSpec.faceModals face) <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
@@ -1302,10 +1300,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                       modalTrigger
                         (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))
                         [ CardSpec.lintMode
-                            ( do
-                                Monad.guard arms
-                                [Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger returning Onset.Immediately Nothing Nothing Nothing)]
-                            )
+                            (Monad.guard arms *> [Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger returning Onset.Immediately Nothing Nothing Nothing)])
                             []
                         ]
                     ),

@@ -10,7 +10,6 @@
 -- opponent" and "that player" are never the same seat by accident.
 module Parun.TargetPerPlayerSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -140,12 +139,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" . Spec.describe s "PerPl
       -- How many permanents named `name` `pid` CONTROLS (not owns).
       controls name pid gs =
         length
-          ( do
-              o <- Set.toList (GameState.battlefield gs)
-              Monad.guard (fmap S.nameOf (Game.cardOf o gs) == named name)
-              Monad.guard (Projection.controllerOf o gs == Just pid)
-              pure o
-          )
+          (filter (\o -> (fmap S.nameOf (Game.cardOf o gs) == named name) && (Projection.controllerOf o gs == Just pid)) (Set.toList (GameState.battlefield gs)))
   Spec.it s "CR 601.2c Sepulchral Primordial asks each opponent's slot for that player's graveyard only" $ do
     (gs, cardId, (pikerId, bobThopterId, elvesId, aliceThopterId)) <- graveyards "Sepulchral Primordial"
     let (placed, offers) = enter (Set.fromList [pikerId, elvesId]) cardId gs
@@ -195,10 +189,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" . Spec.describe s "PerPl
             picks = Set.fromList [wardenId, ixidronId]
             after = resolveTaking picks (fst (enter picks cardId gs))
             faceDown =
-              do
-                oid <- Set.toList (GameState.battlefield after)
-                Monad.guard (maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid after))
-                pure (fmap S.nameOf (Game.cardOf oid after))
+              fmap (\oid -> fmap S.nameOf (Game.cardOf oid after)) (filter (\oid -> maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid after)) (Set.toList (GameState.battlefield after)))
         pure (List.sort faceDown, controls "Soul Warden" S.alice after + controls "Ixidron" S.alice after)
       swept = List.sort (fmap named ["Hill Giant", "Sepulchral Primordial"])
   Spec.it s "CR 614.12 Sepulchral Primordial returning a Soul Warden before Ixidron leaves the Warden face up" $ do

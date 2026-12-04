@@ -183,8 +183,5 @@ elements :: Text.Text -> Html msg -> [Html msg]
 elements name html = case html of
   MkText _ -> []
   MkElement node ->
-    ( do
-        Monad.guard (tag node == name)
-        [html]
-    )
+    (Monad.guard (tag node == name) *> [html])
       <> foldMap (elements name) (childList (children node))

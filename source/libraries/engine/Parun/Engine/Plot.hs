@@ -78,12 +78,7 @@ plotCostsOf snapshot pid oid gs = case Game.cardOfHandMember oid gs of
         granted = Cost.Type.MkCost (Face.manaCost face) []
         inHand = elem oid (Game.zoneMembers Zone.Hand pid gs)
         fromPile =
-          or
-            ( do
-                (zone, owner) <- PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs
-                Monad.guard (elem oid (Cast.pileCandidates zone owner gs))
-                pure (PlayerEffect.mayPlotFrom pid zone oid gs)
-            )
+          any (\(zone, _) -> PlayerEffect.mayPlotFrom pid zone oid gs) (filter (\(zone, owner) -> elem oid (Cast.pileCandidates zone owner gs)) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs))
      in ListUtils.nubOrd ((if inHand then own else []) <> (if fromPile then own <> [granted] else []))
 
 -- CR 702.170a / 116.2k: may this player plot this card for this cost right now?

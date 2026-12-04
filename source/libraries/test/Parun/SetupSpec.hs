@@ -1327,10 +1327,7 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     board <- supplementaryBoard s registry planes planes
     before <- withShahrazad s registry (S.runPure S.identityAnswer board (Planechase.setStartingPlane Nothing S.alice))
     let ((_, after), asks) = State.runState (Engine.runGameAsked recordAsked before Engine.priorityLoop) []
-        subStates = do
-          (depth, g, _) <- asks
-          Monad.guard (depth == 1)
-          pure g
+        subStates = fmap (\(_, g, _) -> g) (filter (\(depth, _, _) -> depth == 1) asks)
         up = cardNames (Planechase.faceUp before) before
         down = cardNames (Planechase.deckOf S.alice before) before
     Spec.assertEqWith s "the main game has one plane face up and one in the deck" (length up, length down) (1, 1)
@@ -1370,10 +1367,7 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     board <- supplementaryBoardWith communalPlanes s registry (\d -> d {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.singleton academy 1)}) (\d -> d {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromList [(tazeem, 1), (caldaia, 1)])})
     before <- withShahrazad s registry (S.runPure S.identityAnswer board (Planechase.setStartingPlane Nothing S.alice))
     let ((_, after), asks) = State.runState (Engine.runGameAsked recordAsked before Engine.priorityLoop) []
-        subStates = do
-          (depth, g, _) <- asks
-          Monad.guard (depth == 1)
-          pure g
+        subStates = fmap (\(_, g, _) -> g) (filter (\(depth, _, _) -> depth == 1) asks)
     Spec.assertEqWith s "the main game turned up alice's Academy" (cardNames (Planechase.faceUp before) before) ["Academy at Tolaria West"]
     Spec.assertEqWith s "CR 730.2a the subgame turned up a plane from the communal deck" (fmap (length . Planechase.faceUp) (Maybe.listToMaybe (reverse subStates))) (Just 1)
     Spec.assertEqWith s "CR 730.5a both are back in the communal deck" (List.sort (cardNames (Planechase.deckOf S.alice after) after)) ["Tazeem", "The Caldaia"]
@@ -1387,10 +1381,7 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     board <- supplementaryBoard s registry (\d -> d {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.fromList [(look, 2), (soil, 1)])}) id
     before <- withShahrazad s registry (turnUp "The Very Soil Shall Shake" board)
     let ((_, after), asks) = State.runState (Engine.runGameAsked recordAsked before Engine.priorityLoop) []
-        subStates = do
-          (depth, g, _) <- asks
-          Monad.guard (depth == 1)
-          pure g
+        subStates = fmap (\(_, g, _) -> g) (filter (\(depth, _, _) -> depth == 1) asks)
         faceUpNames g = cardNames (Archenemy.faceUp g) g
     Spec.assertEqWith s "CR 103.4e the subgame starts alice at 40 and bob at 20" (fmap (\g -> (S.lifeOf S.alice g, S.lifeOf S.bob g)) (Maybe.listToMaybe subStates)) (Just (Just 40, Just 20))
     Spec.assertBool s (any (\g -> faceUpNames g == ["Look Skyward and Despair"]) subStates) "CR 904.9 alice sets a Look Skyward and Despair in motion in the subgame"

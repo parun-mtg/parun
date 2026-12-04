@@ -141,17 +141,13 @@ bothSections = Map.unionWith (+) <$> Deck.cards <*> Deck.sideboard
 atLeast :: Maybe SideDeck.SideDeck -> Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
 atLeast pile least counted deck =
   let size = sum (counted deck)
-   in do
-        Monad.guard (size < least)
-        [Violation.TooFewCards pile size least]
+   in (Monad.guard (size < least) *> [Violation.TooFewCards pile size least])
 
 -- CR 903.5a / 903.12d: a maximum deck size, counting as `atLeast` does.
 atMost :: Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
 atMost most counted deck =
   let size = sum (counted deck)
-   in do
-        Monad.guard (size > most)
-        [Violation.TooManyCards size most]
+   in (Monad.guard (size > most) *> [Violation.TooManyCards size most])
 
 -- CR 903.5a / 903.12d: atMost, unless a card the deck designates as its
 -- commander lifts the maximum (CR 903.5e), legal commander or not, as
@@ -214,10 +210,7 @@ checkGame settings decks = communal <> vanguards
     pooled = Map.unionsWith (+) (fmap (Map.findWithDefault Map.empty SideDeck.Planar . Deck.sideDecks) decks)
     communal = if GameSettings.singlePlanarDeck settings && not (Map.null pooled) then planarDeck players pooled else []
     missing = Natural.length (filter (Maybe.isNothing . Deck.vanguard) decks)
-    vanguards = do
-      Monad.guard (missing > 0)
-      Monad.guard (missing < players)
-      [Violation.MissingVanguard missing players]
+    vanguards = Monad.guard ((missing > 0) && (missing < players)) *> [Violation.MissingVanguard missing players]
 
 -- CR 901.3 / 901.15a: a planar deck's size and names, and its phenomena, for
 -- a deck shared by this many players: one for a player's own.
@@ -228,9 +221,7 @@ planarDeck players held =
       whole = Deck.fromCards held
    in atLeast (Just SideDeck.Planar) (min 40 (10 * players)) Deck.cards whole
         <> copiesAtMost (Just SideDeck.Planar) (const False) (Just 1) Deck.cards whole
-        <> do
-          Monad.guard (phenomena > most)
-          [Violation.TooManyPhenomena phenomena most]
+        <> (Monad.guard (phenomena > most) *> [Violation.TooManyPhenomena phenomena most])
 
 -- Whether a card's combined type line has the card type.
 hasType :: CardType.CardType -> Card.Type.Card -> Bool
@@ -263,9 +254,7 @@ fromPool held deck =
           )
       judge (written, count) = case Map.lookup written held of
         Nothing -> [Violation.NotInCardPool written]
-        Just most -> do
-          Monad.guard (count > most)
-          [Violation.TooManyCopies Nothing written count most]
+        Just most -> Monad.guard (count > most) *> [Violation.TooManyCopies Nothing written count most]
    in foldMap judge (Map.toList tallies)
 
 -- CR 903.13e: a Commander Draft card pool, with the cards named The Prismatic
@@ -320,9 +309,7 @@ copiesAtMost pile restricted limit counted deck =
 sideboardAtMost :: Natural.Natural -> Deck.Deck -> [Violation.Violation]
 sideboardAtMost most deck =
   let size = sum (Deck.sideboard deck)
-   in do
-        Monad.guard (size > most)
-        [Violation.SideboardTooLarge size most]
+   in (Monad.guard (size > most) *> [Violation.SideboardTooLarge size most])
 
 -- CR 903.5f: no sideboard, but for one card with companion, which CR
 -- 702.139a reveals from outside the game and Parun.DeckList's Companion
@@ -389,12 +376,7 @@ inIdentity brawl deck
           matches printing = Filter.matches context (Projection.viewOfCard (Card.combined (Printing.card printing)))
           admitted printing = any (matches printing) widened
           within extra printing = Set.isSubsetOf (deckColors printing) (foldMap Set.singleton extra <> identity)
-          candidates = do
-            printing <- Map.keys (Deck.cards deck)
-            Monad.guard (not (exempt printing))
-            Monad.guard (not (admitted printing))
-            Monad.guard (not (within Nothing printing))
-            pure printing
+          candidates = filter (\printing -> not (exempt printing) && not (admitted printing) && not (within Nothing printing)) (Map.keys (Deck.cards deck))
           admits matching color printing = matches printing matching && within (Just color) printing
           choose matching = admits matching (List.maximumBy (Ord.comparing (\color -> (length (filter (admits matching color) candidates), Ord.Down color))) [minBound .. maxBound])
           extraColors = do
@@ -404,10 +386,7 @@ inIdentity brawl deck
           extended printing = any ($ printing) extraColors
           outside printing = not (exempt printing) && not (admitted printing) && not (within Nothing printing) && not (extended printing)
           byName = Map.fromList (fmap (\printing -> (Face.name (Card.combined (Printing.card printing)), printing)) (Map.keys (Deck.cards deck)))
-       in do
-            (written, printing) <- Map.toList byName
-            Monad.guard (outside printing)
-            pure (Violation.OutsideColorIdentity written)
+       in fmap (\(written, _) -> Violation.OutsideColorIdentity written) (filter (\(_, printing) -> outside printing) (Map.toList byName))
 
 -- CR 903.5c / 903.5d: a card's colour identity, and the colours of mana its
 -- basic land types make (CR 305.6), which a basic land's reminder text keeps
@@ -481,17 +460,11 @@ exiledBeforeGame drafted deck = foldMap judge (Map.toList (Deck.exiledBeforeGame
 -- CR 407.3: no ante card in deck or sideboard of a game not played for ante,
 -- with a pool or without one.
 anteCards :: GameSettings.GameSettings -> Deck.Deck -> [Violation.Violation]
-anteCards settings deck = do
-  (written, card) <- cardsIn deck
-  Monad.guard (Ante.barred settings (Card.combined card))
-  pure (Violation.AnteCard written)
+anteCards settings deck = fmap (\(written, _) -> Violation.AnteCard written) (filter (\(_, card) -> Ante.barred settings (Card.combined card)) (cardsIn deck))
 
 -- CR 315.1: no conspiracy card in constructed play, sideboard included.
 conspiracies :: Deck.Deck -> [Violation.Violation]
-conspiracies deck = do
-  (written, card) <- cardsIn deck
-  Monad.guard (Set.member CardType.Conspiracy (TypeLine.types (Face.typeLine (Card.combined card))))
-  pure (Violation.ConspiracyCard written)
+conspiracies deck = fmap (\(written, _) -> Violation.ConspiracyCard written) (filter (\(_, card) -> Set.member CardType.Conspiracy (TypeLine.types (Face.typeLine (Card.combined card)))) (cardsIn deck))
 
 -- CR 207.5: two colours circled on each copy of a card that instructs it,
 -- in deck, sideboard and commanders, and none on any other card. Each name and
@@ -523,10 +496,7 @@ stickerSheets deck =
           Monad.guard (size < 10)
           [Violation.TooFewStickerSheets size 10]
       )
-        <> do
-          (name, count) <- Map.toList tallies
-          Monad.guard (count > 1)
-          pure (Violation.DuplicateStickerSheet name count)
+        <> fmap (uncurry Violation.DuplicateStickerSheet) (filter (\(_, count) -> count > 1) (Map.toList tallies))
 
 -- Each card of deck, sideboard and commanders once, by name.
 cardsIn :: Deck.Deck -> [(CardName.CardName, Card.Type.Card)]

@@ -162,9 +162,7 @@ event context creature c = case c of
       if noncreature f
         then ["is put into a graveyard from the battlefield"]
         else
-          "dies" : do
-            Monad.guard (eitherKind f)
-            ["is put into a graveyard from the battlefield"]
+          "dies" : (Monad.guard (eitherKind f) *> ["is put into a graveyard from the battlefield"])
     -- Free: "Whenever", or "When" for a source that removes itself (The Very
     -- Soil Shall Shake).
     opening' <- recurring
@@ -421,9 +419,7 @@ recurring = ["Whenever", "When"]
 -- Assault Robot's "another Villain and/or artifact you control").
 andOr :: String -> [String]
 andOr s =
-  s : do
-    Monad.guard (" or " `List.isInfixOf` s)
-    [Text.unpack (Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") (Text.pack s))]
+  s : (Monad.guard (" or " `List.isInfixOf` s) *> [Text.unpack (Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") (Text.pack s))])
 
 described :: Target.Context -> Filter.Type.Filter Keyword.Keyword -> [(String, String)]
 described context f = do
@@ -467,9 +463,7 @@ step s = case (StepBegins.phase s, StepBegins.ordinal s, StepBegins.scope s) of
       -- Free: "each player's upkeep" (Elkin Lair) or "each upkeep" (Worms
       -- of the Earth).
       TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer) ->
-        ["each player's " <> name] <> do
-          Monad.guard (b == BeginningStep.Upkeep)
-          ["each " <> name]
+        ["each player's " <> name] <> (Monad.guard (b == BeginningStep.Upkeep) *> ["each " <> name])
       TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent) -> ["each opponent's " <> name]
       TurnScope.PlayersTurn ref -> namedPlayers name ref
       TurnScope.FirstTurnOfGame -> []
@@ -640,10 +634,7 @@ abilityWord words' =
            Monad.guard (Text.isSuffixOf (Text.pack " is tapped") words')
            [Text.pack "Survival \8212 "]
        )
-    <> do
-      n <- [4 :: Int, 8]
-      Monad.guard (words' == Text.pack "there are " <> Prose.cardinal (toInteger n) <> Text.pack " or more permanent cards in your graveyard")
-      pure (Text.pack "Descend " <> Text.pack (show n) <> Text.pack " \8212 ")
+    <> fmap (\n -> Text.pack "Descend " <> Text.pack (show n) <> Text.pack " \8212 ") (filter (\n -> words' == Text.pack "there are " <> Prose.cardinal (toInteger n) <> Text.pack " or more permanent cards in your graveyard") [4 :: Int, 8])
 
 -- | The ability word (CR 207.2c) Oracle text may print before an ability
 -- this event opens. Free for alliance: printed (Raphael, Tough Turtle) or not
@@ -651,17 +642,12 @@ abilityWord words' =
 -- constellation: printed (Pious Wayfarer) or not (Goldenhide Ox's own entry).
 openingWord :: Text.Text -> [Text.Text]
 openingWord opens =
-  ( do
-      Monad.guard (opens == Text.pack "Whenever an enchantment you control enters")
-      [Text.pack "Constellation \8212 "]
-  )
+  (Monad.guard (opens == Text.pack "Whenever an enchantment you control enters") *> [Text.pack "Constellation \8212 "])
     <> ( do
            Monad.guard (opens == Text.pack "Whenever another creature you control enters")
            [Text.pack "Alliance \8212 "]
        )
-    <> do
-      Monad.guard (opens == Text.pack "At the beginning of your second main phase")
-      [Text.pack "Survival \8212 "]
+    <> (Monad.guard (opens == Text.pack "At the beginning of your second main phase") *> [Text.pack "Survival \8212 "])
 
 -- | The ability word (CR 207.2c) Oracle text may print before a spell's, a
 -- triggered or a static ability's effect that reads this. Free for fathomless
@@ -671,13 +657,8 @@ openingWord opens =
 -- your graveyard.
 effectWord :: Text.Text -> [Text.Text]
 effectWord effect =
-  ( do
-      Monad.guard (Text.isInfixOf (Text.pack "the number of permanent cards in your graveyard") effect)
-      [Text.pack "Fathomless descent \8212 "]
-  )
-    <> do
-      Monad.guard (any (`Text.isInfixOf` effect) [Text.pack "creature card in your graveyard", Text.pack "creature cards in your graveyard"])
-      [Text.pack "Undergrowth \8212 "]
+  (Monad.guard (Text.isInfixOf (Text.pack "the number of permanent cards in your graveyard") effect) *> [Text.pack "Fathomless descent \8212 "])
+    <> (Monad.guard (any (`Text.isInfixOf` effect) [Text.pack "creature card in your graveyard", Text.pack "creature cards in your graveyard"]) *> [Text.pack "Undergrowth \8212 "])
 
 -- | Whether the condition is the source's own status ("this creature is
 -- attacking"), as 'counted' reads it, after which the source is "it".
@@ -756,10 +737,7 @@ counted context n comparison k = case Count.scope n of
         p <- ListUtils.nubOrd (Filter.phrase (Filter.Type.And rest) (Target.keyword context) <> Filter.phraseJoining Filter.Inclusive (Filter.Type.And rest) (Target.keyword context))
         -- Also "at least five" of what a player controls (Roiling Canopy).
         (before, number) <-
-          quantifier comparison k <> do
-            Monad.guard (comparison == Comparison.AtLeast)
-            Monad.guard (k > 1)
-            [(const (Text.pack "at least " <> Prose.cardinal k), Filter.Plural)]
+          quantifier comparison k <> (Monad.guard ((comparison == Comparison.AtLeast) && (k > 1)) *> [(const (Text.pack "at least " <> Prose.cardinal k), Filter.Plural)])
         noun <- Filter.describe number Target.permanent p
         -- Free for one of several nouns: one article (Moonlit Scavengers'
         -- "an artifact or enchantment") or one each (Sunpetal Grove's "a Forest
@@ -768,12 +746,7 @@ counted context n comparison k = case Count.scope n of
           Just others -> [Text.pack "another " <> others]
           Nothing ->
             let parts = Text.Extra.splitOn (' ' :| "or ") noun
-             in [before noun <> Text.pack " " <> noun] <> do
-                  Monad.guard (number == Filter.Singular)
-                  Monad.guard (comparison == Comparison.AtLeast)
-                  Monad.guard (k == 1)
-                  Monad.guard (length parts > 1)
-                  [Text.intercalate (Text.pack " or ") (fmap (\part -> Prose.article part <> Text.pack " " <> part) parts)]
+             in [before noun <> Text.pack " " <> noun] <> (Monad.guard ((number == Filter.Singular) && (comparison == Comparison.AtLeast) && (k == 1) && (length parts > 1)) *> [Text.intercalate (Text.pack " or ") (fmap (\part -> Prose.article part <> Text.pack " " <> part) parts)])
         let denied = do
               Monad.guard (k == 0 && elem comparison [Comparison.Exactly, Comparison.AtMost])
               one <- Filter.describe Filter.Singular Target.permanent p
@@ -786,11 +759,7 @@ counted context n comparison k = case Count.scope n of
           -- controls" reads the same only for "a": "your opponents control
           -- eight or more lands" (Turbulent Crater).
           [Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)] ->
-            ( do
-                Monad.guard (comparison == Comparison.AtLeast)
-                Monad.guard (k == 1)
-                [Text.pack "an opponent controls " <> some]
-            )
+            (Monad.guard ((comparison == Comparison.AtLeast) && (k == 1)) *> [Text.pack "an opponent controls " <> some])
               <> [Text.pack "your opponents control " <> some]
           [Filter.Type.HeldByBound Holder.Controller s] | Just word <- Map.lookup s (Target.bound context) -> [word <> Text.pack " controls " <> some]
           -- Free: "there are no Zombies on the battlefield" (Sarcomancy) or

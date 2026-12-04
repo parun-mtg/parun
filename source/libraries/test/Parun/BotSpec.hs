@@ -373,11 +373,7 @@ spec s registry = Spec.describe s "Bot" $ do
           pure (a + b + c, Map.filter (not . Map.null) (Map.fromList [(one, Map.filter (> 0) (Map.fromList [(CounterKind.PlusOnePlusOne, a), (CounterKind.Shield, b)])), (two, Map.filter (> 0) (Map.singleton CounterKind.PlusOnePlusOne c))]))
         totalling p =
           Set.fromList
-            ( do
-                (total, division) <- every
-                Monad.guard (p total)
-                pure division
-            )
+            (fmap snd (filter (\(total, _) -> p total) every))
     Spec.assertEqWith s "among" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 2 bearers)) (totalling (== 2))
     Spec.assertEqWith s "at least" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmongAtLeast 2 bearers)) (totalling (>= 2))
     Spec.assertEqWith s "from one" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromOne 2 bearers)) (Set.singleton (Map.singleton one (Map.fromList [(CounterKind.PlusOnePlusOne, 1), (CounterKind.Shield, 1)])))
@@ -421,11 +417,7 @@ spec s registry = Spec.describe s "Bot" $ do
           pure ((pa + pb, sa + sb), Map.filter (not . Map.null) (Map.fromList [onto one pa sa, onto two pb sb]))
         moving p =
           Set.fromList
-            ( do
-                (totals, answer) <- every
-                Monad.guard (p totals)
-                pure answer
-            )
+            (fmap snd (filter (\(totals, _) -> p totals) every))
         spread kind = drawn (Prompt.ChooseDistributedMovedCounters decider S.alice oid kind offered (one :| [two]))
     Spec.assertEqWith s "any number" (spread MoveSpread.AnyNumber) (moving (const True))
     Spec.assertEqWith s "one or more" (spread MoveSpread.AtLeastOne) (moving (/= (0, 0)))
@@ -555,11 +547,7 @@ spec s registry = Spec.describe s "Bot" $ do
         reaching :: [Integer] -> Integer -> Set.Set (Set.Set ObjectId.ObjectId)
         reaching values threshold =
           Set.fromList
-            ( do
-                group <- List.subsequences (valued values)
-                Monad.guard (sum (fmap snd group) >= threshold)
-                pure (Set.fromList (fmap fst group))
-            )
+            (fmap (Set.fromList . fmap fst) (filter (\group -> sum (fmap snd group) >= threshold) (List.subsequences (valued values))))
     Spec.assertEqWith s "crews" (drawn (Prompt.ChooseTapsForTotalPower decider S.alice oid (valued [2, 1, -1, 3]) 3)) (reaching [2, 1, -1, 3] 3)
     Spec.assertEqWith s "collects" (drawn (Prompt.ChooseExilesTotalling decider S.alice oid CardTally.ManaValue (valued [0, 2, 3, 1]) Comparison.AtLeast 4 0)) (reaching [0, 2, 3, 1] 4)
     Spec.assertEqWith s "out of reach" (drawn (Prompt.ChooseTapsForTotalPower decider S.alice oid (valued [1, 1, -1, 0]) 3)) (Set.singleton (Set.fromList candidates))
@@ -699,20 +687,7 @@ spec s registry = Spec.describe s "Bot" $ do
     let first = Set.fromList (fmap ObjectId.MkObjectId [8, 9])
         second = Set.singleton (ObjectId.MkObjectId 10)
         creatures = fmap ObjectId.MkObjectId [8, 9, 10]
-        divided = do
-          ats <- Monad.replicateM 3 [0, 1]
-          pure
-            ( do
-                pile <- [0, 1 :: Int]
-                pure
-                  ( Set.fromList
-                      ( do
-                          (c, at) <- zip creatures ats
-                          Monad.guard (at == pile)
-                          pure c
-                      )
-                  )
-            )
+        divided = fmap (\ats -> fmap (\pile -> Set.fromList (fmap fst (filter (\(_, at) -> at == pile) (zip creatures ats)))) [0, 1 :: Int]) (Monad.replicateM 3 [0, 1])
     Spec.assertEqWith s "piles" (drawn (Prompt.ChoosePile decider S.alice oid (first :| [second]) Seq.empty)) (Set.fromList [first, second])
     Spec.assertEqWith s "divisions" (drawn (Prompt.DividePiles decider S.alice creatures 2)) (Set.fromList divided)
 

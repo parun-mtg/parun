@@ -117,10 +117,6 @@ withoutFlavorWords = Text.intercalate (Text.pack "\n") . fmap unheaded . Text.Ex
     withoutThousandsSeparators heading =
       let cs = Text.unpack heading
        in Text.pack
-            ( do
-                (before, c, after) <- List.zip3 (' ' : cs) cs (drop 1 cs <> " ")
-                Monad.guard (not (c == ',' && Char.isDigit before && Char.isDigit after))
-                pure c
-            )
+            (fmap (\(_, c, _) -> c) (filter (\(before, c, after) -> not (c == ',' && Char.isDigit before && Char.isDigit after)) (List.zip3 (' ' : cs) cs (drop 1 cs <> " "))))
     key = Text.toLower . Text.filter Char.isAlphaNum
     abilityWords = Set.fromList (fmap (key . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])

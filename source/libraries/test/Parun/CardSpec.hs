@@ -1491,9 +1491,7 @@ payGateBound modal =
           Monad.guard (any sacrificesAsCost (payGateCostsOf modal))
           [Binding.sacrificedPermanent]
       )
-        <> do
-          Monad.guard (any exilesCardAsCost (payGateCostsOf modal))
-          [Binding.exiledCard]
+        <> (Monad.guard (any exilesCardAsCost (payGateCostsOf modal)) *> [Binding.exiledCard])
     )
 
 -- Does this cost EXILE a card it names? sacrificesAsCost's shape, for
@@ -3073,20 +3071,14 @@ protectionDomains qualities =
 protectionOffences :: Face.Face Card.Type.Card -> [String]
 protectionOffences face =
   concatMap judge (concatMap protectionDomains (protectionGroups face))
-    <> do
-      Monad.guard (Set.member (Face.name face) protectionFromEach)
-      quality <- concat (protectionGroups face)
-      Monad.guard (not (isUnwritten quality))
-      pure "protection from each holds a written quality"
+    <> fmap (const "protection from each holds a written quality") (concatMap (filter (\quality -> Set.member (Face.name face) protectionFromEach && not (isUnwritten quality))) (protectionGroups face))
   where
     isUnwritten quality = case quality of
       Filter.Type.Unwritten _ -> True
       _ -> False
     judge (label, complete)
       | Set.member (Face.name face) protectionFromEach =
-          do
-            Monad.guard (not complete)
-            ["protection from each " <> label <> " misses one"]
+          Monad.guard (not complete) *> ["protection from each " <> label <> " misses one"]
       | Set.member (Face.name face) protectionListed = []
       | otherwise = ["protection from two or more of one " <> label <> " is in neither protectionFromEach nor protectionListed"]
 
@@ -8706,11 +8698,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let faces = concatMap (overFaces withMinted . Printing.card) ps
         grouped =
           Set.fromList
-            ( do
-                face <- faces
-                Monad.guard (not (all (null . protectionDomains) (protectionGroups face)))
-                pure (Face.name face)
-            )
+            (fmap Face.name (filter (not . all (null . protectionDomains) . protectionGroups) faces))
     Spec.assertEqWith
       s
       "no protection group is misclassified"

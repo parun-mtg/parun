@@ -344,11 +344,7 @@ amountsFit offer typed =
         && all
           ( \(kind, held) ->
               sum
-                ( do
-                    (path, n) <- chosen
-                    Monad.guard (lastKey path == Just kind)
-                    pure n
-                )
+                (fmap snd (filter (\(path, _) -> lastKey path == Just kind) chosen))
                 <= held
           )
           supply

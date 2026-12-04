@@ -205,11 +205,7 @@ fit rows = do
 fifth :: Integer -> [(Text.Text, PlayerId.PlayerId, Position.Position)] -> Set.Set Text.Text
 fifth k rows =
   Set.fromList
-    ( do
-        (n, key) <- zip [0 :: Integer ..] (Set.toAscList (Set.fromList (fmap (\(key, _, _) -> key) rows)))
-        Monad.guard (mod n 5 == k)
-        pure key
-    )
+    (fmap snd (filter (\(n, _) -> mod n 5 == k) (zip [0 :: Integer ..] (Set.toAscList (Set.fromList (fmap (\(key, _, _) -> key) rows))))))
 
 -- | The log loss of each fifth of the games under the coefficients `train`
 -- fits to the other four, pooled over the five; each game held out once.

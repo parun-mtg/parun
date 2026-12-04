@@ -799,11 +799,7 @@ revealedOncePaid s drawn other before after seen = do
   Spec.assertEqWith
     s
     "while it is paid for, neither seat sees a face-down card"
-    ( do
-        (_, a, b) <- sightings
-        Monad.guard (not (Set.null a && Set.null b))
-        pure (a, b)
-    )
+    (fmap (\(_, a, b) -> (a, b)) (filter (\(_, a, b) -> not (Set.null a && Set.null b)) sightings))
     []
   case (named drawn, named other) of
     (Just drawnId, Just otherId) -> do

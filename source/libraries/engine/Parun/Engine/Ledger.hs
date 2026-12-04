@@ -141,12 +141,8 @@ counting before after logged =
               | not (Map.member oid (GameState.objects before)) = (held, found)
               | otherwise =
                   let reached = Map.findWithDefault 0 (oid, kind) held
-                      broken = do
-                        Monad.guard (reached /= from)
-                        [Discrepancy.MkCounters oid kind reached from]
-                      idle = do
-                        Monad.guard (if rising then to <= from else to >= from)
-                        [Discrepancy.MkIdleEvent event]
+                      broken = Monad.guard (reached /= from) *> [Discrepancy.MkCounters oid kind reached from]
+                      idle = Monad.guard (if rising then to <= from else to >= from) *> [Discrepancy.MkIdleEvent event]
                    in (Map.insert (oid, kind) to held, found <> Seq.fromList (broken <> idle))
          in case event of
               GameEvent.CountersPut placed -> moved (CountersPlaced.object placed) (CountersPlaced.kind placed) (CountersPlaced.before placed) (CountersPlaced.after placed) True

@@ -499,9 +499,7 @@ exileMarksOf obj =
           Monad.guard (Maybe.isJust (Object.warped obj))
           [ExileMark.Warped]
       )
-        <> do
-          Monad.guard (Maybe.isJust (Object.foretold obj))
-          [ExileMark.Foretold]
+        <> (Monad.guard (Maybe.isJust (Object.foretold obj)) *> [ExileMark.Foretold])
     )
 
 -- Shared assembly: fill a View from a projection's characteristics, a supplied

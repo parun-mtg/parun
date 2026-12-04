@@ -937,10 +937,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
 
     Spec.it s "heads the decks with the seat chosen for, and marks that seat alone" $ do
       let forBot = Lobby.update (Lobby.MkChoose (Lobby.MkTheirs 0)) Text.empty lobby
-          marked page = do
-            seat <- seatPicks page
-            Monad.guard (pressed seat)
-            pure (Html.content seat)
+          marked page = fmap Html.content (filter pressed (seatPicks page))
       Spec.assertEqWith s "yours" (marked (Lobby.view lobby)) [Text.pack "YYouChoosing a deckNo deck yetChoose one to start"]
       Spec.assertEqWith s "the bot's" (marked (Lobby.view forBot)) [Text.pack "Player 2BotChoosing a deckRandom deckDrawn when the game starts"]
       Spec.assertBool s (Text.isInfixOf (Text.pack "<h2>Deck for Player 2</h2>") (Html.toText (Lobby.view forBot))) "heading"
@@ -968,10 +965,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
     Spec.it s "calls Ready Start game once every player invited is ready, since it starts the game" $ do
       let invited = Lobby.browsed (\b' -> b' {DeckBrowser.illegal = Map.empty}) (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty flaggedMine)
           guest ready' = Lobby.heard 0 (Link.MkReady ready') (Lobby.linked 0 (\invite -> invite {Lobby.connected = True, Lobby.guestDeck = Just (Text.pack "list c")}) invited)
-          label lobby' = do
-            button <- Html.elements (Text.pack "button") (Lobby.view lobby')
-            Monad.guard (propertyOf "class" button == Just (Text.pack "primary start ready"))
-            pure (Html.content button)
+          label lobby' = fmap Html.content (filter (\button -> propertyOf "class" button == Just (Text.pack "primary start ready")) (Html.elements (Text.pack "button") (Lobby.view lobby')))
       Spec.assertEqWith s "the guest not ready" (label (guest False)) [Text.pack "Ready"]
       Spec.assertEqWith s "the guest ready" (label (guest True)) [Text.pack "Start game"]
 

@@ -101,17 +101,9 @@ emperorFault gs =
         [ List.find (Maybe.isNothing . Teams.teamOf teams) seats,
           if Map.size byTeam < 2 then Maybe.listToMaybe seats else Nothing,
           Foldable.asum
-            ( do
-                (team, seated) <- Map.toList byTeam
-                Monad.guard (length seated /= size)
-                pure (firstOf team)
-            ),
+            (fmap (\(team, _) -> firstOf team) (filter (\(_, seated) -> length seated /= size) (Map.toList byTeam))),
           Foldable.asum
-            ( do
-                team <- Map.keys byTeam
-                Monad.guard (not (ownEmperor team))
-                pure (firstOf team)
-            ),
+            (fmap firstOf (filter (not . ownEmperor) (Map.keys byTeam))),
           Maybe.listToMaybe offCentre,
           Maybe.listToMaybe exposed
         ]

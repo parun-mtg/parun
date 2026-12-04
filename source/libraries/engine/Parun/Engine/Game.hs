@@ -695,11 +695,7 @@ sideDeckBackOf :: Card.Type.Card -> Maybe SideDeck.SideDeck
 sideDeckBackOf card =
   let printed subtype = any (elem subtype . TypeLine.subtypes . Face.typeLine) (Card.Type.faces card)
    in Maybe.listToMaybe
-        ( do
-            (subtype, kind) <- [(Subtype.Attraction, SideDeck.Attraction), (Subtype.Contraption, SideDeck.Contraption)]
-            Monad.guard (printed subtype)
-            pure kind
-        )
+        (fmap snd (filter (\(subtype, _) -> printed subtype) [(Subtype.Attraction, SideDeck.Attraction), (Subtype.Contraption, SideDeck.Contraption)]))
 
 -- | CR 108.2a: is this a nontraditional card? A card type CR 309.1, 311.1,
 -- 312.1, 313.1 and 314.1 see only on one, or a supplementary deck's back
@@ -3426,11 +3422,7 @@ areOpponents gs = Teams.areOpponents (teams gs)
 -- keeping their row equal keeps every member's Player.life the team's.
 lifeSharers :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 lifeSharers pid gs =
-  pid : do
-    Monad.guard (GameSettings.sharedTeamLife (MatchScope.settings (GameState.match gs)))
-    other <- Map.keys (GameState.players gs)
-    Monad.guard (Teams.sameTeam (teams gs) pid other)
-    pure other
+  pid : filter (\other -> GameSettings.sharedTeamLife (MatchScope.settings (GameState.match gs)) && Teams.sameTeam (teams gs) pid other) (Map.keys (GameState.players gs))
 
 -- CR 810.10: the players whose counters of this kind are this player's -- the
 -- player, and in Two-Headed Giant every teammate (CR 102.3) for poison, which the
@@ -3440,12 +3432,7 @@ lifeSharers pid gs =
 -- Archenemy Commander, whose teams share life but not poison.
 counterSharers :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 counterSharers kind pid gs =
-  pid : do
-    Monad.guard (kind == PlayerCounterKind.Poison)
-    Monad.guard (GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)))
-    other <- Map.keys (GameState.players gs)
-    Monad.guard (Teams.sameTeam (teams gs) pid other)
-    pure other
+  pid : filter (\other -> (kind == PlayerCounterKind.Poison) && GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) && Teams.sameTeam (teams gs) pid other) (Map.keys (GameState.players gs))
 
 -- CR 122.1 / 810.10b: remove up to this many counters of this kind from this
 -- player, floored at what they have, off the team's shared count where every
@@ -4204,11 +4191,7 @@ discardedThisTurn oid gs =
         pure d
       exiledForMadness =
         Set.fromList
-          ( do
-              d <- discards
-              Monad.guard (Maybe.isJust (Discarded.madness d))
-              pure (Discarded.card d)
-          )
+          (fmap Discarded.card (filter (Maybe.isJust . Discarded.madness) discards))
       declined moved =
         let change = Moved.change moved
          in ZoneChange.object change == oid
@@ -4961,11 +4944,7 @@ attackersDeclaredThisTurn gs pid =
   Natural.length
     ( Set.toList
         ( Set.fromList
-            ( do
-                declared <- Foldable.toList (attacksInLog (Turn.eventsThisTurn gs))
-                Monad.guard (AttackerDeclared.attackingPlayer declared == pid)
-                pure (AttackerDeclared.attacker declared)
-            )
+            (fmap AttackerDeclared.attacker (filter (\declared -> AttackerDeclared.attackingPlayer declared == pid) (Foldable.toList (attacksInLog (Turn.eventsThisTurn gs)))))
         )
     )
 
@@ -4976,11 +4955,7 @@ attackersDeclaredThisTurn gs pid =
 attackedThisTurnBy :: GameState.GameState -> PlayerId.PlayerId -> Set.Set AttackTarget.AttackTarget
 attackedThisTurnBy gs pid =
   Set.fromList
-    ( do
-        declared <- Foldable.toList (attacksInLog (Turn.eventsThisTurn gs))
-        Monad.guard (AttackerDeclared.attackingPlayer declared == pid)
-        pure (AttackerDeclared.target declared)
-    )
+    (fmap AttackerDeclared.target (filter (\declared -> AttackerDeclared.attackingPlayer declared == pid) (Foldable.toList (attacksInLog (Turn.eventsThisTurn gs)))))
 
 -- CR 508.1a: a log's attacker declarations, in order.
 attacksInLog :: Seq.Seq LoggedEvent.LoggedEvent -> Seq.Seq AttackerDeclared.AttackerDeclared

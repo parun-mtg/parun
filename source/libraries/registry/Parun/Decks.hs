@@ -36,10 +36,7 @@ deckFiles dir = do
       then deckFiles path
       else
         pure
-          ( do
-              Monad.guard (List.isSuffixOf ".txt" entry)
-              [path]
-          )
+          (Monad.guard (List.isSuffixOf ".txt" entry) *> [path])
 
 -- | One deck file's text, decoded as UTF-8 explicitly for
 -- Parun.Registry.parseCard's reason.

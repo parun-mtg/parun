@@ -539,11 +539,7 @@ newInvite n = MkInvite n Nothing Text.empty False Nothing Nothing False Nothing
 seatOfLink :: Int -> Lobby -> Maybe Int
 seatOfLink n lobby =
   Maybe.listToMaybe
-    ( do
-        (i, invite) <- Map.toList (invites lobby)
-        Monad.guard (linkNumber invite == n)
-        pure i
-    )
+    (fmap fst (filter (\(_, invite) -> linkNumber invite == n) (Map.toList (invites lobby))))
 
 -- | A side of the match-up.
 data Slot
@@ -741,11 +737,7 @@ playOptions styles count you people =
         { PlayOptions.json = True,
           PlayOptions.bots =
             Map.fromList
-              ( do
-                  (place, n) <- zip [0 ..] others
-                  Monad.guard (Set.notMember (Command.idOf n) people)
-                  pure (n, seatPlay place)
-              )
+              (fmap (\(place, n) -> (n, seatPlay place)) (filter (\(_, n) -> Set.notMember (Command.idOf n) people) (zip [0 ..] others)))
         }
 
 -- | Whether two decks are under one format, and so may meet: the game's
@@ -1131,11 +1123,7 @@ botsNamed :: (Monad m) => (Int -> m Int) -> Lobby -> m Lobby
 botsNamed draw lobby = Monad.foldM name lobby (filter (`Map.notMember` naming lobby) botPlaces)
   where
     botPlaces = case playingOn lobby of
-      Nothing -> do
-        i <- [0 .. length (theirs lobby) - 1]
-        Monad.guard (Map.notMember i (invites lobby))
-        Monad.guard (Map.notMember i (locals lobby))
-        pure (i + 1)
+      Nothing -> fmap (\i -> i + 1) (filter (\i -> Map.notMember i (invites lobby) && Map.notMember i (locals lobby)) [0 .. length (theirs lobby) - 1])
       Just table ->
         do
           place <- [0 .. length (places table) - 1]
@@ -1242,11 +1230,7 @@ rematch (yours :| rest) invited here =
           { DeckBrowser.titles =
               foldMap
                 DeckBrowser.titleIn
-                ( yours : do
-                    (i, seat) <- zip [0 ..] rest
-                    Monad.guard (Map.notMember i invited)
-                    pure seat
-                )
+                (yours : fmap snd (filter (\(i, _) -> Map.notMember i invited) (zip [0 ..] rest)))
           }
     }
 
@@ -1330,11 +1314,7 @@ told :: Lobby -> [(Text.Text, Text.Text)]
 told lobby
   | Maybe.isJust (playingOn lobby) = [timed]
   | otherwise =
-      ( do
-          Monad.guard (multiplayer (seatCount lobby))
-          Monad.guard (not (archenemyGame lobby))
-          [(Text.pack "Variant", labelIn variants (variantOf lobby))]
-      )
+      (Monad.guard (multiplayer (seatCount lobby) && not (archenemyGame lobby)) *> [(Text.pack "Variant", labelIn variants (variantOf lobby))])
         <> [(Text.pack "Play for ante", yesNo (ante chosen')), (Text.pack "Planechase", yesNo (planechase chosen'))]
         <> ( do
                Monad.guard (planechase chosen')
@@ -1355,9 +1335,7 @@ told lobby
                Monad.guard (not (sharesTurns lobby))
                [(Text.pack "Attacks", labelIn attackOptions (attackOption chosen'))]
            )
-        <> do
-          Monad.guard (chosesAttacks lobby)
-          [(Text.pack "Range of influence", labelIn ranges (rangeOfInfluence chosen'))]
+        <> (Monad.guard (chosesAttacks lobby) *> [(Text.pack "Range of influence", labelIn ranges (rangeOfInfluence chosen'))])
   where
     timed = (Text.pack "Clock", labelIn Clock.choices (clock chosen'))
     chosen' = options lobby
@@ -1486,10 +1464,7 @@ playOnView lobby table =
           invited = Map.lookup place (invites lobby)
        in Element.el
             "div"
-            ( ["lobby-seat", "play-on-seat"] <> do
-                Monad.guard yours
-                ["on"]
-            )
+            (["lobby-seat", "play-on-seat"] <> (Monad.guard yours *> ["on"]))
             []
             $ Element.el
               "div"
@@ -1533,10 +1508,7 @@ playOnView lobby table =
                                   ( Element.el
                                       "option"
                                       []
-                                      ( [Element.attr "value" (Text.pack value)] <> do
-                                          Monad.guard (sameKind kind filling)
-                                          [Element.attr "selected" Text.empty]
-                                      )
+                                      ([Element.attr "value" (Text.pack value)] <> (Monad.guard (sameKind kind filling) *> [Element.attr "selected" Text.empty]))
                                       [Element.string label]
                                   )
                             )
@@ -1547,9 +1519,7 @@ playOnView lobby table =
                              pure (BotSettings.botView ("play-on-" <> show place) (MkDifficulty place) (MkPersona place) (level, style))
                          )
                       <> foldMap (inviteSteps place) invited
-                      <> do
-                        Monad.guard (Maybe.isNothing invited)
-                        [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "take-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkTakeSeat place), Element.attr "aria-label" (Text.pack "Take " <> placeLabel lobby place)] [Element.string "Take this seat"]]]
+                      <> (Monad.guard (Maybe.isNothing invited) *> [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "take-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkTakeSeat place), Element.attr "aria-label" (Text.pack "Take " <> placeLabel lobby place)] [Element.string "Take this seat"]]])
 
 -- | The menu of each seat's time on its clock (Clock.choices).
 clockMenu :: Lobby -> Html.Html Event
@@ -1576,19 +1546,7 @@ optionMenu field event label choices =
         "select"
         ["deck-menu"]
         [Element.attr "id" (Text.pack field), Element.on "change" event]
-        ( do
-            (value, text, on) <- choices
-            pure
-              ( Element.el
-                  "option"
-                  []
-                  ( [Element.attr "value" (Text.pack value)] <> do
-                      Monad.guard on
-                      [Element.attr "selected" Text.empty]
-                  )
-                  [Element.string text]
-              )
-        )
+        (fmap (\(value, text, on) -> Element.el "option" [] ([Element.attr "value" (Text.pack value)] <> (Monad.guard on *> [Element.attr "selected" Text.empty])) [Element.string text]) choices)
     ]
 
 -- | The seats: yours, then each bot's with how it plays, invited player's,
@@ -1656,32 +1614,15 @@ seatsView lobby =
                   "select"
                   ["deck-menu"]
                   [Element.attr "id" (Text.pack ("team-" <> show place)), Element.on "change" (MkTeam place)]
-                  ( do
-                      n <- [0 .. teamChoices lobby - 1]
-                      pure
-                        ( Element.el
-                            "option"
-                            []
-                            ( [Element.attr "value" (Text.pack (show n))] <> do
-                                Monad.guard (n == teamAt lobby place)
-                                [Element.attr "selected" Text.empty]
-                            )
-                            [Element.text (Wording.team (TeamId.MkTeamId n))]
-                        )
-                  )
+                  (fmap (\n -> Element.el "option" [] ([Element.attr "value" (Text.pack (show n))] <> (Monad.guard (n == teamAt lobby place) *> [Element.attr "selected" Text.empty])) [Element.text (Wording.team (TeamId.MkTeamId n))]) [0 .. teamChoices lobby - 1])
               ]
           )
-    remove i = do
-      Monad.guard (removable lobby i)
-      [Element.el "button" ["quiet", "drop-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkDrop i), Element.attr "aria-label" (Text.pack ("Remove " <> slotLabel lobby (MkTheirs i)))] [Element.string "Remove"]]
+    remove i = Monad.guard (removable lobby i) *> [Element.el "button" ["quiet", "drop-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkDrop i), Element.attr "aria-label" (Text.pack ("Remove " <> slotLabel lobby (MkTheirs i)))] [Element.string "Remove"]]
     seat which avatar held below extra =
       let on = choosing lobby == which
        in Element.el
             "div"
-            ( ["lobby-seat"] <> do
-                Monad.guard on
-                ["on"]
-            )
+            (["lobby-seat"] <> (Monad.guard on *> ["on"]))
             []
             $ Element.el
               "button"
@@ -1697,10 +1638,7 @@ seatsView lobby =
                              Monad.guard (Map.notMember i (locals lobby))
                              pure (Element.el "span" ["chip", "bot"] [] [Element.string "Bot"])
                          )
-                      <> do
-                        Monad.guard on
-                        Monad.guard (Maybe.isNothing held)
-                        [Element.el "span" ["chip", "choosing"] [] [Element.string "Choosing a deck"]]
+                      <> (Monad.guard (on && Maybe.isNothing held) *> [Element.el "span" ["chip", "choosing"] [] [Element.string "Choosing a deck"]])
                   ),
                 Element.el "span" ["seat-deck"] [] $ case held of
                   Just name -> [DeckBrowser.pips (Map.findWithDefault Set.empty name (DeckBrowser.palette (browser lobby))), Element.el "span" ["seat-deck-name"] [] [Element.text (snd (DeckBrowser.describe (DeckBrowser.titles (browser lobby)) name))]]
@@ -1708,9 +1646,7 @@ seatsView lobby =
                 Element.el "span" ["seat-note", "muted"] [] [Element.string (maybe (if which == MkMine then "Choose one to start" else "Drawn when the game starts") (DeckBrowser.counted (browser lobby)) held)]
               ]
               : below
-                <> do
-                  Monad.guard (not (null extra))
-                  [Element.el "div" ["seat-actions"] [] extra]
+                <> (Monad.guard (not (null extra)) *> [Element.el "div" ["seat-actions"] [] extra])
 
 -- | The game's options: at three seats or more the variant, but in an
 -- Archenemy game, and in Emperor each team's emperor; ante, Planechase
@@ -1801,10 +1737,7 @@ optionsView lobby =
         [ Element.el
             "input"
             []
-            ( [Element.attr "id" (Text.pack field), Element.attr "type" (Text.pack "checkbox"), Element.attr "aria-describedby" (Text.pack (field <> "-note")), Element.on "change" event] <> do
-                Monad.guard on
-                [Element.attr "checked" Text.empty]
-            )
+            ([Element.attr "id" (Text.pack field), Element.attr "type" (Text.pack "checkbox"), Element.attr "aria-describedby" (Text.pack (field <> "-note")), Element.on "change" event] <> (Monad.guard on *> [Element.attr "checked" Text.empty]))
             [],
           Element.el "label" [] [Element.attr "for" (Text.pack field)] [Element.string label],
           Element.el "p" ["muted"] [Element.attr "id" (Text.pack (field <> "-note"))] [Element.string note]
@@ -1844,23 +1777,14 @@ starting lobby =
               Element.el
                 "button"
                 ["primary", "start"]
-                ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkStart, Element.attr "aria-describedby" (Text.pack "start-note")] <> do
-                    Monad.guard (not (pressable lobby))
-                    [Element.attr "disabled" Text.empty]
-                )
+                ([Element.attr "type" (Text.pack "button"), Element.on "click" MkStart, Element.attr "aria-describedby" (Text.pack "start-note")] <> (Monad.guard (not (pressable lobby)) *> [Element.attr "disabled" Text.empty]))
                 [Element.string "Start game", Element.el "kbd" ["keys-only"] [Element.attr "aria-hidden" (Text.pack "true")] [Element.string "\x21b5"]]
             else
               -- The game starts once every player is ready.
               Element.el
                 "button"
-                ( ["primary", "start", "ready"] <> do
-                    Monad.guard (ready lobby)
-                    ["is-ready"]
-                )
-                ( [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if ready lobby then "true" else "false")), Element.on "click" MkReady, Element.attr "aria-describedby" (Text.pack "start-note")] <> do
-                    Monad.guard (not (pressable lobby))
-                    [Element.attr "disabled" Text.empty]
-                )
+                (["primary", "start", "ready"] <> (Monad.guard (ready lobby) *> ["is-ready"]))
+                ([Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if ready lobby then "true" else "false")), Element.on "click" MkReady, Element.attr "aria-describedby" (Text.pack "start-note")] <> (Monad.guard (not (pressable lobby)) *> [Element.attr "disabled" Text.empty]))
                 [Element.string (if ready lobby then "Ready \x2713 \x00b7 waiting for every player" else if guestsReady lobby then "Start game" else "Ready")],
           Element.el "p" ["start-note", "muted"] [Element.attr "id" (Text.pack "start-note"), Element.attr "aria-live" (Text.pack "polite")] [Element.string (Maybe.fromMaybe ready' (waiting lobby))]
         ]
@@ -1935,18 +1859,14 @@ inviteView called i label avatar invite extra =
               ["seat-head"]
               []
               ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.text label]]
-                  <> do
-                    Monad.guard (connected invite)
-                    [Element.el "span" ["chip"] [] [Element.string (if guestReady invite then "Ready \x2713" else "Not ready")]]
+                  <> (Monad.guard (connected invite) *> [Element.el "span" ["chip"] [] [Element.string (if guestReady invite then "Ready \x2713" else "Not ready")]])
               ),
             Element.el "span" ["seat-deck"] [] [Element.el "span" ["seat-deck-name"] [] [Element.text (maybe (Text.pack (if connected invite then "Choosing a deck\x2026" else "Not connected")) (const (Link.seatDeck called (seatOf i))) (guestDeck invite))]],
             Element.el "span" ["seat-note", "muted"] [] [Element.string (if connected invite then "Chooses their own deck" else "Invited from another browser")]
           ]
       ]
       <> inviteSteps i invite
-      <> do
-        Monad.guard (not (null extra))
-        [Element.el "div" ["seat-actions"] [] extra]
+      <> (Monad.guard (not (null extra)) *> [Element.el "div" ["seat-actions"] [] extra])
 
 -- | The names a seat may pick (Parun.Web.Name.roster), which each
 -- 'seatNameField' offers.
@@ -1995,10 +1915,7 @@ inviteSteps i invite =
             Element.el
               "button"
               ["connect"]
-              ( [Element.attr "type" (Text.pack "button"), Element.on "click" (MkConnect i)] <> do
-                  Monad.guard (Text.null (Text.strip (replyCode invite)))
-                  [Element.attr "disabled" Text.empty]
-              )
+              ([Element.attr "type" (Text.pack "button"), Element.on "click" (MkConnect i)] <> (Monad.guard (Text.null (Text.strip (replyCode invite))) *> [Element.attr "disabled" Text.empty]))
               [Element.string "Connect"]
           ]
   )

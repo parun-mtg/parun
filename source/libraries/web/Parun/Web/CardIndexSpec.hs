@@ -131,9 +131,7 @@ entry name colours value kinds rules =
       CardIndex.colours = Set.fromList colours,
       CardIndex.types = Set.fromList kinds,
       CardIndex.typeLine = Text.unwords (fmap (Text.pack . show) kinds),
-      CardIndex.rules = do
-        Monad.guard (not (null rules))
-        [(Text.pack name, [Text.pack rules])],
+      CardIndex.rules = Monad.guard (not (null rules)) *> [(Text.pack name, [Text.pack rules])],
       CardIndex.folded = Text.toCaseFold (Text.unwords [Text.pack name, Text.pack rules]),
       CardIndex.basic = False,
       CardIndex.choices = Set.empty

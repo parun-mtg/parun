@@ -216,9 +216,7 @@ view naming kept ending =
                  ( [ Element.button ["primary"] MkRematch [Element.string "Rematch"],
                      Element.button [] MkNewGame [Element.string "New game"]
                    ]
-                     <> do
-                       Monad.guard kept
-                       [Element.button [] MkWatchReplay [Element.string "Watch replay"]]
+                     <> (Monad.guard kept *> [Element.button [] MkWatchReplay [Element.string "Watch replay"]])
                  ),
                Element.el "h2" [] [] [Element.string "How it went"],
                summary naming (reader ending) (trail ending),
@@ -255,9 +253,7 @@ summary naming me samples =
       name pid = if Just pid == me then Text.pack "You" else Wording.player naming pid
       -- Each seat its own colour, by its seat; the viewer's line drawn bolder.
       hue pid =
-        ["seat-" <> show (mod (PlayerId.unwrap pid) 6)] <> do
-          Monad.guard (Just pid == me)
-          ["you"]
+        ["seat-" <> show (mod (PlayerId.unwrap pid) 6)] <> (Monad.guard (Just pid == me) *> ["you"])
       line pid =
         Element.el
           "polyline"
@@ -270,14 +266,7 @@ summary naming me samples =
       label cls (lx, ly) anchor said' = Element.el "text" cls [Element.attr "x" (Text.pack (show lx)), Element.attr "y" (Text.pack (show ly)), Element.attr "text-anchor" (Text.pack anchor), Element.attr "dominant-baseline" (Text.pack "middle")] [Element.string said']
       -- The scale: the top, the baseline at 0 life, and the floor where life
       -- went below 0 and its label clears the baseline's.
-      scale = do
-        life <-
-          ListUtils.nubOrd
-            ( [hi, 0] <> do
-                Monad.guard (y lo - y 0 >= 12)
-                [lo]
-            )
-        pure (label ["scale"] (-6, y life) "end" (show life))
+      scale = fmap (\life -> label ["scale"] (-6, y life) "end" (show life)) (ListUtils.nubOrd ([hi, 0] <> (Monad.guard (y lo - y 0 >= 12) *> [lo])))
       -- Each seat's final life at its line's end, seats ending alike sharing
       -- one, each kept clear of the one above it.
       ends = List.sortOn (y . fst) (fmap (\life -> (life, filter (\pid -> maybe 0 (lifeOf pid) final == life) seats)) (ListUtils.nubOrd (fmap (\pid -> maybe 0 (lifeOf pid) final) seats)))
@@ -288,21 +277,13 @@ summary naming me samples =
       -- keeps them to a handful, each where the turn's first sample is, each
       -- clear of its neighbours' labels.
       step = Maybe.fromMaybe 1 (List.find (\s -> div turns s <= 5) (concatMap (\p -> fmap (* p) [1, 2, 5]) (iterate (* 10) 1)))
-      starts = do
-        (i, turn, before) <- List.zip3 [0 :: Int ..] (fmap fst samples) (Nothing : fmap (Just . fst) samples)
-        Monad.guard (Just turn /= before)
-        pure (turn, x i)
+      starts = fmap (\(i, turn, _) -> (turn, x i)) (filter (\(_, turn, before) -> Just turn /= before) (List.zip3 [0 :: Int ..] (fmap fst samples) (Nothing : fmap (Just . fst) samples)))
       clear _ [] = []
       clear at ((turn, tx) : rest) = if tx >= at && tx <= width - 60 then (turn, tx) : clear (tx + 24) rest else clear at rest
       between =
         clear
           44
-          ( do
-              (turn, tx) <- starts
-              Monad.guard (turn /= turns)
-              Monad.guard (mod turn step == 0)
-              pure (turn, tx)
-          )
+          (fmap (\(turn, tx) -> (turn, tx)) (filter (\(turn, _) -> (turn /= turns) && (mod turn step == 0)) starts))
       turnAxis = [label ["axis"] (0, height + 16) "start" "Start"] <> fmap (\(turn, tx) -> label ["axis"] (tx, height + 16) "middle" (show turn)) between <> [label ["axis"] (width, height + 16) "end" ("Turn " <> show turns)]
       drops pid = fmap (\(a, b) -> lifeOf pid a - lifeOf pid b) (zip samples (drop 1 samples))
       stat pid =

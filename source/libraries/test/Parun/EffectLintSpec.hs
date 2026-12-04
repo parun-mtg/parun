@@ -941,11 +941,7 @@ beginningPhaseOutsideWindow value
       Value.Array a -> sum (fmap beginningPhaseOutsideWindow (Array.unwrap a))
       Value.Object o ->
         sum
-          ( do
-              p <- Object.unwrap o
-              Monad.guard (String.unwrap (Pair.name p) /= Text.pack "window")
-              pure (beginningPhaseOutsideWindow (Pair.value p))
-          )
+          (fmap (beginningPhaseOutsideWindow . Pair.value) (filter (\p -> String.unwrap (Pair.name p) /= Text.pack "window") (Object.unwrap o)))
       Value.String _ -> 0
       Value.Null _ -> 0
       Value.Boolean _ -> 0
@@ -2135,10 +2131,7 @@ unpairedMelds cards =
               pure (S.nameOf card, c)
           )
       paired name c = Map.lookup c counterparts == Just name
-   in do
-        (name, c) <- Map.toList counterparts
-        Monad.guard (not (paired name c))
-        pure name
+   in fmap fst (filter (\(name, c) -> not (paired name c)) (Map.toList counterparts))
 
 -- A MINTED face's own SourceHostFramed filters, for the effect that mints it.
 -- They come through effectFilters -- Effect.Create's arm ends
@@ -4354,10 +4347,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             (Nothing, first : rest) -> fmap (\face -> (face, first)) rest
             (Nothing, []) -> []
         unprinted face = face {Face.oracleText = fmap (Text.strip . Normalise.withoutReminders) (Face.oracleText face)}
-        offenders = do
-          (alternative, real) <- shared
-          Monad.guard (unprinted alternative /= unprinted real)
-          pure (Face.name alternative)
+        offenders = fmap (\(alternative, _) -> Face.name alternative) (filter (\(alternative, real) -> unprinted alternative /= unprinted real) shared)
     Spec.assertBool s (any (`Map.member` owned) (Map.keys held)) "the pool has an alternative face named for a card"
     Spec.assertBool s (any ((> 1) . length) (Map.elems (Map.withoutKeys held (Map.keysSet owned)))) "and one two cards share"
     Spec.assertEqWith s "every such face restates its card" offenders []
@@ -4692,9 +4682,7 @@ thatCombatPhaseOffends card =
       armedAfter effect = case effect of
         Effect.ArmDelayedTrigger arm | Onset.FromThatCombatPhase anchor <- ArmDelayedTrigger.onset arm -> [anchor]
         _ -> []
-      during = do
-        Monad.guard (CardSpec.surveyedAtoms (Text.pack "DuringThatCombatPhase") card /= 0)
-        [PhaseAnchor.ThisPhase]
+      during = Monad.guard (CardSpec.surveyedAtoms (Text.pack "DuringThatCombatPhase") card /= 0) *> [PhaseAnchor.ThisPhase]
    in any (\anchor -> not (any (addsCombatAfter anchor) effects)) (during <> foldMap armedAfter effects)
 
 -- CR 611.2a: a "during X's next turn" duration arms a window that

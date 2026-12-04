@@ -87,8 +87,4 @@ fallsWith reason leaving gs =
         Departure.Drew -> Departure.Drew
         Departure.Lost -> Departure.Lost
         Departure.Conceded -> Departure.Lost
-   in do
-        pid <- GameState.seating gs
-        Monad.guard (List.elem pid (Game.stillPlaying gs))
-        Monad.guard (followed pid)
-        pure (theirs, pid)
+   in fmap (\pid -> (theirs, pid)) (filter (\pid -> List.elem pid (Game.stillPlaying gs) && followed pid) (GameState.seating gs))

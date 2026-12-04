@@ -1657,9 +1657,7 @@ notedAt pid answer asked = do
         Prompt.DeclareAttackers {} -> True
         Prompt.DeclareBlockers {} -> True
         _ -> False
-      noted = do
-        Monad.guard isDeclaration
-        [Map.lookup pid (Bookkeeping.undone (GameState.bookkeeping (Asked.game asked)))]
+      noted = Monad.guard isDeclaration *> [Map.lookup pid (Bookkeeping.undone (GameState.bookkeeping (Asked.game asked)))]
   State.put (n', seen <> noted)
   pure reply
 

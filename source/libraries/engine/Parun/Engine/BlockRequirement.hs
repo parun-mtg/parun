@@ -251,11 +251,7 @@ instances able candidates attackers gs =
       -- naming no attacker, obeyed by blocking any of them.
       anyAttacker these blocker =
         Set.fromList
-          ( do
-              attacker <- these
-              Monad.guard (able blocker attacker)
-              pure (blocker, attacker)
-          )
+          (fmap (\attacker -> (blocker, attacker)) (filter (able blocker) these))
       storedGroups =
         Map.elems
           ( Map.fromListWith

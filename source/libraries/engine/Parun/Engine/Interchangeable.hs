@@ -220,11 +220,7 @@ lone pcs grants gs oid =
           loneBeforeNamed = maybe False (\gone -> namedByAnother gone gs) before,
           loneNamed = namedByRelation oid gs || namedByAnother oid gs || namedByStored oid gs,
           -- The queued entries rowNames leaves unsearched, keyed by their object.
-          lonePendingAttacks = do
-            row <- Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs))
-            Monad.guard (PendingEntryEffect.object row == oid)
-            Monad.guard (Seq.null (PendingEntryEffect.effects row))
-            pure (PendingEntryEffect.controller row, PendingEntryEffect.attacking row)
+          lonePendingAttacks = fmap (\row -> (PendingEntryEffect.controller row, PendingEntryEffect.attacking row)) (filter (\row -> (PendingEntryEffect.object row == oid) && Seq.null (PendingEntryEffect.effects row)) (Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs))))
         }
 
 -- objects' answer for two distinct objects on a quiet board, from their Lones.
@@ -319,11 +315,7 @@ actedOnBy oid gs =
               pure (DamageEvent.source dealt)
           )
           <> Set.fromList
-            ( do
-                dealt <- Foldable.toList (Game.damageBeforeThisTurn gs)
-                Monad.guard (Recipient.objectOf (DamageEvent.target dealt) == Just oid)
-                pure (DamageEvent.source dealt)
-            )
+            (fmap DamageEvent.source (filter (\dealt -> Recipient.objectOf (DamageEvent.target dealt) == Just oid) (Foldable.toList (Game.damageBeforeThisTurn gs))))
       crewers =
         Set.unions
           ( do

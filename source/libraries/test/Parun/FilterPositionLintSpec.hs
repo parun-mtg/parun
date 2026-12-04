@@ -453,20 +453,14 @@ batchedUntaps value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         named v k = case v of
-          Value.Object inner -> do
-            p <- Object.unwrap inner
-            Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
-            pure (Pair.value p)
+          Value.Object inner -> fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) (Object.unwrap inner))
           _ -> []
         isText t v = case v of
           Value.String x -> String.unwrap x == Text.pack t
           _ -> False
         payload = named value "value"
         here =
-          do
-            Monad.guard (any (isText "BecomesTapState") (named value "type"))
-            Monad.guard (any (\p -> any (isText "OneOrMore") (named p "batching") && any (isText "Untapped") (named p "status")) payload)
-            [value]
+          Monad.guard (any (isText "BecomesTapState") (named value "type") && any (\p -> any (isText "OneOrMore") (named p "batching") && any (isText "Untapped") (named p "status")) payload) *> [value]
      in here <> concatMap (batchedUntaps . Pair.value) pairs
   Value.Array a -> concatMap batchedUntaps (Array.unwrap a)
   Value.String _ -> []
@@ -481,10 +475,7 @@ eachOccurrenceWholeBatches value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         keyed k v = any (\p -> String.unwrap (Pair.name p) == Text.pack k && Pair.value p == v) pairs
-        here = do
-          Monad.guard (keyed "wholeBatch" (Value.boolean True))
-          Monad.guard (keyed "batching" (Value.String (String.MkString (Text.pack "EachOccurrence"))))
-          [value]
+        here = Monad.guard (keyed "wholeBatch" (Value.boolean True) && keyed "batching" (Value.String (String.MkString (Text.pack "EachOccurrence")))) *> [value]
      in here <> concatMap (eachOccurrenceWholeBatches . Pair.value) pairs
   Value.Array a -> concatMap eachOccurrenceWholeBatches (Array.unwrap a)
   Value.String _ -> []
@@ -502,10 +493,7 @@ matchingIntoItselves value = case value of
         matching v = case v of
           Value.Object inner -> any (\p -> named "type" p && Pair.value p == Value.String (String.MkString (Text.pack "Matching"))) (Object.unwrap inner)
           _ -> False
-        here = do
-          Monad.guard (any (\p -> named "intoItself" p && Pair.value p == Value.boolean True) pairs)
-          Monad.guard (any (\p -> named "permanent" p && matching (Pair.value p)) pairs)
-          [value]
+        here = Monad.guard (any (\p -> named "intoItself" p && Pair.value p == Value.boolean True) pairs && any (\p -> named "permanent" p && matching (Pair.value p)) pairs) *> [value]
      in here <> concatMap (matchingIntoItselves . Pair.value) pairs
   Value.Array a -> concatMap matchingIntoItselves (Array.unwrap a)
   Value.String _ -> []
@@ -521,11 +509,7 @@ filteredWaivers value = case value of
         hasKey k v = case v of
           Value.Object inner -> any (\p -> String.unwrap (Pair.name p) == Text.pack k) (Object.unwrap inner)
           _ -> False
-        here = do
-          p <- pairs
-          Monad.guard (String.unwrap (Pair.name p) == Text.pack "against")
-          Monad.guard (hasKey "permanents" (Pair.value p))
-          pure (Pair.value p)
+        here = fmap Pair.value (filter (\p -> (String.unwrap (Pair.name p) == Text.pack "against") && hasKey "permanents" (Pair.value p)) pairs)
      in here <> concatMap (filteredWaivers . Pair.value) pairs
   Value.Array a -> concatMap filteredWaivers (Array.unwrap a)
   Value.String _ -> []
@@ -561,10 +545,7 @@ colorlessOffends value = offersColorless value && countValues reader value /= co
     reader v = case v of
       Value.String x -> Text.pack "ChosenColor" `Text.isInfixOf` String.unwrap x
       _ -> False
-    named k o = do
-      pair <- Object.unwrap o
-      Monad.guard (String.unwrap (Pair.name pair) == Text.pack k)
-      pure (Pair.value pair)
+    named k o = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) (Object.unwrap o))
     baked v = case v of
       Value.Object o ->
         named "quality" o == [chosenColor]
@@ -593,19 +574,12 @@ triggerConditionAtoms :: Value.Value -> Value.Value -> Int
 triggerConditionAtoms needle value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
-        named k = do
-          p <- pairs
-          Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
-          pure (Pair.value p)
+        named k = fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) pairs)
         triggered = not (null (named "modal"))
         own = if triggered then sum (fmap (occurrences needle) (named "condition")) else 0
         rest =
           sum
-            ( do
-                p <- pairs
-                Monad.guard (not (triggered && String.unwrap (Pair.name p) == Text.pack "condition"))
-                pure (triggerConditionAtoms needle (Pair.value p))
-            )
+            (fmap (triggerConditionAtoms needle . Pair.value) (filter (\p -> not (triggered && String.unwrap (Pair.name p) == Text.pack "condition")) pairs))
      in own + rest
   Value.Array a -> sum (fmap (triggerConditionAtoms needle) (Array.unwrap a))
   Value.String _ -> 0
@@ -642,10 +616,7 @@ slotWeights value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         named v k = case v of
-          Value.Object inner -> do
-            p <- Object.unwrap inner
-            Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
-            pure (Pair.value p)
+          Value.Object inner -> fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) (Object.unwrap inner))
           _ -> []
         slots v = case v of
           Value.Object inner -> fmap Pair.value (Object.unwrap inner)
@@ -670,19 +641,12 @@ evasionBlockerAtoms :: Value.Value -> Value.Value -> Int
 evasionBlockerAtoms needle value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
-        named k = do
-          p <- pairs
-          Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
-          pure (Pair.value p)
+        named k = fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) pairs)
         isEvasion = any (\v -> case v of Value.String t -> String.unwrap t == Text.pack "ForbidBeingBlocked"; _ -> False) (named "type")
         blockersOf v = case v of
           Value.Object inner ->
             sum
-              ( do
-                  p <- Object.unwrap inner
-                  Monad.guard (String.unwrap (Pair.name p) == Text.pack "blockers")
-                  pure (occurrences needle (Pair.value p))
-              )
+              (fmap (occurrences needle . Pair.value) (filter (\p -> String.unwrap (Pair.name p) == Text.pack "blockers") (Object.unwrap inner)))
           _ -> 0
      in if isEvasion
           then sum (fmap blockersOf (named "value"))
@@ -700,10 +664,7 @@ wishFilterAtoms :: Value.Value -> Value.Value -> Int
 wishFilterAtoms needle value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
-        named k = do
-          p <- pairs
-          Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
-          pure (Pair.value p)
+        named k = fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) pairs)
         isWish = any (\v -> case v of Value.String t -> String.unwrap t == Text.pack "FromOutsideTheGame"; _ -> False) (named "type")
      in if isWish
           then sum (fmap (occurrences needle) (named "value"))
@@ -745,11 +706,7 @@ isTargetStrays value = case value of
         here = fromEnum (any (\p -> nameOf p == Text.pack "type" && Pair.value p == Value.String (String.MkString isTargetTag)) pairs)
      in here
           + sum
-            ( do
-                p <- pairs
-                Monad.guard (not (paid p))
-                pure (isTargetStrays (Pair.value p))
-            )
+            (fmap (isTargetStrays . Pair.value) (filter (not . paid) pairs))
   Value.Array a -> sum (fmap isTargetStrays (Array.unwrap a))
   Value.String _ -> 0
   Value.Null _ -> 0
@@ -771,10 +728,7 @@ manaValueComparisons :: (Text.Text -> Bool) -> Value.Value -> Int
 manaValueComparisons wanted value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
-        named k = do
-          p <- pairs
-          Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
-          pure (Pair.value p)
+        named k = fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) pairs)
         -- An Arm.enum value is its bare tag, a mixed sum's a @type@ key.
         tagOf v = case v of
           Value.Object x -> do
@@ -789,13 +743,7 @@ manaValueComparisons wanted value = case value of
         ownManaValue = case named "operand" of
           [Value.Object x] ->
             Text.pack "Own" `elem` operandTags
-              && any
-                isManaValue
-                ( do
-                    p <- Object.unwrap x
-                    Monad.guard (String.unwrap (Pair.name p) == Text.pack "value")
-                    pure (Pair.value p)
-                )
+              && any (isManaValue . Pair.value) (filter (\p -> String.unwrap (Pair.name p) == Text.pack "value") (Object.unwrap x))
           _ -> False
         measured = any isManaValue (named "measure") || ownManaValue
         here = if measured && any wanted operandTags then 1 else 0 :: Int
@@ -909,10 +857,7 @@ enclosingAmountOffends card = snd (enclosingAmountCounts card) /= 0
 measuredCounterAtoms :: CardSpec.Surveyed -> Int
 measuredCounterAtoms = CardSpec.surveyedWalk (Text.pack "HasCounters") walk
   where
-    named k pairs = do
-      pair <- pairs
-      Monad.guard (String.unwrap (Pair.name pair) == Text.pack k)
-      pure (Pair.value pair)
+    named k pairs = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
     tagged tag v = case v of
       Value.String t -> String.unwrap t == Text.pack tag
       _ -> False
@@ -961,10 +906,7 @@ otherCandidateCounts card
                   keyed k = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
                   typed tag = any (\v -> case v of Value.String t -> String.unwrap t == Text.pack tag; _ -> False) (keyed "type")
                   field name v = case v of
-                    Value.Object x -> do
-                      pair <- Object.unwrap x
-                      Monad.guard (String.unwrap (Pair.name pair) == Text.pack name)
-                      pure (Pair.value pair)
+                    Value.Object x -> fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack name) (Object.unwrap x))
                     _ -> []
                   slotFilters v = case v of
                     Value.Object x -> concatMap (field "filter" . Pair.value) (Object.unwrap x)
@@ -1885,11 +1827,7 @@ enchantedAttackedCounts card
   | otherwise =
       let atoms framing =
             sum
-              ( do
-                  (position, f) <- CardSpec.surveyedFilters card
-                  Monad.guard (framing position)
-                  pure (relationAtomsIn sourceRelation (atomJson f))
-              )
+              (fmap (\(_, f) -> relationAtomsIn sourceRelation (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
        in (atoms sourceFramed, atoms (not . sourceFramed))
 
 -- The atom asked outside `sourceFramed`, the traversal and the codec disagreeing
@@ -1932,11 +1870,7 @@ sourcePoolAnchorCounts :: CardSpec.Surveyed -> (Int, Int)
 sourcePoolAnchorCounts card =
   let atoms framing =
         sum
-          ( do
-              (position, f) <- CardSpec.surveyedFilters card
-              Monad.guard (framing position)
-              pure (sourcePoolAnchorAtoms (atomJson f))
-          )
+          (fmap (\(_, f) -> sourcePoolAnchorAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
    in (atoms sourceFramed, atoms (not . sourceFramed))
 
 -- The atom asked outside `sourceFramed`, or the traversal and the codec
@@ -1953,11 +1887,7 @@ heldByMatchingCounts :: CardSpec.Surveyed -> (Int, Int)
 heldByMatchingCounts card =
   let atoms framing =
         sum
-          ( do
-              (position, f) <- CardSpec.surveyedFilters card
-              Monad.guard (framing position)
-              pure (jsonAtoms (Text.pack "HeldByMatching") (atomJson f))
-          )
+          (fmap (\(_, f) -> jsonAtoms (Text.pack "HeldByMatching") (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
    in (atoms sourceFramed, atoms (not . sourceFramed))
 
 -- The atom asked outside `sourceFramed`, or the traversal and the codec
@@ -2005,10 +1935,7 @@ damageSourceAtoms :: Value.Value -> Int
 damageSourceAtoms value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
-        named k = do
-          p <- pairs
-          Monad.guard (String.unwrap (Pair.name p) == Text.pack k)
-          pure (Pair.value p)
+        named k = fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) pairs)
         tally =
           not
             ( null
@@ -2024,10 +1951,7 @@ damageSourceAtoms value = case value of
               sum
                 ( do
                     Value.Object v <- named "value"
-                    by <- do
-                      q <- Object.unwrap v
-                      Monad.guard (String.unwrap (Pair.name q) == Text.pack "by")
-                      pure (Pair.value q)
+                    by <- fmap Pair.value (filter (\q -> String.unwrap (Pair.name q) == Text.pack "by") (Object.unwrap v))
                     pure (evaluatedAtoms by)
                 )
             else 0
@@ -2217,12 +2141,7 @@ assertAuthors s registry pool label counts authors = do
   Spec.assertEqWith
     s
     "and they are the pool's only ones: unlisted authors"
-    ( do
-        (p, faces) <- pool
-        Monad.guard (uncurry (+) (facesCount faces) > 0)
-        Monad.guard (filed p `Set.notMember` listed)
-        pure (filed p)
-    )
+    (fmap (\(p, _) -> filed p) (filter (\(p, faces) -> (uncurry (+) (facesCount faces) > 0) && (filed p `Set.notMember` listed)) pool))
     []
   Spec.assertEqWith s "and they are the pool's only ones" (sum (fmap (uncurry (+) . facesCount . snd) pool)) (sum (fmap snd authors))
 
@@ -2905,11 +2824,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               castBanFloors criterion
         inPlayerEffects wanted surveyed =
           sum
-            ( do
-                (framing, f) <- CardSpec.surveyedFilters surveyed
-                Monad.guard (elem framing [CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed])
-                pure (manaValueComparisons wanted (encode f))
-            )
+            (fmap (\(_, f) -> manaValueComparisons wanted (encode f)) (filter (\(framing, _) -> elem framing [CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed]) (CardSpec.surveyedFilters surveyed)))
             - sum (fmap (manaValueComparisons wanted . encode) (freeCastSpells (CardSpec.surveyedFace surveyed)))
             - sum
               ( do
@@ -4215,11 +4130,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         atoms = decodedAtoms "DealtDamageTo" bySource
         admitted c =
           sum
-            ( do
-                (framing, f) <- CardSpec.surveyedFilters c
-                Monad.guard (elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot])
-                pure (atoms (atomJson f))
-            )
+            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot]) (CardSpec.surveyedFilters c)))
         outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's damage is filled" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4248,11 +4159,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         atoms = decodedAtoms "CrewedThisTurn" bySource
         admitted c =
           sum
-            ( do
-                (framing, f) <- CardSpec.surveyedFilters c
-                Monad.guard (elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed])
-                pure (atoms (atomJson f))
-            )
+            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed]) (CardSpec.surveyedFilters c)))
         outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's crewing is filled" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4286,11 +4193,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         atoms = decodedAtoms "DealtDamageTo" bySlot
         admitted c =
           sum
-            ( do
-                (framing, f) <- CardSpec.surveyedFilters c
-                Monad.guard (framing == CardSpec.InTargetSlot)
-                pure (atoms (atomJson f))
-            )
+            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> framing == CardSpec.InTargetSlot) (CardSpec.surveyedFilters c)))
         outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only in a target slot" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4343,11 +4246,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let atoms = jsonAtoms (Text.pack "BecameSource")
         admitted c =
           sum
-            ( do
-                (framing, f) <- CardSpec.surveyedFilters c
-                Monad.guard (elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed])
-                pure (atoms (atomJson f))
-            )
+            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed]) (CardSpec.surveyedFilters c)))
         outside c = CardSpec.surveyedAtoms (Text.pack "BecameSource") c - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's earlier incarnation is filled" (fmap (S.nameOf . Printing.card) offenders) []
@@ -5544,11 +5443,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the operand is written only in an admitted position"
-      ( do
-          (p, faces) <- pool
-          Monad.guard (any yoursOffends faces)
-          pure (S.nameOf (Printing.card p))
-      )
+      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> any yoursOffends faces) pool))
       []
     mizzix <- S.printingOf s registry "Mizzix of the Izmagnus"
     Spec.assertEqWith s "Mizzix's is in its trigger condition" (yoursCounts (CardSpec.survey (S.combinedFace mizzix))) (1, 0)
@@ -5617,11 +5512,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "ProducedBy rides only an alternative cost"
-      ( do
-          p <- ps
-          Monad.guard (CardSpec.anyFace producedByOffends (Printing.card p))
-          pure (S.nameOf (Printing.card p))
-      )
+      (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFace producedByOffends . Printing.card) ps))
       []
     rhox <- S.printingOf s registry "Security Rhox"
     Spec.assertBool s (not (producedByOffends (S.combinedFace rhox))) "Security Rhox's spend rule is accepted"
@@ -5639,11 +5530,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "no departure's record is asked IsFaceDown"
-      ( do
-          (p, faces) <- pool
-          Monad.guard (any ((/= 0) . asked . CardSpec.surveyedFace) faces)
-          pure (S.nameOf (Printing.card p))
-      )
+      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> any ((/= 0) . asked . CardSpec.surveyedFace) faces) pool))
       []
     pursuit <- S.printingOf s registry "Cryptic Pursuit"
     Spec.assertEqWith s "Cryptic Pursuit's battlefield departure is accepted" (asked (S.combinedFace pursuit)) 0

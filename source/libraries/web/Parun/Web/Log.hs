@@ -73,10 +73,7 @@ unseen naming seen view =
           | t == turn -> from n
           | t + 1 == turn -> told naming view (List.genericDrop n (PlayerView.witnessedLastTurn view)) <> from 0
         _ ->
-          ( do
-              Monad.guard (before > 0 || not (PlayerView.begun view))
-              [MkPregame]
-          )
+          (Monad.guard (before > 0 || not (PlayerView.begun view)) *> [MkPregame])
             <> from 0
    in (Map.insert mark (turn, Natural.length entries) seen, missed)
   where
@@ -135,10 +132,7 @@ sentence naming viewer entry = case entry of
 -- | The entries less each heading with no event under it: a turn nothing
 -- has happened in yet, or one whose events a cut left out.
 headed :: (x -> Entry) -> [x] -> [x]
-headed entry xs = do
-  (x, next) <- zip xs (fmap Just (drop 1 xs) <> [Nothing])
-  Monad.guard (not (isTurn (entry x)) || maybe False (not . isTurn . entry) next)
-  pure x
+headed entry xs = fmap fst (filter (\(x, next) -> not (isTurn (entry x)) || maybe False (not . isTurn . entry) next) (zip xs (fmap Just (drop 1 xs) <> [Nothing])))
 
 -- | Whether an entry is a heading.
 isTurn :: Entry -> Bool
@@ -165,9 +159,7 @@ item naming viewer linked fresh entry = case entry of
               Monad.guard fresh
               ["fresh"]
           )
-            <> do
-              Monad.guard isMinor
-              ["minor"]
+            <> (Monad.guard isMinor *> ["minor"])
         )
         []
         (maybe (Mana.rich t) (\(known, reading) -> linking known reading t) linked)
@@ -196,11 +188,7 @@ grouped naming viewer linked lit entries =
                          "ul"
                          ["log-list"]
                          []
-                         ( do
-                             (j, i', e) <- items
-                             Monad.guard (not (isTurn e))
-                             pure (Text.pack (show i'), item naming viewer (linked j) (lit i') e)
-                         )
+                         (fmap (\(j, i', e) -> (Text.pack (show i'), item naming viewer (linked j) (lit i') e)) (filter (\(_, _, e) -> not (isTurn e)) items))
                      ]
             )
           ]

@@ -868,11 +868,7 @@ leaf before entry closed
 libraryOrder :: (Eq a) => [a] -> [a] -> [a] -> [a]
 libraryOrder before entry closed =
   let stayed = filter (\x -> elem x before || notElem x entry) closed
-      taken = do
-        (i, x) <- zip [0 :: Int ..] before
-        Monad.guard (notElem x entry)
-        Monad.guard (notElem x closed)
-        pure (i, x)
+      taken = fmap (\(i, x) -> (i, x)) (filter (\(_, x) -> notElem x entry && notElem x closed) (zip [0 :: Int ..] before))
    in putBackAt stayed taken
 
 -- A library the WHOLE action is reversed over, CR 734.1's last sentence still

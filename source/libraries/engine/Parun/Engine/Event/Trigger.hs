@@ -3624,10 +3624,7 @@ stateTriggers given boards live = List.foldl' widen (armedOn given live) (revers
     held k = length . filter ((== k) . key)
     widen acc board =
       let earlier = armedOn Nothing board
-       in acc <> do
-            (before, pending) <- zip (List.inits earlier) earlier
-            Monad.guard (held (key pending) before >= held (key pending) acc)
-            pure pending
+       in acc <> fmap snd (filter (\(before, pending) -> held (key pending) before >= held (key pending) acc) (zip (List.inits earlier) earlier))
 
 -- CR 603.7a's floor is the watermark's job, and is all an ordinary entry
 -- needs. This is the card's OWN further restriction: an ability printed "on

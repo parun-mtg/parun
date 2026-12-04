@@ -242,10 +242,7 @@ home shell = go
             shown
               { Home.problem = Loading.problem (loading now),
                 Home.finished = games,
-                Home.saved = do
-                  name <- foldMap Map.keys (deckFiles now)
-                  Monad.guard (DeckBrowser.isSaved name)
-                  pure (Home.MkDeck name (snd (DeckBrowser.describe (titles now) name)) (Map.findWithDefault Set.empty name (palette now)) (Map.lookup name (deckSizes now)))
+                Home.saved = fmap (\name -> Home.MkDeck name (snd (DeckBrowser.describe (titles now) name)) (Map.findWithDefault Set.empty name (palette now)) (Map.lookup name (deckSizes now))) (filter DeckBrowser.isSaved (foldMap Map.keys (deckFiles now)))
               }
       Browser.display (page shell) (framed Bar.MkHome (fmap Screen.MkHome (Home.view current)))
       woke <- await shell
@@ -363,11 +360,7 @@ lobby shell initial said pending = do
       (named, listed) <- deckColouring shell
       fmap Map.fromList
         . Monad.forM
-          ( do
-              (i, invite) <- Map.toList (Lobby.invites current)
-              Monad.guard (Lobby.connected invite)
-              pure (Lobby.linkNumber invite, Link.MkMatchup (Lobby.placesFor named listed i current) (Lobby.told current))
-          )
+          (fmap (\(i, invite) -> (Lobby.linkNumber invite, Link.MkMatchup (Lobby.placesFor named listed i current) (Lobby.told current))) (filter (\(_, invite) -> Lobby.connected invite) (Map.toList (Lobby.invites current))))
         $ \(n, news) -> do
           Monad.when (Map.lookup n told /= Just news) $ Link.send (Browser.channel (page shell) (build shell) n) news
           pure (n, news)
@@ -637,9 +630,7 @@ builder shell deck back = do
     Nothing ->
       pure
         (Builder.new [])
-          { Builder.notices = do
-              Monad.guard (Maybe.isJust deck)
-              [Text.pack "That deck could not be opened, so this is a new one."]
+          { Builder.notices = Monad.guard (Maybe.isJust deck) *> [Text.pack "That deck could not be opened, so this is a new one."]
           }
   go initial Nothing back
   where

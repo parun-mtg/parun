@@ -379,10 +379,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
           Oracle.MkDescribed
             Oracle.Static
             shown
-            ( do
-                Monad.guard worded
-                [Text.pack "Worded."]
-            )
+            (Monad.guard worded *> [Text.pack "Worded."])
     Spec.assertEq s (Map.fromList [("C", (1, 2)), ("D", (0, 1))]) (Oracle.blockers [ability "A B" True, ability "A C" False, ability "C D" False, ability "B" False, Oracle.MkDescribed Oracle.Unread "E" []])
 
   -- A second instruction for the same player drops the subject; for another

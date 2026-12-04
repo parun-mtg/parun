@@ -213,10 +213,7 @@ plainName reply = Text.unwords (filter (not . Text.null) (go reply))
       R.Array xs -> concatMap go xs
       R.Object pairs
         | Just (R.Text tag) <- lookup (Text.pack "type") pairs ->
-            ( do
-                Monad.guard (tag `notElem` fmap Text.pack ["Fixed", "And", "Literal", "Exactly"])
-                [Text.toLower (Wording.spaced tag)]
-            )
+            (Monad.guard (tag `notElem` fmap Text.pack ["Fixed", "And", "Literal", "Exactly"]) *> [Text.toLower (Wording.spaced tag)])
               <> foldMap go (lookup (Text.pack "value") pairs)
         | otherwise -> concatMap (go . snd) pairs
 
@@ -446,10 +443,7 @@ sourcedName noun view entry =
 unitName :: ManaUnit.ManaUnit -> Text.Text
 unitName unit =
   let notes =
-        ( do
-            Monad.guard (Set.member ProductionTag.Snow (ManaUnit.tags unit))
-            [Text.pack "from a snow source"]
-        )
+        (Monad.guard (Set.member ProductionTag.Snow (ManaUnit.tags unit)) *> [Text.pack "from a snow source"])
           <> ( do
                  ProductionTag.Subtype st <- Set.toList (ManaUnit.tags unit)
                  pure (Text.pack "from a " <> Subtype.subtypeWord st)
@@ -470,9 +464,7 @@ unitName unit =
                  Monad.guard (Maybe.isJust (ManaUnit.restriction unit))
                  [Text.pack "restricted"]
              )
-          <> do
-            Monad.guard (Maybe.isJust (ManaUnit.rider unit) || Maybe.isJust (ManaUnit.spendTrigger unit))
-            [Text.pack "with an effect when spent"]
+          <> (Monad.guard (Maybe.isJust (ManaUnit.rider unit) || Maybe.isJust (ManaUnit.spendTrigger unit)) *> [Text.pack "with an effect when spent"])
       article noun = (if Text.take 1 noun `elem` fmap Text.singleton "aeiou" then Text.pack "an " else Text.pack "a ") <> noun
    in Text.pack "{" <> Wording.manaType (ManaUnit.manaType unit) <> Text.pack "}" <> (if null notes then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") notes <> Text.pack ")")
 
@@ -608,11 +600,7 @@ amountKeyName naming view key
 told :: Naming.Naming -> PlayerView.PlayerView -> Text.Text -> R.Reply -> [Text.Text]
 told naming view self offer = case offer of
   R.Object pairs ->
-    do
-      (key, reply) <- pairs
-      Monad.guard (key `notElem` fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind"])
-      Monad.guard (reply /= R.Array [])
-      pure (label key <> Text.pack ": " <> value key reply)
+    fmap (\(key, reply) -> label key <> Text.pack ": " <> value key reply) (filter (\(key, reply) -> (key `notElem` fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind"]) && (reply /= R.Array [])) pairs)
   _ -> []
   where
     label key = capitalised (Wording.spaced key)

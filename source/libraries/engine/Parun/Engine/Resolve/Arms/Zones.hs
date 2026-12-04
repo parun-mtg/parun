@@ -1144,13 +1144,8 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             others = ListUtils.nubOrd (concatMap boundBy otherBindings)
             otherPlayers = foldMap playersBy otherBindings
             parts =
-              ( do
-                  Monad.guard (not (null others))
-                  [Binding.toObjects (Seq.fromList others)]
-              )
-                <> do
-                  Monad.guard (not (Set.null otherPlayers))
-                  [Binding.toPlayers otherPlayers]
+              (Monad.guard (not (null others)) *> [Binding.toObjects (Seq.fromList others)])
+                <> (Monad.guard (not (Set.null otherPlayers)) *> [Binding.toPlayers otherPlayers])
          in case parts of
               [] -> Map.empty
               first : rest -> Map.singleton Binding.chosenForOthers (List.foldl' Common.joinAcross first rest)
@@ -2192,12 +2187,7 @@ exchangeLifeTotals settle resolving source controller legal (LifeExchange.MkLife
             thatChange <- Common.changeLifeByDelta settle that (thisLife - thatLife)
             pure
               ( sum
-                  ( do
-                      (pid, change) <- [(this, thisChange), (that, thatChange)]
-                      Monad.guard (pid == controller)
-                      Monad.guard (change < 0)
-                      pure (negate change)
-                  )
+                  (fmap (\(_, change) -> negate change) (filter (\(pid, change) -> (pid == controller) && (change < 0)) [(this, thisChange), (that, thatChange)]))
               )
       tallied lost
     -- CR 701.12a: if the entire exchange can't be completed, no part of it

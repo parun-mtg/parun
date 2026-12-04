@@ -2854,10 +2854,7 @@ nullSummonerSpec s registry = Spec.describe s "Null Summoner" $ do
                   { Seat.hand = Seq.fromList (if castIt then [zombify, summoner] else [zombify]),
                     Seat.graveyard =
                       Seq.fromList
-                        ( do
-                            Monad.guard (not castIt)
-                            [summoner]
-                        )
+                        (Monad.guard (not castIt) *> [summoner])
                   }
                   :| [S.hand S.bob [S.cardSetup "Hill Giant"], S.hand S.carol [S.cardSetup "Grizzly Bears"]]
               )
@@ -2980,10 +2977,7 @@ uldarosSpec s registry = Spec.describe s "Uldaros Theorix" $ do
                   { Seat.hand = Seq.fromList (if castIt then [zombify, uldaros] else [zombify]),
                     Seat.graveyard =
                       Seq.fromList
-                        ( S.cardSetup "Shock" : do
-                            Monad.guard (not castIt)
-                            [uldaros]
-                        )
+                        (S.cardSetup "Shock" : (Monad.guard (not castIt) *> [uldaros]))
                   }
                   :| [S.playerSetup S.bob, S.playerSetup S.carol]
               )

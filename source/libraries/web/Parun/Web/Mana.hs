@@ -18,9 +18,7 @@ import qualified Parun.Web.Html as Html
 rich :: Text.Text -> [Html.Html msg]
 rich t =
   let (before, rest) = Text.break (\c -> c == '{' || c == '[') t
-      plain = do
-        Monad.guard (not (Text.null before))
-        [Element.text before]
+      plain = Monad.guard (not (Text.null before)) *> [Element.text before]
    in case Text.uncons rest of
         Nothing -> plain
         Just (opening, afterOpening) ->

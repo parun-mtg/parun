@@ -3,7 +3,6 @@
 -- Parun.Engine.Resolve.Effect.runLaterPayment's, this module being below it.
 module Parun.Engine.LaterPayment where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import qualified Parun.Engine.Cost as Cost
@@ -24,11 +23,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- action being neither a cast nor an activation (EndEffect.canEnd's reason).
 payable :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Timestamp.Timestamp)]
 payable pid gs =
-  do
-    row <- StoredEffects.laterPayments (GameState.stored gs)
-    Monad.guard (PreventionRider.controller (ActiveLaterPayment.payoff row) == pid)
-    Monad.guard (Cost.canPay PaymentSubject.ForNeither pid (sourceOf row) (ActiveLaterPayment.cost row) gs)
-    pure (sourceOf row, ActiveLaterPayment.createdAt row)
+  fmap (\row -> (sourceOf row, ActiveLaterPayment.createdAt row)) (filter (\row -> (PreventionRider.controller (ActiveLaterPayment.payoff row) == pid) && Cost.canPay PaymentSubject.ForNeither pid (sourceOf row) (ActiveLaterPayment.cost row) gs) (StoredEffects.laterPayments (GameState.stored gs)))
 
 sourceOf :: ActiveLaterPayment.ActiveLaterPayment -> ObjectId.ObjectId
 sourceOf = PreventionRider.source . ActiveLaterPayment.payoff

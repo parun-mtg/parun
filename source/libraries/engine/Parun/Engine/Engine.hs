@@ -382,11 +382,7 @@ determineUntap pid = do
       restrictions = UntapRestriction.gathered pcs ids gs
       holding hold =
         Set.unions
-          ( do
-              (h, named) <- restrictions
-              Monad.guard (h == hold)
-              pure named
-          )
+          (fmap snd (filter (\(h, _) -> h == hold) restrictions))
       prohibited = Set.union (holding UntapHold.Forbidden) (holding UntapHold.Never)
       elective = holding UntapHold.Elective
       caps = do
@@ -2719,9 +2715,7 @@ newTurn extra pid gs =
       -- control (CR 724.1b) runs on through this one's beginning.
       parked = Map.elems (GameState.parkedTurns gs)
       elsewhere taker = any (\r -> Turn.sharesTurn gs (TurnRegisters.activePlayer r) taker) parked
-      begunSoFar = do
-        Monad.guard (not (null (GameState.turnMarkers gs)))
-        [sum (Map.findWithDefault Map.empty TurnKind.AnyTurn (GameState.turnsBegun gs))]
+      begunSoFar = Monad.guard (not (null (GameState.turnMarkers gs))) *> [sum (Map.findWithDefault Map.empty TurnKind.AnyTurn (GameState.turnsBegun gs))]
    in -- CR 603.7a: the one moment a delayed ability armed for "your next turn"
       -- can learn which turn that is, and an entry whose turn has passed be
       -- retired. Applied to the UPDATED state, both answers being read off this

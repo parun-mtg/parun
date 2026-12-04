@@ -648,12 +648,7 @@ spec s registry = Spec.describe s "Search" $ do
         before =
           toInteger
             ( length
-                ( do
-                    oid <- Set.toList (GameState.battlefield gs)
-                    Monad.guard (Projection.View.controllerOf oid gs == Just pid)
-                    Monad.guard (Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid gs)))
-                    pure oid
-                )
+                (filter (\oid -> (Projection.View.controllerOf oid gs == Just pid) && Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid gs))) (Set.toList (GameState.battlefield gs)))
             )
     scores <- traverse (\n -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.rollout (S.fixtureRegistry []) budget lands (pure ()) Engine.resumePriority pid [] gs) (S.seeded n))) [1 .. 8]
     Spec.assertEqWith s "a land more in every seed" scores ((before + 1) <$ scores)
@@ -813,12 +808,7 @@ landPlayed gs = Map.findWithDefault 0 S.bob (GameState.landsPlayed gs) >= 1
 -- The untapped lands seat 2 controls.
 untappedLands :: GameState.GameState -> [ObjectId.ObjectId]
 untappedLands gs =
-  do
-    oid <- Set.toList (GameState.battlefield gs)
-    Monad.guard (Projection.View.controllerOf oid gs == Just S.bob)
-    Monad.guard (Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid gs)))
-    Monad.guard (fmap Object.tapped (Engine.Game.lookupObject oid gs) == Just TapState.Untapped)
-    pure oid
+  filter (\oid -> (Projection.View.controllerOf oid gs == Just S.bob) && Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid gs)) && (fmap Object.tapped (Engine.Game.lookupObject oid gs) == Just TapState.Untapped)) (Set.toList (GameState.battlefield gs))
 
 -- The ids in a player's hand.
 handIds :: GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
@@ -1030,13 +1020,7 @@ alicesTurn s budget gs seed = either (Spec.assertFailure s . Text.unpack) pure =
     seats = Game.consulting registry (Map.fromList [(S.alice, Search.search registry budget Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) Search.unhurried), (S.bob, Game.bot registry)])
     tapped g =
       length
-        ( do
-            oid <- Set.toList (GameState.battlefield g)
-            Monad.guard (Projection.View.controllerOf oid g == Just S.alice)
-            Monad.guard (Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid g)))
-            Monad.guard (fmap Object.tapped (Engine.Game.lookupObject oid g) == Just TapState.Tapped)
-            pure oid
-        )
+        (filter (\oid -> (Projection.View.controllerOf oid g == Just S.alice) && Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid g)) && (fmap Object.tapped (Engine.Game.lookupObject oid g) == Just TapState.Tapped)) (Set.toList (GameState.battlefield g)))
     militia g = any (Set.member (CardName.MkCardName (Text.pack "Volunteer Militia")) . ProjectedCharacteristics.names . (`Projection.project` g)) (Set.toList (GameState.battlefield g))
     go :: Int -> Int -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play m (Maybe (Bool, Int))
     go left most program = case program of

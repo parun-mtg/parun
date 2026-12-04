@@ -159,10 +159,7 @@ view :: Decks -> Html.Html Event
 view screen =
   Element.keyed
     "main"
-    ( ["decks-screen"] <> do
-        Monad.guard (Maybe.isJust (selected screen))
-        ["detailing"]
-    )
+    (["decks-screen"] <> (Monad.guard (Maybe.isJust (selected screen)) *> ["detailing"]))
     []
     [ (Text.pack "browser", browserView screen),
       (Text.pack "detail", detailView screen)
@@ -214,10 +211,7 @@ detailView :: Decks -> Html.Html Event
 detailView screen =
   Element.el
     "aside"
-    ( ["detail"] <> do
-        Monad.guard (Maybe.isNothing (selected screen))
-        ["none"]
-    )
+    (["detail"] <> (Monad.guard (Maybe.isNothing (selected screen)) *> ["none"]))
     [Element.attr "aria-label" (Text.pack "Deck selected")]
     $ case selected screen of
       Nothing ->

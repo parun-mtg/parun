@@ -4,6 +4,7 @@
 module Parun.IngestSpec where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -155,11 +156,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
     Spec.assertBool s (length lines' > 50) "too few payload keywords in the pool"
     Spec.assertEq
       s
-      ( do
-          (k, line) <- lines'
-          Monad.guard (Ingest.keyword line /= Right k)
-          pure (show k, line)
-      )
+      (fmap (Bifunctor.first show) (filter (\(k, line) -> Ingest.keyword line /= Right k) lines'))
       []
 
   -- Each record as script/ingest/candidates.jq writes it, against a card

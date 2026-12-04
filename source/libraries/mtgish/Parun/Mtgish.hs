@@ -943,9 +943,7 @@ trigger n = case Node.tag n of
             _ -> Node.untranslated n
       -- Erosion's "that player" is the AST's HostController, where Soul Bleed's
       -- is Trigger_ThatPlayer.
-      let hostController = do
-            Monad.guard (singlePlayer whose == Just "HostController")
-            [("HostController", Oracle.Trigger.thatPlayer)]
+      let hostController = Monad.guard (singlePlayer whose == Just "HostController") *> [("HostController", Oracle.Trigger.thatPlayer)]
       Right (TriggerCondition.StepBegins (StepBegins.MkStepBegins phase Nothing scope), bound (("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer) : hostController))
 
 -- | A condition of the game's state: an intervening "if" clause's (CR

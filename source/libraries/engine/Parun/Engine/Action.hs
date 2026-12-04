@@ -116,20 +116,14 @@ landPlays offBoard effects pid gs =
           let native =
                 if PlayerEffect.prohibitsPlayingLand (Cast.playedRows effects pid oid Nothing gs) pid oid (Cast.asPlayed oid Nothing gs)
                   then []
-                  else do
-                    (mName, _) <- Game.landFacesOf obj card
-                    Monad.guard (Set.member oid open || permitted oid mName)
-                    pure (oid, mName, False)
+                  else fmap (\(mName, _) -> (oid, mName, False)) (filter (\(mName, _) -> Set.member oid open || permitted oid mName) (Game.landFacesOf obj card))
               -- CR 305.1 / 707.2: a card a play-as-copy permission opens
               -- (Dakkon Blackblade Avatar), played as no face of its own, and
               -- only while some card it could be a copy of may be played now,
               -- CR 101.2's prohibitions and the timing asked of each copy
               -- (Cast.playAsCopyCandidates). Where the card is playable as
               -- itself as well, Cast.playLand asks the printed "may" instead.
-              asCopy = do
-                Monad.guard (null native)
-                Monad.guard (not (null (Cast.playAsCopyCandidates effects pid oid gs)))
-                [(oid, Nothing, True)]
+              asCopy = Monad.guard (null native && not (null (Cast.playAsCopyCandidates effects pid oid gs))) *> [(oid, Nothing, True)]
            in native <> asCopy
         _ -> []
       -- CR 305.1's own zone, which needs no permission.
@@ -376,13 +370,7 @@ legalMenuGiven snapshot pid gs =
       -- action; like one it uses no stack and the player keeps priority.
       shownDieRerolls =
         ListUtils.nubOrd
-          ( do
-              (stated, offer, die, _) <- Dice.shownDieRerolls gs
-              Monad.guard (Projection.controllerOf stated gs == Just pid)
-              Monad.guard (Dice.withinLimit gs pid (Just stated) offer)
-              Monad.guard (all (\cost -> Cost.canPay PaymentSubject.ForNeither pid stated cost gs) (ModifiedRoll.cost offer))
-              pure (Action.RerollShownDie stated die)
-          )
+          (fmap (\(stated, _, die, _) -> Action.RerollShownDie stated die) (filter (\(stated, offer, _, _) -> (Projection.controllerOf stated gs == Just pid) && Dice.withinLimit gs pid (Just stated) offer && all (\cost -> Cost.canPay PaymentSubject.ForNeither pid stated cost gs) (ModifiedRoll.cost offer)) (Dice.shownDieRerolls gs)))
       -- CR 116.2j / 702.106c: any time they have priority, CR 116.2b's window.
       conspiracies = fmap Action.TurnConspiracyFaceUp (Conspiracy.turnable pid gs)
       -- CR 702.29a: a HAND is a source of activations too, not just the
