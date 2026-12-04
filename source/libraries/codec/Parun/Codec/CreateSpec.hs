@@ -48,11 +48,30 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.slot = Nothing,
             Create.creator = you,
             Create.linked = False,
+            Create.investigate = False,
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":2},\"card\":\"Spirit Token\"} "
+  -- CR 701.16a: an investigate writes its flag; any other Create elides it.
+  Spec.it s "MkCreate, an investigate" $
+    Common.assertCodec
+      s
+      codec
+      ( Create.MkCreate
+          { Create.quantity = Quantity.Literal 1,
+            Create.card = Text.pack "Clue Token",
+            Create.riders = plain,
+            Create.slot = Nothing,
+            Create.creator = you,
+            Create.linked = False,
+            Create.investigate = True,
+            Create.die = Nothing,
+            Create.triggeredAbilitiesOf = Nothing
+          }
+      )
+      " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Clue Token\",\"investigate\":true} "
   -- The slot alone. Under the positional payload this and the riders-alone case
   -- below were BOTH the three-element form, told apart by JSON TYPE; two named
   -- keys need no such argument.
@@ -67,6 +86,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.slot = Just (SlotName.MkSlotName (Text.pack "token")),
             Create.creator = you,
             Create.linked = False,
+            Create.investigate = False,
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing
           }
@@ -84,6 +104,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.slot = Nothing,
             Create.creator = you,
             Create.linked = False,
+            Create.investigate = False,
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing
           }
@@ -102,6 +123,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.slot = Nothing,
             Create.creator = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "victim")),
             Create.linked = False,
+            Create.investigate = False,
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing
           }
@@ -118,6 +140,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.slot = Nothing,
             Create.creator = you,
             Create.linked = True,
+            Create.investigate = False,
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Nothing
           }
@@ -135,6 +158,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.slot = Nothing,
             Create.creator = you,
             Create.linked = False,
+            Create.investigate = False,
             Create.die = Just ShownDie.MkShownDie {ShownDie.sides = 6, ShownDie.result = Quantity.InSlot (SlotName.MkSlotName (Text.pack "result"))},
             Create.triggeredAbilitiesOf = Nothing
           }
@@ -153,6 +177,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
             Create.slot = Nothing,
             Create.creator = you,
             Create.linked = False,
+            Create.investigate = False,
             Create.die = Nothing,
             Create.triggeredAbilitiesOf = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")))
           }

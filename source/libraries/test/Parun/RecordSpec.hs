@@ -43,14 +43,17 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Entry as Entry
 import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Format as Format
+import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Limits as Limits
+import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Reference as Reference
@@ -95,15 +98,42 @@ spec s registry = Spec.describe s "Record" $ do
     matchup <- BotSpec.sevens s registry
     let base = saved matchup Seq.empty
         unseated = case Scenario.Type.start base of
-          Start.FromDecks format entrants _ -> base {Scenario.Type.start = Start.FromDecks format entrants (Just (Label.MkLabel (Text.pack "carol")))}
+          Start.FromDecks format entrants _ picked -> base {Scenario.Type.start = Start.FromDecks format entrants (Just (Label.MkLabel (Text.pack "carol"))) picked}
           Start.FromBoard _ -> base
     replayed <- Scenario.run registry unseated
     Spec.assertEq s (either (Just . Scenario.render) (const Nothing) replayed) (Just (Text.pack "carol is active but has no seat"))
 
+  Spec.it s "CR 103.1 a recorded game's replay logs the seat picked to choose who plays first" $ do
+    matchup <- BotSpec.sevens s registry
+    let played = Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Record.recording labels sink] bots (S.seeded 1) Map.empty (Just S.bob) matchup
+        (outcome, (timeline, _)) = State.runState played (Seq.empty, Nothing)
+        scenario = roundTrip (Record.scenario PrintingTable.empty Text.empty GameSettings.plain (Just S.bob) (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, GraveyardOrder.Indifferent, deck)) matchup) timeline)
+        picking e = case e of
+          GameEvent.PickedToChooseStarter {} -> True
+          _ -> False
+    (_, stop) <- Scenario.replay registry Scenario.unkept (Just 0) scenario
+    case stop of
+      Right reached -> Spec.assertEqWith s "logged" (filter picking (fmap LoggedEvent.event (PlayerView.Type.witnessed (PlayerView.viewFor S.alice (Stop.state reached))))) [GameEvent.PickedToChooseStarter S.bob]
+      Left failure -> Spec.assertFailure s (Text.unpack (Scenario.render failure))
+    replayed <- Scenario.run registry scenario
+    case (outcome, replayed) of
+      (Right (_, final), Right gs) -> Spec.assertBool s (gs == final) "the state it ended in"
+      (_, Left failure) -> Spec.assertFailure s (Text.unpack (Scenario.render failure))
+      (Left reason, _) -> Spec.assertFailure s (Text.unpack reason)
+
+  Spec.it s "CR 103.1 a player picked to choose who plays first with no seat fails the scenario" $ do
+    matchup <- BotSpec.sevens s registry
+    let base = saved matchup Seq.empty
+        unseated = case Scenario.Type.start base of
+          Start.FromDecks format entrants starter _ -> base {Scenario.Type.start = Start.FromDecks format entrants starter (Just (Label.MkLabel (Text.pack "carol")))}
+          Start.FromBoard _ -> base
+    replayed <- Scenario.run registry unseated
+    Spec.assertEq s (either (Just . Scenario.render) (const Nothing) replayed) (Just (Text.pack "carol names no seat"))
+
   Spec.it s "a game the web client keeps replays to the state it ended in" $ do
     matchup <- BotSpec.sevens s registry
     let (outcome, timeline) = recorded bots matchup
-        file = Command.rendered (Record.scenario PrintingTable.empty Text.empty GameSettings.plain (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, GraveyardOrder.Indifferent, deck)) matchup) timeline)
+        file = Command.rendered (Record.scenario PrintingTable.empty Text.empty GameSettings.plain Nothing (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, GraveyardOrder.Indifferent, deck)) matchup) timeline)
         kept = History.recordOf 0 0 (Text.pack "build") [] Nothing (Ending.MkFinished (Ending.MkEnding Ending.MkWon [] file Seq.empty S.alice False []))
     case (outcome, kept) of
       (Right (_, final), Just (game, stored)) -> do
@@ -384,9 +414,11 @@ savedWith = savedUnder GameSettings.plain
 
 -- savedWith's scenario of a game played under these options and format.
 savedUnder :: (Stack.HasCallStack) => GameSettings.GameSettings -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
-savedUnder settings orders matchup timeline =
-  let scenario = Record.scenario PrintingTable.empty Text.empty settings (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, Map.findWithDefault GraveyardOrder.Indifferent pid orders, deck)) matchup) timeline
-   in Either.either (error . Text.unpack) id (Codec.decode Codec.Scenario.codec (Codec.encode Codec.Scenario.codec scenario))
+savedUnder settings orders matchup timeline = roundTrip (Record.scenario PrintingTable.empty Text.empty settings Nothing (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, Map.findWithDefault GraveyardOrder.Indifferent pid orders, deck)) matchup) timeline)
+
+-- A scenario as its file reads back.
+roundTrip :: (Stack.HasCallStack) => Scenario.Type.Scenario -> Scenario.Type.Scenario
+roundTrip scenario = Either.either (error . Text.unpack) id (Codec.decode Codec.Scenario.codec (Codec.encode Codec.Scenario.codec scenario))
 
 labels :: Map.Map PlayerId.PlayerId Label.Label
 labels = Map.fromList [(S.alice, Label.MkLabel (Text.pack "alice")), (S.bob, Label.MkLabel (Text.pack "bob"))]

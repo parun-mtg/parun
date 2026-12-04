@@ -69,7 +69,12 @@ type Fold m = forall a. (forall r. Asked.Asked GameState.GameState r -> m r) -> 
 -- (CR 103.1).
 match :: (Monad m) => Fold m -> [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> GameSettings.GameSettings -> Limits.Limits -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m (Result.Result, GameState.GameState)
 match fold observers answerer settings limits orders picked matchup =
-  fold (ask observers answerer) (State.runStateT (Engine.playFrom matchup) (maybe id (Event.recordEvent . GameEvent.PickedToChooseStarter) picked (Map.foldrWithKey Game.setGraveyardOrder (Limit.under limits (Setup.gameWith settings (fmap fst matchup))) orders)))
+  fold (ask observers answerer) (State.runStateT (Engine.playFrom matchup) (pickedToChoose picked (Map.foldrWithKey Game.setGraveyardOrder (Limit.under limits (Setup.gameWith settings (fmap fst matchup))) orders)))
+
+-- | CR 103.1: the game's log opening on the player picked at random to
+-- choose the starting player, if one was.
+pickedToChoose :: Maybe PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+pickedToChoose = maybe id (Event.recordEvent . GameEvent.PickedToChooseStarter)
 
 -- | Whole steps (CR 500.1) from a state, until the game has a result, the
 -- budget is spent, or the predicate holds. In Grand Melee the budget counts

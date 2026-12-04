@@ -861,6 +861,7 @@ playerActed naming reader pid action = case action of
   PlayerAction.SearchLibrary -> Just (acts naming reader pid "searches" <> Text.pack " " <> their reader pid <> Text.pack " library.")
   PlayerAction.Discover -> does "discovers"
   PlayerAction.ScryToBottom -> does "puts scried cards on the bottom"
+  PlayerAction.Investigate -> does "investigates"
   where
     does predicate = Just (acts naming reader pid predicate <> Text.pack ".")
 

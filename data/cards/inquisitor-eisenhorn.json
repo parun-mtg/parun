@@ -206,6 +206,7 @@
                               }
                             ]
                           },
+                          "investigate": true,
                           "quantity": {
                             "type": "InSlot",
                             "value": "thatMuch"

@@ -116,6 +116,7 @@
                               }
                             ]
                           },
+                          "investigate": true,
                           "quantity": {
                             "type": "Count",
                             "value": {

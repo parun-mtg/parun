@@ -93,6 +93,7 @@
                                 }
                               ]
                             },
+                            "investigate": true,
                             "creator": {
                               "type": "InSlot",
                               "value": "player"

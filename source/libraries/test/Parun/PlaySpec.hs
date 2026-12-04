@@ -103,6 +103,7 @@ import qualified Parun.Types.Request as Request
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.Scenario as Scenario
+import qualified Parun.Types.Start as Start
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.TeamId as TeamId
@@ -541,6 +542,12 @@ startingAmong seats options given seed =
 pickedIn :: [Text.Text] -> [Natural.Natural]
 pickedIn reports = filter (\n -> Text.pack ("Seat " <> show n <> " was picked at random to choose who plays first.") `elem` reports) [1, 2, 3]
 
+-- The seat a saved game names as picked to choose who plays first.
+pickedOf :: Start.Start -> Maybe Label.Label
+pickedOf start = case start of
+  Start.FromDecks _ _ _ picked -> picked
+  Start.FromBoard _ -> Nothing
+
 -- A reporter for Command.game, and what it was told so far, in order.
 capturing :: IO (Text.Text -> IO (), IO [Text.Text])
 capturing = do
@@ -571,7 +578,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
             IORef.writeIORef shownRef (Just shown)
             Exception.Extra.throw (Command.MkConceded (Question.seat (Request.question request)))
     (report, reported) <- capturing
-    _ <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    (_, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     reports <- reported
     shown <- IORef.readIORef shownRef
     case (pickedIn reports, shown) of
@@ -585,6 +592,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
               _ -> False
         Spec.assertEqWith s "reported" reports [Text.pack ("Seat " <> show chooser <> " was picked at random to choose who plays first."), Text.pack ("Seat " <> show chooser <> " plays first.")]
         Spec.assertEqWith s "logged" (filter aboutStarting (fmap LoggedEvent.event (PlayerView.Type.witnessed view))) [GameEvent.PickedToChooseStarter pid, GameEvent.StartingPlayerDetermined pid]
+        Spec.assertEqWith s "saved" (pickedOf (Scenario.start recorded)) (Just (Label.MkLabel (Text.pack ("player" <> show chooser))))
         let said' = do
               Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed Map.empty view)
               pure line
