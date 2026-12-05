@@ -54,7 +54,7 @@ jobs:
       - run: cabal configure --enable-optimization --flags=pedantic --jobs --semaphore
       - run: cabal build all
       - if: inputs.test
-        run: cabal run parun -- test --timeout=120s
+        run: cabal run parun -- test --timeout=30s
       - run: mkdir artifact
       - run: cp "$(cabal list-bin -v0 parun)" artifact
         shell: bash
@@ -96,7 +96,7 @@ jobs:
       - run: $MUSL cabal configure --enable-executable-static --enable-optimization --flags=pedantic --jobs --semaphore
       - run: $MUSL cabal build all
       - if: inputs.test
-        run: $MUSL cabal run parun -- test --timeout=120s
+        run: $MUSL cabal run parun -- test --timeout=30s
       - run: mkdir artifact
       - run: cp "$($MUSL cabal list-bin -v0 parun)" artifact
       # ldd exits nonzero on a binary that loads no shared library.

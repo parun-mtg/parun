@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.JsonSchema.Define" $ do
       (document "#/$defs/:~0~1" [Value.pair ":~/" (Schema.toValue Schema.string)])
 
   -- Without define registering its name BEFORE evaluating its body, this does
-  -- not terminate, and the suite's one-second timeout is what says so.
+  -- not terminate, and CI's test timeout is what says so.
   Spec.it s "a self-referential definition terminates" $ do
     let recursive = Define.define (name "Loop") (fmap Schema.nullable recursive)
     Spec.assertEq
