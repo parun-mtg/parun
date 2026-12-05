@@ -35,6 +35,10 @@
           {
             "card": "Plains",
             "label": "p1"
+          },
+          {
+            "card": "Plains",
+            "label": "p2"
           }
         ],
         "hand": [
@@ -141,7 +145,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 701.39, 603.6a: Anafenza, Kin-Tree Spirit bolsters 1 when another nontoken creature you control enters, never for a token",
-  "note": "A nontoken Hill Giant entering bolsters the lowest-toughness creature (Anafenza, toughness 2); the later token does not.",
+  "note": "A nontoken Hill Giant entering bolsters the lowest-toughness creature (Anafenza, toughness 2); the Soldier tokens from Raise the Alarm after it do not bolster again.",
   "timeline": [
     {
       "do": {
@@ -208,6 +212,95 @@
             "type": "PlusOnePlusOne"
           },
           "object": "$giant"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$p1",
+            "$p2"
+          ],
+          "object": "$alarm"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 1,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "$ana"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "$angel"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Soldier Token",
+          "count": 2,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "Soldier Token"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "Soldier Token#2"
         }
       },
       "player": "alice",
