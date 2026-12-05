@@ -48,12 +48,12 @@
             "card": "Hill Giant",
             "label": "mine",
             "tapped": true
-          }
-        ],
-        "hand": [
+          },
           {
             "card": "Thousand Winds",
-            "label": "tw"
+            "faceDown": "Morphed",
+            "label": "tw",
+            "tapped": true
           }
         ],
         "library": [
@@ -200,43 +200,21 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "Thousand Winds bounces each other tapped creature, either player's, and leaves itself and untapped creatures",
+  "description": "Thousand Winds bounces each other tapped creature, either player's, and neither itself though tapped nor an untapped creature",
   "timeline": [
     {
       "do": {
-        "Cast": {
-          "faceDown": true,
+        "Take": {
+          "action": "TurnFaceUp $tw",
           "mana": [
             "$u0",
             "$u1",
             "$u2",
-            null
-          ],
-          "object": "$tw"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Take": {
-          "action": "TurnFaceUp Thousand Winds",
-          "mana": [
             "$u3",
             "$u4",
             "$u5",
             "$u6",
-            "$u7",
-            "$u8",
-            "$u9"
+            null
           ]
         }
       },
