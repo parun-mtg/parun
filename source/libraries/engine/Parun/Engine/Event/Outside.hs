@@ -311,28 +311,28 @@ pickOutside source pid revealed (OutsidePick.MkOutsidePick relation count) = do
 -- one in a game on hold -- `eligible`'s reading, since CR 604.3 leaves nothing
 -- else out there to read.
 outsideDiffering :: Set.Set DifferentIn.DifferentIn -> OutsideCard.OutsideCard -> GameState.GameState -> Maybe (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))
-outsideDiffering axes card gs
-  | Set.null axes = Just Set.empty
-  | otherwise = Filter.differingOf axes . Projection.viewOfCard =<< face
-  where
-    printed printingId = Game.resolveFaceFor Nothing <$> Game.cardOfPrinting printingId gs
-    face = case card of
-      OutsideCard.InPool printingId -> printed printingId
-      OutsideCard.InAnotherGame outerId -> do
-        entry <- Map.lookup outerId (GameState.outsideObjects gs)
-        case OutsideObject.facing entry of
-          Facing.FaceDown state -> Just (Card.faceDownFace (FaceDownState.listed state))
-          Facing.FaceUp -> printed (OutsideObject.printing entry)
+outsideDiffering axes card gs =
+  let printed printingId = Game.resolveFaceFor Nothing <$> Game.cardOfPrinting printingId gs
+      face = case card of
+        OutsideCard.InPool printingId -> printed printingId
+        OutsideCard.InAnotherGame outerId -> do
+          entry <- Map.lookup outerId (GameState.outsideObjects gs)
+          case OutsideObject.facing entry of
+            Facing.FaceDown state -> Just (Card.faceDownFace (FaceDownState.listed state))
+            Facing.FaceUp -> printed (OutsideObject.printing entry)
+   in if Set.null axes
+        then Just Set.empty
+        else Filter.differingOf axes . Projection.viewOfCard =<< face
 
 -- The members, in order, that keep a group apart -- each shares no value with a
 -- member kept ahead of it.
 differingKept :: (Ord v) => (a -> Maybe (Set.Set v)) -> [a] -> [a]
-differingKept valuesOf = go Set.empty
-  where
-    go _ [] = []
-    go seen (x : rest) = case valuesOf x of
-      Just values | Set.disjoint values seen -> x : go (values <> seen) rest
-      _ -> go seen rest
+differingKept valuesOf =
+  let go _ [] = []
+      go seen (x : rest) = case valuesOf x of
+        Just values | Set.disjoint values seen -> x : go (values <> seen) rest
+        _ -> go seen rest
+   in go Set.empty
 
 -- CR 609.3: the most members, up to `cap`, that `differingKept` could keep
 -- together -- searched exhaustively rather than greedily, since a split card's two
@@ -342,19 +342,19 @@ differingKept valuesOf = go Set.empty
 -- pairs a split card with a card sharing one of its names, so a greedy count
 -- reddens nothing.
 mostDifferingOf :: (Ord v) => Natural.Type.Natural -> [Maybe (Set.Set v)] -> Natural.Type.Natural
-mostDifferingOf cap found = go Set.empty 0 0 distinct
-  where
-    admitted = Maybe.catMaybes found
-    -- A member with no value at all shares none, so only the others collapse.
-    distinct = ListUtils.nubOrd (filter (not . Set.null) admitted) <> filter Set.null admitted
-    go seen n best rest
-      | n >= cap = cap
-      | n + List.genericLength rest <= best = best
-      | otherwise = case rest of
-          [] -> max n best
-          values : more ->
-            let taken = if Set.disjoint values seen then go (values <> seen) (n + 1) best more else best
-             in if taken >= cap then cap else go seen n (max best taken) more
+mostDifferingOf cap found =
+  let admitted = Maybe.catMaybes found
+      -- A member with no value at all shares none, so only the others collapse.
+      distinct = ListUtils.nubOrd (filter (not . Set.null) admitted) <> filter Set.null admitted
+      go seen n best rest
+        | n >= cap = cap
+        | n + List.genericLength rest <= best = best
+        | otherwise = case rest of
+            [] -> max n best
+            values : more ->
+              let taken = if Set.disjoint values seen then go (values <> seen) (n + 1) best more else best
+               in if taken >= cap then cap else go seen n (max best taken) more
+   in go Set.empty 0 0 distinct
 
 -- CR 400.11c: what `eligible` admits, with how many copies of each the player
 -- holds -- one for a card in a game on hold. `bringInto` and a search reaching
@@ -375,22 +375,22 @@ outsideOffer predicate source pid gs =
 -- the prompt that chose them wrote its answer into the transcript, and minting
 -- off the state from before it would drop that.
 bringChosen :: (Zone.Zone, LibraryPosition.LibraryPosition) -> Bool -> PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> Game.Type.Game [ObjectId.ObjectId]
-bringChosen arrival revealIt pid chosen = fmap concat . Monad.forM chosen $ \card -> case card of
-  OutsideCard.InPool printingId -> do
-    oid <- State.state (bringIn arrival pid printingId)
-    showIt oid
-    pure [oid]
-  OutsideCard.InAnotherGame outerId -> do
-    arrangeOutside arrival pid outerId
-    gs1 <- State.get
-    case bringInFrom arrival pid outerId gs1 of
-      (Nothing, _) -> pure []
-      (Just oids, gs2) -> do
-        State.put gs2
-        Monad.forM_ oids showIt
-        pure (NonEmpty.toList oids)
-  where
-    showIt oid = Monad.when revealIt (Reveal.reveal RevealCause.Ordinary pid oid)
+bringChosen arrival revealIt pid chosen =
+  let showIt oid = Monad.when revealIt (Reveal.reveal RevealCause.Ordinary pid oid)
+   in fmap concat . Monad.forM chosen $ \card -> case card of
+        OutsideCard.InPool printingId -> do
+          oid <- State.state (bringIn arrival pid printingId)
+          showIt oid
+          pure [oid]
+        OutsideCard.InAnotherGame outerId -> do
+          arrangeOutside arrival pid outerId
+          gs1 <- State.get
+          case bringInFrom arrival pid outerId gs1 of
+            (Nothing, _) -> pure []
+            (Just oids, gs2) -> do
+              State.put gs2
+              Monad.forM_ oids showIt
+              pure (NonEmpty.toList oids)
 
 -- CR 400.11 / 701.23j: an object standing for a card a search found outside
 -- the game, for a later clause of the same resolution to choose among and move

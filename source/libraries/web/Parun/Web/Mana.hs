@@ -17,18 +17,17 @@ import qualified Parun.Web.Html as Html
 -- | The text, each symbol in it drawn; text outside them as it is.
 rich :: Text.Text -> [Html.Html msg]
 rich t =
-  let (before, rest) = Text.break (\c -> c == '{' || c == '[') t
-      plain = Monad.guard (not (Text.null before)) *> [Element.text before]
-   in case Text.uncons rest of
-        Nothing -> plain
-        Just (opening, afterOpening) ->
-          let (inside, closing) = Text.Extra.breakOn (Text.singleton (if opening == '{' then '}' else ']')) afterOpening
-              drawn = if opening == '{' then braced inside else loyalty inside
-           in case drawn of
-                Just html | not (Text.null closing) -> plain <> [html] <> rich (Text.drop 1 closing)
-                _ -> plain <> [Element.text (Text.singleton opening)] <> rich afterOpening
-  where
-    braced inside = if Text.null inside || Text.any (\c -> Char.isSpace c || c == '{') inside then Nothing else Just (symbol inside)
+  let braced inside = if Text.null inside || Text.any (\c -> Char.isSpace c || c == '{') inside then Nothing else Just (symbol inside)
+   in let (before, rest) = Text.break (\c -> c == '{' || c == '[') t
+          plain = Monad.guard (not (Text.null before)) *> [Element.text before]
+       in case Text.uncons rest of
+            Nothing -> plain
+            Just (opening, afterOpening) ->
+              let (inside, closing) = Text.Extra.breakOn (Text.singleton (if opening == '{' then '}' else ']')) afterOpening
+                  drawn = if opening == '{' then braced inside else loyalty inside
+               in case drawn of
+                    Just html | not (Text.null closing) -> plain <> [html] <> rich (Text.drop 1 closing)
+                    _ -> plain <> [Element.text (Text.singleton opening)] <> rich afterOpening
 
 -- | A cost's symbols, drawn.
 cost :: ManaCost.ManaCost -> Html.Html msg
@@ -105,16 +104,16 @@ data Drawing
 
 -- | A colour letter's part.
 coloured :: Text.Text -> Maybe Part
-coloured letter = case Text.unpack letter of
-  "W" -> Just $ tinted "w" MkWhite
-  "U" -> Just $ tinted "u" MkBlue
-  "B" -> Just $ tinted "b" MkBlack
-  "R" -> Just $ tinted "r" MkRed
-  "G" -> Just $ tinted "g" MkGreen
-  "C" -> Just $ tinted "c" MkColorless
-  _ -> Nothing
-  where
-    tinted tint = MkPart (Text.pack tint) . MkMotif
+coloured letter =
+  let tinted tint = MkPart (Text.pack tint) . MkMotif
+   in case Text.unpack letter of
+        "W" -> Just $ tinted "w" MkWhite
+        "U" -> Just $ tinted "u" MkBlue
+        "B" -> Just $ tinted "b" MkBlack
+        "R" -> Just $ tinted "r" MkRed
+        "G" -> Just $ tinted "g" MkGreen
+        "C" -> Just $ tinted "c" MkColorless
+        _ -> Nothing
 
 -- | The motif of a symbol drawn alone on a plain circle.
 standalone :: Text.Text -> Maybe Motif
@@ -164,26 +163,25 @@ drawing inside =
 -- | One symbol, by what is inside its braces.
 symbol :: Text.Text -> Html.Html msg
 symbol inside =
-  let labelled classes = Element.el "span" ("ms" : classes) [Element.attr "title" (Text.pack "{" <> inside <> Text.pack "}"), Element.attr "role" (Text.pack "img"), Element.attr "aria-label" (spoken inside)]
-   in case drawing inside of
-        MkPill letters -> labelled ["ms-generic"] [Element.text letters]
-        MkWhole part -> labelled [] [svg (whole part)]
-        MkSplit first second -> labelled ["hybrid"] [svg [backing first upperLeft, backing second lowerRight, shown first 1.5 18, shown second 12.5 18, rim]]
-        MkHalf part -> labelled ["half"] [svg [Element.el "g" [] [Element.attr "clip-path" (Text.pack "url(#ms-left)")] (whole part)]]
-  where
-    svg = Element.el "svg" [] [Element.attr "viewBox" (Text.pack "0 0 32 32"), Element.attr "aria-hidden" (Text.pack "true")]
-    whole part@(MkPart tint _) = [circle [classOf "bg-" tint] 16, shown part 0 32, rim]
-    circle classes r = Element.el "circle" classes [number "cx" 16, number "cy" 16, number "r" r] []
-    -- An edge, so a pale circle keeps its shape on a pale page.
-    rim = circle ["rim"] 15.5
-    backing (MkPart tint _) d = Element.el "path" [classOf "bg-" tint] [Element.attr "d" (Text.pack d)] []
-    upperLeft = "M27.31 4.69A16 16 0 0 0 4.69 27.31Z"
-    lowerRight = "M27.31 4.69A16 16 0 0 1 4.69 27.31Z"
-    -- A mark in the square from (at, at), size across.
-    shown (MkPart tint mark) at size = case mark of
-      MkMotif motif -> Element.el "use" [classOf "fg-" tint] [Element.attr "href" (Text.pack "#" <> motifId motif), number "x" at, number "y" at, number "width" size, number "height" size] []
-      MkLetters letters -> Element.el "text" [classOf "fg-" tint] [number "x" (at + size / 2), number "y" (at + size / 2), number "font-size" (size * 0.6)] [Element.text letters]
-    classOf prefix tint = prefix <> Text.unpack tint
+  let svg = Element.el "svg" [] [Element.attr "viewBox" (Text.pack "0 0 32 32"), Element.attr "aria-hidden" (Text.pack "true")]
+      whole part@(MkPart tint _) = [circle [classOf "bg-" tint] 16, shown part 0 32, rim]
+      circle classes r = Element.el "circle" classes [number "cx" 16, number "cy" 16, number "r" r] []
+      -- An edge, so a pale circle keeps its shape on a pale page.
+      rim = circle ["rim"] 15.5
+      backing (MkPart tint _) d = Element.el "path" [classOf "bg-" tint] [Element.attr "d" (Text.pack d)] []
+      upperLeft = "M27.31 4.69A16 16 0 0 0 4.69 27.31Z"
+      lowerRight = "M27.31 4.69A16 16 0 0 1 4.69 27.31Z"
+      -- A mark in the square from (at, at), size across.
+      shown (MkPart tint mark) at size = case mark of
+        MkMotif motif -> Element.el "use" [classOf "fg-" tint] [Element.attr "href" (Text.pack "#" <> motifId motif), number "x" at, number "y" at, number "width" size, number "height" size] []
+        MkLetters letters -> Element.el "text" [classOf "fg-" tint] [number "x" (at + size / 2), number "y" (at + size / 2), number "font-size" (size * 0.6)] [Element.text letters]
+      classOf prefix tint = prefix <> Text.unpack tint
+   in let labelled classes = Element.el "span" ("ms" : classes) [Element.attr "title" (Text.pack "{" <> inside <> Text.pack "}"), Element.attr "role" (Text.pack "img"), Element.attr "aria-label" (spoken inside)]
+       in case drawing inside of
+            MkPill letters -> labelled ["ms-generic"] [Element.text letters]
+            MkWhole part -> labelled [] [svg (whole part)]
+            MkSplit first second -> labelled ["hybrid"] [svg [backing first upperLeft, backing second lowerRight, shown first 1.5 18, shown second 12.5 18, rim]]
+            MkHalf part -> labelled ["half"] [svg [Element.el "g" [] [Element.attr "clip-path" (Text.pack "url(#ms-left)")] (whole part)]]
 
 -- | A coordinate attribute, to two decimal places at most.
 number :: String -> Double -> Attribute.Attribute msg

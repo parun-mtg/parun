@@ -91,23 +91,23 @@ withDecks names named titled screen =
           }
 
 update :: Event -> Text.Text -> Decks -> Decks
-update event typed screen = case event of
-  MkBrowse e -> browsed (DeckBrowser.update e typed) screen
-  MkSelect name -> screen {selected = Just name, renaming = Nothing, deleting = Nothing, browser = (browser screen) {DeckBrowser.exporting = Nothing}}
-  MkClose -> screen {selected = Nothing, renaming = Nothing, deleting = Nothing}
-  MkNewDeck -> screen
-  MkPlay _ -> screen
-  MkEdit _ -> screen
-  MkRename -> unexported screen {renaming = fmap (\name -> (snd (DeckBrowser.describe (DeckBrowser.titles (browser screen)) name), [])) (selected screen), deleting = Nothing}
-  MkRenameName -> screen {renaming = fmap (\(_, problems) -> (typed, problems)) (renaming screen)}
-  MkSubmitRename -> screen
-  MkCancelRename -> screen {renaming = Nothing}
-  MkDuplicate _ -> screen
-  MkAskDelete name -> unexported screen {deleting = Just name, renaming = Nothing}
-  MkCancelDelete -> screen {deleting = Nothing}
-  where
-    -- The list shown to copy gives way to the panel opened.
-    unexported = browsed (\b -> b {DeckBrowser.exporting = Nothing})
+update event typed screen =
+  let -- The list shown to copy gives way to the panel opened.
+      unexported = browsed (\b -> b {DeckBrowser.exporting = Nothing})
+   in case event of
+        MkBrowse e -> browsed (DeckBrowser.update e typed) screen
+        MkSelect name -> screen {selected = Just name, renaming = Nothing, deleting = Nothing, browser = (browser screen) {DeckBrowser.exporting = Nothing}}
+        MkClose -> screen {selected = Nothing, renaming = Nothing, deleting = Nothing}
+        MkNewDeck -> screen
+        MkPlay _ -> screen
+        MkEdit _ -> screen
+        MkRename -> unexported screen {renaming = fmap (\name -> (snd (DeckBrowser.describe (DeckBrowser.titles (browser screen)) name), [])) (selected screen), deleting = Nothing}
+        MkRenameName -> screen {renaming = fmap (\(_, problems) -> (typed, problems)) (renaming screen)}
+        MkSubmitRename -> screen
+        MkCancelRename -> screen {renaming = Nothing}
+        MkDuplicate _ -> screen
+        MkAskDelete name -> unexported screen {deleting = Just name, renaming = Nothing}
+        MkCancelDelete -> screen {deleting = Nothing}
 
 -- | The selected deck and the name it is to be renamed to, or why it may
 -- not be: the name is empty or another saved deck's. Its own name is no
@@ -128,13 +128,12 @@ refused problems screen = screen {renaming = fmap (\(typed, _) -> (typed, proble
 -- its own with "-copy", then "-copy-2" and on, the first free.
 copyName :: Seq.Seq Text.Text -> Text.Text -> Text.Text
 copyName names name =
-  let base = name <> Text.pack "-copy"
-      candidates = base : fmap (\n -> base <> Text.pack ("-" <> show n)) [2 :: Int ..]
-   in head' (filter (\candidate -> Foldable.notElem candidate names) candidates)
-  where
-    head' xs = case xs of
-      x : _ -> x
-      [] -> name
+  let head' xs = case xs of
+        x : _ -> x
+        [] -> name
+   in let base = name <> Text.pack "-copy"
+          candidates = base : fmap (\n -> base <> Text.pack ("-" <> show n)) [2 :: Int ..]
+       in head' (filter (\candidate -> Foldable.notElem candidate names) candidates)
 
 -- | The name a copy (copyName) of this saved deck is given, its names
 -- `named`: the deck's own, then what the copy's file adds, "Copy 2".
@@ -169,124 +168,122 @@ view screen =
 -- the shelves, the filters, and the decks shown as tiles.
 browserView :: Decks -> Html.Html Event
 browserView screen =
-  Element.keyed "section" ["browser"] [Element.attr "aria-label" (Text.pack "Decks")] $
-    [ ( Text.pack "head",
-        Element.el
-          "div"
-          ["browser-head"]
-          []
-          [ Element.el "h1" [] [] [Element.string "Decks"],
-            Element.button ["primary", "new-deck"] MkNewDeck [Element.string "New deck"],
-            Element.button ["open-import"] (MkBrowse DeckBrowser.MkOpenImport) [Element.string "Import a deck"]
-          ]
-      )
-    ]
-      <> foldMap (pure . (,) (Text.pack "import") . fmap MkBrowse . DeckBrowser.importView) (DeckBrowser.importing browsing)
-      <> [ (Text.pack "shelves", fmap MkBrowse (DeckBrowser.shelvesView browsing)),
-           (Text.pack "filters", DeckBrowser.filtersView MkBrowse [] browsing),
-           (Text.pack "decks", DeckBrowser.resultsView MkSelect ((== selected screen) . Just) none (DeckBrowser.decks browsing) browsing)
-         ]
-  where
-    browsing = browser screen
-    none =
-      [ Element.el
-          "div"
-          ["empty-shelf"]
-          []
-          [ Element.el "p" [] [] [Element.string "No decks saved in this browser yet."],
+  let browsing = browser screen
+      none =
+        [ Element.el
+            "div"
+            ["empty-shelf"]
+            []
+            [ Element.el "p" [] [] [Element.string "No decks saved in this browser yet."],
+              Element.el
+                "div"
+                ["empty-tools"]
+                []
+                [ Element.button ["new-deck"] MkNewDeck [Element.string "New deck"],
+                  Element.button ["open-import"] (MkBrowse DeckBrowser.MkOpenImport) [Element.string "Import a deck"]
+                ]
+            ]
+        ]
+   in Element.keyed "section" ["browser"] [Element.attr "aria-label" (Text.pack "Decks")] $
+        [ ( Text.pack "head",
             Element.el
               "div"
-              ["empty-tools"]
+              ["browser-head"]
               []
-              [ Element.button ["new-deck"] MkNewDeck [Element.string "New deck"],
+              [ Element.el "h1" [] [] [Element.string "Decks"],
+                Element.button ["primary", "new-deck"] MkNewDeck [Element.string "New deck"],
                 Element.button ["open-import"] (MkBrowse DeckBrowser.MkOpenImport) [Element.string "Import a deck"]
               ]
-          ]
-      ]
+          )
+        ]
+          <> foldMap (pure . (,) (Text.pack "import") . fmap MkBrowse . DeckBrowser.importView) (DeckBrowser.importing browsing)
+          <> [ (Text.pack "shelves", fmap MkBrowse (DeckBrowser.shelvesView browsing)),
+               (Text.pack "filters", DeckBrowser.filtersView MkBrowse [] browsing),
+               (Text.pack "decks", DeckBrowser.resultsView MkSelect ((== selected screen) . Just) none (DeckBrowser.decks browsing) browsing)
+             ]
 
 -- | The deck selected, detailed (DeckBrowser.detailBody), with its actions:
 -- a saved deck's Play, Edit, Rename, Duplicate, Export and Delete, which
 -- asks first; a precon's Play, Edit a copy and Export.
 detailView :: Decks -> Html.Html Event
 detailView screen =
-  Element.el
-    "aside"
-    (["detail"] <> (Monad.guard (Maybe.isNothing (selected screen)) *> ["none"]))
-    [Element.attr "aria-label" (Text.pack "Deck selected")]
-    $ case selected screen of
-      Nothing ->
-        [ Element.el "span" ["eyebrow"] [] [Element.string "Deck"],
-          Element.el "p" ["muted"] [] [Element.string "Pick a deck to see it here."]
-        ]
-      Just name ->
-        [ Element.el
-            "div"
-            ["detail-head"]
-            []
-            [ Element.el "span" ["eyebrow"] [] [Element.string (if DeckBrowser.isSaved name then "Saved deck" else "Precon")],
-              Element.el "button" ["quiet", "close-detail"] [Element.attr "type" (Text.pack "button"), Element.on "click" MkClose, Element.attr "aria-label" (Text.pack "Close the deck")] [Element.string "Close"]
+  let actions name
+        | deleting screen == Just name =
+            [ Element.el
+                "div"
+                ["confirm-delete"]
+                [Element.attr "role" (Text.pack "alertdialog"), Element.attr "aria-label" (Text.pack "Delete this deck?")]
+                [ Element.el "p" [] [] [Element.string "Delete ", Element.el "strong" [] [] [Element.text (snd (DeckBrowser.describe (DeckBrowser.titles (browser screen)) name))], Element.string " from this browser? This cannot be undone."],
+                  Element.el
+                    "div"
+                    ["saved-tools"]
+                    []
+                    [ Element.button ["danger", "delete"] (MkBrowse (DeckBrowser.MkDelete name)) [Element.string "Delete"],
+                      Element.button ["cancel-delete"] MkCancelDelete [Element.string "Cancel"]
+                    ]
+                ]
             ]
-        ]
-          <> DeckBrowser.detailBody (browser screen) name
-          <> actions name
-          <> fmap (fmap MkBrowse) (DeckBrowser.exportedView (browser screen) name)
-  where
-    actions name
-      | deleting screen == Just name =
-          [ Element.el
-              "div"
-              ["confirm-delete"]
-              [Element.attr "role" (Text.pack "alertdialog"), Element.attr "aria-label" (Text.pack "Delete this deck?")]
-              [ Element.el "p" [] [] [Element.string "Delete ", Element.el "strong" [] [] [Element.text (snd (DeckBrowser.describe (DeckBrowser.titles (browser screen)) name))], Element.string " from this browser? This cannot be undone."],
-                Element.el
-                  "div"
-                  ["saved-tools"]
-                  []
-                  [ Element.button ["danger", "delete"] (MkBrowse (DeckBrowser.MkDelete name)) [Element.string "Delete"],
-                    Element.button ["cancel-delete"] MkCancelDelete [Element.string "Cancel"]
-                  ]
-              ]
-          ]
-      | Just (typed, problems) <- renaming screen =
-          [ Element.el "div" ["rename"] [] $
-              [ Element.el "label" [] [Element.attr "for" (Text.pack "rename-name")] [Element.string "New name"],
-                -- Focused as it opens, and Enter in it renames (page.js's
-                -- data-focus and data-enter).
-                Element.el "input" ["rename-name"] [Element.attr "id" (Text.pack "rename-name"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "value" typed, Element.attr "data-focus" Text.empty, Element.attr "data-enter" (Text.pack "save-rename"), Element.on "input" MkRenameName] []
-              ]
-                <> ( do
-                       Monad.guard (not (null problems))
-                       [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) problems)]
-                   )
-                <> [ Element.el
-                       "div"
-                       ["saved-tools"]
-                       []
-                       [ Element.el "button" ["save-rename"] [Element.attr "id" (Text.pack "save-rename"), Element.attr "type" (Text.pack "button"), Element.on "click" MkSubmitRename] [Element.string "Rename"],
-                         Element.button ["cancel-rename"] MkCancelRename [Element.string "Cancel"]
-                       ]
-                   ]
-          ]
-      | DeckBrowser.isSaved name =
-          [ Element.el
-              "div"
-              ["saved-tools"]
-              []
-              [ Element.button ["play"] (MkPlay name) [Element.string "Play"],
-                Element.button ["edit"] (MkEdit name) [Element.string "Edit"],
-                Element.button ["rename-deck"] MkRename [Element.string "Rename"],
-                Element.button ["duplicate"] (MkDuplicate name) [Element.string "Duplicate"],
-                Element.button ["export-deck"] (MkBrowse (DeckBrowser.MkExport name)) [Element.string "Export"],
-                Element.button ["danger", "delete"] (MkAskDelete name) [Element.string "Delete"]
-              ]
-          ]
-      | otherwise =
-          [ Element.el
-              "div"
-              ["saved-tools"]
-              []
-              [ Element.button ["play"] (MkPlay name) [Element.string "Play"],
-                Element.button ["edit"] (MkEdit name) [Element.string "Edit a copy"],
-                Element.button ["export-deck"] (MkBrowse (DeckBrowser.MkExport name)) [Element.string "Export"]
-              ]
-          ]
+        | Just (typed, problems) <- renaming screen =
+            [ Element.el "div" ["rename"] [] $
+                [ Element.el "label" [] [Element.attr "for" (Text.pack "rename-name")] [Element.string "New name"],
+                  -- Focused as it opens, and Enter in it renames (page.js's
+                  -- data-focus and data-enter).
+                  Element.el "input" ["rename-name"] [Element.attr "id" (Text.pack "rename-name"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "value" typed, Element.attr "data-focus" Text.empty, Element.attr "data-enter" (Text.pack "save-rename"), Element.on "input" MkRenameName] []
+                ]
+                  <> ( do
+                         Monad.guard (not (null problems))
+                         [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) problems)]
+                     )
+                  <> [ Element.el
+                         "div"
+                         ["saved-tools"]
+                         []
+                         [ Element.el "button" ["save-rename"] [Element.attr "id" (Text.pack "save-rename"), Element.attr "type" (Text.pack "button"), Element.on "click" MkSubmitRename] [Element.string "Rename"],
+                           Element.button ["cancel-rename"] MkCancelRename [Element.string "Cancel"]
+                         ]
+                     ]
+            ]
+        | DeckBrowser.isSaved name =
+            [ Element.el
+                "div"
+                ["saved-tools"]
+                []
+                [ Element.button ["play"] (MkPlay name) [Element.string "Play"],
+                  Element.button ["edit"] (MkEdit name) [Element.string "Edit"],
+                  Element.button ["rename-deck"] MkRename [Element.string "Rename"],
+                  Element.button ["duplicate"] (MkDuplicate name) [Element.string "Duplicate"],
+                  Element.button ["export-deck"] (MkBrowse (DeckBrowser.MkExport name)) [Element.string "Export"],
+                  Element.button ["danger", "delete"] (MkAskDelete name) [Element.string "Delete"]
+                ]
+            ]
+        | otherwise =
+            [ Element.el
+                "div"
+                ["saved-tools"]
+                []
+                [ Element.button ["play"] (MkPlay name) [Element.string "Play"],
+                  Element.button ["edit"] (MkEdit name) [Element.string "Edit a copy"],
+                  Element.button ["export-deck"] (MkBrowse (DeckBrowser.MkExport name)) [Element.string "Export"]
+                ]
+            ]
+   in Element.el
+        "aside"
+        (["detail"] <> (Monad.guard (Maybe.isNothing (selected screen)) *> ["none"]))
+        [Element.attr "aria-label" (Text.pack "Deck selected")]
+        $ case selected screen of
+          Nothing ->
+            [ Element.el "span" ["eyebrow"] [] [Element.string "Deck"],
+              Element.el "p" ["muted"] [] [Element.string "Pick a deck to see it here."]
+            ]
+          Just name ->
+            [ Element.el
+                "div"
+                ["detail-head"]
+                []
+                [ Element.el "span" ["eyebrow"] [] [Element.string (if DeckBrowser.isSaved name then "Saved deck" else "Precon")],
+                  Element.el "button" ["quiet", "close-detail"] [Element.attr "type" (Text.pack "button"), Element.on "click" MkClose, Element.attr "aria-label" (Text.pack "Close the deck")] [Element.string "Close"]
+                ]
+            ]
+              <> DeckBrowser.detailBody (browser screen) name
+              <> actions name
+              <> fmap (fmap MkBrowse) (DeckBrowser.exportedView (browser screen) name)

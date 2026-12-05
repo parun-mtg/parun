@@ -43,36 +43,35 @@ import qualified Parun.Types.Subtype as Subtype
 -- holds "//", with `printings` for its printing table and the sticker sheets
 -- parun ships.
 withPool :: (Stack.HasCallStack) => DataRoot.DataRoot -> String -> (Registry.Registry IO -> IO a) -> IO a
-withPool dataRoot label action = do
-  sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
-  bySlug <- either (\(file, problem) -> Exception.Extra.throw (userError (file <> ": " <> Text.unpack problem))) pure (Registry.sheetsBySlug sheets)
-  piker <- S.pikerJson dataRoot
-  waxWane <- S.waxWaneJson dataRoot
-  angel <- S.committedJson dataRoot angelFile
-  phytomedic <- S.committedJson dataRoot "emergency-phytomedic-seed-suture.json"
-  cars <- S.committedJson dataRoot "bumper-cars.json"
-  spires <- S.committedJson dataRoot "cryptic-spires.json"
-  piper <- S.committedJson dataRoot "the-prismatic-piper.json"
-  spdr <- S.committedJson dataRoot "sp-dr-piloted-by-peni.json"
-  noted <- traverse (\file -> fmap ((,) file) (S.committedJson dataRoot file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json"]
-  S.withCorpusDir label ([("goblin-piker.json", piker), ("wax-wane.json", waxWane), (angelFile, angel), ("emergency-phytomedic-seed-suture.json", phytomedic), ("bumper-cars.json", cars), ("cryptic-spires.json", spires), ("the-prismatic-piper.json", piper), ("sp-dr-piloted-by-peni.json", spdr)] <> noted) (Registry.fileRegistry >=> action . withData bySlug)
-  where
-    angelFile = "blossom-blessed-angel-seed-suture.json"
-    withData bySlug registry = registry {Registry.printings = printings, Registry.stickerSheets = bySlug}
+withPool dataRoot label action =
+  let angelFile = "blossom-blessed-angel-seed-suture.json"
+      withData bySlug registry = registry {Registry.printings = printings, Registry.stickerSheets = bySlug}
+   in do
+        sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
+        bySlug <- either (\(file, problem) -> Exception.Extra.throw (userError (file <> ": " <> Text.unpack problem))) pure (Registry.sheetsBySlug sheets)
+        piker <- S.pikerJson dataRoot
+        waxWane <- S.waxWaneJson dataRoot
+        angel <- S.committedJson dataRoot angelFile
+        phytomedic <- S.committedJson dataRoot "emergency-phytomedic-seed-suture.json"
+        cars <- S.committedJson dataRoot "bumper-cars.json"
+        spires <- S.committedJson dataRoot "cryptic-spires.json"
+        piper <- S.committedJson dataRoot "the-prismatic-piper.json"
+        spdr <- S.committedJson dataRoot "sp-dr-piloted-by-peni.json"
+        noted <- traverse (\file -> fmap ((,) file) (S.committedJson dataRoot file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json"]
+        S.withCorpusDir label ([("goblin-piker.json", piker), ("wax-wane.json", waxWane), (angelFile, angel), ("emergency-phytomedic-seed-suture.json", phytomedic), ("bumper-cars.json", cars), ("cryptic-spires.json", spires), ("the-prismatic-piper.json", piper), ("sp-dr-piloted-by-peni.json", spdr)] <> noted) (Registry.fileRegistry >=> action . withData bySlug)
 
 -- Two Bumper Cars printings and a Goblin Piker, as data/printings.json holds
 -- them.
 printings :: PrintingTable.PrintingTable
 printings =
-  PrintingTable.MkPrintingTable
-    (Text.pack "2026-11-07")
-    ( Map.fromList
-        [ (Text.pack "M10", Map.singleton (Text.pack "146") (entry "Goblin Piker" [])),
-          (Text.pack "UNF", Map.fromList [(Text.pack "202a", entry "Bumper Cars" [2, 3, 6]), (Text.pack "202f", entry "Bumper Cars" [4, 5, 6])])
-        ]
-    )
-  where
-    entry name lights = PrintingEntry.MkPrintingEntry (Text.pack name) (Set.fromList lights)
+  let entry name lights = PrintingEntry.MkPrintingEntry (Text.pack name) (Set.fromList lights)
+   in PrintingTable.MkPrintingTable
+        (Text.pack "2026-11-07")
+        ( Map.fromList
+            [ (Text.pack "M10", Map.singleton (Text.pack "146") (entry "Goblin Piker" [])),
+              (Text.pack "UNF", Map.fromList [(Text.pack "202a", entry "Bumper Cars" [2, 3, 6]), (Text.pack "202f", entry "Bumper Cars" [4, 5, 6])])
+            ]
+        )
 
 -- The lights of each printing in a deck's Attraction deck, by count.
 attractionLights :: Deck.Deck -> [(Set.Set Natural.Natural, Natural.Natural)]

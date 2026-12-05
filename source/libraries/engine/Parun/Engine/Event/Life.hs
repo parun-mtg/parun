@@ -55,11 +55,11 @@ lifeChanged direction cause pid amount gs =
 -- death Wrath of God causes is Wrath of God's. See docs/decisions.md, "Which spell
 -- or ability causes a gain or a draw a replacement substitutes".
 lifeCause :: GameState.GameState -> Maybe Cause.Cause
-lifeCause gs = case Scratch.causing scratch of
-  Just causing | Just replaced <- Map.lookup (Cause.source causing) (Scratch.substituting scratch) -> Just replaced
-  causing -> causing
-  where
-    scratch = GameState.scratch gs
+lifeCause gs =
+  let scratch = GameState.scratch gs
+   in case Scratch.causing scratch of
+        Just causing | Just replaced <- Map.lookup (Cause.source causing) (Scratch.substituting scratch) -> Just replaced
+        causing -> causing
 
 lifeChangeEvent :: LifeDirection.LifeDirection -> LifeChange.LifeChange -> GameEvent.GameEvent
 lifeChangeEvent direction = case direction of

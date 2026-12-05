@@ -2984,78 +2984,78 @@ inGraveyardNamed name gs = length (filter (nameOnStack (CardName.MkCardName $ Te
 -- which offered candidate the answerer takes. Henzie, settled by S.addPermanent,
 -- attacks for 3 in every case, so a hasty creature is bob's SECOND 3.
 henzieSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-henzieSpec s registry = Spec.describe s "Henzie" $ do
-  Spec.it s "CR 601.2b Henzie's blitz at a Hill Giant's own cost can be chosen, and it attacks, is sacrificed and draws; the equal printed cost does neither" $ do
-    (giantId, board) <- henzieBoard s registry "Hill Giant"
-    let blitzed = throughEndStep (castResolved (announcingBlitz True) giantId board)
-        printed = throughEndStep (castResolved (announcingBlitz False) giantId board)
-        drew gs = 3 - length (Game.zoneMembers Zone.Library S.alice gs)
-    Spec.assertEqWith s "CR 702.152a the blitzed Giant attacked bob beside Henzie, was sacrificed at the end step and drew a card" (S.lifeOf S.bob blitzed, namedOnBattlefield "Hill Giant" blitzed, drew blitzed) (Just 14, [], 1)
-    Spec.assertEqWith s "cast for its printed cost it neither attacked nor was sacrificed nor drew" (S.lifeOf S.bob printed, length (namedOnBattlefield "Hill Giant" printed), drew printed) (Just 17, 1, 0)
-    Spec.assertEqWith s "CR 601.2b both candidates were offered, at one cost" (fmap (\c -> (isBlitz (CandidateCost.keyword c), CandidateCost.cost c)) (offeredCosts giantId board)) [(False, giantCost), (True, giantCost)]
-  Spec.it s "CR 702.152a Henzie gives a Goblin Hero, of mana value 3, no blitz to choose" $ do
-    (heroId, board) <- henzieBoard s registry "Goblin Hero"
-    let cast = throughEndStep (castResolved (announcingBlitz True) heroId board)
-    Spec.assertEqWith s "the Hero stayed and did not attack" (S.lifeOf S.bob cast, length (namedOnBattlefield "Goblin Hero" cast)) (Just 17, 1)
-    Spec.assertEqWith s "no cost was asked" (offeredCosts heroId board) []
-  -- CR 601.2f / 903.8 on Henzie's second sentence, "Blitz costs you pay cost {1}
-  -- less for each time you've cast your commander from the command zone this
-  -- game": alice's tally holds one cast each of two commanders, which Commander's
-  -- Insignia's ruling sums for a partner pair, so the blitzed Giant costs {1}{R}
-  -- and two of the four Mountains stay untapped. The same board's printed cost
-  -- is not a blitz cost and takes nothing off.
-  Spec.it s "CR 601.2f Henzie takes {1} off a blitz cost per commander cast, summed over both commanders, and nothing off the printed cost" $ do
-    (giantId, board0) <- henzieBoard s registry "Hill Giant"
-    let tallied p = p {Player.commanderCasts = Map.fromList [(CardIdentity.MkCardIdentity 900 S.alice, 1), (CardIdentity.MkCardIdentity 901 S.alice, 1)]}
-        board = board0 {GameState.players = Map.adjust tallied S.alice (GameState.players board0)}
-        blitzed = castResolved (announcingBlitz True) giantId board
-        printed = castResolved (announcingBlitz False) giantId board
-    Spec.assertEqWith s "CR 601.2f the blitzed Giant tapped two Mountains for {1}{R}" (S.tappedCount S.alice blitzed) 2
-    Spec.assertEqWith s "the Giant cast for its printed cost tapped all four for {3}{R}" (S.tappedCount S.alice printed) 4
-    Spec.assertEqWith s "both resolved" (fmap (length . namedOnBattlefield "Hill Giant") [blitzed, printed]) [1, 1]
-  -- CR 702.152b / 400.7b: a Clone {3}{U} cast for Henzie's blitz at {3}{U}
-  -- enters as a copy of a Hill Giant {3}{R}, so the blitz it keeps would cost
-  -- {3}{R} if read off its mana cost now. The instance paid for is still the
-  -- one it keeps. Four Islands; Henzie and the Giant attack in every case.
-  Spec.it s "CR 702.152b a Clone cast for Henzie's blitz as a copy of a Hill Giant keeps the paid blitz: haste, the draw and the sacrifice" $ do
-    island <- S.printingOf s registry "Island"
-    henzie <- S.printingOf s registry "Henzie \"Toolbox\" Torre"
-    giant <- S.printingOf s registry "Hill Giant"
-    clone <- S.printingOf s registry "Clone"
-    let (_, gs1) = S.addPermanent henzie S.alice (S.landsInPlay island 4)
-        (giantId, gs2) = S.addPermanent giant S.alice gs1
-        (cloneId, gs3) = S.addHandCard clone S.alice gs2
-        board = scheduled (List.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) gs3 [1 :: Int .. 3])
-        copying :: Bool -> Prompt.Prompt r -> r
-        copying blitz p = case p of
-          Prompt.ChooseCopyTarget {} -> aimedAt giantId p
-          _ -> announcingBlitz blitz p
-        blitzed = throughEndStep (castResolved (copying True) cloneId board)
-        printed = throughEndStep (castResolved (copying False) cloneId board)
-        drew gs = 3 - length (Game.zoneMembers Zone.Library S.alice gs)
-    Spec.assertEqWith s "CR 702.152b the blitzed Clone attacked beside Henzie and the Giant, was sacrificed at the end step and drew a card" (S.lifeOf S.bob blitzed, namedOnBattlefield "Hill Giant" blitzed, drew blitzed) (Just 11, [giantId], 1)
-    Spec.assertEqWith s "cast for its printed cost the Clone neither attacked nor was sacrificed nor drew" (S.lifeOf S.bob printed, length (namedOnBattlefield "Hill Giant" printed), drew printed) (Just 14, 2, 0)
-  where
-    giantCost = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3, theRed])) []
-    isBlitz = maybe False (\k -> case k of Keyword.Blitz _ -> True; _ -> False)
-    -- CR 601.2b answered with the offered candidate the blitz ability did (True)
-    -- or did not (False) offer, FILTERED from the offer, and every attack with
-    -- everything.
-    announcingBlitz :: Bool -> Prompt.Prompt r -> r
-    announcingBlitz blitz p = case p of
-      Prompt.ChooseCost _ _ _ candidates _ _ -> case filter ((== blitz) . isBlitz . CandidateCost.keyword) candidates of
-        chosen : _ -> chosen
-        [] -> S.identityAnswer p
-      Prompt.DeclareAttackers {} -> S.aggressiveAnswer p
-      _ -> S.identityAnswer p
-    -- The candidates the cast's Prompt.ChooseCost offered, empty when none was
-    -- raised.
-    offeredCosts oid board =
-      let record :: Prompt.Prompt r -> State.State [CandidateCost.CandidateCost] r
-          record p = case p of
-            Prompt.ChooseCost _ _ _ candidates _ _ -> announcingBlitz True p <$ State.put candidates
-            _ -> pure (S.identityAnswer p)
-       in State.execState (Engine.runGame record board (S.cast S.alice oid)) []
+henzieSpec s registry =
+  let giantCost = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3, theRed])) []
+      isBlitz = maybe False (\k -> case k of Keyword.Blitz _ -> True; _ -> False)
+      -- CR 601.2b answered with the offered candidate the blitz ability did (True)
+      -- or did not (False) offer, FILTERED from the offer, and every attack with
+      -- everything.
+      announcingBlitz :: Bool -> Prompt.Prompt r -> r
+      announcingBlitz blitz p = case p of
+        Prompt.ChooseCost _ _ _ candidates _ _ -> case filter ((== blitz) . isBlitz . CandidateCost.keyword) candidates of
+          chosen : _ -> chosen
+          [] -> S.identityAnswer p
+        Prompt.DeclareAttackers {} -> S.aggressiveAnswer p
+        _ -> S.identityAnswer p
+      -- The candidates the cast's Prompt.ChooseCost offered, empty when none was
+      -- raised.
+      offeredCosts oid board =
+        let record :: Prompt.Prompt r -> State.State [CandidateCost.CandidateCost] r
+            record p = case p of
+              Prompt.ChooseCost _ _ _ candidates _ _ -> announcingBlitz True p <$ State.put candidates
+              _ -> pure (S.identityAnswer p)
+         in State.execState (Engine.runGame record board (S.cast S.alice oid)) []
+   in Spec.describe s "Henzie" $ do
+        Spec.it s "CR 601.2b Henzie's blitz at a Hill Giant's own cost can be chosen, and it attacks, is sacrificed and draws; the equal printed cost does neither" $ do
+          (giantId, board) <- henzieBoard s registry "Hill Giant"
+          let blitzed = throughEndStep (castResolved (announcingBlitz True) giantId board)
+              printed = throughEndStep (castResolved (announcingBlitz False) giantId board)
+              drew gs = 3 - length (Game.zoneMembers Zone.Library S.alice gs)
+          Spec.assertEqWith s "CR 702.152a the blitzed Giant attacked bob beside Henzie, was sacrificed at the end step and drew a card" (S.lifeOf S.bob blitzed, namedOnBattlefield "Hill Giant" blitzed, drew blitzed) (Just 14, [], 1)
+          Spec.assertEqWith s "cast for its printed cost it neither attacked nor was sacrificed nor drew" (S.lifeOf S.bob printed, length (namedOnBattlefield "Hill Giant" printed), drew printed) (Just 17, 1, 0)
+          Spec.assertEqWith s "CR 601.2b both candidates were offered, at one cost" (fmap (\c -> (isBlitz (CandidateCost.keyword c), CandidateCost.cost c)) (offeredCosts giantId board)) [(False, giantCost), (True, giantCost)]
+        Spec.it s "CR 702.152a Henzie gives a Goblin Hero, of mana value 3, no blitz to choose" $ do
+          (heroId, board) <- henzieBoard s registry "Goblin Hero"
+          let cast = throughEndStep (castResolved (announcingBlitz True) heroId board)
+          Spec.assertEqWith s "the Hero stayed and did not attack" (S.lifeOf S.bob cast, length (namedOnBattlefield "Goblin Hero" cast)) (Just 17, 1)
+          Spec.assertEqWith s "no cost was asked" (offeredCosts heroId board) []
+        -- CR 601.2f / 903.8 on Henzie's second sentence, "Blitz costs you pay cost {1}
+        -- less for each time you've cast your commander from the command zone this
+        -- game": alice's tally holds one cast each of two commanders, which Commander's
+        -- Insignia's ruling sums for a partner pair, so the blitzed Giant costs {1}{R}
+        -- and two of the four Mountains stay untapped. The same board's printed cost
+        -- is not a blitz cost and takes nothing off.
+        Spec.it s "CR 601.2f Henzie takes {1} off a blitz cost per commander cast, summed over both commanders, and nothing off the printed cost" $ do
+          (giantId, board0) <- henzieBoard s registry "Hill Giant"
+          let tallied p = p {Player.commanderCasts = Map.fromList [(CardIdentity.MkCardIdentity 900 S.alice, 1), (CardIdentity.MkCardIdentity 901 S.alice, 1)]}
+              board = board0 {GameState.players = Map.adjust tallied S.alice (GameState.players board0)}
+              blitzed = castResolved (announcingBlitz True) giantId board
+              printed = castResolved (announcingBlitz False) giantId board
+          Spec.assertEqWith s "CR 601.2f the blitzed Giant tapped two Mountains for {1}{R}" (S.tappedCount S.alice blitzed) 2
+          Spec.assertEqWith s "the Giant cast for its printed cost tapped all four for {3}{R}" (S.tappedCount S.alice printed) 4
+          Spec.assertEqWith s "both resolved" (fmap (length . namedOnBattlefield "Hill Giant") [blitzed, printed]) [1, 1]
+        -- CR 702.152b / 400.7b: a Clone {3}{U} cast for Henzie's blitz at {3}{U}
+        -- enters as a copy of a Hill Giant {3}{R}, so the blitz it keeps would cost
+        -- {3}{R} if read off its mana cost now. The instance paid for is still the
+        -- one it keeps. Four Islands; Henzie and the Giant attack in every case.
+        Spec.it s "CR 702.152b a Clone cast for Henzie's blitz as a copy of a Hill Giant keeps the paid blitz: haste, the draw and the sacrifice" $ do
+          island <- S.printingOf s registry "Island"
+          henzie <- S.printingOf s registry "Henzie \"Toolbox\" Torre"
+          giant <- S.printingOf s registry "Hill Giant"
+          clone <- S.printingOf s registry "Clone"
+          let (_, gs1) = S.addPermanent henzie S.alice (S.landsInPlay island 4)
+              (giantId, gs2) = S.addPermanent giant S.alice gs1
+              (cloneId, gs3) = S.addHandCard clone S.alice gs2
+              board = scheduled (List.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) gs3 [1 :: Int .. 3])
+              copying :: Bool -> Prompt.Prompt r -> r
+              copying blitz p = case p of
+                Prompt.ChooseCopyTarget {} -> aimedAt giantId p
+                _ -> announcingBlitz blitz p
+              blitzed = throughEndStep (castResolved (copying True) cloneId board)
+              printed = throughEndStep (castResolved (copying False) cloneId board)
+              drew gs = 3 - length (Game.zoneMembers Zone.Library S.alice gs)
+          Spec.assertEqWith s "CR 702.152b the blitzed Clone attacked beside Henzie and the Giant, was sacrificed at the end step and drew a card" (S.lifeOf S.bob blitzed, namedOnBattlefield "Hill Giant" blitzed, drew blitzed) (Just 11, [giantId], 1)
+          Spec.assertEqWith s "cast for its printed cost the Clone neither attacked nor was sacrificed nor drew" (S.lifeOf S.bob printed, length (namedOnBattlefield "Hill Giant" printed), drew printed) (Just 14, 2, 0)
 
 -- alice on turn with Henzie and four Mountains, `creature` in her hand and three
 -- library cards, the rest of the turn scheduled.
@@ -3432,14 +3432,14 @@ slotOffer slot oids = Map.singleton (SlotName.MkSlotName (Text.pack slot)) (Set.
 -- `aim` admits, announces `x`, and takes the card named `wanted` from a choice or
 -- a search wherever it is offered, the first card otherwise.
 cleaving :: [ManaSymbol.ManaSymbol] -> (Recipient.Recipient -> Bool) -> String -> Natural.Type.Natural -> GameState.GameState -> Prompt.Prompt r -> r
-cleaving cost aim wanted x gs p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter aim . snd) sets
-  Prompt.ChooseX {} -> XDecision.Announces x
-  Prompt.ChooseCardFromAmong _ _ _ offered -> Maybe.fromMaybe (NonEmpty.head offered) (List.find isWanted (NonEmpty.toList offered))
-  Prompt.Search _ _ offered _ -> take 1 (filter isWanted offered <> offered)
-  _ -> payingFor cost p
-  where
-    isWanted oid = Set.member (CardName.MkCardName (Text.pack wanted)) (Projection.namesOf oid gs)
+cleaving cost aim wanted x gs p =
+  let isWanted oid = Set.member (CardName.MkCardName (Text.pack wanted)) (Projection.namesOf oid gs)
+   in case p of
+        Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter aim . snd) sets
+        Prompt.ChooseX {} -> XDecision.Announces x
+        Prompt.ChooseCardFromAmong _ _ _ offered -> Maybe.fromMaybe (NonEmpty.head offered) (List.find isWanted (NonEmpty.toList offered))
+        Prompt.Search _ _ offered _ -> take 1 (filter isWanted offered <> offered)
+        _ -> payingFor cost p
 
 -- Cast `oid` for alice under `answer` (handed the board, for its names) and
 -- resolve the top object.
@@ -4136,37 +4136,37 @@ dominionHaul gs =
    in (taken S.bob, taken S.carol)
 
 epicSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-epicSpec s registry = Spec.describe s "Epic" $ do
-  -- Rule 702.50a's last sentence over CR 707.10's copied target, on Eternal
-  -- Dominion: the upkeep copy searches the library of the opponent the spell
-  -- targeted unless alice re-chooses. The pair differs only in the upkeep's
-  -- answer; a copy carrying no target searches nobody's library.
-  Spec.it s "CR 702.50a / 707.10 the epic copy keeps the spell's target" $ do
-    (gs, dominionId) <- dominionBoard
-    let upkept = dominionUpkeep (dominating S.bob) (dominionCast gs dominionId)
-    Spec.assertEqWith s "alice took a second card of bob's and none of carol's" (dominionHaul upkept) (2, 0)
-  Spec.it s "CR 702.50a / 707.10c the epic copy may choose a new target" $ do
-    (gs, dominionId) <- dominionBoard
-    let upkept = dominionUpkeep (dominating S.carol) (dominionCast gs dominionId)
-    Spec.assertEqWith s "alice took carol's card at the upkeep" (dominionHaul upkept) (1, 1)
-  -- Undying Flames' own sentence, a second targeted epic printing: two Forests
-  -- over a Hill Giant, so the exile runs three deep and only the Giant's mana
-  -- value of 4 is dealt.
-  Spec.it s "Undying Flames deals damage equal to the mana value of the nonland card it exiled" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    forest <- S.printingOf s registry "Forest"
-    giant <- S.printingOf s registry "Hill Giant"
-    flames <- S.printingOf s registry "Undying Flames"
-    let stacked = List.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) (S.landsInPlay mountain 6) [giant, forest, forest]
-        (flamesId, ready) = S.addHandCard flames S.alice stacked
-        resolved = S.runPure (dominating S.bob) (aliceOnTurn ready) (S.cast S.alice flamesId >> Stack.resolveTop)
-    Spec.assertEqWith s "bob took the Giant's 4" (S.lifeOf S.bob resolved) (Just 16)
-  where
-    dominionBoard = do
-      island <- S.printingOf s registry "Island"
-      forest <- S.printingOf s registry "Forest"
-      dominion <- S.printingOf s registry "Eternal Dominion"
-      pure (eternalDominionBoard island forest dominion)
+epicSpec s registry =
+  let dominionBoard = do
+        island <- S.printingOf s registry "Island"
+        forest <- S.printingOf s registry "Forest"
+        dominion <- S.printingOf s registry "Eternal Dominion"
+        pure (eternalDominionBoard island forest dominion)
+   in Spec.describe s "Epic" $ do
+        -- Rule 702.50a's last sentence over CR 707.10's copied target, on Eternal
+        -- Dominion: the upkeep copy searches the library of the opponent the spell
+        -- targeted unless alice re-chooses. The pair differs only in the upkeep's
+        -- answer; a copy carrying no target searches nobody's library.
+        Spec.it s "CR 702.50a / 707.10 the epic copy keeps the spell's target" $ do
+          (gs, dominionId) <- dominionBoard
+          let upkept = dominionUpkeep (dominating S.bob) (dominionCast gs dominionId)
+          Spec.assertEqWith s "alice took a second card of bob's and none of carol's" (dominionHaul upkept) (2, 0)
+        Spec.it s "CR 702.50a / 707.10c the epic copy may choose a new target" $ do
+          (gs, dominionId) <- dominionBoard
+          let upkept = dominionUpkeep (dominating S.carol) (dominionCast gs dominionId)
+          Spec.assertEqWith s "alice took carol's card at the upkeep" (dominionHaul upkept) (1, 1)
+        -- Undying Flames' own sentence, a second targeted epic printing: two Forests
+        -- over a Hill Giant, so the exile runs three deep and only the Giant's mana
+        -- value of 4 is dealt.
+        Spec.it s "Undying Flames deals damage equal to the mana value of the nonland card it exiled" $ do
+          mountain <- S.printingOf s registry "Mountain"
+          forest <- S.printingOf s registry "Forest"
+          giant <- S.printingOf s registry "Hill Giant"
+          flames <- S.printingOf s registry "Undying Flames"
+          let stacked = List.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) (S.landsInPlay mountain 6) [giant, forest, forest]
+              (flamesId, ready) = S.addHandCard flames S.alice stacked
+              resolved = S.runPure (dominating S.bob) (aliceOnTurn ready) (S.cast S.alice flamesId >> Stack.resolveTop)
+          Spec.assertEqWith s "bob took the Giant's 4" (S.lifeOf S.bob resolved) (Just 16)
 
 -- CR 205.4e: "A player can't cast a legendary instant or sorcery spell unless
 -- that player controls a legendary creature or a legendary planeswalker." The

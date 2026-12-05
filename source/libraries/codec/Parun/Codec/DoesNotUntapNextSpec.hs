@@ -10,21 +10,21 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.SlotName as SlotName
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
-spec s = Spec.describe s "Parun.Codec.DoesNotUntapNext" $ do
-  -- CR 611.2a: Telekinesis' "next two untap steps" writes its count.
-  Spec.it s "MkDoesNotUntapNext, both keys" $
-    Common.assertCodec
-      s
-      DoesNotUntapNext.codec
-      (DoesNotUntapNext.MkDoesNotUntapNext target 2)
-      " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"steps\":2} "
-  -- Elvish Hunter's one step is the default, and is omitted.
-  Spec.it s "MkDoesNotUntapNext, steps defaulted" $
-    Common.assertCodec
-      s
-      DoesNotUntapNext.codec
-      (DoesNotUntapNext.MkDoesNotUntapNext target 1)
-      " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s DoesNotUntapNext.codec
-  where
-    target = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))
+spec s =
+  let target = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))
+   in Spec.describe s "Parun.Codec.DoesNotUntapNext" $ do
+        -- CR 611.2a: Telekinesis' "next two untap steps" writes its count.
+        Spec.it s "MkDoesNotUntapNext, both keys" $
+          Common.assertCodec
+            s
+            DoesNotUntapNext.codec
+            (DoesNotUntapNext.MkDoesNotUntapNext target 2)
+            " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"steps\":2} "
+        -- Elvish Hunter's one step is the default, and is omitted.
+        Spec.it s "MkDoesNotUntapNext, steps defaulted" $
+          Common.assertCodec
+            s
+            DoesNotUntapNext.codec
+            (DoesNotUntapNext.MkDoesNotUntapNext target 1)
+            " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
+        Spec.it s "has a schema" $ Common.assertHasSchema s DoesNotUntapNext.codec

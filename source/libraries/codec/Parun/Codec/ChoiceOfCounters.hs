@@ -13,18 +13,18 @@ import qualified Parun.Types.WithCounters as WithCounters.Type
 
 -- | Rejects a count of zero or at least the pool's size: neither offers a choice.
 codec :: Codec.Codec ChoiceOfCounters.ChoiceOfCounters
-codec = Fields.objectWith check $ do
-  from <- Fields.required "from" WithCounters.codec ChoiceOfCounters.from
-  count <- Fields.required "count" Common.natural ChoiceOfCounters.count
-  pure
-    ChoiceOfCounters.MkChoiceOfCounters
-      { ChoiceOfCounters.from = from,
-        ChoiceOfCounters.count = count
-      }
-  where
-    check choice =
-      let size = Map.size (WithCounters.Type.counters (ChoiceOfCounters.from choice))
-          n = ChoiceOfCounters.count choice
-       in if n >= 1 && toInteger n < toInteger size
-            then Right choice
-            else Left (Text.pack ("a choice of counters takes 1 to " <> show (size - 1) <> " of its " <> show size <> " kinds, not " <> show n))
+codec =
+  let check choice =
+        let size = Map.size (WithCounters.Type.counters (ChoiceOfCounters.from choice))
+            n = ChoiceOfCounters.count choice
+         in if n >= 1 && toInteger n < toInteger size
+              then Right choice
+              else Left (Text.pack ("a choice of counters takes 1 to " <> show (size - 1) <> " of its " <> show size <> " kinds, not " <> show n))
+   in Fields.objectWith check $ do
+        from <- Fields.required "from" WithCounters.codec ChoiceOfCounters.from
+        count <- Fields.required "count" Common.natural ChoiceOfCounters.count
+        pure
+          ChoiceOfCounters.MkChoiceOfCounters
+            { ChoiceOfCounters.from = from,
+              ChoiceOfCounters.count = count
+            }

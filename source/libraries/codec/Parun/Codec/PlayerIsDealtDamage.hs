@@ -17,18 +17,18 @@ import qualified Parun.Types.PlayerScope as PlayerScopeType
 -- | A bare object keyed by the record's field names. `dealt` is required; every
 -- other field defaults to PlayerIsDealtDamage.watching's and writes no key.
 codec :: Codec.Codec PlayerIsDealtDamage.PlayerIsDealtDamage
-codec = Fields.object $ do
-  dealt <- Fields.required "dealt" (DealtDamage.codec PlayerScope.codec) PlayerIsDealtDamage.dealt
-  orTheirPlaneswalkers <- Fields.defaulted "orTheirPlaneswalkers" False Common.boolean PlayerIsDealtDamage.orTheirPlaneswalkers
-  batching <- Fields.defaulted "batching" (PlayerIsDealtDamage.batching defaults) Batching.codec PlayerIsDealtDamage.batching
-  scope <- Fields.defaulted "scope" (PlayerIsDealtDamage.scope defaults) TurnScope.codec PlayerIsDealtDamage.scope
-  pure
-    PlayerIsDealtDamage.MkPlayerIsDealtDamage
-      { PlayerIsDealtDamage.dealt = dealt,
-        PlayerIsDealtDamage.orTheirPlaneswalkers = orTheirPlaneswalkers,
-        PlayerIsDealtDamage.batching = batching,
-        PlayerIsDealtDamage.scope = scope
-      }
-  where
-    -- `dealt` is required, so the one given here is never read.
-    defaults = PlayerIsDealtDamage.watching (DealtDamageType.MkDealtDamage (PlayerScopeType.Related PlayerRelationType.You) Nothing Nothing)
+codec =
+  let -- `dealt` is required, so the one given here is never read.
+      defaults = PlayerIsDealtDamage.watching (DealtDamageType.MkDealtDamage (PlayerScopeType.Related PlayerRelationType.You) Nothing Nothing)
+   in Fields.object $ do
+        dealt <- Fields.required "dealt" (DealtDamage.codec PlayerScope.codec) PlayerIsDealtDamage.dealt
+        orTheirPlaneswalkers <- Fields.defaulted "orTheirPlaneswalkers" False Common.boolean PlayerIsDealtDamage.orTheirPlaneswalkers
+        batching <- Fields.defaulted "batching" (PlayerIsDealtDamage.batching defaults) Batching.codec PlayerIsDealtDamage.batching
+        scope <- Fields.defaulted "scope" (PlayerIsDealtDamage.scope defaults) TurnScope.codec PlayerIsDealtDamage.scope
+        pure
+          PlayerIsDealtDamage.MkPlayerIsDealtDamage
+            { PlayerIsDealtDamage.dealt = dealt,
+              PlayerIsDealtDamage.orTheirPlaneswalkers = orTheirPlaneswalkers,
+              PlayerIsDealtDamage.batching = batching,
+              PlayerIsDealtDamage.scope = scope
+            }

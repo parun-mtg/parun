@@ -190,37 +190,36 @@ eventsThisCombat gs =
 -- registers waiting at its untap step.
 pregame :: GameState.GameState -> Bool
 pregame gs =
-  let registers = GameState.turn gs
-   in TurnRegisters.turnNumber registers == 1
-        && TurnRegisters.phase registers == Phase.Beginning BeginningStep.Untap
-        && not (any began (TurnRegisters.events registers))
-  where
-    began logged = case LoggedEvent.event logged of
-      GameEvent.StepBegan _ -> True
-      _ -> False
+  let began logged = case LoggedEvent.event logged of
+        GameEvent.StepBegan _ -> True
+        _ -> False
+   in let registers = GameState.turn gs
+       in TurnRegisters.turnNumber registers == 1
+            && TurnRegisters.phase registers == Phase.Beginning BeginningStep.Untap
+            && not (any began (TurnRegisters.events registers))
 
 -- | CR 121.1: the cards each player has drawn this turn, in draw order. Each
 -- running turn's entries take the groups of that log's GameEvent.Drew for the
 -- player, which Event.drawCard writes beside each entry, to merge by.
 drawsThisTurn :: GameState.GameState -> Map.Map PlayerId.PlayerId (Seq.Seq ObjectId.ObjectId)
-drawsThisTurn gs
-  | Map.null (GameState.parkedTurns gs) = TurnRegisters.drawsThisTurn (GameState.turn gs)
-  | otherwise = fmap (fmap snd . mergedOn fst) (Map.unionsWith (<>) (fmap stamped (runningRegisters gs)))
-  where
-    stamped r = Map.mapWithKey (\pid draws -> [Seq.zip (aligned (Seq.length draws) (drewIn pid r)) draws]) (TurnRegisters.drawsThisTurn r)
-    -- The newest draws' groups: CR 103.5's opening hands log draws the tally
-    -- no longer holds (Parun.Engine.Mulligan).
-    aligned n tags
-      | Seq.length tags >= n = Seq.drop (Seq.length tags - n) tags
-      | otherwise = Seq.replicate (n - Seq.length tags) (Maybe.fromMaybe (EventGroup.MkEventGroup 0) (Seq.lookup 0 tags)) <> tags
-    drewIn pid r =
-      Seq.fromList
-        ( do
-            logged <- Foldable.toList (TurnRegisters.events r)
-            GameEvent.Drew drew <- [LoggedEvent.event logged]
-            Monad.guard (Drew.player drew == pid)
-            pure (LoggedEvent.group logged)
-        )
+drawsThisTurn gs =
+  let stamped r = Map.mapWithKey (\pid draws -> [Seq.zip (aligned (Seq.length draws) (drewIn pid r)) draws]) (TurnRegisters.drawsThisTurn r)
+      -- The newest draws' groups: CR 103.5's opening hands log draws the tally
+      -- no longer holds (Parun.Engine.Mulligan).
+      aligned n tags
+        | Seq.length tags >= n = Seq.drop (Seq.length tags - n) tags
+        | otherwise = Seq.replicate (n - Seq.length tags) (Maybe.fromMaybe (EventGroup.MkEventGroup 0) (Seq.lookup 0 tags)) <> tags
+      drewIn pid r =
+        Seq.fromList
+          ( do
+              logged <- Foldable.toList (TurnRegisters.events r)
+              GameEvent.Drew drew <- [LoggedEvent.event logged]
+              Monad.guard (Drew.player drew == pid)
+              pure (LoggedEvent.group logged)
+          )
+   in if Map.null (GameState.parkedTurns gs)
+        then TurnRegisters.drawsThisTurn (GameState.turn gs)
+        else fmap (fmap snd . mergedOn fst) (Map.unionsWith (<>) (fmap stamped (runningRegisters gs)))
 
 -- | CR 602.2: every activated ability begun this turn, oldest first.
 activationsThisTurn :: GameState.GameState -> Seq.Seq PastActivation.PastActivation
@@ -240,13 +239,13 @@ keyedThisTurn both field = Map.unionsWith both . fmap field . runningRegisters
 -- Sequences each in order merged into one, by key; a tie keeps the earlier
 -- sequence's entry first.
 mergedOn :: (Ord k) => (a -> k) -> [Seq.Seq a] -> Seq.Seq a
-mergedOn key = Seq.fromList . foldr (merge . Foldable.toList) []
-  where
-    merge xs [] = xs
-    merge [] ys = ys
-    merge (x : xs) (y : ys)
-      | key y < key x = y : merge (x : xs) ys
-      | otherwise = x : merge xs (y : ys)
+mergedOn key =
+  let merge xs [] = xs
+      merge [] ys = ys
+      merge (x : xs) (y : ys)
+        | key y < key x = y : merge (x : xs) ys
+        | otherwise = x : merge xs (y : ys)
+   in Seq.fromList . foldr (merge . Foldable.toList) []
 
 -- | CR 102.1 / 807.4: is it this player's turn -- an active player of some
 -- running turn? The relation read (docs/decisions.md, "Which turn a Grand

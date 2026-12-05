@@ -476,11 +476,11 @@ commandCarrier oid gs = Set.member oid (GameState.command gs) && Vanguard.functi
 -- none. The Ur-Sphinx scenarios prove the command-zone arm; Goreclaw's
 -- command-zone scenario proves the default leaves a commander's ability inert.
 functionsIn :: ObjectId.ObjectId -> GameState.GameState -> PlayerStaticAbility.PlayerStaticAbility -> Bool
-functionsIn oid gs ability
-  | Set.null zones = printedCarrier oid gs
-  | otherwise = any (`Set.member` zones) (Game.zoneOf oid gs)
-  where
-    zones = PlayerStaticAbility.functionsFrom ability
+functionsIn oid gs ability =
+  let zones = PlayerStaticAbility.functionsFrom ability
+   in if Set.null zones
+        then printedCarrier oid gs
+        else any (`Set.member` zones) (Game.zoneOf oid gs)
 
 -- CR 113.6m / 602.2b: an activated ability's own "this ability costs less to
 -- activate" rider on an object printedRows does not walk (Razorlash
@@ -490,16 +490,16 @@ functionsIn oid gs ability
 -- abilities function only where functionsIn says (CR 113.6). The activator is the
 -- row's "you". The Razorlash Transmogrant scenarios prove it.
 ownActivationRows :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]
-ownActivationRows pid oid gs = case Game.lookupObject oid gs of
-  Nothing -> []
-  Just object ->
-    fmap (\(_, source, _, _, effect) -> (source, effect)) (filter (\(_, _, _, reaches, _) -> reaches pid) (rowsOf gs [] oid pid (fmap ((,) (Object.timestamp object)) (filter (\ability -> ownRider ability && not (functionsIn oid gs ability)) (playerAbilitiesOf oid gs)))))
-  where
-    ownRider ability = case PlayerStaticAbility.effect ability of
-      PlayerEffect.ModifyCost modifier -> case CostModifier.subject modifier of
-        CostSubject.Activations _ -> CostModifier.matching modifier == Filter.Type.IsSource
+ownActivationRows pid oid gs =
+  let ownRider ability = case PlayerStaticAbility.effect ability of
+        PlayerEffect.ModifyCost modifier -> case CostModifier.subject modifier of
+          CostSubject.Activations _ -> CostModifier.matching modifier == Filter.Type.IsSource
+          _ -> False
         _ -> False
-      _ -> False
+   in case Game.lookupObject oid gs of
+        Nothing -> []
+        Just object ->
+          fmap (\(_, source, _, _, effect) -> (source, effect)) (filter (\(_, _, _, reaches, _) -> reaches pid) (rowsOf gs [] oid pid (fmap ((,) (Object.timestamp object)) (filter (\ability -> ownRider ability && not (functionsIn oid gs ability)) (playerAbilitiesOf oid gs)))))
 
 -- The printed WHO: is `pid` a player whose game the permanent `oid` is changing
 -- right now? CR 116.2d says only "a player"; every printed producer offers the
@@ -3385,19 +3385,19 @@ mayPlayByMayhem pid oid gs = case Game.lookupObject oid gs of
 -- mayPlayByMayhem is. Read out of a Projection.projectOffBoard map of the same
 -- state where the caller holds one (#6472), afresh otherwise.
 mayPlayFromOwnGraveyard :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PermissionVerb.PermissionVerb -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-mayPlayFromOwnGraveyard offBoard verb pid oid gs = case Game.lookupObject oid gs of
-  Nothing -> False
-  Just obj ->
-    Object.zone obj == Zone.Graveyard
-      && Object.owner obj == pid
-      && any admits (PC.castingPermissions (Projection.projectEachGiven offBoard oid gs))
-  where
-    admits permission = case permission of
-      CastingPermission.PlayFromGraveyard -> True
-      CastingPermission.CastFrom Zone.Graveyard _ Nothing [] Nothing Nothing False -> verb == PermissionVerb.Cast && permissionHolds oid gs permission
-      CastingPermission.CastFrom {} -> False
-      CastingPermission.CastFromLibraryWhileSearching -> False
-      CastingPermission.CastAsThoughItHadFlash {} -> False
+mayPlayFromOwnGraveyard offBoard verb pid oid gs =
+  let admits permission = case permission of
+        CastingPermission.PlayFromGraveyard -> True
+        CastingPermission.CastFrom Zone.Graveyard _ Nothing [] Nothing Nothing False -> verb == PermissionVerb.Cast && permissionHolds oid gs permission
+        CastingPermission.CastFrom {} -> False
+        CastingPermission.CastFromLibraryWhileSearching -> False
+        CastingPermission.CastAsThoughItHadFlash {} -> False
+   in case Game.lookupObject oid gs of
+        Nothing -> False
+        Just obj ->
+          Object.zone obj == Zone.Graveyard
+            && Object.owner obj == pid
+            && any admits (PC.castingPermissions (Projection.projectEachGiven offBoard oid gs))
 
 -- CR 601.3 / 109.5: does a casting permission's condition hold, asked of the
 -- card's owner, the "you" of a card no one controls? True for a permission

@@ -139,73 +139,73 @@ abilitiesFor = abilitiesForGiven Map.empty Map.empty
 -- or the command zone, so nothing here re-derives a projection per object
 -- (#6472). An object either map lacks is projected afresh.
 abilitiesForGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-abilitiesForGiven pcs offBoard oid gs = case fmap Object.zone (Game.lookupObject oid gs) of
-  -- Filtered by CR 113.6m's "functions ONLY in that zone", exactly as the
-  -- graveyard arm below is. For an ability whose COST names another zone the
-  -- filter changes nothing observable -- such a cost is unpayable here
-  -- (Cost.canPayComponent asks the zone), so `activatable`'s cost conjunct was
-  -- already withholding it, which is what a Loxodon Surveyor ON the battlefield
-  -- proves in Parun.SpeedSpec. For an ability whose EFFECT names it there is no
-  -- such second gate: Reassembling Skeleton's "{1}{B}: Return this card from
-  -- your graveyard to the battlefield" is payable by a Skeleton standing on the
-  -- battlefield, and only this filter stops it being offered there.
-  --
-  -- The delayed map is the projection's too (CR 707.2), so a copy reads the text
-  -- it copied. A granted ability's arm carries its delayed ability
-  -- (Parun.AbilitySlotLintSpec's quoted-arm lint) and EffectZone reads it off the
-  -- arm, so the host's map never has to hold the grantor's text;
-  -- a lending card's is filed in it under that card's name
-  -- (Binding.delayedAsRead).
-  -- Parun.Engine.Event.battlefieldAbilitiesOf carries the same pairing and the
-  -- same note.
-  Just Zone.Battlefield -> filter (AbilityZone.functionsIn Zone.Battlefield (PC.delayedAbilities (Projection.projectGiven pcs oid gs)) Zone.Battlefield) (Projection.abilitiesGiven pcs oid gs)
-  -- CR 113.6j: the MINTED abilities rule 702 gives the keywords, plus the
-  -- card's own AUTHORED ones that name the hand. The two are disjoint by
-  -- construction -- handAbilitiesOf reads keywords and zoneAbilitiesOf reads
-  -- PC.activatedAbilities -- so nothing is offered twice.
-  --
-  -- The keywords are the PROJECTION's (CR 613.1f names no zone), so a card that
-  -- is a copy of another (CR 707.2) offers the copy's. Parun.CopySpec's Synthetic
-  -- Mirror of the Fallen pair proves the graveyard arm below, and Parun.ActivateSpec's
-  -- Tectonic Reformation pair this one.
-  Just Zone.Hand -> Keyword.handAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Hand oid gs
-  -- The hand arm's shape one zone over, on TWO rules rather than one: rule 702's
-  -- MINTED graveyard abilities (Parun.Engine.Keyword.graveyardAbilitiesOf) plus
-  -- the card's own AUTHORED ones that name the graveyard, disjoint by the same
-  -- construction.
-  --
-  -- The AUTHORED half is CR 113.6j's, as the hand arm is. The MINTED half is CR
-  -- 113.6b's -- each rule states the zone its ability functions in -- and
-  -- enforced two ways. Rule 702.84a's cost is plain mana, payable on the
-  -- battlefield as readily as in a graveyard, so unearth leans on CR 113.6m, the
-  -- reading AbilityZone.zonesFunctionedIn implements off the return's
-  -- MoveToZone.origin (Parun.Engine.Keyword.unearth). Rules 702.128a's and
-  -- 702.129a's COSTS exile the card from a graveyard, CR 113.6m's other reading,
-  -- which the cost's own payability gate enforces
-  -- (Parun.Engine.Keyword.graveyardTokenCopy).
-  Just Zone.Graveyard -> Keyword.graveyardAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Graveyard oid gs
-  -- CR 114.4 and CR 902.7's third limb, "its activated abilities may be
-  -- activated". The narrowing to the objects rule 113.6p names is inside
-  -- zoneAbilitiesOf, so a commander or a dungeon card sharing this zone offers
-  -- only a row that STATES it (CR 113.6b) -- the split Parun.Engine.Projection's
-  -- fromCommandZone and Parun.Engine.Event's inCommand make with the same test.
-  --
-  -- The MINTED half is CR 702.49d's commander ninjutsu, the hand arm's ability
-  -- functioning here too (Parun.Engine.Keyword.commandZoneAbilitiesOf).
-  -- Parun.CommanderSpec's commander ninjutsu pair proves it.
-  Just Zone.Command -> Keyword.commandZoneAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Command oid gs
-  -- CR 113.6b: only a row stating exile functions here, rule 702 minting no
-  -- exile ability. Q, Stacking the Deck's grant ("Activate only ... if this card
-  -- is exiled") is the producer; its scenario proves it.
-  Just Zone.Exile -> zoneAbilitiesOf offProjected Zone.Exile oid gs
-  _ -> []
-  where
-    -- One projection for both halves of an off-battlefield arm.
-    offProjected = Projection.projectEachGiven offBoard oid gs
-    -- None for an object with no card behind it -- a token, an ability.
-    cardKeywords
-      | Maybe.isJust (Game.faceOf oid gs) = Map.keysSet (PC.keywords offProjected)
-      | otherwise = Set.empty
+abilitiesForGiven pcs offBoard oid gs =
+  let -- One projection for both halves of an off-battlefield arm.
+      offProjected = Projection.projectEachGiven offBoard oid gs
+      -- None for an object with no card behind it -- a token, an ability.
+      cardKeywords
+        | Maybe.isJust (Game.faceOf oid gs) = Map.keysSet (PC.keywords offProjected)
+        | otherwise = Set.empty
+   in case fmap Object.zone (Game.lookupObject oid gs) of
+        -- Filtered by CR 113.6m's "functions ONLY in that zone", exactly as the
+        -- graveyard arm below is. For an ability whose COST names another zone the
+        -- filter changes nothing observable -- such a cost is unpayable here
+        -- (Cost.canPayComponent asks the zone), so `activatable`'s cost conjunct was
+        -- already withholding it, which is what a Loxodon Surveyor ON the battlefield
+        -- proves in Parun.SpeedSpec. For an ability whose EFFECT names it there is no
+        -- such second gate: Reassembling Skeleton's "{1}{B}: Return this card from
+        -- your graveyard to the battlefield" is payable by a Skeleton standing on the
+        -- battlefield, and only this filter stops it being offered there.
+        --
+        -- The delayed map is the projection's too (CR 707.2), so a copy reads the text
+        -- it copied. A granted ability's arm carries its delayed ability
+        -- (Parun.AbilitySlotLintSpec's quoted-arm lint) and EffectZone reads it off the
+        -- arm, so the host's map never has to hold the grantor's text;
+        -- a lending card's is filed in it under that card's name
+        -- (Binding.delayedAsRead).
+        -- Parun.Engine.Event.battlefieldAbilitiesOf carries the same pairing and the
+        -- same note.
+        Just Zone.Battlefield -> filter (AbilityZone.functionsIn Zone.Battlefield (PC.delayedAbilities (Projection.projectGiven pcs oid gs)) Zone.Battlefield) (Projection.abilitiesGiven pcs oid gs)
+        -- CR 113.6j: the MINTED abilities rule 702 gives the keywords, plus the
+        -- card's own AUTHORED ones that name the hand. The two are disjoint by
+        -- construction -- handAbilitiesOf reads keywords and zoneAbilitiesOf reads
+        -- PC.activatedAbilities -- so nothing is offered twice.
+        --
+        -- The keywords are the PROJECTION's (CR 613.1f names no zone), so a card that
+        -- is a copy of another (CR 707.2) offers the copy's. Parun.CopySpec's Synthetic
+        -- Mirror of the Fallen pair proves the graveyard arm below, and Parun.ActivateSpec's
+        -- Tectonic Reformation pair this one.
+        Just Zone.Hand -> Keyword.handAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Hand oid gs
+        -- The hand arm's shape one zone over, on TWO rules rather than one: rule 702's
+        -- MINTED graveyard abilities (Parun.Engine.Keyword.graveyardAbilitiesOf) plus
+        -- the card's own AUTHORED ones that name the graveyard, disjoint by the same
+        -- construction.
+        --
+        -- The AUTHORED half is CR 113.6j's, as the hand arm is. The MINTED half is CR
+        -- 113.6b's -- each rule states the zone its ability functions in -- and
+        -- enforced two ways. Rule 702.84a's cost is plain mana, payable on the
+        -- battlefield as readily as in a graveyard, so unearth leans on CR 113.6m, the
+        -- reading AbilityZone.zonesFunctionedIn implements off the return's
+        -- MoveToZone.origin (Parun.Engine.Keyword.unearth). Rules 702.128a's and
+        -- 702.129a's COSTS exile the card from a graveyard, CR 113.6m's other reading,
+        -- which the cost's own payability gate enforces
+        -- (Parun.Engine.Keyword.graveyardTokenCopy).
+        Just Zone.Graveyard -> Keyword.graveyardAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Graveyard oid gs
+        -- CR 114.4 and CR 902.7's third limb, "its activated abilities may be
+        -- activated". The narrowing to the objects rule 113.6p names is inside
+        -- zoneAbilitiesOf, so a commander or a dungeon card sharing this zone offers
+        -- only a row that STATES it (CR 113.6b) -- the split Parun.Engine.Projection's
+        -- fromCommandZone and Parun.Engine.Event's inCommand make with the same test.
+        --
+        -- The MINTED half is CR 702.49d's commander ninjutsu, the hand arm's ability
+        -- functioning here too (Parun.Engine.Keyword.commandZoneAbilitiesOf).
+        -- Parun.CommanderSpec's commander ninjutsu pair proves it.
+        Just Zone.Command -> Keyword.commandZoneAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Command oid gs
+        -- CR 113.6b: only a row stating exile functions here, rule 702 minting no
+        -- exile ability. Q, Stacking the Deck's grant ("Activate only ... if this card
+        -- is exiled") is the producer; its scenario proves it.
+        Just Zone.Exile -> zoneAbilitiesOf offProjected Zone.Exile oid gs
+        _ -> []
 
 -- CR 113.6j + CR 113.6m + CR 702.178b: the AUTHORED abilities a card outside the
 -- battlefield offers from the zone it is in. Four zones ask it today -- the
@@ -440,11 +440,11 @@ riderOk pid srcId ability gs =
   ActivationRestriction.riderOk pid srcId (Just ability) (Keyword.restrictionsOf ability) (PlayerEffect.keywordRiderGrants (ActivatedAbility.keyword ability) pid srcId gs) gs
 
 loyaltyActivatedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Bool
-loyaltyActivatedThisTurn srcId gs = any (loyaltyOf . LoggedEvent.event) (Turn.eventsThisTurn gs)
-  where
-    loyaltyOf event = case event of
-      GameEvent.AbilityActivated a -> AbilityFacts.loyalty (AbilityWasActivated.facts a) == LoyaltyKind.LoyaltyAbility && AbilityWasActivated.source a == srcId
-      _ -> False
+loyaltyActivatedThisTurn srcId gs =
+  let loyaltyOf event = case event of
+        GameEvent.AbilityActivated a -> AbilityFacts.loyalty (AbilityWasActivated.facts a) == LoyaltyKind.LoyaltyAbility && AbilityWasActivated.source a == srcId
+        _ -> False
+   in any (loyaltyOf . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
 -- How many of `pid`'s loyalty activations of `srcId` this turn went past CR
 -- 606.3's one, so spent a grant: all of theirs, less the turn's first
@@ -664,11 +664,11 @@ leastX pid srcId ability gs = case Cost.definingCandidates pid srcId ability gs 
 -- A criterion reading X makes payability non-monotone, so its greatest payable
 -- X is found among `gateXs` instead of by the climb.
 affordableX :: Maybe Natural.Type.Natural -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
-affordableX mCeiling aimable stamp named spendable pid srcId gs cost
-  | criterionReadsX cost = Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs mCeiling 0 pid srcId gs cost))))
-  | otherwise = Cost.greatestPayableX mCeiling payableAt cost
-  where
-    payableAt x = payableCostAt aimable x stamp named spendable pid srcId gs cost
+affordableX mCeiling aimable stamp named spendable pid srcId gs cost =
+  let payableAt x = payableCostAt aimable x stamp named spendable pid srcId gs cost
+   in if criterionReadsX cost
+        then Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs mCeiling 0 pid srcId gs cost))))
+        else Cost.greatestPayableX mCeiling payableAt cost
 
 -- Does a component's criterion compare against X (CostAmount.Engine.criterionReadsOfX),
 -- or its total other than as a floor (Cost.costTotalReadsX)?
@@ -715,9 +715,9 @@ breakpointXs offsets mCeiling floorX gs compared =
 -- Blighted Nightmare's "mana value X or less") or in its filter (xReads: Aryel,
 -- Knight of Windgrace's "power X or less")?
 boundReadsX :: Modal.Type.Modal card ability -> Bool
-boundReadsX = any (any readsX . Mode.targetSlots) . Modal.Type.modes
-  where
-    readsX slot = maybe False (Set.member Binding.variableX . QuantitySlot.allSlots) (TargetSlot.amount slot) || not (null (xReads slot))
+boundReadsX =
+  let readsX slot = maybe False (Set.member Binding.variableX . QuantitySlot.allSlots) (TargetSlot.amount slot) || not (null (xReads slot))
+   in any (any readsX . Mode.targetSlots) . Modal.Type.modes
 
 -- The numbers a target slot's filter compares against X itself
 -- (Filter.comparedReads of Operand.AmountInSlot X).

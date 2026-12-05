@@ -133,12 +133,12 @@ choose choice colors printing = case choice of
 -- CR 207.5's for a card adding mana of its circled colours, CR 903.4b's for a
 -- commander whose colour-defining ability is the chosen colour.
 makes :: Section -> Choice -> Card.Card -> Bool
-makes within choice card = case choice of
-  CircledColors -> any (any (any circledMana . Modal.allEffects . ActivatedAbility.modal) . Face.activatedAbilities) faces
-  CommanderColor -> within == Commander && any (any CharacteristicColors.chosen . Face.characteristicColors) faces
-  where
-    faces = Card.faces card
-    circledMana = (== Just ManaProduction.Circled) . fmap ManaAddition.production . ManaAbility.manaProduced
+makes within choice card =
+  let faces = Card.faces card
+      circledMana = (== Just ManaProduction.Circled) . fmap ManaAddition.production . ManaAbility.manaProduced
+   in case choice of
+        CircledColors -> any (any (any circledMana . Modal.allEffects . ActivatedAbility.modal) . Face.activatedAbilities) faces
+        CommanderColor -> within == Commander && any (any CharacteristicColors.chosen . Face.characteristicColors) faces
 
 -- | A problem as a line a person can read, a name no card has followed by
 -- the name `near` offers for it ('nearest'), if any.
@@ -471,11 +471,11 @@ nameOf text =
 -- of any it had; a line break in the name is a space, so the header stays
 -- one line, and a blank name leaves the list as it was.
 withName :: Text.Text -> Text.Text -> Text.Text
-withName named text
-  | Text.null one = text
-  | otherwise = Text.unlines (Text.pack "Name: " <> one : Text.lines (unnamed text))
-  where
-    one = Text.strip (Text.map (\c -> if c == '\n' || c == '\r' then ' ' else c) named)
+withName named text =
+  let one = Text.strip (Text.map (\c -> if c == '\n' || c == '\r' then ' ' else c) named)
+   in if Text.null one
+        then text
+        else Text.unlines (Text.pack "Name: " <> one : Text.lines (unnamed text))
 
 -- | The list without its "Name:" headers (nameOf).
 unnamed :: Text.Text -> Text.Text
@@ -524,14 +524,14 @@ entryOf text = do
 -- in order. Last on the line, so no export's printing suffix (`printingNamed`)
 -- is mistaken for one; no card's name ends in a brace.
 annotationsOf :: Text.Text -> (Text.Text, [Text.Text])
-annotationsOf = go []
-  where
-    go notes text = case Text.stripSuffix (Text.singleton '}') (Text.stripEnd text) of
-      Just inner
-        | (before, note) <- Text.Extra.breakOnEnd (Text.singleton '{') inner,
-          not (Text.null before) ->
-            go (Text.strip note : notes) (Text.dropEnd 1 before)
-      _ -> (Text.stripEnd text, notes)
+annotationsOf =
+  let go notes text = case Text.stripSuffix (Text.singleton '}') (Text.stripEnd text) of
+        Just inner
+          | (before, note) <- Text.Extra.breakOnEnd (Text.singleton '{') inner,
+            not (Text.null before) ->
+              go (Text.strip note : notes) (Text.dropEnd 1 before)
+        _ -> (Text.stripEnd text, notes)
+   in go []
 
 -- The choice an annotation's inside names and the colours it records, each a
 -- mana symbol's letter (CR 107.4a), as many as the choice takes.
@@ -664,23 +664,23 @@ suffix (set, number) = Text.singleton '(' <> set <> Text.pack ") " <> number
 -- A name a face prints with "//" in it (SP//dr, Piloted by Peni) is looked up
 -- whole first, so splitting it applies only to a name no card has.
 resolve :: (Monad m) => Registry.Registry m -> Natural.Natural -> CardName.CardName -> m (Either InvalidCorpus.InvalidCorpus (Either Problem Card.Card))
-resolve registry number name = do
-  whole <- if length halves > 1 then Registry.fetchCard registry name else pure (Right Nothing)
-  case whole of
-    Left problem -> pure (Left problem)
-    Right (Just card) -> pure (Right (Right card))
-    Right Nothing -> do
-      looked <- mapM (Registry.fetchCard registry) halves
-      pure . flip fmap (sequence looked) $ \found -> case List.find carriesEvery (Maybe.catMaybes (NonEmpty.toList found)) of
-        Just card -> Right card
-        Nothing
-          | any Maybe.isNothing found -> Left (NoSuchCard number name)
-          | otherwise -> Left (HalvesDisagree number name)
-  where
-    halves = halvesOf name
-    carriesEvery card =
-      let faces = Set.fromList (fmap (Registry.slugFor . Face.name) (NonEmpty.toList (Card.faces card)))
-       in length halves == 1 || all ((`Set.member` faces) . Registry.slugFor) halves
+resolve registry number name =
+  let halves = halvesOf name
+      carriesEvery card =
+        let faces = Set.fromList (fmap (Registry.slugFor . Face.name) (NonEmpty.toList (Card.faces card)))
+         in length halves == 1 || all ((`Set.member` faces) . Registry.slugFor) halves
+   in do
+        whole <- if length halves > 1 then Registry.fetchCard registry name else pure (Right Nothing)
+        case whole of
+          Left problem -> pure (Left problem)
+          Right (Just card) -> pure (Right (Right card))
+          Right Nothing -> do
+            looked <- mapM (Registry.fetchCard registry) halves
+            pure . flip fmap (sequence looked) $ \found -> case List.find carriesEvery (Maybe.catMaybes (NonEmpty.toList found)) of
+              Just card -> Right card
+              Nothing
+                | any Maybe.isNothing found -> Left (NoSuchCard number name)
+                | otherwise -> Left (HalvesDisagree number name)
 
 -- The names a written name joins, which for every name but a split card's is
 -- the one name itself.

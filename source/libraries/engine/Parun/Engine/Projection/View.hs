@@ -402,32 +402,31 @@ viewOfCardLapsed lapsed face =
 -- card outside one.
 printedHasAbility :: [AbilityKind.AbilityKind] -> Face.Face Card.Type.Card -> Bool
 printedHasAbility activated face =
-  not (null activated)
-    || not (Map.null (Face.keywords face))
-    || Maybe.isJust (Face.characteristicPT face)
-    || Maybe.isJust (Face.characteristicColors face)
-    || not (null (Face.triggeredAbilities face))
-    || not (null (Face.replacementEffects face))
-    || not (null (Face.staticAbilities face))
-    || not (null (Face.playerAbilities face))
-    || ruleAbilitiesOfFace face /= mempty
-    || not (null (Face.specialActions face))
-    || not (null (Face.costReductions face))
-    || not (null (Face.alternativeCosts face))
-    || not (null (Face.additionalCosts face))
-    || not (null (Face.additionalCostChoices face))
-    || not (null (Face.enchant face))
-    || not (null (Face.castingPermissions face))
-    || not (null (Face.castingRestrictions face))
-    || not (null (Face.mulliganActions face))
-    || not (null (Face.openingHandActions face))
-    || not (null (Face.gameStartActions face))
-    || Face.counterability face /= Counterability.Counterable
-    || Face.copyability face /= Copyability.Copyable
-    || any (`Set.member` types) [CardType.Planeswalker, CardType.Battle]
-    || (any (`Set.member` types) [CardType.Instant, CardType.Sorcery] && not (null (Modal.Type.modes (Face.spell face))))
-  where
-    types = TypeLine.types (Face.typeLine face)
+  let types = TypeLine.types (Face.typeLine face)
+   in not (null activated)
+        || not (Map.null (Face.keywords face))
+        || Maybe.isJust (Face.characteristicPT face)
+        || Maybe.isJust (Face.characteristicColors face)
+        || not (null (Face.triggeredAbilities face))
+        || not (null (Face.replacementEffects face))
+        || not (null (Face.staticAbilities face))
+        || not (null (Face.playerAbilities face))
+        || ruleAbilitiesOfFace face /= mempty
+        || not (null (Face.specialActions face))
+        || not (null (Face.costReductions face))
+        || not (null (Face.alternativeCosts face))
+        || not (null (Face.additionalCosts face))
+        || not (null (Face.additionalCostChoices face))
+        || not (null (Face.enchant face))
+        || not (null (Face.castingPermissions face))
+        || not (null (Face.castingRestrictions face))
+        || not (null (Face.mulliganActions face))
+        || not (null (Face.openingHandActions face))
+        || not (null (Face.gameStartActions face))
+        || Face.counterability face /= Counterability.Counterable
+        || Face.copyability face /= Copyability.Copyable
+        || any (`Set.member` types) [CardType.Planeswalker, CardType.Battle]
+        || (any (`Set.member` types) [CardType.Instant, CardType.Sorcery] && not (null (Modal.Type.modes (Face.spell face))))
 
 -- viewOfCard's activated-ability roster: the face's own list and rule 702's.
 printedAbilitiesOf :: Face.Face Card.Type.Card -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
@@ -1126,35 +1125,35 @@ modesChosenOf oid pc controller gs = case Game.lookupObject oid gs of
 -- permanent is one, and an earlier copy effect on the target cannot outrank the
 -- merge -- which is exactly what it did before #3371.
 copiableCharacteristics :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
-copiableCharacteristics oid gs = case copiableReadingOf oid gs of
-  Snapshot snapshot -> snapshot
-  -- CR 709.5's last sentence puts a copy of a Room on this arm rather than the
-  -- one above, copiableSnapshotOf below answering Nothing for it: the rule copies
-  -- the shared type line's two static abilities and which half each
-  -- characteristic is in, not the subtraction they produced on the copied
-  -- permanent, and the designations those abilities read are CR 709.5c's, which
-  -- belong to this object. So the copiable values are rebuilt from the copied
-  -- card's halves against THIS object's doors, which is what baseCharacteristics
-  -- does with Game.halvesOf underneath it.
-  --
-  -- The stamp's CR 707.9 exceptions are copiable values too (CR 707.9a /
-  -- 707.9b), and so are the abilities a merge grafted onto it (CR 702.140e), so
-  -- both are re-applied over that rebuild rather than lost with the snapshot it
-  -- went around. Parun.RoomSpec's "CR 707.9a a copy of a Room keeps the
-  -- changeling its copy effect gave it" and Parun.MutateSpec's "CR 702.140e
-  -- mutating under an animated Room keeps the abilities from under it" prove
-  -- them.
-  --
-  -- The stamp owed is the one copiableSnapshotOf went around for its halves
-  -- (Rebuilt), and none when it answered Nothing for having no stamp or for
-  -- being face down, since CR 708.2's listed characteristics replace them with
-  -- the rest.
-  Rebuilt owed face -> rebuilt (Just owed) face
-  Printed face -> rebuilt Nothing face
-  where
-    rebuilt owed face =
-      let excepted = withCopyExceptions Nothing Nothing (foldMap PC.exceptions owed) (baseCharacteristics face oid gs)
-       in List.foldl' (flip withMergedAbilities) excepted (foldMap PC.mergedDonors owed)
+copiableCharacteristics oid gs =
+  let rebuilt owed face =
+        let excepted = withCopyExceptions Nothing Nothing (foldMap PC.exceptions owed) (baseCharacteristics face oid gs)
+         in List.foldl' (flip withMergedAbilities) excepted (foldMap PC.mergedDonors owed)
+   in case copiableReadingOf oid gs of
+        Snapshot snapshot -> snapshot
+        -- CR 709.5's last sentence puts a copy of a Room on this arm rather than the
+        -- one above, copiableSnapshotOf below answering Nothing for it: the rule copies
+        -- the shared type line's two static abilities and which half each
+        -- characteristic is in, not the subtraction they produced on the copied
+        -- permanent, and the designations those abilities read are CR 709.5c's, which
+        -- belong to this object. So the copiable values are rebuilt from the copied
+        -- card's halves against THIS object's doors, which is what baseCharacteristics
+        -- does with Game.halvesOf underneath it.
+        --
+        -- The stamp's CR 707.9 exceptions are copiable values too (CR 707.9a /
+        -- 707.9b), and so are the abilities a merge grafted onto it (CR 702.140e), so
+        -- both are re-applied over that rebuild rather than lost with the snapshot it
+        -- went around. Parun.RoomSpec's "CR 707.9a a copy of a Room keeps the
+        -- changeling its copy effect gave it" and Parun.MutateSpec's "CR 702.140e
+        -- mutating under an animated Room keeps the abilities from under it" prove
+        -- them.
+        --
+        -- The stamp owed is the one copiableSnapshotOf went around for its halves
+        -- (Rebuilt), and none when it answered Nothing for having no stamp or for
+        -- being face down, since CR 708.2's listed characteristics replace them with
+        -- the rest.
+        Rebuilt owed face -> rebuilt (Just owed) face
+        Printed face -> rebuilt Nothing face
 
 -- CR 707.9a / 707.9b: fold a copy effect's exceptions into copiable values and
 -- record them there SETTLED (settleCopyException below), after any the values
@@ -1702,22 +1701,22 @@ data CopiableReading
 
 -- The CopiableReading of the object `oid` names.
 copiableReadingOf :: ObjectId.ObjectId -> GameState.GameState -> CopiableReading
-copiableReadingOf oid gs = case Game.lookupObject oid gs of
-  Nothing -> Printed Nothing
-  -- A case rather than a lazy `fromMaybe`: a thunk for the layered object
-  -- would capture every field of `obj` on each call.
-  Just obj -> case Game.storedLayerOneOf oid gs obj of
-    Nothing -> fromLayered obj obj
-    Just layered -> fromLayered obj layered
-  where
-    fromLayered obj layered =
-      let face = Game.faceOfObject gs layered
-       in case stampedSnapshotOf layered of
-            _ | Facing.isFaceDown (Object.facing obj) -> Printed face
-            Just stamp
-              | derivesFromCopiedHalves obj stamp -> Rebuilt stamp face
-              | otherwise -> Snapshot stamp
-            Nothing -> Printed face
+copiableReadingOf oid gs =
+  let fromLayered obj layered =
+        let face = Game.faceOfObject gs layered
+         in case stampedSnapshotOf layered of
+              _ | Facing.isFaceDown (Object.facing obj) -> Printed face
+              Just stamp
+                | derivesFromCopiedHalves obj stamp -> Rebuilt stamp face
+                | otherwise -> Snapshot stamp
+              Nothing -> Printed face
+   in case Game.lookupObject oid gs of
+        Nothing -> Printed Nothing
+        -- A case rather than a lazy `fromMaybe`: a thunk for the layered object
+        -- would capture every field of `obj` on each call.
+        Just obj -> case Game.storedLayerOneOf oid gs obj of
+          Nothing -> fromLayered obj obj
+          Just layered -> fromLayered obj layered
 
 -- CR 709.5c: the halves of this permanent that are locked, by position --
 -- Parun.Engine.Room.lockedHalves' gate and halves, which that module cannot lend
@@ -2806,39 +2805,39 @@ targetCountOfStackObject gs oid = sum (fmap Natural.length (Map.elems (targetSlo
 
 -- The two above's shared read: the declared target slots' recipients, by slot.
 targetSlotsOfStackObject :: GameState.GameState -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
-targetSlotsOfStackObject gs oid = maybe Map.empty targetsOf (Game.lookupObject oid gs)
-  where
-    targetsOf obj
-      | Object.zone obj /= Zone.Stack = Map.empty
-      | otherwise =
-          let bindings = Object.bindings obj
-              chosen = Binding.modesOf bindings
-              ofModal = Map.keysSet . Modal.modesTargetSlots chosen
-              -- CR 303.4a's enchant slot and CR 702.140a's mutate slot are declared
-              -- unconditionally: both are named by a RULE rather than by the face,
-              -- so a face read cannot see them, and the restriction below drops
-              -- either where the spell never filled it.
-              -- CR 702.47d's spliced slots beside the face's own.
-              ofFace face = Set.insert Card.mutateSlot (Set.insert Card.enchantSlot (Map.keysSet (Map.union (Card.modesTargetSlots chosen face) (Game.splicedTargetSlots obj gs))))
-              declared = case Object.source obj of
-                Source.OfCard _ -> maybe Set.empty ofFace (spellFaceOf oid gs)
-                Source.OfSpellCopy _ -> maybe Set.empty ofFace (spellFaceOf oid gs)
-                -- A cast copy of a card is card-backed the way the two arms above
-                -- are, so its printing's face answers: CR 723.3c's interned one-faced
-                -- prepare spell, or the card CR 707.12 copied.
-                Source.OfCardCopy _ -> maybe Set.empty ofFace (spellFaceOf oid gs)
-                Source.OfAbility src -> ofModal (ActivatedAbility.modal (ActivatedAbilitySource.ability src))
-                Source.OfTrigger src -> ofModal (TriggeredAbility.modal (TriggeredAbilitySource.ability src))
-                Source.OfInherentTrigger src -> ofModal (TriggeredAbility.modal (InherentTriggerSource.ability src))
-                Source.OfMeld _ -> Set.empty
-                Source.OfMerge _ -> Set.empty
-                Source.OfToken _ -> Set.empty
-                Source.OfEmblem _ -> Set.empty
-              -- A "for each opponent" slot binds per-player copies
-              -- (Modal.perPlayerSlot), each a target of its printed slot. A
-              -- REGRESSION FENCE: no test asks a target atom of such an object.
-              isDeclared slot _ = Set.member (maybe slot fst (Modal.perPlayerOf slot)) declared
-           in Map.filterWithKey isDeclared (Binding.targetsOf bindings)
+targetSlotsOfStackObject gs oid =
+  let targetsOf obj
+        | Object.zone obj /= Zone.Stack = Map.empty
+        | otherwise =
+            let bindings = Object.bindings obj
+                chosen = Binding.modesOf bindings
+                ofModal = Map.keysSet . Modal.modesTargetSlots chosen
+                -- CR 303.4a's enchant slot and CR 702.140a's mutate slot are declared
+                -- unconditionally: both are named by a RULE rather than by the face,
+                -- so a face read cannot see them, and the restriction below drops
+                -- either where the spell never filled it.
+                -- CR 702.47d's spliced slots beside the face's own.
+                ofFace face = Set.insert Card.mutateSlot (Set.insert Card.enchantSlot (Map.keysSet (Map.union (Card.modesTargetSlots chosen face) (Game.splicedTargetSlots obj gs))))
+                declared = case Object.source obj of
+                  Source.OfCard _ -> maybe Set.empty ofFace (spellFaceOf oid gs)
+                  Source.OfSpellCopy _ -> maybe Set.empty ofFace (spellFaceOf oid gs)
+                  -- A cast copy of a card is card-backed the way the two arms above
+                  -- are, so its printing's face answers: CR 723.3c's interned one-faced
+                  -- prepare spell, or the card CR 707.12 copied.
+                  Source.OfCardCopy _ -> maybe Set.empty ofFace (spellFaceOf oid gs)
+                  Source.OfAbility src -> ofModal (ActivatedAbility.modal (ActivatedAbilitySource.ability src))
+                  Source.OfTrigger src -> ofModal (TriggeredAbility.modal (TriggeredAbilitySource.ability src))
+                  Source.OfInherentTrigger src -> ofModal (TriggeredAbility.modal (InherentTriggerSource.ability src))
+                  Source.OfMeld _ -> Set.empty
+                  Source.OfMerge _ -> Set.empty
+                  Source.OfToken _ -> Set.empty
+                  Source.OfEmblem _ -> Set.empty
+                -- A "for each opponent" slot binds per-player copies
+                -- (Modal.perPlayerSlot), each a target of its printed slot. A
+                -- REGRESSION FENCE: no test asks a target atom of such an object.
+                isDeclared slot _ = Set.member (maybe slot fst (Modal.perPlayerOf slot)) declared
+             in Map.filterWithKey isDeclared (Binding.targetsOf bindings)
+   in maybe Map.empty targetsOf (Game.lookupObject oid gs)
 
 -- CR 115.1 one indirection along: a VIEW of each thing the stack object above
 -- targets, which is what Filter.TargetsOnlyOne's and TargetsMatching's nests

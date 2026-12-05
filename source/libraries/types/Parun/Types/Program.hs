@@ -65,14 +65,14 @@ foldProgramM answer program = case program of
 -- restores of the base monad. RemoteSeatSpec's game of three on the clocks
 -- is the proof.
 foldProgramResuming :: (Monad m, Eq k) => (forall b. instr b -> Maybe k) -> (forall b. m b -> (k -> m b) -> m b) -> (forall b. k -> m b) -> (forall b. instr b -> m b) -> Program instr a -> m a
-foldProgramResuming keyOf catching lost answer = go []
-  where
-    go kept program = case program of
-      Return a -> pure a
-      Then i k -> do
-        answered <- catching (fmap (Right . k) (answer i)) (pure . Left)
-        case answered of
-          Right rest -> go (foldMap (\key -> (key, program) : kept) (keyOf i)) rest
-          Left key -> case dropWhile ((/= key) . fst) kept of
-            (_, again) : earlier -> go earlier again
-            [] -> lost key
+foldProgramResuming keyOf catching lost answer =
+  let go kept program = case program of
+        Return a -> pure a
+        Then i k -> do
+          answered <- catching (fmap (Right . k) (answer i)) (pure . Left)
+          case answered of
+            Right rest -> go (foldMap (\key -> (key, program) : kept) (keyOf i)) rest
+            Left key -> case dropWhile ((/= key) . fst) kept of
+              (_, again) : earlier -> go earlier again
+              [] -> lost key
+   in go []

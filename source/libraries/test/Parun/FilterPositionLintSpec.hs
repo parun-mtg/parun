@@ -411,14 +411,13 @@ jsonAtoms = occurrences . Value.String . String.MkString
 -- Effect.GainLife's own player.
 strayTogethers :: CardSpec.Surveyed -> Int
 strayTogethers face =
-  CardSpec.surveyedAtoms (Text.pack "Together") face
-    - sum
-      ( do
-          Effect.GainLife gain <- CardSpec.surveyedAuthoredEffects face
-          pure (count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)))
-      )
-  where
-    count = jsonAtoms (Text.pack "Together")
+  let count = jsonAtoms (Text.pack "Together")
+   in CardSpec.surveyedAtoms (Text.pack "Together") face
+        - sum
+          ( do
+              Effect.GainLife gain <- CardSpec.surveyedAuthoredEffects face
+              pure (count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)))
+          )
 
 -- Every "loses all abilities" a face's encoding carries that takes only the
 -- mana abilities.
@@ -433,21 +432,21 @@ atGrants = CardSpec.surveyedAtoms (Text.pack "AtGrant")
 -- one, less those the grants of its ModifyTarget and MoveToZone entry riders
 -- bake.
 unbakedAtGrants :: CardSpec.Surveyed -> Int
-unbakedAtGrants face = atGrants face - sum (fmap baked grants)
-  where
-    grants =
-      concat
-        ( do
-            effect <- CardSpec.surveyedAuthoredEffects face
-            pure
-              ( case effect of
-                  Effect.ModifyTarget modify -> [ModifyTarget.modification modify]
-                  Effect.MoveToZone move -> Foldable.toList (EntryRiders.characteristics (MoveToZone.riders move))
-                  _ -> []
-              )
-        )
-    count = jsonAtoms (Text.pack "AtGrant") . Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec))
-    baked m = count m - count (Common.bakeAtGrant (const (Just (PlayerId.MkPlayerId 1))) m)
+unbakedAtGrants face =
+  let grants =
+        concat
+          ( do
+              effect <- CardSpec.surveyedAuthoredEffects face
+              pure
+                ( case effect of
+                    Effect.ModifyTarget modify -> [ModifyTarget.modification modify]
+                    Effect.MoveToZone move -> Foldable.toList (EntryRiders.characteristics (MoveToZone.riders move))
+                    _ -> []
+                )
+          )
+      count = jsonAtoms (Text.pack "AtGrant") . Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec))
+      baked m = count m - count (Common.bakeAtGrant (const (Just (PlayerId.MkPlayerId 1))) m)
+   in atGrants face - sum (fmap baked grants)
 
 -- Every encoded BecomesTapState condition watching a OneOrMore untap.
 batchedUntaps :: Value.Value -> [Value.Value]
@@ -568,18 +567,18 @@ offersColorless = (> 0) . occurrences (Value.String (String.MkString (Text.pack 
 -- bare protection or hexproof quality: every reader of Object.chosenColors is
 -- tagged with a name holding "ChosenColor".
 colorlessOffends :: Value.Value -> Bool
-colorlessOffends value = offersColorless value && countValues reader value /= countValues baked value
-  where
-    chosenColor = atomJson Filter.Type.HasChosenColor
-    reader v = case v of
-      Value.String x -> Text.pack "ChosenColor" `Text.isInfixOf` String.unwrap x
-      _ -> False
-    named k o = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) (Object.unwrap o))
-    baked v = case v of
-      Value.Object o ->
-        named "quality" o == [chosenColor]
-          || (named "type" o == [Value.String (String.MkString (Text.pack "Hexproof"))] && named "value" o == [chosenColor])
-      _ -> False
+colorlessOffends value =
+  let chosenColor = atomJson Filter.Type.HasChosenColor
+      reader v = case v of
+        Value.String x -> Text.pack "ChosenColor" `Text.isInfixOf` String.unwrap x
+        _ -> False
+      named k o = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) (Object.unwrap o))
+      baked v = case v of
+        Value.Object o ->
+          named "quality" o == [chosenColor]
+            || (named "type" o == [Value.String (String.MkString (Text.pack "Hexproof"))] && named "value" o == [chosenColor])
+        _ -> False
+   in offersColorless value && countValues reader value /= countValues baked value
 
 -- How many values inside this one, itself included, satisfy the predicate.
 countValues :: (Value.Value -> Bool) -> Value.Value -> Int
@@ -884,28 +883,28 @@ enclosingAmountOffends card = snd (enclosingAmountCounts card) /= 0
 -- most +1/+1 counters") written with one would compare counters against power
 -- or mana value without error.
 measuredCounterAtoms :: CardSpec.Surveyed -> Int
-measuredCounterAtoms = CardSpec.surveyedWalk (Text.pack "HasCounters") walk
-  where
-    named k pairs = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
-    tagged tag v = case v of
-      Value.String t -> String.unwrap t == Text.pack tag
-      _ -> False
-    plain operand = case operand of
-      Value.Object x -> any (\v -> tagged "Literal" v || tagged "EnclosingAmount" v) (named "type" (Object.unwrap x))
-      _ -> False
-    walk value = case value of
-      Value.Array a -> sum (fmap walk (Array.unwrap a))
-      Value.Object o ->
-        let pairs = Object.unwrap o
-            operands = do
-              Monad.guard (any (tagged "HasCounters") (named "type" pairs))
-              Value.Object x <- named "value" pairs
-              named "operand" (Object.unwrap x)
-         in length (filter (not . plain) operands) + sum (fmap (walk . Pair.value) pairs)
-      Value.String _ -> 0
-      Value.Null _ -> 0
-      Value.Boolean _ -> 0
-      Value.Number _ -> 0
+measuredCounterAtoms =
+  let named k pairs = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
+      tagged tag v = case v of
+        Value.String t -> String.unwrap t == Text.pack tag
+        _ -> False
+      plain operand = case operand of
+        Value.Object x -> any (\v -> tagged "Literal" v || tagged "EnclosingAmount" v) (named "type" (Object.unwrap x))
+        _ -> False
+      walk value = case value of
+        Value.Array a -> sum (fmap walk (Array.unwrap a))
+        Value.Object o ->
+          let pairs = Object.unwrap o
+              operands = do
+                Monad.guard (any (tagged "HasCounters") (named "type" pairs))
+                Value.Object x <- named "value" pairs
+                named "operand" (Object.unwrap x)
+           in length (filter (not . plain) operands) + sum (fmap (walk . Pair.value) pairs)
+        Value.String _ -> 0
+        Value.Null _ -> 0
+        Value.Boolean _ -> 0
+        Value.Number _ -> 0
+   in CardSpec.surveyedWalk (Text.pack "HasCounters") walk
 
 -- The CR 608.2d other-candidates operand's tag, spelled once.
 otherCandidateTag :: Text.Text
@@ -1357,14 +1356,14 @@ bareColor k = case k of
 
 -- grantedChosen's subtype atom: a landwalk criterion, bare or a conjunct.
 bareSubtype :: Keyword.Keyword -> Bool
-bareSubtype k = case k of
-  Keyword.Landwalk criterion -> baked criterion
-  _ -> False
-  where
-    baked criterion = case criterion of
-      Filter.Type.HasChosenSubtype _ -> True
-      Filter.Type.And filters -> any baked filters
-      _ -> False
+bareSubtype k =
+  let baked criterion = case criterion of
+        Filter.Type.HasChosenSubtype _ -> True
+        Filter.Type.And filters -> any baked filters
+        _ -> False
+   in case k of
+        Keyword.Landwalk criterion -> baked criterion
+        _ -> False
 
 -- CR 205.3's chosen subtype in the same positions, plus CR 106.6's restriction,
 -- which Parun.Engine.Mana.admitsUnder answers off the mana unit (Pillar of
@@ -1476,19 +1475,18 @@ carrierOffends tag card =
 -- bound anchor's slot name varies, so no single needle finds them.
 decodedAtoms :: String -> (Filter.Type.Filter Keyword.Keyword -> Bool) -> Value.Value -> Int
 decodedAtoms tag wanted value =
-  here + case value of
-    Value.Array a -> sum (fmap (decodedAtoms tag wanted) (Array.unwrap a))
-    Value.Object o -> sum (fmap (decodedAtoms tag wanted . Pair.value) (Object.unwrap o))
-    Value.String _ -> 0
-    Value.Null _ -> 0
-    Value.Boolean _ -> 0
-    Value.Number _ -> 0
-  where
-    tagged o = elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) (Object.unwrap o)
-    here :: Int
-    here = case value of
-      Value.Object o | tagged o -> either (const 0) (\atom -> if wanted atom then 1 else 0) (Codec.decode (Filter.Codec.codec Keyword.Codec.codec) value)
-      _ -> 0
+  let tagged o = elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) (Object.unwrap o)
+      here :: Int
+      here = case value of
+        Value.Object o | tagged o -> either (const 0) (\atom -> if wanted atom then 1 else 0) (Codec.decode (Filter.Codec.codec Keyword.Codec.codec) value)
+        _ -> 0
+   in here + case value of
+        Value.Array a -> sum (fmap (decodedAtoms tag wanted) (Array.unwrap a))
+        Value.Object o -> sum (fmap (decodedAtoms tag wanted . Pair.value) (Object.unwrap o))
+        Value.String _ -> 0
+        Value.Null _ -> 0
+        Value.Boolean _ -> 0
+        Value.Number _ -> 0
 
 -- The CR 709.4a atoms Parun.Engine.Projection.framedBySlots answers, in an
 -- encoding: Filter.Shares Name at a Bound anchor (Filter.Context.slotNames) or
@@ -2181,42 +2179,41 @@ assertAuthors s registry pool label counts authors = do
 -- Parun.Codec.ProductionTag's keyed spelling: the one-key object {"Subtype": ...}
 -- or {"CardType": ...}, which no other codec a card reaches writes.
 productionTagPayloads :: String -> CardSpec.Surveyed -> [Value.Value]
-productionTagPayloads key = go . CardSpec.surveyedEncoding
-  where
-    go value = case value of
-      Value.Object o -> case Object.unwrap o of
-        [p] | String.unwrap (Pair.name p) == Text.pack key -> [Pair.value p]
-        ps -> concatMap (go . Pair.value) ps
-      Value.Array a -> concatMap go (Array.unwrap a)
-      Value.String _ -> []
-      Value.Null _ -> []
-      Value.Boolean _ -> []
-      Value.Number _ -> []
+productionTagPayloads key =
+  let go value = case value of
+        Value.Object o -> case Object.unwrap o of
+          [p] | String.unwrap (Pair.name p) == Text.pack key -> [Pair.value p]
+          ps -> concatMap (go . Pair.value) ps
+        Value.Array a -> concatMap go (Array.unwrap a)
+        Value.String _ -> []
+        Value.Null _ -> []
+        Value.Boolean _ -> []
+        Value.Number _ -> []
+   in go . CardSpec.surveyedEncoding
 
 -- A face naming ManaSpecification.ProducedBy anywhere but its alternative
 -- costs' spend rules.
 producedByOffends :: Face.Face Card.Type.Card -> Bool
-producedByOffends face = go (CardSpec.encodeFace face {Face.alternativeCosts = []})
-  where
-    producedBy = Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack "ProducedBy")))
-    go value = case value of
-      Value.Object o -> elem producedBy (Object.unwrap o) || any (go . Pair.value) (Object.unwrap o)
-      Value.Array a -> any go (Array.unwrap a)
-      Value.String _ -> False
-      Value.Null _ -> False
-      Value.Boolean _ -> False
-      Value.Number _ -> False
+producedByOffends face =
+  let producedBy = Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack "ProducedBy")))
+      go value = case value of
+        Value.Object o -> elem producedBy (Object.unwrap o) || any (go . Pair.value) (Object.unwrap o)
+        Value.Array a -> any go (Array.unwrap a)
+        Value.String _ -> False
+        Value.Null _ -> False
+        Value.Boolean _ -> False
+        Value.Number _ -> False
+   in go (CardSpec.encodeFace face {Face.alternativeCosts = []})
 
 -- A face asking about mana from a subtype or card type
 -- Parun.Engine.Mana.productionTagsGiven never stamps, which would answer 0
 -- however the spell was paid for.
 untaggedTagOffends :: CardSpec.Surveyed -> Bool
 untaggedTagOffends face =
-  any (`notElem` stampedSubtypes) (productionTagPayloads "Subtype" face)
-    || any (`notElem` stampedCardTypes) (productionTagPayloads "CardType" face)
-  where
-    stampedSubtypes = fmap (Codec.encode Subtype.Codec.codec) (Set.toList Mana.taggedSubtypes)
-    stampedCardTypes = fmap (Codec.encode CardType.Codec.codec) (Set.toList Mana.taggedCardTypes)
+  let stampedSubtypes = fmap (Codec.encode Subtype.Codec.codec) (Set.toList Mana.taggedSubtypes)
+      stampedCardTypes = fmap (Codec.encode CardType.Codec.codec) (Set.toList Mana.taggedCardTypes)
+   in any (`notElem` stampedSubtypes) (productionTagPayloads "Subtype" face)
+        || any (`notElem` stampedCardTypes) (productionTagPayloads "CardType" face)
 
 -- How many Filter.IsFaceDown atoms an encoding asks of an object that may have
 -- left a zone other than the battlefield, read off its CR 608.2h record
@@ -2226,34 +2223,33 @@ untaggedTagOffends face =
 -- safe direction: no card asks IsFaceDown there either.
 departedFaceDownReads :: Value.Value -> Int
 departedFaceDownReads value =
-  here + case value of
-    Value.Array a -> sum (fmap departedFaceDownReads (Array.unwrap a))
-    Value.Object o -> sum (fmap (departedFaceDownReads . Pair.value) (Object.unwrap o))
-    Value.String _ -> 0
-    Value.Null _ -> 0
-    Value.Boolean _ -> 0
-    Value.Number _ -> 0
-  where
-    tagged tag o = elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) (Object.unwrap o)
-    faceDown = occurrences (atomJson Filter.Type.IsFaceDown) . atomJson
-    here = case value of
-      Value.Object o
-        | tagged "Count" o -> either (const 0) countReads (Codec.decode Quantity.Codec.codec value)
-        | tagged "LeavesZone" o -> either (const 0) leavesReads (Codec.decode TriggerCondition.Codec.codec value)
-      _ -> 0
-    countReads quantity = case quantity of
-      Quantity.Type.Count c | readsDeparture (Count.Type.scope c) -> faceDown (Count.Type.filter c)
-      _ -> 0
-    readsDeparture scope = case scope of
-      Scope.OverBound _ _ -> True
-      Scope.InHistory (EventShape.MovedFrom zone) -> zone /= Zone.Battlefield
-      Scope.InHistory (EventShape.MovedBetween moved) -> MovedBetween.from moved /= Zone.Battlefield
-      _ -> False
-    leavesReads condition = case condition of
-      TriggerCondition.LeavesZone t | LeavesZoneTrigger.from t /= Zone.Battlefield -> case LeavesZoneTrigger.card t of
-        ActingPermanent.Matching f -> faceDown f
-        ActingPermanent.Self -> 0
-      _ -> 0
+  let tagged tag o = elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) (Object.unwrap o)
+      faceDown = occurrences (atomJson Filter.Type.IsFaceDown) . atomJson
+      here = case value of
+        Value.Object o
+          | tagged "Count" o -> either (const 0) countReads (Codec.decode Quantity.Codec.codec value)
+          | tagged "LeavesZone" o -> either (const 0) leavesReads (Codec.decode TriggerCondition.Codec.codec value)
+        _ -> 0
+      countReads quantity = case quantity of
+        Quantity.Type.Count c | readsDeparture (Count.Type.scope c) -> faceDown (Count.Type.filter c)
+        _ -> 0
+      readsDeparture scope = case scope of
+        Scope.OverBound _ _ -> True
+        Scope.InHistory (EventShape.MovedFrom zone) -> zone /= Zone.Battlefield
+        Scope.InHistory (EventShape.MovedBetween moved) -> MovedBetween.from moved /= Zone.Battlefield
+        _ -> False
+      leavesReads condition = case condition of
+        TriggerCondition.LeavesZone t | LeavesZoneTrigger.from t /= Zone.Battlefield -> case LeavesZoneTrigger.card t of
+          ActingPermanent.Matching f -> faceDown f
+          ActingPermanent.Self -> 0
+        _ -> 0
+   in here + case value of
+        Value.Array a -> sum (fmap departedFaceDownReads (Array.unwrap a))
+        Value.Object o -> sum (fmap (departedFaceDownReads . Pair.value) (Object.unwrap o))
+        Value.String _ -> 0
+        Value.Null _ -> 0
+        Value.Boolean _ -> 0
+        Value.Number _ -> 0
 
 filterPositionLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do

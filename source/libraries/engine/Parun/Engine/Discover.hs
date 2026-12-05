@@ -56,9 +56,8 @@ import qualified Parun.Types.Zone as Zone
 -- cast (CR 701.57a); the Zoyowa's Justice scenarios prove both.
 walk :: PlayerRef.PlayerRef -> Integer -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 walk discoverer n =
-  Effect.MoveToZone (move (ObjectRef.TopOfLibraryUntil exiling) Zone.Exile LibraryPlacement.defaultValue (Just Binding.discoveredCards))
-  where
-    exiling = TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = discoverer, TopOfLibraryUntil.filter = stopsOn n, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.deck = Nothing}
+  let exiling = TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = discoverer, TopOfLibraryUntil.filter = stopsOn n, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.deck = Nothing}
+   in Effect.MoveToZone (move (ObjectRef.TopOfLibraryUntil exiling) Zone.Exile LibraryPlacement.defaultValue (Just Binding.discoveredCards))
 
 -- | CR 701.57a / 701.57c: what the walk stops on, a nonland card with mana
 -- value N or less. Among the cards it exiled, only the discovered card passes.
@@ -68,36 +67,35 @@ stopsOn n = Filter.And [Filter.Not (Filter.HasCardType CardType.Land), atMost n]
 -- | The process after the walk: the offer, the hand move and the bottom.
 afterWalk :: PlayerRef.PlayerRef -> Integer -> Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
 afterWalk discoverer n =
-  Seq.fromList
-    [ Effect.OfferCast
-        OfferCast.MkOfferCast
-          { OfferCast.ref = discovered,
-            OfferCast.caster = discoverer,
-            OfferCast.optionality = CastObligation.Optional,
-            OfferCast.verb = PermissionVerb.Cast,
-            OfferCast.offer = free,
-            OfferCast.repetition = CastRepetition.Once,
-            OfferCast.copied = False,
-            OfferCast.controlWhileResolving = False,
-            OfferCast.slot = Nothing
-          },
-      Effect.MoveToZone (move discovered Zone.Hand LibraryPlacement.defaultValue Nothing),
-      Effect.MoveToZone (move (ObjectRef.InSlot Binding.discoveredCards) Zone.Library (LibraryPlacement.RandomOrder LibraryPosition.Bottom) Nothing)
-    ]
-  where
-    discovered = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Binding.discoveredCards, EachCardFromAmong.filter = stopsOn n}
-    free =
-      CastOffer.MkCastOffer
-        { CastOffer.transformed = False,
-          CastOffer.withoutPayingManaCost = True,
-          CastOffer.payingInstead = Nothing,
-          CastOffer.spending = ManaSpending.AsProduced,
-          CastOffer.restriction = Just (atMost n),
-          CastOffer.offeredBy = Nothing,
-          CastOffer.faceDown = Nothing,
-          CastOffer.payableFromSpent = False,
-          CastOffer.reduction = 0
-        }
+  let discovered = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Binding.discoveredCards, EachCardFromAmong.filter = stopsOn n}
+      free =
+        CastOffer.MkCastOffer
+          { CastOffer.transformed = False,
+            CastOffer.withoutPayingManaCost = True,
+            CastOffer.payingInstead = Nothing,
+            CastOffer.spending = ManaSpending.AsProduced,
+            CastOffer.restriction = Just (atMost n),
+            CastOffer.offeredBy = Nothing,
+            CastOffer.faceDown = Nothing,
+            CastOffer.payableFromSpent = False,
+            CastOffer.reduction = 0
+          }
+   in Seq.fromList
+        [ Effect.OfferCast
+            OfferCast.MkOfferCast
+              { OfferCast.ref = discovered,
+                OfferCast.caster = discoverer,
+                OfferCast.optionality = CastObligation.Optional,
+                OfferCast.verb = PermissionVerb.Cast,
+                OfferCast.offer = free,
+                OfferCast.repetition = CastRepetition.Once,
+                OfferCast.copied = False,
+                OfferCast.controlWhileResolving = False,
+                OfferCast.slot = Nothing
+              },
+          Effect.MoveToZone (move discovered Zone.Hand LibraryPlacement.defaultValue Nothing),
+          Effect.MoveToZone (move (ObjectRef.InSlot Binding.discoveredCards) Zone.Library (LibraryPlacement.RandomOrder LibraryPosition.Bottom) Nothing)
+        ]
 
 atMost :: Integer -> Filter.Filter Keyword.Keyword
 atMost n = Filter.Measures Measures.MkMeasures {Measures.measure = Measure.ManaValue, Measures.comparison = Comparison.AtMost, Measures.operand = Operand.Literal n}

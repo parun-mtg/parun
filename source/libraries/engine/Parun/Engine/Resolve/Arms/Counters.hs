@@ -1332,76 +1332,76 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
 -- permanent or player, asked only where two or more kinds make it a choice.
 -- The scenarios dathon-his-heart-open-* and animation-module-* prove it.
 proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe AnotherCounter.AnotherCounter -> Game.Type.Game ()
-proliferate source controller legal targeted = case targeted of
-  Nothing -> do
-    outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing controller 1)
-    Monad.forM_ (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
-      Monad.replicateM_ (Natural.toIntSaturating times) (Common.proliferateOnce source controller)
-  Just (AnotherCounter.EachKind (EachKind.MkEachKind slot step)) -> do
-    gs <- State.get
-    let (permanents, players) = inSlot slot
-    case step of
-      KindStep.Another -> Common.giveAnotherOfEachKind source controller gs permanents players
-      -- Unprinted: a player in an AnotherOrRemoveOne slot gets nothing, no
-      -- printing offering a player's counters that choice; Parun.CardSpec's
-      -- cardKindChoiceReachesPlayer keeps it out of card data.
-      KindStep.AnotherOrRemoveOne -> do
-        -- Every kind is read before any counter moves (CR 608.2h), and which
-        -- kinds lose one is asked once, before either half runs (CR 608.2d),
-        -- through the mixed removal prompt capped at one of each kind; the
-        -- kinds it leaves get another. An answer outside the offer removes
-        -- nothing, that prompt's default.
-        let offered =
-              Map.fromList
-                ( do
-                    oid <- permanents
-                    let kinds = Common.objectKinds gs oid
-                    Monad.guard (not (null kinds))
-                    pure (oid, Map.fromList (fmap (\kind -> (kind, 1 :: Natural.Type.Natural)) kinds))
-                )
-            owed = sum (Cost.flattenMixed offered)
-        removed <-
-          if Map.null offered
-            then pure Map.empty
-            else do
-              answer <- Game.choose (Prompt.ChooseMixedCounterRemoval (Decide.deciderFor controller gs) controller source CounterSpread.FromAmongAtMost owed offered)
-              pure (Cost.flattenMixed (if Cost.dividesMixedRemoval CounterSpread.FromAmongAtMost owed offered answer then answer else Map.empty))
-        -- CR 122.6 for a counter put, one CR 608.2f bracket for both halves.
-        Event.simultaneously . Monad.forM_ (Map.toList offered) $ \(oid, kinds) ->
-          Monad.forM_ (Map.keys kinds) $ \kind ->
-            if Map.member (oid, kind) removed
-              then Event.removeCounters oid kind 1
-              else Monad.void (Event.putCounters (CounterCause.ByEffect controller) oid kind 1)
-  Just (AnotherCounter.ChosenKind slot) -> do
-    gs <- State.get
-    let (permanents, players) = inSlot slot
-    -- Every kind is read before any counter lands (CR 608.2h), and the kind
-    -- chosen is FILTERED, NOT TRUSTED (Game.chooseAmong), a player's among
-    -- their own counters (CR 122.1).
-    picks <- Monad.forM permanents $ \oid ->
-      fmap ((,) oid) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.AnotherOn oid)) controller (Common.objectKinds gs oid))
-    playerPicks <- Monad.forM players $ \pid ->
-      fmap ((,) pid) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.AnotherOnPlayer pid)) controller (Common.playerKinds gs pid))
-    -- CR 122.6: through the single funnel, and a player's through theirs, one
-    -- CR 608.2f bracket.
-    Event.simultaneously $ do
-      Monad.forM_ picks $ \(oid, picked) ->
-        Monad.forM_ picked $ \kind -> Event.putCounters (CounterCause.ByEffect controller) oid kind 1
-      Monad.void
-        ( Event.putPlayerCounters
-            ( do
-                (pid, Just kind) <- playerPicks
-                pure (CounterCause.ByEffect controller, pid, kind, 1)
+proliferate source controller legal targeted =
+  let inSlot slot =
+        let recipients = Set.toList (Map.findWithDefault Set.empty slot legal)
+         in ( Maybe.mapMaybe Recipient.objectOf recipients,
+              do
+                Recipient.ToPlayer pid <- recipients
+                pure pid
             )
-        )
-  where
-    inSlot slot =
-      let recipients = Set.toList (Map.findWithDefault Set.empty slot legal)
-       in ( Maybe.mapMaybe Recipient.objectOf recipients,
-            do
-              Recipient.ToPlayer pid <- recipients
-              pure pid
-          )
+   in case targeted of
+        Nothing -> do
+          outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing controller 1)
+          Monad.forM_ (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
+            Monad.replicateM_ (Natural.toIntSaturating times) (Common.proliferateOnce source controller)
+        Just (AnotherCounter.EachKind (EachKind.MkEachKind slot step)) -> do
+          gs <- State.get
+          let (permanents, players) = inSlot slot
+          case step of
+            KindStep.Another -> Common.giveAnotherOfEachKind source controller gs permanents players
+            -- Unprinted: a player in an AnotherOrRemoveOne slot gets nothing, no
+            -- printing offering a player's counters that choice; Parun.CardSpec's
+            -- cardKindChoiceReachesPlayer keeps it out of card data.
+            KindStep.AnotherOrRemoveOne -> do
+              -- Every kind is read before any counter moves (CR 608.2h), and which
+              -- kinds lose one is asked once, before either half runs (CR 608.2d),
+              -- through the mixed removal prompt capped at one of each kind; the
+              -- kinds it leaves get another. An answer outside the offer removes
+              -- nothing, that prompt's default.
+              let offered =
+                    Map.fromList
+                      ( do
+                          oid <- permanents
+                          let kinds = Common.objectKinds gs oid
+                          Monad.guard (not (null kinds))
+                          pure (oid, Map.fromList (fmap (\kind -> (kind, 1 :: Natural.Type.Natural)) kinds))
+                      )
+                  owed = sum (Cost.flattenMixed offered)
+              removed <-
+                if Map.null offered
+                  then pure Map.empty
+                  else do
+                    answer <- Game.choose (Prompt.ChooseMixedCounterRemoval (Decide.deciderFor controller gs) controller source CounterSpread.FromAmongAtMost owed offered)
+                    pure (Cost.flattenMixed (if Cost.dividesMixedRemoval CounterSpread.FromAmongAtMost owed offered answer then answer else Map.empty))
+              -- CR 122.6 for a counter put, one CR 608.2f bracket for both halves.
+              Event.simultaneously . Monad.forM_ (Map.toList offered) $ \(oid, kinds) ->
+                Monad.forM_ (Map.keys kinds) $ \kind ->
+                  if Map.member (oid, kind) removed
+                    then Event.removeCounters oid kind 1
+                    else Monad.void (Event.putCounters (CounterCause.ByEffect controller) oid kind 1)
+        Just (AnotherCounter.ChosenKind slot) -> do
+          gs <- State.get
+          let (permanents, players) = inSlot slot
+          -- Every kind is read before any counter lands (CR 608.2h), and the kind
+          -- chosen is FILTERED, NOT TRUSTED (Game.chooseAmong), a player's among
+          -- their own counters (CR 122.1).
+          picks <- Monad.forM permanents $ \oid ->
+            fmap ((,) oid) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.AnotherOn oid)) controller (Common.objectKinds gs oid))
+          playerPicks <- Monad.forM players $ \pid ->
+            fmap ((,) pid) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.AnotherOnPlayer pid)) controller (Common.playerKinds gs pid))
+          -- CR 122.6: through the single funnel, and a player's through theirs, one
+          -- CR 608.2f bracket.
+          Event.simultaneously $ do
+            Monad.forM_ picks $ \(oid, picked) ->
+              Monad.forM_ picked $ \kind -> Event.putCounters (CounterCause.ByEffect controller) oid kind 1
+            Monad.void
+              ( Event.putPlayerCounters
+                  ( do
+                      (pid, Just kind) <- playerPicks
+                      pure (CounterCause.ByEffect controller, pid, kind, 1)
+                  )
+              )
 
 -- CR 701.39a: "bolster N" -- put N +1/+1 counters on a creature you control
 -- with the least toughness, or tied for least. The prompt is raised only for a
@@ -2418,74 +2418,73 @@ gainControl resolving source controller legal (GainControl.MkGainControl duratio
 -- 800.4a's exile having already run, so neither new controller can be one.
 exchangeControl :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ControlSides.ControlSides -> Game.Type.Game ()
 exchangeControl resolving source controller legal sides =
-  State.modify' $ \gs ->
-    let -- A target slot's CR 608.2b-legal recipients, or the group earlier
-        -- instructions of this resolution bound (CR 608.2c).
-        named slot = Set.toList (Map.findWithDefault Set.empty slot (Binding.objectsBySlot legal (Slots.slotBindings resolving gs)))
-        twoSides = case sides of
-          ControlSides.WithinSlot slot -> case named slot of
-            [one, two] -> [one, two]
-            _ -> []
-          -- CR 113.7's source object, found through the funnel
-          -- Filter.IsSource reads it by rather than off
-          -- Object.source: a permanent that is a COPY of Avarice Totem is the
-          -- side, not the card. A source no longer on the battlefield matches
-          -- nothing and so is no side at all, which is CR 701.12a again.
-          --
-          -- A slot naming the source itself needs no guard here: both sides
-          -- are then the one permanent, so the controller test below is what
-          -- CR 701.12b's "controlled by the same player" says it is.
-          ControlSides.WithSource slot ->
-            case (Slots.battlefieldMatching legal resolving controller source gs Filter.Type.IsSource, Slots.legalOne slot legal >>= Recipient.objectOf) of
-              ([self], Just other) -> [self, other]
-              _ -> []
-          -- One permanent out of each slot: Karona, False God Avatar's two
-          -- random picks are bound by ChoosePermanents rather than targeted.
-          ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) ->
-            case (named one, named two) of
-              ([this], [that]) -> [this, that]
-              _ -> []
-     in case twoSides of
-          [one, two] -> case (sideController one gs, sideController two gs) of
-            -- CR 701.12b: controlled by the same player, the exchange effect
-            -- does nothing. data/scenarios/board-effect's Switcheroo scenarios
-            -- are the proof.
-            (Just first, Just second)
-              | first /= second ->
-                  let (ts, gs1) = Game.freshTimestamp gs
-                      -- CR 611.2c / 613.1b: one layer-2 effect per side, both
-                      -- at the one timestamp -- they affect disjoint objects,
-                      -- so no CR 613.7 order between them is observable.
-                      swap oid pid =
-                        ContinuousEffect.MkContinuousEffect
-                          { ContinuousEffect.source = source,
-                            ContinuousEffect.timestamp = ts,
-                            -- Indefinite: Expiry.arm's Duration.Indefinite
-                            -- answer, and the printed reminder ("This effect
-                            -- lasts indefinitely", Legerdemain).
-                            ContinuousEffect.expiry = Expiry.Type.Never,
-                            ContinuousEffect.modification = Modification.SetController pid,
-                            ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
-                          }
-                      sicken o = o {Object.sickness = Sickness.Sick}
-                   in gs1
-                        { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = swap one second : swap two first : StoredEffects.continuousEffects (GameState.stored gs1)},
-                          GameState.objects = foldr (Map.adjust sicken) (GameState.objects gs1) [one, two]
-                        }
-            _ -> gs
-          -- CR 701.12a: if the entire exchange can't be completed, no part of
-          -- it occurs -- so a slot CR 608.2b has emptied to fewer than two
-          -- objects, or one holding a player, changes nothing.
-          _ -> gs
-  where
-    -- CR 702.26b / 701.12a: a side off the battlefield is none, whichever arm
-    -- named it. A slot that is no target gets no CR 608.2b re-check, and
-    -- Projection.controllerOf still answers for a phased-out permanent. Proved by
-    -- the confusion-in-the-ranks-exchanges-nothing-when-the-entering-permanent-phases-out
-    -- scenario.
-    sideController oid gs
-      | Set.member oid (GameState.battlefield gs) = Projection.controllerOf oid gs
-      | otherwise = Nothing
+  let -- CR 702.26b / 701.12a: a side off the battlefield is none, whichever arm
+      -- named it. A slot that is no target gets no CR 608.2b re-check, and
+      -- Projection.controllerOf still answers for a phased-out permanent. Proved by
+      -- the confusion-in-the-ranks-exchanges-nothing-when-the-entering-permanent-phases-out
+      -- scenario.
+      sideController oid gs
+        | Set.member oid (GameState.battlefield gs) = Projection.controllerOf oid gs
+        | otherwise = Nothing
+   in State.modify' $ \gs ->
+        let -- A target slot's CR 608.2b-legal recipients, or the group earlier
+            -- instructions of this resolution bound (CR 608.2c).
+            named slot = Set.toList (Map.findWithDefault Set.empty slot (Binding.objectsBySlot legal (Slots.slotBindings resolving gs)))
+            twoSides = case sides of
+              ControlSides.WithinSlot slot -> case named slot of
+                [one, two] -> [one, two]
+                _ -> []
+              -- CR 113.7's source object, found through the funnel
+              -- Filter.IsSource reads it by rather than off
+              -- Object.source: a permanent that is a COPY of Avarice Totem is the
+              -- side, not the card. A source no longer on the battlefield matches
+              -- nothing and so is no side at all, which is CR 701.12a again.
+              --
+              -- A slot naming the source itself needs no guard here: both sides
+              -- are then the one permanent, so the controller test below is what
+              -- CR 701.12b's "controlled by the same player" says it is.
+              ControlSides.WithSource slot ->
+                case (Slots.battlefieldMatching legal resolving controller source gs Filter.Type.IsSource, Slots.legalOne slot legal >>= Recipient.objectOf) of
+                  ([self], Just other) -> [self, other]
+                  _ -> []
+              -- One permanent out of each slot: Karona, False God Avatar's two
+              -- random picks are bound by ChoosePermanents rather than targeted.
+              ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) ->
+                case (named one, named two) of
+                  ([this], [that]) -> [this, that]
+                  _ -> []
+         in case twoSides of
+              [one, two] -> case (sideController one gs, sideController two gs) of
+                -- CR 701.12b: controlled by the same player, the exchange effect
+                -- does nothing. data/scenarios/board-effect's Switcheroo scenarios
+                -- are the proof.
+                (Just first, Just second)
+                  | first /= second ->
+                      let (ts, gs1) = Game.freshTimestamp gs
+                          -- CR 611.2c / 613.1b: one layer-2 effect per side, both
+                          -- at the one timestamp -- they affect disjoint objects,
+                          -- so no CR 613.7 order between them is observable.
+                          swap oid pid =
+                            ContinuousEffect.MkContinuousEffect
+                              { ContinuousEffect.source = source,
+                                ContinuousEffect.timestamp = ts,
+                                -- Indefinite: Expiry.arm's Duration.Indefinite
+                                -- answer, and the printed reminder ("This effect
+                                -- lasts indefinitely", Legerdemain).
+                                ContinuousEffect.expiry = Expiry.Type.Never,
+                                ContinuousEffect.modification = Modification.SetController pid,
+                                ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
+                              }
+                          sicken o = o {Object.sickness = Sickness.Sick}
+                       in gs1
+                            { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = swap one second : swap two first : StoredEffects.continuousEffects (GameState.stored gs1)},
+                              GameState.objects = foldr (Map.adjust sicken) (GameState.objects gs1) [one, two]
+                            }
+                _ -> gs
+              -- CR 701.12a: if the entire exchange can't be completed, no part of
+              -- it occurs -- so a slot CR 608.2b has emptied to fewer than two
+              -- objects, or one holding a player, changes nothing.
+              _ -> gs
 
 -- CR 101.4 with Aeon Engine's rulings: flip the turn order the game began
 -- with, so a second reversal restores it. Seating, TurnRegisters.turnAnchor and

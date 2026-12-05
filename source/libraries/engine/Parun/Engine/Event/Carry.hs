@@ -155,12 +155,12 @@ recast oldId newId gs =
 -- else (Parun.Engine.Event.Core). Parun.Engine.Cast.fileCastBoard files every
 -- permanent spell's board for a copy's sake; this keeps only the read ones.
 forgetCastBoard :: ((Bool, Bool) -> Bool) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-forgetCastBoard reader oid gs
-  | not (Map.member oid boards) || reader (Projection.readsCastBoard (Projection.project oid gs)) = gs
-  | otherwise = gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.delete oid boards}}
-  where
-    snapshots = GameState.snapshots gs
-    boards = Snapshots.boardAsCast snapshots
+forgetCastBoard reader oid gs =
+  let snapshots = GameState.snapshots gs
+      boards = Snapshots.boardAsCast snapshots
+   in if not (Map.member oid boards) || reader (Projection.readsCastBoard (Projection.project oid gs))
+        then gs
+        else gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.delete oid boards}}
 
 -- CR 702.140f: an effect referring to or modifying a mutating creature spell
 -- refers to or modifies the permanent it merged with. carryOver's re-keying

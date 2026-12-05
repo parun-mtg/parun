@@ -2063,15 +2063,15 @@ playedThrough dataRoot s registry name at kind taps = do
 -- | The reply tapping the buttons labelled so, in order, on the request's
 -- page builds, the picks each tap leaves carried to the next.
 tapping :: Request.Request -> [String] -> Either Text.Text R.Reply
-tapping request = go (Question.Web.initial request)
-  where
-    go picked labels = case labels of
-      [] -> Left (Text.pack "no reply")
-      label : rest -> do
-        let page = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked}
-        event <- maybe (Left (Text.pack ("no button " <> label <> ": ") <> Html.content page)) Right (Html.labelled (Text.pack "button") (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page)
-        case Question.Web.step Wording.unnamed request picked event Text.empty of
-          Question.Web.MkReplied reply -> Right reply
-          Question.Web.MkPicking now -> go now rest
-          Question.Web.MkRefused problem -> Left problem
-          Question.Web.MkConceded -> Left (Text.pack "conceded")
+tapping request =
+  let go picked labels = case labels of
+        [] -> Left (Text.pack "no reply")
+        label : rest -> do
+          let page = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked}
+          event <- maybe (Left (Text.pack ("no button " <> label <> ": ") <> Html.content page)) Right (Html.labelled (Text.pack "button") (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page)
+          case Question.Web.step Wording.unnamed request picked event Text.empty of
+            Question.Web.MkReplied reply -> Right reply
+            Question.Web.MkPicking now -> go now rest
+            Question.Web.MkRefused problem -> Left problem
+            Question.Web.MkConceded -> Left (Text.pack "conceded")
+   in go (Question.Web.initial request)

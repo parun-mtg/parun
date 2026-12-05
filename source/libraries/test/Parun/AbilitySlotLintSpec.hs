@@ -751,40 +751,39 @@ armingTargetSlots card =
 -- triggered ability and it is the one that arms.
 armingEventSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 armingEventSlots card =
-  Set.unions
-    ( fmap
-        (\ability -> Set.union (Event.eventBindingSlots (TriggeredAbility.condition ability)) (Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)))
-        (Face.triggeredAbilities card)
-        -- And a granted trigger's: Endless Whispers' quoted dies trigger names
-        -- `became` for its delayed return.
-        <> fmap
-          (\ability -> Set.union (Event.eventBindingSlots (TriggeredAbility.condition ability)) (Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)))
-          (CardSpec.grantedTriggeredAbilities card)
-        -- And a DELAYED ability's that itself arms one: Event.delayedPending
-        -- stamps its event slots over the environment it captured, and its arm
-        -- captures them again (CR 603.7c) -- Dr. Leonard "Bones" McCoy's "when it
-        -- dies this turn" names `became` for its end-step return.
-        <> fmap
-          (\ability -> Set.union (Event.eventBindingSlots (TriggeredAbility.condition ability)) (Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)))
-          (filter armsAnother (CardSpec.delayedDeclarations card))
-        -- And a ZoneChangeR's riders' that arm one (CR 603.7a): CR 614.6's modified event
-        -- binds the moved object as it last existed and CR 400.7's new object
-        -- (Parun.Engine.Resolve.Effect.runDamageRewriteEffect) before the rider
-        -- arms -- Feather, the Redeemed's return of the exiled card.
-        <> do
-          ReplacementEffect.ZoneChangeR zoneChange <- CardSpec.cardReplacementEffects card
-          Monad.guard (arms (concatMap CardSpec.effectWithNested (ZoneChangeR.riders zoneChange)))
-          pure (Set.fromList [Binding.departedPermanent, Binding.became])
-    )
-  where
-    armsAnother ability = arms (concatMap CardSpec.effectWithNested (Modal.allEffects (TriggeredAbility.modal ability)))
-    arms effects =
-      not
-        ( null
-            ( do
-                Effect.ArmDelayedTrigger _ <- effects
-                pure ()
-            )
+  let armsAnother ability = arms (concatMap CardSpec.effectWithNested (Modal.allEffects (TriggeredAbility.modal ability)))
+      arms effects =
+        not
+          ( null
+              ( do
+                  Effect.ArmDelayedTrigger _ <- effects
+                  pure ()
+              )
+          )
+   in Set.unions
+        ( fmap
+            (\ability -> Set.union (Event.eventBindingSlots (TriggeredAbility.condition ability)) (Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)))
+            (Face.triggeredAbilities card)
+            -- And a granted trigger's: Endless Whispers' quoted dies trigger names
+            -- `became` for its delayed return.
+            <> fmap
+              (\ability -> Set.union (Event.eventBindingSlots (TriggeredAbility.condition ability)) (Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)))
+              (CardSpec.grantedTriggeredAbilities card)
+            -- And a DELAYED ability's that itself arms one: Event.delayedPending
+            -- stamps its event slots over the environment it captured, and its arm
+            -- captures them again (CR 603.7c) -- Dr. Leonard "Bones" McCoy's "when it
+            -- dies this turn" names `became` for its end-step return.
+            <> fmap
+              (\ability -> Set.union (Event.eventBindingSlots (TriggeredAbility.condition ability)) (Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)))
+              (filter armsAnother (CardSpec.delayedDeclarations card))
+            -- And a ZoneChangeR's riders' that arm one (CR 603.7a): CR 614.6's modified event
+            -- binds the moved object as it last existed and CR 400.7's new object
+            -- (Parun.Engine.Resolve.Effect.runDamageRewriteEffect) before the rider
+            -- arms -- Feather, the Redeemed's return of the exiled card.
+            <> do
+              ReplacementEffect.ZoneChangeR zoneChange <- CardSpec.cardReplacementEffects card
+              Monad.guard (arms (concatMap CardSpec.effectWithNested (ZoneChangeR.riders zoneChange)))
+              pure (Set.fromList [Binding.departedPermanent, Binding.became])
         )
 
 -- The third half: the reserved slot an ACTIVATED arming ability's own cost
@@ -2383,27 +2382,26 @@ resolvingLends face =
 -- so this keeps both out of card data.
 granterUnreachedOffends :: Face.Face Card.Type.Card -> Bool
 granterUnreachedOffends face =
-  any
-    modalOffends
-    ( ( do
-          GrantedAbility.Activated a <- granted
-          pure (ActivatedAbility.modal a)
-      )
-        <> do
-          GrantedAbility.Triggered t <- granted
-          pure (TriggeredAbility.modal t)
-    )
-  where
-    granted = CardSpec.grantedAbilities face
-    modalOffends modal =
-      any (any (Map.member Binding.grantingPermanent . Resolve.targetSlotSlots) . Mode.targetSlots) (Modal.modes modal)
-        || any (any (any names . quoted) . CardSpec.effectWithNested) (Modal.allEffects modal)
-    quoted effect =
-      fmap ability (concatMap CardSpec.modificationAbilities (CardSpec.effectGrants effect))
-        <> Const.getConst (Children.effectChildren Children.effectLeaves {Children.onCard = card, Children.onConjured = card, Children.onMelded = card, Children.onAbility = \a -> Const.Const [ability a]} effect)
-    ability = Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec)
-    card c = Const.Const [Codec.encode Card.Codec.codec c]
-    names = (> 0) . FilterPositionLintSpec.jsonAtoms (SlotName.unwrap Binding.grantingPermanent)
+  let granted = CardSpec.grantedAbilities face
+      modalOffends modal =
+        any (any (Map.member Binding.grantingPermanent . Resolve.targetSlotSlots) . Mode.targetSlots) (Modal.modes modal)
+          || any (any (any names . quoted) . CardSpec.effectWithNested) (Modal.allEffects modal)
+      quoted effect =
+        fmap ability (concatMap CardSpec.modificationAbilities (CardSpec.effectGrants effect))
+          <> Const.getConst (Children.effectChildren Children.effectLeaves {Children.onCard = card, Children.onConjured = card, Children.onMelded = card, Children.onAbility = \a -> Const.Const [ability a]} effect)
+      ability = Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec)
+      card c = Const.Const [Codec.encode Card.Codec.codec c]
+      names = (> 0) . FilterPositionLintSpec.jsonAtoms (SlotName.unwrap Binding.grantingPermanent)
+   in any
+        modalOffends
+        ( ( do
+              GrantedAbility.Activated a <- granted
+              pure (ActivatedAbility.modal a)
+          )
+            <> do
+              GrantedAbility.Triggered t <- granted
+              pure (TriggeredAbility.modal t)
+        )
 
 -- CR 611.2b / 702.174a: Parun.Engine.Quantity.bakePlayerRef leaves
 -- PlayerRef.ChosenPlayerOfBound standing in a stored condition, where no slot
@@ -2554,25 +2552,24 @@ namedExileReferences surveyed =
 -- join below, which has its own pair of sides.
 declaredAbilityNames :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
 declaredAbilityNames face =
-  Set.fromList
-    ( Maybe.mapMaybe ActivatedAbility.name (Face.activatedAbilities face)
-        <> Maybe.mapMaybe TriggeredAbility.name (Face.triggeredAbilities face)
-        <> Maybe.mapMaybe PrintedReplacement.name (Face.replacementEffects face)
-        <> Maybe.mapMaybe StaticAbility.name (Face.staticAbilities face)
-        <> concatMap grantedNames (concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face))
-    )
-  where
-    -- A rule or player ability the face's static ability GRANTS carries its own
-    -- name, which the same face's removal reads (Synthetic Tethering Charm); a
-    -- granted activated ability's, which a granted cost modifier reads (The
-    -- Dominion Bracelet).
-    grantedNames m = case m of
-      Modification.GainAbility (GrantedAbility.Activated ability) -> Maybe.maybeToList (ActivatedAbility.name ability)
-      Modification.GainAbility (GrantedAbility.Rules rules) ->
-        Maybe.mapMaybe RuleAbilities.Engine.nameOf (RuleAbilities.combatRestrictions rules)
-          <> Maybe.mapMaybe ActivationProhibition.name (RuleAbilities.activationProhibitions rules)
-      Modification.GainAbility (GrantedAbility.Player ability) -> Maybe.maybeToList (PlayerStaticAbility.name ability)
-      _ -> []
+  let -- A rule or player ability the face's static ability GRANTS carries its own
+      -- name, which the same face's removal reads (Synthetic Tethering Charm); a
+      -- granted activated ability's, which a granted cost modifier reads (The
+      -- Dominion Bracelet).
+      grantedNames m = case m of
+        Modification.GainAbility (GrantedAbility.Activated ability) -> Maybe.maybeToList (ActivatedAbility.name ability)
+        Modification.GainAbility (GrantedAbility.Rules rules) ->
+          Maybe.mapMaybe RuleAbilities.Engine.nameOf (RuleAbilities.combatRestrictions rules)
+            <> Maybe.mapMaybe ActivationProhibition.name (RuleAbilities.activationProhibitions rules)
+        Modification.GainAbility (GrantedAbility.Player ability) -> Maybe.maybeToList (PlayerStaticAbility.name ability)
+        _ -> []
+   in Set.fromList
+        ( Maybe.mapMaybe ActivatedAbility.name (Face.activatedAbilities face)
+            <> Maybe.mapMaybe TriggeredAbility.name (Face.triggeredAbilities face)
+            <> Maybe.mapMaybe PrintedReplacement.name (Face.replacementEffects face)
+            <> Maybe.mapMaybe StaticAbility.name (Face.staticAbilities face)
+            <> concatMap grantedNames (concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face))
+        )
 
 -- CR 116.2d: every ability name a face's ignore grants refer to. One grant per
 -- name, and every printed producer prints exactly one grant.

@@ -43,35 +43,35 @@ slotPolarity slot = Maybe.listToMaybe . Maybe.mapMaybe (polarity slot) . Foldabl
 -- reads as a bounce: a return from a graveyard targets its caster's own cards
 -- alone (Raise Dead). Parun.SearchSpec's table names the card behind each arm.
 polarity :: SlotName.SlotName -> Effect.Effect card ability -> Maybe Polarity.Polarity
-polarity slot effect = case effect of
-  Effect.DealDamage d -> harms (any (names . DamagePart.ref) (DealDamage.parts d))
-  Effect.Destroy d -> harms (names (Destroy.ref d))
-  Effect.Counter c -> harms (names (Counter.ref c))
-  Effect.Tap t -> harms (names (Tap.ref t))
-  Effect.GainControl g -> harms (names (GainControl.ref g))
-  Effect.MoveToZone m
-    | names (MoveToZone.ref m) -> Just (if MoveToZone.zone m == Zone.Battlefield then Polarity.Helps else Polarity.Harms)
-  Effect.ModifyTarget m
-    | names (ModifyTarget.ref m) -> modification (ModifyTarget.modification m)
-  Effect.PutCounters p
-    | names (PutCounters.ref p) -> counterKind (PutCounters.kind p)
-  Effect.Draw d -> helps (player (Draw.player d))
-  Effect.GainLife q -> helps (player (PlayerQuantity.player q))
-  Effect.LoseLife l -> harms (player (LifeLoss.player l))
-  Effect.Mill m -> harms (player (Mill.player m))
-  Effect.Discard (Discard.Counted d) -> harms (player (CountedDiscard.player d))
-  _ -> Nothing
-  where
-    harms named = if named then Just Polarity.Harms else Nothing
-    helps named = if named then Just Polarity.Helps else Nothing
-    names ref = case ref of
-      ObjectRef.InSlot s -> s == slot
-      ObjectRef.AllOf refs -> any names refs
-      _ -> False
-    player ref = case ref of
-      PlayerRef.InSlot s -> s == slot
-      PlayerRef.EachInSlot s -> s == slot
-      _ -> False
+polarity slot effect =
+  let harms named = if named then Just Polarity.Harms else Nothing
+      helps named = if named then Just Polarity.Helps else Nothing
+      names ref = case ref of
+        ObjectRef.InSlot s -> s == slot
+        ObjectRef.AllOf refs -> any names refs
+        _ -> False
+      player ref = case ref of
+        PlayerRef.InSlot s -> s == slot
+        PlayerRef.EachInSlot s -> s == slot
+        _ -> False
+   in case effect of
+        Effect.DealDamage d -> harms (any (names . DamagePart.ref) (DealDamage.parts d))
+        Effect.Destroy d -> harms (names (Destroy.ref d))
+        Effect.Counter c -> harms (names (Counter.ref c))
+        Effect.Tap t -> harms (names (Tap.ref t))
+        Effect.GainControl g -> harms (names (GainControl.ref g))
+        Effect.MoveToZone m
+          | names (MoveToZone.ref m) -> Just (if MoveToZone.zone m == Zone.Battlefield then Polarity.Helps else Polarity.Harms)
+        Effect.ModifyTarget m
+          | names (ModifyTarget.ref m) -> modification (ModifyTarget.modification m)
+        Effect.PutCounters p
+          | names (PutCounters.ref p) -> counterKind (PutCounters.kind p)
+        Effect.Draw d -> helps (player (Draw.player d))
+        Effect.GainLife q -> helps (player (PlayerQuantity.player q))
+        Effect.LoseLife l -> harms (player (LifeLoss.player l))
+        Effect.Mill m -> harms (player (Mill.player m))
+        Effect.Discard (Discard.Counted d) -> harms (player (CountedDiscard.player d))
+        _ -> Nothing
 
 -- | A continuous effect's polarity: a printed change of power and toughness
 -- by its sign, a keyword gained helping.

@@ -182,16 +182,15 @@ permissionPlaces reply =
 -- or the offer itself where it does not print.
 candidateName :: Text.Text -> R.Reply -> Text.Text
 candidateName self candidate =
-  Maybe.fromMaybe piecewise (decoded (Codec.Cost.codec Codec.Keyword.codec) candidate >>= Maybe.listToMaybe . Oracle.Cost.cost self (Oracle.Keyword.keywordWord self))
-  where
-    -- Its mana and each component apart, where the whole does not print.
-    piecewise =
-      let mana = do
-            Just m <- [Protocol.field "mana" candidate >>= decoded Codec.ManaCost.codec]
-            Monad.guard (not (null (ManaCost.unwrap m)))
-            pure (Wording.manaCost m)
-          components = foldMap (fmap (componentName self)) (Protocol.field "components" candidate >>= Protocol.arrayOf)
-       in if null (mana <> components) then plainName candidate else Text.intercalate (Text.pack ", ") (mana <> components)
+  let -- Its mana and each component apart, where the whole does not print.
+      piecewise =
+        let mana = do
+              Just m <- [Protocol.field "mana" candidate >>= decoded Codec.ManaCost.codec]
+              Monad.guard (not (null (ManaCost.unwrap m)))
+              pure (Wording.manaCost m)
+            components = foldMap (fmap (componentName self)) (Protocol.field "components" candidate >>= Protocol.arrayOf)
+         in if null (mana <> components) then plainName candidate else Text.intercalate (Text.pack ", ") (mana <> components)
+   in Maybe.fromMaybe piecewise (decoded (Codec.Cost.codec Codec.Keyword.codec) candidate >>= Maybe.listToMaybe . Oracle.Cost.cost self (Oracle.Keyword.keywordWord self))
 
 -- | A cost component as Oracle text prints it (Oracle.Cost.component), or in
 -- plain words where it does not print.
@@ -203,19 +202,19 @@ componentName self component =
 -- each tag spaced, a fixed amount as its number, and an empty filter as
 -- nothing.
 plainName :: R.Reply -> Text.Text
-plainName reply = Text.unwords (filter (not . Text.null) (go reply))
-  where
-    go r = case r of
-      R.Null -> []
-      R.Boolean _ -> []
-      R.Number n -> [Text.pack (show n)]
-      R.Text t -> [Text.toLower (Wording.spaced t)]
-      R.Array xs -> concatMap go xs
-      R.Object pairs
-        | Just (R.Text tag) <- lookup (Text.pack "type") pairs ->
-            (Monad.guard (tag `notElem` fmap Text.pack ["Fixed", "And", "Literal", "Exactly"]) *> [Text.toLower (Wording.spaced tag)])
-              <> foldMap go (lookup (Text.pack "value") pairs)
-        | otherwise -> concatMap (go . snd) pairs
+plainName reply =
+  let go r = case r of
+        R.Null -> []
+        R.Boolean _ -> []
+        R.Number n -> [Text.pack (show n)]
+        R.Text t -> [Text.toLower (Wording.spaced t)]
+        R.Array xs -> concatMap go xs
+        R.Object pairs
+          | Just (R.Text tag) <- lookup (Text.pack "type") pairs ->
+              (Monad.guard (tag `notElem` fmap Text.pack ["Fixed", "And", "Literal", "Exactly"]) *> [Text.toLower (Wording.spaced tag)])
+                <> foldMap go (lookup (Text.pack "value") pairs)
+          | otherwise -> concatMap (go . snd) pairs
+   in Text.unwords (filter (not . Text.null) (go reply))
 
 decoded :: Codec.Codec a -> R.Reply -> Maybe a
 decoded codec = either (const Nothing) Just . Codec.decode codec . Codec.Reply.toValue
@@ -260,36 +259,36 @@ actionSubject view action = Monad.mplus (Protocol.field "name" action >>= textOf
 -- the two offers match bar the object. Other actions never merge, and neither
 -- do cards elsewhere, which a permission may tell apart.
 distinct :: PlayerView.PlayerView -> [R.Reply] -> [(Integer, R.Reply)]
-distinct view = reverse . snd . List.foldl' keep ([], []) . zip [0 ..]
-  where
-    keep (keys, kept) (i, option) = case key option of
-      Just k | k `elem` keys -> (keys, kept)
-      k -> (maybe keys (: keys) k, (i, option) : kept)
-    held =
-      Map.fromList
-        ( do
-            s <- PlayerView.seats view
-            Monad.guard (SeatView.player s == PlayerView.viewer view)
-            o <- SeatView.hand s
-            pure (ObjectView.object o, o)
-        )
-    key option = do
-      kind <- Protocol.field "action" option >>= textOf
-      Monad.guard (kind `elem` fmap Text.pack ["PlayLand", "Cast", "Plot"])
-      o <- Protocol.field "object" option >>= objectOf >>= (`Map.lookup` held)
-      pairs <- case option of
-        R.Object pairs -> Just pairs
-        _ -> Nothing
-      pure (filter ((/= Text.pack "object") . fst) pairs, o {ObjectView.object = ObjectId.MkObjectId 0})
+distinct view =
+  let keep (keys, kept) (i, option) = case key option of
+        Just k | k `elem` keys -> (keys, kept)
+        k -> (maybe keys (: keys) k, (i, option) : kept)
+      held =
+        Map.fromList
+          ( do
+              s <- PlayerView.seats view
+              Monad.guard (SeatView.player s == PlayerView.viewer view)
+              o <- SeatView.hand s
+              pure (ObjectView.object o, o)
+          )
+      key option = do
+        kind <- Protocol.field "action" option >>= textOf
+        Monad.guard (kind `elem` fmap Text.pack ["PlayLand", "Cast", "Plot"])
+        o <- Protocol.field "object" option >>= objectOf >>= (`Map.lookup` held)
+        pairs <- case option of
+          R.Object pairs -> Just pairs
+          _ -> Nothing
+        pure (filter ((/= Text.pack "object") . fst) pairs, o {ObjectView.object = ObjectId.MkObjectId 0})
+   in reverse . snd . List.foldl' keep ([], []) . zip [0 ..]
 
 -- | Recipients grouped by seat, the deciding seat's first, each seat's
 -- player ahead of its objects, and otherwise in the offer's order.
 bySeat :: PlayerView.PlayerView -> [R.Reply] -> [R.Reply]
-bySeat view = List.sortOn key
-  where
-    key reply =
-      let pid = maybe (recipientPlayer reply) (Wording.seatOf view) (recipientObject reply)
-       in (Maybe.isNothing pid, fmap (\p -> (p /= PlayerView.viewer view, p)) pid, Maybe.isJust (recipientObject reply))
+bySeat view =
+  let key reply =
+        let pid = maybe (recipientPlayer reply) (Wording.seatOf view) (recipientObject reply)
+         in (Maybe.isNothing pid, fmap (\p -> (p /= PlayerView.viewer view, p)) pid, Maybe.isJust (recipientObject reply))
+   in List.sortOn key
 
 -- | The player a recipient names, if it is one.
 recipientPlayer :: R.Reply -> Maybe PlayerId.PlayerId
@@ -370,21 +369,21 @@ forgone view source = case objectOf source >>= (`Map.lookup` Wording.objects vie
 -- the pool does not cover. Nothing when the cost holds a symbol other than
 -- generic or one type of mana.
 owing :: PlayerView.PlayerView -> R.Reply -> Maybe ([ManaType.ManaType], Natural.Type.Natural)
-owing view offer = do
-  cost <- Protocol.field "cost" offer >>= decoded Codec.ManaCost.codec
-  owed <- mapM owedOf (ManaCost.unwrap cost)
-  let pool = foldMap (fmap ManaUnit.manaType . Mana.unwrap . SeatView.manaPool) (payerSeat view offer)
-      (colored, unspent) = List.foldl' spendOne ([], pool) (Either.rights owed)
-      generic = sum (Either.lefts owed)
-  pure (colored, generic - min generic (Natural.length unspent))
-  where
-    owedOf symbol = case symbol of
-      ManaSymbol.Generic n -> Just (Left n)
-      ManaSymbol.OfType t -> Just (Right t)
-      _ -> Nothing
-    spendOne (still, pool) t = case List.elemIndex t pool of
-      Just i -> (still, take i pool <> drop (i + 1) pool)
-      Nothing -> (still <> [t], pool)
+owing view offer =
+  let owedOf symbol = case symbol of
+        ManaSymbol.Generic n -> Just (Left n)
+        ManaSymbol.OfType t -> Just (Right t)
+        _ -> Nothing
+      spendOne (still, pool) t = case List.elemIndex t pool of
+        Just i -> (still, take i pool <> drop (i + 1) pool)
+        Nothing -> (still <> [t], pool)
+   in do
+        cost <- Protocol.field "cost" offer >>= decoded Codec.ManaCost.codec
+        owed <- mapM owedOf (ManaCost.unwrap cost)
+        let pool = foldMap (fmap ManaUnit.manaType . Mana.unwrap . SeatView.manaPool) (payerSeat view offer)
+            (colored, unspent) = List.foldl' spendOne ([], pool) (Either.rights owed)
+            generic = sum (Either.lefts owed)
+        pure (colored, generic - min generic (Natural.length unspent))
 
 -- | The seat of a payment offer's payer.
 payerSeat :: PlayerView.PlayerView -> R.Reply -> Maybe SeatView.SeatView
@@ -396,21 +395,20 @@ payerSeat view offer = do
 -- pile numbered among the offer's piles where it holds several.
 targetName :: Naming.Naming -> PlayerView.PlayerView -> [R.Reply] -> R.Reply -> Text.Text
 targetName naming view legal reply =
-  recipientName naming view reply <> life <> case (pileOf reply, piles) of
-    (Just pile, _ : _ : _) -> foldMap (\i -> Text.pack (" (pile " <> show (i + 1) <> ")")) (List.elemIndex pile piles)
-    _ -> Text.empty
-  where
-    -- A player by their life total too, which aiming damage weighs.
-    life = case reply of
-      _
-        | Just pid <- recipientPlayer reply,
-          seat : _ <- filter ((== pid) . SeatView.player) (PlayerView.seats view) ->
-            Text.pack (" (" <> show (SeatView.life seat) <> " life)")
-      _ -> Text.empty
-    piles = ListUtils.nubOrd (Maybe.mapMaybe pileOf legal)
-    pileOf r = case r of
-      R.Array [R.Text tag, draw] | tag == Text.pack "Pile" -> Protocol.field "pile" draw
-      _ -> Nothing
+  let -- A player by their life total too, which aiming damage weighs.
+      life = case reply of
+        _
+          | Just pid <- recipientPlayer reply,
+            seat : _ <- filter ((== pid) . SeatView.player) (PlayerView.seats view) ->
+              Text.pack (" (" <> show (SeatView.life seat) <> " life)")
+        _ -> Text.empty
+      piles = ListUtils.nubOrd (Maybe.mapMaybe pileOf legal)
+      pileOf r = case r of
+        R.Array [R.Text tag, draw] | tag == Text.pack "Pile" -> Protocol.field "pile" draw
+        _ -> Nothing
+   in recipientName naming view reply <> life <> case (pileOf reply, piles) of
+        (Just pile, _ : _ : _) -> foldMap (\i -> Text.pack (" (pile " <> show (i + 1) <> ")")) (List.elemIndex pile piles)
+        _ -> Text.empty
 
 -- | A ChooseTargets offer's source and its slots: name, how many, and the
 -- legal recipients.
@@ -564,25 +562,25 @@ resultName naming view result carry =
 -- | An amount-per-item offer's shape with these amounts in amountLeaves'
 -- order, a map leaving out each key that takes none.
 fillAmounts :: R.Reply -> [Natural.Type.Natural] -> R.Reply
-fillAmounts caps = fst . go caps
-  where
-    go reply typed = case reply of
-      R.Array items
-        | all (Maybe.isJust . Protocol.naturalOf) items ->
-            let (rest, filled) = List.mapAccumL (\ns item -> swap (go item ns)) typed items
-             in (R.Array filled, rest)
-        | otherwise ->
-            let (rest, filled) = List.mapAccumL (\ns item -> swap (entry item ns)) typed items
-             in (R.Array (Maybe.catMaybes filled), rest)
-      _ -> case typed of
-        n : rest -> (R.Number (toInteger n), rest)
-        [] -> (R.Number 0, [])
-    entry item typed = case item of
-      R.Array [key, value] ->
-        let (filled, rest) = go value typed
-         in (if filled `elem` [R.Number 0, R.Array []] then Nothing else Just (R.Array [key, filled]), rest)
-      _ -> (Nothing, typed)
-    swap (a, b) = (b, a)
+fillAmounts caps =
+  let go reply typed = case reply of
+        R.Array items
+          | all (Maybe.isJust . Protocol.naturalOf) items ->
+              let (rest, filled) = List.mapAccumL (\ns item -> swap (go item ns)) typed items
+               in (R.Array filled, rest)
+          | otherwise ->
+              let (rest, filled) = List.mapAccumL (\ns item -> swap (entry item ns)) typed items
+               in (R.Array (Maybe.catMaybes filled), rest)
+        _ -> case typed of
+          n : rest -> (R.Number (toInteger n), rest)
+          [] -> (R.Number 0, [])
+      entry item typed = case item of
+        R.Array [key, value] ->
+          let (filled, rest) = go value typed
+           in (if filled `elem` [R.Number 0, R.Array []] then Nothing else Just (R.Array [key, filled]), rest)
+        _ -> (Nothing, typed)
+      swap (a, b) = (b, a)
+   in fst . go caps
 
 -- | A key of an amount-per-item offer as the seat reads it: a counter's kind,
 -- a stored die result, a recipient, or as an option is named.
@@ -598,23 +596,23 @@ amountKeyName naming view key
 -- did what as each beside its player, and anything else as an option is named.
 -- An empty list says nothing.
 told :: Naming.Naming -> PlayerView.PlayerView -> Text.Text -> R.Reply -> [Text.Text]
-told naming view self offer = case offer of
-  R.Object pairs ->
-    fmap (\(key, reply) -> label key <> Text.pack ": " <> value key reply) (filter (\(key, reply) -> (key `notElem` fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind"]) && (reply /= R.Array [])) pairs)
-  _ -> []
-  where
-    label key = capitalised (Wording.spaced key)
-    value key reply
-      | key == Text.pack "cost" = candidateName self reply
-      | key == Text.pack "symbol", Just symbol <- decoded Codec.ManaSymbol.codec reply = Wording.manaCost (ManaCost.MkManaCost [symbol])
-      | key == Text.pack "mana", Just mana <- decoded Codec.ManaType.codec reply = Wording.manaType mana
-      | Just pairs <- Protocol.arrayOf reply,
-        Just named <- mapM byPlayer pairs =
-          Text.intercalate (Text.pack "; ") named
-      | otherwise = optionName naming view reply
-    byPlayer pair = case pair of
-      R.Array [player@(R.Text _), what] | Maybe.isNothing (objectOf player) -> Just (playerName naming player <> Text.pack ": " <> optionName naming view what)
-      _ -> Nothing
+told naming view self offer =
+  let label key = capitalised (Wording.spaced key)
+      value key reply
+        | key == Text.pack "cost" = candidateName self reply
+        | key == Text.pack "symbol", Just symbol <- decoded Codec.ManaSymbol.codec reply = Wording.manaCost (ManaCost.MkManaCost [symbol])
+        | key == Text.pack "mana", Just mana <- decoded Codec.ManaType.codec reply = Wording.manaType mana
+        | Just pairs <- Protocol.arrayOf reply,
+          Just named <- mapM byPlayer pairs =
+            Text.intercalate (Text.pack "; ") named
+        | otherwise = optionName naming view reply
+      byPlayer pair = case pair of
+        R.Array [player@(R.Text _), what] | Maybe.isNothing (objectOf player) -> Just (playerName naming player <> Text.pack ": " <> optionName naming view what)
+        _ -> Nothing
+   in case offer of
+        R.Object pairs ->
+          fmap (\(key, reply) -> label key <> Text.pack ": " <> value key reply) (filter (\(key, reply) -> (key `notElem` fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind"]) && (reply /= R.Array [])) pairs)
+        _ -> []
 
 -- | A value as an offer spells it.
 encoded :: Codec.Codec a -> a -> R.Reply

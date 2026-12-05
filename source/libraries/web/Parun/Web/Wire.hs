@@ -27,15 +27,15 @@ patches version ps =
       ]
 
 patch :: Patch.Patch msg -> Value.Value
-patch p = case p of
-  Patch.MkReplace at node -> op "replace" at [Value.pair "node" $ html node]
-  Patch.MkSetProperty at name value -> op "set" at [Value.pair "name" $ Value.text name, Value.pair "value" $ Value.text value]
-  Patch.MkRemoveProperty at name -> op "remove" at [Value.pair "name" $ Value.text name]
-  Patch.MkAppend at nodes -> op "append" at [Value.pair "nodes" . Value.array . fmap html $ Foldable.toList nodes]
-  Patch.MkTruncate at count -> op "truncate" at [Value.pair "count" . Value.integer $ toInteger count]
-  Patch.MkArrange at sources -> op "arrange" at [Value.pair "sources" . Value.array . fmap source $ Foldable.toList sources]
-  where
-    op name at rest = Value.object $ Value.pair "op" (Value.string name) : Value.pair "path" (path at) : rest
+patch p =
+  let op name at rest = Value.object $ Value.pair "op" (Value.string name) : Value.pair "path" (path at) : rest
+   in case p of
+        Patch.MkReplace at node -> op "replace" at [Value.pair "node" $ html node]
+        Patch.MkSetProperty at name value -> op "set" at [Value.pair "name" $ Value.text name, Value.pair "value" $ Value.text value]
+        Patch.MkRemoveProperty at name -> op "remove" at [Value.pair "name" $ Value.text name]
+        Patch.MkAppend at nodes -> op "append" at [Value.pair "nodes" . Value.array . fmap html $ Foldable.toList nodes]
+        Patch.MkTruncate at count -> op "truncate" at [Value.pair "count" . Value.integer $ toInteger count]
+        Patch.MkArrange at sources -> op "arrange" at [Value.pair "sources" . Value.array . fmap source $ Foldable.toList sources]
 
 path :: Seq.Seq Natural.Natural -> Value.Value
 path = Value.array . fmap (Value.integer . toInteger) . Foldable.toList
@@ -48,18 +48,18 @@ source s = case s of
 -- | A node as the page builds it; handlers stay in Haskell, and keys only
 -- steer the diff.
 html :: Html.Html msg -> Value.Value
-html node = case node of
-  Html.MkText t -> Value.object [Value.pair "text" $ Value.text t]
-  Html.MkElement element ->
-    Value.object
-      [ Value.pair "tag" . Value.text $ Html.tag element,
-        Value.pair "props" . Value.array . foldMap property $ Html.attributes element,
-        Value.pair "children" . Value.array . fmap html . Foldable.toList . Html.childList $ Html.children element
-      ]
-  where
-    property attribute = case attribute of
-      Attribute.MkProperty name value -> [Value.array [Value.text name, Value.text value]]
-      Attribute.MkOn _ _ -> []
+html node =
+  let property attribute = case attribute of
+        Attribute.MkProperty name value -> [Value.array [Value.text name, Value.text value]]
+        Attribute.MkOn _ _ -> []
+   in case node of
+        Html.MkText t -> Value.object [Value.pair "text" $ Value.text t]
+        Html.MkElement element ->
+          Value.object
+            [ Value.pair "tag" . Value.text $ Html.tag element,
+              Value.pair "props" . Value.array . foldMap property $ Html.attributes element,
+              Value.pair "children" . Value.array . fmap html . Foldable.toList . Html.childList $ Html.children element
+            ]
 
 -- | The path of an event made on the view of the version given, into the
 -- view of version `current`: Nothing where the two differ, since the path

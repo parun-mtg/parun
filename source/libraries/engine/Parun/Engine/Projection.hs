@@ -1052,13 +1052,13 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
 -- not descend. Parun.AbilitySlotLintSpec's "no granted ability names its
 -- granter in a target filter or a quoted ability" keeps both out of card data.
 bakeGranter :: ObjectId.ObjectId -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-bakeGranter granter = Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . effect, Children.modalCondition = Identity.Identity . condition}
-  where
-    effect = Identity.runIdentity . Children.effectChildren Children.effectLeaves {Children.onEffect = Identity.Identity . effect, Children.onObjectRef = Identity.Identity . ref, Children.onFilter = Identity.Identity . bake, Children.onQuantity = Identity.Identity . quantity}
-    ref = Identity.runIdentity . Children.objectRefChildren Children.objectRefLeaves {Children.refFilter = Identity.Identity . bake, Children.refCondition = Identity.Identity . condition, Children.refNested = Identity.Identity . ref}
-    condition = Identity.runIdentity . Children.conditionChildren Children.conditionLeaves {Children.conditionQuantity = Identity.Identity . quantity, Children.conditionNested = Identity.Identity . condition}
-    quantity = Identity.runIdentity . Children.quantityChildren (Children.descendingQuantities (Identity.Identity . quantity)) {Children.nest = Identity.Identity . bake}
-    bake = Filter.bakeBound Map.empty (Map.singleton Binding.grantingPermanent (Set.singleton granter)) Map.empty (const Nothing)
+bakeGranter granter =
+  let effect = Identity.runIdentity . Children.effectChildren Children.effectLeaves {Children.onEffect = Identity.Identity . effect, Children.onObjectRef = Identity.Identity . ref, Children.onFilter = Identity.Identity . bake, Children.onQuantity = Identity.Identity . quantity}
+      ref = Identity.runIdentity . Children.objectRefChildren Children.objectRefLeaves {Children.refFilter = Identity.Identity . bake, Children.refCondition = Identity.Identity . condition, Children.refNested = Identity.Identity . ref}
+      condition = Identity.runIdentity . Children.conditionChildren Children.conditionLeaves {Children.conditionQuantity = Identity.Identity . quantity, Children.conditionNested = Identity.Identity . condition}
+      quantity = Identity.runIdentity . Children.quantityChildren (Children.descendingQuantities (Identity.Identity . quantity)) {Children.nest = Identity.Identity . bake}
+      bake = Filter.bakeBound Map.empty (Map.singleton Binding.grantingPermanent (Set.singleton granter)) Map.empty (const Nothing)
+   in Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . effect, Children.modalCondition = Identity.Identity . condition}
 
 -- | CR 305.6: a land's intrinsic mana abilities, one per basic land type (the
 -- ruling on Manascape Refractor), which a lend takes beside its printed ones.
@@ -1086,12 +1086,12 @@ namedForGranter src receiver a
 -- information once the granter has left. data/scenarios' Archery Training
 -- files prove the quantity and its Grothama, All-Devouring files the slot.
 readsGranter :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-readsGranter = Monoid.getAny . Const.getConst . Children.modalChildren Children.modalLeaves {Children.modalEffect = effect, Children.modalCondition = condition}
-  where
-    effect = Children.effectChildren Children.effectLeaves {Children.onEffect = effect, Children.onQuantity = quantity, Children.onPlayer = mentions . QuantitySlot.playerRefSlots, Children.onSlot = mentions . Set.singleton}
-    condition = Children.conditionChildren Children.conditionLeaves {Children.conditionQuantity = quantity, Children.conditionNested = condition}
-    quantity = mentions . QuantitySlot.slots
-    mentions = Const.Const . Monoid.Any . Set.member Binding.grantingPermanent
+readsGranter =
+  let effect = Children.effectChildren Children.effectLeaves {Children.onEffect = effect, Children.onQuantity = quantity, Children.onPlayer = mentions . QuantitySlot.playerRefSlots, Children.onSlot = mentions . Set.singleton}
+      condition = Children.conditionChildren Children.conditionLeaves {Children.conditionQuantity = quantity, Children.conditionNested = condition}
+      quantity = mentions . QuantitySlot.slots
+      mentions = Const.Const . Monoid.Any . Set.member Binding.grantingPermanent
+   in Monoid.getAny . Const.getConst . Children.modalChildren Children.modalLeaves {Children.modalEffect = effect, Children.modalCondition = condition}
 
 -- One grant, dropped when CR 205.3d refuses it. The refusal is proved at the
 -- land-type direction (Parun.ProjectionSpec's Synthetic Marsh Song case) and is a
@@ -1482,82 +1482,82 @@ affectsWith = affectsFramed id
 -- carrier holding a number its affected set compares against
 -- (Parun.Types.AffectedUnless's `amount`, read by the EnclosingAmount operand).
 affectsFramed :: (Filter.Context -> Filter.Context) -> [View.ControlGrant] -> Count.ViewOf -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> PC.ProjectedCharacteristics -> GameState.GameState -> Bool
-affectsFramed frame grants peers source oid a partial gs = case a of
-  -- CR 801.10 is asked of this stored set as the resolution fixes it (CR
-  -- 611.2c), by Parun.Engine.Resolve.Slots.battlefieldMatching.
-  Affected.TheseObjects s -> Set.member oid s
-  -- CR 303.4m: read the SOURCE's attachment, not the candidate's. An unattached
-  -- source, or one attached to a player, names no object (CR 702.5d's
-  -- enchant-player Auras go through AttachedPlayerControls below).
-  Affected.Attached -> Game.hostOf source gs == Just oid && inReach
-  Affected.Matching f ->
-    Set.member oid (GameState.battlefield gs)
-      && inReach
-      && matchesForSome f
-  -- Matching's body without the battlefield conjunct.
-  Affected.MatchingAnywhere f -> inReach && matchesForSome f
-  -- Matching's body with that conjunct NEGATED rather than dropped.
-  Affected.MatchingOffBattlefield f onlyNth ->
-    not (Set.member oid (GameState.battlefield gs))
-      && inReach
-      && maybe (matchesForSome f) (nthCastFor f) onlyNth
-  -- CR 303.4b / 303.4m: the source's attachment again, read for the PLAYER it
-  -- names. The Filter's perspective stays the source's controller (CR 109.5), not
-  -- the enchanted player's. The candidate's controller is bound once and used
-  -- twice.
-  --
-  -- The FINISHED control answer, layer 2 included -- which is not what
-  -- Projection.View.controlNames' arm reads, and deliberately so. This one
-  -- answers for the layers AFTER 2 (CR 613.8a confines a dependency to one
-  -- layer), where the controller a candidate has is the one layer 2 left it; a
-  -- control grant reading its own output is what CR 613.8b's ordering is for,
-  -- and Projection.View.layerTwo does that ordering there. So the two arms differ exactly on
-  -- a candidate this source itself takes, and neither is the other's bug.
-  Affected.AttachedPlayerControls f -> case Game.enchantedPlayerOf source gs of
-    Just pid ->
-      let controller = View.controllerOfGiven grants oid gs
-       in Set.member oid (GameState.battlefield gs)
-            && controller == Just pid
-            && inReach
-            && Filter.matches (frame (affectedContext peers source (View.controllerOfGiven grants source gs) gs)) (View.viewOfCharacteristics peers oid partial controller (View.countersOf oid gs) gs) f
-    Nothing -> False
-  -- CR 611.3d: a rider, applied by storing it (Event.permissionRiders) and never
-  -- derived, so a projection's own read of the template names nothing.
-  Affected.PlayedThisWay _ -> False
-  where
-    -- CR 109.5: "you" is the SOURCE's controller, read as the planar team
-    -- under CR 901.12c by the framed context (Filter.youIsTeam). Safe to
-    -- force: controlGrants consults no liveness gate and so cannot re-enter
-    -- this function.
-    perspective = View.controllerOfGiven grants source gs
-    matchesForSome f =
-      let view = View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
-       in Filter.matches (frame (affectedContext peers source perspective gs)) view f
-    -- CR 601.2i: the candidate is the turn's nth cast matching the Filter, on a
-    -- turn the scope admits, as Parun.Engine.PlayerEffect.nthCast reads
-    -- CostModifier.onlyNth: each earlier cast as it was cast (CR 608.2i), and
-    -- POSITIONALLY (Game.castsBefore), so a spell never cast matches nothing.
-    -- Only casts the Filter admits count, as Wild-Magic Sorcerer's ruling
-    -- (2021-07-23) reads the construction: its first spell from exile each
-    -- turn has cascade "even if it's not the first spell you've cast that
-    -- turn". data/scenarios/planechase/tardis-bay-* prove it, the heir
-    -- planar controller's one the turn scope.
-    nthCastFor f (TurnOrdinal.MkTurnOrdinal scope n) = case Game.castsBefore oid gs of
-      Nothing -> False
-      Just earlier ->
+affectsFramed frame grants peers source oid a partial gs =
+  let -- CR 109.5: "you" is the SOURCE's controller, read as the planar team
+      -- under CR 901.12c by the framed context (Filter.youIsTeam). Safe to
+      -- force: controlGrants consults no liveness gate and so cannot re-enter
+      -- this function.
+      perspective = View.controllerOfGiven grants source gs
+      matchesForSome f =
         let view = View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
-            active = TurnRegisters.activePlayer (GameState.turn gs)
-            admits context = maybe False (Turn.turnScopeAdmits (Count.scopePlayers peers context gs) gs scope active) (Filter.perspective context)
-            -- CR 601.2a: the snapshot records no zone, and the cast put it on the stack.
-            onStack cast' = cast' {Filter.zone = Just Zone.Stack}
-            castMatches context cast = maybe False (\cast' -> Filter.matches context (onStack cast') f) (Count.snapshotView peers context gs (EventShape.SpellCast CastWindow.ThisTurn) (GameEvent.SpellCast cast))
-            framed = frame (affectedContext peers source perspective gs)
-         in admits framed && Filter.matches framed view f && Natural.length (filter (castMatches framed) earlier) + 1 == n
-    -- CR 801.10: a static ability's effect reaches only objects within its
-    -- controller's range of influence. Parun.RangeOfInfluenceSpec's "CR 801.10 a
-    -- static ability does not reach a permanent outside its controller's range"
-    -- proves it.
-    inReach = View.inSourceRangeGiven grants source oid gs
+         in Filter.matches (frame (affectedContext peers source perspective gs)) view f
+      -- CR 601.2i: the candidate is the turn's nth cast matching the Filter, on a
+      -- turn the scope admits, as Parun.Engine.PlayerEffect.nthCast reads
+      -- CostModifier.onlyNth: each earlier cast as it was cast (CR 608.2i), and
+      -- POSITIONALLY (Game.castsBefore), so a spell never cast matches nothing.
+      -- Only casts the Filter admits count, as Wild-Magic Sorcerer's ruling
+      -- (2021-07-23) reads the construction: its first spell from exile each
+      -- turn has cascade "even if it's not the first spell you've cast that
+      -- turn". data/scenarios/planechase/tardis-bay-* prove it, the heir
+      -- planar controller's one the turn scope.
+      nthCastFor f (TurnOrdinal.MkTurnOrdinal scope n) = case Game.castsBefore oid gs of
+        Nothing -> False
+        Just earlier ->
+          let view = View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
+              active = TurnRegisters.activePlayer (GameState.turn gs)
+              admits context = maybe False (Turn.turnScopeAdmits (Count.scopePlayers peers context gs) gs scope active) (Filter.perspective context)
+              -- CR 601.2a: the snapshot records no zone, and the cast put it on the stack.
+              onStack cast' = cast' {Filter.zone = Just Zone.Stack}
+              castMatches context cast = maybe False (\cast' -> Filter.matches context (onStack cast') f) (Count.snapshotView peers context gs (EventShape.SpellCast CastWindow.ThisTurn) (GameEvent.SpellCast cast))
+              framed = frame (affectedContext peers source perspective gs)
+           in admits framed && Filter.matches framed view f && Natural.length (filter (castMatches framed) earlier) + 1 == n
+      -- CR 801.10: a static ability's effect reaches only objects within its
+      -- controller's range of influence. Parun.RangeOfInfluenceSpec's "CR 801.10 a
+      -- static ability does not reach a permanent outside its controller's range"
+      -- proves it.
+      inReach = View.inSourceRangeGiven grants source oid gs
+   in case a of
+        -- CR 801.10 is asked of this stored set as the resolution fixes it (CR
+        -- 611.2c), by Parun.Engine.Resolve.Slots.battlefieldMatching.
+        Affected.TheseObjects s -> Set.member oid s
+        -- CR 303.4m: read the SOURCE's attachment, not the candidate's. An unattached
+        -- source, or one attached to a player, names no object (CR 702.5d's
+        -- enchant-player Auras go through AttachedPlayerControls below).
+        Affected.Attached -> Game.hostOf source gs == Just oid && inReach
+        Affected.Matching f ->
+          Set.member oid (GameState.battlefield gs)
+            && inReach
+            && matchesForSome f
+        -- Matching's body without the battlefield conjunct.
+        Affected.MatchingAnywhere f -> inReach && matchesForSome f
+        -- Matching's body with that conjunct NEGATED rather than dropped.
+        Affected.MatchingOffBattlefield f onlyNth ->
+          not (Set.member oid (GameState.battlefield gs))
+            && inReach
+            && maybe (matchesForSome f) (nthCastFor f) onlyNth
+        -- CR 303.4b / 303.4m: the source's attachment again, read for the PLAYER it
+        -- names. The Filter's perspective stays the source's controller (CR 109.5), not
+        -- the enchanted player's. The candidate's controller is bound once and used
+        -- twice.
+        --
+        -- The FINISHED control answer, layer 2 included -- which is not what
+        -- Projection.View.controlNames' arm reads, and deliberately so. This one
+        -- answers for the layers AFTER 2 (CR 613.8a confines a dependency to one
+        -- layer), where the controller a candidate has is the one layer 2 left it; a
+        -- control grant reading its own output is what CR 613.8b's ordering is for,
+        -- and Projection.View.layerTwo does that ordering there. So the two arms differ exactly on
+        -- a candidate this source itself takes, and neither is the other's bug.
+        Affected.AttachedPlayerControls f -> case Game.enchantedPlayerOf source gs of
+          Just pid ->
+            let controller = View.controllerOfGiven grants oid gs
+             in Set.member oid (GameState.battlefield gs)
+                  && controller == Just pid
+                  && inReach
+                  && Filter.matches (frame (affectedContext peers source (View.controllerOfGiven grants source gs) gs)) (View.viewOfCharacteristics peers oid partial controller (View.countersOf oid gs) gs) f
+          Nothing -> False
+        -- CR 611.3d: a rider, applied by storing it (Event.permissionRiders) and never
+        -- derived, so a projection's own read of the template names nothing.
+        Affected.PlayedThisWay _ -> False
 
 -- The Filter.Context an affected set is matched through: CR 109.5's "you" is the
 -- source's controller, and CR 607.2d's link puts the SOURCE's choices beside it
@@ -2581,68 +2581,68 @@ setLandSubtypeEffectsGiven functioning gs =
 -- blood-moon-leaves-an-ashaya-made-stonework-packbeast-its-party-types the
 -- third.
 liveGiven :: (ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool) -> [SetEffect] -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural -> Bool
-liveGiven functioning setEffs oid gs = \n -> not (any (notElem (oid, Just n)) strippers)
-  where
-    statics = textChangeStaticsGiven functioning gs
-    applied = appliedSetEffects statics setEffs gs
-    changers = typeChangersGiven functioning gs
-    -- Each applied setter that strips `oid`, as the setters applied up to and
-    -- including it, and the abilities of `oid`'s own it spares.
-    strippers =
-      do
-        upTo@((src, _, aff) : _) <- fmap reverse (drop 1 (List.inits applied))
-        let first = firstOf src aff
-        Monad.guard (reaches (fmap fst first) src aff)
-        pure (fmap key upTo <> spared first src aff)
-    key (src, n, _) = (src, n)
-    -- CR 613.8a/613.8b: the other layer-4 effects that apply before this setter.
-    -- One the setter would strip (a rules-text ability of a land it reaches)
-    -- depends on it too, and that loop falls back to timestamps; any other the
-    -- setter merely waits for. A characteristic-defining one applies first
-    -- whatever its timestamp (CR 613.3), CR 613.8a(c) joining it to no setter:
-    -- a fence, since no printed CDA sits on a land at layer 1.
-    firstOf src aff =
-      let stamp = fmap Object.timestamp (Game.lookupObject src gs)
-          strippedBy c = affectsBase src (gSource c) aff gs && hasLandType (View.copiableCharacteristics (gSource c) gs)
-          before (c, printed) = gDefining c || not (Maybe.isJust printed && strippedBy c) || maybe True (gTimestamp c <) stamp
-       in filter before changers
-    -- Does the setter reach `oid`, a land, once those effects have applied? They
-    -- can move it out of reach (Rootpath Purifier) or into it (Ashaya making a
-    -- creature a land, Parun.ProjectionSpec's Slivdrazi pair). CR 305.7's subject
-    -- is a land at layer 1, or one those effects or the setter itself make a land
-    -- (Parun.ProjectionSpec's Convincing Mirage pair). With nothing applying
-    -- first, layer 1 answers and no projection is spent.
-    reaches parts src aff =
-      let landWith ps = hasLandType (View.copiableCharacteristics oid gs) || hasLandType (projectWith (<= Layer.Type) ps oid gs)
-       in if null parts
-            then affectsBase src oid aff gs && landWith (setterPartsOf statics src aff gs)
-            else affectsGiven (baseView gs) src oid aff (projectWith (<= Layer.Type) parts oid gs) gs && landWith (parts <> setterPartsOf statics src aff gs)
-    -- CR 613.6: an ability of `oid`'s own that applied first had started
-    -- applying, so the strip does not stop it: one the setter depends on for
-    -- what it applies to (CR 613.8a), Ashaya's, which keeps her animation
-    -- standing under Blood Moon; and a characteristic-defining one (CR 613.3,
-    -- docs/decisions.md's "Whether a land-subtype setter strips a
-    -- characteristic-defining ability that applied first"), Stonework
-    -- Packbeast's.
-    spared first src aff =
-      let own =
-            Set.toList
-              ( Set.fromList
-                  ( do
-                      (c, Just k) <- first
-                      Monad.guard (gSource c == oid)
-                      pure k
-                  )
-              )
-          partsOf k = do
-            (c, Just k') <- first
-            Monad.guard (gSource c == oid)
-            Monad.guard (k' == k)
-            pure c
-          appliedFirst k = case partsOf k of
-            [] -> False
-            ps@(c : _) -> any gDefining ps || movesSetBy ps (gSource c) (gAffected c) src aff gs
-       in fmap (\k -> (oid, Just k)) (filter appliedFirst own)
+liveGiven functioning setEffs oid gs =
+  let statics = textChangeStaticsGiven functioning gs
+      applied = appliedSetEffects statics setEffs gs
+      changers = typeChangersGiven functioning gs
+      -- Each applied setter that strips `oid`, as the setters applied up to and
+      -- including it, and the abilities of `oid`'s own it spares.
+      strippers =
+        do
+          upTo@((src, _, aff) : _) <- fmap reverse (drop 1 (List.inits applied))
+          let first = firstOf src aff
+          Monad.guard (reaches (fmap fst first) src aff)
+          pure (fmap key upTo <> spared first src aff)
+      key (src, n, _) = (src, n)
+      -- CR 613.8a/613.8b: the other layer-4 effects that apply before this setter.
+      -- One the setter would strip (a rules-text ability of a land it reaches)
+      -- depends on it too, and that loop falls back to timestamps; any other the
+      -- setter merely waits for. A characteristic-defining one applies first
+      -- whatever its timestamp (CR 613.3), CR 613.8a(c) joining it to no setter:
+      -- a fence, since no printed CDA sits on a land at layer 1.
+      firstOf src aff =
+        let stamp = fmap Object.timestamp (Game.lookupObject src gs)
+            strippedBy c = affectsBase src (gSource c) aff gs && hasLandType (View.copiableCharacteristics (gSource c) gs)
+            before (c, printed) = gDefining c || not (Maybe.isJust printed && strippedBy c) || maybe True (gTimestamp c <) stamp
+         in filter before changers
+      -- Does the setter reach `oid`, a land, once those effects have applied? They
+      -- can move it out of reach (Rootpath Purifier) or into it (Ashaya making a
+      -- creature a land, Parun.ProjectionSpec's Slivdrazi pair). CR 305.7's subject
+      -- is a land at layer 1, or one those effects or the setter itself make a land
+      -- (Parun.ProjectionSpec's Convincing Mirage pair). With nothing applying
+      -- first, layer 1 answers and no projection is spent.
+      reaches parts src aff =
+        let landWith ps = hasLandType (View.copiableCharacteristics oid gs) || hasLandType (projectWith (<= Layer.Type) ps oid gs)
+         in if null parts
+              then affectsBase src oid aff gs && landWith (setterPartsOf statics src aff gs)
+              else affectsGiven (baseView gs) src oid aff (projectWith (<= Layer.Type) parts oid gs) gs && landWith (parts <> setterPartsOf statics src aff gs)
+      -- CR 613.6: an ability of `oid`'s own that applied first had started
+      -- applying, so the strip does not stop it: one the setter depends on for
+      -- what it applies to (CR 613.8a), Ashaya's, which keeps her animation
+      -- standing under Blood Moon; and a characteristic-defining one (CR 613.3,
+      -- docs/decisions.md's "Whether a land-subtype setter strips a
+      -- characteristic-defining ability that applied first"), Stonework
+      -- Packbeast's.
+      spared first src aff =
+        let own =
+              Set.toList
+                ( Set.fromList
+                    ( do
+                        (c, Just k) <- first
+                        Monad.guard (gSource c == oid)
+                        pure k
+                    )
+                )
+            partsOf k = do
+              (c, Just k') <- first
+              Monad.guard (gSource c == oid)
+              Monad.guard (k' == k)
+              pure c
+            appliedFirst k = case partsOf k of
+              [] -> False
+              ps@(c : _) -> any gDefining ps || movesSetBy ps (gSource c) (gAffected c) src aff gs
+         in fmap (\k -> (oid, Just k)) (filter appliedFirst own)
+   in \n -> not (any (notElem (oid, Just n)) strippers)
 
 -- Every layer-4 part of an effect that sets no land's subtype, for liveGiven's CR
 -- 613.8a question. Walked as setLandSubtypeEffectsGiven walks the setters: stored
@@ -2723,22 +2723,22 @@ liveAfterLayers setEffs oid gs =
 -- Parun.Engine.Event.Leave.lastKnownFrom), which a departed object's sheet is
 -- built from.
 withRulesTextStrip :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-withRulesTextStrip oid gs pc
-  | null setEffs || liveAfterLayers setEffs oid gs = pc
-  | otherwise =
-      pc
-        { PC.staticAbilities = [],
-          PC.playerAbilities = [],
-          PC.ruleAbilities = mempty,
-          PC.specialActions = [],
-          PC.additionalCosts = [],
-          PC.additionalCostChoices = [],
-          PC.alternativeCosts = [],
-          PC.costReductions = [],
-          PC.castingRestrictions = []
-        }
-  where
-    setEffs = setLandSubtypeEffects gs
+withRulesTextStrip oid gs pc =
+  let setEffs = setLandSubtypeEffects gs
+   in if null setEffs || liveAfterLayers setEffs oid gs
+        then pc
+        else
+          pc
+            { PC.staticAbilities = [],
+              PC.playerAbilities = [],
+              PC.ruleAbilities = mempty,
+              PC.specialActions = [],
+              PC.additionalCosts = [],
+              PC.additionalCostChoices = [],
+              PC.alternativeCosts = [],
+              PC.costReductions = [],
+              PC.castingRestrictions = []
+            }
 
 -- CR 305.7's strip, asked of ONE ability rather than of the whole permanent: does
 -- a subtype-setting effect reach `oid` by the time layer 4 has finished? The
@@ -3414,58 +3414,57 @@ gatherGiven stripped waited functioning seed gs =
 -- the other Merfolk" proves it.
 withStaticGrants :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered] -> [Gathered]
 withStaticGrants stripped waited setStripped functioning gs base =
-  if any readsBack base then settle staticGrantRounds (receivedGiven base) else base
-  where
-    -- A stored grant's set is fixed (CR 611.2c), and permanentParts has
-    -- already gathered its effect through View.grantedStaticAbilitiesOf.
-    readsBack c = case (gModification c, gAffected c) of
-      (Modification.HasFullText _, _) -> True
-      (_, Affected.TheseObjects _) -> False
-      (Modification.GainAbility (GrantedAbility.Static _), _) -> True
-      _ -> False
-    receivedGiven cands =
-      let forObject = projectWith (<= Layer.Ability) cands
-          -- CR 113.6: a permanent's static ability functions only on the
-          -- battlefield unless it states otherwise, and every such grant in
-          -- data/cards/ reaches permanents, so the battlefield bounds the
-          -- candidates.
-          reachable = Set.intersection (GameState.battlefield gs) (foldMap (\c -> candidatesFor (gAffected c) gs) (filter readsBack cands))
-          -- CR 702.161a: a keyword the full text brought mints its static
-          -- ability as staticAbilitiesOf mints a printed one, off the keywords
-          -- as layer 3 left them.
-          record pc =
-            ( if PC.hasFullText pc then PC.staticAbilities pc <> Keyword.mintedStaticAbilitiesOf (Map.keysSet (PC.textChangedKeywords pc)) else [],
-              PC.grantedStaticAbilities pc
-            )
-       in Map.filter (\(text, granted) -> not (null text && null granted)) (Map.fromSet (\oid -> record (forObject oid gs)) reachable)
-    partsOf received = concatMap (uncurry partsFor) (Map.toList received)
-    -- Indexed after the printed and the stored-grant lists permanentParts
-    -- indexes, so CR 613.6's decision memo key names one ability.
-    partsFor oid (text, abilities) = case Game.lookupObject oid gs of
-      Nothing -> []
-      Just obj ->
-        let offset = List.genericLength (View.staticAbilitiesOf oid gs) + List.genericLength (View.grantedStaticAbilitiesOf oid gs) :: Natural.Type.Natural
-            removed n sa lowest =
-              (removalReaches sa lowest && stripped (StaticAbility.name sa) (const True) oid)
-                || (waitsOnRemoval sa lowest && waited (oid, n))
-                || (lowest > Layer.Type && setStripped oid)
-            fromText n sa =
-              if View.functionsFromZone Zone.Battlefield sa
-                then gatherStatic (functioning oid) oid (View.staticTimestampOf oid obj gs) [] (removed n sa) n sa
-                else []
-            one n (stamp, sa) =
-              if View.functionsFromZone Zone.Battlefield sa
-                then gatherStatic (functioning oid) oid (max (Object.timestamp obj) stamp) [] (const False) n (asGranted sa)
-                else []
-         in concat (zipWith fromText [offset ..] text) <> concat (zipWith one [offset + List.genericLength text ..] abilities)
-    settle rounds received =
-      let granted = partsOf received
-          cands = base <> granted
-       in if rounds <= (0 :: Natural.Type.Natural) || all (\c -> gLayer c > Layer.Ability) granted
-            then cands
-            else
-              let received' = receivedGiven cands
-               in if received' == received then cands else settle (rounds - 1) received'
+  let -- A stored grant's set is fixed (CR 611.2c), and permanentParts has
+      -- already gathered its effect through View.grantedStaticAbilitiesOf.
+      readsBack c = case (gModification c, gAffected c) of
+        (Modification.HasFullText _, _) -> True
+        (_, Affected.TheseObjects _) -> False
+        (Modification.GainAbility (GrantedAbility.Static _), _) -> True
+        _ -> False
+      receivedGiven cands =
+        let forObject = projectWith (<= Layer.Ability) cands
+            -- CR 113.6: a permanent's static ability functions only on the
+            -- battlefield unless it states otherwise, and every such grant in
+            -- data/cards/ reaches permanents, so the battlefield bounds the
+            -- candidates.
+            reachable = Set.intersection (GameState.battlefield gs) (foldMap (\c -> candidatesFor (gAffected c) gs) (filter readsBack cands))
+            -- CR 702.161a: a keyword the full text brought mints its static
+            -- ability as staticAbilitiesOf mints a printed one, off the keywords
+            -- as layer 3 left them.
+            record pc =
+              ( if PC.hasFullText pc then PC.staticAbilities pc <> Keyword.mintedStaticAbilitiesOf (Map.keysSet (PC.textChangedKeywords pc)) else [],
+                PC.grantedStaticAbilities pc
+              )
+         in Map.filter (\(text, granted) -> not (null text && null granted)) (Map.fromSet (\oid -> record (forObject oid gs)) reachable)
+      partsOf received = concatMap (uncurry partsFor) (Map.toList received)
+      -- Indexed after the printed and the stored-grant lists permanentParts
+      -- indexes, so CR 613.6's decision memo key names one ability.
+      partsFor oid (text, abilities) = case Game.lookupObject oid gs of
+        Nothing -> []
+        Just obj ->
+          let offset = List.genericLength (View.staticAbilitiesOf oid gs) + List.genericLength (View.grantedStaticAbilitiesOf oid gs) :: Natural.Type.Natural
+              removed n sa lowest =
+                (removalReaches sa lowest && stripped (StaticAbility.name sa) (const True) oid)
+                  || (waitsOnRemoval sa lowest && waited (oid, n))
+                  || (lowest > Layer.Type && setStripped oid)
+              fromText n sa =
+                if View.functionsFromZone Zone.Battlefield sa
+                  then gatherStatic (functioning oid) oid (View.staticTimestampOf oid obj gs) [] (removed n sa) n sa
+                  else []
+              one n (stamp, sa) =
+                if View.functionsFromZone Zone.Battlefield sa
+                  then gatherStatic (functioning oid) oid (max (Object.timestamp obj) stamp) [] (const False) n (asGranted sa)
+                  else []
+           in concat (zipWith fromText [offset ..] text) <> concat (zipWith one [offset + List.genericLength text ..] abilities)
+      settle rounds received =
+        let granted = partsOf received
+            cands = base <> granted
+         in if rounds <= (0 :: Natural.Type.Natural) || all (\c -> gLayer c > Layer.Ability) granted
+              then cands
+              else
+                let received' = receivedGiven cands
+                 in if received' == received then cands else settle (rounds - 1) received'
+   in if any readsBack base then settle staticGrantRounds (receivedGiven base) else base
 
 -- withStaticGrants' bound on re-reading who a static grant reaches.
 staticGrantRounds :: Natural.Type.Natural
@@ -3603,71 +3602,71 @@ spellStaticTypes = Set.fromList [CardType.Instant, CardType.Sorcery]
 -- (abilitiesRemovedBy): every one for a printed ability, and for a granted one
 -- only those applied after the grant.
 permanentParts :: [Gathered] -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool) -> [SetEffect] -> (ObjectId.ObjectId -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> [(Natural.Type.Natural, Gathered)]
-permanentParts statics stripped waited functioning setEffs setStripped gs permId = case Game.lookupObject permId gs of
-  Nothing -> []
-  Just permObj ->
-    let printed = View.staticAbilitiesOf permId gs
-        -- CR 613.1f / 113.3d: a static ability a stored grant gave this
-        -- permanent generates its effect from HERE, so "this creature" in it
-        -- is this permanent (CR 113.7). Indexed after the printed list, so
-        -- no printed ability's `n` moves.
-        --
-        -- CR 613.7a's timestamp: the permanent's or the grant's, whichever
-        -- is later, a regression fence: no test orders a granted static
-        -- against another effect in its layer. CR 612.3: no text
-        -- change reaches it, so no word pairs. CR 613.1f in timestamp order:
-        -- only a removal applied AFTER the grant takes it away.
-        --
-        -- Outside printedParts' CR 305.7 gate: a land-subtype setter does not
-        -- remove an ability another effect granted. Parun.KeywordTriggerSpec's Backup group proves the grant
-        -- and the Blood Moon case through Streetwise Negotiator, and
-        -- data/scenarios/keyword-trigger/'s CR 613.1f cases the removal order.
-        granted n (grantTs, sa) =
-          let removedAfter lowest =
-                (removalReaches sa lowest && stripped (StaticAbility.name sa) ((> grantTs) . gTimestamp) permId)
-                  || (waitsOnRemoval sa lowest && waited (permId, n))
-           in if View.functionsFromZone Zone.Battlefield sa
-                then fmap ((,) n) (gatherStatic (functioning permId) permId (max (Object.timestamp permObj) grantTs) [] removedAfter n (asGranted sa))
-                else []
-        grantedParts = concat (zipWith granted [List.genericLength printed ..] (View.grantedStaticAbilitiesOf permId gs))
-     in printedParts printed permObj <> grantedParts
-  where
-    printedParts printed permObj =
-      -- CR 305.7's base-characteristics gate, asked per ability (liveGiven).
-      let live = if null setEffs then const True else liveGiven functioning setEffs permId gs
-          -- CR 612: rewrite each static ability's subtype words by the text
-          -- changes the text box THIS source carries has taken, before its
-          -- effect is folded on.
-          changes = textChangesGiven statics permId gs
-          -- CR 613.1f's layer-6 removal and CR 305.7's layer-4 strip, asked
-          -- of ONE ability at CR 613.6's decision point rather than of the
-          -- permanent as a whole. Each spares an ability whose effect had
-          -- ALREADY started applying when the stripper did: rule 613.6 keeps
-          -- such an effect applying even though the ability generating it is
-          -- gone. An ability deciding AT layer 4 is spared here and left to
-          -- the base-characteristics gate above, which is CR 613.8's order
-          -- for it -- see liveGiven.
-          --
-          -- An unnamed ability asks only whether a wipe reached the permanent,
-          -- one answer per permanent shared by all of them; a named one asks
-          -- again, counting a removal of its name too.
-          wiped = stripped Nothing (const True) permId
-          removed n sa lowest =
-            (removalReaches sa lowest && maybe wiped (\nm -> stripped (Just nm) (const True) permId) (StaticAbility.name sa))
-              || (waitsOnRemoval sa lowest && waited (permId, n))
-              || (lowest > Layer.Type && setStripped permId)
-          -- Bound here, OUTSIDE the zipWith, so every ability shares it.
-          ts = View.staticTimestampOf permId permObj gs
-          partsOf n sa = gatherStatic (functioning permId) permId ts changes (removed n sa) n sa
-          -- CR 113.6b, applied WITHOUT disturbing the index: `n` is the key
-          -- half of CR 613.6's decision memo and Parun.Engine.Event's
-          -- departure handover indexes the SAME list by it, so an ability
-          -- this rule drops must leave a hole rather than shift its
-          -- neighbours up. That handover reads staticAbilitiesOf too, and
-          -- it must: the moment the two walks index different lists, `n`
-          -- means two different things and the join is silently wrong.
-          tagged n sa = if View.functionsFromZone Zone.Battlefield sa && live n then fmap ((,) n) (partsOf n sa) else []
-       in concat (zipWith tagged [0 ..] printed)
+permanentParts statics stripped waited functioning setEffs setStripped gs permId =
+  let printedParts printed permObj =
+        -- CR 305.7's base-characteristics gate, asked per ability (liveGiven).
+        let live = if null setEffs then const True else liveGiven functioning setEffs permId gs
+            -- CR 612: rewrite each static ability's subtype words by the text
+            -- changes the text box THIS source carries has taken, before its
+            -- effect is folded on.
+            changes = textChangesGiven statics permId gs
+            -- CR 613.1f's layer-6 removal and CR 305.7's layer-4 strip, asked
+            -- of ONE ability at CR 613.6's decision point rather than of the
+            -- permanent as a whole. Each spares an ability whose effect had
+            -- ALREADY started applying when the stripper did: rule 613.6 keeps
+            -- such an effect applying even though the ability generating it is
+            -- gone. An ability deciding AT layer 4 is spared here and left to
+            -- the base-characteristics gate above, which is CR 613.8's order
+            -- for it -- see liveGiven.
+            --
+            -- An unnamed ability asks only whether a wipe reached the permanent,
+            -- one answer per permanent shared by all of them; a named one asks
+            -- again, counting a removal of its name too.
+            wiped = stripped Nothing (const True) permId
+            removed n sa lowest =
+              (removalReaches sa lowest && maybe wiped (\nm -> stripped (Just nm) (const True) permId) (StaticAbility.name sa))
+                || (waitsOnRemoval sa lowest && waited (permId, n))
+                || (lowest > Layer.Type && setStripped permId)
+            -- Bound here, OUTSIDE the zipWith, so every ability shares it.
+            ts = View.staticTimestampOf permId permObj gs
+            partsOf n sa = gatherStatic (functioning permId) permId ts changes (removed n sa) n sa
+            -- CR 113.6b, applied WITHOUT disturbing the index: `n` is the key
+            -- half of CR 613.6's decision memo and Parun.Engine.Event's
+            -- departure handover indexes the SAME list by it, so an ability
+            -- this rule drops must leave a hole rather than shift its
+            -- neighbours up. That handover reads staticAbilitiesOf too, and
+            -- it must: the moment the two walks index different lists, `n`
+            -- means two different things and the join is silently wrong.
+            tagged n sa = if View.functionsFromZone Zone.Battlefield sa && live n then fmap ((,) n) (partsOf n sa) else []
+         in concat (zipWith tagged [0 ..] printed)
+   in case Game.lookupObject permId gs of
+        Nothing -> []
+        Just permObj ->
+          let printed = View.staticAbilitiesOf permId gs
+              -- CR 613.1f / 113.3d: a static ability a stored grant gave this
+              -- permanent generates its effect from HERE, so "this creature" in it
+              -- is this permanent (CR 113.7). Indexed after the printed list, so
+              -- no printed ability's `n` moves.
+              --
+              -- CR 613.7a's timestamp: the permanent's or the grant's, whichever
+              -- is later, a regression fence: no test orders a granted static
+              -- against another effect in its layer. CR 612.3: no text
+              -- change reaches it, so no word pairs. CR 613.1f in timestamp order:
+              -- only a removal applied AFTER the grant takes it away.
+              --
+              -- Outside printedParts' CR 305.7 gate: a land-subtype setter does not
+              -- remove an ability another effect granted. Parun.KeywordTriggerSpec's Backup group proves the grant
+              -- and the Blood Moon case through Streetwise Negotiator, and
+              -- data/scenarios/keyword-trigger/'s CR 613.1f cases the removal order.
+              granted n (grantTs, sa) =
+                let removedAfter lowest =
+                      (removalReaches sa lowest && stripped (StaticAbility.name sa) ((> grantTs) . gTimestamp) permId)
+                        || (waitsOnRemoval sa lowest && waited (permId, n))
+                 in if View.functionsFromZone Zone.Battlefield sa
+                      then fmap ((,) n) (gatherStatic (functioning permId) permId (max (Object.timestamp permObj) grantTs) [] removedAfter n (asGranted sa))
+                      else []
+              grantedParts = concat (zipWith granted [List.genericLength printed ..] (View.grantedStaticAbilitiesOf permId gs))
+           in printedParts printed permObj <> grantedParts
 
 -- CR 611.2c's freeze, by analogy over a static ability's effect (docs/decisions.md,
 -- "Whether a lingering static effect's set is fixed as its permanent leaves"): the parts
@@ -5895,21 +5894,20 @@ shownBoard oid gs = case Game.lookupObject oid gs of
 -- where it does not exist.
 objectSnapshot :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectSnapshot.ObjectSnapshot
 objectSnapshot oid gs =
-  fmap
-    ( \o ->
-        ObjectSnapshot.MkObjectSnapshot
-          { ObjectSnapshot.object = oid,
-            ObjectSnapshot.characteristics = pc,
-            ObjectSnapshot.controller = View.controllerOf oid gs,
-            ObjectSnapshot.owner = Object.owner o,
-            ObjectSnapshot.zone = Object.zone o,
-            ObjectSnapshot.home = Vanguard.homeZoneOf oid gs,
-            ObjectSnapshot.lapsedGrants = View.lapsedGrantsOf (fullView gs) pc oid gs
-          }
-    )
-    (Game.lookupObject oid gs)
-  where
-    pc = project oid gs
+  let pc = project oid gs
+   in fmap
+        ( \o ->
+            ObjectSnapshot.MkObjectSnapshot
+              { ObjectSnapshot.object = oid,
+                ObjectSnapshot.characteristics = pc,
+                ObjectSnapshot.controller = View.controllerOf oid gs,
+                ObjectSnapshot.owner = Object.owner o,
+                ObjectSnapshot.zone = Object.zone o,
+                ObjectSnapshot.home = Vanguard.homeZoneOf oid gs,
+                ObjectSnapshot.lapsedGrants = View.lapsedGrantsOf (fullView gs) pc oid gs
+              }
+        )
+        (Game.lookupObject oid gs)
 
 -- CR 613.4a layer 7a: apply the object's own characteristic-defining P/T
 -- ability, read from the PARTIAL projection (post-layer-6) so LoseAllAbilities
@@ -6851,17 +6849,17 @@ replacementsOfGiven pcs zone oid gs =
 -- (Binding.paidCostRecord): Scaleguard Sentinels' "if you revealed a Dragon
 -- card", proved by its scenarios under data/scenarios.
 printedRowLives :: ObjectId.ObjectId -> GameState.GameState -> PrintedReplacement.PrintedReplacement card ability effect -> Bool
-printedRowLives oid gs pr = case PrintedReplacement.condition pr of
-  Nothing -> True
-  Just cond -> Condition.holds (fullView gs) (entryX (sourceContext gs (View.controllerOf oid gs) oid)) (boardAsEntering gs) oid cond
-  where
-    entryX context = case PrintedReplacement.effect pr of
-      ReplacementEffect.EntryR _ ->
-        context
-          { Filter.boundAmounts = Map.singleton Binding.variableX (Game.announcedXOf oid gs),
-            Filter.slotObjects = foldMap (Binding.slotObjects . Binding.paidCostRecord . Object.bindings) (Game.lookupObject oid gs)
-          }
-      _ -> context
+printedRowLives oid gs pr =
+  let entryX context = case PrintedReplacement.effect pr of
+        ReplacementEffect.EntryR _ ->
+          context
+            { Filter.boundAmounts = Map.singleton Binding.variableX (Game.announcedXOf oid gs),
+              Filter.slotObjects = foldMap (Binding.slotObjects . Binding.paidCostRecord . Object.bindings) (Game.lookupObject oid gs)
+            }
+        _ -> context
+   in case PrintedReplacement.condition pr of
+        Nothing -> True
+        Just cond -> Condition.holds (fullView gs) (entryX (sourceContext gs (View.controllerOf oid gs) oid)) (boardAsEntering gs) oid cond
 
 -- CR 113.6b: does this printed replacement row function from `zone`?
 -- functionsFromZone's twin for rows, with the same empty-set reading -- a row
@@ -7055,29 +7053,29 @@ stunOf oid gs =
 -- (Parun.Engine.Damage.gatherCombatDamage) and CR 701.26a's tap
 -- (Parun.Engine.Event.Core.tap).
 turnUpOf :: ObjectId.ObjectId -> GameState.GameState -> [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
-turnUpOf oid gs = case fmap Object.facing (Game.lookupObject oid gs) of
-  Just (Facing.FaceDown state) -> concatMap row (Set.toList (FaceDownState.turnsUpBefore state))
-  _ -> []
-  where
-    anyDamage =
-      DamagePattern.MkDamagePattern
-        { DamagePattern.whichKind = Nothing,
-          DamagePattern.whatSource = Filter.Type.And [],
-          DamagePattern.whatRecipient = Nothing,
-          DamagePattern.whoRecipient = Nothing,
-          DamagePattern.whichRecipient = Nothing,
-          DamagePattern.whichSource = Nothing,
-          DamagePattern.boundRecipient = Nothing,
-          DamagePattern.whatAmount = Nothing
-        }
-    damageRow matching = [ReplacementEffect.DamageR DamageR.MkDamageR {DamageR.matching = matching, DamageR.rewrite = DamageRewrite.TurnFaceUp, DamageR.riders = Seq.empty}]
-    row event = case event of
-      -- The candidate IS the row's source: the damage's source in the first,
-      -- its recipient in the second.
-      TurnUpEvent.DealsDamage -> damageRow anyDamage {DamagePattern.whatSource = Filter.Type.IsSource}
-      TurnUpEvent.IsDealtDamage -> damageRow anyDamage {DamagePattern.whatRecipient = Just Filter.Type.IsSource}
-      TurnUpEvent.AssignsCombatDamage -> []
-      TurnUpEvent.BecomesTapped -> []
+turnUpOf oid gs =
+  let anyDamage =
+        DamagePattern.MkDamagePattern
+          { DamagePattern.whichKind = Nothing,
+            DamagePattern.whatSource = Filter.Type.And [],
+            DamagePattern.whatRecipient = Nothing,
+            DamagePattern.whoRecipient = Nothing,
+            DamagePattern.whichRecipient = Nothing,
+            DamagePattern.whichSource = Nothing,
+            DamagePattern.boundRecipient = Nothing,
+            DamagePattern.whatAmount = Nothing
+          }
+      damageRow matching = [ReplacementEffect.DamageR DamageR.MkDamageR {DamageR.matching = matching, DamageR.rewrite = DamageRewrite.TurnFaceUp, DamageR.riders = Seq.empty}]
+      row event = case event of
+        -- The candidate IS the row's source: the damage's source in the first,
+        -- its recipient in the second.
+        TurnUpEvent.DealsDamage -> damageRow anyDamage {DamagePattern.whatSource = Filter.Type.IsSource}
+        TurnUpEvent.IsDealtDamage -> damageRow anyDamage {DamagePattern.whatRecipient = Just Filter.Type.IsSource}
+        TurnUpEvent.AssignsCombatDamage -> []
+        TurnUpEvent.BecomesTapped -> []
+   in case fmap Object.facing (Game.lookupObject oid gs) of
+        Just (Facing.FaceDown state) -> concatMap row (Set.toList (FaceDownState.turnsUpBefore state))
+        _ -> []
 
 -- CR 122.1d: how many stun counters this object has. counterCount's shape, and
 -- for its reason -- the count is what the board stores, and only whether it is

@@ -61,21 +61,21 @@ import qualified Parun.Weights as Weights
 import qualified System.IO as IO
 
 main :: (Stack.HasCallStack) => [String] -> IO ()
-main arguments = do
-  config <- CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= uncurry (Config.fromFlags ["DECK", "DECK"] (Just 2)) >>= CommandLine.withData Config.help Config.dataRoot)
-  Foldable.for_ (pair (Config.files config)) $ \(one, two) -> do
-    let options = Config.options config
-        dataRoot = Config.dataRoot config
-    registry <- Registry.loadDefault dataRoot
-    lists <- (,) <$> Command.orExit (Command.load registry one) <*> Command.orExit (Command.load registry two)
-    format <- Command.orExit (Command.settle dataRoot GameSettings.plain Nothing [(one, fst lists), (two, snd lists)])
-    searchers <- Command.orExit (fmap (Bifunctor.first pure) (searchersOf options))
-    prior <- priorOf dataRoot registry options
-    match options searchers prior registry format (Bifunctor.bimap DeckList.deck DeckList.deck lists)
-  where
-    pair files = case files of
-      [one, two] -> Just (one, two)
-      _ -> Nothing
+main arguments =
+  let pair files = case files of
+        [one, two] -> Just (one, two)
+        _ -> Nothing
+   in do
+        config <- CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= uncurry (Config.fromFlags ["DECK", "DECK"] (Just 2)) >>= CommandLine.withData Config.help Config.dataRoot)
+        Foldable.for_ (pair (Config.files config)) $ \(one, two) -> do
+          let options = Config.options config
+              dataRoot = Config.dataRoot config
+          registry <- Registry.loadDefault dataRoot
+          lists <- (,) <$> Command.orExit (Command.load registry one) <*> Command.orExit (Command.load registry two)
+          format <- Command.orExit (Command.settle dataRoot GameSettings.plain Nothing [(one, fst lists), (two, snd lists)])
+          searchers <- Command.orExit (fmap (Bifunctor.first pure) (searchersOf options))
+          prior <- priorOf dataRoot registry options
+          match options searchers prior registry format (Bifunctor.bimap DeckList.deck DeckList.deck lists)
 
 -- | Each searching seat's budget and its weights: its persona's, or those
 -- its file holds (Parun.Weights).
@@ -232,18 +232,17 @@ ended outcome = case outcome of
 -- stops, and the mean turns of a game with a result, to a tenth.
 summary :: Natural.Type.Natural -> Tally.Tally -> [Text.Text]
 summary count tally =
-  fmap (\n -> Text.pack ("Seat " <> show n <> " won " <> show (won (Result.Won (Command.idOf n))) <> " of " <> show count <> " games.")) [1, 2]
-    <> ( do
-           (Result.TeamWon team, k) <- Map.toList (Tally.results tally)
-           pure (Text.pack ("Team " <> show (TeamId.unwrap team) <> " won " <> show k <> " of " <> show count <> " games."))
-       )
-    <> [ Text.pack (show (won Result.Drawn) <> " drawn, " <> show (Tally.stopped tally) <> " stopped."),
-         Text.pack (mean (sum (Tally.results tally)))
-       ]
-  where
-    won result = Map.findWithDefault 0 result (Tally.results tally)
-    mean finished
-      | finished == 0 = "No game reached a result."
-      | otherwise =
-          let tenths = div (Tally.turns tally * 20 + finished) (2 * finished)
-           in "A game with a result lasted " <> show (div tenths 10) <> "." <> show (mod tenths 10) <> " turns on average."
+  let won result = Map.findWithDefault 0 result (Tally.results tally)
+      mean finished
+        | finished == 0 = "No game reached a result."
+        | otherwise =
+            let tenths = div (Tally.turns tally * 20 + finished) (2 * finished)
+             in "A game with a result lasted " <> show (div tenths 10) <> "." <> show (mod tenths 10) <> " turns on average."
+   in fmap (\n -> Text.pack ("Seat " <> show n <> " won " <> show (won (Result.Won (Command.idOf n))) <> " of " <> show count <> " games.")) [1, 2]
+        <> ( do
+               (Result.TeamWon team, k) <- Map.toList (Tally.results tally)
+               pure (Text.pack ("Team " <> show (TeamId.unwrap team) <> " won " <> show k <> " of " <> show count <> " games."))
+           )
+        <> [ Text.pack (show (won Result.Drawn) <> " drawn, " <> show (Tally.stopped tally) <> " stopped."),
+             Text.pack (mean (sum (Tally.results tally)))
+           ]

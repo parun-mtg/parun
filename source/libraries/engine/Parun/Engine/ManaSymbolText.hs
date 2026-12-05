@@ -45,15 +45,15 @@ symbol s = case Text.unpack s of
 -- | CR 903.4 / 903.4c: the mana symbols in rules text outside its reminder
 -- text, which is parenthesized (CR 207.2a).
 rulesTextSymbols :: Text.Text -> [ManaSymbol.ManaSymbol]
-rulesTextSymbols = go . Text.unpack
-  where
-    go s = case s of
-      [] -> []
-      '(' : rest -> go (drop 1 (dropWhile (/= ')') rest))
-      '{' : rest ->
-        let (inside, after) = break (== '}') rest
-         in foldMap pure (symbol (Text.pack inside)) <> go (drop 1 after)
-      _ : rest -> go rest
+rulesTextSymbols =
+  let go s = case s of
+        [] -> []
+        '(' : rest -> go (drop 1 (dropWhile (/= ')') rest))
+        '{' : rest ->
+          let (inside, after) = break (== '}') rest
+           in foldMap pure (symbol (Text.pack inside)) <> go (drop 1 after)
+        _ : rest -> go rest
+   in go . Text.unpack
 
 -- CR 107.4a / 107.4e / 107.4f: how many of these symbols are of this colour,
 -- each counted once whatever else it is -- Drought's coloured symbols and Baron

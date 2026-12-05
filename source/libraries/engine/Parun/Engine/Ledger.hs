@@ -55,17 +55,21 @@ discrepancies before after = case logBetween before after of
 -- prefix -- a reversal cut it (CR 734.1), or Parun.Engine.Cost rewrote it --
 -- or the two are different games (CR 728.1, 730.1a) or turns further apart.
 logBetween :: GameState.GameState -> GameState.GameState -> Maybe (Seq.Seq LoggedEvent.LoggedEvent)
-logBetween before after
-  | MatchScope.gameNumber (GameState.match before) /= MatchScope.gameNumber (GameState.match after) = Nothing
-  | TurnRegisters.turnNumber (GameState.turn after) == TurnRegisters.turnNumber (GameState.turn before) = past (TurnRegisters.events (GameState.turn after))
-  | TurnRegisters.turnNumber (GameState.turn after) == TurnRegisters.turnNumber (GameState.turn before) + 1 = fmap (<> TurnRegisters.events (GameState.turn after)) (past (Game.turnLog WhichTurn.LastTurn Nothing after))
-  | otherwise = Nothing
-  where
-    earlier = TurnRegisters.events (GameState.turn before)
-    past whole =
-      if Seq.take (Seq.length earlier) whole == earlier
-        then Just (Seq.drop (Seq.length earlier) whole)
-        else Nothing
+logBetween before after =
+  let earlier = TurnRegisters.events (GameState.turn before)
+      past whole =
+        if Seq.take (Seq.length earlier) whole == earlier
+          then Just (Seq.drop (Seq.length earlier) whole)
+          else Nothing
+   in if MatchScope.gameNumber (GameState.match before) /= MatchScope.gameNumber (GameState.match after)
+        then Nothing
+        else
+          if TurnRegisters.turnNumber (GameState.turn after) == TurnRegisters.turnNumber (GameState.turn before)
+            then past (TurnRegisters.events (GameState.turn after))
+            else
+              if TurnRegisters.turnNumber (GameState.turn after) == TurnRegisters.turnNumber (GameState.turn before) + 1
+                then fmap (<> TurnRegisters.events (GameState.turn after)) (past (Game.turnLog WhichTurn.LastTurn Nothing after))
+                else Nothing
 
 -- | CR 701.26a, 701.26b: tapped status, over the objects in both states. An
 -- object in only one is a new object (CR 400.7), which may enter in either

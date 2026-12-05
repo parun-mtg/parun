@@ -453,16 +453,16 @@ stillAttackedBattle oid gs =
 -- data/scenarios/planeswalker-combat's "cr-506-4e-whole-card" scenarios prove
 -- the disjuncts.
 targetStillAttacked :: AttackTarget.AttackTarget -> GameState.GameState -> Bool
-targetStillAttacked target gs = case target of
-  AttackTarget.OfPlayer _ -> True
-  AttackTarget.OfPlaneswalker pw -> stillAttacked pw gs || stillBattle pw
-  AttackTarget.OfBattle battle ->
-    stillAttackedBattle battle gs
-      || (stillAttacked battle gs && Projection.controllerOf battle gs == Battle.protectorOf battle gs)
-  where
-    stillBattle oid =
-      Set.member oid (GameState.battlefield gs)
-        && Battle.isBattle (Projection.project oid gs)
+targetStillAttacked target gs =
+  let stillBattle oid =
+        Set.member oid (GameState.battlefield gs)
+          && Battle.isBattle (Projection.project oid gs)
+   in case target of
+        AttackTarget.OfPlayer _ -> True
+        AttackTarget.OfPlaneswalker pw -> stillAttacked pw gs || stillBattle pw
+        AttackTarget.OfBattle battle ->
+          stillAttackedBattle battle gs
+            || (stillAttacked battle gs && Projection.controllerOf battle gs == Battle.protectorOf battle gs)
 
 -- CR 506.4's comparand for a CR 508.1b announcement whose permanent is a
 -- BATTLE: who controls that battle. Nothing for a player or a planeswalker that
@@ -1604,23 +1604,22 @@ pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred,
 -- a projected board and a hoisted `limit` because it is asked once per leaf.
 blockDeclarationAllowed :: CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId [CombatRestriction.Company] -> (ObjectId.ObjectId -> Maybe Natural.Type.Natural) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> (ObjectId.ObjectId -> ObjectId.ObjectId -> Bool) -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
 blockDeclarationAllowed limit most alone arity pcs able declaration gs =
-  -- CR 509.1b restriction-checks every creature against every creature it is
-  -- declared against: a blocker may block a flier and a non-flier only if it could
-  -- block each alone.
-  all (\(blocker, attackers) -> all (able blocker) (Set.toList attackers)) (Map.toList declaration)
-    -- withinLimit and not a bare comparison, so Palace Guard's unbounded arity is
-    -- the same Nothing Silent Arbiter's absent bound already is.
-    && all (\(blocker, attackers) -> withinLimit (arity blocker) (Set.size attackers)) (Map.toList declaration)
-    && blockerCountsAllowedGiven most pcs declaration gs
-    -- Silent Arbiter's second sentence counts BLOCKING CREATURES, so an entry
-    -- naming two attackers is still one creature. Empty entries are dropped.
-    && CombatRestriction.admits limit (Map.size (Map.filter (not . Set.null) declaration))
-    -- CR 506.5: a creature that can't block without company (Mogg Flunkies,
-    -- Okk, Orcish Conscripts) blocks only where each demand on it holds -- the
-    -- set-shaped restriction aloneAllows is on the attacking side.
-    && all (\(blocker, demands) -> not (blocks blocker) || all (CombatRestriction.companyHolds blocks) demands) (Map.toList alone)
-  where
-    blocks blocker = maybe False (not . Set.null) (Map.lookup blocker declaration)
+  let blocks blocker = maybe False (not . Set.null) (Map.lookup blocker declaration)
+   in -- CR 509.1b restriction-checks every creature against every creature it is
+      -- declared against: a blocker may block a flier and a non-flier only if it could
+      -- block each alone.
+      all (\(blocker, attackers) -> all (able blocker) (Set.toList attackers)) (Map.toList declaration)
+        -- withinLimit and not a bare comparison, so Palace Guard's unbounded arity is
+        -- the same Nothing Silent Arbiter's absent bound already is.
+        && all (\(blocker, attackers) -> withinLimit (arity blocker) (Set.size attackers)) (Map.toList declaration)
+        && blockerCountsAllowedGiven most pcs declaration gs
+        -- Silent Arbiter's second sentence counts BLOCKING CREATURES, so an entry
+        -- naming two attackers is still one creature. Empty entries are dropped.
+        && CombatRestriction.admits limit (Map.size (Map.filter (not . Set.null) declaration))
+        -- CR 506.5: a creature that can't block without company (Mogg Flunkies,
+        -- Okk, Orcish Conscripts) blocks only where each demand on it holds -- the
+        -- set-shaped restriction aloneAllows is on the attacking side.
+        && all (\(blocker, demands) -> not (blocks blocker) || all (CombatRestriction.companyHolds blocks) demands) (Map.toList alone)
 
 -- How many of `requirements` this declaration obeys (CR 509.1c): a requirement
 -- instance is obeyed exactly when the declaration has its blocker blocking its
@@ -3376,44 +3375,44 @@ stillChosen who oid gs = Set.member oid (GameState.battlefield gs) && Projection
 -- sacrificing theirs (CR 508.1j, any order) refuses no later one. A block's is
 -- empty, CR 509.1 having no optional costs.
 payTolls :: ManaAbilityPerformer.ManaAbilityPerformer -> Maybe PlayerId.PlayerId -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> [(PlayerId.PlayerId, [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)])] -> Game.Type.Game Bool
-payTolls perform handed before held charged = do
-  gs <- State.get
-  -- CR 118.3: only a payer who CAN pay the whole toll is asked; one who can't
-  -- has nothing to decide, and the payment below fails for them.
-  let affords payer charges = not (null charges) && tollPayable payer charges gs
-  agreed <-
-    consents
-      ( do
-          Just chooser <- [handed]
-          (payer, charges) <- charged
-          Monad.guard (payer /= chooser)
-          Monad.guard (affords payer charges)
-          charge <- charges
-          pure (payer, charge)
-      )
-  if agreed then go [] charged else False <$ Cost.restoreKeepingLibraryActions before
-  where
-    consents asks = case asks of
-      [] -> pure True
-      (payer, (source, cost)) : rest -> do
-        now <- State.get
-        answer <- Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer now) payer source PayOffer.CombatToll cost Seq.empty)
-        if answer == PaymentDecision.Pays then consents rest else pure False
-    go earlier owed = case owed of
-      [] -> pure True
-      (payer, charges) : rest
-        | null charges -> go earlier rest
-        | otherwise ->
-            Cost.payToll
-              perform
-              before
-              ( Set.fromList
-                  (fmap snd (filter (\(p, _) -> p == payer) held))
-              )
-              earlier
-              payer
-              charges
-              >>= maybe (pure False) (`go` rest)
+payTolls perform handed before held charged =
+  let consents asks = case asks of
+        [] -> pure True
+        (payer, (source, cost)) : rest -> do
+          now <- State.get
+          answer <- Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer now) payer source PayOffer.CombatToll cost Seq.empty)
+          if answer == PaymentDecision.Pays then consents rest else pure False
+      go earlier owed = case owed of
+        [] -> pure True
+        (payer, charges) : rest
+          | null charges -> go earlier rest
+          | otherwise ->
+              Cost.payToll
+                perform
+                before
+                ( Set.fromList
+                    (fmap snd (filter (\(p, _) -> p == payer) held))
+                )
+                earlier
+                payer
+                charges
+                >>= maybe (pure False) (`go` rest)
+   in do
+        gs <- State.get
+        -- CR 118.3: only a payer who CAN pay the whole toll is asked; one who can't
+        -- has nothing to decide, and the payment below fails for them.
+        let affords payer charges = not (null charges) && tollPayable payer charges gs
+        agreed <-
+          consents
+            ( do
+                Just chooser <- [handed]
+                (payer, charges) <- charged
+                Monad.guard (payer /= chooser)
+                Monad.guard (affords payer charges)
+                charge <- charges
+                pure (payer, charge)
+            )
+        if agreed then go [] charged else False <$ Cost.restoreKeepingLibraryActions before
 
 -- CR 118.3: can this player pay these charges together, as Cost.payToll
 -- pools them, in the order CR 508.1j and CR 509.1f leave them? Nothing owed is

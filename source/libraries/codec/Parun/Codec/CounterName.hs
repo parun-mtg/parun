@@ -165,10 +165,10 @@ familyOf kind = case kind of
 -- | CR 122.1a's "+X/+Y" or "-X/-Y" spelling, which
 -- 'Parun.Types.CounterKind.powerToughness' already names whatever the numbers.
 powerToughnessSpelling :: Text.Text -> Bool
-powerToughnessSpelling text = case Text.Extra.splitOn (pure '/') text of
-  [power, toughness] -> signed power && signed toughness
-  _ -> False
-  where
-    signed part = case Text.uncons part of
-      Just (sign, digits) -> elem sign "+-" && not (Text.null digits) && Text.all (`elem` "0123456789") digits
-      Nothing -> False
+powerToughnessSpelling text =
+  let signed part = case Text.uncons part of
+        Just (sign, digits) -> elem sign "+-" && not (Text.null digits) && Text.all (`elem` "0123456789") digits
+        Nothing -> False
+   in case Text.Extra.splitOn (pure '/') text of
+        [power, toughness] -> signed power && signed toughness
+        _ -> False

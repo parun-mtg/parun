@@ -436,56 +436,56 @@ isBestowed gs oid = maybe False Object.bestowed (Game.lookupObject oid gs)
 -- Aura matching here becomes unattached and ceases to be bestowed instead of
 -- being buried.
 fallsOff :: Target.Pools -> GameState.GameState -> ObjectId.ObjectId -> Bool
-fallsOff pools gs oid = case Map.lookup oid pcs of
-  Nothing -> False
-  Just pc | Set.notMember Subtype.Aura (PC.subtypes pc) -> False
-  Just pc -> case Card.foldEnchant (PC.enchant pc) of
-    Nothing -> False
-    Just slot -> case Game.lookupObject oid gs of
-      Nothing -> False
-      Just obj -> case Object.attachedTo obj of
-        Nothing -> True
-        Just recipient ->
-          Recipient.objectOf recipient == Just oid
-            || not (stillLegalEnchant pools gs oid slot recipient)
-            -- CR 303.4c's "and other applicable effects", which the enchant
-            -- slot above cannot see: the HOST's own prohibition on what may
-            -- enchant it (CR 303.4's last sentence, CR 101.2), read through
-            -- Parun.Engine.AttachRestriction -- the same answer
-            -- Attach.attachmentFor refuses a move by, so an Aura that CR 608.3c
-            -- put here anyway is buried on this pass. Consecrate Land's Gatherer
-            -- ruling is this clause: an Aura already on the land goes to its
-            -- owner's graveyard when Consecrate Land arrives.
-            --
-            -- CR 702.16c's SECOND sentence rides the same clause and needs no
-            -- branch of its own -- "such Auras attached to the permanent or
-            -- player with protection will be put into their owners' graveyards
-            -- as a state-based action" -- because the prohibition it states is
-            -- minted into that same AttachRestriction
-            -- (Parun.Engine.Keyword.mintedRemovalRestrictionsFor, which narrows
-            -- the row Attach.attachmentFor reads by rule 702.16n's exception).
-            -- CR 704.5n's becomesUnattached carries rule 702.16d's sentence for
-            -- the same reason, off the same answer.
-            || Maybe.maybe False (\host -> AttachRestriction.removesGiven pcs oid host gs) (Recipient.objectOf recipient)
-            -- CR 702.16c's second sentence again, for a PLAYER host. The clause
-            -- above cannot carry it: a player has no keywords for
-            -- Parun.Engine.Keyword to mint an AttachRestriction row from, so the
-            -- prohibition rides the CR 613.10 player axis instead
-            -- (Parun.Types.PlayerEffect.HasProtectionFrom). Rule
-            -- 702.16d has no player half, so becomesUnattached above needs no
-            -- twin of this.
-            --
-            -- No `pcs` to read it off: Parun.Engine.PlayerEffect.applying gathers
-            -- the CR 613.10 axis from the board rather than from the layer
-            -- machine, so the pre-pass map holds nothing this asks for. Paid
-            -- only by an Aura attached to a player, which is no Aura at all on
-            -- almost every board.
-            || Maybe.maybe False (\pid -> PlayerEffect.protectedFrom oid pid gs) (Recipient.playerOf recipient)
-            -- CR 801.8: an object or player outside the Aura's controller's
-            -- range of influence.
-            || outOfReach grants gs oid recipient
-  where
-    Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants} = Target.board pools
+fallsOff pools gs oid =
+  let Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants} = Target.board pools
+   in case Map.lookup oid pcs of
+        Nothing -> False
+        Just pc | Set.notMember Subtype.Aura (PC.subtypes pc) -> False
+        Just pc -> case Card.foldEnchant (PC.enchant pc) of
+          Nothing -> False
+          Just slot -> case Game.lookupObject oid gs of
+            Nothing -> False
+            Just obj -> case Object.attachedTo obj of
+              Nothing -> True
+              Just recipient ->
+                Recipient.objectOf recipient == Just oid
+                  || not (stillLegalEnchant pools gs oid slot recipient)
+                  -- CR 303.4c's "and other applicable effects", which the enchant
+                  -- slot above cannot see: the HOST's own prohibition on what may
+                  -- enchant it (CR 303.4's last sentence, CR 101.2), read through
+                  -- Parun.Engine.AttachRestriction -- the same answer
+                  -- Attach.attachmentFor refuses a move by, so an Aura that CR 608.3c
+                  -- put here anyway is buried on this pass. Consecrate Land's Gatherer
+                  -- ruling is this clause: an Aura already on the land goes to its
+                  -- owner's graveyard when Consecrate Land arrives.
+                  --
+                  -- CR 702.16c's SECOND sentence rides the same clause and needs no
+                  -- branch of its own -- "such Auras attached to the permanent or
+                  -- player with protection will be put into their owners' graveyards
+                  -- as a state-based action" -- because the prohibition it states is
+                  -- minted into that same AttachRestriction
+                  -- (Parun.Engine.Keyword.mintedRemovalRestrictionsFor, which narrows
+                  -- the row Attach.attachmentFor reads by rule 702.16n's exception).
+                  -- CR 704.5n's becomesUnattached carries rule 702.16d's sentence for
+                  -- the same reason, off the same answer.
+                  || Maybe.maybe False (\host -> AttachRestriction.removesGiven pcs oid host gs) (Recipient.objectOf recipient)
+                  -- CR 702.16c's second sentence again, for a PLAYER host. The clause
+                  -- above cannot carry it: a player has no keywords for
+                  -- Parun.Engine.Keyword to mint an AttachRestriction row from, so the
+                  -- prohibition rides the CR 613.10 player axis instead
+                  -- (Parun.Types.PlayerEffect.HasProtectionFrom). Rule
+                  -- 702.16d has no player half, so becomesUnattached above needs no
+                  -- twin of this.
+                  --
+                  -- No `pcs` to read it off: Parun.Engine.PlayerEffect.applying gathers
+                  -- the CR 613.10 axis from the board rather than from the layer
+                  -- machine, so the pre-pass map holds nothing this asks for. Paid
+                  -- only by an Aura attached to a player, which is no Aura at all on
+                  -- almost every board.
+                  || Maybe.maybe False (\pid -> PlayerEffect.protectedFrom oid pid gs) (Recipient.playerOf recipient)
+                  -- CR 801.8: an object or player outside the Aura's controller's
+                  -- range of influence.
+                  || outOfReach grants gs oid recipient
 
 -- CR 303.4c: is `recipient` still one the enchanting Aura `source`'s enchant
 -- slot ADMITS?

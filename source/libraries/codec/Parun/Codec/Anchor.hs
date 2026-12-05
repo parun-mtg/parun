@@ -16,27 +16,26 @@ import qualified Parun.Types.SlotName as SlotName.Type
 -- | Parametric in the filter's codec, which Parun.Codec.Filter supplies.
 codec :: (Typeable.Typeable nested, Eq nested) => Codec.Codec nested -> Codec.Codec (Anchor.Anchor nested)
 codec filterCodec =
-  Arm.tagged
-    tagOf
-    [ Arm.payload "Bound" bound (uncurry Anchor.Bound) (\x -> case x of Anchor.Bound h y -> Just (h, y); _ -> Nothing),
-      Arm.nullary "Evaluated" Anchor.Evaluated,
-      Arm.nullary "Source" Anchor.Source,
-      anyObject "AnyPermanent" AnchorPool.Permanents SelfInclusion.IncludesCandidate,
-      anyObject "AnyOtherPermanent" AnchorPool.Permanents SelfInclusion.ExcludesCandidate,
-      anyObject "AnyExiledCard" AnchorPool.ExiledCards SelfInclusion.IncludesCandidate,
-      anyObject "AnyOtherExiledCard" AnchorPool.ExiledCards SelfInclusion.ExcludesCandidate,
-      anyObject "AnyGraveyardCard" AnchorPool.GraveyardCards SelfInclusion.IncludesCandidate,
-      anyObject "AnyOtherGraveyardCard" AnchorPool.GraveyardCards SelfInclusion.ExcludesCandidate,
-      anyObject "AnyLibraryTop" AnchorPool.LibraryTops SelfInclusion.IncludesCandidate,
-      anyObject "AnyOtherLibraryTop" AnchorPool.LibraryTops SelfInclusion.ExcludesCandidate,
-      anyBound "AnyBound" SelfInclusion.IncludesCandidate,
-      anyBound "AnyOtherBound" SelfInclusion.ExcludesCandidate,
-      Arm.nullary "YourCommander" Anchor.YourCommander,
-      Arm.nullary "Host" Anchor.Host
-    ]
-  where
-    anyObject tag pool inclusion = Arm.payload tag filterCodec (Anchor.AnyObject pool inclusion) (\x -> case x of Anchor.AnyObject p i y | p == pool, i == inclusion -> Just y; _ -> Nothing)
-    anyBound tag inclusion = Arm.payload tag (boundGroup filterCodec) (\(name, y) -> Anchor.AnyObject (AnchorPool.BoundAt name) inclusion y) (\x -> case x of Anchor.AnyObject (AnchorPool.BoundAt name) i y | i == inclusion -> Just (name, y); _ -> Nothing)
+  let anyObject tag pool inclusion = Arm.payload tag filterCodec (Anchor.AnyObject pool inclusion) (\x -> case x of Anchor.AnyObject p i y | p == pool, i == inclusion -> Just y; _ -> Nothing)
+      anyBound tag inclusion = Arm.payload tag (boundGroup filterCodec) (\(name, y) -> Anchor.AnyObject (AnchorPool.BoundAt name) inclusion y) (\x -> case x of Anchor.AnyObject (AnchorPool.BoundAt name) i y | i == inclusion -> Just (name, y); _ -> Nothing)
+   in Arm.tagged
+        tagOf
+        [ Arm.payload "Bound" bound (uncurry Anchor.Bound) (\x -> case x of Anchor.Bound h y -> Just (h, y); _ -> Nothing),
+          Arm.nullary "Evaluated" Anchor.Evaluated,
+          Arm.nullary "Source" Anchor.Source,
+          anyObject "AnyPermanent" AnchorPool.Permanents SelfInclusion.IncludesCandidate,
+          anyObject "AnyOtherPermanent" AnchorPool.Permanents SelfInclusion.ExcludesCandidate,
+          anyObject "AnyExiledCard" AnchorPool.ExiledCards SelfInclusion.IncludesCandidate,
+          anyObject "AnyOtherExiledCard" AnchorPool.ExiledCards SelfInclusion.ExcludesCandidate,
+          anyObject "AnyGraveyardCard" AnchorPool.GraveyardCards SelfInclusion.IncludesCandidate,
+          anyObject "AnyOtherGraveyardCard" AnchorPool.GraveyardCards SelfInclusion.ExcludesCandidate,
+          anyObject "AnyLibraryTop" AnchorPool.LibraryTops SelfInclusion.IncludesCandidate,
+          anyObject "AnyOtherLibraryTop" AnchorPool.LibraryTops SelfInclusion.ExcludesCandidate,
+          anyBound "AnyBound" SelfInclusion.IncludesCandidate,
+          anyBound "AnyOtherBound" SelfInclusion.ExcludesCandidate,
+          Arm.nullary "YourCommander" Anchor.YourCommander,
+          Arm.nullary "Host" Anchor.Host
+        ]
 
 -- | The slot whose objects the group ranges over, and the filter admitting them.
 boundGroup :: (Typeable.Typeable nested) => Codec.Codec nested -> Codec.Codec (SlotName.Type.SlotName, nested)

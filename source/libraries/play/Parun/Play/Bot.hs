@@ -375,32 +375,32 @@ untilSome offered draw
 -- one counter in all, all of it, one kind's count of it, or at most one
 -- counter in all (Parun.Types.MoveSpread).
 spreadMoved :: (Monad m, Ord k, Ord r) => MoveSpread.MoveSpread -> Map.Map k Natural.Type.Natural -> [r] -> State.StateT Generator.Type.Generator m (Map.Map r (Map.Map k Natural.Type.Natural))
-spreadMoved spread offered recipients = case spread of
-  MoveSpread.AnyNumber -> perKind (\held -> concatMap (divisions recipients) [0 .. held])
-  MoveSpread.AtLeastOne -> untilSome offered (perKind (\held -> concatMap (divisions recipients) [0 .. held]))
-  MoveSpread.Exactly -> perKind (divisions recipients)
-  MoveSpread.OneKind count ->
-    pickOr
-      Map.empty
-      ( do
-          (kind, held) <- Map.toList offered
-          division <- divisions recipients (min count held)
-          pure (byRecipient (Map.singleton kind division))
-      )
-  MoveSpread.UpToOne ->
-    fmap
-      (maybe Map.empty (\(recipient, kind) -> Map.singleton recipient (Map.singleton kind 1)))
-      ( orNone
-          ( do
-              recipient <- recipients
-              (kind, held) <- Map.toList offered
-              Monad.guard (held > 0)
-              pure (recipient, kind)
-          )
-      )
-  where
-    perKind shares = fmap byRecipient (traverse (pickOr Map.empty . shares) offered)
-    byRecipient divided = Map.unionsWith Map.union (fmap (\(kind, division) -> fmap (Map.singleton kind) division) (Map.toList divided))
+spreadMoved spread offered recipients =
+  let perKind shares = fmap byRecipient (traverse (pickOr Map.empty . shares) offered)
+      byRecipient divided = Map.unionsWith Map.union (fmap (\(kind, division) -> fmap (Map.singleton kind) division) (Map.toList divided))
+   in case spread of
+        MoveSpread.AnyNumber -> perKind (\held -> concatMap (divisions recipients) [0 .. held])
+        MoveSpread.AtLeastOne -> untilSome offered (perKind (\held -> concatMap (divisions recipients) [0 .. held]))
+        MoveSpread.Exactly -> perKind (divisions recipients)
+        MoveSpread.OneKind count ->
+          pickOr
+            Map.empty
+            ( do
+                (kind, held) <- Map.toList offered
+                division <- divisions recipients (min count held)
+                pure (byRecipient (Map.singleton kind division))
+            )
+        MoveSpread.UpToOne ->
+          fmap
+            (maybe Map.empty (\(recipient, kind) -> Map.singleton recipient (Map.singleton kind 1)))
+            ( orNone
+                ( do
+                    recipient <- recipients
+                    (kind, held) <- Map.toList offered
+                    Monad.guard (held > 0)
+                    pure (recipient, kind)
+                )
+            )
 
 -- | CR 103.1: the seat the bot, picked as `chooser` to choose who plays
 -- first, chooses of `seats`: between two, itself or the other, each equally
@@ -431,17 +431,17 @@ atLeast least items = do
 -- each such subset equally likely, or Nothing where none does: each candidate
 -- kept with the share of the reaching subsets left that keep it.
 reaching :: (Monad m) => Integer -> [(a, Integer)] -> State.StateT Generator.Type.Generator m (Maybe [a])
-reaching threshold candidates
-  | NonEmpty.head counts threshold == 0 = pure Nothing
-  | otherwise = fmap Just (walk threshold (zip candidates (NonEmpty.tail counts)))
-  where
-    counts = reachCounts (fmap snd candidates)
-    walk owed pending = case pending of
-      [] -> pure []
-      ((candidate, value), later) : rest -> do
-        let kept = later (owed - value)
-        draw <- Generator.between 0 (kept + later owed - 1)
-        if draw < kept then fmap (candidate :) (walk (owed - value) rest) else walk owed rest
+reaching threshold candidates =
+  let counts = reachCounts (fmap snd candidates)
+      walk owed pending = case pending of
+        [] -> pure []
+        ((candidate, value), later) : rest -> do
+          let kept = later (owed - value)
+          draw <- Generator.between 0 (kept + later owed - 1)
+          if draw < kept then fmap (candidate :) (walk (owed - value) rest) else walk owed rest
+   in if NonEmpty.head counts threshold == 0
+        then pure Nothing
+        else fmap Just (walk threshold (zip candidates (NonEmpty.tail counts)))
 
 -- | For each suffix of the values, the whole list first and the empty one
 -- last, how many of its subsets sum to at least a total.
@@ -490,9 +490,9 @@ choose n k = product [n - k + 1 .. n] `div` product [1 .. k]
 
 -- | How many partitions a set of n items has.
 bell :: Natural.Type.Natural -> Natural.Type.Natural
-bell = List.genericIndex bells
-  where
-    bells = 1 : fmap (\n -> sum (zipWith (\k b -> choose n k * b) [0 .. n] bells)) [0 ..]
+bell =
+  let bells = 1 : fmap (\n -> sum (zipWith (\k b -> choose n k * b) [0 .. n] bells)) [0 ..]
+   in List.genericIndex bells
 
 -- | A permutation of the items' indices, each equally likely.
 order :: (Monad m) => [a] -> State.StateT Generator.Type.Generator m [Natural.Type.Natural]

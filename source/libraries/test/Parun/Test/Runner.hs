@@ -242,12 +242,12 @@ shown write how count started screen result = do
 -- | A failure as a GitHub Actions workflow command, which the run's page
 -- shows as an error annotation on the run's summary.
 annotation :: Text.Text -> Text.Text -> Text.Text
-annotation t m = Text.pack "::error title=" <> property t <> Text.pack "::" <> escaped m
-  where
-    escaped :: Text.Text -> Text.Text
-    escaped = Text.Extra.replace (pure '\n') (Text.pack "%0A") . Text.Extra.replace (pure '\r') (Text.pack "%0D") . Text.Extra.replace (pure '%') (Text.pack "%25")
-    property :: Text.Text -> Text.Text
-    property = Text.Extra.replace (pure ',') (Text.pack "%2C") . Text.Extra.replace (pure ':') (Text.pack "%3A") . escaped
+annotation t m =
+  let escaped :: Text.Text -> Text.Text
+      escaped = Text.Extra.replace (pure '\n') (Text.pack "%0A") . Text.Extra.replace (pure '\r') (Text.pack "%0D") . Text.Extra.replace (pure '%') (Text.pack "%25")
+      property :: Text.Text -> Text.Text
+      property = Text.Extra.replace (pure ',') (Text.pack "%2C") . Text.Extra.replace (pure ':') (Text.pack "%3A") . escaped
+   in Text.pack "::error title=" <> property t <> Text.pack "::" <> escaped m
 
 -- | Blanks a progress line this wide, leaving the cursor at its start.
 erased :: Int -> Text.Text
@@ -263,13 +263,13 @@ progressLine count tally elapsed =
 -- | A command running only the cases that failed, one pattern each, when any
 -- did.
 rerunLine :: [Result] -> Maybe Text.Text
-rerunLine ran = case List.sort
-  (fmap title (filter (Maybe.isJust . failure) ran)) of
-  [] -> Nothing
-  failing -> Just . Text.unwords $ Text.pack "Rerun the failures with: cabal run parun -- test" : foldMap (\t -> [Text.pack "-p", quoted t]) failing
-  where
-    quoted :: Text.Text -> Text.Text
-    quoted t = Text.pack "'" <> Text.Extra.replace (pure '\'') (Text.pack "'\\''") t <> Text.pack "'"
+rerunLine ran =
+  let quoted :: Text.Text -> Text.Text
+      quoted t = Text.pack "'" <> Text.Extra.replace (pure '\'') (Text.pack "'\\''") t <> Text.pack "'"
+   in case List.sort
+        (fmap title (filter (Maybe.isJust . failure) ran)) of
+        [] -> Nothing
+        failing -> Just . Text.unwords $ Text.pack "Rerun the failures with: cabal run parun -- test" : foldMap (\t -> [Text.pack "-p", quoted t]) failing
 
 succeeded :: Summary -> Bool
 succeeded summary = total summary > 0 && failures summary == 0

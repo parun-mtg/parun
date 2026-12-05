@@ -678,20 +678,20 @@ tappingFor birdsId freedId asked = case Asked.prompt asked of
 
 -- The Aura's untap among `actions`, told from its tap by its effect.
 untapping :: ObjectId.ObjectId -> [Action.Action] -> Maybe Action.Action
-untapping freedId = List.find untaps
-  where
-    untaps action = case action of
-      Action.Activate source ability ->
-        source == freedId
-          && not
-            ( null
-                ( do
-                    mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal ability))
-                    Effect.Untap _ <- Foldable.toList (Mode.allEffects mode)
-                    pure ()
-                )
-            )
-      _ -> False
+untapping freedId =
+  let untaps action = case action of
+        Action.Activate source ability ->
+          source == freedId
+            && not
+              ( null
+                  ( do
+                      mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal ability))
+                      Effect.Untap _ <- Foldable.toList (Mode.allEffects mode)
+                      pure ()
+                  )
+              )
+        _ -> False
+   in List.find untaps
 
 -- The way of tapping a source that yields `wanted`, or the head of the offer.
 yielding :: ManaType.ManaType -> NonEmpty.NonEmpty ManaOption.ManaOption -> ManaOption.ManaOption
@@ -950,65 +950,65 @@ reanimateBudget = 6
 type Reanimating = (Int, Bool, [Maybe Undoing.Undoing])
 
 reanimating :: ObjectId.ObjectId -> Asked.Asked GameState.GameState r -> State.State Reanimating r
-reanimating seerId asked = case Asked.prompt asked of
-  Prompt.ChooseAction _ pid actions | pid == S.alice -> do
-    (left, attempted, made) <- State.get
-    let gs = Asked.game asked
-        stacked = not (null (TurnRegisters.stack (GameState.turn gs)))
-        recorded = if attempted then made <> [undoneFor gs] else made
-        cast = List.find casts actions
-        -- Only with the Auramancer, and its Aura, beside the Seer.
-        sacrifice = if length (GameState.battlefield gs) > 2 then List.find (activates seerId) actions else Nothing
-    case Foldable.asum [cast, sacrifice] of
-      Just action | not stacked && left > 0 -> do
-        State.put (left - 1, True, recorded)
-        pure action
-      _ -> do
-        State.put (left, False, recorded)
-        pure Action.Pass
-  Prompt.ChooseAction {} -> pure Action.Pass
-  Prompt.ChooseSacrifices _ _ _ candidates n _ -> pure (Set.fromList (take (Natural.toIntSaturating n) (filter (/= seerId) candidates)))
-  Prompt.ChooseOptional {} -> pure OptionalDecision.Exercises
-  prompt -> pure (S.identityAnswer prompt)
-  where
-    casts action = case action of
-      Action.Cast {} -> True
-      _ -> False
+reanimating seerId asked =
+  let casts action = case action of
+        Action.Cast {} -> True
+        _ -> False
+   in case Asked.prompt asked of
+        Prompt.ChooseAction _ pid actions | pid == S.alice -> do
+          (left, attempted, made) <- State.get
+          let gs = Asked.game asked
+              stacked = not (null (TurnRegisters.stack (GameState.turn gs)))
+              recorded = if attempted then made <> [undoneFor gs] else made
+              cast = List.find casts actions
+              -- Only with the Auramancer, and its Aura, beside the Seer.
+              sacrifice = if length (GameState.battlefield gs) > 2 then List.find (activates seerId) actions else Nothing
+          case Foldable.asum [cast, sacrifice] of
+            Just action | not stacked && left > 0 -> do
+              State.put (left - 1, True, recorded)
+              pure action
+            _ -> do
+              State.put (left, False, recorded)
+              pure Action.Pass
+        Prompt.ChooseAction {} -> pure Action.Pass
+        Prompt.ChooseSacrifices _ _ _ candidates n _ -> pure (Set.fromList (take (Natural.toIntSaturating n) (filter (/= seerId) candidates)))
+        Prompt.ChooseOptional {} -> pure OptionalDecision.Exercises
+        prompt -> pure (S.identityAnswer prompt)
 
 -- The casts alice has left, whether she has just attempted one, and her
 -- attempts so far.
 type Blinking = (Int, Bool, [(Bool, Maybe Undoing.Undoing)])
 
 blinking :: Asked.Asked GameState.GameState r -> State.State Blinking r
-blinking asked = case Asked.prompt asked of
-  Prompt.ChooseAction _ pid actions | pid == S.alice -> do
-    (left, attempted, made) <- State.get
-    let stacked = not (null (TurnRegisters.stack (GameState.turn (Asked.game asked))))
-        cast = List.find casts actions
-        bounce = List.find bounces actions
-        recorded = if attempted then made <> [(stacked, undoneFor (Asked.game asked))] else made
-    case (cast, bounce) of
-      _ | stacked -> do
-        State.put (left, False, recorded)
-        pure Action.Pass
-      (Just action, _) | left > 0 && not attempted -> do
-        State.put (left - 1, True, recorded)
-        pure action
-      (_, Just action) | not attempted -> do
-        State.put (left, False, recorded)
-        pure action
-      _ -> do
-        State.put (0, False, recorded)
-        pure Action.Pass
-  Prompt.ChooseAction {} -> pure Action.Pass
-  prompt -> pure (S.identityAnswer prompt)
-  where
-    casts action = case action of
-      Action.Cast {} -> True
-      _ -> False
-    bounces action = case action of
-      Action.Activate {} -> True
-      _ -> False
+blinking asked =
+  let casts action = case action of
+        Action.Cast {} -> True
+        _ -> False
+      bounces action = case action of
+        Action.Activate {} -> True
+        _ -> False
+   in case Asked.prompt asked of
+        Prompt.ChooseAction _ pid actions | pid == S.alice -> do
+          (left, attempted, made) <- State.get
+          let stacked = not (null (TurnRegisters.stack (GameState.turn (Asked.game asked))))
+              cast = List.find casts actions
+              bounce = List.find bounces actions
+              recorded = if attempted then made <> [(stacked, undoneFor (Asked.game asked))] else made
+          case (cast, bounce) of
+            _ | stacked -> do
+              State.put (left, False, recorded)
+              pure Action.Pass
+            (Just action, _) | left > 0 && not attempted -> do
+              State.put (left - 1, True, recorded)
+              pure action
+            (_, Just action) | not attempted -> do
+              State.put (left, False, recorded)
+              pure action
+            _ -> do
+              State.put (0, False, recorded)
+              pure Action.Pass
+        Prompt.ChooseAction {} -> pure Action.Pass
+        prompt -> pure (S.identityAnswer prompt)
 
 -- Why alice's last action was undone, as her view of the game says
 -- (Bookkeeping.undone).

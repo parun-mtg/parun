@@ -81,23 +81,22 @@ codec = Fields.object $ do
 -- C: @"RRC"@.
 symbols :: Codec.Codec [ManaType.ManaType]
 symbols =
-  Common.scalar
-    Schema.string
-    (Codec.encode Common.text . Text.pack . fmap letterOf)
-    (Codec.decode Common.text >=> (traverse typeOf . Text.unpack))
-  where
-    letterOf manaType = case manaType of
-      ManaType.Colored Color.White -> 'W'
-      ManaType.Colored Color.Blue -> 'U'
-      ManaType.Colored Color.Black -> 'B'
-      ManaType.Colored Color.Red -> 'R'
-      ManaType.Colored Color.Green -> 'G'
-      ManaType.Colorless -> 'C'
-    typeOf letter = case letter of
-      'W' -> Right (ManaType.Colored Color.White)
-      'U' -> Right (ManaType.Colored Color.Blue)
-      'B' -> Right (ManaType.Colored Color.Black)
-      'R' -> Right (ManaType.Colored Color.Red)
-      'G' -> Right (ManaType.Colored Color.Green)
-      'C' -> Right ManaType.Colorless
-      _ -> Left (Text.pack ("not a mana symbol: " <> [letter]))
+  let letterOf manaType = case manaType of
+        ManaType.Colored Color.White -> 'W'
+        ManaType.Colored Color.Blue -> 'U'
+        ManaType.Colored Color.Black -> 'B'
+        ManaType.Colored Color.Red -> 'R'
+        ManaType.Colored Color.Green -> 'G'
+        ManaType.Colorless -> 'C'
+      typeOf letter = case letter of
+        'W' -> Right (ManaType.Colored Color.White)
+        'U' -> Right (ManaType.Colored Color.Blue)
+        'B' -> Right (ManaType.Colored Color.Black)
+        'R' -> Right (ManaType.Colored Color.Red)
+        'G' -> Right (ManaType.Colored Color.Green)
+        'C' -> Right ManaType.Colorless
+        _ -> Left (Text.pack ("not a mana symbol: " <> [letter]))
+   in Common.scalar
+        Schema.string
+        (Codec.encode Common.text . Text.pack . fmap letterOf)
+        (Codec.decode Common.text >=> (traverse typeOf . Text.unpack))

@@ -82,37 +82,36 @@ settle pcs = do
 -- deterministic.
 gaining :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [(PlayerId.PlayerId, PlayerDesignation.PlayerDesignation)]
 gaining pcs gs =
-  owed Keyword.Ascend PlayerDesignation.CitysBlessing citysBlessingThreshold (const True)
-    <> owed Keyword.Storied PlayerDesignation.EnduringStory 3 storyMaterial
-  where
-    battlefield = Set.toList (GameState.battlefield gs)
-    -- Hoisted, as Event.Trigger.stateTriggersOn's is: per permanent, the
-    -- grant walk cost the square of the board (#9339).
-    grants = Projection.controlGrants gs
-    controlled = Maybe.mapMaybe (\oid -> fmap ((,) oid) (Projection.controllerOfGiven grants oid gs)) battlefield
-    -- CR 901.12c: a face-up planar card's "you" is the planar team
-    -- (Plane.planarYous): the team's permanents count, and each member gets
-    -- the mark.
-    planar =
-      do
-        oid <- Set.toAscList (GameState.command gs)
-        Monad.guard (Plane.isPlanarCard oid gs)
-        Just obj <- [Game.lookupObject oid gs]
-        pure (Plane.planarYous oid (Plane.commandControllerOf oid obj gs) gs, Projection.keywordsOf oid gs)
-    carriers =
-      ( do
-          (oid, c) <- controlled
-          Just pc <- [Map.lookup oid pcs]
-          pure ([c], PC.keywords pc)
-      )
-        <> planar
-    counted matches pid =
-      length
-        (fmap (\(_, _) -> ()) (filter (\(oid, c) -> (c == pid) && maybe False matches (Map.lookup oid pcs)) controlled))
-    holds pid mark = maybe False (Set.member mark . Player.designations) (Map.lookup pid (GameState.players gs))
-    owed :: Keyword.Keyword -> PlayerDesignation.PlayerDesignation -> Int -> (PC.ProjectedCharacteristics -> Bool) -> [(PlayerId.PlayerId, PlayerDesignation.PlayerDesignation)]
-    owed kw mark threshold matches =
-      fmap (\pid -> (pid, mark)) (filter (\pid -> not (holds pid mark) && any (\(yous, kws) -> elem pid yous && Map.member kw kws && sum (fmap (counted matches) yous) >= threshold) carriers) (Map.keys (GameState.players gs)))
+  let battlefield = Set.toList (GameState.battlefield gs)
+      -- Hoisted, as Event.Trigger.stateTriggersOn's is: per permanent, the
+      -- grant walk cost the square of the board (#9339).
+      grants = Projection.controlGrants gs
+      controlled = Maybe.mapMaybe (\oid -> fmap ((,) oid) (Projection.controllerOfGiven grants oid gs)) battlefield
+      -- CR 901.12c: a face-up planar card's "you" is the planar team
+      -- (Plane.planarYous): the team's permanents count, and each member gets
+      -- the mark.
+      planar =
+        do
+          oid <- Set.toAscList (GameState.command gs)
+          Monad.guard (Plane.isPlanarCard oid gs)
+          Just obj <- [Game.lookupObject oid gs]
+          pure (Plane.planarYous oid (Plane.commandControllerOf oid obj gs) gs, Projection.keywordsOf oid gs)
+      carriers =
+        ( do
+            (oid, c) <- controlled
+            Just pc <- [Map.lookup oid pcs]
+            pure ([c], PC.keywords pc)
+        )
+          <> planar
+      counted matches pid =
+        length
+          (fmap (\(_, _) -> ()) (filter (\(oid, c) -> (c == pid) && maybe False matches (Map.lookup oid pcs)) controlled))
+      holds pid mark = maybe False (Set.member mark . Player.designations) (Map.lookup pid (GameState.players gs))
+      owed :: Keyword.Keyword -> PlayerDesignation.PlayerDesignation -> Int -> (PC.ProjectedCharacteristics -> Bool) -> [(PlayerId.PlayerId, PlayerDesignation.PlayerDesignation)]
+      owed kw mark threshold matches =
+        fmap (\pid -> (pid, mark)) (filter (\pid -> not (holds pid mark) && any (\(yous, kws) -> elem pid yous && Map.member kw kws && sum (fmap (counted matches) yous) >= threshold) carriers) (Map.keys (GameState.players gs)))
+   in owed Keyword.Ascend PlayerDesignation.CitysBlessing citysBlessingThreshold (const True)
+        <> owed Keyword.Storied PlayerDesignation.EnduringStory 3 storyMaterial
 
 -- | CR 702.195a's filter: "permanents that are artifacts, Sagas, and\/or
 -- legendary". A disjunction over three different characteristics -- a card type,
@@ -157,21 +156,21 @@ grant pid mark gs =
 -- assertion can tell the two apart. Rule 702.131a's own wording is what it rests
 -- on.
 ascendOnSpellResolution :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
-ascendOnSpellResolution oid controller = do
-  gs <- State.get
-  let ascends =
-        Map.member Keyword.Ascend (Projection.keywordsOf oid gs)
-          && Keyword.Engine.isSpellCard (Projection.cardTypesOf oid gs)
-      -- "You don't have the city's blessing" is a guard the set-insert would not
-      -- need; it is here because rule 702.131a states it, and because a second
-      -- grant must stay unobservable.
-      unblessed = not (maybe False (Set.member PlayerDesignation.CitysBlessing . Player.designations) (Map.lookup controller (GameState.players gs)))
-  Monad.when (ascends && unblessed && controls gs >= citysBlessingThreshold) $
-    State.modify' (grant controller PlayerDesignation.CitysBlessing)
-  where
-    controls gs =
-      length
-        (Monad.void (filter (\oid' -> Projection.controllerOf oid' gs == Just controller) (Set.toList (GameState.battlefield gs))))
+ascendOnSpellResolution oid controller =
+  let controls gs =
+        length
+          (Monad.void (filter (\oid' -> Projection.controllerOf oid' gs == Just controller) (Set.toList (GameState.battlefield gs))))
+   in do
+        gs <- State.get
+        let ascends =
+              Map.member Keyword.Ascend (Projection.keywordsOf oid gs)
+                && Keyword.Engine.isSpellCard (Projection.cardTypesOf oid gs)
+            -- "You don't have the city's blessing" is a guard the set-insert would not
+            -- need; it is here because rule 702.131a states it, and because a second
+            -- grant must stay unobservable.
+            unblessed = not (maybe False (Set.member PlayerDesignation.CitysBlessing . Player.designations) (Map.lookup controller (GameState.players gs)))
+        Monad.when (ascends && unblessed && controls gs >= citysBlessingThreshold) $
+          State.modify' (grant controller PlayerDesignation.CitysBlessing)
 
 -- | CR 702.131a's and CR 702.131b's shared "ten or more permanents". One constant
 -- so the spell half and the static half cannot drift apart.

@@ -94,224 +94,224 @@ data Event = MkEvent
 -- 603.1). Several events of the source's own read as one: "When this
 -- creature enters or dies". Only the events below render yet.
 event :: Target.Context -> Bool -> TriggerCondition.TriggerCondition -> [Event]
-event context creature c = case c of
-  -- One description of the creature for both: "blocks or becomes blocked by
-  -- a creature" (Inferno Elemental).
-  TriggerCondition.AnyOf [TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature f) Batching.EachOccurrence Nothing), TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature g) Batching.EachOccurrence Nothing)] | f == g -> do
-    (one, that) <- described context f
-    itself recurring (Text.pack ("blocks or becomes blocked by " <> one)) [(thatAttacker, that), (thatBlocker, that)] []
-  -- CR 701.31d: the plane's own arrival, then a step beginning: "When you
-  -- planeswalk to Amy's Home and at the beginning of your upkeep".
-  TriggerCondition.AnyOf [TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, begins@TriggerCondition.StepBegins {}] -> do
-    later <- event context creature begins
-    rest <- Maybe.maybeToList (Text.stripPrefix (Text.pack "At ") (opening later))
-    [later {opening = Text.pack ("When you planeswalk to " <> self <> " and at ") <> rest, named = True}]
-  TriggerCondition.AnyOf cs@(_ : _ : _) -> do
-    parts <- traverse (selfEvent context creature) cs
-    let openings = if all ((== ["When"]) . fst3) parts then ["When"] else recurring
-        -- Free for a one-shot event before a recurring one: "When this
-        -- creature enters and whenever it attacks while saddled" (Autarch
-        -- Mammoth).
-        split = case parts of
-          [(["When"], first, _), (later, second, _)]
-            | later /= ["When"] ->
-                [MkEvent (Text.pack ("When " <> self <> " " <> first <> " and whenever it " <> second)) True (slotted (concatMap thd3 parts)) (concatMap ownership cs)]
-          _ -> []
-    itself openings (Prose.listing "or" (fmap (Text.pack . snd3) parts)) (concatMap thd3 parts) (concatMap ownership cs) <> split
-  _ | own@(_ : _) <- selfEvent context creature c -> do
-    (openings, happens, slots) <- own
-    itself openings (Text.pack happens) slots (ownership c)
-  TriggerCondition.Enters t@(EntersTrigger.MkEntersTrigger (ActingPermanent.Matching f) _) | t == EntersTrigger.matching f -> do
-    (one, that) <- described context f
-    -- Free: the entrant is "it" (Aether Flash) or "that creature" (Agent's
-    -- Toolkit).
-    word <- ["it", that]
-    subject <- also one >>= andOr
-    -- Landfall is the ability word (CR 207.2c) Oracle text prints before
-    -- this event and no other (Sporemound). Free for alliance: printed (EPF
-    -- Point Squad) or not (Beast-Kin Ranger).
-    -- Free without one: "Whenever", or "When" for a source that removes
-    -- itself (Roiling Dragonstorm).
-    opening' <- case one of
-      "a land you control" -> ["Landfall \8212 Whenever"]
-      "another creature you control" -> recurring <> ["Alliance \8212 Whenever"]
-      -- Constellation (CR 207.2c) is printed on later cards (Triton
-      -- Waverider) and not on older ones (Ajani's Chosen).
-      "an enchantment you control" -> recurring <> ["Constellation \8212 Whenever"]
-      _ -> recurring
-    [other (opening' <> " " <> subject <> " enters") [(becameSlot, word)]]
-  -- A disjunction with a kind described further names each kind in full and
-  -- spells CR 700.4's event out, Oracle text having no land "die": "another
-  -- creature you control or a land you control is put into a graveyard from
-  -- the battlefield" (Long Feng, Grand Secretariat).
-  TriggerCondition.Leaves t@(LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching f@(Filter.Type.And (Filter.Type.Or gs : common))) _ _ _ _)
-    | t == LeavesTrigger.dies (LeavingPermanent.Matching f),
-      any (\g -> case g of Filter.Type.And (_ : _ : _) -> True; _ -> False) gs -> do
-        ones <- traverse (\g -> fmap fst (described context (Filter.Type.And (g : common)))) gs
-        [other ("Whenever " <> List.intercalate " or " ones <> " is put into a graveyard from the battlefield") [(becameSlot, "it"), (departedPermanent, "it")]]
-  TriggerCondition.Leaves t@(LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching f) _ _ _ _) | t == LeavesTrigger.dies (LeavingPermanent.Matching f) -> do
-    (one, that) <- described context f
-    word <- ["it", that]
-    subject <- also one
-    -- CR 700.4: only a creature "dies"; a kind naming another card type and not
-    -- creature keeps the long form (Knight of Doves). A choice of card types
-    -- one of which is not a creature takes either: "creature or artifact ...
-    -- dies" (Judge Magister Gabranth), "artifact or creature ... is put into a
-    -- graveyard from the battlefield" (Vat of Rebirth).
-    verb <-
-      if noncreature f
-        then ["is put into a graveyard from the battlefield"]
-        else
-          "dies" : (Monad.guard (eitherKind f) *> ["is put into a graveyard from the battlefield"])
-    -- Free: "Whenever", or "When" for a source that removes itself (The Very
-    -- Soil Shall Shake).
-    opening' <- recurring
-    [other (opening' <> " " <> subject <> " " <> verb) [(becameSlot, word), (departedPermanent, word)]]
-  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker f BlockCount.Once Batching.EachOccurrence Nothing) -> do
-    (one, that) <- described context f
-    -- Free: the attacker is "it" (Somberwald Alpha) or "that creature".
-    word <- ["it", that]
-    subject <- also one
-    [other ("Whenever " <> subject <> " becomes blocked") [(attackingCreature, word), (thatPlayer, "defending player")]]
-  TriggerCondition.Attacks (AttackTrigger.Unblocked f) -> do
-    (one, that) <- described context f
-    word <- ["it", that]
-    subject <- also one
-    [other ("Whenever " <> subject <> " attacks and isn't blocked") [(attackingCreature, word), (thatPlayer, "defending player")]]
-  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) (Just DamageKind.Combat) recipients 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
-    | [DamageRecipient.Player relation] <- Set.toList recipients -> do
-        (one, that) <- described context f
-        (whom, player') <- player relation
-        -- Free: the damager is "it" (Stensia Masquerade) or "that creature".
-        word <- ["it", that]
-        [other ("Whenever " <> one <> " deals combat damage to " <> whom) [(thatPlayer, player'), (combatDamager, word)]]
-    | Set.null recipients -> do
-        (one, that) <- described context f
-        word <- ["it", that]
-        [other ("Whenever " <> one <> " deals combat damage") [(combatDamager, word)]]
-  -- Stensia's "one or more players": the first time is one occurrence however
-  -- many players that damage reached.
-  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) Nothing recipients 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence)
-    | [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)] <- Set.toList recipients -> do
-        (one, that) <- described context f
-        word <- ["it", that]
-        [other ("Whenever " <> one <> " deals damage to one or more players for the first time each turn") [(combatDamager, word)]]
-  -- CR 603.2c: one damage event is one source's damage to one player, all at
-  -- once, so the floor reads "by a single source" (Pain Magnification).
-  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) Nothing recipients atLeast TriggerFrequency.EveryTime Batching.EachOccurrence)
-    | [DamageRecipient.Player relation] <- Set.toList recipients,
-      atLeast > 0 -> do
-        (whom, that) <- player relation
-        [other ("Whenever " <> whom <> " is dealt " <> show atLeast <> " or more damage by a single source") [(thatPlayer, that)]]
-  TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage (ActingPermanent.Matching f) kind Nothing) Batching.OneOrMore False excess 0) -> do
-    (one, _) <- described context f
-    let kindWord k = case k of
-          DamageKind.Combat -> "combat"
-          DamageKind.Noncombat -> "noncombat"
-        damage =
-          unwords
-            ( ( do
-                  Monad.guard excess
-                  ["excess"]
-              )
-                <> foldMap (pure . kindWord) kind
-                <> ["damage"]
-            )
-    [other ("Whenever " <> one <> " is dealt " <> damage) [(becameSlot, "it")]]
-  TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger relation Nothing TriggerFrequency.EveryTime Nothing)) -> do
-    who <- case relation of
-      PlayerRelation.You -> ["you attack"]
-      PlayerRelation.Opponent -> ["an opponent attacks"]
-      PlayerRelation.AnyPlayer -> ["a player attacks"]
-      _ -> []
-    [other ("Whenever " <> who) [(attackingPlayer, "that player")]]
-  TriggerCondition.StepBegins s -> do
-    when <- step s
-    [other ("At the beginning of " <> when) [(thatPlayer, "that player")]]
-  -- CR 601.2i: who casts the spell is its controller (CR 112.2), which the
-  -- filter names among the spell's other qualities.
-  TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching f) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Nothing Copies.NoCopies Nothing) -> do
-    let caster g = case g of
-          Filter.Type.HeldBy Holder.Controller _ -> True
-          _ -> False
-        (casters, rest) = List.partition caster (case f of Filter.Type.And fs -> fs; _ -> [f])
-    who <- case casters of
-      [] -> ["a player casts"]
-      [Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)] -> ["you cast"]
-      [Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)] -> ["an opponent casts"]
-      _ -> []
-    let spell = Filter.noun (Text.pack "spell") (Just (Text.pack "spells"))
-    -- A disjunction of kinds of spell shares the noun, "an instant or
-    -- sorcery spell" (Young Pyromancer), unless one kind is described
-    -- further: "a Doctor spell or creature spell with doctor's companion"
-    -- (Rose Noble).
-    p <- case rest of
-      [Filter.Type.Or gs] -> do
-        ps <- traverse (\g -> Filter.phrase g (Target.keyword context)) gs
-        let described' q = not (null (Filter.adjectives q) && null (Filter.qualifiers q))
-        if not (any (null . Filter.nouns) ps) && any described' ps then Filter.disjunction Filter.Plain (fmap (`Filter.merge` spell) ps) else fmap (`Filter.merge` spell) (Filter.phrase (Filter.Type.Or gs) (Target.keyword context))
-      _ -> fmap (`Filter.merge` spell) (Filter.phrase (Filter.Type.And rest) (Target.keyword context))
-    plain <- Filter.describe Filter.Singular Target.permanent p
-    -- Free for a disjunction of colours: "a spell that's white, blue, black,
-    -- or red" (Quirion Dryad).
-    let coloured g = case g of
-          Filter.Type.HasColor _ -> True
-          _ -> False
-        thats = case rest of
-          [Filter.Type.Or gs] | all coloured gs -> do
-            Just adjectives <- [Text.stripSuffix (Text.pack " spell") plain]
-            pure (Text.pack "spell that's " <> adjectives)
-          _ -> []
-        -- "another spell that has flash" (Slitherwisp): the article fuses with
-        -- "other", and a keyword follows "that has" as well as "with".
-        another = maybe plain (Text.append (Text.pack "another ")) (Text.stripPrefix (Text.pack "other ") plain)
-        thatHas = case Text.Extra.breakOn (Text.pack " with ") another of
-          (before, after) | not (Text.null after) -> [before <> Text.pack " that has " <> Text.drop 6 after]
-          _ -> []
-    one <- plain : another : thatHas <> thats
-    opening' <- recurring
-    -- The rest calls the spell "it" or "that spell" (Reality Is Mine to
-    -- Control).
-    spell' <- ["it", "that spell"]
-    let articled = if Text.isPrefixOf (Text.pack "another ") one then Text.unpack one else Text.unpack (Prose.article one) <> " " <> Text.unpack one
-    [other (opening' <> " " <> who <> " " <> articled) [(thatPlayer, "that player"), (castSpell, spell')]]
-  -- A scheme's (CR 904.9), a phenomenon's (CR 312.5) or a plane's (CR
-  -- 701.31d), which its Oracle text picks; the event names the source, which
-  -- the rest calls "it" (There Is No Refuge).
-  TriggerCondition.TurnedUpOffDeck ActingPermanent.Self -> do
-    happens <- ["set " <> self <> " in motion", "encounter " <> self, "planeswalk to " <> self]
-    [MkEvent (Text.pack ("When you " <> happens)) True Map.empty []]
-  -- CR 701.31d: "When you planeswalk away from [this plane]".
-  TriggerCondition.SelfPlaneswalkedAwayFrom -> [MkEvent (Text.pack ("When you planeswalk away from " <> self)) True Map.empty []]
-  -- CR 311.7: a plane's chaos ability. Free: "Whenever" or "When" (Bad Wolf
-  -- Bay).
-  TriggerCondition.ChaosEnsues -> fmap (\opening' -> other (opening' <> " chaos ensues") []) recurring
-  -- CR 901.8 / 901.9: any face, a blank (Pompeii), or CR 901.8's own
-  -- Planeswalker symbol. A chaos roll is printed as "chaos ensues".
-  TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You face) -> case face of
-    Nothing -> [other "Whenever you roll the planar die" []]
-    Just PlanarDieFace.Blank -> [other "Whenever you roll a blank on the planar die" []]
-    Just PlanarDieFace.Planeswalker -> [other "Whenever you roll the Planeswalker symbol on the planar die" []]
-    Just PlanarDieFace.Chaos -> []
-  TriggerCondition.PlayerFacesDilemma PlayerRelation.You -> [other "Whenever you face a dilemma" []]
-  TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends PlayerRelation.You n) -> [other ("Whenever you expend " <> show n) []]
-  _ -> []
-  where
-    self = Text.unpack (Target.self context)
-    itself openings happens slots mine = fmap (\word -> MkEvent (Text.pack (word <> " " <> self <> " ") <> happens) True (slotted slots) mine) openings
-    other happens slots = MkEvent (Text.pack happens) False (slotted slots) []
-    fst3 (a, _, _) = a
-    snd3 (_, b, _) = b
-    thd3 (_, _, x) = x
-    slotted :: [(SlotName.SlotName, String)] -> Map.Map SlotName.SlotName Text.Text
-    slotted = Map.fromList . fmap (fmap Text.pack)
-    -- Free for a creature's event on objects it may be one of: they are named
-    -- alone (Promise of Tomorrow) or after the source (Zulaport Cutthroat's
-    -- "this creature or another creature you control"), as the source is one
-    -- of them or not, which is not read here.
-    also one = case words one of
-      article : rest | creature, article /= "another" -> [one, self <> " or another " <> unwords rest]
-      _ -> [one]
+event context creature c =
+  let self = Text.unpack (Target.self context)
+      itself openings happens slots mine = fmap (\word -> MkEvent (Text.pack (word <> " " <> self <> " ") <> happens) True (slotted slots) mine) openings
+      other happens slots = MkEvent (Text.pack happens) False (slotted slots) []
+      fst3 (a, _, _) = a
+      snd3 (_, b, _) = b
+      thd3 (_, _, x) = x
+      slotted :: [(SlotName.SlotName, String)] -> Map.Map SlotName.SlotName Text.Text
+      slotted = Map.fromList . fmap (fmap Text.pack)
+      -- Free for a creature's event on objects it may be one of: they are named
+      -- alone (Promise of Tomorrow) or after the source (Zulaport Cutthroat's
+      -- "this creature or another creature you control"), as the source is one
+      -- of them or not, which is not read here.
+      also one = case words one of
+        article : rest | creature, article /= "another" -> [one, self <> " or another " <> unwords rest]
+        _ -> [one]
+   in case c of
+        -- One description of the creature for both: "blocks or becomes blocked by
+        -- a creature" (Inferno Elemental).
+        TriggerCondition.AnyOf [TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature f) Batching.EachOccurrence Nothing), TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature g) Batching.EachOccurrence Nothing)] | f == g -> do
+          (one, that) <- described context f
+          itself recurring (Text.pack ("blocks or becomes blocked by " <> one)) [(thatAttacker, that), (thatBlocker, that)] []
+        -- CR 701.31d: the plane's own arrival, then a step beginning: "When you
+        -- planeswalk to Amy's Home and at the beginning of your upkeep".
+        TriggerCondition.AnyOf [TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, begins@TriggerCondition.StepBegins {}] -> do
+          later <- event context creature begins
+          rest <- Maybe.maybeToList (Text.stripPrefix (Text.pack "At ") (opening later))
+          [later {opening = Text.pack ("When you planeswalk to " <> self <> " and at ") <> rest, named = True}]
+        TriggerCondition.AnyOf cs@(_ : _ : _) -> do
+          parts <- traverse (selfEvent context creature) cs
+          let openings = if all ((== ["When"]) . fst3) parts then ["When"] else recurring
+              -- Free for a one-shot event before a recurring one: "When this
+              -- creature enters and whenever it attacks while saddled" (Autarch
+              -- Mammoth).
+              split = case parts of
+                [(["When"], first, _), (later, second, _)]
+                  | later /= ["When"] ->
+                      [MkEvent (Text.pack ("When " <> self <> " " <> first <> " and whenever it " <> second)) True (slotted (concatMap thd3 parts)) (concatMap ownership cs)]
+                _ -> []
+          itself openings (Prose.listing "or" (fmap (Text.pack . snd3) parts)) (concatMap thd3 parts) (concatMap ownership cs) <> split
+        _ | own@(_ : _) <- selfEvent context creature c -> do
+          (openings, happens, slots) <- own
+          itself openings (Text.pack happens) slots (ownership c)
+        TriggerCondition.Enters t@(EntersTrigger.MkEntersTrigger (ActingPermanent.Matching f) _) | t == EntersTrigger.matching f -> do
+          (one, that) <- described context f
+          -- Free: the entrant is "it" (Aether Flash) or "that creature" (Agent's
+          -- Toolkit).
+          word <- ["it", that]
+          subject <- also one >>= andOr
+          -- Landfall is the ability word (CR 207.2c) Oracle text prints before
+          -- this event and no other (Sporemound). Free for alliance: printed (EPF
+          -- Point Squad) or not (Beast-Kin Ranger).
+          -- Free without one: "Whenever", or "When" for a source that removes
+          -- itself (Roiling Dragonstorm).
+          opening' <- case one of
+            "a land you control" -> ["Landfall \8212 Whenever"]
+            "another creature you control" -> recurring <> ["Alliance \8212 Whenever"]
+            -- Constellation (CR 207.2c) is printed on later cards (Triton
+            -- Waverider) and not on older ones (Ajani's Chosen).
+            "an enchantment you control" -> recurring <> ["Constellation \8212 Whenever"]
+            _ -> recurring
+          [other (opening' <> " " <> subject <> " enters") [(becameSlot, word)]]
+        -- A disjunction with a kind described further names each kind in full and
+        -- spells CR 700.4's event out, Oracle text having no land "die": "another
+        -- creature you control or a land you control is put into a graveyard from
+        -- the battlefield" (Long Feng, Grand Secretariat).
+        TriggerCondition.Leaves t@(LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching f@(Filter.Type.And (Filter.Type.Or gs : common))) _ _ _ _)
+          | t == LeavesTrigger.dies (LeavingPermanent.Matching f),
+            any (\g -> case g of Filter.Type.And (_ : _ : _) -> True; _ -> False) gs -> do
+              ones <- traverse (\g -> fmap fst (described context (Filter.Type.And (g : common)))) gs
+              [other ("Whenever " <> List.intercalate " or " ones <> " is put into a graveyard from the battlefield") [(becameSlot, "it"), (departedPermanent, "it")]]
+        TriggerCondition.Leaves t@(LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching f) _ _ _ _) | t == LeavesTrigger.dies (LeavingPermanent.Matching f) -> do
+          (one, that) <- described context f
+          word <- ["it", that]
+          subject <- also one
+          -- CR 700.4: only a creature "dies"; a kind naming another card type and not
+          -- creature keeps the long form (Knight of Doves). A choice of card types
+          -- one of which is not a creature takes either: "creature or artifact ...
+          -- dies" (Judge Magister Gabranth), "artifact or creature ... is put into a
+          -- graveyard from the battlefield" (Vat of Rebirth).
+          verb <-
+            if noncreature f
+              then ["is put into a graveyard from the battlefield"]
+              else
+                "dies" : (Monad.guard (eitherKind f) *> ["is put into a graveyard from the battlefield"])
+          -- Free: "Whenever", or "When" for a source that removes itself (The Very
+          -- Soil Shall Shake).
+          opening' <- recurring
+          [other (opening' <> " " <> subject <> " " <> verb) [(becameSlot, word), (departedPermanent, word)]]
+        TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker f BlockCount.Once Batching.EachOccurrence Nothing) -> do
+          (one, that) <- described context f
+          -- Free: the attacker is "it" (Somberwald Alpha) or "that creature".
+          word <- ["it", that]
+          subject <- also one
+          [other ("Whenever " <> subject <> " becomes blocked") [(attackingCreature, word), (thatPlayer, "defending player")]]
+        TriggerCondition.Attacks (AttackTrigger.Unblocked f) -> do
+          (one, that) <- described context f
+          word <- ["it", that]
+          subject <- also one
+          [other ("Whenever " <> subject <> " attacks and isn't blocked") [(attackingCreature, word), (thatPlayer, "defending player")]]
+        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) (Just DamageKind.Combat) recipients 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
+          | [DamageRecipient.Player relation] <- Set.toList recipients -> do
+              (one, that) <- described context f
+              (whom, player') <- player relation
+              -- Free: the damager is "it" (Stensia Masquerade) or "that creature".
+              word <- ["it", that]
+              [other ("Whenever " <> one <> " deals combat damage to " <> whom) [(thatPlayer, player'), (combatDamager, word)]]
+          | Set.null recipients -> do
+              (one, that) <- described context f
+              word <- ["it", that]
+              [other ("Whenever " <> one <> " deals combat damage") [(combatDamager, word)]]
+        -- Stensia's "one or more players": the first time is one occurrence however
+        -- many players that damage reached.
+        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) Nothing recipients 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence)
+          | [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)] <- Set.toList recipients -> do
+              (one, that) <- described context f
+              word <- ["it", that]
+              [other ("Whenever " <> one <> " deals damage to one or more players for the first time each turn") [(combatDamager, word)]]
+        -- CR 603.2c: one damage event is one source's damage to one player, all at
+        -- once, so the floor reads "by a single source" (Pain Magnification).
+        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) Nothing recipients atLeast TriggerFrequency.EveryTime Batching.EachOccurrence)
+          | [DamageRecipient.Player relation] <- Set.toList recipients,
+            atLeast > 0 -> do
+              (whom, that) <- player relation
+              [other ("Whenever " <> whom <> " is dealt " <> show atLeast <> " or more damage by a single source") [(thatPlayer, that)]]
+        TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage (ActingPermanent.Matching f) kind Nothing) Batching.OneOrMore False excess 0) -> do
+          (one, _) <- described context f
+          let kindWord k = case k of
+                DamageKind.Combat -> "combat"
+                DamageKind.Noncombat -> "noncombat"
+              damage =
+                unwords
+                  ( ( do
+                        Monad.guard excess
+                        ["excess"]
+                    )
+                      <> foldMap (pure . kindWord) kind
+                      <> ["damage"]
+                  )
+          [other ("Whenever " <> one <> " is dealt " <> damage) [(becameSlot, "it")]]
+        TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger relation Nothing TriggerFrequency.EveryTime Nothing)) -> do
+          who <- case relation of
+            PlayerRelation.You -> ["you attack"]
+            PlayerRelation.Opponent -> ["an opponent attacks"]
+            PlayerRelation.AnyPlayer -> ["a player attacks"]
+            _ -> []
+          [other ("Whenever " <> who) [(attackingPlayer, "that player")]]
+        TriggerCondition.StepBegins s -> do
+          when <- step s
+          [other ("At the beginning of " <> when) [(thatPlayer, "that player")]]
+        -- CR 601.2i: who casts the spell is its controller (CR 112.2), which the
+        -- filter names among the spell's other qualities.
+        TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching f) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Nothing Copies.NoCopies Nothing) -> do
+          let caster g = case g of
+                Filter.Type.HeldBy Holder.Controller _ -> True
+                _ -> False
+              (casters, rest) = List.partition caster (case f of Filter.Type.And fs -> fs; _ -> [f])
+          who <- case casters of
+            [] -> ["a player casts"]
+            [Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)] -> ["you cast"]
+            [Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)] -> ["an opponent casts"]
+            _ -> []
+          let spell = Filter.noun (Text.pack "spell") (Just (Text.pack "spells"))
+          -- A disjunction of kinds of spell shares the noun, "an instant or
+          -- sorcery spell" (Young Pyromancer), unless one kind is described
+          -- further: "a Doctor spell or creature spell with doctor's companion"
+          -- (Rose Noble).
+          p <- case rest of
+            [Filter.Type.Or gs] -> do
+              ps <- traverse (\g -> Filter.phrase g (Target.keyword context)) gs
+              let described' q = not (null (Filter.adjectives q) && null (Filter.qualifiers q))
+              if not (any (null . Filter.nouns) ps) && any described' ps then Filter.disjunction Filter.Plain (fmap (`Filter.merge` spell) ps) else fmap (`Filter.merge` spell) (Filter.phrase (Filter.Type.Or gs) (Target.keyword context))
+            _ -> fmap (`Filter.merge` spell) (Filter.phrase (Filter.Type.And rest) (Target.keyword context))
+          plain <- Filter.describe Filter.Singular Target.permanent p
+          -- Free for a disjunction of colours: "a spell that's white, blue, black,
+          -- or red" (Quirion Dryad).
+          let coloured g = case g of
+                Filter.Type.HasColor _ -> True
+                _ -> False
+              thats = case rest of
+                [Filter.Type.Or gs] | all coloured gs -> do
+                  Just adjectives <- [Text.stripSuffix (Text.pack " spell") plain]
+                  pure (Text.pack "spell that's " <> adjectives)
+                _ -> []
+              -- "another spell that has flash" (Slitherwisp): the article fuses with
+              -- "other", and a keyword follows "that has" as well as "with".
+              another = maybe plain (Text.append (Text.pack "another ")) (Text.stripPrefix (Text.pack "other ") plain)
+              thatHas = case Text.Extra.breakOn (Text.pack " with ") another of
+                (before, after) | not (Text.null after) -> [before <> Text.pack " that has " <> Text.drop 6 after]
+                _ -> []
+          one <- plain : another : thatHas <> thats
+          opening' <- recurring
+          -- The rest calls the spell "it" or "that spell" (Reality Is Mine to
+          -- Control).
+          spell' <- ["it", "that spell"]
+          let articled = if Text.isPrefixOf (Text.pack "another ") one then Text.unpack one else Text.unpack (Prose.article one) <> " " <> Text.unpack one
+          [other (opening' <> " " <> who <> " " <> articled) [(thatPlayer, "that player"), (castSpell, spell')]]
+        -- A scheme's (CR 904.9), a phenomenon's (CR 312.5) or a plane's (CR
+        -- 701.31d), which its Oracle text picks; the event names the source, which
+        -- the rest calls "it" (There Is No Refuge).
+        TriggerCondition.TurnedUpOffDeck ActingPermanent.Self -> do
+          happens <- ["set " <> self <> " in motion", "encounter " <> self, "planeswalk to " <> self]
+          [MkEvent (Text.pack ("When you " <> happens)) True Map.empty []]
+        -- CR 701.31d: "When you planeswalk away from [this plane]".
+        TriggerCondition.SelfPlaneswalkedAwayFrom -> [MkEvent (Text.pack ("When you planeswalk away from " <> self)) True Map.empty []]
+        -- CR 311.7: a plane's chaos ability. Free: "Whenever" or "When" (Bad Wolf
+        -- Bay).
+        TriggerCondition.ChaosEnsues -> fmap (\opening' -> other (opening' <> " chaos ensues") []) recurring
+        -- CR 901.8 / 901.9: any face, a blank (Pompeii), or CR 901.8's own
+        -- Planeswalker symbol. A chaos roll is printed as "chaos ensues".
+        TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You face) -> case face of
+          Nothing -> [other "Whenever you roll the planar die" []]
+          Just PlanarDieFace.Blank -> [other "Whenever you roll a blank on the planar die" []]
+          Just PlanarDieFace.Planeswalker -> [other "Whenever you roll the Planeswalker symbol on the planar die" []]
+          Just PlanarDieFace.Chaos -> []
+        TriggerCondition.PlayerFacesDilemma PlayerRelation.You -> [other "Whenever you face a dilemma" []]
+        TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends PlayerRelation.You n) -> [other ("Whenever you expend " <> show n) []]
+        _ -> []
 
 -- | Whether a filter names a card type and creature is not among those it
 -- names: the top-level conjuncts decide, so "a Bird" stays a creature.
@@ -331,15 +331,15 @@ topConjuncts g = case g of
 -- | Whether a filter offers a choice of card types, one of them neither
 -- creature nor planeswalker: Oracle text words that event either way.
 eitherKind :: Filter.Type.Filter keyword -> Bool
-eitherKind f = any choice (topConjuncts f)
-  where
-    choice g = case g of
-      Filter.Type.Or gs ->
-        let types = do
-              Filter.Type.HasCardType t <- gs
-              pure t
-         in length types == length gs && any (`notElem` [CardType.Creature, CardType.Planeswalker]) types
-      _ -> False
+eitherKind f =
+  let choice g = case g of
+        Filter.Type.Or gs ->
+          let types = do
+                Filter.Type.HasCardType t <- gs
+                pure t
+           in length types == length gs && any (`notElem` [CardType.Creature, CardType.Planeswalker]) types
+        _ -> False
+   in any choice (topConjuncts f)
 
 -- | What the source's own event says after its name, the words opening it
 -- ("When", or "Whenever" for one that can recur), and the words the rest
@@ -583,16 +583,15 @@ unless c = case c of
 -- | A life tally's predicate after its subject: " lost life last turn".
 lifeChanged :: LifeTally.LifeTally -> Text.Text
 lifeChanged tally =
-  Text.pack (" " <> verb <> " life " <> which)
-  where
-    verb = case LifeTally.direction tally of
-      LifeDirection.Gained -> "gained"
-      LifeDirection.Lost -> "lost"
-    which = case LifeTally.turn tally of
-      WhichTurn.ThisTurn -> "this turn"
-      WhichTurn.LastTurn -> "last turn"
-      WhichTurn.SinceOwnLastTurn -> "since your last turn"
-      WhichTurn.ThisGame -> "this game"
+  let verb = case LifeTally.direction tally of
+        LifeDirection.Gained -> "gained"
+        LifeDirection.Lost -> "lost"
+      which = case LifeTally.turn tally of
+        WhichTurn.ThisTurn -> "this turn"
+        WhichTurn.LastTurn -> "last turn"
+        WhichTurn.SinceOwnLastTurn -> "since your last turn"
+        WhichTurn.ThisGame -> "this game"
+   in Text.pack (" " <> verb <> " life " <> which)
 
 -- | The ability word (CR 207.2c) Oracle text may print before an ability
 -- whose condition this is. Free for hellbent: printed (Slaughterhouse

@@ -81,13 +81,13 @@ replaceWord needle replacement haystack =
 
 -- | The text with every parenthesised span removed, nested ones included.
 withoutReminders :: Text.Text -> Text.Text
-withoutReminders = Text.pack . go (0 :: Int) . Text.unpack
-  where
-    go depth string = case string of
-      [] -> []
-      '(' : rest -> go (depth + 1) rest
-      ')' : rest | depth > 0 -> go (depth - 1) rest
-      c : rest -> if depth > 0 && c /= '\n' then go depth rest else c : go depth rest
+withoutReminders =
+  let go depth string = case string of
+        [] -> []
+        '(' : rest -> go (depth + 1) rest
+        ')' : rest | depth > 0 -> go (depth - 1) rest
+        c : rest -> if depth > 0 && c /= '\n' then go depth rest else c : go depth rest
+   in Text.pack . go (0 :: Int) . Text.unpack
 
 -- | Oracle text with the flavor word heading each line or mode dropped (CR
 -- 207.2d): what precedes a line's first " \8212 ", past a mode's bullet (The
@@ -99,24 +99,24 @@ withoutReminders = Text.pack . go (0 :: Int) . Text.unpack
 -- renderer prints that is not an ability word fails the check until it is
 -- exempted here.
 withoutFlavorWords :: Text.Text -> Text.Text
-withoutFlavorWords = Text.intercalate (Text.pack "\n") . fmap unheaded . Text.Extra.splitOn (pure '\n')
-  where
-    unheaded line = case Text.stripPrefix bullet line of
-      Just mode -> bullet <> unbulleted ".:;(\"{" mode
-      Nothing -> unbulleted ".,:;(\"{" line
-    unbulleted punctuation line = case Text.Extra.breakOn dash line of
-      (heading, rest) | not (Text.null rest), flavorWord punctuation heading -> Text.drop (Text.length dash) rest
-      _ -> line
-    bullet = Text.pack "\8226 "
-    dash = Text.pack " \8212 "
-    flavorWord punctuation heading =
-      maybe False (Char.isAlphaNum . fst) (Text.uncons heading)
-        && not (Text.any (`elem` punctuation) (withoutThousandsSeparators heading))
-        && not (Text.all (`elem` "IVX") heading)
-        && Set.notMember (key heading) abilityWords
-    withoutThousandsSeparators heading =
-      let cs = Text.unpack heading
-       in Text.pack
-            (fmap (\(_, c, _) -> c) (filter (\(before, c, after) -> not (c == ',' && Char.isDigit before && Char.isDigit after)) (List.zip3 (' ' : cs) cs (drop 1 cs <> " "))))
-    key = Text.toLower . Text.filter Char.isAlphaNum
-    abilityWords = Set.fromList (fmap (key . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])
+withoutFlavorWords =
+  let unheaded line = case Text.stripPrefix bullet line of
+        Just mode -> bullet <> unbulleted ".:;(\"{" mode
+        Nothing -> unbulleted ".,:;(\"{" line
+      unbulleted punctuation line = case Text.Extra.breakOn dash line of
+        (heading, rest) | not (Text.null rest), flavorWord punctuation heading -> Text.drop (Text.length dash) rest
+        _ -> line
+      bullet = Text.pack "\8226 "
+      dash = Text.pack " \8212 "
+      flavorWord punctuation heading =
+        maybe False (Char.isAlphaNum . fst) (Text.uncons heading)
+          && not (Text.any (`elem` punctuation) (withoutThousandsSeparators heading))
+          && not (Text.all (`elem` "IVX") heading)
+          && Set.notMember (key heading) abilityWords
+      withoutThousandsSeparators heading =
+        let cs = Text.unpack heading
+         in Text.pack
+              (fmap (\(_, c, _) -> c) (filter (\(before, c, after) -> not (c == ',' && Char.isDigit before && Char.isDigit after)) (List.zip3 (' ' : cs) cs (drop 1 cs <> " "))))
+      key = Text.toLower . Text.filter Char.isAlphaNum
+      abilityWords = Set.fromList (fmap (key . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])
+   in Text.intercalate (Text.pack "\n") . fmap unheaded . Text.Extra.splitOn (pure '\n')

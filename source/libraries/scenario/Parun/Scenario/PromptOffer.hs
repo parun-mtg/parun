@@ -724,11 +724,11 @@ payment = Reply.encode (Reply.viaCodec (Codec.Cost.codec Codec.Keyword.codec))
 -- | CR 101.4b: each earlier payer of one offer beside what they answered:
 -- null for declining, or the option paid and the objects it took.
 payerAnswers :: Reply.Namer -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> R.Reply
-payerAnswers namer = Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.maybeOf (Reply.pairOf (Reply.viaCodec (Codec.Cost.codec Codec.Keyword.codec)) (Reply.setOf Reply.object))))) namer . fmap (fmap paid)
-  where
-    paid answer = case answer of
-      PayerAnswer.Declined -> Nothing
-      PayerAnswer.Paid cost taken -> Just (cost, taken)
+payerAnswers namer =
+  let paid answer = case answer of
+        PayerAnswer.Declined -> Nothing
+        PayerAnswer.Paid cost taken -> Just (cost, taken)
+   in Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.maybeOf (Reply.pairOf (Reply.viaCodec (Codec.Cost.codec Codec.Keyword.codec)) (Reply.setOf Reply.object))))) namer . fmap (fmap paid)
 
 -- | A prompt's source where it has one, what else the seat is told, and
 -- under @key@ its items: the options `choosing` spells, or under @"order"@
@@ -789,12 +789,12 @@ replacementEntry namer gs entry =
 -- its face prints it; where that does not render, its bullet in the Oracle
 -- text of the card printing its modal ('printedBullet'); else null.
 modeName :: GameState.GameState -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> R.Reply
-modeName gs source idx = maybe R.Null R.Text (List.find (not . Text.null) texts)
-  where
-    self = snapshotName (Projection.project source gs)
-    face = Projection.View.spellFaceOf source gs
-    printed = face >>= Modal.modeAtIndex idx . Face.spell
-    texts = foldMap (Oracle.Effect.mode (Oracle.contextOf self [])) (Foldable.asum [Resolve.resolvingMode source idx gs, printed]) <> Foldable.toList (printedBullet gs idx =<< stackModal gs source)
+modeName gs source idx =
+  let self = snapshotName (Projection.project source gs)
+      face = Projection.View.spellFaceOf source gs
+      printed = face >>= Modal.modeAtIndex idx . Face.spell
+      texts = foldMap (Oracle.Effect.mode (Oracle.contextOf self [])) (Foldable.asum [Resolve.resolvingMode source idx gs, printed]) <> Foldable.toList (printedBullet gs idx =<< stackModal gs source)
+   in maybe R.Null R.Text (List.find (not . Text.null) texts)
 
 -- | The modal a stack object carries out: an ability's own, a spell's face's.
 stackModal :: GameState.GameState -> ObjectId.ObjectId -> Maybe (Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card))
@@ -810,23 +810,23 @@ stackModal gs source = case fmap Object.source (Game.lookupObject source gs) of
 -- per-player copy or a repeated mode's slot answers as its printed slot; a
 -- spliced card's slot is never listed.
 optionalSlots :: GameState.GameState -> ObjectId.ObjectId -> [SlotName.SlotName] -> [SlotName.SlotName]
-optionalSlots gs source = filter optional
-  where
-    modal = stackModal gs source
-    optional slot = case Modal.instanceOf (maybe slot fst (Modal.perPlayerOf slot)) of
-      (printed, 0, _) ->
-        let readers =
-              do
-                mode <- foldMap (Foldable.toList . Modal.Type.modes) modal
-                Monad.guard (Map.member printed (Mode.targetSlots mode))
-                clause <- Foldable.toList (Mode.clauses mode) <> foldMap (Foldable.toList . Modal.Type.shared) modal
-                Monad.guard (any (Map.member printed . Resolve.Slots.slotsOf) (Clause.effects clause))
-                pure clause
-         in not (null readers) && all (isOptional . Clause.optionality) readers
-      _ -> False
-    isOptional optionality = case optionality of
-      Optionality.Optional {} -> True
-      Optionality.Mandatory -> False
+optionalSlots gs source =
+  let modal = stackModal gs source
+      optional slot = case Modal.instanceOf (maybe slot fst (Modal.perPlayerOf slot)) of
+        (printed, 0, _) ->
+          let readers =
+                do
+                  mode <- foldMap (Foldable.toList . Modal.Type.modes) modal
+                  Monad.guard (Map.member printed (Mode.targetSlots mode))
+                  clause <- Foldable.toList (Mode.clauses mode) <> foldMap (Foldable.toList . Modal.Type.shared) modal
+                  Monad.guard (any (Map.member printed . Resolve.Slots.slotsOf) (Clause.effects clause))
+                  pure clause
+           in not (null readers) && all (isOptional . Clause.optionality) readers
+        _ -> False
+      isOptional optionality = case optionality of
+        Optionality.Optional {} -> True
+        Optionality.Mandatory -> False
+   in filter optional
 
 -- | A mode as the Oracle text of a card in the game prints it: the bullet at
 -- its index, on the face holding that very modal and no other of several
@@ -845,14 +845,14 @@ printedBullet gs idx modal = Maybe.listToMaybe $ do
 -- as its index where the clause does not render. CR 701.55a's facing player
 -- is "that player", as The Dalek Emperor prints it.
 branchEntry :: GameState.GameState -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> R.Reply
-branchEntry gs source idx branch = maybe (natural (ClauseIndex.unwrap branch)) R.Text (Maybe.listToMaybe texts)
-  where
-    self = snapshotName (Projection.project source gs)
-    texts = do
-      mode <- Foldable.toList (Resolve.resolvingMode source idx gs)
-      limb <- Foldable.toList (Seq.lookup (Natural.toIntSaturating (ClauseIndex.unwrap branch)) (Mode.clauses mode))
-      let context = (Oracle.contextOf self []) {Oracle.Target.slots = Mode.targetSlots mode, Oracle.Target.bound = Map.singleton Binding.facingPlayers (Text.pack "that player")}
-      fmap fst (Oracle.Effect.clause context limb {Clause.orElse = Nothing})
+branchEntry gs source idx branch =
+  let self = snapshotName (Projection.project source gs)
+      texts = do
+        mode <- Foldable.toList (Resolve.resolvingMode source idx gs)
+        limb <- Foldable.toList (Seq.lookup (Natural.toIntSaturating (ClauseIndex.unwrap branch)) (Mode.clauses mode))
+        let context = (Oracle.contextOf self []) {Oracle.Target.slots = Mode.targetSlots mode, Oracle.Target.bound = Map.singleton Binding.facingPlayers (Text.pack "that player")}
+        fmap fst (Oracle.Effect.clause context limb {Clause.orElse = Nothing})
+   in maybe (natural (ClauseIndex.unwrap branch)) R.Text (Maybe.listToMaybe texts)
 
 -- | CR 603.7b: an event the seat witnessed (Visibility.witnessed), or null.
 delayedEvent :: Reply.Namer -> Maybe PlayerId.PlayerId -> GameEvent.GameEvent -> R.Reply
@@ -877,16 +877,16 @@ orNone options = fmap Just (NonEmpty.toList options) <> [Nothing]
 -- 113.7) and, where it renders, its ability's Oracle text, which tells apart
 -- two abilities of one source.
 triggerEntry :: Reply.Namer -> GameState.GameState -> TriggerEntry.TriggerEntry -> R.Reply
-triggerEntry namer gs entry = fields (("source", source) : fmap (\text -> ("text", R.Text text)) (take 1 texts))
-  where
-    ability = TriggerEntry.ability entry
-    (source, texts) = case TriggerEntry.source entry of
-      TriggerSource.OfObject oid
-        | Maybe.isJust (Game.lookupObject oid gs) ->
-            let c = Projection.project oid gs
-             in (object namer oid, Oracle.triggered (Oracle.contextOf (snapshotName c) []) (Set.member CardType.Creature (ProjectedCharacteristics.cardTypes c)) ability)
-        | otherwise -> (object namer oid, [])
-      TriggerSource.Sourceless -> (R.Null, Oracle.triggered (Oracle.contextOf Text.empty []) False ability)
+triggerEntry namer gs entry =
+  let ability = TriggerEntry.ability entry
+      (source, texts) = case TriggerEntry.source entry of
+        TriggerSource.OfObject oid
+          | Maybe.isJust (Game.lookupObject oid gs) ->
+              let c = Projection.project oid gs
+               in (object namer oid, Oracle.triggered (Oracle.contextOf (snapshotName c) []) (Set.member CardType.Creature (ProjectedCharacteristics.cardTypes c)) ability)
+          | otherwise -> (object namer oid, [])
+        TriggerSource.Sourceless -> (R.Null, Oracle.triggered (Oracle.contextOf Text.empty []) False ability)
+   in fields (("source", source) : fmap (\text -> ("text", R.Text text)) (take 1 texts))
 
 -- | CR 702.51a / 702.66a / 702.126a: the keywords of the spell `payer` is
 -- casting that let part of this cost be paid other than with mana, which
@@ -894,23 +894,23 @@ triggerEntry namer gs entry = fields (("source", source) : fmap (\text -> ("text
 -- for a payment that is not a cast's: CR 601.2a put the spell on top of the
 -- stack, and CR 601.2i has not yet logged it cast.
 substitutingKeywords :: GameState.GameState -> PlayerId.PlayerId -> ManaCost.ManaCost -> [Keyword.Type.Keyword]
-substitutingKeywords gs payer cost = case TurnRegisters.stack (GameState.turn gs) of
-  top : _
-    | Game.isSpell top gs,
-      Projection.View.controllerOf top gs == Just payer,
-      not (any (castAs top . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))) ->
-        ListUtils.nubOrd
-          ( do
-              k <- Map.keys (Cost.spellKeywords payer top gs)
-              symbol <- ManaCost.unwrap cost
-              Monad.guard (not (null (Keyword.manaSubstitutesFor symbol (Set.singleton k))))
-              pure k
-          )
-  _ -> []
-  where
-    castAs top e = case e of
-      GameEvent.SpellCast cast -> SpellWasCast.spell cast == top
-      _ -> False
+substitutingKeywords gs payer cost =
+  let castAs top e = case e of
+        GameEvent.SpellCast cast -> SpellWasCast.spell cast == top
+        _ -> False
+   in case TurnRegisters.stack (GameState.turn gs) of
+        top : _
+          | Game.isSpell top gs,
+            Projection.View.controllerOf top gs == Just payer,
+            not (any (castAs top . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))) ->
+              ListUtils.nubOrd
+                ( do
+                    k <- Map.keys (Cost.spellKeywords payer top gs)
+                    symbol <- ManaCost.unwrap cost
+                    Monad.guard (not (null (Keyword.manaSubstitutesFor symbol (Set.singleton k))))
+                    pure k
+                )
+        _ -> []
 
 -- | Each mana source beside the mana it could make, one list of mana types
 -- per yield (Mana.manaYieldsOf).

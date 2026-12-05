@@ -195,92 +195,91 @@ lastKnownRecord gs oid = fmap (lastKnownFrom gs oid) (Game.lookupObject oid gs)
 -- holds under `oid`.
 lastKnownFrom :: GameState.GameState -> ObjectId.ObjectId -> Object.Object -> LastKnown.LastKnown
 lastKnownFrom gs oid obj =
-  LastKnown.MkLastKnown
-    characteristics
-    -- CR 613.1b, and the reason this record is what a departure's trigger is
-    -- read from: control is not a characteristic (CR 109.3), so it cannot ride
-    -- the projection, and CR 603.3a asks who controlled a source that is
-    -- already gone. The Object.owner fallback is unreachable rather than a
-    -- guess: Projection.controllerOf answers `Just` for any id that resolves.
-    (Maybe.fromMaybe (Object.owner obj) (Projection.controllerOf oid gs))
-    -- CR 108.3, which no projection moves: read straight off the object.
-    (Object.owner obj)
-    (Object.source obj)
-    -- CR 122.2: counters cease to exist on the zone change, so this is the last
-    -- moment they can be recorded.
-    (Object.counters obj)
-    -- CR 123.1: the stickers, per-incarnation like the counters.
-    (Object.stickers obj)
-    -- CR 613.1a's layer, read off the copy binding and face `obj` carries,
-    -- with CR 707.8a's other face and shown face beside it. The other face is
-    -- forced as deep as the strict fields force the rest: a thunk under its
-    -- Just would retain this board.
-    (TokenCopy.values copied)
-    ((\pc -> pc `seq` Just pc) =<< TokenCopy.turned copied)
-    (TokenCopy.face copied)
-    -- CR 303.4b / 301.5a with the arrow turned round, taken while the answer
-    -- still exists (CR 603.10a).
-    (Game.attachments oid gs)
-    -- CR 303.4b in its own direction: what it was attached to (CR 608.2h).
-    (Object.attachedTo obj)
-    (Object.chosenNames obj)
-    (Object.chosenPlayers obj)
-    (Object.chosenColors obj)
-    (Object.chosenColorless obj)
-    (Object.chosenSubtype obj)
-    (Object.chosenCardType obj)
-    (Object.chosenNumber obj)
-    (Object.chosenNumberBy obj)
-    (Object.chosenObjects obj)
-    -- CR 607.5: which of its abilities' links a leave trigger reads.
-    (Game.acquisitionOf oid gs)
-    -- CR 508.1k / 509.1g.
-    (Game.isAttacking oid gs)
-    (Game.attackTargetOf oid gs)
-    (Game.blockingOf oid gs)
-    -- CR 310.9a: Nothing for everything that is not a battle.
-    (Object.protector obj)
-    -- CR 400.7d's cost record.
-    (Object.paidCosts obj)
-    (Object.castUsing obj)
-    (Object.enteredUsing obj)
-    -- CR 719.3d's record, for the same reason.
-    (Object.prototyped obj)
-    -- CR 107.3m's, for the same reason.
-    (Object.announcedX obj)
-    -- CR 601.2h's, for the same reason.
-    (Object.manaSpent obj)
-    (Object.manaSpentOnX obj)
-    -- CR 700.2b's memory, per-incarnation (CR 400.7).
-    (Object.chosenModes obj)
-    -- CR 702.30a's echo window: per-incarnation, so this is the last moment it
-    -- exists.
-    (Object.controlClock obj)
-    (Object.zone obj)
-    -- CR 113.6p's home, read while the object is still on the board it asks.
-    (Vanguard.homeZoneOf oid gs)
-    -- CR 400.1: the pile it left.
-    (Game.pileHolderOf oid gs)
-    -- The "as long as" clauses (CR 611.3a), asked while there is still a board
-    -- to ask them of.
-    (Projection.lapsedGrantsOf (Projection.fullView gs) characteristics oid gs)
-    (Game.isTapped oid gs)
-    -- Unprinted: a face-down spell or exiled card leaving its zone is filed
-    -- face up here, so IsFaceDown asked of its record is unsupported; the lint
-    -- is Parun.FilterPositionLintSpec's "CR 608.2h no card asks IsFaceDown of
-    -- an object that left a zone other than the battlefield".
-    (Game.isFaceDownPermanent oid gs)
-    -- CR 701.60b's marks and their kin, per-incarnation (CR 400.7).
-    (Object.designations obj)
-    (Object.designationValues obj)
-    -- CR 701.15b's goaded, per-incarnation (CR 400.7) like the designations.
-    (Object.goadedBy obj)
-    -- CR 903.3's designation, read while the object still names its card.
-    (Commander.isCommander oid gs)
-  where
-    -- CR 305.7's strip written in, so the record says what the land had.
-    characteristics = Projection.withRulesTextStrip oid gs (Projection.project oid gs)
-    copied = Copy.liveCopiedToken oid gs
+  let -- CR 305.7's strip written in, so the record says what the land had.
+      characteristics = Projection.withRulesTextStrip oid gs (Projection.project oid gs)
+      copied = Copy.liveCopiedToken oid gs
+   in LastKnown.MkLastKnown
+        characteristics
+        -- CR 613.1b, and the reason this record is what a departure's trigger is
+        -- read from: control is not a characteristic (CR 109.3), so it cannot ride
+        -- the projection, and CR 603.3a asks who controlled a source that is
+        -- already gone. The Object.owner fallback is unreachable rather than a
+        -- guess: Projection.controllerOf answers `Just` for any id that resolves.
+        (Maybe.fromMaybe (Object.owner obj) (Projection.controllerOf oid gs))
+        -- CR 108.3, which no projection moves: read straight off the object.
+        (Object.owner obj)
+        (Object.source obj)
+        -- CR 122.2: counters cease to exist on the zone change, so this is the last
+        -- moment they can be recorded.
+        (Object.counters obj)
+        -- CR 123.1: the stickers, per-incarnation like the counters.
+        (Object.stickers obj)
+        -- CR 613.1a's layer, read off the copy binding and face `obj` carries,
+        -- with CR 707.8a's other face and shown face beside it. The other face is
+        -- forced as deep as the strict fields force the rest: a thunk under its
+        -- Just would retain this board.
+        (TokenCopy.values copied)
+        ((\pc -> pc `seq` Just pc) =<< TokenCopy.turned copied)
+        (TokenCopy.face copied)
+        -- CR 303.4b / 301.5a with the arrow turned round, taken while the answer
+        -- still exists (CR 603.10a).
+        (Game.attachments oid gs)
+        -- CR 303.4b in its own direction: what it was attached to (CR 608.2h).
+        (Object.attachedTo obj)
+        (Object.chosenNames obj)
+        (Object.chosenPlayers obj)
+        (Object.chosenColors obj)
+        (Object.chosenColorless obj)
+        (Object.chosenSubtype obj)
+        (Object.chosenCardType obj)
+        (Object.chosenNumber obj)
+        (Object.chosenNumberBy obj)
+        (Object.chosenObjects obj)
+        -- CR 607.5: which of its abilities' links a leave trigger reads.
+        (Game.acquisitionOf oid gs)
+        -- CR 508.1k / 509.1g.
+        (Game.isAttacking oid gs)
+        (Game.attackTargetOf oid gs)
+        (Game.blockingOf oid gs)
+        -- CR 310.9a: Nothing for everything that is not a battle.
+        (Object.protector obj)
+        -- CR 400.7d's cost record.
+        (Object.paidCosts obj)
+        (Object.castUsing obj)
+        (Object.enteredUsing obj)
+        -- CR 719.3d's record, for the same reason.
+        (Object.prototyped obj)
+        -- CR 107.3m's, for the same reason.
+        (Object.announcedX obj)
+        -- CR 601.2h's, for the same reason.
+        (Object.manaSpent obj)
+        (Object.manaSpentOnX obj)
+        -- CR 700.2b's memory, per-incarnation (CR 400.7).
+        (Object.chosenModes obj)
+        -- CR 702.30a's echo window: per-incarnation, so this is the last moment it
+        -- exists.
+        (Object.controlClock obj)
+        (Object.zone obj)
+        -- CR 113.6p's home, read while the object is still on the board it asks.
+        (Vanguard.homeZoneOf oid gs)
+        -- CR 400.1: the pile it left.
+        (Game.pileHolderOf oid gs)
+        -- The "as long as" clauses (CR 611.3a), asked while there is still a board
+        -- to ask them of.
+        (Projection.lapsedGrantsOf (Projection.fullView gs) characteristics oid gs)
+        (Game.isTapped oid gs)
+        -- Unprinted: a face-down spell or exiled card leaving its zone is filed
+        -- face up here, so IsFaceDown asked of its record is unsupported; the lint
+        -- is Parun.FilterPositionLintSpec's "CR 608.2h no card asks IsFaceDown of
+        -- an object that left a zone other than the battlefield".
+        (Game.isFaceDownPermanent oid gs)
+        -- CR 701.60b's marks and their kin, per-incarnation (CR 400.7).
+        (Object.designations obj)
+        (Object.designationValues obj)
+        -- CR 701.15b's goaded, per-incarnation (CR 400.7) like the designations.
+        (Object.goadedBy obj)
+        -- CR 903.3's designation, read while the object still names its card.
+        (Commander.isCommander oid gs)
 
 -- | An object leaves the GAME rather than a zone -- CR 800.4a's first clause,
 -- or CR 730.4a's crossing into a subgame -- at the instant `asOf` describes,

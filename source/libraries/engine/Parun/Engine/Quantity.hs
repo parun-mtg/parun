@@ -703,13 +703,13 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- at that ability's own layer, which keeps a devotion-gated continuous
         -- effect from reading its own output.
         Quantity.Devotion (Devotion.MkDevotion ref counted) -> case yoursOf playersOf ref of
-          Just pids -> Just (sum (fmap (\pid -> devotionOf viewOf colors pid gs) pids))
-            where
-              colors = case counted of
-                DevotionColors.Listed listed -> listed
-                -- CR 608.2d: a ChooseQuality earlier in the same resolution
-                -- wrote the source's choice (Nyx, Hotel of Fears).
-                DevotionColors.SourceChosen -> Filter.sourceChosenColors context
+          Just pids ->
+            let colors = case counted of
+                  DevotionColors.Listed listed -> listed
+                  -- CR 608.2d: a ChooseQuality earlier in the same resolution
+                  -- wrote the source's choice (Nyx, Hotel of Fears).
+                  DevotionColors.SourceChosen -> Filter.sourceChosenColors context
+             in Just (sum (fmap (\pid -> devotionOf viewOf colors pid gs) pids))
           _ -> Nothing
         -- CR 700.8a: the size of that player's party, Devotion's arity and
         -- control-off-the-view for Devotion's reasons. See partySizeOf.
@@ -2188,30 +2188,30 @@ controlGainedThisTurn gs pid oid current =
 -- Excluding an origin, they fold the log's GameEvent.LandPlayed instead, which
 -- names the zone (CR 305.1).
 tallied :: Count.ViewOf -> Filter.Context -> TurnTally.TurnTally -> PlayerId.PlayerId -> GameState.GameState -> Integer
-tallied viewOf context tally pid gs = case tally of
-  TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way f which) ->
-    let events = fmap LoggedEvent.event (Foldable.toList (Game.turnLog which perspective gs))
-        leftHand =
-          Map.fromList
-            ( do
-                event@(GameEvent.Moved moved) <- events
-                pure (ZoneChange.object (Moved.change moved), event)
-            )
-        admits discarded =
-          Discarded.player discarded == pid
-            && Game.discardAdmits way discarded
-            && maybe False (\view -> Filter.matches context view f) (Map.lookup (Discarded.card discarded) leftHand >>= Count.snapshotView viewOf context gs (EventShape.MovedFrom Zone.Hand))
-     in toInteger (length (filter admits (Maybe.mapMaybe Game.discardOf events)))
-  TurnTally.CardsDrawn which -> toInteger (Game.drawsDuring which perspective pid gs)
-  TurnTally.ActionsDone acts -> toInteger (Game.actionsDoneThisTurn acts gs pid)
-  TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
-  TurnTally.CrimesCommitted -> toInteger (Game.doneThisTurn Game.criminal gs pid)
-  TurnTally.LandsPlayed excluding
-    | not (Turn.hasTurnRunning gs pid) -> 0
-    | Set.null excluding -> toInteger (Map.findWithDefault 0 pid (GameState.landsPlayed gs))
-    | otherwise -> toInteger (length (filter (playedNotFrom excluding pid gs) (Maybe.mapMaybe (landPlayedOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
-  where
-    perspective = Filter.perspective context
+tallied viewOf context tally pid gs =
+  let perspective = Filter.perspective context
+   in case tally of
+        TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way f which) ->
+          let events = fmap LoggedEvent.event (Foldable.toList (Game.turnLog which perspective gs))
+              leftHand =
+                Map.fromList
+                  ( do
+                      event@(GameEvent.Moved moved) <- events
+                      pure (ZoneChange.object (Moved.change moved), event)
+                  )
+              admits discarded =
+                Discarded.player discarded == pid
+                  && Game.discardAdmits way discarded
+                  && maybe False (\view -> Filter.matches context view f) (Map.lookup (Discarded.card discarded) leftHand >>= Count.snapshotView viewOf context gs (EventShape.MovedFrom Zone.Hand))
+           in toInteger (length (filter admits (Maybe.mapMaybe Game.discardOf events)))
+        TurnTally.CardsDrawn which -> toInteger (Game.drawsDuring which perspective pid gs)
+        TurnTally.ActionsDone acts -> toInteger (Game.actionsDoneThisTurn acts gs pid)
+        TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
+        TurnTally.CrimesCommitted -> toInteger (Game.doneThisTurn Game.criminal gs pid)
+        TurnTally.LandsPlayed excluding
+          | not (Turn.hasTurnRunning gs pid) -> 0
+          | Set.null excluding -> toInteger (Map.findWithDefault 0 pid (GameState.landsPlayed gs))
+          | otherwise -> toInteger (length (filter (playedNotFrom excluding pid gs) (Maybe.mapMaybe (landPlayedOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
 
 -- CR 305.1 / 400.3: was this play `pid`'s, from none of `excluding` as `pid`'s
 -- own zone? A per-player zone is its card's owner's, so a land played from
