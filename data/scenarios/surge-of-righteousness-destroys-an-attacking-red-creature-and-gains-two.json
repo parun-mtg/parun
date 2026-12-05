@@ -91,7 +91,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 506.4, 700.8: Surge of Righteousness destroys the attacking red Mons's Goblin Raiders, not the attacking green Grizzly Bears, and its controller gains 2 life",
+  "description": "CR 506.4, 701.8a: Surge of Righteousness destroys the attacking red Mons's Goblin Raiders, not the attacking green Grizzly Bears, and its controller gains 2 life",
   "timeline": [
     {
       "do": {

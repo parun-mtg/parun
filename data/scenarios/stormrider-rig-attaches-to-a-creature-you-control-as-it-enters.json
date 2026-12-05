@@ -83,7 +83,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2, 301.5c: Stormrider Rig's trigger attaches it to the entering Grizzly Bears, which becomes 3/3",
+  "description": "CR 603.2, 701.3a: Stormrider Rig's trigger attaches it to the entering Grizzly Bears, which becomes 3/3",
   "timeline": [
     {
       "do": {
