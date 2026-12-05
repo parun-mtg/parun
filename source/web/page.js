@@ -201,12 +201,34 @@ const svgNamespace = "http://www.w3.org/2000/svg";
 // for the focus (data-focus) or to be scrolled into view (data-reveal).
 let arrived = [];
 
+// Writes a prop. An input's value and checkedness stop following their
+// attributes once the user has touched the control, so those go in as DOM
+// properties too, and only when they differ, to leave a caret where it is.
+function setProp(element, name, value) {
+  element.setAttribute(name, value);
+  if (name === "value" && ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName)) {
+    if (element.value !== value) element.value = value;
+  } else if ((name === "checked" && element.tagName === "INPUT") || (name === "selected" && element.tagName === "OPTION")) {
+    if (!element[name]) element[name] = true;
+  }
+}
+
+// Removes a prop, with the property that setProp wrote beside it.
+function removeProp(element, name) {
+  element.removeAttribute(name);
+  if (name === "value" && ["INPUT", "TEXTAREA"].includes(element.tagName)) {
+    if (element.value !== "") element.value = "";
+  } else if ((name === "checked" && element.tagName === "INPUT") || (name === "selected" && element.tagName === "OPTION")) {
+    if (element[name]) element[name] = false;
+  }
+}
+
 // A node and its children; an svg and everything in it in SVG's namespace.
 function build(node, svg = false) {
   if ("text" in node) return document.createTextNode(node.text);
   const inSvg = svg || node.tag === "svg";
   const element = inSvg ? document.createElementNS(svgNamespace, node.tag) : document.createElement(node.tag);
-  for (const [name, value] of node.props) element.setAttribute(name, value);
+  for (const [name, value] of node.props) setProp(element, name, value);
   if (element.hasAttribute("data-focus") || element.hasAttribute("data-reveal")) arrived.push(element);
   for (const child of node.children) element.append(build(child, inSvg));
   return element;
@@ -298,10 +320,10 @@ function apply(json) {
         node.replaceWith(build(patch.node, inSvg(node.parentNode)));
         break;
       case "set":
-        node.setAttribute(patch.name, patch.value);
+        setProp(node, patch.name, patch.value);
         break;
       case "remove":
-        node.removeAttribute(patch.name);
+        removeProp(node, patch.name);
         break;
       case "append":
         node.append(...patch.nodes.map((child) => build(child, inSvg(node))));
