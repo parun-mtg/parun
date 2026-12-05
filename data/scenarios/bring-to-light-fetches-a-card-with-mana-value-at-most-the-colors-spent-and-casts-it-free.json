@@ -90,7 +90,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.34a / 701.23a / 118.9: Bring to Light's search is capped by the colors of mana spent, exiles the card, and its controller may cast it without paying its mana cost",
+  "description": "CR 207.2c / 701.23a / 118.9: Bring to Light's search is capped by the colors of mana spent, exiles the card, and its controller may cast it without paying its mana cost",
   "note": "Green, blue and black are spent: Grizzly Bears (mana value 2) is findable and Craw Wurm (6) is not; Grizzly Bears is cast for free.",
   "timeline": [
     {

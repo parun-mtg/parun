@@ -91,7 +91,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.34a / 601.2h: Brilliant Spectrum draws cards equal to the colors of mana spent to cast it, then its controller discards two cards",
+  "description": "CR 207.2c / 601.2h: Brilliant Spectrum draws cards equal to the colors of mana spent to cast it, then its controller discards two cards",
   "note": "Paying with Island, Island, Swamp and Forest spends three colors: alice draws three cards then discards two, leaving one.",
   "timeline": [
     {
