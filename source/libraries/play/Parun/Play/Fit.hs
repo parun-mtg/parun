@@ -112,33 +112,32 @@ header =
 -- file.
 row :: Text.Text -> PlayerId.PlayerId -> Position.Position -> Text.Text
 row key winner position =
-  Text.intercalate (Text.pack "\t") $
-    [key, Text.pack (show (Position.turn position)), Text.pack (show (seatOf winner))]
-      <> do
-        n <- seats
-        (_, field) <- Search.featureFields
-        pure (Text.pack (show (field (Map.findWithDefault absent (Command.idOf n) (Position.features position)))))
-  where
-    absent = Features.MkFeatures 0 0 0 0 0 0
+  let absent = Features.MkFeatures 0 0 0 0 0 0
+   in Text.intercalate (Text.pack "\t") $
+        [key, Text.pack (show (Position.turn position)), Text.pack (show (seatOf winner))]
+          <> do
+            n <- seats
+            (_, field) <- Search.featureFields
+            pure (Text.pack (show (field (Map.findWithDefault absent (Command.idOf n) (Position.features position)))))
 
 -- | The positions of a file 'header' heads, each with its game and winner;
 -- Left naming the first line that is not a 'row'.
 rowsOf :: Text.Text -> Either Text.Text [(Text.Text, PlayerId.PlayerId, Position.Position)]
-rowsOf contents = case Text.lines contents of
-  first : rest | first == header -> traverse (\line -> maybe (Left (Text.pack "not a position: " <> line)) Right (parsed line)) (filter (not . Text.null) rest)
-  _ -> Left (Text.pack "not a positions file: its first line is not the header parun match --positions writes")
-  where
-    parsed line = case Text.Extra.splitOn (pure '\t') line of
-      key : turn : winner : counts -> do
-        turnNumber <- Read.readMaybe (Text.unpack turn)
-        seat <- Monad.mfilter (`elem` seats) (Read.readMaybe (Text.unpack winner))
-        numbers <- traverse (Read.readMaybe . Text.unpack) counts
-        Monad.guard (length numbers == width * length seats)
-        features <- Monad.zipWithM (\n chunk -> (,) (Command.idOf n) <$> featuresFrom chunk) seats (chunked numbers)
-        pure (key, Command.idOf seat, Position.MkPosition {Position.turn = turnNumber, Position.features = Map.fromList features})
-      _ -> Nothing
-    width = length Search.featureFields
-    chunked numbers = fmap (\k -> take width (drop (width * k) numbers)) [0 .. length seats - 1]
+rowsOf contents =
+  let parsed line = case Text.Extra.splitOn (pure '\t') line of
+        key : turn : winner : counts -> do
+          turnNumber <- Read.readMaybe (Text.unpack turn)
+          seat <- Monad.mfilter (`elem` seats) (Read.readMaybe (Text.unpack winner))
+          numbers <- traverse (Read.readMaybe . Text.unpack) counts
+          Monad.guard (length numbers == width * length seats)
+          features <- Monad.zipWithM (\n chunk -> (,) (Command.idOf n) <$> featuresFrom chunk) seats (chunked numbers)
+          pure (key, Command.idOf seat, Position.MkPosition {Position.turn = turnNumber, Position.features = Map.fromList features})
+        _ -> Nothing
+      width = length Search.featureFields
+      chunked numbers = fmap (\k -> take width (drop (width * k) numbers)) [0 .. length seats - 1]
+   in case Text.lines contents of
+        first : rest | first == header -> traverse (\line -> maybe (Left (Text.pack "not a position: " <> line)) Right (parsed line)) (filter (not . Text.null) rest)
+        _ -> Left (Text.pack "not a positions file: its first line is not the header parun match --positions writes")
 
 -- | The features of a 'row's counts, in Search.featureFields's order.
 featuresFrom :: [Integer] -> Maybe Features.Features
@@ -297,16 +296,15 @@ unweighted given = do
 -- | The report of a fit, a line each.
 report :: Fitted -> [Text.Text]
 report fitted =
-  [ Text.pack (show (positions fitted) <> " positions from " <> show (games fitted) <> " games, each game held out once of the fit scoring it (five folds)."),
-    Text.pack ("Log loss, Weights.neutral as it stands: " <> decimal (standingLoss fitted) <> "."),
-    Text.pack ("Held-out log loss, Weights.neutral at its best scale: " <> decimal (neutralLoss fitted) <> "."),
-    Text.pack ("Held-out log loss, fitted: " <> decimal (fittedLoss fitted) <> "."),
-    Text.pack ("Held-out log loss, fitted with a damage clock: " <> decimal (clockedLoss fitted) <> "."),
-    Text.pack ("Fitted to every game at ridge " <> show (ridge fitted) <> ": ours " <> listed (Weights.ours (weights fitted)) <> ", theirs " <> listed (Weights.theirs (weights fitted)) <> ".")
-  ]
-  where
-    decimal x = Numeric.showFFloat (Just 4) x ""
-    listed features = List.intercalate ", " (fmap (\(name, field) -> Text.unpack name <> " " <> show (field features)) Search.featureFields)
+  let decimal x = Numeric.showFFloat (Just 4) x ""
+      listed features = List.intercalate ", " (fmap (\(name, field) -> Text.unpack name <> " " <> show (field features)) Search.featureFields)
+   in [ Text.pack (show (positions fitted) <> " positions from " <> show (games fitted) <> " games, each game held out once of the fit scoring it (five folds)."),
+        Text.pack ("Log loss, Weights.neutral as it stands: " <> decimal (standingLoss fitted) <> "."),
+        Text.pack ("Held-out log loss, Weights.neutral at its best scale: " <> decimal (neutralLoss fitted) <> "."),
+        Text.pack ("Held-out log loss, fitted: " <> decimal (fittedLoss fitted) <> "."),
+        Text.pack ("Held-out log loss, fitted with a damage clock: " <> decimal (clockedLoss fitted) <> "."),
+        Text.pack ("Fitted to every game at ridge " <> show (ridge fitted) <> ": ours " <> listed (Weights.ours (weights fitted)) <> ", theirs " <> listed (Weights.theirs (weights fitted)) <> ".")
+      ]
 
 -- | The weighted mean negative log-likelihood of the samples' results under
 -- the logistic of the coefficients times their features.
@@ -317,10 +315,9 @@ logLoss betas samples = let (loss, weight) = lossTotal betas samples in loss / m
 -- weight.
 lossTotal :: [Double] -> [Sample] -> (Double, Double)
 lossTotal betas samples =
-  let one (w, won, x) = let p = logistic (dotted betas x) in w * negate (log (max tiny (if won then p else 1 - p)))
-   in (sum (fmap one samples), sum (fmap (\(w, _, _) -> w) samples))
-  where
-    tiny = 1e-12 :: Double
+  let tiny = 1e-12 :: Double
+   in let one (w, won, x) = let p = logistic (dotted betas x) in w * negate (log (max tiny (if won then p else 1 - p)))
+       in (sum (fmap one samples), sum (fmap (\(w, _, _) -> w) samples))
 
 logistic :: Double -> Double
 logistic z = 1 / (1 + exp (negate z))
@@ -334,43 +331,43 @@ dotted xs ys = sum (zipWith (*) xs ys)
 -- large one holds them to Weights.neutral's shape, every coefficient alike,
 -- and each by a trace so a feature constant at zero leaves the step solvable.
 newton :: Double -> [Sample] -> [Double]
-newton penalty samples = go (50 :: Integer) (fmap (const 0) columns)
-  where
-    weights' = fmap (\(w, _, _) -> w) samples
-    results = fmap (\(_, won, _) -> if won then 1 else 0 :: Double) samples
-    columns = List.transpose (fmap (\(_, _, x) -> x) samples)
-    total = sum weights'
-    width = Natural.toDouble (Natural.length columns)
-    -- The penalty's matrix: penalty * total * (I - J / width), plus the trace.
-    penalized = fmap (\(i, _) -> fmap (\(j, _) -> (if i == j then penalty * total + 1e-9 * total else 0) - penalty * total / width) indexed) indexed
-    indexed = zip [0 :: Integer ..] columns
-    go left betas
-      | left <= 0 = betas
-      | otherwise =
-          let predicted = fmap logistic (foldr (zipWith (+)) (fmap (const 0) weights') (zipWith (\beta column -> fmap (* beta) column) betas columns))
-              residuals = zipWith3 (\w p y -> w * (p - y)) weights' predicted results
-              curvatures = zipWith (\w p -> w * p * (1 - p)) weights' predicted
-              gradient = zipWith (+) (fmap (dotted betas) penalized) (fmap (dotted residuals) columns)
-              hessian = zipWith (zipWith (+)) penalized (fmap (\one -> fmap (sum . zipWith3 (\c a b -> c * a * b) curvatures one) columns) columns)
-           in case solve hessian gradient of
-                Nothing -> betas
-                Just step ->
-                  let next = zipWith (-) betas step
-                   in if maximum (0 : fmap abs step) < 1e-9 then next else go (left - 1) next
+newton penalty samples =
+  let weights' = fmap (\(w, _, _) -> w) samples
+      results = fmap (\(_, won, _) -> if won then 1 else 0 :: Double) samples
+      columns = List.transpose (fmap (\(_, _, x) -> x) samples)
+      total = sum weights'
+      width = Natural.toDouble (Natural.length columns)
+      -- The penalty's matrix: penalty * total * (I - J / width), plus the trace.
+      penalized = fmap (\(i, _) -> fmap (\(j, _) -> (if i == j then penalty * total + 1e-9 * total else 0) - penalty * total / width) indexed) indexed
+      indexed = zip [0 :: Integer ..] columns
+      go left betas
+        | left <= 0 = betas
+        | otherwise =
+            let predicted = fmap logistic (foldr (zipWith (+)) (fmap (const 0) weights') (zipWith (\beta column -> fmap (* beta) column) betas columns))
+                residuals = zipWith3 (\w p y -> w * (p - y)) weights' predicted results
+                curvatures = zipWith (\w p -> w * p * (1 - p)) weights' predicted
+                gradient = zipWith (+) (fmap (dotted betas) penalized) (fmap (dotted residuals) columns)
+                hessian = zipWith (zipWith (+)) penalized (fmap (\one -> fmap (sum . zipWith3 (\c a b -> c * a * b) curvatures one) columns) columns)
+             in case solve hessian gradient of
+                  Nothing -> betas
+                  Just step ->
+                    let next = zipWith (-) betas step
+                     in if maximum (0 : fmap abs step) < 1e-9 then next else go (left - 1) next
+   in go (50 :: Integer) (fmap (const 0) columns)
 
 -- | The solution of a square linear system, by Gaussian elimination with
 -- partial pivoting; Nothing where it is singular.
 solve :: [[Double]] -> [Double] -> Maybe [Double]
-solve matrix vector = backward <$> forward (zipWith (\r v -> r <> [v]) matrix vector)
-  where
-    forward rows = case rows of
-      [] -> Just []
-      _ -> do
-        let pivot = List.maximumBy (\a b -> compare (abs (head' a)) (abs (head' b))) rows
-            rest = List.delete pivot rows
-        Monad.guard (abs (head' pivot) > 1e-12)
-        let eliminated = fmap (\r -> zipWith (\x y -> x - y * (head' r / head' pivot)) (drop 1 r) (drop 1 pivot)) rest
-        (pivot :) <$> forward eliminated
-    head' entries = Maybe.fromMaybe 0 (Maybe.listToMaybe entries)
-    backward :: [[Double]] -> [Double]
-    backward = Foldable.foldr (\r solved -> maybe solved (\(coefficients, rhs) -> (rhs - dotted (drop 1 coefficients) solved) / head' coefficients : solved) (List.unsnoc r)) []
+solve matrix vector =
+  let forward rows = case rows of
+        [] -> Just []
+        _ -> do
+          let pivot = List.maximumBy (\a b -> compare (abs (head' a)) (abs (head' b))) rows
+              rest = List.delete pivot rows
+          Monad.guard (abs (head' pivot) > 1e-12)
+          let eliminated = fmap (\r -> zipWith (\x y -> x - y * (head' r / head' pivot)) (drop 1 r) (drop 1 pivot)) rest
+          (pivot :) <$> forward eliminated
+      head' entries = Maybe.fromMaybe 0 (Maybe.listToMaybe entries)
+      backward :: [[Double]] -> [Double]
+      backward = Foldable.foldr (\r solved -> maybe solved (\(coefficients, rhs) -> (rhs - dotted (drop 1 coefficients) solved) / head' coefficients : solved) (List.unsnoc r)) []
+   in backward <$> forward (zipWith (\r v -> r <> [v]) matrix vector)

@@ -59,12 +59,13 @@ fromText text
         | Text.null rest -> Left (Text.pack "expected a label after $")
         | otherwise -> Right (Reference.Labelled (Label.MkLabel rest))
       Just _ -> printed Existence.Live text
-  where
-    printed existence named = case Text.Extra.breakOnEnd (Text.pack "#") named of
-      (before, after)
-        | Text.null named -> Left (Text.pack "expected a card name but got an empty string")
-        | Text.null before -> Right (Reference.Printed existence (CardName.MkCardName named) 1)
-        | Text.null after || not (Text.all Char.isDigit after) -> Left (Text.pack "expected a number after # but got " <> after)
-        | otherwise -> case Read.readMaybe (Text.unpack after) :: Maybe Natural.Natural of
-            Nothing -> Left (Text.pack "expected a number after # but got " <> after)
-            Just occurrence -> Right (Reference.Printed existence (CardName.MkCardName (Text.dropEnd 1 before)) occurrence)
+
+printed :: Existence.Existence -> Text.Text -> Either Text.Text Reference.Reference
+printed existence named = case Text.Extra.breakOnEnd (Text.pack "#") named of
+  (before, after)
+    | Text.null named -> Left (Text.pack "expected a card name but got an empty string")
+    | Text.null before -> Right (Reference.Printed existence (CardName.MkCardName named) 1)
+    | Text.null after || not (Text.all Char.isDigit after) -> Left (Text.pack "expected a number after # but got " <> after)
+    | otherwise -> case Read.readMaybe (Text.unpack after) :: Maybe Natural.Natural of
+        Nothing -> Left (Text.pack "expected a number after # but got " <> after)
+        Just occurrence -> Right (Reference.Printed existence (CardName.MkCardName (Text.dropEnd 1 before)) occurrence)

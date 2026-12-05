@@ -281,12 +281,12 @@ orbBoard s registry winter = do
 -- The untap step with every ChooseAnyNumber answered by `pick` over what it
 -- offers and the most it says may be named.
 untapAnswering :: ([ObjectId.ObjectId] -> Maybe Natural.Type.Natural -> Set.Set ObjectId.ObjectId) -> GameState.GameState -> GameState.GameState
-untapAnswering pick gs = S.runPure answer gs (Engine.runTurnBasedActions (Phase.Beginning BeginningStep.Untap))
-  where
-    answer :: Prompt.Prompt r -> r
-    answer p = case p of
-      Prompt.ChooseAnyNumber _ _ _ _ offered atMost _ -> pick offered atMost
-      _ -> S.identityAnswer p
+untapAnswering pick gs =
+  let answer :: Prompt.Prompt r -> r
+      answer p = case p of
+        Prompt.ChooseAnyNumber _ _ _ _ offered atMost _ -> pick offered atMost
+        _ -> S.identityAnswer p
+   in S.runPure answer gs (Engine.runTurnBasedActions (Phase.Beginning BeginningStep.Untap))
 
 -- CR 502.3 / 101.2's CAP (UntapHold.AtMost): Static Orb's "can't untap more
 -- than two permanents", Winter Orb's "more than one land", and the answers

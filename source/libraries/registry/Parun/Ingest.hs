@@ -114,21 +114,21 @@ printedFaces value = do
 -- star's left as the card has it. mtgish's ASTs are a snapshot that drifts
 -- from MTGJSON's current Oracle (#5478). A face no record names is left as it is.
 reprint :: [(Face.Face Card.Card, Maybe Text.Text, Maybe Text.Text)] -> Card.Card -> Card.Card
-reprint records card = card {Card.faces = fmap (\face -> maybe face (set face) (lookup (Face.name face) byName)) (Card.faces card)}
-  where
-    byName = do
-      entry@(record, _, _) <- records
-      pure (Face.name record, entry)
-    number wrap kept = maybe Nothing (either (const kept) (Just . wrap) . literal)
-    set face (record, printedPower, printedToughness) =
-      face
-        { Face.manaCost = Face.manaCost record,
-          Face.colorIndicator = Face.colorIndicator record,
-          Face.typeLine = Face.typeLine record,
-          Face.vanguard = Face.vanguard record,
-          Face.power = number Power.MkPower (Face.power face) printedPower,
-          Face.toughness = number Toughness.MkToughness (Face.toughness face) printedToughness
-        }
+reprint records card =
+  let byName = do
+        entry@(record, _, _) <- records
+        pure (Face.name record, entry)
+      number wrap kept = maybe Nothing (either (const kept) (Just . wrap) . literal)
+      set face (record, printedPower, printedToughness) =
+        face
+          { Face.manaCost = Face.manaCost record,
+            Face.colorIndicator = Face.colorIndicator record,
+            Face.typeLine = Face.typeLine record,
+            Face.vanguard = Face.vanguard record,
+            Face.power = number Power.MkPower (Face.power face) printedPower,
+            Face.toughness = number Toughness.MkToughness (Face.toughness face) printedToughness
+          }
+   in card {Card.faces = fmap (\face -> maybe face (set face) (lookup (Face.name face) byName)) (Card.faces card)}
 
 -- | Every face's Oracle text from the reduction's @texts@, keyed by card name
 -- (faces joined by " // ", as MTGJSON names a card) and face name; and, for a
@@ -137,20 +137,20 @@ reprint records card = card {Card.faces = fmap (\face -> maybe face (set face) (
 -- Dynastorian) is that card, but MTGJSON can drop its reminder text there;
 -- Saw is a face of Smelt // Herd // Saw and a different card of its own.
 texts :: Value.Value -> Either Text.Text (Map.Map (Text.Text, Text.Text) Text.Text, Map.Map Text.Text Text.Text)
-texts value = do
-  entries <- Common.asArray value >>= traverse entry
-  let byFace = Map.fromListWith Set.union (fmap (\(_, name, text) -> (name, Set.singleton text)) entries)
-  pure
-    ( Map.fromList (fmap (\(card, name, text) -> ((card, name), text)) entries),
-      Map.mapMaybe (\set -> case Set.toList set of [one] -> Just one; _ -> Nothing) byFace
-    )
-  where
-    entry v = do
-      fields <- Common.asObject v
-      card <- Common.field "card" fields >>= Common.asText
-      name <- Common.field "name" fields >>= Common.asText
-      text <- Common.field "text" fields >>= Common.asText
-      pure (card, name, text)
+texts value =
+  let entry v = do
+        fields <- Common.asObject v
+        card <- Common.field "card" fields >>= Common.asText
+        name <- Common.field "name" fields >>= Common.asText
+        text <- Common.field "text" fields >>= Common.asText
+        pure (card, name, text)
+   in do
+        entries <- Common.asArray value >>= traverse entry
+        let byFace = Map.fromListWith Set.union (fmap (\(_, name, text) -> (name, Set.singleton text)) entries)
+        pure
+          ( Map.fromList (fmap (\(card, name, text) -> ((card, name), text)) entries),
+            Map.mapMaybe (\set -> case Set.toList set of [one] -> Just one; _ -> Nothing) byFace
+          )
 
 -- | A card as MTGJSON names it: its faces' names joined with " // ", a meld
 -- card's own face alone.
@@ -160,20 +160,19 @@ cardKey = Text.intercalate (Text.pack " // ") . fmap (CardName.unwrap . Face.nam
 -- | Each card's legalities from the reduction's @legalities@, keyed by
 -- 'cardKey', then by pool.
 legalities :: Value.Value -> Either Text.Text (Map.Map Text.Text (Map.Map Text.Text Legality.Legality))
-legalities value = fmap Map.fromList (Common.asArray value >>= traverse entry)
-  where
-    entry v = do
-      fields <- Common.asObject v
-      card <- Common.field "card" fields >>= Common.asText
-      pools <- Common.field "legalities" fields >>= Codec.decode (Common.textMap id Right Legality.Codec.codec)
-      pure (card, pools)
+legalities value =
+  let entry v = do
+        fields <- Common.asObject v
+        card <- Common.field "card" fields >>= Common.asText
+        pools <- Common.field "legalities" fields >>= Codec.decode (Common.textMap id Right Legality.Codec.codec)
+        pure (card, pools)
+   in fmap Map.fromList (Common.asArray value >>= traverse entry)
 
 -- | The card with each face's Oracle text set from 'texts', where it has one.
 stamp :: (Map.Map (Text.Text, Text.Text) Text.Text, Map.Map Text.Text Text.Text) -> Card.Card -> Card.Card
 stamp (exact, byFace) card =
-  card {Card.faces = fmap (\face -> maybe face (\text -> face {Face.oracleText = Just text}) (lookupFace (CardName.unwrap (Face.name face)))) (Card.faces card)}
-  where
-    lookupFace name = Foldable.asum [Map.lookup (cardKey card, name) exact, Map.lookup name byFace]
+  let lookupFace name = Foldable.asum [Map.lookup (cardKey card, name) exact, Map.lookup name byFace]
+   in card {Card.faces = fmap (\face -> maybe face (\text -> face {Face.oracleText = Just text}) (lookupFace (CardName.unwrap (Face.name face)))) (Card.faces card)}
 
 -- | A line of normalised Oracle text as the keyword it names: a bare one, or
 -- one whose payload is a number, a mana cost (CR 107.4) or both, read by
@@ -198,50 +197,49 @@ byPrinted =
 -- | Every keyword the line's last word could be the payload of: "3" in "crew
 -- 3", "{2}{w}" in "ward {2}{w}", "1\8212{1}{w}" in "reinforce 1\8212{1}{w}".
 payloaded :: Text.Text -> [Keyword.Keyword]
-payloaded line = case Text.Extra.breakOn (Text.pack "\8212") payload of
-  (n, rest)
-    | not (Text.null rest) ->
-        ( do
-            a <- number n
-            c <- cost (Text.drop 1 rest)
-            f <- Oracle.Keyword.numberedCostedKeywords
-            pure (f a c)
-        )
-    | otherwise ->
-        ( do
-            a <- number payload
-            f <- Oracle.Keyword.numberedKeywords
-            pure (f a)
-        )
-          <> do
-            c <- cost payload
-            f <- Oracle.Keyword.costedKeywords
-            pure (f c)
-  where
-    payload = snd (Text.Extra.breakOnEnd (Text.pack " ") line)
-    number t = do
-      Monad.guard (not (Text.null t))
-      Monad.guard (Text.all Char.isDigit t)
-      Just n <- [Read.readMaybe (Text.unpack t)]
-      pure n
-    cost t = do
-      Monad.guard (Text.isPrefixOf (Text.pack "{") t)
-      Right m <- [manaCost (Text.toUpper t)]
-      pure (Cost.MkCost {Cost.mana = Just m, Cost.components = []})
+payloaded line =
+  let payload = snd (Text.Extra.breakOnEnd (Text.pack " ") line)
+      number t = do
+        Monad.guard (not (Text.null t))
+        Monad.guard (Text.all Char.isDigit t)
+        Just n <- [Read.readMaybe (Text.unpack t)]
+        pure n
+      cost t = do
+        Monad.guard (Text.isPrefixOf (Text.pack "{") t)
+        Right m <- [manaCost (Text.toUpper t)]
+        pure (Cost.MkCost {Cost.mana = Just m, Cost.components = []})
+   in case Text.Extra.breakOn (Text.pack "\8212") payload of
+        (n, rest)
+          | not (Text.null rest) ->
+              ( do
+                  a <- number n
+                  c <- cost (Text.drop 1 rest)
+                  f <- Oracle.Keyword.numberedCostedKeywords
+                  pure (f a c)
+              )
+          | otherwise ->
+              ( do
+                  a <- number payload
+                  f <- Oracle.Keyword.numberedKeywords
+                  pure (f a)
+              )
+                <> do
+                  c <- cost payload
+                  f <- Oracle.Keyword.costedKeywords
+                  pure (f c)
 
 -- | A type-line word as the enumerated constructor it spells: words joined and
 -- everything but letters dropped, so "Assembly-Worker" is AssemblyWorker and
 -- "Urza's" is Urzas.
 enumWord :: (Bounded a, Enum a, Show a) => String -> Text.Text -> Either Text.Text a
 enumWord kind word =
-  case filter ((== spelled) . show) [minBound .. maxBound] of
-    [x] -> Right x
-    _ -> Left (Text.pack (kind <> ": ") <> word)
-  where
-    spelled = concatMap (filter Char.isAlpha . capitalise . Text.unpack) (Text.split (`elem` " -") word)
-    capitalise s = case s of
-      c : rest -> Char.toUpper c : rest
-      [] -> []
+  let spelled = concatMap (filter Char.isAlpha . capitalise . Text.unpack) (Text.split (`elem` " -") word)
+      capitalise s = case s of
+        c : rest -> Char.toUpper c : rest
+        [] -> []
+   in case filter ((== spelled) . show) [minBound .. maxBound] of
+        [x] -> Right x
+        _ -> Left (Text.pack (kind <> ": ") <> word)
 
 -- | A color indicator's letter (CR 204, CR 105.1).
 colour :: Text.Text -> Either Text.Text Color.Color
@@ -266,10 +264,10 @@ modifier t = maybe (Left (Text.pack "modifier: " <> t)) Right (Read.readMaybe (T
 -- pool writes {0} as a cost of no symbols, which is still a cost, unlike a
 -- land's absent one.
 manaCost :: Text.Text -> Either Text.Text ManaCost.ManaCost
-manaCost t = case Text.uncons t of
-  Nothing -> Right (ManaCost.MkManaCost [])
-  Just _ -> fmap (ManaCost.MkManaCost . filter (/= ManaSymbol.Generic 0)) (traverse symbol (symbols t))
-  where
-    symbols = filter (not . Text.null) . fmap (Text.dropWhile (== '{')) . Text.Extra.splitOn (pure '}')
-    bad s = Left (Text.pack "mana symbol: {" <> s <> Text.pack "}")
-    symbol s = maybe (bad s) Right (ManaSymbolText.symbol s)
+manaCost t =
+  let symbols = filter (not . Text.null) . fmap (Text.dropWhile (== '{')) . Text.Extra.splitOn (pure '}')
+      bad s = Left (Text.pack "mana symbol: {" <> s <> Text.pack "}")
+      symbol s = maybe (bad s) Right (ManaSymbolText.symbol s)
+   in case Text.uncons t of
+        Nothing -> Right (ManaCost.MkManaCost [])
+        Just _ -> fmap (ManaCost.MkManaCost . filter (/= ManaSymbol.Generic 0)) (traverse symbol (symbols t))

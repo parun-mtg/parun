@@ -544,16 +544,15 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
 -- within range" the range cut.
 blockerChooser :: GameState.GameState -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
 blockerChooser gs attackers controller =
-  case (banding, ListUtils.nubOrd (Maybe.mapMaybe (`Projection.controllerOf` gs) banding)) of
-    ([], _) -> pure controller
-    (source : _, controllers) ->
-      let chooser = case controllers of
-            [one] -> one
-            _ -> Game.primaryOf gs (TurnRegisters.activePlayer (GameState.turn gs))
-          live = filter (\pid -> List.elem pid (Game.stillPlaying gs) && any (\c -> Game.inRangeOf c pid gs) controllers) (Turn.activePlayers gs)
-       in fmap (Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs))) (Game.chooseAmong (\decider asked -> Prompt.ChoosePlayer decider asked source) chooser live)
-  where
-    banding = filter (\attacker -> Projection.hasKeyword Keyword.Banding attacker gs) attackers <> Combat.bandingWithOther attackers gs
+  let banding = filter (\attacker -> Projection.hasKeyword Keyword.Banding attacker gs) attackers <> Combat.bandingWithOther attackers gs
+   in case (banding, ListUtils.nubOrd (Maybe.mapMaybe (`Projection.controllerOf` gs) banding)) of
+        ([], _) -> pure controller
+        (source : _, controllers) ->
+          let chooser = case controllers of
+                [one] -> one
+                _ -> Game.primaryOf gs (TurnRegisters.activePlayer (GameState.turn gs))
+              live = filter (\pid -> List.elem pid (Game.stillPlaying gs) && any (\c -> Game.inRangeOf c pid gs) controllers) (Turn.activePlayers gs)
+           in fmap (Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs))) (Game.chooseAmong (\decider asked -> Prompt.ChoosePlayer decider asked source) chooser live)
 
 -- CR 510.1d: a blocking creature assigns combat damage to the creatures it's
 -- blocking, and none at all if it isn't currently blocking any.
@@ -814,19 +813,18 @@ turnUpToAssign entry = do
 -- creature cannot have it (CR 708.2, 613.2b).
 wouldAssign :: GameState.GameState -> Either (ObjectId.ObjectId, AttackTarget.AttackTarget) (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Bool
 wouldAssign gs entry =
-  maybe False (> 0) (Projection.combatDamageAmountOf creature gs) && case entry of
-    Left (attacker, target) ->
-      let attacked = Maybe.isJust (combatRecipient gs attacker target)
-          trample = Projection.hasKeyword Keyword.Trample attacker gs || Projection.hasKeyword Keyword.TrampleOverPlaneswalkers attacker gs
-          blocking = any (`onBattlefield` gs) (Combat.blockersOf attacker gs)
-          asThoughUnblocked = Projection.hasCombatDamageOption CombatDamageOption.AsThoughUnblocked attacker gs
-          toCreature =
-            Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature attacker gs
-              && any (\pid -> any (`Projection.isCreatureOf` gs) (Projection.controls pid gs)) (Defender.defenderOfAttack Projection.viewWithLastKnownAnywhere attacker target gs)
-       in if Combat.isBlocked attacker gs then blocking || ((trample || asThoughUnblocked) && attacked) else attacked || toCreature
-    Right (_, blocked) -> any (`onBattlefield` gs) blocked
-  where
-    creature = either fst fst entry
+  let creature = either fst fst entry
+   in maybe False (> 0) (Projection.combatDamageAmountOf creature gs) && case entry of
+        Left (attacker, target) ->
+          let attacked = Maybe.isJust (combatRecipient gs attacker target)
+              trample = Projection.hasKeyword Keyword.Trample attacker gs || Projection.hasKeyword Keyword.TrampleOverPlaneswalkers attacker gs
+              blocking = any (`onBattlefield` gs) (Combat.blockersOf attacker gs)
+              asThoughUnblocked = Projection.hasCombatDamageOption CombatDamageOption.AsThoughUnblocked attacker gs
+              toCreature =
+                Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature attacker gs
+                  && any (\pid -> any (`Projection.isCreatureOf` gs) (Projection.controls pid gs)) (Defender.defenderOfAttack Projection.viewWithLastKnownAnywhere attacker target gs)
+           in if Combat.isBlocked attacker gs then blocking || ((trample || asThoughUnblocked) && attacked) else attacked || toCreature
+        Right (_, blocked) -> any (`onBattlefield` gs) blocked
 
 -- Can any OTHER attacking creature assigning damage this step pay part of a bar
 -- this one is gated by? The ways CR 702.19b and CR 702.19c let that happen -- a
@@ -1040,11 +1038,10 @@ splitExcess gs event =
 -- dealt "to that creature", and a player has no bar.
 excessDealt :: GameState.GameState -> ObjectId.ObjectId -> [Recipient.Recipient] -> [DamageEvent.DamageEvent] -> Natural.Type.Natural
 excessDealt before source aimed settled =
-  sum (Maybe.mapMaybe excessOn (ListUtils.nubOrd aimed))
-  where
-    excessOn recipient = do
-      bar <- excessThreshold before source recipient
-      pure (Natural.minusSaturating (sum (fmap DamageEvent.amount (filter ((== recipient) . DamageEvent.target) settled))) bar)
+  let excessOn recipient = do
+        bar <- excessThreshold before source recipient
+        pure (Natural.minusSaturating (sum (fmap DamageEvent.amount (filter ((== recipient) . DamageEvent.target) settled))) bar)
+   in sum (Maybe.mapMaybe excessOn (ListUtils.nubOrd aimed))
 
 -- CR 120.10: each event's share of the excess damage its batch dealt a
 -- permanent, against the bar of the board the batch is dealt on, so damage
@@ -1054,24 +1051,24 @@ excessDealt before source aimed settled =
 -- the bar in event order and sum to the permanent's excess; which event carries
 -- it is unobservable, since a trigger on it reads the batch.
 settleExcess :: GameState.GameState -> [DamageEvent.DamageEvent] -> [DamageEvent.DamageEvent]
-settleExcess board events = snd (List.mapAccumL share Map.empty events)
-  where
-    hit ev = Recipient.objectOf (DamageEvent.target ev)
-    bars =
-      Map.fromListWith
-        min
-        ( do
-            ev <- events
-            Just oid <- [hit ev]
-            Just bar <- [excessThreshold board (DamageEvent.source ev) (DamageEvent.target ev)]
-            pure (oid, bar)
-        )
-    share dealtSoFar ev = case hit ev >>= \oid -> fmap ((,) oid) (Map.lookup oid bars) of
-      Nothing -> (dealtSoFar, ev)
-      Just (oid, bar) ->
-        let before = Map.findWithDefault 0 oid dealtSoFar
-            after = before + DamageEvent.amount ev
-         in (Map.insert oid after dealtSoFar, ev {DamageEvent.excess = Natural.minusSaturating after (max bar before)})
+settleExcess board events =
+  let hit ev = Recipient.objectOf (DamageEvent.target ev)
+      bars =
+        Map.fromListWith
+          min
+          ( do
+              ev <- events
+              Just oid <- [hit ev]
+              Just bar <- [excessThreshold board (DamageEvent.source ev) (DamageEvent.target ev)]
+              pure (oid, bar)
+          )
+      share dealtSoFar ev = case hit ev >>= \oid -> fmap ((,) oid) (Map.lookup oid bars) of
+        Nothing -> (dealtSoFar, ev)
+        Just (oid, bar) ->
+          let before = Map.findWithDefault 0 oid dealtSoFar
+              after = before + DamageEvent.amount ev
+           in (Map.insert oid after dealtSoFar, ev {DamageEvent.excess = Natural.minusSaturating after (max bar before)})
+   in snd (List.mapAccumL share Map.empty events)
 
 -- CR 120.3: carry out a batch of damage events' results -- mark damage on
 -- creatures (CR 120.3e), drain life from players (CR 120.3a), take loyalty and

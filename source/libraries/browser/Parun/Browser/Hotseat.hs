@@ -318,128 +318,128 @@ keepingLevel levelRef seatRef run = run `Exception.finally` (IORef.readIORef sea
 -- leaves at once where it can (Web.Question.MkConceded) goes to `concede`,
 -- and answers nothing where it did, else passes.
 exchange :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO Bool) -> Protocol.Exchange IO
-exchange lookUp page seatRef leave concede request = do
-  fmap (fmap Right) $ do
-    Monad.forM_ (Request.view request) $ IORef.modifyIORef' seatRef . Seat.witness
-    IORef.modifyIORef' seatRef (Seat.keepAsked request)
-    state <- IORef.readIORef seatRef
-    let seat = Question.seat $ Request.question request
-        auto = if Map.member seat (Seat.paying state) || Seat.level state == Web.Question.MkAutoPass then Web.Question.paying (Map.lookup seat (Seat.paying state)) request else Nothing
-        kind = Question.kind $ Request.question request
-        -- The seat's own stop (Web.Question.passesFor).
-        (skipped, kept) = maybe (Nothing, Nothing) (`Web.Question.passesFor` request) (Map.lookup seat (Seat.skipping state))
-        -- Auto's source question, kept for the mana its source then makes.
-        paid
-          | Maybe.isNothing auto = Map.delete seat
-          | kind == Text.pack "ChooseManaSource" = Map.insert seat request
-          | otherwise = id
-    IORef.writeIORef seatRef state {Seat.paying = paid (Seat.paying state), Seat.skipping = Map.alter (const kept) seat (Seat.skipping state)}
-    let -- The board as it stands, while the seat is not asked: redrawn only
-        -- when what it shows changed, not at every pass of priority, and
-        -- only while the screen faces the seat, or one the same person plays,
-        -- else what it last showed stays.
-        watch reply = do
-          heedWatched
-          Monad.forM_ (Request.view request) $ \shown -> do
-            now <- IORef.readIORef seatRef
-            let seen = shown {PlayerView.priority = Nothing}
-                facingNow = if Web.Question.handsOver (Seat.yours now) (Seat.facing now) seat then Seat.facing now else Just seat
-            shownClocks <- facesOf now
-            Monad.when (Seat.watched now /= Just seen) . Monad.forM_ (Web.Question.watching (Seat.names now) facingNow [] (Set.member seat (Seat.conceding now)) request (Seat.watchedScreen lookUp seat now shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request now}) $ \board -> do
-              IORef.writeIORef seatRef now {Seat.watched = Just seen}
-              Browser.display page (fmap Screen.MkQuestion board)
-          pure (Just reply)
-        conceded = if Set.member seat (Seat.conceding state) && kind == Text.pack "Concede" then Just (R.Text (Text.pack "Concedes")) else Nothing
-    case (Monad.mplus conceded (Web.Question.automatic (Seat.level state) request), auto, skipped) of
-      (Just reply, _, _) -> watch reply
-      (_, Just reply, _) -> watch reply
-      (_, _, Just reply) -> watch reply
-      _ -> do
-        Monad.when (Web.Question.handsOver (Seat.yours state) (Seat.facing state) seat) $ do
-          Browser.display page . fmap Screen.MkQuestion $ Web.Question.handOff (Seat.names state) request
-          untilReady
-          -- What the last person read or picked is theirs.
-          IORef.modifyIORef' seatRef $ \s -> s {Seat.onScreen = Nothing}
-        IORef.modifyIORef' seatRef $ \s -> s {Seat.facing = Just seat}
-        -- A tap made while the board was only being watched is handled as
-        -- then (Seat.heed), else dropped.
-        heedWatched
-        -- The question replaces the watched board, which is drawn afresh after.
-        IORef.modifyIORef' seatRef $ \st -> st {Seat.watched = Nothing}
-        reply <- answer request
-        IORef.modifyIORef' seatRef $ \s -> s {Seat.onScreen = fmap (\(_, screen) -> (Nothing, screen)) (Seat.onScreen s)}
-        -- Only what the seat decided itself, so the log's new entries and
-        -- a turn begun since (Web.Question.turnBegun) outlast a pass made
-        -- for it.
-        IORef.modifyIORef' seatRef $ \s -> s {Seat.decided = Map.insert seat (Seq.length (Seat.loggedFor seat s)) (Seat.decided s)}
-        pure reply
-  where
-    -- The taps made while the seat watched, handled as then (Seat.heed).
-    heedWatched = Browser.flush page >>= heedTaps lookUp seatRef leave concede
-    untilReady = Browser.next page >>= \(event, _) -> Monad.unless (event == Screen.MkQuestion Web.Question.MkReady) untilReady
-    -- The screen last drawn carried onto the request (Web.Question.replaced).
-    answer pending = do
-      state <- IORef.readIORef seatRef
-      let start = maybe Web.Question.blank {Web.Question.selected = Web.Question.initial pending} (\(old, screen) -> Web.Question.replaced old pending screen) (Seat.onScreen state)
-      asking pending (Web.Question.selected start) (Seat.readOn lookUp pending state) (Web.Question.focus start) (Web.Question.query start)
-    asking pending picked reading focus typed = do
-      state <- IORef.readIORef seatRef
-      shownClocks <- facesOf state
-      let asked = Question.seat (Request.question pending)
-          screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written lookUp) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed
-      IORef.writeIORef seatRef state {Seat.onScreen = Just (Just pending, screen)}
-      Browser.display page . fmap Screen.MkQuestion $ Web.Question.view (Seat.names state) pending screen
-      (event, value) <- Browser.next page
-      case event of
-        Screen.MkQuestion (Web.Question.MkRead object)
-          | Just r <- Seat.readingOf lookUp pending object True -> asking pending picked (Just r) focus typed
-        -- A preview shows only while no tapped sheet is open, and ends only
-        -- itself, never the tapped sheet (the pointer leaving the tile for
-        -- that sheet's scrim ends a preview).
-        Screen.MkQuestion (Web.Question.MkPeek object)
-          | maybe True (not . Web.Card.pinned) reading,
-            Just r <- Seat.readingOf lookUp pending object False ->
-              asking pending picked (Just r) focus typed
-          | otherwise -> asking pending picked reading focus typed
-        Screen.MkQuestion Web.Question.MkUnpeek
-          | maybe False (not . Web.Card.pinned) reading -> asking pending picked Nothing focus typed
-          | otherwise -> asking pending picked reading focus typed
-        -- The home screen runs here, the question waiting; giving the game
-        -- up unwinds it (game).
-        Screen.MkQuestion Web.Question.MkHome -> do
-          left <- leave (Request.view pending)
-          case left of
-            MkResume -> asking pending picked reading focus typed
-            MkAbandon -> Exception.Extra.throw Abandoned.MkAbandonedGame
-        Screen.MkQuestion e -> case Web.Question.step (Seat.names state) pending picked e value of
-          Web.Question.MkReplied answered -> do
-            Monad.when (e == Web.Question.MkAuto) . IORef.modifyIORef' seatRef $ \s -> s {Seat.paying = Map.insert asked pending (Seat.paying s)}
-            case e of
-              Web.Question.MkSkip stop -> IORef.modifyIORef' seatRef $ \s -> s {Seat.skipping = Map.insert asked stop (Seat.skipping s)}
-              _ -> pure ()
-            Monad.when (e == Web.Question.MkConcede) . IORef.modifyIORef' seatRef $ \s -> s {Seat.conceding = Set.insert asked (Seat.conceding s)}
-            pure (Just answered)
-          Web.Question.MkConceded -> do
-            left <- concedeAtOnce seatRef concede asked
-            -- Not left at once: passes, conceding at its next concession
-            -- question.
-            pure (if left then Nothing else fmap R.Number (Web.Question.passIndex pending))
-          -- A pick made from the card's sheet leaves the sheet open.
-          Web.Question.MkPicking now -> do
-            case e of
-              Web.Question.MkLevel l -> IORef.modifyIORef' seatRef $ \st -> st {Seat.level = l}
-              _ -> pure ()
-            asking pending now (if isToggle e then reading else Nothing) (focusAfter e focus) (if e == Web.Question.MkFilter then value else typed)
-          Web.Question.MkRefused problem -> asking pending {Request.problem = Just problem} picked Nothing focus typed
-        _ -> asking pending picked reading focus typed
-    focusAfter e focus = case e of
-      Web.Question.MkFocus g -> if focus == Just g then Nothing else Just g
-      Web.Question.MkClear -> Nothing
-      _ -> focus
-    isToggle e = case e of
-      Web.Question.MkToggle _ _ -> True
-      Web.Question.MkFocus _ -> True
-      _ -> False
+exchange lookUp page seatRef leave concede request =
+  let -- The taps made while the seat watched, handled as then (Seat.heed).
+      heedWatched = Browser.flush page >>= heedTaps lookUp seatRef leave concede
+      untilReady = Browser.next page >>= \(event, _) -> Monad.unless (event == Screen.MkQuestion Web.Question.MkReady) untilReady
+      -- The screen last drawn carried onto the request (Web.Question.replaced).
+      answer pending = do
+        state <- IORef.readIORef seatRef
+        let start = maybe Web.Question.blank {Web.Question.selected = Web.Question.initial pending} (\(old, screen) -> Web.Question.replaced old pending screen) (Seat.onScreen state)
+        asking pending (Web.Question.selected start) (Seat.readOn lookUp pending state) (Web.Question.focus start) (Web.Question.query start)
+      asking pending picked reading focus typed = do
+        state <- IORef.readIORef seatRef
+        shownClocks <- facesOf state
+        let asked = Question.seat (Request.question pending)
+            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written lookUp) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed
+        IORef.writeIORef seatRef state {Seat.onScreen = Just (Just pending, screen)}
+        Browser.display page . fmap Screen.MkQuestion $ Web.Question.view (Seat.names state) pending screen
+        (event, value) <- Browser.next page
+        case event of
+          Screen.MkQuestion (Web.Question.MkRead object)
+            | Just r <- Seat.readingOf lookUp pending object True -> asking pending picked (Just r) focus typed
+          -- A preview shows only while no tapped sheet is open, and ends only
+          -- itself, never the tapped sheet (the pointer leaving the tile for
+          -- that sheet's scrim ends a preview).
+          Screen.MkQuestion (Web.Question.MkPeek object)
+            | maybe True (not . Web.Card.pinned) reading,
+              Just r <- Seat.readingOf lookUp pending object False ->
+                asking pending picked (Just r) focus typed
+            | otherwise -> asking pending picked reading focus typed
+          Screen.MkQuestion Web.Question.MkUnpeek
+            | maybe False (not . Web.Card.pinned) reading -> asking pending picked Nothing focus typed
+            | otherwise -> asking pending picked reading focus typed
+          -- The home screen runs here, the question waiting; giving the game
+          -- up unwinds it (game).
+          Screen.MkQuestion Web.Question.MkHome -> do
+            left <- leave (Request.view pending)
+            case left of
+              MkResume -> asking pending picked reading focus typed
+              MkAbandon -> Exception.Extra.throw Abandoned.MkAbandonedGame
+          Screen.MkQuestion e -> case Web.Question.step (Seat.names state) pending picked e value of
+            Web.Question.MkReplied answered -> do
+              Monad.when (e == Web.Question.MkAuto) . IORef.modifyIORef' seatRef $ \s -> s {Seat.paying = Map.insert asked pending (Seat.paying s)}
+              case e of
+                Web.Question.MkSkip stop -> IORef.modifyIORef' seatRef $ \s -> s {Seat.skipping = Map.insert asked stop (Seat.skipping s)}
+                _ -> pure ()
+              Monad.when (e == Web.Question.MkConcede) . IORef.modifyIORef' seatRef $ \s -> s {Seat.conceding = Set.insert asked (Seat.conceding s)}
+              pure (Just answered)
+            Web.Question.MkConceded -> do
+              left <- concedeAtOnce seatRef concede asked
+              -- Not left at once: passes, conceding at its next concession
+              -- question.
+              pure (if left then Nothing else fmap R.Number (Web.Question.passIndex pending))
+            -- A pick made from the card's sheet leaves the sheet open.
+            Web.Question.MkPicking now -> do
+              case e of
+                Web.Question.MkLevel l -> IORef.modifyIORef' seatRef $ \st -> st {Seat.level = l}
+                _ -> pure ()
+              asking pending now (if isToggle e then reading else Nothing) (focusAfter e focus) (if e == Web.Question.MkFilter then value else typed)
+            Web.Question.MkRefused problem -> asking pending {Request.problem = Just problem} picked Nothing focus typed
+          _ -> asking pending picked reading focus typed
+      focusAfter e focus = case e of
+        Web.Question.MkFocus g -> if focus == Just g then Nothing else Just g
+        Web.Question.MkClear -> Nothing
+        _ -> focus
+      isToggle e = case e of
+        Web.Question.MkToggle _ _ -> True
+        Web.Question.MkFocus _ -> True
+        _ -> False
+   in do
+        fmap (fmap Right) $ do
+          Monad.forM_ (Request.view request) $ IORef.modifyIORef' seatRef . Seat.witness
+          IORef.modifyIORef' seatRef (Seat.keepAsked request)
+          state <- IORef.readIORef seatRef
+          let seat = Question.seat $ Request.question request
+              auto = if Map.member seat (Seat.paying state) || Seat.level state == Web.Question.MkAutoPass then Web.Question.paying (Map.lookup seat (Seat.paying state)) request else Nothing
+              kind = Question.kind $ Request.question request
+              -- The seat's own stop (Web.Question.passesFor).
+              (skipped, kept) = maybe (Nothing, Nothing) (`Web.Question.passesFor` request) (Map.lookup seat (Seat.skipping state))
+              -- Auto's source question, kept for the mana its source then makes.
+              paid
+                | Maybe.isNothing auto = Map.delete seat
+                | kind == Text.pack "ChooseManaSource" = Map.insert seat request
+                | otherwise = id
+          IORef.writeIORef seatRef state {Seat.paying = paid (Seat.paying state), Seat.skipping = Map.alter (const kept) seat (Seat.skipping state)}
+          let -- The board as it stands, while the seat is not asked: redrawn only
+              -- when what it shows changed, not at every pass of priority, and
+              -- only while the screen faces the seat, or one the same person plays,
+              -- else what it last showed stays.
+              watch reply = do
+                heedWatched
+                Monad.forM_ (Request.view request) $ \shown -> do
+                  now <- IORef.readIORef seatRef
+                  let seen = shown {PlayerView.priority = Nothing}
+                      facingNow = if Web.Question.handsOver (Seat.yours now) (Seat.facing now) seat then Seat.facing now else Just seat
+                  shownClocks <- facesOf now
+                  Monad.when (Seat.watched now /= Just seen) . Monad.forM_ (Web.Question.watching (Seat.names now) facingNow [] (Set.member seat (Seat.conceding now)) request (Seat.watchedScreen lookUp seat now shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request now}) $ \board -> do
+                    IORef.writeIORef seatRef now {Seat.watched = Just seen}
+                    Browser.display page (fmap Screen.MkQuestion board)
+                pure (Just reply)
+              conceded = if Set.member seat (Seat.conceding state) && kind == Text.pack "Concede" then Just (R.Text (Text.pack "Concedes")) else Nothing
+          case (Monad.mplus conceded (Web.Question.automatic (Seat.level state) request), auto, skipped) of
+            (Just reply, _, _) -> watch reply
+            (_, Just reply, _) -> watch reply
+            (_, _, Just reply) -> watch reply
+            _ -> do
+              Monad.when (Web.Question.handsOver (Seat.yours state) (Seat.facing state) seat) $ do
+                Browser.display page . fmap Screen.MkQuestion $ Web.Question.handOff (Seat.names state) request
+                untilReady
+                -- What the last person read or picked is theirs.
+                IORef.modifyIORef' seatRef $ \s -> s {Seat.onScreen = Nothing}
+              IORef.modifyIORef' seatRef $ \s -> s {Seat.facing = Just seat}
+              -- A tap made while the board was only being watched is handled as
+              -- then (Seat.heed), else dropped.
+              heedWatched
+              -- The question replaces the watched board, which is drawn afresh after.
+              IORef.modifyIORef' seatRef $ \st -> st {Seat.watched = Nothing}
+              reply <- answer request
+              IORef.modifyIORef' seatRef $ \s -> s {Seat.onScreen = fmap (\(_, screen) -> (Nothing, screen)) (Seat.onScreen s)}
+              -- Only what the seat decided itself, so the log's new entries and
+              -- a turn begun since (Web.Question.turnBegun) outlast a pass made
+              -- for it.
+              IORef.modifyIORef' seatRef $ \s -> s {Seat.decided = Map.insert seat (Seq.length (Seat.loggedFor seat s)) (Seat.decided s)}
+              pure reply
 
 -- | Seat `seat` conceding at once where it can (Web.Question.MkConceded),
 -- kept among those that conceded, then given to `concede`.
@@ -472,21 +472,21 @@ awaiting lookUp page seatRef leave concede deciders decide = do
 -- kept for that seat's next concession question (exchange) and given to
 -- `concede` at once.
 watcher :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> (Seat.Seat -> [PlayerId.PlayerId]) -> (IO (), (Screen.Event, Text.Text) -> IO ())
-watcher lookUp page seatRef leave concede deciders = (draw, tap)
-  where
-    draw = do
-      state <- IORef.readIORef seatRef
-      shownClocks <- facesOf state
-      -- The board watched next is drawn afresh, over this one; its log
-      -- is read.
-      IORef.writeIORef seatRef (maybe id Seat.witness (Seat.current state >>= Request.view) state) {Seat.watched = Nothing}
-      let board = do
-            request <- Seat.current state
-            shown <- Request.view request
-            Web.Question.watching (Seat.names state) (Seat.facing state) (deciders state) (any (`Set.member` Seat.conceding state) (Seat.facing state)) request (Seat.watchedScreen lookUp (Question.seat (Request.question request)) state shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request state}
-      Browser.display page (maybe (message [Text.pack (Web.Question.waitingOn (Seat.names state) (deciders state))]) (fmap Screen.MkQuestion) board)
-    -- Every tap redraws the page, which a tap shows busy until then.
-    tap (event, _) = heedTaps lookUp seatRef leave concede [event] >> draw
+watcher lookUp page seatRef leave concede deciders =
+  let draw = do
+        state <- IORef.readIORef seatRef
+        shownClocks <- facesOf state
+        -- The board watched next is drawn afresh, over this one; its log
+        -- is read.
+        IORef.writeIORef seatRef (maybe id Seat.witness (Seat.current state >>= Request.view) state) {Seat.watched = Nothing}
+        let board = do
+              request <- Seat.current state
+              shown <- Request.view request
+              Web.Question.watching (Seat.names state) (Seat.facing state) (deciders state) (any (`Set.member` Seat.conceding state) (Seat.facing state)) request (Seat.watchedScreen lookUp (Question.seat (Request.question request)) state shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request state}
+        Browser.display page (maybe (message [Text.pack (Web.Question.waitingOn (Seat.names state) (deciders state))]) (fmap Screen.MkQuestion) board)
+      -- Every tap redraws the page, which a tap shows busy until then.
+      tap (event, _) = heedTaps lookUp seatRef leave concede [event] >> draw
+   in (draw, tap)
 
 -- | Taps made while the board was only watched, handled (Seat.heed): a
 -- concession given to `concede` at once, and the home screen run through

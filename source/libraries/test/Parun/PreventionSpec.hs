@@ -781,7 +781,7 @@ atLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameS
 atLife pid n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) pid (GameState.players gs)}
 
 -- Apply one damage batch under a given interpreter. Top-level rather than a
--- `where` binding because the answer is rank-2 and GHC will not infer it.
+-- local binding because the answer is rank-2 and GHC will not infer it.
 settleDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> [DamageEvent.DamageEvent] -> GameState.GameState
 settleDamage answer gs batch = S.runPure answer gs (Damage.applyDamage Settle.none batch)
 

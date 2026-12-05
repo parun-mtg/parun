@@ -2138,197 +2138,197 @@ countingX who p = case p of
 -- not a missing question but a free {X}: Cinder Elemental would cost {R} and deal
 -- nothing, and every mana assertion below would read 1 instead of n.
 variableActivationCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-variableActivationCostSpec s registry = Spec.describe s "VariableActivationCost" $ do
-  Spec.it s "CR 601.2b/602.2b whole card: Cinder Elemental at X=2 pays {2}{R} and deals 2" $ do
-    (cinder, srcId, g1) <- cinderBoard s registry 3
-    let after =
-          snd
-            ( Engine.runGamePure
-                (answerXAt 2 S.bob)
-                g1
-                (do Activate.activateAbility S.alice srcId (theAbility cinder); Stack.resolveTop)
-            )
-    Spec.assertEqWith s "bob took the announced 2, not 0" (S.lifeOf S.bob after) (Just 18)
-    Spec.assertEqWith s "all three Mountains paid the {2}{R}" (S.tappedCount S.alice after) 3
-    Spec.assertBool s (not (Set.member srcId (GameState.battlefield after))) "and the cost really sacrificed it"
-    Spec.assertEqWith s "stack empty after resolution" (TurnRegisters.stack (GameState.turn after)) []
+variableActivationCostSpec s registry =
+  let -- alice with a settled Synthetic Twin Capacitor, `energy` energy counters
+      -- and a library to draw from, holding priority.
+      capacitorBoard energy = do
+        capacitor <- S.printingOf s registry "Synthetic Twin Capacitor"
+        mountain <- S.printingOf s registry "Mountain"
+        let (srcId, g0) = S.addPermanent capacitor S.alice (S.landsInPlay mountain 0)
+            g1 = List.foldl' (\gs _ -> snd (S.addLibraryCard mountain S.alice gs)) g0 [1 .. 6 :: Int]
+            g2 = S.addPlayerCounter PlayerCounterKind.Energy energy S.alice g1
+        pure
+          ( capacitor,
+            srcId,
+            g2
+              { GameState.turn =
+                  (GameState.turn g2)
+                    { TurnRegisters.priority = Just S.alice
+                    }
+              }
+          )
+      -- sphinxBoard at two energy with an Aether Hub beside the lands, activated
+      -- at X = 2 and resolved; `viaHub` is whether the window names the Hub
+      -- wherever it is offered or never does.
+      hubAtTwo viaHub = do
+        (sphinx, srcId, g1) <- sphinxBoard s registry 2
+        hub <- S.printingOf s registry "Aether Hub"
+        let (hubId, g2) = S.addPermanent hub S.alice g1
+            naming :: Prompt.Prompt r -> r
+            naming p = case p of
+              Prompt.ChooseManaSource _ _ _ candidates _ ->
+                let wanted c = (c == hubId) == viaHub
+                 in Just (Maybe.fromMaybe (NonEmpty.head candidates) (List.find wanted (NonEmpty.toList candidates)))
+              _ -> answerXMakingBlue 2 S.bob p
+            after = snd (Engine.runGamePure naming g2 (Activate.activateAbility S.alice srcId (theAbility sphinx) >> Stack.resolveTop))
+        pure after
+   in Spec.describe s "VariableActivationCost" $ do
+        Spec.it s "CR 601.2b/602.2b whole card: Cinder Elemental at X=2 pays {2}{R} and deals 2" $ do
+          (cinder, srcId, g1) <- cinderBoard s registry 3
+          let after =
+                snd
+                  ( Engine.runGamePure
+                      (answerXAt 2 S.bob)
+                      g1
+                      (do Activate.activateAbility S.alice srcId (theAbility cinder); Stack.resolveTop)
+                  )
+          Spec.assertEqWith s "bob took the announced 2, not 0" (S.lifeOf S.bob after) (Just 18)
+          Spec.assertEqWith s "all three Mountains paid the {2}{R}" (S.tappedCount S.alice after) 3
+          Spec.assertBool s (not (Set.member srcId (GameState.battlefield after))) "and the cost really sacrificed it"
+          Spec.assertEqWith s "stack empty after resolution" (TurnRegisters.stack (GameState.turn after)) []
 
-  -- CR 601.2b's announced value is STAMPED, and this is the read half of #544's
-  -- gap: the value reaches the effect through the ABILITY object's bindings, and
-  -- the source permanent it names is in a graveyard by then, sacrificed to pay.
-  Spec.it s "CR 601.2b the announced X is stamped on the ability object, not the source" $ do
-    (cinder, srcId, g1) <- cinderBoard s registry 4
-    let after = snd (Engine.runGamePure (answerXAt 3 S.bob) g1 (Activate.activateAbility S.alice srcId (theAbility cinder)))
-    Spec.assertBool s (Maybe.isNothing (Game.lookupObject srcId after)) "the source id names nothing"
-    case TurnRegisters.stack (GameState.turn after) of
-      [] -> Spec.assertFailure s "expected the ability on the stack"
-      top : _ -> case Game.lookupObject top after of
-        Nothing -> Spec.assertFailure s "stack id should resolve"
-        Just obj -> Spec.assertEqWith s "amount bound" (Binding.amountOf Binding.variableX (Object.bindings obj)) (Just 3)
+        -- CR 601.2b's announced value is STAMPED, and this is the read half of #544's
+        -- gap: the value reaches the effect through the ABILITY object's bindings, and
+        -- the source permanent it names is in a graveyard by then, sacrificed to pay.
+        Spec.it s "CR 601.2b the announced X is stamped on the ability object, not the source" $ do
+          (cinder, srcId, g1) <- cinderBoard s registry 4
+          let after = snd (Engine.runGamePure (answerXAt 3 S.bob) g1 (Activate.activateAbility S.alice srcId (theAbility cinder)))
+          Spec.assertBool s (Maybe.isNothing (Game.lookupObject srcId after)) "the source id names nothing"
+          case TurnRegisters.stack (GameState.turn after) of
+            [] -> Spec.assertFailure s "expected the ability on the stack"
+            top : _ -> case Game.lookupObject top after of
+              Nothing -> Spec.assertFailure s "stack id should resolve"
+              Just obj -> Spec.assertEqWith s "amount bound" (Binding.amountOf Binding.variableX (Object.bindings obj)) (Just 3)
 
-  Spec.it s "CR 734.1 a withdrawal at the ability's X rewinds the activation, its source unsacrificed and nothing tapped" $ do
-    (cinder, srcId, g1) <- cinderBoard s registry 4
-    let after = snd (Engine.runGamePure withdrawsAtX g1 (Activate.activateAbility S.alice srcId (theAbility cinder)))
-    Spec.assertBool s (Set.member srcId (GameState.battlefield after)) "the source is still on the battlefield"
-    Spec.assertEqWith s "no Mountain tapped" (S.tappedCount S.alice after) 0
-    Spec.assertEqWith s "nothing on the stack" (TurnRegisters.stack (GameState.turn after)) []
+        Spec.it s "CR 734.1 a withdrawal at the ability's X rewinds the activation, its source unsacrificed and nothing tapped" $ do
+          (cinder, srcId, g1) <- cinderBoard s registry 4
+          let after = snd (Engine.runGamePure withdrawsAtX g1 (Activate.activateAbility S.alice srcId (theAbility cinder)))
+          Spec.assertBool s (Set.member srcId (GameState.battlefield after)) "the source is still on the battlefield"
+          Spec.assertEqWith s "no Mountain tapped" (S.tappedCount S.alice after) 0
+          Spec.assertEqWith s "nothing on the stack" (TurnRegisters.stack (GameState.turn after)) []
 
-  -- The bound is what the BOARD can pay, so it moves with the board: {X}{R} off
-  -- four Mountains admits X=3, off six admits X=5, and off the one Mountain that
-  -- only just makes the ability activatable admits nothing but CR 601.2b's floor.
-  -- No constant, and nothing read off the printed cost, satisfies all three.
-  Spec.it s "CR 601.2b the ChooseX bound is the greatest X the board can pay" $ do
-    let boundsOff n = do
-          (cinder, srcId, g1) <- cinderBoard s registry n
-          pure (State.execState (Engine.runGame (answerAtBound S.bob) g1 (Activate.activateAbility S.alice srcId (theAbility cinder))) [])
-    four <- boundsOff 4
-    six <- boundsOff 6
-    one <- boundsOff 1
-    Spec.assertEqWith s "four Mountains bound X at 3" four [3]
-    Spec.assertEqWith s "six Mountains bound X at 5" six [5]
-    Spec.assertEqWith s "one Mountain bounds X at 0" one [0]
+        -- The bound is what the BOARD can pay, so it moves with the board: {X}{R} off
+        -- four Mountains admits X=3, off six admits X=5, and off the one Mountain that
+        -- only just makes the ability activatable admits nothing but CR 601.2b's floor.
+        -- No constant, and nothing read off the printed cost, satisfies all three.
+        Spec.it s "CR 601.2b the ChooseX bound is the greatest X the board can pay" $ do
+          let boundsOff n = do
+                (cinder, srcId, g1) <- cinderBoard s registry n
+                pure (State.execState (Engine.runGame (answerAtBound S.bob) g1 (Activate.activateAbility S.alice srcId (theAbility cinder))) [])
+          four <- boundsOff 4
+          six <- boundsOff 6
+          one <- boundsOff 1
+          Spec.assertEqWith s "four Mountains bound X at 3" four [3]
+          Spec.assertEqWith s "six Mountains bound X at 5" six [5]
+          Spec.assertEqWith s "one Mountain bounds X at 0" one [0]
 
-  -- The bound is PAYABLE and not merely reported: announcing exactly it activates
-  -- the ability, taps every Mountain, and resolves. An off-by-one bound would
-  -- reverse the activation here (CR 602.2) and leave bob at 20.
-  Spec.it s "CR 601.2b announcing X at the bound activates the ability and resolves it" $ do
-    (cinder, srcId, g1) <- cinderBoard s registry 4
-    let act = do Activate.activateAbility S.alice srcId (theAbility cinder); Stack.resolveTop
-        after = snd (State.evalState (Engine.runGame (answerAtBound S.bob) g1 act) [])
-    Spec.assertEqWith s "bob at 17, so the bound of 3 was announced and paid" (S.lifeOf S.bob after) (Just 17)
-    Spec.assertEqWith s "all four Mountains paid the {3}{R}" (S.tappedCount S.alice after) 4
+        -- The bound is PAYABLE and not merely reported: announcing exactly it activates
+        -- the ability, taps every Mountain, and resolves. An off-by-one bound would
+        -- reverse the activation here (CR 602.2) and leave bob at 20.
+        Spec.it s "CR 601.2b announcing X at the bound activates the ability and resolves it" $ do
+          (cinder, srcId, g1) <- cinderBoard s registry 4
+          let act = do Activate.activateAbility S.alice srcId (theAbility cinder); Stack.resolveTop
+              after = snd (State.evalState (Engine.runGame (answerAtBound S.bob) g1 act) [])
+          Spec.assertEqWith s "bob at 17, so the bound of 3 was announced and paid" (S.lifeOf S.bob after) (Just 17)
+          Spec.assertEqWith s "all four Mountains paid the {3}{R}" (S.tappedCount S.alice after) 4
 
-  -- The assertion that keeps the bound honest. It is ADVISORY: CR 601.2b lets the
-  -- player announce the value of the variable freely, so one more than the bound
-  -- is announced, is unaffordable, and reverses the whole activation -- CR 602.2's
-  -- "the activation is illegal; the game returns to the moment before that ability
-  -- started to be activated". A bound quietly turned into a clamp would deal 3
-  -- damage and tap four Mountains here.
-  Spec.it s "CR 602.2 the bound does not clamp: X one above it is a no-op" $ do
-    (cinder, srcId, g1) <- cinderBoard s registry 4
-    let after = snd (Engine.runGamePure (answerAboveBound S.bob) g1 (Activate.activateAbility S.alice srcId (theAbility cinder)))
-    Spec.assertBool s (Set.member srcId (GameState.battlefield after)) "the Elemental was not sacrificed"
-    Spec.assertEqWith s "and not tapped" (fmap Object.tapped (Game.lookupObject srcId after)) (Just TapState.Untapped)
-    Spec.assertEqWith s "no mana spent" (S.tappedCount S.alice after) 0
-    Spec.assertEqWith s "bob unharmed" (S.lifeOf S.bob after) (Just 20)
-    Spec.assertEqWith s "and nothing was left on the stack" (TurnRegisters.stack (GameState.turn after)) []
+        -- The assertion that keeps the bound honest. It is ADVISORY: CR 601.2b lets the
+        -- player announce the value of the variable freely, so one more than the bound
+        -- is announced, is unaffordable, and reverses the whole activation -- CR 602.2's
+        -- "the activation is illegal; the game returns to the moment before that ability
+        -- started to be activated". A bound quietly turned into a clamp would deal 3
+        -- damage and tap four Mountains here.
+        Spec.it s "CR 602.2 the bound does not clamp: X one above it is a no-op" $ do
+          (cinder, srcId, g1) <- cinderBoard s registry 4
+          let after = snd (Engine.runGamePure (answerAboveBound S.bob) g1 (Activate.activateAbility S.alice srcId (theAbility cinder)))
+          Spec.assertBool s (Set.member srcId (GameState.battlefield after)) "the Elemental was not sacrificed"
+          Spec.assertEqWith s "and not tapped" (fmap Object.tapped (Game.lookupObject srcId after)) (Just TapState.Untapped)
+          Spec.assertEqWith s "no mana spent" (S.tappedCount S.alice after) 0
+          Spec.assertEqWith s "bob unharmed" (S.lifeOf S.bob after) (Just 20)
+          Spec.assertEqWith s "and nothing was left on the stack" (TurnRegisters.stack (GameState.turn after)) []
 
-  -- WHERE the reversal happens, which the no-op above cannot see. CR 602.2 puts it
-  -- at the step the player is unable to comply with, and the announced value of X
-  -- is the first step that can be one -- activatability measured the cost at CR
-  -- 601.2b's X=0 floor, the only value it can know before the announcement exists.
-  -- So the activation ends there, and CR 601.2c's target question is never put to a
-  -- player whose ability is already lost.
-  Spec.it s "CR 602.2 an unaffordable X ends the activation before CR 601.2c's targets are asked for" $ do
-    (cinder, srcId, g1) <- cinderBoard s registry 4
-    let asked offset = State.execState (Engine.runGame (answerAtBoundOffsetCounting offset S.bob) g1 (Activate.activateAbility S.alice srcId (theAbility cinder))) 0
-    Spec.assertEqWith s "at the bound the activation goes on and asks for its target" (asked 0) 1
-    Spec.assertEqWith s "one above it, there is nothing left to target for" (asked 1) 0
+        -- WHERE the reversal happens, which the no-op above cannot see. CR 602.2 puts it
+        -- at the step the player is unable to comply with, and the announced value of X
+        -- is the first step that can be one -- activatability measured the cost at CR
+        -- 601.2b's X=0 floor, the only value it can know before the announcement exists.
+        -- So the activation ends there, and CR 601.2c's target question is never put to a
+        -- player whose ability is already lost.
+        Spec.it s "CR 602.2 an unaffordable X ends the activation before CR 601.2c's targets are asked for" $ do
+          (cinder, srcId, g1) <- cinderBoard s registry 4
+          let asked offset = State.execState (Engine.runGame (answerAtBoundOffsetCounting offset S.bob) g1 (Activate.activateAbility S.alice srcId (theAbility cinder))) 0
+          Spec.assertEqWith s "at the bound the activation goes on and asks for its target" (asked 0) 1
+          Spec.assertEqWith s "one above it, there is nothing left to target for" (asked 1) 0
 
-  -- The question is asked exactly where the rules leave something to ask. Ghitu
-  -- Fire-Eater's "{T}, Sacrifice this creature" has no variable in it, so no value
-  -- is announced for it (CR 601.2b's clause is conditional on one).
-  Spec.it s "CR 601.2b the value of X is asked for once, and only for a cost that has one" $ do
-    (cinder, srcId, g1) <- cinderBoard s registry 4
-    ghitu <- S.printingOf s registry "Ghitu Fire-Eater"
-    let (ghituId, g2) = S.addPermanent ghitu S.alice g1
-        asks oid ability = State.execState (Engine.runGame (countingX S.bob) g2 (Activate.activateAbility S.alice oid ability)) 0
-    Spec.assertEqWith s "Cinder Elemental's {X}{R} is announced" (asks srcId (theAbility cinder)) 1
-    Spec.assertEqWith s "the Fire-Eater's costs nothing to announce" (asks ghituId (theAbility ghitu)) 0
+        -- The question is asked exactly where the rules leave something to ask. Ghitu
+        -- Fire-Eater's "{T}, Sacrifice this creature" has no variable in it, so no value
+        -- is announced for it (CR 601.2b's clause is conditional on one).
+        Spec.it s "CR 601.2b the value of X is asked for once, and only for a cost that has one" $ do
+          (cinder, srcId, g1) <- cinderBoard s registry 4
+          ghitu <- S.printingOf s registry "Ghitu Fire-Eater"
+          let (ghituId, g2) = S.addPermanent ghitu S.alice g1
+              asks oid ability = State.execState (Engine.runGame (countingX S.bob) g2 (Activate.activateAbility S.alice oid ability)) 0
+          Spec.assertEqWith s "Cinder Elemental's {X}{R} is announced" (asks srcId (theAbility cinder)) 1
+          Spec.assertEqWith s "the Fire-Eater's costs nothing to announce" (asks ghituId (theAbility ghitu)) 0
 
-  -- CR 601.2b's X=0 FLOOR, which is what activatability can measure before any
-  -- value exists: one Mountain pays {X}{R} at X=0 and the ability is on offer,
-  -- while no Mountain pays the {R} and it is not. A floor that demanded {X} > 0
-  -- would refuse the first board; a cost that never demanded the {X} at all would
-  -- still accept the second.
-  Spec.it s "CR 601.2b activatability is measured at the X=0 floor" $ do
-    (cinder, srcId, one) <- cinderBoard s registry 1
-    (_, noneId, none) <- cinderBoard s registry 0
-    Spec.assertBool s (Activatable.activatable S.alice srcId (theAbility cinder) one) "one Mountain admits X=0"
-    Spec.assertBool s (not (Activatable.activatable S.alice noneId (theAbility cinder) none)) "no Mountain pays even the {R}"
+        -- CR 601.2b's X=0 FLOOR, which is what activatability can measure before any
+        -- value exists: one Mountain pays {X}{R} at X=0 and the ability is on offer,
+        -- while no Mountain pays the {R} and it is not. A floor that demanded {X} > 0
+        -- would refuse the first board; a cost that never demanded the {X} at all would
+        -- still accept the second.
+        Spec.it s "CR 601.2b activatability is measured at the X=0 floor" $ do
+          (cinder, srcId, one) <- cinderBoard s registry 1
+          (_, noneId, none) <- cinderBoard s registry 0
+          Spec.assertBool s (Activatable.activatable S.alice srcId (theAbility cinder) one) "one Mountain admits X=0"
+          Spec.assertBool s (not (Activatable.activatable S.alice noneId (theAbility cinder) none)) "no Mountain pays even the {R}"
 
-  -- CR 118.3 across the cost's two halves: the X energy the component pays and
-  -- the energy an Aether Hub spends making the second {U} are one count. The
-  -- board is sphinxBoard at two energy with the Hub in place of one Island, so
-  -- what moves the bound from 2 to 1 is the Hub's energy alone.
-  Spec.it s "CR 118.3 the Sphinx's X and an Aether Hub's mana share one count of energy" $ do
-    (sphinx, srcId, g1) <- sphinxHubBoard s registry 2
-    let act = Activate.activateAbility S.alice srcId (theAbility sphinx)
-        bounds = State.execState (Engine.runGame (answerAtBound S.bob) g1 act) []
-        after = snd (Engine.runGamePure (answerXMakingBlue 1 S.bob) g1 (act >> Stack.resolveTop))
-    Spec.assertEqWith s "one energy for the {U} leaves one for X, so the bound is 1" bounds [1]
-    Spec.assertEqWith s "and X = 1 is payable: both counters spent" (S.playerCounterOf PlayerCounterKind.Energy S.alice after) 0
-    Spec.assertEqWith s "and alice drew the one card" (S.handSize S.alice after) 1
+        -- CR 118.3 across the cost's two halves: the X energy the component pays and
+        -- the energy an Aether Hub spends making the second {U} are one count. The
+        -- board is sphinxBoard at two energy with the Hub in place of one Island, so
+        -- what moves the bound from 2 to 1 is the Hub's energy alone.
+        Spec.it s "CR 118.3 the Sphinx's X and an Aether Hub's mana share one count of energy" $ do
+          (sphinx, srcId, g1) <- sphinxHubBoard s registry 2
+          let act = Activate.activateAbility S.alice srcId (theAbility sphinx)
+              bounds = State.execState (Engine.runGame (answerAtBound S.bob) g1 act) []
+              after = snd (Engine.runGamePure (answerXMakingBlue 1 S.bob) g1 (act >> Stack.resolveTop))
+          Spec.assertEqWith s "one energy for the {U} leaves one for X, so the bound is 1" bounds [1]
+          Spec.assertEqWith s "and X = 1 is payable: both counters spent" (S.playerCounterOf PlayerCounterKind.Energy S.alice after) 0
+          Spec.assertEqWith s "and alice drew the one card" (S.handSize S.alice after) 1
 
-  -- CR 601.2h at X = 2 with exactly two energy, on sphinxBoard plus an Aether
-  -- Hub ("{T}, Pay {E}: Add one mana of any color"). The lands alone pay
-  -- {W}{U}{U}, so the activation is rightly offered; CR 605.3a then lets alice
-  -- pay a {U} through the Hub, spending one of the two counters the "Pay X {E}"
-  -- half still needs. CR 118.3 makes that order unpayable and CR 734.1
-  -- reverses the activation. A PAIR differing in the source named: the same
-  -- answerer naming the lands pays both counters and draws two.
-  Spec.it s "CR 601.2h energy an Aether Hub spends mid-payment is not there for Pay X {E}" $ do
-    spent <- hubAtTwo True
-    Spec.assertEqWith s "nothing was drawn" (S.handSize S.alice spent) 0
-    Spec.assertEqWith s "CR 734.1 both counters are back" (S.playerCounterOf PlayerCounterKind.Energy S.alice spent) 2
-    Spec.assertEqWith s "and nothing was left on the stack" (TurnRegisters.stack (GameState.turn spent)) []
-  Spec.it s "CR 605.3a naming the lands instead pays X = 2 and draws two" $ do
-    paid <- hubAtTwo False
-    Spec.assertEqWith s "alice drew two" (S.handSize S.alice paid) 2
-    Spec.assertEqWith s "spending both counters" (S.playerCounterOf PlayerCounterKind.Energy S.alice paid) 0
+        -- CR 601.2h at X = 2 with exactly two energy, on sphinxBoard plus an Aether
+        -- Hub ("{T}, Pay {E}: Add one mana of any color"). The lands alone pay
+        -- {W}{U}{U}, so the activation is rightly offered; CR 605.3a then lets alice
+        -- pay a {U} through the Hub, spending one of the two counters the "Pay X {E}"
+        -- half still needs. CR 118.3 makes that order unpayable and CR 734.1
+        -- reverses the activation. A PAIR differing in the source named: the same
+        -- answerer naming the lands pays both counters and draws two.
+        Spec.it s "CR 601.2h energy an Aether Hub spends mid-payment is not there for Pay X {E}" $ do
+          spent <- hubAtTwo True
+          Spec.assertEqWith s "nothing was drawn" (S.handSize S.alice spent) 0
+          Spec.assertEqWith s "CR 734.1 both counters are back" (S.playerCounterOf PlayerCounterKind.Energy S.alice spent) 2
+          Spec.assertEqWith s "and nothing was left on the stack" (TurnRegisters.stack (GameState.turn spent)) []
+        Spec.it s "CR 605.3a naming the lands instead pays X = 2 and draws two" $ do
+          paid <- hubAtTwo False
+          Spec.assertEqWith s "alice drew two" (S.handSize S.alice paid) 2
+          Spec.assertEqWith s "spending both counters" (S.playerCounterOf PlayerCounterKind.Energy S.alice paid) 0
 
-  -- CR 118.3 and CR 601.2h over TWO energy components in one cost: Synthetic
-  -- Twin Capacitor's "{T}, Pay {E}, Pay X {E}" owes 1 + X counters, so three
-  -- bound X at 2. Weighing each component alone against the whole total would
-  -- admit X = 3, which the fixed {E} then leaves one short.
-  Spec.it s "CR 118.3 two energy components in one cost bound X by their sum" $ do
-    (capacitor, srcId, g1) <- capacitorBoard 3
-    let act = Activate.activateAbility S.alice srcId (theAbility capacitor)
-        bounds = State.execState (Engine.runGame (answerAtBound S.bob) g1 act) []
-        paid = snd (Engine.runGamePure (answerXAt 2 S.bob) g1 (act >> Stack.resolveTop))
-    Spec.assertEqWith s "three counters less the fixed {E} bound X at 2" bounds [2]
-    Spec.assertEqWith s "and X = 2 draws two" (S.handSize S.alice paid) 2
-    Spec.assertEqWith s "spending all three counters" (S.playerCounterOf PlayerCounterKind.Energy S.alice paid) 0
-  Spec.it s "CR 601.2h an X the two energy components cannot both cover is a no-op" $ do
-    (capacitor, srcId, g1) <- capacitorBoard 3
-    let after = snd (Engine.runGamePure (answerXAt 3 S.bob) g1 (Activate.activateAbility S.alice srcId (theAbility capacitor)))
-    Spec.assertEqWith s "CR 734.1 no counter spent" (S.playerCounterOf PlayerCounterKind.Energy S.alice after) 3
-    Spec.assertEqWith s "the Capacitor is untapped" (S.tappedCount S.alice after) 0
-    Spec.assertEqWith s "and nothing was left on the stack" (TurnRegisters.stack (GameState.turn after)) []
-  where
-    -- alice with a settled Synthetic Twin Capacitor, `energy` energy counters
-    -- and a library to draw from, holding priority.
-    capacitorBoard energy = do
-      capacitor <- S.printingOf s registry "Synthetic Twin Capacitor"
-      mountain <- S.printingOf s registry "Mountain"
-      let (srcId, g0) = S.addPermanent capacitor S.alice (S.landsInPlay mountain 0)
-          g1 = List.foldl' (\gs _ -> snd (S.addLibraryCard mountain S.alice gs)) g0 [1 .. 6 :: Int]
-          g2 = S.addPlayerCounter PlayerCounterKind.Energy energy S.alice g1
-      pure
-        ( capacitor,
-          srcId,
-          g2
-            { GameState.turn =
-                (GameState.turn g2)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-        )
-    -- sphinxBoard at two energy with an Aether Hub beside the lands, activated
-    -- at X = 2 and resolved; `viaHub` is whether the window names the Hub
-    -- wherever it is offered or never does.
-    hubAtTwo viaHub = do
-      (sphinx, srcId, g1) <- sphinxBoard s registry 2
-      hub <- S.printingOf s registry "Aether Hub"
-      let (hubId, g2) = S.addPermanent hub S.alice g1
-          naming :: Prompt.Prompt r -> r
-          naming p = case p of
-            Prompt.ChooseManaSource _ _ _ candidates _ ->
-              let wanted c = (c == hubId) == viaHub
-               in Just (Maybe.fromMaybe (NonEmpty.head candidates) (List.find wanted (NonEmpty.toList candidates)))
-            _ -> answerXMakingBlue 2 S.bob p
-          after = snd (Engine.runGamePure naming g2 (Activate.activateAbility S.alice srcId (theAbility sphinx) >> Stack.resolveTop))
-      pure after
+        -- CR 118.3 and CR 601.2h over TWO energy components in one cost: Synthetic
+        -- Twin Capacitor's "{T}, Pay {E}, Pay X {E}" owes 1 + X counters, so three
+        -- bound X at 2. Weighing each component alone against the whole total would
+        -- admit X = 3, which the fixed {E} then leaves one short.
+        Spec.it s "CR 118.3 two energy components in one cost bound X by their sum" $ do
+          (capacitor, srcId, g1) <- capacitorBoard 3
+          let act = Activate.activateAbility S.alice srcId (theAbility capacitor)
+              bounds = State.execState (Engine.runGame (answerAtBound S.bob) g1 act) []
+              paid = snd (Engine.runGamePure (answerXAt 2 S.bob) g1 (act >> Stack.resolveTop))
+          Spec.assertEqWith s "three counters less the fixed {E} bound X at 2" bounds [2]
+          Spec.assertEqWith s "and X = 2 draws two" (S.handSize S.alice paid) 2
+          Spec.assertEqWith s "spending all three counters" (S.playerCounterOf PlayerCounterKind.Energy S.alice paid) 0
+        Spec.it s "CR 601.2h an X the two energy components cannot both cover is a no-op" $ do
+          (capacitor, srcId, g1) <- capacitorBoard 3
+          let after = snd (Engine.runGamePure (answerXAt 3 S.bob) g1 (Activate.activateAbility S.alice srcId (theAbility capacitor)))
+          Spec.assertEqWith s "CR 734.1 no counter spent" (S.playerCounterOf PlayerCounterKind.Energy S.alice after) 3
+          Spec.assertEqWith s "the Capacitor is untapped" (S.tappedCount S.alice after) 0
+          Spec.assertEqWith s "and nothing was left on the stack" (TurnRegisters.stack (GameState.turn after)) []
 
 -- Aims every target slot at one CREATURE. aimAt's counterpart for a board whose
 -- point is that no PLAYER was targeted: CR 115.4's "any target" pool offers a

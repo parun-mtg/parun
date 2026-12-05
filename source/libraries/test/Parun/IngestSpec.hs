@@ -246,11 +246,11 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
 -- A printed keyword as its constructor's name: each word capitalised, then
 -- everything but letters dropped ("Jump-start" is JumpStart).
 tagOf :: Text.Text -> String
-tagOf = concatMap (filter Char.isAlpha . capitalise . Text.unpack) . Text.split (`elem` " -")
-  where
-    capitalise w = case w of
-      c : rest -> Char.toUpper c : rest
-      [] -> []
+tagOf =
+  let capitalise w = case w of
+        c : rest -> Char.toUpper c : rest
+        [] -> []
+   in concatMap (filter Char.isAlpha . capitalise . Text.unpack) . Text.split (`elem` " -")
 
 -- Every tag of the Keyword union whose arm requires nothing but the tag.
 bareTags :: Define.Document -> Either Text.Text [String]

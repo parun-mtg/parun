@@ -511,24 +511,23 @@ instructionDone asked =
 -- data/cards/ puts them ahead of a mandatory "when you do".
 choosesAnyNumber :: Effect.Effect card ability -> Bool
 choosesAnyNumber effect =
-  any refChoosesAnyNumber (Slots.effectObjectRefs effect) || case effect of
-    Effect.ChoosePermanents choice -> anyNumber (ChosenPermanents.count (ChoosePermanents.permanents choice))
-    Effect.Discard (Discard.AnyNumber discard) -> Maybe.isNothing (AnyNumberMatching.atMost (AnyNumberDiscard.cards discard))
-    Effect.RemoveCountersAmong removal -> case RemoveCountersAmong.count removal of
-      RemovalCount.Exactly {} -> False
-      RemovalCount.UpTo {} -> False
-      RemovalCount.AnyNumber -> True
-      RemovalCount.All -> False
-    _ -> False
-  where
-    anyNumber howMany = howMany == HowMany.UpTo Nothing
-    refChoosesAnyNumber ref = case ref of
-      ObjectRef.ChosenPermanents chosen -> anyNumber (ChosenPermanents.count chosen)
-      ObjectRef.ChosenCardFromAmong chosen -> anyNumber (ChosenCardFromAmong.count chosen)
-      ObjectRef.ChosenCardInHand chosen -> anyNumber (ChosenCardInHand.count chosen)
-      ObjectRef.ChosenCardInGraveyard chosen -> anyNumber (ChosenCardInGraveyard.count chosen)
-      ObjectRef.AllOf refs -> any refChoosesAnyNumber refs
-      _ -> False
+  let anyNumber howMany = howMany == HowMany.UpTo Nothing
+      refChoosesAnyNumber ref = case ref of
+        ObjectRef.ChosenPermanents chosen -> anyNumber (ChosenPermanents.count chosen)
+        ObjectRef.ChosenCardFromAmong chosen -> anyNumber (ChosenCardFromAmong.count chosen)
+        ObjectRef.ChosenCardInHand chosen -> anyNumber (ChosenCardInHand.count chosen)
+        ObjectRef.ChosenCardInGraveyard chosen -> anyNumber (ChosenCardInGraveyard.count chosen)
+        ObjectRef.AllOf refs -> any refChoosesAnyNumber refs
+        _ -> False
+   in any refChoosesAnyNumber (Slots.effectObjectRefs effect) || case effect of
+        Effect.ChoosePermanents choice -> anyNumber (ChosenPermanents.count (ChoosePermanents.permanents choice))
+        Effect.Discard (Discard.AnyNumber discard) -> Maybe.isNothing (AnyNumberMatching.atMost (AnyNumberDiscard.cards discard))
+        Effect.RemoveCountersAmong removal -> case RemoveCountersAmong.count removal of
+          RemovalCount.Exactly {} -> False
+          RemovalCount.UpTo {} -> False
+          RemovalCount.AnyNumber -> True
+          RemovalCount.All -> False
+        _ -> False
 
 -- CR 608.2d: a choice bound for the NEXT instruction to act on, which is how
 -- parun writes the choosing half of one printed instruction.
@@ -922,64 +921,64 @@ askingObjects ::
   Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) ->
   ObjectRef.ObjectRef ->
   Game.Type.Game [ObjectId.ObjectId]
-askingObjects offered forKind resolving source controller legal chosen ref = case ref of
-  -- Fall of the Thran's "two land cards from their graveyard": the count per
-  -- chooser, DISTINCT cards (CR 608.2c's rules of English), asked in APNAP order
-  -- (CR 101.4).
-  ObjectRef.ChosenCardInGraveyard fromGraveyard -> chosenCardsInGraveyard legal resolving controller source fromGraveyard
-  -- The arm above over CR 400.2's hidden zone, CR 402.3 deciding who may be
-  -- asked.
-  ObjectRef.ChosenCardInHand inHand -> chooseCardsInHand resolving source controller legal inHand
-  -- The printed "from among them".
-  ObjectRef.ChosenCardFromAmong from -> chooseCardFromAmong offered resolving source controller legal chosen from
-  -- Randomness, asked of the interpreter.
-  ObjectRef.RandomCard random -> randomCards resolving source controller legal random
-  ObjectRef.RandomCardInGraveyard random -> randomCardsInGraveyard resolving source controller legal random
-  -- Capricious Efreet's "one of them": the pool read or asked first, then one
-  -- drawn from it. The pool's InSlot reads `legal`, so a target CR 608.2b made
-  -- illegal is not among them. Zack Fair's "an Equipment that was attached to
-  -- Zack Fair" is the controller's pick instead (CR 608.2d), unasked at one,
-  -- and a pool holding a face-down exiled card is offered by pile (Target.onePiled):
-  -- the scenario "CR 406.4 Mind Raker names bob's face-down pile" proves it.
-  ObjectRef.OneAmong selection inner -> do
-    pool <- askingObjects offered Nothing resolving source controller legal chosen inner
-    Maybe.maybeToList <$> case selection of
-      CardSelection.AtRandom -> Game.drawAmong Prompt.RandomObject pool
-      CardSelection.ByChoice -> Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
-  -- Tovolar's "any number of Human Werewolves you control", read off a board CR
-  -- 702.145c has already turned him over on.
-  ObjectRef.ChosenPermanents choice -> snd <$> chosenPermanents AnyNumberOf.Permanents legal resolving controller source choice
-  -- Each ref asked or read in the order written, before anything moves; an
-  -- object two refs name is named once.
-  ObjectRef.AllOf refs -> fmap (ListUtils.nubOrd . concat) (traverse (askingObjects offered forKind resolving source controller legal chosen) (NonEmpty.toList refs))
-  -- Every other arm is a read. Exhaustive with no `_`, so a new arm has to say
-  -- which it is: one answered [] by objectRefObjects but falling through here
-  -- would name nothing.
-  ObjectRef.InSlot _ -> swept
-  ObjectRef.EachMatching _ -> swept
-  ObjectRef.EachCardInGraveyard _ -> swept
-  ObjectRef.EachCardInYourHand -> swept
-  ObjectRef.EachCardInHand _ -> swept
-  ObjectRef.EachCardInYourLibrary _ -> swept
-  ObjectRef.EachCard _ -> swept
-  ObjectRef.EachCardInExiledPile _ -> swept
-  ObjectRef.EachCardEncodedOnSource _ -> swept
-  ObjectRef.EachSpell _ -> swept
-  ObjectRef.EachAbility _ -> swept
-  ObjectRef.EachOnStack _ -> swept
-  ObjectRef.Players _ -> swept
-  ObjectRef.TopOfLibrary _ -> swept
-  ObjectRef.TopOfLibraryUntil _ -> swept
-  ObjectRef.TopOfGraveyard _ -> swept
-  ObjectRef.EachCardFromAmong _ -> swept
-  ObjectRef.AttachedToBound _ -> swept
-  ObjectRef.AttackedBy _ -> swept
-  ObjectRef.LastDamagerController _ -> swept
-  ObjectRef.DamageSourcesThisTurn _ -> swept
-  ObjectRef.FromAnywhere _ -> swept
-  where
-    swept :: Game.Type.Game [ObjectId.ObjectId]
-    swept = State.gets (\gs -> Slots.objectRefObjects legal resolving controller source gs ref)
+askingObjects offered forKind resolving source controller legal chosen ref =
+  let swept :: Game.Type.Game [ObjectId.ObjectId]
+      swept = State.gets (\gs -> Slots.objectRefObjects legal resolving controller source gs ref)
+   in case ref of
+        -- Fall of the Thran's "two land cards from their graveyard": the count per
+        -- chooser, DISTINCT cards (CR 608.2c's rules of English), asked in APNAP order
+        -- (CR 101.4).
+        ObjectRef.ChosenCardInGraveyard fromGraveyard -> chosenCardsInGraveyard legal resolving controller source fromGraveyard
+        -- The arm above over CR 400.2's hidden zone, CR 402.3 deciding who may be
+        -- asked.
+        ObjectRef.ChosenCardInHand inHand -> chooseCardsInHand resolving source controller legal inHand
+        -- The printed "from among them".
+        ObjectRef.ChosenCardFromAmong from -> chooseCardFromAmong offered resolving source controller legal chosen from
+        -- Randomness, asked of the interpreter.
+        ObjectRef.RandomCard random -> randomCards resolving source controller legal random
+        ObjectRef.RandomCardInGraveyard random -> randomCardsInGraveyard resolving source controller legal random
+        -- Capricious Efreet's "one of them": the pool read or asked first, then one
+        -- drawn from it. The pool's InSlot reads `legal`, so a target CR 608.2b made
+        -- illegal is not among them. Zack Fair's "an Equipment that was attached to
+        -- Zack Fair" is the controller's pick instead (CR 608.2d), unasked at one,
+        -- and a pool holding a face-down exiled card is offered by pile (Target.onePiled):
+        -- the scenario "CR 406.4 Mind Raker names bob's face-down pile" proves it.
+        ObjectRef.OneAmong selection inner -> do
+          pool <- askingObjects offered Nothing resolving source controller legal chosen inner
+          Maybe.maybeToList <$> case selection of
+            CardSelection.AtRandom -> Game.drawAmong Prompt.RandomObject pool
+            CardSelection.ByChoice -> Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
+        -- Tovolar's "any number of Human Werewolves you control", read off a board CR
+        -- 702.145c has already turned him over on.
+        ObjectRef.ChosenPermanents choice -> snd <$> chosenPermanents AnyNumberOf.Permanents legal resolving controller source choice
+        -- Each ref asked or read in the order written, before anything moves; an
+        -- object two refs name is named once.
+        ObjectRef.AllOf refs -> fmap (ListUtils.nubOrd . concat) (traverse (askingObjects offered forKind resolving source controller legal chosen) (NonEmpty.toList refs))
+        -- Every other arm is a read. Exhaustive with no `_`, so a new arm has to say
+        -- which it is: one answered [] by objectRefObjects but falling through here
+        -- would name nothing.
+        ObjectRef.InSlot _ -> swept
+        ObjectRef.EachMatching _ -> swept
+        ObjectRef.EachCardInGraveyard _ -> swept
+        ObjectRef.EachCardInYourHand -> swept
+        ObjectRef.EachCardInHand _ -> swept
+        ObjectRef.EachCardInYourLibrary _ -> swept
+        ObjectRef.EachCard _ -> swept
+        ObjectRef.EachCardInExiledPile _ -> swept
+        ObjectRef.EachCardEncodedOnSource _ -> swept
+        ObjectRef.EachSpell _ -> swept
+        ObjectRef.EachAbility _ -> swept
+        ObjectRef.EachOnStack _ -> swept
+        ObjectRef.Players _ -> swept
+        ObjectRef.TopOfLibrary _ -> swept
+        ObjectRef.TopOfLibraryUntil _ -> swept
+        ObjectRef.TopOfGraveyard _ -> swept
+        ObjectRef.EachCardFromAmong _ -> swept
+        ObjectRef.AttachedToBound _ -> swept
+        ObjectRef.AttackedBy _ -> swept
+        ObjectRef.LastDamagerController _ -> swept
+        ObjectRef.DamageSourcesThisTurn _ -> swept
+        ObjectRef.FromAnywhere _ -> swept
 
 -- CR 608.2f: the members Effect.ForEach runs its body over, swept once. A card
 -- the controller chooses from among revealed ones is asked here (Shimian
@@ -1170,11 +1169,11 @@ graveyardCards context bindings source controller gs scope filter_ =
 -- One-card picks folded into one set per run of a single chooser, the shape
 -- Prompt.ChooseAnyNumber names earlier picks in.
 byChooser :: Seq.Seq (PlayerId.PlayerId, ObjectId.ObjectId) -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId)
-byChooser = Foldable.foldl' join Seq.empty
-  where
-    join runs (who, oid) = case Seq.viewr runs of
-      rest :> (last_, taken) | last_ == who -> rest |> (who, Set.insert oid taken)
-      _ -> runs |> (who, Set.singleton oid)
+byChooser =
+  let join runs (who, oid) = case Seq.viewr runs of
+        rest :> (last_, taken) | last_ == who -> rest |> (who, Set.insert oid taken)
+        _ -> runs |> (who, Set.singleton oid)
+   in Foldable.foldl' join Seq.empty
 
 -- askingObjects' ChosenCardInGraveyard arm.
 chosenCardsInGraveyard :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ChosenCardInGraveyard.ChosenCardInGraveyard -> Game.Type.Game [ObjectId.ObjectId]
@@ -1840,26 +1839,25 @@ bakeRelation players rel = case rel of
 -- Objects are left to the row's captured slots, which CR 400.7h re-keys.
 bakeRowPlayers :: Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId) -> ReplacementEffect.ReplacementEffect card ability effect -> ReplacementEffect.ReplacementEffect card ability effect
 bakeRowPlayers players =
-  Identity.runIdentity
-    . Children.replacementEffectChildren
-      Children.replacementLeaves
-        { Children.replacementFilter = bake,
-          Children.replacementDamage = Children.damagePatternChildren damage
-        }
-  where
-    one named = case Set.toList named of
-      [pid] -> Just pid
-      _ -> Nothing
-    bake = Identity.Identity . Filter.bakeBound (Map.mapMaybe one players) Map.empty Map.empty (const Nothing)
-    damage =
-      Children.MkDamagePatternChildren
-        { Children.damageFilter = bake,
-          Children.damageRecipient = pure,
-          Children.damageObject = pure,
-          Children.damageSlot = pure,
-          Children.damageWhose = pure,
-          Children.damageQuantity = pure
-        }
+  let one named = case Set.toList named of
+        [pid] -> Just pid
+        _ -> Nothing
+      bake = Identity.Identity . Filter.bakeBound (Map.mapMaybe one players) Map.empty Map.empty (const Nothing)
+      damage =
+        Children.MkDamagePatternChildren
+          { Children.damageFilter = bake,
+            Children.damageRecipient = pure,
+            Children.damageObject = pure,
+            Children.damageSlot = pure,
+            Children.damageWhose = pure,
+            Children.damageQuantity = pure
+          }
+   in Identity.runIdentity
+        . Children.replacementEffectChildren
+          Children.replacementLeaves
+            { Children.replacementFilter = bake,
+              Children.replacementDamage = Children.damagePatternChildren damage
+            }
 
 -- CR 611.2c: a combat restriction's stored class, every slot it names baked
 -- (Parun.Engine.Filter.bakeBound) since the slots die with this resolution: its
@@ -1870,16 +1868,15 @@ bakeRowPlayers players =
 -- Mite). Read live afterwards, so a permanent arriving later is in the class.
 storedClass :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword
 storedClass legal resolving controller source gs =
-  Filter.bakeChosenColors (Filter.sourceChosenColors context)
-    . Filter.bakeBound
-      (Map.union (Binding.playersIn legal) (Binding.playerSlots bindings))
-      (Binding.objectsBySlot legal bindings)
-      (fmap related (Filter.slotControllers context))
-      (Filter.boundOperand context)
-  where
-    bindings = Slots.slotBindings resolving gs
-    context = Slots.effectContext gs resolving controller source legal bindings
-    related pids relation = Set.fromList (filter (\q -> any (\p -> PlayerRelation.holds (Game.teams gs) relation p q) pids) (Game.stillPlaying gs))
+  let bindings = Slots.slotBindings resolving gs
+      context = Slots.effectContext gs resolving controller source legal bindings
+      related pids relation = Set.fromList (filter (\q -> any (\p -> PlayerRelation.holds (Game.teams gs) relation p q) pids) (Game.stillPlaying gs))
+   in Filter.bakeChosenColors (Filter.sourceChosenColors context)
+        . Filter.bakeBound
+          (Map.union (Binding.playersIn legal) (Binding.playerSlots bindings))
+          (Binding.objectsBySlot legal bindings)
+          (fmap related (Filter.slotControllers context))
+          (Filter.boundOperand context)
 
 -- CR 611.2c / 109.5: a rules-modifying continuous effect's class, storedClass's
 -- bake with its HeldBy relations read from the resolving controller too. The
@@ -2215,18 +2212,18 @@ freezeCounters viewOf context gs resolving source =
 -- references, which Parun.FilterPositionLintSpec's AtGrant sweep keeps out of
 -- card data.
 bakeAtGrant :: (PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)
-bakeAtGrant seat modification = case modification of
-  Modification.GainAbility ability -> Modification.GainAbility (granted ability)
-  _ -> modification
-  where
-    granted = Identity.runIdentity . Children.grantedAbilityChildren Children.abilityLeaves {Children.abilityTrigger = Identity.Identity . trigger, Children.abilityModal = Identity.Identity . modal}
-    player ref = case ref of
-      PlayerRef.AtGrant inner -> maybe ref PlayerRef.Specific (seat inner)
-      _ -> ref
-    trigger = Identity.runIdentity . Children.triggerConditionChildren Children.triggerLeaves {Children.triggerTurn = \scope -> Identity.Identity (case scope of TurnScope.PlayersTurn whose -> TurnScope.PlayersTurn (player whose); TurnScope.FirstTurnOfGame -> scope), Children.triggerPlayer = Identity.Identity . player, Children.triggerNested = Identity.Identity . trigger}
-    modal = Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalPlayer = Identity.Identity . player, Children.modalEffect = Identity.Identity . effect}
-    effect = Identity.runIdentity . Children.effectChildren Children.effectLeaves {Children.onPlayer = Identity.Identity . player, Children.onObjectRef = Identity.Identity . objectRef, Children.onEffect = Identity.Identity . effect}
-    objectRef = Identity.runIdentity . Children.objectRefChildren Children.objectRefLeaves {Children.refPlayer = Identity.Identity . player, Children.refNested = Identity.Identity . objectRef}
+bakeAtGrant seat modification =
+  let granted = Identity.runIdentity . Children.grantedAbilityChildren Children.abilityLeaves {Children.abilityTrigger = Identity.Identity . trigger, Children.abilityModal = Identity.Identity . modal}
+      player ref = case ref of
+        PlayerRef.AtGrant inner -> maybe ref PlayerRef.Specific (seat inner)
+        _ -> ref
+      trigger = Identity.runIdentity . Children.triggerConditionChildren Children.triggerLeaves {Children.triggerTurn = \scope -> Identity.Identity (case scope of TurnScope.PlayersTurn whose -> TurnScope.PlayersTurn (player whose); TurnScope.FirstTurnOfGame -> scope), Children.triggerPlayer = Identity.Identity . player, Children.triggerNested = Identity.Identity . trigger}
+      modal = Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalPlayer = Identity.Identity . player, Children.modalEffect = Identity.Identity . effect}
+      effect = Identity.runIdentity . Children.effectChildren Children.effectLeaves {Children.onPlayer = Identity.Identity . player, Children.onObjectRef = Identity.Identity . objectRef, Children.onEffect = Identity.Identity . effect}
+      objectRef = Identity.runIdentity . Children.objectRefChildren Children.objectRefLeaves {Children.refPlayer = Identity.Identity . player, Children.refNested = Identity.Identity . objectRef}
+   in case modification of
+        Modification.GainAbility ability -> Modification.GainAbility (granted ability)
+        _ -> modification
 
 -- The amount ONE RECIPIENT of a per-player instruction reads, which need not be
 -- the amount the rest of the table reads (Stronghold Discipline). Every opcode
@@ -2427,19 +2424,19 @@ chooseCardsInHand resolving source controller legal (ChosenCardInHand.MkChosenCa
 -- members. A card of two of them answers for either (CR 105.2b, 205.2a).
 -- Shared by chooseCardFromAmong and chooseCardsInHand.
 onePerAdmits :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool
-onePerAdmits legal resolving source controller gs per = case per of
-  OnePer.ColorAmong among ->
-    let palette = foldMap colorsOf (Slots.battlefieldMatching legal resolving controller source gs among)
-     in \taken oid -> distinctlyAssigned (fmap (Set.toList . Set.intersection palette . colorsOf) (oid : taken))
-  OnePer.CardType among ->
-    let present (KeywordTally.MkKeywordTally within inner) cardType = maybe False (> 0) (weighs source (Quantity.Type.Count (Count.Type.MkCount within (Filter.Type.And [inner, Filter.Type.HasCardType cardType]) Aggregation.Members)))
-        answerable = maybe id (\tally -> Set.intersection (Set.fromList (List.filter (present tally) [minBound .. maxBound]))) among
-     in \taken oid -> distinctlyAssigned (fmap (Set.toList . answerable . foldMap Filter.cardTypes . viewOf) (oid : taken))
-  where
-    viewOf = Slots.effectViewOf resolving source legal gs
-    context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-    weighs = Quantity.evaluateFor viewOf context gs resolving
-    colorsOf = foldMap Filter.colors . viewOf
+onePerAdmits legal resolving source controller gs per =
+  let viewOf = Slots.effectViewOf resolving source legal gs
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+      weighs = Quantity.evaluateFor viewOf context gs resolving
+      colorsOf = foldMap Filter.colors . viewOf
+   in case per of
+        OnePer.ColorAmong among ->
+          let palette = foldMap colorsOf (Slots.battlefieldMatching legal resolving controller source gs among)
+           in \taken oid -> distinctlyAssigned (fmap (Set.toList . Set.intersection palette . colorsOf) (oid : taken))
+        OnePer.CardType among ->
+          let present (KeywordTally.MkKeywordTally within inner) cardType = maybe False (> 0) (weighs source (Quantity.Type.Count (Count.Type.MkCount within (Filter.Type.And [inner, Filter.Type.HasCardType cardType]) Aggregation.Members)))
+              answerable = maybe id (\tally -> Set.intersection (Set.fromList (List.filter (present tally) [minBound .. maxBound]))) among
+           in \taken oid -> distinctlyAssigned (fmap (Set.toList . answerable . foldMap Filter.cardTypes . viewOf) (oid : taken))
 
 -- The printed "from among them", a CR 608.2d choice: the candidates are the
 -- members of a GROUP an earlier clause of this resolution bound rather than a
@@ -2685,20 +2682,19 @@ recordCounteredWith source acquisition logged gs =
 -- proves it.
 causeOf :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Cause.Cause
 causeOf resolving source controller gs =
-  Cause.MkCause
-    { Cause.controller = controller,
-      Cause.source = source,
-      Cause.keyword = Event.keywordOf resolving gs,
-      Cause.kind = Foldable.asum [onStackKind resolving gs, riding]
-    }
-  where
-    riding = case Scratch.causing (GameState.scratch gs) of
-      Just outer
-        | resolving == source,
-          Cause.source outer == source,
-          Cause.controller outer == controller ->
-            Cause.kind outer
-      _ -> Nothing
+  let riding = case Scratch.causing (GameState.scratch gs) of
+        Just outer
+          | resolving == source,
+            Cause.source outer == source,
+            Cause.controller outer == controller ->
+              Cause.kind outer
+        _ -> Nothing
+   in Cause.MkCause
+        { Cause.controller = controller,
+          Cause.source = source,
+          Cause.keyword = Event.keywordOf resolving gs,
+          Cause.kind = Foldable.asum [onStackKind resolving gs, riding]
+        }
 
 -- CR 112.1 / 113.3: what `resolving` resolves as, a spell or an ability on
 -- the stack; Nothing off it, as a mana ability resolves (CR 605.3b) and no
@@ -2802,19 +2798,19 @@ recordExilePile before gs =
 -- (Snapshots.heldBoards). data/scenarios/turn's Synthetic Final Raising and
 -- Synthetic Raising Truce scenarios prove it.
 checkWithoutPriority :: (Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Game.Type.Game ()
-checkWithoutPriority runDamageRewriteEffect runReplacementEffects runSubgame = go 0
-  where
-    go passes = do
-      begun <- State.gets (Bookkeeping.lastChoice . GameState.bookkeeping)
-      held <- State.gets (Snapshots.heldBoards . GameState.snapshots)
-      board <- State.gets (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = []}})
-      performed <- fst <$> Sba.performStateBasedActions (runDamageRewriteEffect runSubgame) held
-      Monad.when performed (State.modify' (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [board]}}))
-      runReplacementEffects runSubgame
-      passed <- Departure.passesSince begun passes
-      Departure.checkMandatoryLoop passed
-      ended <- State.gets (Maybe.isJust . GameState.result)
-      Monad.when (performed && not ended) (go passed)
+checkWithoutPriority runDamageRewriteEffect runReplacementEffects runSubgame =
+  let go passes = do
+        begun <- State.gets (Bookkeeping.lastChoice . GameState.bookkeeping)
+        held <- State.gets (Snapshots.heldBoards . GameState.snapshots)
+        board <- State.gets (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = []}})
+        performed <- fst <$> Sba.performStateBasedActions (runDamageRewriteEffect runSubgame) held
+        Monad.when performed (State.modify' (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [board]}}))
+        runReplacementEffects runSubgame
+        passed <- Departure.passesSince begun passes
+        Departure.checkMandatoryLoop passed
+        ended <- State.gets (Maybe.isJust . GameState.result)
+        Monad.when (performed && not ended) (go passed)
+   in go 0
 
 -- CR 725.1b: how one object leaves the stack when an effect ends the turn. A card
 -- or a token is EXILED, which is a zone change like any other; an ability is not
@@ -3584,536 +3580,536 @@ offersForbiddenDraw resolving source controller legal gs effect = case effect of
 -- one no printed "may" reaches.
 -- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
 effectIsImpossible :: Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-effectIsImpossible asked resolving source controller legal gs effect = case effect of
-  Effect.DealDamage {} -> False
-  Effect.Fight {} -> False
-  -- Cloak of Confusion's "you may have it assign no combat damage" and Orcish
-  -- Squatters' "you may gain control": neither can be had of what has gone, nor
-  -- for a duration that cannot begin (CR 611.2b).
-  Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration _ ref _) -> noneCanBeHeld duration ref
-  Effect.ChangeText {} -> False
-  Effect.AddMana {} -> False
-  Effect.Firebend {} -> False
-  Effect.ActivateManaAbilities {} -> False
-  Effect.MoveMana {} -> False
-  Effect.Search {} -> False
-  Effect.ExileAllGraveyards {} -> False
-  Effect.RestartGame {} -> False
-  Effect.ControlPlayerNext {} -> False
-  Effect.ControlPlayerThisResolution {} -> False
-  Effect.Destroy {} -> False
-  Effect.Sacrifice {} -> False
-  -- CR 701.3b: an attach to a fixed destination where no move would do
-  -- anything -- the Equipment destroyed or animated in response (CR 301.5c),
-  -- or already on that host (docs/decisions.md, "Whether an attach to the host
-  -- it is already on can be chosen"). The movers and destinations are the
-  -- executing arms' own reads, judged by Event.attach's Attach.moveFor.
-  -- data/scenarios/magitek-scythe's "offers no attach" scenarios prove Attach,
-  -- and data/scenarios/aura's "sigarda-s-aid-offers-no-attach" AttachBound;
-  -- AttachAsThoughCreature is a regression fence, no printed "may" in
-  -- data/cards reaching it.
-  Effect.Attach slot ->
-    let destinations = case fmap Foldable.toList (Slots.slotGroup slot resolving gs) of
-          Just group@(_ : _) -> fmap Recipient.ToObject group
-          _ -> Maybe.maybeToList (Slots.legalOne slot legal)
-     in movesNothing Attach.attachmentFor [source] destinations
-  Effect.AttachAsThoughCreature slot -> movesNothing Attach.attachmentAsThoughCreature [source] (Maybe.maybeToList (Slots.legalOne slot legal))
-  -- CR 701.3b with the destination chosen on resolution: the subject named and
-  -- no candidate the executing arm offers (Attach.hostsFor) moves it, none at
-  -- all being CR 609.3's nothing. data/scenarios/aura's "CR 608.2d Ajani's
-  -- Chosen offers no attach for an Aura that can't enchant the Cat" proves
-  -- AttachTarget; AttachTargetToEach is a regression fence, no printed "may"
-  -- in data/cards reaching it.
-  Effect.AttachTarget attach -> hostsMoveNothing attach
-  Effect.AttachTargetToEach attach -> hostsMoveNothing attach
-  Effect.AttachBound (AttachBound.MkAttachBound subject destination) ->
-    movesNothing Attach.attachmentFor (Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot subject)) (Maybe.maybeToList (Slots.legalOne destination legal))
-  -- The group's twin, over Objects.attachAll's movers and destinations. A
-  -- chosen group is weighed one candidate at a time: Filter.CanHostSubject
-  -- admits at least as much for a part as for the whole, so a lone candidate
-  -- reaches every destination any choice could. data/scenarios/aura's "CR
-  -- 608.2d Battlefield Improvisation offers no attach with every Equipment
-  -- already on the target" proves it.
-  Effect.AttachAll (AttachAll.MkAttachAll ref filter_) ->
-    let groups = case ref of
-          ObjectRef.ChosenPermanents choice -> fmap pure (Slots.chosenCandidates legal resolving controller source gs choice)
-          _ -> [Slots.objectRefObjects legal resolving controller source gs ref]
-        grants = Projection.controlGrants gs
-        inReach oid = all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective source controller gs)
-        groupMovesNothing movers =
-          and
+effectIsImpossible asked resolving source controller legal gs effect =
+  let viewOf = Slots.effectViewOf resolving source legal gs
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+      -- The two arms' own reads: the sweep names something, and frozenAffected
+      -- leaves none of it still there, or the duration Expiry.arm stores has not
+      -- begun.
+      --
+      -- Unprinted: a duration a later instruction of the resolution would begin
+      -- (CR 611.2b) needs that instruction foreseen here; asked as of now, the
+      -- offer is withheld.
+      noneCanBeHeld duration ref =
+        let named = Slots.objectRefObjects legal resolving controller source gs ref
+            held = frozenAffected gs named
+         in not (null named) && (null held || all Expiry.unbegun (Expiry.arm (Just resolving) legal controller source duration gs))
+      nothingTurnsOver ref =
+        let named = Slots.objectRefObjects legal resolving controller source gs ref
+         in not (null named) && not (any (turnsOver (Projection.projectAll gs) resolving gs) named)
+      -- Effect.Tap's and Effect.Untap's arms: the sweep names at least one
+      -- permanent and none of them is one the instruction `can` act on.
+      isIn state = (== Just state) . fmap Object.tapped . flip Game.lookupObject gs
+      noneNamed can ref =
+        let named = Slots.objectRefObjects legal resolving controller source gs ref
+         in not (null named) && not (any can named)
+      -- CR 608.2d for the refs that ASK rather than read: a chosen card or
+      -- permanent is an instruction to choose one, and an empty pool leaves
+      -- nothing to choose. Each pool is its asking arm's own read
+      -- (chooseCardsInHand, chosenCardsInGraveyard,
+      -- chooseCardFromAmong, chosenPermanents), and a random card in hand is the
+      -- same pick with randomness choosing; a ref naming no chooser, a choice
+      -- the empty answer satisfies, and every ref that reads, answers False.
+      choosesFromNothing ref = case ref of
+        ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player filter_ count _) ->
+          let choosers = handChoosers legal resolving source controller gs player
+           in mustPick count && not (null choosers) && all (\pid -> null (Slots.handCardsOf context gs pid filter_)) choosers
+        -- randomCards' pool over a hand: Pillaging Horde's "unless you discard a
+        -- card at random" over an empty hand (CR 118.3, 118.12a), which the
+        -- scenario "CR 118.3 Pillaging Horde is sacrificed over an empty hand"
+        -- proves. A seek over an empty library falls through to False, its answer
+        -- before the hand and library refs were one.
+        ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand player filter_ _) ->
+          let holders = handChoosers legal resolving source controller gs player
+           in not (null holders) && all (\pid -> null (Slots.handCardsOf context gs pid filter_)) holders
+        ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count _ _) ->
+          let scoped = Target.zoneScopePlayers (Plane.rangePerspective source controller gs) (Just controller) legal scope gs
+              eachScopedEmpty = not (null scoped) && all (\pid -> null (Slots.graveyardCardsOf context gs pid filter_)) scoped
+           in mustPick count && case chooser of
+                Chooser.TheController -> null (graveyardCards context legal source controller gs scope filter_)
+                Chooser.EachInScope -> eachScopedEmpty
+                Chooser.TheControllerInEach -> eachScopedEmpty
+                Chooser.BoundInSlot _ -> False
+        ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
+          mustPick count && maybe False (null . Slots.matchingFromAmong legal resolving controller source gs filter_ . stillPresent gs) (fromAmongBound slot)
+        ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && null (Slots.chosenCandidates legal resolving controller source gs choice)
+        -- Only when no member names anything: a read always might.
+        ObjectRef.AllOf refs -> all choosesFromNothing refs
+        _ -> False
+      -- The subject named, and no host Objects.attachTarget could choose moves it.
+      hostsMoveNothing (AttachTarget.MkAttachTarget slot filter_) = case Slots.legalOne slot legal >>= Recipient.objectOf of
+        Just subject -> all (\host -> Maybe.isNothing (Attach.moveFor Attach.attachmentFor subject (Recipient.ToObject host) gs)) (Attach.hostsFor context subject filter_ gs)
+        Nothing -> False
+      -- Movers and destinations both named, and no pairing moves anything.
+      movesNothing legality movers destinations =
+        not (null movers)
+          && not (null destinations)
+          && and
             ( do
-                host <- filter inReach (Attach.groupHostsFor context movers filter_ gs)
                 mover <- movers
-                pure (Maybe.isNothing (Attach.moveFor Attach.attachmentFor mover (Recipient.ToObject host) gs))
+                destination <- destinations
+                pure (Maybe.isNothing (Attach.moveFor legality mover destination gs))
             )
-     in not (all null groups) && all groupMovesNothing groups
-  -- CR 701.3d: the sweep names at least one permanent and none of them is
-  -- attached to anything, so there is nothing to move away (Akiri, Fearless
-  -- Voyager's "you may unattach"). A regression fence: no printed "may" in
-  -- data/cards reaches it.
-  Effect.Unattach ref ->
-    let named = Slots.objectRefObjects legal resolving controller source gs ref
-     in not (null named) && all ((== Just Nothing) . fmap Object.attachedTo . flip Game.lookupObject gs) named
-  Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _) -> choosesFromNothing ref
-  -- CR 121.3's second sentence and CR 121.2b: a player an effect says can't
-  -- draw can't choose an offered draw, nor one of more cards than a limit
-  -- leaves. The drawers are the executing arm's own read.
-  -- data/scenarios/cant-draw's "is not offered" scenarios prove both.
-  Effect.Draw (Draw.MkDraw ref quantity _ _) ->
-    let drawers = Slots.playerRefPlayers legal resolving source controller gs ref
-        offered = maybe 1 (max 1 . Integer.toNaturalSaturating) (Quantity.evaluateFor viewOf context gs resolving source quantity)
-     in not (null drawers) && all (\drawer -> PlayerEffect.prohibitsMore LimitedAct.Draw offered drawer gs) drawers
-  -- CR 701.17b: "a player can't mill a number of cards greater than the number
-  -- of cards in their library. If given the choice to do so, they can't choose
-  -- to take that action." The rule states the whole comparison and not merely
-  -- the empty library, so this is the one opcode whose impossibility is not the
-  -- shared "nothing at all happens" test. Not CR 121.3's carve-out either --
-  -- that one is for drawing alone. The millers and the per-miller amount are the
-  -- executing arm's own reads.
-  Effect.Mill (Mill.MkMill ref quantity _ _) ->
-    let millers = Slots.playerRefPlayers legal resolving source controller gs ref
-        beyondLibrary pid = case evaluateForRecipient viewOf context gs resolving source pid quantity of
-          Just n | n > 0 -> n > List.genericLength (Game.cardsIn Zone.Library pid gs)
+      -- A read that names objects, none of them exchangeable.
+      namesOnlyTheGone ref =
+        let named = Slots.objectRefObjects legal resolving controller source gs ref
+         in not (null named) && not (any (`exchangeable` gs) named)
+      positive quantity = maybe False (> 0) (Quantity.evaluateFor viewOf context gs resolving source quantity)
+      -- An exact count of at least one; "up to" is satisfied by the empty answer.
+      mustPick count = case count of
+        HowMany.Exactly quantity -> positive quantity
+        HowMany.UpTo _ -> False
+      -- fromAmongMembers' three reads, pure, with a fourth answer: a slot nothing
+      -- has bound yet is Nothing, the naming-nobody case a sibling will define.
+      fromAmongBound slot = case Slots.slotGroup slot resolving gs of
+        Just objects -> Just (Foldable.toList objects)
+        Nothing
+          | Map.member slot legal -> Just (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal))
+          | otherwise -> fmap (: []) (slotOne slot resolving gs)
+   in case effect of
+        Effect.DealDamage {} -> False
+        Effect.Fight {} -> False
+        -- Cloak of Confusion's "you may have it assign no combat damage" and Orcish
+        -- Squatters' "you may gain control": neither can be had of what has gone, nor
+        -- for a duration that cannot begin (CR 611.2b).
+        Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration _ ref _) -> noneCanBeHeld duration ref
+        Effect.ChangeText {} -> False
+        Effect.AddMana {} -> False
+        Effect.Firebend {} -> False
+        Effect.ActivateManaAbilities {} -> False
+        Effect.MoveMana {} -> False
+        Effect.Search {} -> False
+        Effect.ExileAllGraveyards {} -> False
+        Effect.RestartGame {} -> False
+        Effect.ControlPlayerNext {} -> False
+        Effect.ControlPlayerThisResolution {} -> False
+        Effect.Destroy {} -> False
+        Effect.Sacrifice {} -> False
+        -- CR 701.3b: an attach to a fixed destination where no move would do
+        -- anything -- the Equipment destroyed or animated in response (CR 301.5c),
+        -- or already on that host (docs/decisions.md, "Whether an attach to the host
+        -- it is already on can be chosen"). The movers and destinations are the
+        -- executing arms' own reads, judged by Event.attach's Attach.moveFor.
+        -- data/scenarios/magitek-scythe's "offers no attach" scenarios prove Attach,
+        -- and data/scenarios/aura's "sigarda-s-aid-offers-no-attach" AttachBound;
+        -- AttachAsThoughCreature is a regression fence, no printed "may" in
+        -- data/cards reaching it.
+        Effect.Attach slot ->
+          let destinations = case fmap Foldable.toList (Slots.slotGroup slot resolving gs) of
+                Just group@(_ : _) -> fmap Recipient.ToObject group
+                _ -> Maybe.maybeToList (Slots.legalOne slot legal)
+           in movesNothing Attach.attachmentFor [source] destinations
+        Effect.AttachAsThoughCreature slot -> movesNothing Attach.attachmentAsThoughCreature [source] (Maybe.maybeToList (Slots.legalOne slot legal))
+        -- CR 701.3b with the destination chosen on resolution: the subject named and
+        -- no candidate the executing arm offers (Attach.hostsFor) moves it, none at
+        -- all being CR 609.3's nothing. data/scenarios/aura's "CR 608.2d Ajani's
+        -- Chosen offers no attach for an Aura that can't enchant the Cat" proves
+        -- AttachTarget; AttachTargetToEach is a regression fence, no printed "may"
+        -- in data/cards reaching it.
+        Effect.AttachTarget attach -> hostsMoveNothing attach
+        Effect.AttachTargetToEach attach -> hostsMoveNothing attach
+        Effect.AttachBound (AttachBound.MkAttachBound subject destination) ->
+          movesNothing Attach.attachmentFor (Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot subject)) (Maybe.maybeToList (Slots.legalOne destination legal))
+        -- The group's twin, over Objects.attachAll's movers and destinations. A
+        -- chosen group is weighed one candidate at a time: Filter.CanHostSubject
+        -- admits at least as much for a part as for the whole, so a lone candidate
+        -- reaches every destination any choice could. data/scenarios/aura's "CR
+        -- 608.2d Battlefield Improvisation offers no attach with every Equipment
+        -- already on the target" proves it.
+        Effect.AttachAll (AttachAll.MkAttachAll ref filter_) ->
+          let groups = case ref of
+                ObjectRef.ChosenPermanents choice -> fmap pure (Slots.chosenCandidates legal resolving controller source gs choice)
+                _ -> [Slots.objectRefObjects legal resolving controller source gs ref]
+              grants = Projection.controlGrants gs
+              inReach oid = all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective source controller gs)
+              groupMovesNothing movers =
+                and
+                  ( do
+                      host <- filter inReach (Attach.groupHostsFor context movers filter_ gs)
+                      mover <- movers
+                      pure (Maybe.isNothing (Attach.moveFor Attach.attachmentFor mover (Recipient.ToObject host) gs))
+                  )
+           in not (all null groups) && all groupMovesNothing groups
+        -- CR 701.3d: the sweep names at least one permanent and none of them is
+        -- attached to anything, so there is nothing to move away (Akiri, Fearless
+        -- Voyager's "you may unattach"). A regression fence: no printed "may" in
+        -- data/cards reaches it.
+        Effect.Unattach ref ->
+          let named = Slots.objectRefObjects legal resolving controller source gs ref
+           in not (null named) && all ((== Just Nothing) . fmap Object.attachedTo . flip Game.lookupObject gs) named
+        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _) -> choosesFromNothing ref
+        -- CR 121.3's second sentence and CR 121.2b: a player an effect says can't
+        -- draw can't choose an offered draw, nor one of more cards than a limit
+        -- leaves. The drawers are the executing arm's own read.
+        -- data/scenarios/cant-draw's "is not offered" scenarios prove both.
+        Effect.Draw (Draw.MkDraw ref quantity _ _) ->
+          let drawers = Slots.playerRefPlayers legal resolving source controller gs ref
+              offered = maybe 1 (max 1 . Integer.toNaturalSaturating) (Quantity.evaluateFor viewOf context gs resolving source quantity)
+           in not (null drawers) && all (\drawer -> PlayerEffect.prohibitsMore LimitedAct.Draw offered drawer gs) drawers
+        -- CR 701.17b: "a player can't mill a number of cards greater than the number
+        -- of cards in their library. If given the choice to do so, they can't choose
+        -- to take that action." The rule states the whole comparison and not merely
+        -- the empty library, so this is the one opcode whose impossibility is not the
+        -- shared "nothing at all happens" test. Not CR 121.3's carve-out either --
+        -- that one is for drawing alone. The millers and the per-miller amount are the
+        -- executing arm's own reads.
+        Effect.Mill (Mill.MkMill ref quantity _ _) ->
+          let millers = Slots.playerRefPlayers legal resolving source controller gs ref
+              beyondLibrary pid = case evaluateForRecipient viewOf context gs resolving source pid quantity of
+                Just n | n > 0 -> n > List.genericLength (Game.cardsIn Zone.Library pid gs)
+                _ -> False
+           in not (null millers) && all beyondLibrary millers
+        Effect.Reveal (Reveal.MkReveal ref _ _) -> choosesFromNothing ref
+        Effect.FromOutsideTheGame {} -> False
+        Effect.ExileThisSpell {} -> False
+        Effect.LookAt (LookAt.MkLookAt ref _ _) -> choosesFromNothing ref
+        Effect.ArrangeInLibrary {} -> False
+        Effect.Scry {} -> False
+        Effect.Surveil {} -> False
+        Effect.Fateseal {} -> False
+        -- CR 701.30 states no precondition: a player with an empty library clashes
+        -- anyway, revealing nothing, so nothing here refuses the instruction.
+        Effect.Clash {} -> False
+        Effect.AsYouCascade {} -> False
+        Effect.Explore {} -> False
+        Effect.Connive {} -> False
+        -- "Discard THESE cards" names the cards themselves, so a sweep matching none
+        -- is the naming-nobody case; only a chosen card can be impossible.
+        Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard ref _)) -> choosesFromNothing ref
+        -- CR 107.1c: zero is a legal answer, so no hand makes it impossible.
+        Effect.Discard (Discard.AnyNumber {}) -> False
+        Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard ref quantity _)) ->
+          -- CR 701.9a: the victims are the players the reference names, read through
+          -- playerRefPlayers as the executing arm reads them, and the amount is read
+          -- per victim because a card may count something about them.
+          -- Short of the count is impossible, not merely an empty hand: Thrilling
+          -- Discovery's "you may discard two cards" over a one-card hand is
+          -- Parun.ResolveSpec's "CR 608.2d Thrilling Discovery's discard of two is not
+          -- offered over a one-card hand".
+          let victims = Slots.playerRefPlayers legal resolving source controller gs ref
+              shortHanded victim = case evaluateForRecipient viewOf context gs resolving source victim quantity of
+                Just n | n > 0 -> n > List.genericLength (Game.cardsIn Zone.Hand victim gs)
+                _ -> False
+           in not (null victims) && all shortHanded victims
+        Effect.LoseLife {} -> False
+        Effect.GainLife {} -> False
+        Effect.ExchangeLifeTotals {} -> False
+        Effect.ExchangeValues {} -> False
+        -- CR 701.12f: an exchange with an empty zone still happens.
+        Effect.ExchangeZones {} -> False
+        -- CR 701.12a: either side naming nothing it can exchange stops both -- a
+        -- source that has left the battlefield or phased out is not exchangeable,
+        -- and a hand holding no card the filter admits offers nothing to exchange it
+        -- with (CR 702.65b).
+        Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> any (\ref -> choosesFromNothing ref || namesOnlyTheGone ref) [one, other]
+        Effect.SetLifeTotal {} -> False
+        -- CR 608.2d: never impossible. Every player the reference can name is one
+        -- Game.stillPlaying answered, and a target who has already left the game is an
+        -- illegal target CR 608.2b drops before this is asked.
+        Effect.LoseGame {} -> False
+        Effect.WinGame {} -> False
+        Effect.DrawGame {} -> False
+        Effect.ReverseTurnOrder {} -> False
+        Effect.RedistributeLifeTotals {} -> False
+        Effect.IncreaseSpeed {} -> False
+        Effect.DecreaseSpeed {} -> False
+        Effect.Create {} -> False
+        Effect.Conjure {} -> False
+        Effect.CreateCopy {} -> False
+        Effect.BecomeCopy {} -> False
+        -- CR 608.2d: a slot naming nothing to copy, copyStackSubjects being the
+        -- arm's own read -- Psychic Rebuttal's "the spell countered this way" when
+        -- the spell could not be countered. A sweep stays vacuously carried out.
+        -- data/scenarios/psychic-rebuttal-copies-nothing-when-the-spell-is-not-countered
+        -- proves it.
+        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref _ _ _ _ _) -> case ref of
+          ObjectRef.InSlot _ -> null (copyStackSubjects legal resolving controller source gs ref)
           _ -> False
-     in not (null millers) && all beyondLibrary millers
-  Effect.Reveal (Reveal.MkReveal ref _ _) -> choosesFromNothing ref
-  Effect.FromOutsideTheGame {} -> False
-  Effect.ExileThisSpell {} -> False
-  Effect.LookAt (LookAt.MkLookAt ref _ _) -> choosesFromNothing ref
-  Effect.ArrangeInLibrary {} -> False
-  Effect.Scry {} -> False
-  Effect.Surveil {} -> False
-  Effect.Fateseal {} -> False
-  -- CR 701.30 states no precondition: a player with an empty library clashes
-  -- anyway, revealing nothing, so nothing here refuses the instruction.
-  Effect.Clash {} -> False
-  Effect.AsYouCascade {} -> False
-  Effect.Explore {} -> False
-  Effect.Connive {} -> False
-  -- "Discard THESE cards" names the cards themselves, so a sweep matching none
-  -- is the naming-nobody case; only a chosen card can be impossible.
-  Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard ref _)) -> choosesFromNothing ref
-  -- CR 107.1c: zero is a legal answer, so no hand makes it impossible.
-  Effect.Discard (Discard.AnyNumber {}) -> False
-  Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard ref quantity _)) ->
-    -- CR 701.9a: the victims are the players the reference names, read through
-    -- playerRefPlayers as the executing arm reads them, and the amount is read
-    -- per victim because a card may count something about them.
-    -- Short of the count is impossible, not merely an empty hand: Thrilling
-    -- Discovery's "you may discard two cards" over a one-card hand is
-    -- Parun.ResolveSpec's "CR 608.2d Thrilling Discovery's discard of two is not
-    -- offered over a one-card hand".
-    let victims = Slots.playerRefPlayers legal resolving source controller gs ref
-        shortHanded victim = case evaluateForRecipient viewOf context gs resolving source victim quantity of
-          Just n | n > 0 -> n > List.genericLength (Game.cardsIn Zone.Hand victim gs)
-          _ -> False
-     in not (null victims) && all shortHanded victims
-  Effect.LoseLife {} -> False
-  Effect.GainLife {} -> False
-  Effect.ExchangeLifeTotals {} -> False
-  Effect.ExchangeValues {} -> False
-  -- CR 701.12f: an exchange with an empty zone still happens.
-  Effect.ExchangeZones {} -> False
-  -- CR 701.12a: either side naming nothing it can exchange stops both -- a
-  -- source that has left the battlefield or phased out is not exchangeable,
-  -- and a hand holding no card the filter admits offers nothing to exchange it
-  -- with (CR 702.65b).
-  Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> any (\ref -> choosesFromNothing ref || namesOnlyTheGone ref) [one, other]
-  Effect.SetLifeTotal {} -> False
-  -- CR 608.2d: never impossible. Every player the reference can name is one
-  -- Game.stillPlaying answered, and a target who has already left the game is an
-  -- illegal target CR 608.2b drops before this is asked.
-  Effect.LoseGame {} -> False
-  Effect.WinGame {} -> False
-  Effect.DrawGame {} -> False
-  Effect.ReverseTurnOrder {} -> False
-  Effect.RedistributeLifeTotals {} -> False
-  Effect.IncreaseSpeed {} -> False
-  Effect.DecreaseSpeed {} -> False
-  Effect.Create {} -> False
-  Effect.Conjure {} -> False
-  Effect.CreateCopy {} -> False
-  Effect.BecomeCopy {} -> False
-  -- CR 608.2d: a slot naming nothing to copy, copyStackSubjects being the
-  -- arm's own read -- Psychic Rebuttal's "the spell countered this way" when
-  -- the spell could not be countered. A sweep stays vacuously carried out.
-  -- data/scenarios/psychic-rebuttal-copies-nothing-when-the-spell-is-not-countered
-  -- proves it.
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref _ _ _ _ _) -> case ref of
-    ObjectRef.InSlot _ -> null (copyStackSubjects legal resolving controller source gs ref)
-    _ -> False
-  Effect.ChooseNewTargets {} -> False
-  Effect.SetX {} -> False
-  Effect.ChangeTargets {} -> False
-  Effect.Replace {} -> False
-  Effect.SkipPhase {} -> False
-  Effect.PreventNextDamage {} -> False
-  Effect.LaterPayment {} -> False
-  Effect.PreventAllDamage {} -> False
-  Effect.NextDamageInstance {} -> False
-  Effect.RedirectDamage {} -> False
-  Effect.Counter {} -> False
-  Effect.PutCounters {} -> False
-  Effect.Divide {} -> False
-  -- CR 122.1 / 608.2d: permanents bearing none of the kind have none of
-  -- them to lose. A ref naming nothing stays open, the arm's no-op.
-  Effect.RemoveCounters (RemoveCounters.MkRemoveCounters kind quantity ref _) -> case Slots.objectRefObjects legal resolving controller source gs ref of
-    [] -> False
-    targets -> case Quantity.evaluateFor viewOf context gs resolving source quantity of
-      Just n | n > 0 -> all (\target -> maybe False ((== 0) . Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target gs)) targets
-      _ -> False
-  -- CR 608.2d: "remove three" is not an option where fewer are there. "Up to"
-  -- and "any number" always are, none being an answer, and "all" takes what
-  -- is there.
-  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count fromRef which _) -> case count of
-    RemovalCount.Exactly quantity -> case Quantity.evaluateFor viewOf context gs resolving source quantity of
-      Just n | n > 0 -> toInteger (sum (fmap sum (removableAmong gs which (Slots.objectRefObjects legal resolving controller source gs fromRef)))) < n
-      _ -> False
-    RemovalCount.UpTo _ -> False
-    RemovalCount.AnyNumber -> False
-    RemovalCount.All -> False
-  -- CR 122.5: every pair the move names fails one of the rule's
-  -- impossibilities, so no counter can cross. The pair guard and the movable
-  -- kinds are the executing arm's own (movablePair, movableCounters), and
-  -- kindsCanCross mirrors its per-MovedKinds reads. A slot naming nothing, as a
-  -- phased-out self does (CR 702.26b), leaves no pair; a chooser's ref answers
-  -- nothing here for another reason (objectRefObjects) and stays open.
-  Effect.MoveCounters (MoveCounters.MkMoveCounters fromRef kinds _ toRef) ->
-    let named = Slots.objectRefObjects legal resolving controller source gs
-        pairs = do
-          from <- named fromRef
-          to <- named toRef
-          pure (from, to)
-        crosses (from, to) = movablePair gs from to && kindsCanCross gs from to kinds
-        emptySlot ref = case ref of
-          ObjectRef.InSlot _ -> null (named ref)
-          _ -> False
-     in any emptySlot [fromRef, toRef] || (not (null pairs) && not (any crosses pairs))
-  Effect.PutCountersFrom {} -> False
-  Effect.PutCounterOfEachKind {} -> False
-  Effect.GainPlayerCounters {} -> False
-  Effect.RemovePlayerCounters {} -> False
-  Effect.PayAny {} -> False
-  Effect.ChooseNumber {} -> False
-  Effect.BindAmount {} -> False
-  Effect.BindPlayers {} -> False
-  Effect.BindLeaders {} -> False
-  -- CR 701.26a: "only untapped permanents can be tapped", and CR 101.2's
-  -- can't-become-tapped (Event.tapPermitted), both of which Parun.Engine.Event.Core.tap
-  -- enforces, so a sweep none of whose permanents may be tapped taps nothing. The
-  -- scenario ood-sphere-s-goaded-creature-is-not-offered-twiddle-s-impossible-tap
-  -- proves the second.
-  Effect.Tap (Tap.MkTap ref _ _) -> noneNamed (\oid -> isIn TapState.Untapped oid && Event.tapPermitted TapCause.OtherTap oid gs) ref
-  -- CR 701.26b, tap's mirror and Parun.Engine.Event.Propose.untap's own guard.
-  Effect.Untap ref -> noneNamed (isIn TapState.Tapped) ref
-  Effect.Detain {} -> False
-  Effect.Goad {} -> False
-  Effect.Pair {} -> False
-  Effect.DoesNotUntapNext {} -> False
-  -- CR 701.27a/c-f and CR 701.28a/c-f: turnPermanentsOver's own membership
-  -- test, so "you may transform" is not offered where nothing named turns over
-  -- -- a Clone of a double-faced permanent (CR 701.27d) above all. Parun.TransformSpec's
-  -- "CR 608.2d a Clone of Aang, Master of Elements is not offered the
-  -- transform" proves it.
-  Effect.Transform ref -> nothingTurnsOver ref
-  Effect.Convert ref -> nothingTurnsOver ref
-  Effect.Flip {} -> False
-  Effect.Meld {} -> False
-  Effect.PhaseOut {} -> False
-  Effect.TurnFaceDown {} -> False
-  -- CR 708, Event.turnFaceUpByEffect's own guard: only a face-down
-  -- permanent on the battlefield turns face up. A regression fence: the one
-  -- "may" in data/cards reaching this opcode, Hauntwoods Shrieker's, targets a
-  -- face-down permanent, so CR 608.2b drops a face-up one first.
-  -- A slot naming nobody is never impossible, the haddock's invariant.
-  --
-  -- CR 701.40g and 701.58g: a permanent that would be revealed and left face
-  -- down can be CHOSEN to turn up (Bustle's "may", which reveals it) but is a
-  -- cost that cannot be paid, Etrata, Deadly Fugitive's ruling of 2024-02-02.
-  -- The scenario etrata-deadly-fugitive-exiles-a-face-down-sorcery-it-cannot-turn-up-and-offers-it-free
-  -- proves it. A face-up permanent is unpayable too: docs/decisions.md,
-  -- "Whether Etrata's ability exiles a creature already turned face up".
-  Effect.TurnFaceUp slot ->
-    let named = Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)
-        staysDown target = case asked of
-          Feasibility.AsOption -> False
-          Feasibility.AsCost -> Event.revealsInsteadOfTurningUp target gs
-        turnsUp target = Set.member target (GameState.battlefield gs) && maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject target gs) && not (staysDown target)
-     in not (null named) && not (any turnsUp named)
-  Effect.RemoveFromCombat {} -> False
-  Effect.BlockAttacker {} -> False
-  Effect.ReselectAttack {} -> False
-  Effect.JoinAttack {} -> False
-  Effect.BecomesBlocked {} -> False
-  Effect.SwitchBlockers {} -> False
-  Effect.ExchangeBlocks {} -> False
-  Effect.AddPhases {} -> False
-  Effect.AddStep {} -> False
-  Effect.EndTurn {} -> False
-  Effect.EndCombatPhase {} -> False
-  Effect.GainControl (GainControl.MkGainControl duration ref _ _) -> noneCanBeHeld duration ref
-  Effect.ExchangeControl {} -> False
-  Effect.SetOwner {} -> False
-  Effect.ExchangeOwnership {} -> False
-  Effect.ArmDelayedTrigger {} -> False
-  Effect.AffectPlayers {} -> False
-  Effect.RequireBlock {} -> False
-  Effect.Prohibit {} -> False
-  Effect.RequireAttack {} -> False
-  Effect.ForbidAttack {} -> False
-  Effect.ForbidBeingBlocked {} -> False
-  Effect.CreateEmblem {} -> False
-  Effect.BecomeMonarch {} -> False
-  Effect.TakeTheInitiative {} -> False
-  Effect.Designate {} -> False
-  Effect.SetClassLevel {} -> False
-  Effect.Undesignate {} -> False
-  -- CR 709.5f/g: locking chooses an UNLOCKED half of the Room and unlocking a
-  -- locked one, so a Room holding no half of the wanted kind has nothing to
-  -- choose among. Both readers are the executing arm's.
-  -- data/scenarios/room/cr-709-5g-keys-to-the-house-offers-no-lock-on-a-room-with-every-door-locked.json
-  -- proves it.
-  Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked _ locked ref) ->
-    let named = Slots.objectRefObjects legal resolving controller source gs ref
-     in not (null named) && all (\target -> null (if locked then Room.unlockedHalves target gs else Room.lockedHalves target gs)) named
-  Effect.CounterAndMark {} -> False
-  Effect.BecomeProtector {} -> False
-  Effect.Mentor {} -> False
-  Effect.Exploit -> False
-  Effect.GiveGift -> False
-  Effect.ItBecomes {} -> False
-  Effect.ExileHaunting {} -> False
-  Effect.PlaySubgame {} -> False
-  Effect.ChoosePlayer {} -> False
-  Effect.ChooseGroup {} -> False
-  Effect.ChoosePlayerAtRandom {} -> False
-  -- The ask askingObjects makes of the same choice, so "choose a creature"
-  -- over an empty board is impossible and "up to" never is.
-  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) -> choosesFromNothing (ObjectRef.ChosenPermanents choice)
-  Effect.RollDie {} -> False
-  Effect.FlipCoin {} -> False
-  Effect.Guess guess -> choosesFromNothing (Guess.subject guess)
-  Effect.ExileHandThenDraw {} -> False
-  Effect.Note {} -> False
-  Effect.Proliferate {} -> False
-  Effect.Rethrow -> False
-  Effect.RerollStoredResults _ -> False
-  Effect.ChooseCardName {} -> False
-  Effect.ChooseQuality _ -> False
-  Effect.Bolster {} -> False
-  Effect.Adapt {} -> False
-  Effect.Amass {} -> False
-  -- CR 701.68b: a player given the choice to blight who cannot put the
-  -- counters on a creature they control can't choose to, Blight.canBlight's
-  -- test and Boggart Mischief's gate's. The scenario "CR 701.68b Grub is not
-  -- offered a blight Solemnity forbids" proves it.
-  Effect.Blight blight_ ->
-    let blighters = Slots.playerRefPlayers legal resolving source controller gs (Blight.Type.player blight_)
-     in not (null blighters) && not (any (`Blight.canBlight` gs) blighters)
-  Effect.Earthbend {} -> False
-  Effect.Airbend {} -> False
-  -- CR 608.2d: Effect.MoveToZone's reading, the reference asking as that one's does.
-  Effect.Assimilate ref -> choosesFromNothing ref
-  Effect.TemptWithTheRing {} -> False
-  -- CR 609.3: an empty Attraction deck opens nothing.
-  Effect.OpenAttraction -> null (Attraction.deckOf controller gs)
-  -- CR 701.52a: the die is rolled with no Attraction to visit.
-  Effect.RollToVisit -> False
-  -- The Unstable FAQ: assembling from an empty Contraption deck does nothing.
-  Effect.Assemble _ -> null (Game.sideDeckOf SideDeck.Contraption controller gs)
-  Effect.Reassemble {} -> False
-  -- The 2018-01-19 rulings: the CRANK! counter moves, Contraption or none.
-  Effect.Crank -> False
-  -- CR 701.31a: only the planar controller of a Planechase game planeswalks.
-  Effect.Planeswalk _ -> not (Planechase.canPlaneswalk controller gs)
-  Effect.ChaosEnsues {} -> False
-  Effect.RollPlanarDie -> False
-  -- CR 701.33a: only a face-up ongoing scheme may be abandoned.
-  Effect.Abandon -> not (Archenemy.canAbandon source gs)
-  -- CR 101.2 / 614.17c: All in Good Time's prohibition is not this question's.
-  -- Parun.Engine.Archenemy.setInMotion observes it as the effect runs, where
-  -- this answers whether the clause is OFFERED (CR 608.2d), and the "may" My
-  -- Laughter Echoes offers is its abandoning rather than this.
-  Effect.SetInMotion _ -> False
-  Effect.ClaimPrize -> False
-  -- CR 701.61a: neither half of forage can be carried out by a player holding
-  -- fewer than three cards in their graveyard who controls no Food, which is
-  -- Parun.Engine.Forage.canForage. The executing arm reads the same two pools.
-  Effect.Forage -> not (Forage.canForage (const True) controller gs)
-  -- CR 701.36b states the empty board's outcome outright -- "if you control no
-  -- creature tokens when instructed to populate, you won't create a token" -- so
-  -- populating is a legal no-op rather than something CR 608.2d refuses.
-  Effect.Populate -> False
-  Effect.TimeTravel -> False
-  -- CR 701.70a states no precondition: a player with an empty library or an
-  -- empty hand recruits anyway, performing what it can, so nothing here refuses
-  -- the instruction.
-  Effect.Recruit -> False
-  Effect.Discover {} -> False
-  -- CR 701.48a is two "you may"s, and declining both is an outcome the rule
-  -- states rather than an impossibility, so nothing here refuses the offer.
-  Effect.Learn -> False
-  -- The printing names the top card of a library, and a player whose library is
-  -- empty simply has none: CR 609.3 leaves the rest of the effect to do as much
-  -- as it can rather than CR 608.2d refusing the instruction.
-  Effect.Cloak {} -> False
-  Effect.ManifestDread {} -> False
-  Effect.Venture {} -> False
-  -- CR 608.2d / 701.21a: a player controlling fewer permanents the edict matches
-  -- than it counts cannot sacrifice that many. Through
-  -- Replacement.sacrificeCandidates, so CR 101.2's "can't be sacrificed" narrows
-  -- the pool here exactly as it does in the executing arm, and the amount is read
-  -- per victim there too. Parun.ResolveSpec's "CR 608.2d Giant Opportunity's
-  -- sacrifice of two Foods is not offered with one Food" proves the count.
-  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ quantity _) ->
-    let victims = playersWho viewOf context gs who (Slots.playerRefPlayers legal resolving source controller gs players)
-        tooFewToGive victim = case evaluateForRecipient viewOf context gs resolving source victim quantity of
-          Just n | n > 0 -> n > List.genericLength (Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)) victim (Just source) filter_ gs)
-          _ -> False
-     in not (null victims) && all tooFewToGive victims
-  -- CR 701.38b lists the choices, and an object vote's empty list is the
-  -- naming-nobody case: nobody votes and nothing is bound, which CR 609.3
-  -- carries out vacuously. A word vote's list is printed, so it cannot be empty.
-  Effect.Vote {} -> False
-  Effect.Bid {} -> False
-  Effect.TakeExtraTurn {} -> False
-  Effect.ShuffleIntoLibrary {} -> False
-  -- CR 608.2d / 407.4: the instruction names anteing players and not one named
-  -- object is theirs to ante -- Amulet of Quoz's target with an empty library.
-  -- An instruction naming no player is never impossible (an unbound
-  -- `thoseWhoMay` before the "may" is asked).
-  Effect.Ante (Ante.MkAnte player ref _) ->
-    let anteing = Slots.playerRefPlayers legal resolving source controller gs player
-        named = Slots.objectRefObjects legal resolving controller source gs ref
-        theirs oid = case Game.lookupObject oid gs of
-          Just obj -> List.elem (Object.owner obj) anteing
-          Nothing -> False
-     in not (null anteing) && not (any theirs named)
-  -- CR 608.2d / 123.3: no placer has a sticker of an allowed kind it can put
-  -- on a named object it owns, at its cost and cap. The ChosenPermanents and
-  -- ChosenCardInGraveyard reads are the candidate sets chosenPermanents and
-  -- chosenCardsInGraveyard offer, the pure sweep answering nothing for them.
-  Effect.PutSticker (PutSticker.MkPutSticker player ref kinds cap free _ _) ->
-    let placers = Slots.playerRefPlayers legal resolving source controller gs player
-        named = case ref of
-          ObjectRef.ChosenPermanents choice -> Slots.chosenCandidates legal resolving controller source gs choice
-          ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ _ _ _) -> case chooser of
-            Chooser.BoundInSlot slot -> case Slots.playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot) of
-              [_] -> graveyardCards context legal source controller gs scope filter_
-              _ -> []
-            Chooser.TheController -> graveyardCards context legal source controller gs scope filter_
-            Chooser.EachInScope -> graveyardCards context legal source controller gs scope filter_
-            Chooser.TheControllerInEach -> graveyardCards context legal source controller gs scope filter_
-          _ -> Slots.objectRefObjects legal resolving controller source gs ref
-        owns pid oid = fmap Object.owner (Game.lookupObject oid gs) == Just pid
-        placeable pid = any (\oid -> owns pid oid && not (null (Sticker.offered pid oid kinds (ticketCapOf resolving source controller legal gs cap) free gs))) named
-     in not (null placers) && not (any placeable placers)
-  Effect.Shuffle {} -> False
-  Effect.OfferCast {} -> False
-  Effect.OfferNamedCopy {} -> False
-  Effect.OfferNotedCopy {} -> False
-  Effect.GrantPlayFromExile {} -> False
-  Effect.GrantCopyCast {} -> False
-  Effect.GrantLookAtExiled {} -> False
-  Effect.MakePlotted {} -> False
-  Effect.MakeForetold {} -> False
-  Effect.MakeWarped {} -> False
-  Effect.ForEach {} -> False
-  Effect.ForEachNumber {} -> False
-  Effect.Repeat {} -> False
-  Effect.RepeatIf {} -> False
-  -- CR 701.69a removes marked damage, so permanents bearing none have nothing
-  -- to lose. A regression fence: no printed "may" in data/cards reaches it.
-  Effect.Heal ref ->
-    let named = Slots.objectRefObjects legal resolving controller source gs ref
-     in not (null named) && all ((== Just 0) . fmap Object.damage . flip Game.lookupObject gs) named
-  where
-    viewOf = Slots.effectViewOf resolving source legal gs
-    context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-    -- The two arms' own reads: the sweep names something, and frozenAffected
-    -- leaves none of it still there, or the duration Expiry.arm stores has not
-    -- begun.
-    --
-    -- Unprinted: a duration a later instruction of the resolution would begin
-    -- (CR 611.2b) needs that instruction foreseen here; asked as of now, the
-    -- offer is withheld.
-    noneCanBeHeld duration ref =
-      let named = Slots.objectRefObjects legal resolving controller source gs ref
-          held = frozenAffected gs named
-       in not (null named) && (null held || all Expiry.unbegun (Expiry.arm (Just resolving) legal controller source duration gs))
-    nothingTurnsOver ref =
-      let named = Slots.objectRefObjects legal resolving controller source gs ref
-       in not (null named) && not (any (turnsOver (Projection.projectAll gs) resolving gs) named)
-    -- Effect.Tap's and Effect.Untap's arms: the sweep names at least one
-    -- permanent and none of them is one the instruction `can` act on.
-    isIn state = (== Just state) . fmap Object.tapped . flip Game.lookupObject gs
-    noneNamed can ref =
-      let named = Slots.objectRefObjects legal resolving controller source gs ref
-       in not (null named) && not (any can named)
-    -- CR 608.2d for the refs that ASK rather than read: a chosen card or
-    -- permanent is an instruction to choose one, and an empty pool leaves
-    -- nothing to choose. Each pool is its asking arm's own read
-    -- (chooseCardsInHand, chosenCardsInGraveyard,
-    -- chooseCardFromAmong, chosenPermanents), and a random card in hand is the
-    -- same pick with randomness choosing; a ref naming no chooser, a choice
-    -- the empty answer satisfies, and every ref that reads, answers False.
-    choosesFromNothing ref = case ref of
-      ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player filter_ count _) ->
-        let choosers = handChoosers legal resolving source controller gs player
-         in mustPick count && not (null choosers) && all (\pid -> null (Slots.handCardsOf context gs pid filter_)) choosers
-      -- randomCards' pool over a hand: Pillaging Horde's "unless you discard a
-      -- card at random" over an empty hand (CR 118.3, 118.12a), which the
-      -- scenario "CR 118.3 Pillaging Horde is sacrificed over an empty hand"
-      -- proves. A seek over an empty library falls through to False, its answer
-      -- before the hand and library refs were one.
-      ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand player filter_ _) ->
-        let holders = handChoosers legal resolving source controller gs player
-         in not (null holders) && all (\pid -> null (Slots.handCardsOf context gs pid filter_)) holders
-      ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count _ _) ->
-        let scoped = Target.zoneScopePlayers (Plane.rangePerspective source controller gs) (Just controller) legal scope gs
-            eachScopedEmpty = not (null scoped) && all (\pid -> null (Slots.graveyardCardsOf context gs pid filter_)) scoped
-         in mustPick count && case chooser of
-              Chooser.TheController -> null (graveyardCards context legal source controller gs scope filter_)
-              Chooser.EachInScope -> eachScopedEmpty
-              Chooser.TheControllerInEach -> eachScopedEmpty
-              Chooser.BoundInSlot _ -> False
-      ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
-        mustPick count && maybe False (null . Slots.matchingFromAmong legal resolving controller source gs filter_ . stillPresent gs) (fromAmongBound slot)
-      ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && null (Slots.chosenCandidates legal resolving controller source gs choice)
-      -- Only when no member names anything: a read always might.
-      ObjectRef.AllOf refs -> all choosesFromNothing refs
-      _ -> False
-    -- The subject named, and no host Objects.attachTarget could choose moves it.
-    hostsMoveNothing (AttachTarget.MkAttachTarget slot filter_) = case Slots.legalOne slot legal >>= Recipient.objectOf of
-      Just subject -> all (\host -> Maybe.isNothing (Attach.moveFor Attach.attachmentFor subject (Recipient.ToObject host) gs)) (Attach.hostsFor context subject filter_ gs)
-      Nothing -> False
-    -- Movers and destinations both named, and no pairing moves anything.
-    movesNothing legality movers destinations =
-      not (null movers)
-        && not (null destinations)
-        && and
-          ( do
-              mover <- movers
-              destination <- destinations
-              pure (Maybe.isNothing (Attach.moveFor legality mover destination gs))
-          )
-    -- A read that names objects, none of them exchangeable.
-    namesOnlyTheGone ref =
-      let named = Slots.objectRefObjects legal resolving controller source gs ref
-       in not (null named) && not (any (`exchangeable` gs) named)
-    positive quantity = maybe False (> 0) (Quantity.evaluateFor viewOf context gs resolving source quantity)
-    -- An exact count of at least one; "up to" is satisfied by the empty answer.
-    mustPick count = case count of
-      HowMany.Exactly quantity -> positive quantity
-      HowMany.UpTo _ -> False
-    -- fromAmongMembers' three reads, pure, with a fourth answer: a slot nothing
-    -- has bound yet is Nothing, the naming-nobody case a sibling will define.
-    fromAmongBound slot = case Slots.slotGroup slot resolving gs of
-      Just objects -> Just (Foldable.toList objects)
-      Nothing
-        | Map.member slot legal -> Just (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal))
-        | otherwise -> fmap (: []) (slotOne slot resolving gs)
+        Effect.ChooseNewTargets {} -> False
+        Effect.SetX {} -> False
+        Effect.ChangeTargets {} -> False
+        Effect.Replace {} -> False
+        Effect.SkipPhase {} -> False
+        Effect.PreventNextDamage {} -> False
+        Effect.LaterPayment {} -> False
+        Effect.PreventAllDamage {} -> False
+        Effect.NextDamageInstance {} -> False
+        Effect.RedirectDamage {} -> False
+        Effect.Counter {} -> False
+        Effect.PutCounters {} -> False
+        Effect.Divide {} -> False
+        -- CR 122.1 / 608.2d: permanents bearing none of the kind have none of
+        -- them to lose. A ref naming nothing stays open, the arm's no-op.
+        Effect.RemoveCounters (RemoveCounters.MkRemoveCounters kind quantity ref _) -> case Slots.objectRefObjects legal resolving controller source gs ref of
+          [] -> False
+          targets -> case Quantity.evaluateFor viewOf context gs resolving source quantity of
+            Just n | n > 0 -> all (\target -> maybe False ((== 0) . Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target gs)) targets
+            _ -> False
+        -- CR 608.2d: "remove three" is not an option where fewer are there. "Up to"
+        -- and "any number" always are, none being an answer, and "all" takes what
+        -- is there.
+        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count fromRef which _) -> case count of
+          RemovalCount.Exactly quantity -> case Quantity.evaluateFor viewOf context gs resolving source quantity of
+            Just n | n > 0 -> toInteger (sum (fmap sum (removableAmong gs which (Slots.objectRefObjects legal resolving controller source gs fromRef)))) < n
+            _ -> False
+          RemovalCount.UpTo _ -> False
+          RemovalCount.AnyNumber -> False
+          RemovalCount.All -> False
+        -- CR 122.5: every pair the move names fails one of the rule's
+        -- impossibilities, so no counter can cross. The pair guard and the movable
+        -- kinds are the executing arm's own (movablePair, movableCounters), and
+        -- kindsCanCross mirrors its per-MovedKinds reads. A slot naming nothing, as a
+        -- phased-out self does (CR 702.26b), leaves no pair; a chooser's ref answers
+        -- nothing here for another reason (objectRefObjects) and stays open.
+        Effect.MoveCounters (MoveCounters.MkMoveCounters fromRef kinds _ toRef) ->
+          let named = Slots.objectRefObjects legal resolving controller source gs
+              pairs = do
+                from <- named fromRef
+                to <- named toRef
+                pure (from, to)
+              crosses (from, to) = movablePair gs from to && kindsCanCross gs from to kinds
+              emptySlot ref = case ref of
+                ObjectRef.InSlot _ -> null (named ref)
+                _ -> False
+           in any emptySlot [fromRef, toRef] || (not (null pairs) && not (any crosses pairs))
+        Effect.PutCountersFrom {} -> False
+        Effect.PutCounterOfEachKind {} -> False
+        Effect.GainPlayerCounters {} -> False
+        Effect.RemovePlayerCounters {} -> False
+        Effect.PayAny {} -> False
+        Effect.ChooseNumber {} -> False
+        Effect.BindAmount {} -> False
+        Effect.BindPlayers {} -> False
+        Effect.BindLeaders {} -> False
+        -- CR 701.26a: "only untapped permanents can be tapped", and CR 101.2's
+        -- can't-become-tapped (Event.tapPermitted), both of which Parun.Engine.Event.Core.tap
+        -- enforces, so a sweep none of whose permanents may be tapped taps nothing. The
+        -- scenario ood-sphere-s-goaded-creature-is-not-offered-twiddle-s-impossible-tap
+        -- proves the second.
+        Effect.Tap (Tap.MkTap ref _ _) -> noneNamed (\oid -> isIn TapState.Untapped oid && Event.tapPermitted TapCause.OtherTap oid gs) ref
+        -- CR 701.26b, tap's mirror and Parun.Engine.Event.Propose.untap's own guard.
+        Effect.Untap ref -> noneNamed (isIn TapState.Tapped) ref
+        Effect.Detain {} -> False
+        Effect.Goad {} -> False
+        Effect.Pair {} -> False
+        Effect.DoesNotUntapNext {} -> False
+        -- CR 701.27a/c-f and CR 701.28a/c-f: turnPermanentsOver's own membership
+        -- test, so "you may transform" is not offered where nothing named turns over
+        -- -- a Clone of a double-faced permanent (CR 701.27d) above all. Parun.TransformSpec's
+        -- "CR 608.2d a Clone of Aang, Master of Elements is not offered the
+        -- transform" proves it.
+        Effect.Transform ref -> nothingTurnsOver ref
+        Effect.Convert ref -> nothingTurnsOver ref
+        Effect.Flip {} -> False
+        Effect.Meld {} -> False
+        Effect.PhaseOut {} -> False
+        Effect.TurnFaceDown {} -> False
+        -- CR 708, Event.turnFaceUpByEffect's own guard: only a face-down
+        -- permanent on the battlefield turns face up. A regression fence: the one
+        -- "may" in data/cards reaching this opcode, Hauntwoods Shrieker's, targets a
+        -- face-down permanent, so CR 608.2b drops a face-up one first.
+        -- A slot naming nobody is never impossible, the haddock's invariant.
+        --
+        -- CR 701.40g and 701.58g: a permanent that would be revealed and left face
+        -- down can be CHOSEN to turn up (Bustle's "may", which reveals it) but is a
+        -- cost that cannot be paid, Etrata, Deadly Fugitive's ruling of 2024-02-02.
+        -- The scenario etrata-deadly-fugitive-exiles-a-face-down-sorcery-it-cannot-turn-up-and-offers-it-free
+        -- proves it. A face-up permanent is unpayable too: docs/decisions.md,
+        -- "Whether Etrata's ability exiles a creature already turned face up".
+        Effect.TurnFaceUp slot ->
+          let named = Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)
+              staysDown target = case asked of
+                Feasibility.AsOption -> False
+                Feasibility.AsCost -> Event.revealsInsteadOfTurningUp target gs
+              turnsUp target = Set.member target (GameState.battlefield gs) && maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject target gs) && not (staysDown target)
+           in not (null named) && not (any turnsUp named)
+        Effect.RemoveFromCombat {} -> False
+        Effect.BlockAttacker {} -> False
+        Effect.ReselectAttack {} -> False
+        Effect.JoinAttack {} -> False
+        Effect.BecomesBlocked {} -> False
+        Effect.SwitchBlockers {} -> False
+        Effect.ExchangeBlocks {} -> False
+        Effect.AddPhases {} -> False
+        Effect.AddStep {} -> False
+        Effect.EndTurn {} -> False
+        Effect.EndCombatPhase {} -> False
+        Effect.GainControl (GainControl.MkGainControl duration ref _ _) -> noneCanBeHeld duration ref
+        Effect.ExchangeControl {} -> False
+        Effect.SetOwner {} -> False
+        Effect.ExchangeOwnership {} -> False
+        Effect.ArmDelayedTrigger {} -> False
+        Effect.AffectPlayers {} -> False
+        Effect.RequireBlock {} -> False
+        Effect.Prohibit {} -> False
+        Effect.RequireAttack {} -> False
+        Effect.ForbidAttack {} -> False
+        Effect.ForbidBeingBlocked {} -> False
+        Effect.CreateEmblem {} -> False
+        Effect.BecomeMonarch {} -> False
+        Effect.TakeTheInitiative {} -> False
+        Effect.Designate {} -> False
+        Effect.SetClassLevel {} -> False
+        Effect.Undesignate {} -> False
+        -- CR 709.5f/g: locking chooses an UNLOCKED half of the Room and unlocking a
+        -- locked one, so a Room holding no half of the wanted kind has nothing to
+        -- choose among. Both readers are the executing arm's.
+        -- data/scenarios/room/cr-709-5g-keys-to-the-house-offers-no-lock-on-a-room-with-every-door-locked.json
+        -- proves it.
+        Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked _ locked ref) ->
+          let named = Slots.objectRefObjects legal resolving controller source gs ref
+           in not (null named) && all (\target -> null (if locked then Room.unlockedHalves target gs else Room.lockedHalves target gs)) named
+        Effect.CounterAndMark {} -> False
+        Effect.BecomeProtector {} -> False
+        Effect.Mentor {} -> False
+        Effect.Exploit -> False
+        Effect.GiveGift -> False
+        Effect.ItBecomes {} -> False
+        Effect.ExileHaunting {} -> False
+        Effect.PlaySubgame {} -> False
+        Effect.ChoosePlayer {} -> False
+        Effect.ChooseGroup {} -> False
+        Effect.ChoosePlayerAtRandom {} -> False
+        -- The ask askingObjects makes of the same choice, so "choose a creature"
+        -- over an empty board is impossible and "up to" never is.
+        Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) -> choosesFromNothing (ObjectRef.ChosenPermanents choice)
+        Effect.RollDie {} -> False
+        Effect.FlipCoin {} -> False
+        Effect.Guess guess -> choosesFromNothing (Guess.subject guess)
+        Effect.ExileHandThenDraw {} -> False
+        Effect.Note {} -> False
+        Effect.Proliferate {} -> False
+        Effect.Rethrow -> False
+        Effect.RerollStoredResults _ -> False
+        Effect.ChooseCardName {} -> False
+        Effect.ChooseQuality _ -> False
+        Effect.Bolster {} -> False
+        Effect.Adapt {} -> False
+        Effect.Amass {} -> False
+        -- CR 701.68b: a player given the choice to blight who cannot put the
+        -- counters on a creature they control can't choose to, Blight.canBlight's
+        -- test and Boggart Mischief's gate's. The scenario "CR 701.68b Grub is not
+        -- offered a blight Solemnity forbids" proves it.
+        Effect.Blight blight_ ->
+          let blighters = Slots.playerRefPlayers legal resolving source controller gs (Blight.Type.player blight_)
+           in not (null blighters) && not (any (`Blight.canBlight` gs) blighters)
+        Effect.Earthbend {} -> False
+        Effect.Airbend {} -> False
+        -- CR 608.2d: Effect.MoveToZone's reading, the reference asking as that one's does.
+        Effect.Assimilate ref -> choosesFromNothing ref
+        Effect.TemptWithTheRing {} -> False
+        -- CR 609.3: an empty Attraction deck opens nothing.
+        Effect.OpenAttraction -> null (Attraction.deckOf controller gs)
+        -- CR 701.52a: the die is rolled with no Attraction to visit.
+        Effect.RollToVisit -> False
+        -- The Unstable FAQ: assembling from an empty Contraption deck does nothing.
+        Effect.Assemble _ -> null (Game.sideDeckOf SideDeck.Contraption controller gs)
+        Effect.Reassemble {} -> False
+        -- The 2018-01-19 rulings: the CRANK! counter moves, Contraption or none.
+        Effect.Crank -> False
+        -- CR 701.31a: only the planar controller of a Planechase game planeswalks.
+        Effect.Planeswalk _ -> not (Planechase.canPlaneswalk controller gs)
+        Effect.ChaosEnsues {} -> False
+        Effect.RollPlanarDie -> False
+        -- CR 701.33a: only a face-up ongoing scheme may be abandoned.
+        Effect.Abandon -> not (Archenemy.canAbandon source gs)
+        -- CR 101.2 / 614.17c: All in Good Time's prohibition is not this question's.
+        -- Parun.Engine.Archenemy.setInMotion observes it as the effect runs, where
+        -- this answers whether the clause is OFFERED (CR 608.2d), and the "may" My
+        -- Laughter Echoes offers is its abandoning rather than this.
+        Effect.SetInMotion _ -> False
+        Effect.ClaimPrize -> False
+        -- CR 701.61a: neither half of forage can be carried out by a player holding
+        -- fewer than three cards in their graveyard who controls no Food, which is
+        -- Parun.Engine.Forage.canForage. The executing arm reads the same two pools.
+        Effect.Forage -> not (Forage.canForage (const True) controller gs)
+        -- CR 701.36b states the empty board's outcome outright -- "if you control no
+        -- creature tokens when instructed to populate, you won't create a token" -- so
+        -- populating is a legal no-op rather than something CR 608.2d refuses.
+        Effect.Populate -> False
+        Effect.TimeTravel -> False
+        -- CR 701.70a states no precondition: a player with an empty library or an
+        -- empty hand recruits anyway, performing what it can, so nothing here refuses
+        -- the instruction.
+        Effect.Recruit -> False
+        Effect.Discover {} -> False
+        -- CR 701.48a is two "you may"s, and declining both is an outcome the rule
+        -- states rather than an impossibility, so nothing here refuses the offer.
+        Effect.Learn -> False
+        -- The printing names the top card of a library, and a player whose library is
+        -- empty simply has none: CR 609.3 leaves the rest of the effect to do as much
+        -- as it can rather than CR 608.2d refusing the instruction.
+        Effect.Cloak {} -> False
+        Effect.ManifestDread {} -> False
+        Effect.Venture {} -> False
+        -- CR 608.2d / 701.21a: a player controlling fewer permanents the edict matches
+        -- than it counts cannot sacrifice that many. Through
+        -- Replacement.sacrificeCandidates, so CR 101.2's "can't be sacrificed" narrows
+        -- the pool here exactly as it does in the executing arm, and the amount is read
+        -- per victim there too. Parun.ResolveSpec's "CR 608.2d Giant Opportunity's
+        -- sacrifice of two Foods is not offered with one Food" proves the count.
+        Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ quantity _) ->
+          let victims = playersWho viewOf context gs who (Slots.playerRefPlayers legal resolving source controller gs players)
+              tooFewToGive victim = case evaluateForRecipient viewOf context gs resolving source victim quantity of
+                Just n | n > 0 -> n > List.genericLength (Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)) victim (Just source) filter_ gs)
+                _ -> False
+           in not (null victims) && all tooFewToGive victims
+        -- CR 701.38b lists the choices, and an object vote's empty list is the
+        -- naming-nobody case: nobody votes and nothing is bound, which CR 609.3
+        -- carries out vacuously. A word vote's list is printed, so it cannot be empty.
+        Effect.Vote {} -> False
+        Effect.Bid {} -> False
+        Effect.TakeExtraTurn {} -> False
+        Effect.ShuffleIntoLibrary {} -> False
+        -- CR 608.2d / 407.4: the instruction names anteing players and not one named
+        -- object is theirs to ante -- Amulet of Quoz's target with an empty library.
+        -- An instruction naming no player is never impossible (an unbound
+        -- `thoseWhoMay` before the "may" is asked).
+        Effect.Ante (Ante.MkAnte player ref _) ->
+          let anteing = Slots.playerRefPlayers legal resolving source controller gs player
+              named = Slots.objectRefObjects legal resolving controller source gs ref
+              theirs oid = case Game.lookupObject oid gs of
+                Just obj -> List.elem (Object.owner obj) anteing
+                Nothing -> False
+           in not (null anteing) && not (any theirs named)
+        -- CR 608.2d / 123.3: no placer has a sticker of an allowed kind it can put
+        -- on a named object it owns, at its cost and cap. The ChosenPermanents and
+        -- ChosenCardInGraveyard reads are the candidate sets chosenPermanents and
+        -- chosenCardsInGraveyard offer, the pure sweep answering nothing for them.
+        Effect.PutSticker (PutSticker.MkPutSticker player ref kinds cap free _ _) ->
+          let placers = Slots.playerRefPlayers legal resolving source controller gs player
+              named = case ref of
+                ObjectRef.ChosenPermanents choice -> Slots.chosenCandidates legal resolving controller source gs choice
+                ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ _ _ _) -> case chooser of
+                  Chooser.BoundInSlot slot -> case Slots.playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot) of
+                    [_] -> graveyardCards context legal source controller gs scope filter_
+                    _ -> []
+                  Chooser.TheController -> graveyardCards context legal source controller gs scope filter_
+                  Chooser.EachInScope -> graveyardCards context legal source controller gs scope filter_
+                  Chooser.TheControllerInEach -> graveyardCards context legal source controller gs scope filter_
+                _ -> Slots.objectRefObjects legal resolving controller source gs ref
+              owns pid oid = fmap Object.owner (Game.lookupObject oid gs) == Just pid
+              placeable pid = any (\oid -> owns pid oid && not (null (Sticker.offered pid oid kinds (ticketCapOf resolving source controller legal gs cap) free gs))) named
+           in not (null placers) && not (any placeable placers)
+        Effect.Shuffle {} -> False
+        Effect.OfferCast {} -> False
+        Effect.OfferNamedCopy {} -> False
+        Effect.OfferNotedCopy {} -> False
+        Effect.GrantPlayFromExile {} -> False
+        Effect.GrantCopyCast {} -> False
+        Effect.GrantLookAtExiled {} -> False
+        Effect.MakePlotted {} -> False
+        Effect.MakeForetold {} -> False
+        Effect.MakeWarped {} -> False
+        Effect.ForEach {} -> False
+        Effect.ForEachNumber {} -> False
+        Effect.Repeat {} -> False
+        Effect.RepeatIf {} -> False
+        -- CR 701.69a removes marked damage, so permanents bearing none have nothing
+        -- to lose. A regression fence: no printed "may" in data/cards reaches it.
+        Effect.Heal ref ->
+          let named = Slots.objectRefObjects legal resolving controller source gs ref
+           in not (null named) && all ((== Just 0) . fmap Object.damage . flip Game.lookupObject gs) named
 
 -- CR 400.7: the members of a group that are still in the game. One that has
 -- left is a new object, so it is no card "from among them" to choose, though CR
@@ -4753,19 +4749,19 @@ bindAmountSlot resolving source slot n gs =
 -- answer, since a CR 614.6 arm writing the replacing event itself (Tainted
 -- Remedy's loss in a gain's place) leaves the funnel answering 0.
 changeLifeByDelta :: Settle.Settle -> PlayerId.PlayerId -> Integer -> Game.Type.Game Integer
-changeLifeByDelta settle pid delta = do
-  before <- State.gets lifeNow
-  if delta < 0
-    then do
-      settled <- Event.resolveLifeLoss settle LifeLossCause.ByEffect pid (Integer.toNaturalSaturating (negate delta))
-      Event.loseLifeTotal LifeLossCause.ByEffect pid settled
-    else do
-      settled <- Event.resolveLifeGain settle pid (Integer.toNaturalSaturating delta)
-      Event.gainLifeTotal pid settled
-  after <- State.gets lifeNow
-  pure (after - before)
-  where
-    lifeNow = maybe 0 Player.life . Map.lookup pid . GameState.players
+changeLifeByDelta settle pid delta =
+  let lifeNow = maybe 0 Player.life . Map.lookup pid . GameState.players
+   in do
+        before <- State.gets lifeNow
+        if delta < 0
+          then do
+            settled <- Event.resolveLifeLoss settle LifeLossCause.ByEffect pid (Integer.toNaturalSaturating (negate delta))
+            Event.loseLifeTotal LifeLossCause.ByEffect pid settled
+          else do
+            settled <- Event.resolveLifeGain settle pid (Integer.toNaturalSaturating delta)
+            Event.gainLifeTotal pid settled
+        after <- State.gets lifeNow
+        pure (after - before)
 
 -- CR 701.23: do to a found card what the search said -- a move, a CR 701.20a
 -- reveal, or both, every move through the CR 400.7 funnel.
@@ -4844,24 +4840,24 @@ differing axes gs = Event.differingKept (Target.objectDiffering axes gs)
 -- which the printed descriptions keep small. Over any cards, so a search's find
 -- outside the game is held to it beside its zones' (CR 701.23j).
 matchDescriptions :: (a -> Filter.Type.Filter Keyword.Type.Keyword -> Bool) -> Seq.Seq (Filter.Type.Filter Keyword.Type.Keyword) -> [a] -> [a]
-matchDescriptions fits descriptions
-  | Seq.null descriptions = id
-  | otherwise = go []
-  where
-    indexed = zip [0 :: Int ..] (Foldable.toList descriptions)
-    fitting oid = fmap fst (filter (\(_, d) -> fits oid d) indexed)
-    go kept [] = reverse kept
-    go kept (oid : rest)
-      | distinctlyAssigned (fmap fitting (oid : kept)) = go (oid : kept) rest
-      | otherwise = go kept rest
+matchDescriptions fits descriptions =
+  let indexed = zip [0 :: Int ..] (Foldable.toList descriptions)
+      fitting oid = fmap fst (filter (\(_, d) -> fits oid d) indexed)
+      go kept [] = reverse kept
+      go kept (oid : rest)
+        | distinctlyAssigned (fmap fitting (oid : kept)) = go (oid : kept) rest
+        | otherwise = go kept rest
+   in if Seq.null descriptions
+        then id
+        else go []
 
 -- Whether every member can take one of its own options that no other member
 -- takes: matchDescriptions' descriptions, and chooseCardFromAmong's colors.
 distinctlyAssigned :: (Ord v) => [[v]] -> Bool
-distinctlyAssigned = go Set.empty
-  where
-    go _ [] = True
-    go used (options : more) = any (\v -> not (Set.member v used) && go (Set.insert v used) more) options
+distinctlyAssigned =
+  let go _ [] = True
+      go used (options : more) = any (\v -> not (Set.member v used) && go (Set.insert v used) more) options
+   in go Set.empty
 
 -- One found card's move, a member of the search's batch whose board is `asOf`
 -- (Event.changeZoneInBatch). `counters` is Search.counters, frozen: what a card

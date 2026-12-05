@@ -518,10 +518,9 @@ slotContext reader perspective unannounced bindings acquisition source amount gs
       -- "its controller's graveyard"); the shared number above for an amount
       -- that never names the candidate.
       evaluatedFor controller = case (amount, controller) of
-        (Just quantity, Just pid)
-          | named /= quantity -> Quantity.evaluate boundView base gs source named
-          where
-            named = Quantity.forCandidate pid quantity
+        (Just quantity, Just pid) ->
+          let named = Quantity.forCandidate pid quantity
+           in if named /= quantity then Quantity.evaluate boundView base gs source named else evaluated
         _ -> evaluated
    in -- CR 202.3 / 601.2c: the slot's own computed bound, evaluated
       -- against the context above and handed to the Measures atom's
@@ -897,34 +896,33 @@ data Pools = MkPools
 -- The pools of one board.
 poolsOf :: Snapshot.Snapshot -> GameState.GameState -> Pools
 poolsOf b gs =
-  MkPools
-    { board = b,
-      creaturePool = creatureRecipientsGiven pcs gs,
-      playerPool = playerRecipients gs,
-      anyTargetPool =
-        Set.union
-          (playerRecipients gs)
-          ( onePerObject
-              [ creatureRecipientsGiven pcs gs,
-                planeswalkerRecipientsGiven pcs gs,
-                battleRecipientsGiven pcs gs
-              ]
-          ),
-      permanentPool = permanentRecipients gs,
-      spellPool = spellRecipients gs,
-      abilityPool = abilityRecipients gs,
-      spellsAndPermanentsPool = Set.union (spellRecipients gs) (permanentRecipients gs),
-      -- No onePerObject, unlike anyTargetPool above: the two halves are a player
-      -- and an object, so no permanent can appear under two tags here.
-      playersAndPlaneswalkersPool =
-        Set.union (playerRecipients gs) (planeswalkerRecipientsGiven pcs gs),
-      exilePool = exileRecipients gs,
-      antePool = anteRecipients gs,
-      targetRestrictionRows = TargetRestriction.rows gs,
-      activationProhibitionRows = ActivationProhibition.gathered gs
-    }
-  where
-    pcs = Snapshot.projected b
+  let pcs = Snapshot.projected b
+   in MkPools
+        { board = b,
+          creaturePool = creatureRecipientsGiven pcs gs,
+          playerPool = playerRecipients gs,
+          anyTargetPool =
+            Set.union
+              (playerRecipients gs)
+              ( onePerObject
+                  [ creatureRecipientsGiven pcs gs,
+                    planeswalkerRecipientsGiven pcs gs,
+                    battleRecipientsGiven pcs gs
+                  ]
+              ),
+          permanentPool = permanentRecipients gs,
+          spellPool = spellRecipients gs,
+          abilityPool = abilityRecipients gs,
+          spellsAndPermanentsPool = Set.union (spellRecipients gs) (permanentRecipients gs),
+          -- No onePerObject, unlike anyTargetPool above: the two halves are a player
+          -- and an object, so no permanent can appear under two tags here.
+          playersAndPlaneswalkersPool =
+            Set.union (playerRecipients gs) (planeswalkerRecipientsGiven pcs gs),
+          exilePool = exileRecipients gs,
+          antePool = anteRecipients gs,
+          targetRestrictionRows = TargetRestriction.rows gs,
+          activationProhibitionRows = ActivationProhibition.gathered gs
+        }
 
 -- The pools of the whole board, projected at once.
 wholePools :: GameState.GameState -> Pools
@@ -945,42 +943,42 @@ wholePools gs = poolsOf (Snapshot.whole gs) gs
 -- 406.4's per-chooser narrowing is `piledOffer`'s, taken at the prompt rather
 -- than here -- see its arm.
 basePoolGiven :: Pools -> Filter.Context -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Pool.Pool -> GameState.GameState -> Set.Set Recipient.Recipient
-basePoolGiven pools context bindings pool gs = case pool of
-  Pool.Creatures -> creaturePool pools
-  Pool.Players -> playerPool pools
-  Pool.AnyTarget -> anyTargetPool pools
-  Pool.Permanents -> permanentPool pools
-  Pool.Spells -> spellPool pools
-  Pool.Abilities -> abilityPool pools
-  Pool.SpellsAndPermanents -> spellsAndPermanentsPool pools
-  -- Disjoint halves (CR 113.9), so no object appears under two tags.
-  Pool.SpellsAndAbilities -> Set.union (spellPool pools) (abilityPool pools)
-  Pool.PlayersAndPlaneswalkers -> playersAndPlaneswalkersPool pools
-  -- A player and an object, so no candidate appears under two tags.
-  Pool.PermanentsAndPlayers -> Set.union (permanentPool pools) (playerPool pools)
-  Pool.CardsInGraveyard scope -> graveyardRecipients context bindings scope gs
-  -- CR 406.1's whole zone, face-down cards included, and hoisted because CR 400.1
-  -- shares it between all players the way no graveyard is shared.
-  --
-  -- CR 406.4's per-chooser narrowing is NOT taken here, and the rule's two halves
-  -- are why: a face-down card a player may not look at is still a LEGAL target
-  -- for their spell -- the pile they choose instead can name it -- so dropping it
-  -- from this set would make CR 608.2b fizzle the very target CR 406.4 handed
-  -- them. What the rule restricts is the ANNOUNCEMENT, so `piledOffer` takes the
-  -- narrowing where the prompt is raised and nowhere else.
-  Pool.CardsInExile -> exilePool pools
-  Pool.CardsInAnte -> antePool pools
-  -- The graveyard arm above joined to its partner's, built HERE rather than
-  -- hoisted into Pools for the graveyard arm's reason: half of it is per-slot.
-  -- The partner is the shared thunk, so a slot naming this pool pays the creature,
-  -- stack-and-battlefield or exile walk once with every other slot that names one.
-  Pool.CardsInGraveyardAnd partner scope ->
-    Set.union (partnerPool partner) (graveyardRecipients context bindings scope gs)
-  where
-    partnerPool partner = case partner of
-      GraveyardPartner.BattlefieldCreatures -> creaturePool pools
-      GraveyardPartner.ExiledCards -> exilePool pools
-      GraveyardPartner.SpellsAndPermanents -> spellsAndPermanentsPool pools
+basePoolGiven pools context bindings pool gs =
+  let partnerPool partner = case partner of
+        GraveyardPartner.BattlefieldCreatures -> creaturePool pools
+        GraveyardPartner.ExiledCards -> exilePool pools
+        GraveyardPartner.SpellsAndPermanents -> spellsAndPermanentsPool pools
+   in case pool of
+        Pool.Creatures -> creaturePool pools
+        Pool.Players -> playerPool pools
+        Pool.AnyTarget -> anyTargetPool pools
+        Pool.Permanents -> permanentPool pools
+        Pool.Spells -> spellPool pools
+        Pool.Abilities -> abilityPool pools
+        Pool.SpellsAndPermanents -> spellsAndPermanentsPool pools
+        -- Disjoint halves (CR 113.9), so no object appears under two tags.
+        Pool.SpellsAndAbilities -> Set.union (spellPool pools) (abilityPool pools)
+        Pool.PlayersAndPlaneswalkers -> playersAndPlaneswalkersPool pools
+        -- A player and an object, so no candidate appears under two tags.
+        Pool.PermanentsAndPlayers -> Set.union (permanentPool pools) (playerPool pools)
+        Pool.CardsInGraveyard scope -> graveyardRecipients context bindings scope gs
+        -- CR 406.1's whole zone, face-down cards included, and hoisted because CR 400.1
+        -- shares it between all players the way no graveyard is shared.
+        --
+        -- CR 406.4's per-chooser narrowing is NOT taken here, and the rule's two halves
+        -- are why: a face-down card a player may not look at is still a LEGAL target
+        -- for their spell -- the pile they choose instead can name it -- so dropping it
+        -- from this set would make CR 608.2b fizzle the very target CR 406.4 handed
+        -- them. What the rule restricts is the ANNOUNCEMENT, so `piledOffer` takes the
+        -- narrowing where the prompt is raised and nowhere else.
+        Pool.CardsInExile -> exilePool pools
+        Pool.CardsInAnte -> antePool pools
+        -- The graveyard arm above joined to its partner's, built HERE rather than
+        -- hoisted into Pools for the graveyard arm's reason: half of it is per-slot.
+        -- The partner is the shared thunk, so a slot naming this pool pays the creature,
+        -- stack-and-battlefield or exile walk once with every other slot that names one.
+        Pool.CardsInGraveyardAnd partner scope ->
+          Set.union (partnerPool partner) (graveyardRecipients context bindings scope gs)
 
 -- CR 115.2 (only permanents are legal targets, save for the exceptions the
 -- graveyard, exile, spell and player arms above are) with CR 109.2 (an
@@ -1566,17 +1564,17 @@ pickApart demand candidates =
 matchAll :: (Ord v) => [[v]] -> Maybe (Map.Map v Int)
 matchAll units =
   let adjacency = Map.fromList (zip [0 :: Int ..] units)
-      augment unit seen matching = go (Map.findWithDefault [] unit adjacency) seen
-        where
-          go options visited = case options of
-            [] -> Left visited
-            v : more
-              | Set.member v visited -> go more visited
-              | otherwise -> case Map.lookup v matching of
-                  Nothing -> Right (Map.insert v unit matching)
-                  Just holder -> case augment holder (Set.insert v visited) matching of
-                    Right matching' -> Right (Map.insert v unit matching')
-                    Left visited' -> go more visited'
+      augment unit seen matching =
+        let go options visited = case options of
+              [] -> Left visited
+              v : more
+                | Set.member v visited -> go more visited
+                | otherwise -> case Map.lookup v matching of
+                    Nothing -> Right (Map.insert v unit matching)
+                    Just holder -> case augment holder (Set.insert v visited) matching of
+                      Right matching' -> Right (Map.insert v unit matching')
+                      Left visited' -> go more visited'
+         in go (Map.findWithDefault [] unit adjacency) seen
       place matching unit = either (const Nothing) Just (augment unit Set.empty matching)
    in Monad.foldM place Map.empty (Map.keys adjacency)
 
@@ -2796,14 +2794,13 @@ objectDiffering axes gs oid = Filter.differingOf axes (Projection.viewOfObject o
 -- values none of those take need a search.
 mostApart :: (Ord v) => [Set.Set v] -> Natural.Type.Natural
 mostApart sets =
-  let (alone, several) = List.partition ((<= 1) . Set.size) sets
-      held = Set.unions alone
-   in Natural.length (filter Set.null alone) + Natural.length held + packing (filter (Set.disjoint held) several)
-  where
-    packing [] = 0
-    packing (s : more)
-      | all (Set.disjoint s) more = 1 + packing more
-      | otherwise = max (1 + packing (filter (Set.disjoint s) more)) (packing more)
+  let packing [] = 0
+      packing (s : more)
+        | all (Set.disjoint s) more = 1 + packing more
+        | otherwise = max (1 + packing (filter (Set.disjoint s) more)) (packing more)
+   in let (alone, several) = List.partition ((<= 1) . Set.size) sets
+          held = Set.unions alone
+       in Natural.length (filter Set.null alone) + Natural.length held + packing (filter (Set.disjoint held) several)
 
 -- CR 601.2c: the targets a slot's `total` refuses as a whole -- every one of
 -- them when their weights sum past its ceiling, togetherRefused's posture and

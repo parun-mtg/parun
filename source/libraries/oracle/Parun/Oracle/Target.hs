@@ -269,76 +269,76 @@ possessive word
 -- CR 506.4 already places there (Goblin Piledriver). Only a count of members of
 -- a zone is spelled out here.
 counting :: Context -> Count.Count Quantity.Quantity -> [(Text.Text, Text.Text, [SlotName.SlotName])]
-counting context c = case (Count.aggregation c, Count.scope c) of
-  (Aggregation.Members, Scope.InZone (InZone.MkInZone zone whose)) -> (<> kinds zone whose) $ do
-    p <- Filter.counted <$> Filter.phrase (Filter.Type.And rest) (keyword context)
-    (placed, fallback, ms) <- case (zone, whose, controllers) of
-      (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, []) ->
-        let nowhere = null (Filter.qualifiers p) && not (any (`elem` [Filter.Type.IsAttacking Nothing, Filter.Type.IsBlocking Nothing]) rest)
-         in [ ( Filter.merge
-                  p
-                  ( Filter.MkPhrase
+counting context c =
+  let conjuncts = case Count.filter c of
+        Filter.Type.And fs -> fs
+        f -> [f]
+      controls f = case f of
+        Filter.Type.HeldByBound Holder.Controller _ -> True
+        Filter.Type.HeldByRecipient Holder.Controller -> True
+        _ -> False
+      (controllers, rest) = (filter controls conjuncts, filter (not . controls) conjuncts)
+      -- Free for kinds of permanent one object may be several of: "permanents
+      -- you control that are creatures and/or Vehicles" (Collision Course).
+      kinds zone whose = case (zone, whose, controllers, rest) of
+        (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, [], Filter.Type.Or fs : others@(_ : _)) -> do
+          ps <- traverse (\g -> Filter.phrase g (keyword context)) fs
+          Monad.guard (all (\k -> null (Filter.adjectives k) && null (Filter.qualifiers k)) ps)
+          ones <- traverse (Filter.describe Filter.Singular permanent) ps
+          manys <- traverse (Filter.describe Filter.Plural permanent) ps
+          q <- Filter.phrase (Filter.Type.And others) (keyword context)
+          Monad.guard (null (Filter.nouns q))
+          let that = Filter.MkQualifier (Text.pack "that's " <> Prose.article (Prose.listing "or" ones) <> Text.pack " " <> Prose.listing "or" ones) (Text.pack "that are " <> Prose.listing "and/or" manys)
+              placed = Filter.merge (Filter.merge (Filter.MkPhrase [] [permanent] []) q) (Filter.MkPhrase [] [] [that])
+          one <- Filter.describe Filter.Singular permanent placed
+          many <- Filter.describe Filter.Plural permanent placed
+          [(one, many, [])]
+        _ -> []
+      -- A player a slot names is named there (Theft of Dreams) or, named
+      -- already, "that player"; the mode keeps the one naming it once.
+      controllerOf f = case f of
+        Filter.Type.HeldByBound Holder.Controller s -> [(Text.pack "that player controls", [])] <> fmap (\r -> (wording r <> Text.pack " controls", mentions r)) (target context s)
+        Filter.Type.HeldByRecipient Holder.Controller -> [(Text.pack "they control", [])]
+        _ -> []
+   in case (Count.aggregation c, Count.scope c) of
+        (Aggregation.Members, Scope.InZone (InZone.MkInZone zone whose)) -> (<> kinds zone whose) $ do
+          p <- Filter.counted <$> Filter.phrase (Filter.Type.And rest) (keyword context)
+          (placed, fallback, ms) <- case (zone, whose, controllers) of
+            (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, []) ->
+              let nowhere = null (Filter.qualifiers p) && not (any (`elem` [Filter.Type.IsAttacking Nothing, Filter.Type.IsBlocking Nothing]) rest)
+               in [ ( Filter.merge
+                        p
+                        ( Filter.MkPhrase
+                            []
+                            []
+                            (Monad.guard nowhere *> [Filter.MkQualifier (Text.pack "on the battlefield") (Text.pack "on the battlefield")])
+                        ),
+                      permanent,
                       []
-                      []
-                      (Monad.guard nowhere *> [Filter.MkQualifier (Text.pack "on the battlefield") (Text.pack "on the battlefield")])
-                  ),
-                permanent,
-                []
-              )
-            ]
-      (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, [controller]) -> do
-        (controls', ms) <- controllerOf controller
-        [(Filter.merge p (Filter.MkPhrase [] [] [Filter.MkQualifier controls' controls']), permanent, ms)]
-      (_, _, []) -> do
-        place <- zoneOf zone whose
-        [(Filter.merge p (Filter.MkPhrase [] [card] [Filter.MkQualifier place place]), card, [])]
-      _ -> []
-    one <- Filter.describe Filter.Singular fallback placed
-    many <- Filter.describe Filter.Plural fallback placed
-    [(one, many, ms)]
-  -- Power Surge's "lands they controlled at the beginning of this turn".
-  (Aggregation.Members, Scope.AsTurnBegan) -> do
-    p <- Filter.phrase (Filter.Type.And rest) (keyword context)
-    (controls', ms) <- controllers >>= \f -> (Text.pack "they control", []) : controllerOf f
-    let began = Text.dropWhileEnd (== 's') controls' <> Text.pack "led at the beginning of this turn"
-        placed = Filter.merge p (Filter.MkPhrase [] [] [Filter.MkQualifier began began])
-    one <- Filter.describe Filter.Singular permanent placed
-    many <- Filter.describe Filter.Plural permanent placed
-    [(one, many, ms)]
-  (Aggregation.Members, Scope.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent))
-    | Count.filter c == Filter.Type.And [] -> [(Text.pack "opponent you have", Text.pack "opponents you have", [])]
-  _ -> []
-  where
-    conjuncts = case Count.filter c of
-      Filter.Type.And fs -> fs
-      f -> [f]
-    controls f = case f of
-      Filter.Type.HeldByBound Holder.Controller _ -> True
-      Filter.Type.HeldByRecipient Holder.Controller -> True
-      _ -> False
-    (controllers, rest) = (filter controls conjuncts, filter (not . controls) conjuncts)
-    -- Free for kinds of permanent one object may be several of: "permanents
-    -- you control that are creatures and/or Vehicles" (Collision Course).
-    kinds zone whose = case (zone, whose, controllers, rest) of
-      (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, [], Filter.Type.Or fs : others@(_ : _)) -> do
-        ps <- traverse (\g -> Filter.phrase g (keyword context)) fs
-        Monad.guard (all (\k -> null (Filter.adjectives k) && null (Filter.qualifiers k)) ps)
-        ones <- traverse (Filter.describe Filter.Singular permanent) ps
-        manys <- traverse (Filter.describe Filter.Plural permanent) ps
-        q <- Filter.phrase (Filter.Type.And others) (keyword context)
-        Monad.guard (null (Filter.nouns q))
-        let that = Filter.MkQualifier (Text.pack "that's " <> Prose.article (Prose.listing "or" ones) <> Text.pack " " <> Prose.listing "or" ones) (Text.pack "that are " <> Prose.listing "and/or" manys)
-            placed = Filter.merge (Filter.merge (Filter.MkPhrase [] [permanent] []) q) (Filter.MkPhrase [] [] [that])
-        one <- Filter.describe Filter.Singular permanent placed
-        many <- Filter.describe Filter.Plural permanent placed
-        [(one, many, [])]
-      _ -> []
-    -- A player a slot names is named there (Theft of Dreams) or, named
-    -- already, "that player"; the mode keeps the one naming it once.
-    controllerOf f = case f of
-      Filter.Type.HeldByBound Holder.Controller s -> [(Text.pack "that player controls", [])] <> fmap (\r -> (wording r <> Text.pack " controls", mentions r)) (target context s)
-      Filter.Type.HeldByRecipient Holder.Controller -> [(Text.pack "they control", [])]
-      _ -> []
+                    )
+                  ]
+            (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, [controller]) -> do
+              (controls', ms) <- controllerOf controller
+              [(Filter.merge p (Filter.MkPhrase [] [] [Filter.MkQualifier controls' controls']), permanent, ms)]
+            (_, _, []) -> do
+              place <- zoneOf zone whose
+              [(Filter.merge p (Filter.MkPhrase [] [card] [Filter.MkQualifier place place]), card, [])]
+            _ -> []
+          one <- Filter.describe Filter.Singular fallback placed
+          many <- Filter.describe Filter.Plural fallback placed
+          [(one, many, ms)]
+        -- Power Surge's "lands they controlled at the beginning of this turn".
+        (Aggregation.Members, Scope.AsTurnBegan) -> do
+          p <- Filter.phrase (Filter.Type.And rest) (keyword context)
+          (controls', ms) <- controllers >>= \f -> (Text.pack "they control", []) : controllerOf f
+          let began = Text.dropWhileEnd (== 's') controls' <> Text.pack "led at the beginning of this turn"
+              placed = Filter.merge p (Filter.MkPhrase [] [] [Filter.MkQualifier began began])
+          one <- Filter.describe Filter.Singular permanent placed
+          many <- Filter.describe Filter.Plural permanent placed
+          [(one, many, ms)]
+        (Aggregation.Members, Scope.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent))
+          | Count.filter c == Filter.Type.And [] -> [(Text.pack "opponent you have", Text.pack "opponents you have", [])]
+        _ -> []
 
 -- | A zone of a player's that cards are counted in: "in your hand", "in their
 -- graveyard" for the player an instruction is applied to (Nature's
@@ -383,14 +383,13 @@ object context determiner ref = case ref of
         _
           | determiner == Affected,
             [MkReference _ _ Filter.Plural _] <- object context {earlier = []} determiner ref ->
-              MkReference (Text.pack "they") [] Filter.Plural [] : do
-                ObjectRef.EachMatching f <- [ref]
-                t <- Maybe.mapMaybe Filter.cardTypeOf (conjuncts f)
-                pure (MkReference (Text.pack "those " <> Filter.cardType Filter.Plural t) [] Filter.Plural [])
-          where
-            conjuncts f = case f of
-              Filter.Type.And fs -> fs
-              _ -> [f]
+              let conjuncts f = case f of
+                    Filter.Type.And fs -> fs
+                    _ -> [f]
+               in MkReference (Text.pack "they") [] Filter.Plural [] : do
+                    ObjectRef.EachMatching f <- [ref]
+                    t <- Maybe.mapMaybe Filter.cardTypeOf (conjuncts f)
+                    pure (MkReference (Text.pack "those " <> Filter.cardType Filter.Plural t) [] Filter.Plural [])
         _ -> []
   ObjectRef.InSlot s
     | s == selfSlot -> [MkReference (self context) [] Filter.Singular []]
@@ -547,26 +546,26 @@ player context ref = case ref of
     | otherwise -> fmap (\r -> (r, Third)) (target context s)
   -- CR 701.55a's facing player, one at a time.
   PlayerRef.EachInSlot s | Just word <- Map.lookup s (bound context) -> [(MkReference word [] Filter.Singular [], Third)]
-  PlayerRef.HolderOfBound holder Hop.Itself s -> (MkReference (possessor <> Text.pack (holderWord holder)) [] Filter.Singular [], Third) : thatNoun <> thatPlayer
-    where
-      -- "that artifact's controller" (Crumble), once the slot's announcement
-      -- has said "target artifact".
-      thatNoun =
-        do
-          announced <- target context s
-          Just noun <- [Text.stripPrefix (Text.pack "target ") (wording announced)]
-          pure (MkReference (Text.pack "that " <> noun <> Text.pack "'s " <> Text.pack (holderWord holder)) [] Filter.Singular [], Third)
-      -- Free: "its controller" or "that player" (Massacre Wurm), "its owner"
-      -- or "that player" (Recoil).
-      thatPlayer = [(MkReference (Text.pack "that player") [] Filter.Singular [], Third)]
-      possessor = case Map.lookup s (bound context) of
-        Just word | word /= Text.pack "it" -> word <> Text.pack "'s "
-        _ -> Text.pack "its "
-      holderWord h = case h of
-        Holder.Owner -> "owner"
-        Holder.Controller -> "controller"
-        Holder.Caster -> "caster"
-        Holder.Protector -> "protector"
+  PlayerRef.HolderOfBound holder Hop.Itself s ->
+    let -- "that artifact's controller" (Crumble), once the slot's announcement
+        -- has said "target artifact".
+        thatNoun =
+          do
+            announced <- target context s
+            Just noun <- [Text.stripPrefix (Text.pack "target ") (wording announced)]
+            pure (MkReference (Text.pack "that " <> noun <> Text.pack "'s " <> Text.pack (holderWord holder)) [] Filter.Singular [], Third)
+        -- Free: "its controller" or "that player" (Massacre Wurm), "its owner"
+        -- or "that player" (Recoil).
+        thatPlayer = [(MkReference (Text.pack "that player") [] Filter.Singular [], Third)]
+        possessor = case Map.lookup s (bound context) of
+          Just word | word /= Text.pack "it" -> word <> Text.pack "'s "
+          _ -> Text.pack "its "
+        holderWord h = case h of
+          Holder.Owner -> "owner"
+          Holder.Controller -> "controller"
+          Holder.Caster -> "caster"
+          Holder.Protector -> "protector"
+     in (MkReference (possessor <> Text.pack (holderWord holder)) [] Filter.Singular [], Third) : thatNoun <> thatPlayer
   _ -> []
 
 -- | A target slot as its announcement reads: "target creature", "any
@@ -625,26 +624,26 @@ pooled slot = case TargetSlot.pool slot of
 -- "target creatures"), ("another target creature", "other target
 -- creatures"), or ("any target", "targets") for CR 115.4's phrase.
 heads :: Context -> TargetSlot.TargetSlot -> [(Text.Text, Text.Text)]
-heads context slot = case (TargetSlot.pool slot, TargetSlot.filter slot) of
-  (Pool.AnyTarget, Nothing) -> [(Text.pack "any target", Text.pack "targets")]
-  (Pool.PlayersAndPlaneswalkers, Nothing) -> [(Text.pack "target player or planeswalker", Text.pack "target players and/or planeswalkers")]
-  (Pool.PermanentsAndPlayers, Nothing) -> [(Text.pack "target permanent or player", Text.pack "target permanents and/or players")]
-  _ -> do
-    (one, many) <- described context slot
-    (targeted (Text.pack "another target ") one, targeted (Text.pack "other target ") many) : otherThan one many
-  where
-    -- "other" stands before "target", as "another" in the singular, and
-    -- "third" with its article (Raven's Run).
-    targeted other text
-      | Just rest <- Text.stripPrefix (Text.pack "other ") text = other <> rest
-      | Just rest <- Text.stripPrefix (Text.pack "third ") text = Text.pack "a third target " <> rest
-      | otherwise = Text.pack "target " <> text
-    -- Free: "other" may close the head instead, "target nonland permanent
-    -- other than this creature" (Council of Echoes).
-    otherThan one many = do
-      one' <- Maybe.maybeToList (Text.stripPrefix (Text.pack "other ") one)
-      many' <- Maybe.maybeToList (Text.stripPrefix (Text.pack "other ") many)
-      [(Text.pack "target " <> one' <> otherThanSelf, Text.pack "target " <> many' <> otherThanSelf)]
+heads context slot =
+  let -- "other" stands before "target", as "another" in the singular, and
+      -- "third" with its article (Raven's Run).
+      targeted other text
+        | Just rest <- Text.stripPrefix (Text.pack "other ") text = other <> rest
+        | Just rest <- Text.stripPrefix (Text.pack "third ") text = Text.pack "a third target " <> rest
+        | otherwise = Text.pack "target " <> text
+      -- Free: "other" may close the head instead, "target nonland permanent
+      -- other than this creature" (Council of Echoes).
+      otherThan one many = do
+        one' <- Maybe.maybeToList (Text.stripPrefix (Text.pack "other ") one)
+        many' <- Maybe.maybeToList (Text.stripPrefix (Text.pack "other ") many)
+        [(Text.pack "target " <> one' <> otherThanSelf, Text.pack "target " <> many' <> otherThanSelf)]
+   in case (TargetSlot.pool slot, TargetSlot.filter slot) of
+        (Pool.AnyTarget, Nothing) -> [(Text.pack "any target", Text.pack "targets")]
+        (Pool.PlayersAndPlaneswalkers, Nothing) -> [(Text.pack "target player or planeswalker", Text.pack "target players and/or planeswalkers")]
+        (Pool.PermanentsAndPlayers, Nothing) -> [(Text.pack "target permanent or player", Text.pack "target permanents and/or players")]
+        _ -> do
+          (one, many) <- described context slot
+          (targeted (Text.pack "another target ") one, targeted (Text.pack "other target ") many) : otherThan one many
 
 -- | What closes a head 'heads' reads "other" at the end of.
 otherThanSelf :: Text.Text
@@ -689,12 +688,14 @@ described context slot =
 -- you control" (Boggart Prankster) or "target Merfolk creature" (Merfolk
 -- Sovereign).
 creature :: Filter.Phrase -> [Filter.Phrase]
-creature p
-  | any ((== Text.pack "creature") . Filter.singular) (Filter.nouns p) = [p]
-  | not (all Filter.kind (Filter.nouns p)) = [p, withCreature]
-  | otherwise = [withCreature]
-  where
-    withCreature = Filter.merge p (Filter.MkPhrase [] [Filter.MkNoun (Text.pack "creature") (Just (Text.pack "creatures"))] [])
+creature p =
+  let withCreature = Filter.merge p (Filter.MkPhrase [] [Filter.MkNoun (Text.pack "creature") (Just (Text.pack "creatures"))] [])
+   in if any ((== Text.pack "creature") . Filter.singular) (Filter.nouns p)
+        then [p]
+        else
+          if not (all Filter.kind (Filter.nouns p))
+            then [p, withCreature]
+            else [withCreature]
 
 -- | A slot's count before its head: one target reads singular, a fixed number
 -- or a range plural ("up to three target creatures", "one or two target
@@ -753,13 +754,13 @@ graveyard scope together = case scope of
 -- | What keeps a slot's targets apart (Filter.apart), or what they have in
 -- common: "of the creature type of your choice" (Selective Snare).
 differing :: Maybe Together.Together -> [[Filter.Qualifier]]
-differing together = case together of
-  Just (Together.Differing axis) -> [[Filter.apart axis]]
-  Just (Together.OfChosenSubtype SubtypeFamily.CreatureType) -> [[Filter.MkQualifier chosenType chosenType]]
-  Just (Together.OfChosenSubtype _) -> []
-  _ -> [[]]
-  where
-    chosenType = Text.pack "of the creature type of your choice"
+differing together =
+  let chosenType = Text.pack "of the creature type of your choice"
+   in case together of
+        Just (Together.Differing axis) -> [[Filter.apart axis]]
+        Just (Together.OfChosenSubtype SubtypeFamily.CreatureType) -> [[Filter.MkQualifier chosenType chosenType]]
+        Just (Together.OfChosenSubtype _) -> []
+        _ -> [[]]
 
 -- | The noun a description of cards ends in.
 card :: Filter.Noun

@@ -2700,20 +2700,20 @@ latestStoredCopy oid gs =
 -- 613.7e) -- or, for one attachment carved off such a row, where the source
 -- has not been restamped since.
 copyCovers :: GameState.GameState -> ObjectId.ObjectId -> ActiveCopy.ActiveCopy -> Bool
-copyCovers gs oid row = case ActiveCopy.covers row of
-  CopyCoverage.These oids -> Set.member oid oids
-  CopyCoverage.SourceHost overtaken -> hostedUnder (\ts -> Map.lookup oid overtaken /= Just ts)
-  -- The timestamp check is a regression fence: once the source is attached
-  -- again, its own row covers the host under a later timestamp and outranks
-  -- this one (CR 613.7e).
-  CopyCoverage.Attachment host -> oid == host && hostedUnder (== ActiveCopy.timestamp row)
-  where
-    hostedUnder current = case lookupObject (ActiveCopy.source row) gs of
-      Just src ->
-        Set.member (ActiveCopy.source row) (GameState.battlefield gs)
-          && hostOf (ActiveCopy.source row) gs == Just oid
-          && current (Object.timestamp src)
-      Nothing -> False
+copyCovers gs oid row =
+  let hostedUnder current = case lookupObject (ActiveCopy.source row) gs of
+        Just src ->
+          Set.member (ActiveCopy.source row) (GameState.battlefield gs)
+            && hostOf (ActiveCopy.source row) gs == Just oid
+            && current (Object.timestamp src)
+        Nothing -> False
+   in case ActiveCopy.covers row of
+        CopyCoverage.These oids -> Set.member oid oids
+        CopyCoverage.SourceHost overtaken -> hostedUnder (\ts -> Map.lookup oid overtaken /= Just ts)
+        -- The timestamp check is a regression fence: once the source is attached
+        -- again, its own row covers the host under a later timestamp and outranks
+        -- this one (CR 613.7e).
+        CopyCoverage.Attachment host -> oid == host && hostedUnder (== ActiveCopy.timestamp row)
 
 -- | CR 613.7: the timestamp a stored copy effect is ordered by -- its own, or
 -- for a static ability's following its source's attachment, the source's (CR
@@ -2820,9 +2820,9 @@ supersedeStoredCopies oids gs =
 -- Every zone, since Parun.Engine.Event's copiedSnapshot asks it of a card a copy
 -- effect reads in a graveyard.
 hasFlipHalf :: ObjectId.ObjectId -> GameState.GameState -> Bool
-hasFlipHalf oid gs = Maybe.isJust (faceUpCopiable flipHalf oid gs)
-  where
-    flipHalf = copiableOf (Monad.void . PC.flipped) (Monad.void . Card.flippedFace)
+hasFlipHalf oid gs =
+  let flipHalf = copiableOf (Monad.void . PC.flipped) (Monad.void . Card.flippedFace)
+   in Maybe.isJust (faceUpCopiable flipHalf oid gs)
 
 -- CR 110.5: this board with `oid`'s flipped status set to `status`, and no other
 -- change. `flipPermanent`'s write, and the counterfactual board
@@ -3790,14 +3790,13 @@ castsBefore spell gs =
 -- log this is. castsBefore above shares the scope for that reason.
 casterOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 casterOf spell gs =
-  Foldable.asum [Object.castBy =<< lookupObject spell gs, logged]
-  where
-    logged =
-      fmap SpellWasCast.player
-        . List.find ((== spell) . SpellWasCast.spell)
-        . Maybe.mapMaybe (castOf . LoggedEvent.event)
-        . Foldable.toList
-        $ Turn.eventsThisTurn gs
+  let logged =
+        fmap SpellWasCast.player
+          . List.find ((== spell) . SpellWasCast.spell)
+          . Maybe.mapMaybe (castOf . LoggedEvent.event)
+          . Foldable.toList
+          $ Turn.eventsThisTurn gs
+   in Foldable.asum [Object.castBy =<< lookupObject spell gs, logged]
 
 -- CR 601.2i: how many spells each player cast during the turn this log holds
 -- (turnLog's). Parun.Engine.Quantity's SpellsCast arm and spellsCastLastTurn
@@ -3821,18 +3820,18 @@ castsPerPlayer events =
 -- before your first turn"), and none for a reading no perspective frames.
 -- ThisGame is every past turn's log, then the live one.
 turnLog :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
-turnLog which perspective gs = case which of
-  WhichTurn.ThisTurn -> live
-  WhichTurn.LastTurn -> case Seq.viewr past of
-    _ :> newest -> PastTurn.events newest
-    Seq.EmptyR -> Seq.empty
-  WhichTurn.SinceOwnLastTurn -> case perspective of
-    Just you -> foldMap PastTurn.events (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past) <> live
-    Nothing -> Seq.empty
-  WhichTurn.ThisGame -> foldMap PastTurn.events past <> live
-  where
-    past = History.pastTurns (GameState.history gs)
-    live = Turn.eventsThisTurn gs
+turnLog which perspective gs =
+  let past = History.pastTurns (GameState.history gs)
+      live = Turn.eventsThisTurn gs
+   in case which of
+        WhichTurn.ThisTurn -> live
+        WhichTurn.LastTurn -> case Seq.viewr past of
+          _ :> newest -> PastTurn.events newest
+          Seq.EmptyR -> Seq.empty
+        WhichTurn.SinceOwnLastTurn -> case perspective of
+          Just you -> foldMap PastTurn.events (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past) <> live
+          Nothing -> Seq.empty
+        WhichTurn.ThisGame -> foldMap PastTurn.events past <> live
 
 -- | CR 121.1: how many cards the player drew during the turn named, turnLog's
 -- turns: the live one off Turn.drawsThisTurn, a finished one off its
@@ -3843,19 +3842,19 @@ turnLog which perspective gs = case which of
 -- Parun.EffectLintSpec's "no card writes a tally window nothing prints" keeps
 -- it out of card data.
 drawsDuring :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
-drawsDuring which perspective pid gs = case which of
-  WhichTurn.ThisTurn -> live
-  WhichTurn.LastTurn -> case Seq.viewr past of
-    _ :> newest -> drawn newest
-    Seq.EmptyR -> 0
-  WhichTurn.SinceOwnLastTurn -> case perspective of
-    Just you -> sum (fmap drawn (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past)) + live
-    Nothing -> 0
-  WhichTurn.ThisGame -> sum (fmap drawn past) + live
-  where
-    past = History.pastTurns (GameState.history gs)
-    drawn = Map.findWithDefault 0 pid . PastTurn.draws
-    live = Natural.length (Map.findWithDefault Seq.empty pid (Turn.drawsThisTurn gs))
+drawsDuring which perspective pid gs =
+  let past = History.pastTurns (GameState.history gs)
+      drawn = Map.findWithDefault 0 pid . PastTurn.draws
+      live = Natural.length (Map.findWithDefault Seq.empty pid (Turn.drawsThisTurn gs))
+   in case which of
+        WhichTurn.ThisTurn -> live
+        WhichTurn.LastTurn -> case Seq.viewr past of
+          _ :> newest -> drawn newest
+          Seq.EmptyR -> 0
+        WhichTurn.SinceOwnLastTurn -> case perspective of
+          Just you -> sum (fmap drawn (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past)) + live
+          Nothing -> 0
+        WhichTurn.ThisGame -> sum (fmap drawn past) + live
 
 -- CR 102.1 / 805.4: the player's own most recent finished turn, as its index
 -- in History.pastTurns: the newest whose active players hold them. Nothing
@@ -4312,11 +4311,11 @@ publicIncarnations oid gs
 -- CR 400.7 / 400.2: the ids this one's logged zone change made of it in a
 -- public zone; none while it has not moved.
 publicArrivalsOf :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
-publicArrivalsOf oid gs = filter public (arrivalsOf oid gs)
-  where
-    public arrival = case zoneOf arrival gs of
-      Just zone -> not (isHiddenZone zone)
-      Nothing -> False
+publicArrivalsOf oid gs =
+  let public arrival = case zoneOf arrival gs of
+        Just zone -> not (isHiddenZone zone)
+        Nothing -> False
+   in filter public (arrivalsOf oid gs)
 
 -- CR 400.7: the ids a logged Moved entry naming this one as its DEPARTURE
 -- arrived as -- none for CR 111.7's token, several for a melded or merged
@@ -4734,18 +4733,17 @@ damageDealtToPlayerThisTurn kind by gs pid =
 -- source passes the caller's ObjectDamage.by.
 damageDealtThisTurn :: DamageDirection.DamageDirection -> (DamageEvent.DamageEvent -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> Natural.Type.Natural
 damageDealtThisTurn direction admits gs oid =
-  sum
-    ( Maybe.mapMaybe
-        ( \logged -> case (damageDealt (LoggedEvent.event logged), LoggedEvent.event logged) of
-            (Just (recipient, amount), GameEvent.DamageDealt ev) | endOf recipient ev == Just oid && admits ev -> Just amount
-            _ -> Nothing
+  let endOf recipient ev = case direction of
+        DamageDirection.DealtTo -> Recipient.objectOf recipient
+        DamageDirection.DealtBy -> Just (DamageEvent.source ev)
+   in sum
+        ( Maybe.mapMaybe
+            ( \logged -> case (damageDealt (LoggedEvent.event logged), LoggedEvent.event logged) of
+                (Just (recipient, amount), GameEvent.DamageDealt ev) | endOf recipient ev == Just oid && admits ev -> Just amount
+                _ -> Nothing
+            )
+            (Foldable.toList (Turn.eventsThisTurn gs))
         )
-        (Foldable.toList (Turn.eventsThisTurn gs))
-    )
-  where
-    endOf recipient ev = case direction of
-      DamageDirection.DealtTo -> Recipient.objectOf recipient
-      DamageDirection.DealtBy -> Just (DamageEvent.source ev)
 
 -- The player an event describes gaining or losing life, as the direction asks,
 -- and how much (CR 119.3).
@@ -4762,99 +4760,99 @@ damageDealtThisTurn direction admits gs oid =
 -- gain goes through (Parun.Engine.Event.Life.gainLifeTotal) skips a zero, and
 -- Parun.Engine.Damage's lifelink record guards its own amount.
 lifeChangeOf :: LifeDirection.LifeDirection -> GameEvent.GameEvent -> Maybe (PlayerId.PlayerId, Natural.Type.Natural)
-lifeChangeOf direction event = case event of
-  GameEvent.LifeGained change -> toward LifeDirection.Gained change
-  -- CR 119.3's other sign. A loss is not a negative gain: "the amount of life you
-  -- gained this turn" is not reduced by life lost since, and a loss stays a loss
-  -- whatever is gained after it (First Response's ruling, 2020-11-10).
-  GameEvent.LifeLost change -> toward LifeDirection.Lost change
-  GameEvent.Moved {} -> Nothing
-  GameEvent.Discarded {} -> Nothing
-  GameEvent.Drew {} -> Nothing
-  GameEvent.SpellCast {} -> Nothing
-  GameEvent.SpellCopied _ -> Nothing
-  GameEvent.HalfUnlocked {} -> Nothing
-  GameEvent.TurnedFaceUp _ -> Nothing
-  GameEvent.PermanentActed _ -> Nothing
-  GameEvent.Transformed {} -> Nothing
-  GameEvent.BecameDesignated {} -> Nothing
-  GameEvent.Mentored {} -> Nothing
-  GameEvent.Exploited {} -> Nothing
-  GameEvent.BecameCrewed _ -> Nothing
-  GameEvent.Convoked _ -> Nothing
-  GameEvent.Saddled _ -> Nothing
-  GameEvent.Enlisted {} -> Nothing
-  GameEvent.Crewed _ -> Nothing
-  GameEvent.PermanentSacrificed {} -> Nothing
-  GameEvent.AbilityTriggered {} -> Nothing
-  GameEvent.DamageDealt _ -> Nothing
-  GameEvent.DamagePrevented {} -> Nothing
-  GameEvent.StepBegan {} -> Nothing
-  GameEvent.BecameMonarch _ -> Nothing
-  GameEvent.TookInitiative _ -> Nothing
-  GameEvent.MulliganDeclared _ -> Nothing
-  GameEvent.PickedToChooseStarter _ -> Nothing
-  GameEvent.StartingPlayerDetermined _ -> Nothing
-  GameEvent.Revealed {} -> Nothing
-  GameEvent.KeptDrawUnrevealed {} -> Nothing
-  GameEvent.Looked {} -> Nothing
-  GameEvent.Voted {} -> Nothing
-  GameEvent.VotesRevealed {} -> Nothing
-  GameEvent.ChoseSecretly {} -> Nothing
-  GameEvent.Announced {} -> Nothing
-  GameEvent.ChoiceRevealed {} -> Nothing
-  GameEvent.AttackerDeclared {} -> Nothing
-  GameEvent.BecameBlocking {} -> Nothing
-  GameEvent.BlocksDeclared {} -> Nothing
-  GameEvent.AttackerBlocked {} -> Nothing
-  GameEvent.AttackerUnblocked _ -> Nothing
-  GameEvent.SpellCountered _ -> Nothing
-  GameEvent.AbilityCountered _ -> Nothing
-  GameEvent.AbilityActivated _ -> Nothing
-  GameEvent.CountersPut {} -> Nothing
-  GameEvent.PlayerCountersPut {} -> Nothing
-  GameEvent.CountersRemoved {} -> Nothing
-  GameEvent.ControlChanged {} -> Nothing
-  GameEvent.VentureMarkerEntered {} -> Nothing
-  GameEvent.BecameTarget {} -> Nothing
-  GameEvent.BecameAttached {} -> Nothing
-  GameEvent.BecameUnattached {} -> Nothing
-  GameEvent.LeftTheGame _ -> Nothing
-  GameEvent.ArrivedUnseen _ -> Nothing
-  GameEvent.Milled {} -> Nothing
-  GameEvent.PlayerActed _ -> Nothing
-  GameEvent.CountedAct _ -> Nothing
-  GameEvent.LandPlayed {} -> Nothing
-  GameEvent.LostTheGame _ -> Nothing
-  GameEvent.ManifestedDread {} -> Nothing
-  GameEvent.FacedDilemma {} -> Nothing
-  GameEvent.CommittedCrime {} -> Nothing
-  GameEvent.Expended {} -> Nothing
-  GameEvent.DieResultSettled _ -> Nothing
-  GameEvent.RolledToVisit _ -> Nothing
-  GameEvent.PlanarDieRolled _ -> Nothing
-  GameEvent.TurnedUpOffDeck _ -> Nothing
-  GameEvent.ChaosEnsued _ -> Nothing
-  GameEvent.DaytimeChanged _ -> Nothing
-  GameEvent.GameBegan -> Nothing
-  GameEvent.ClassLevelSet _ -> Nothing
-  GameEvent.Plotted _ -> Nothing
-  GameEvent.BecameAttacked _ -> Nothing
-  GameEvent.AttackersDeclared _ -> Nothing
-  GameEvent.BecameTapped _ -> Nothing
-  GameEvent.TappedToPay _ -> Nothing
-  GameEvent.BecameUntapped _ -> Nothing
-  GameEvent.TappedForMana _ -> Nothing
-  GameEvent.ManaAdded _ -> Nothing
-  GameEvent.ManaAbilityResolved _ -> Nothing
-  GameEvent.CoinFlipped {} -> Nothing
-  GameEvent.StickerPut _ -> Nothing
-  GameEvent.ActivatedAbilityResolved _ -> Nothing
-  GameEvent.TriggeredAbilityResolved _ -> Nothing
-  GameEvent.TriggeredAbilityFinished _ -> Nothing
-  GameEvent.CardArrived _ -> Nothing
-  where
-    toward side (LifeChange.MkLifeChange pid amount _ _ _) = if side == direction then Just (pid, amount) else Nothing
+lifeChangeOf direction event =
+  let toward side (LifeChange.MkLifeChange pid amount _ _ _) = if side == direction then Just (pid, amount) else Nothing
+   in case event of
+        GameEvent.LifeGained change -> toward LifeDirection.Gained change
+        -- CR 119.3's other sign. A loss is not a negative gain: "the amount of life you
+        -- gained this turn" is not reduced by life lost since, and a loss stays a loss
+        -- whatever is gained after it (First Response's ruling, 2020-11-10).
+        GameEvent.LifeLost change -> toward LifeDirection.Lost change
+        GameEvent.Moved {} -> Nothing
+        GameEvent.Discarded {} -> Nothing
+        GameEvent.Drew {} -> Nothing
+        GameEvent.SpellCast {} -> Nothing
+        GameEvent.SpellCopied _ -> Nothing
+        GameEvent.HalfUnlocked {} -> Nothing
+        GameEvent.TurnedFaceUp _ -> Nothing
+        GameEvent.PermanentActed _ -> Nothing
+        GameEvent.Transformed {} -> Nothing
+        GameEvent.BecameDesignated {} -> Nothing
+        GameEvent.Mentored {} -> Nothing
+        GameEvent.Exploited {} -> Nothing
+        GameEvent.BecameCrewed _ -> Nothing
+        GameEvent.Convoked _ -> Nothing
+        GameEvent.Saddled _ -> Nothing
+        GameEvent.Enlisted {} -> Nothing
+        GameEvent.Crewed _ -> Nothing
+        GameEvent.PermanentSacrificed {} -> Nothing
+        GameEvent.AbilityTriggered {} -> Nothing
+        GameEvent.DamageDealt _ -> Nothing
+        GameEvent.DamagePrevented {} -> Nothing
+        GameEvent.StepBegan {} -> Nothing
+        GameEvent.BecameMonarch _ -> Nothing
+        GameEvent.TookInitiative _ -> Nothing
+        GameEvent.MulliganDeclared _ -> Nothing
+        GameEvent.PickedToChooseStarter _ -> Nothing
+        GameEvent.StartingPlayerDetermined _ -> Nothing
+        GameEvent.Revealed {} -> Nothing
+        GameEvent.KeptDrawUnrevealed {} -> Nothing
+        GameEvent.Looked {} -> Nothing
+        GameEvent.Voted {} -> Nothing
+        GameEvent.VotesRevealed {} -> Nothing
+        GameEvent.ChoseSecretly {} -> Nothing
+        GameEvent.Announced {} -> Nothing
+        GameEvent.ChoiceRevealed {} -> Nothing
+        GameEvent.AttackerDeclared {} -> Nothing
+        GameEvent.BecameBlocking {} -> Nothing
+        GameEvent.BlocksDeclared {} -> Nothing
+        GameEvent.AttackerBlocked {} -> Nothing
+        GameEvent.AttackerUnblocked _ -> Nothing
+        GameEvent.SpellCountered _ -> Nothing
+        GameEvent.AbilityCountered _ -> Nothing
+        GameEvent.AbilityActivated _ -> Nothing
+        GameEvent.CountersPut {} -> Nothing
+        GameEvent.PlayerCountersPut {} -> Nothing
+        GameEvent.CountersRemoved {} -> Nothing
+        GameEvent.ControlChanged {} -> Nothing
+        GameEvent.VentureMarkerEntered {} -> Nothing
+        GameEvent.BecameTarget {} -> Nothing
+        GameEvent.BecameAttached {} -> Nothing
+        GameEvent.BecameUnattached {} -> Nothing
+        GameEvent.LeftTheGame _ -> Nothing
+        GameEvent.ArrivedUnseen _ -> Nothing
+        GameEvent.Milled {} -> Nothing
+        GameEvent.PlayerActed _ -> Nothing
+        GameEvent.CountedAct _ -> Nothing
+        GameEvent.LandPlayed {} -> Nothing
+        GameEvent.LostTheGame _ -> Nothing
+        GameEvent.ManifestedDread {} -> Nothing
+        GameEvent.FacedDilemma {} -> Nothing
+        GameEvent.CommittedCrime {} -> Nothing
+        GameEvent.Expended {} -> Nothing
+        GameEvent.DieResultSettled _ -> Nothing
+        GameEvent.RolledToVisit _ -> Nothing
+        GameEvent.PlanarDieRolled _ -> Nothing
+        GameEvent.TurnedUpOffDeck _ -> Nothing
+        GameEvent.ChaosEnsued _ -> Nothing
+        GameEvent.DaytimeChanged _ -> Nothing
+        GameEvent.GameBegan -> Nothing
+        GameEvent.ClassLevelSet _ -> Nothing
+        GameEvent.Plotted _ -> Nothing
+        GameEvent.BecameAttacked _ -> Nothing
+        GameEvent.AttackersDeclared _ -> Nothing
+        GameEvent.BecameTapped _ -> Nothing
+        GameEvent.TappedToPay _ -> Nothing
+        GameEvent.BecameUntapped _ -> Nothing
+        GameEvent.TappedForMana _ -> Nothing
+        GameEvent.ManaAdded _ -> Nothing
+        GameEvent.ManaAbilityResolved _ -> Nothing
+        GameEvent.CoinFlipped {} -> Nothing
+        GameEvent.StickerPut _ -> Nothing
+        GameEvent.ActivatedAbilityResolved _ -> Nothing
+        GameEvent.TriggeredAbilityResolved _ -> Nothing
+        GameEvent.TriggeredAbilityFinished _ -> Nothing
+        GameEvent.CardArrived _ -> Nothing
 
 -- CR 119.3 / 608.2i: how much life this player gained or lost during the turn
 -- this log holds (turnLog). The log fold lifeChangeOf exists for.
@@ -4959,11 +4957,11 @@ attackedThisTurnBy gs pid =
 
 -- CR 508.1a: a log's attacker declarations, in order.
 attacksInLog :: Seq.Seq LoggedEvent.LoggedEvent -> Seq.Seq AttackerDeclared.AttackerDeclared
-attacksInLog events = Seq.fromList (Maybe.mapMaybe (attackOf . LoggedEvent.event) (Foldable.toList events))
-  where
-    attackOf event = case event of
-      GameEvent.AttackerDeclared x -> Just x
-      _ -> Nothing
+attacksInLog events =
+  let attackOf event = case event of
+        GameEvent.AttackerDeclared x -> Just x
+        _ -> Nothing
+   in Seq.fromList (Maybe.mapMaybe (attackOf . LoggedEvent.event) (Foldable.toList events))
 
 -- CR 508.1a / 800.4i: the attacker declarations of this player's own most
 -- recent turn (ownLastTurn), every attacking player's on it (CR 805.4). None
@@ -4998,13 +4996,12 @@ attackersInTheirLastTurn gs victim = Natural.length (filter (\attacking -> attac
 -- battlefield attacking never "attacked".
 attacked :: GameState.GameState -> AttackedDuring.AttackedDuring -> Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 attacked gs during kinds attacking victim =
-  any
-    (\row -> AttackerDeclared.attackingPlayer row == attacking && AttackerDeclared.defender row == victim && Set.member (attackTargetKind (AttackerDeclared.target row)) kinds)
-    rows
-  where
-    rows = case during of
-      AttackedDuring.TheirLastTurn -> attacksInOwnLastTurn gs attacking
-      AttackedDuring.ThisTurn -> attacksInLog (Turn.eventsThisTurn gs)
+  let rows = case during of
+        AttackedDuring.TheirLastTurn -> attacksInOwnLastTurn gs attacking
+        AttackedDuring.ThisTurn -> attacksInLog (Turn.eventsThisTurn gs)
+   in any
+        (\row -> AttackerDeclared.attackingPlayer row == attacking && AttackerDeclared.defender row == victim && Set.member (attackTargetKind (AttackerDeclared.target row)) kinds)
+        rows
 
 -- CR 506.3: which of the three attackable things an announcement names, the
 -- thing itself dropped. The mapping Parun.Types.AttackTargetKind's arms are named
@@ -5085,14 +5082,14 @@ blockedAttacker event = case event of
 -- the recursion terminates. The list carries the offer's order, CR 608.2f's
 -- APNAP order where a Set does not.
 chooseUpTo :: Maybe Natural.Type.Natural -> [ObjectId.ObjectId] -> Prompt.Prompt (Set.Set ObjectId.ObjectId) -> Game.Game [ObjectId.ObjectId]
-chooseUpTo ceiling_ candidates prompt = again Set.empty
-  where
-    again rejected = do
-      answer <- choose prompt
-      let given = filter (`Set.member` answer) candidates
-      if maybe True (Natural.length given <=) ceiling_ || Set.member given rejected
-        then pure (maybe id (take . Natural.toIntSaturating) ceiling_ given)
-        else again (Set.insert given rejected)
+chooseUpTo ceiling_ candidates prompt =
+  let again rejected = do
+        answer <- choose prompt
+        let given = filter (`Set.member` answer) candidates
+        if maybe True (Natural.length given <=) ceiling_ || Set.member given rejected
+          then pure (maybe id (take . Natural.toIntSaturating) ceiling_ given)
+          else again (Set.insert given rejected)
+   in again Set.empty
 
 -- | CR 608.2d's choice of objects out of candidates, at a count read through
 -- `amount`: the one place a HowMany is asked, shared by
@@ -5141,37 +5138,37 @@ pickCounted ::
   Maybe ([ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) ->
   [ObjectId.ObjectId] ->
   Game.Game (Maybe PlayerId.PlayerId, [ObjectId.ObjectId])
-pickCounted named chooser one_ several amount count admits candidates = case count of
-  HowMany.Exactly q
-    | not named -> pure (Nothing, [])
-    | Natural.length candidates <= amount q -> pure (Nothing, candidates)
-    | otherwise -> asking (\who -> pick who (amount q) candidates)
-  HowMany.UpTo q
-    | null offer || ceiling_ == Just 0 -> pure (Nothing, [])
-    | otherwise -> asking $ \who -> case admits of
-        Nothing -> upTo who ceiling_ offer
-        Just admitted -> within who admitted ceiling_ [] candidates
-    where
-      ceiling_ = fmap amount q
-      offer = maybe candidates (\admitted -> filter (admitted []) candidates) admits
-  where
-    asking body = chooser >>= maybe (pure (Nothing, [])) (\who -> (,) (Just who) <$> body who)
-    upTo who ceiling_ available = do
-      gs <- State.get
-      chooseUpTo ceiling_ available (several (Decide.deciderFor who gs) who available ceiling_)
-    within who admitted left taken available
-      | null fits || left == Just 0 = pure []
-      | otherwise = do
-          picked <- upTo who (Just 1) fits
-          case picked of
-            [] -> pure []
-            next : _ -> (next :) <$> within who admitted (fmap (subtract 1) left) (next : taken) (List.delete next available)
-      where
-        fits = filter (admitted taken) available
-    pick who n available
-      | n <= (0 :: Natural.Type.Natural) = pure []
-      | otherwise = do
-          picked <- one_ who available
-          case picked of
-            Nothing -> pure []
-            Just taken -> (taken :) <$> pick who (n - 1) (List.delete taken available)
+pickCounted named chooser one_ several amount count admits candidates =
+  let asking body = chooser >>= maybe (pure (Nothing, [])) (\who -> (,) (Just who) <$> body who)
+      upTo who ceiling_ available = do
+        gs <- State.get
+        chooseUpTo ceiling_ available (several (Decide.deciderFor who gs) who available ceiling_)
+      within who admitted left taken available =
+        let fits = filter (admitted taken) available
+         in if null fits || left == Just 0
+              then pure []
+              else do
+                picked <- upTo who (Just 1) fits
+                case picked of
+                  [] -> pure []
+                  next : _ -> (next :) <$> within who admitted (fmap (subtract 1) left) (next : taken) (List.delete next available)
+      pick who n available
+        | n <= (0 :: Natural.Type.Natural) = pure []
+        | otherwise = do
+            picked <- one_ who available
+            case picked of
+              Nothing -> pure []
+              Just taken -> (taken :) <$> pick who (n - 1) (List.delete taken available)
+   in case count of
+        HowMany.Exactly q
+          | not named -> pure (Nothing, [])
+          | Natural.length candidates <= amount q -> pure (Nothing, candidates)
+          | otherwise -> asking (\who -> pick who (amount q) candidates)
+        HowMany.UpTo q ->
+          let ceiling_ = fmap amount q
+              offer = maybe candidates (\admitted -> filter (admitted []) candidates) admits
+           in if null offer || ceiling_ == Just 0
+                then pure (Nothing, [])
+                else asking $ \who -> case admits of
+                  Nothing -> upTo who ceiling_ offer
+                  Just admitted -> within who admitted ceiling_ [] candidates

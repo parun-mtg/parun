@@ -41,47 +41,46 @@ codec = Fields.object $ do
 -- all four, and settings refuse a format of their own.
 startFields :: Fields.Fields Scenario.Scenario Start.Start
 startFields =
-  let board = Fields.defaulted "board" Nothing (Common.maybe Board.codec) (boardOf . Scenario.start)
-      game = Fields.defaulted "game" Nothing (Common.maybe (Common.nonEmpty Entrant.codec)) (gameOf . Scenario.start)
-      format = Fields.defaulted "format" Nothing (Common.maybe Format.codec) (formatOf . Scenario.start)
-      settings = Fields.defaulted "settings" Nothing (Common.maybe GameSettings.codec) (settingsOf . Scenario.start)
-      first = Fields.defaulted "first" Nothing (Common.maybe Label.codec) (firstOf . Scenario.start)
-      picked = Fields.defaulted "picked" Nothing (Common.maybe Label.codec) (pickedOf . Scenario.start)
-      every = (,,,,,) <$> board <*> game <*> format <*> settings <*> first <*> picked
-   in every
-        { Fields.decode = \pairs -> do
-            found <- Fields.decode every pairs
-            case found of
-              (Just b, Nothing, Nothing, Nothing, Nothing, Nothing) -> Right (Start.FromBoard b)
-              (Just _, Nothing, Just _, _, _, _) -> Left (Text.pack "a format is a game's, not a board's")
-              (Just _, Nothing, _, Just _, _, _) -> Left (Text.pack "settings are a game's, not a board's")
-              (Just _, Nothing, _, _, Just _, _) -> Left (Text.pack "a starting player is a game's, not a board's")
-              (Just _, Nothing, _, _, _, Just _) -> Left (Text.pack "a player picked to choose the starting player is a game's, not a board's")
-              (Nothing, Just g, f, o, s, p)
-                | any (Maybe.isJust . GameSettings.Type.format) o -> Left (Text.pack "a game's format is under \"format\", not its settings")
-                | otherwise -> Right (Start.FromDecks (Maybe.fromMaybe GameSettings.Type.plain o) {GameSettings.Type.format = f} g s p)
-              _ -> Left (Text.pack "expected exactly one of board and game")
-        }
-  where
-    boardOf start = case start of
-      Start.FromBoard b -> Just b
-      Start.FromDecks {} -> Nothing
-    gameOf start = case start of
-      Start.FromBoard _ -> Nothing
-      Start.FromDecks _ g _ _ -> Just g
-    formatOf start = case start of
-      Start.FromBoard _ -> Nothing
-      Start.FromDecks o _ _ _ -> GameSettings.Type.format o
-    -- A game's options but its format, which "format" holds; none where they
-    -- are plain's.
-    settingsOf start = case start of
-      Start.FromBoard _ -> Nothing
-      Start.FromDecks o _ _ _ ->
-        let rest = o {GameSettings.Type.format = Nothing}
-         in if rest == GameSettings.Type.plain then Nothing else Just rest
-    firstOf start = case start of
-      Start.FromBoard _ -> Nothing
-      Start.FromDecks _ _ s _ -> s
-    pickedOf start = case start of
-      Start.FromBoard _ -> Nothing
-      Start.FromDecks _ _ _ p -> p
+  let boardOf start = case start of
+        Start.FromBoard b -> Just b
+        Start.FromDecks {} -> Nothing
+      gameOf start = case start of
+        Start.FromBoard _ -> Nothing
+        Start.FromDecks _ g _ _ -> Just g
+      formatOf start = case start of
+        Start.FromBoard _ -> Nothing
+        Start.FromDecks o _ _ _ -> GameSettings.Type.format o
+      -- A game's options but its format, which "format" holds; none where they
+      -- are plain's.
+      settingsOf start = case start of
+        Start.FromBoard _ -> Nothing
+        Start.FromDecks o _ _ _ ->
+          let rest = o {GameSettings.Type.format = Nothing}
+           in if rest == GameSettings.Type.plain then Nothing else Just rest
+      firstOf start = case start of
+        Start.FromBoard _ -> Nothing
+        Start.FromDecks _ _ s _ -> s
+      pickedOf start = case start of
+        Start.FromBoard _ -> Nothing
+        Start.FromDecks _ _ _ p -> p
+   in let board = Fields.defaulted "board" Nothing (Common.maybe Board.codec) (boardOf . Scenario.start)
+          game = Fields.defaulted "game" Nothing (Common.maybe (Common.nonEmpty Entrant.codec)) (gameOf . Scenario.start)
+          format = Fields.defaulted "format" Nothing (Common.maybe Format.codec) (formatOf . Scenario.start)
+          settings = Fields.defaulted "settings" Nothing (Common.maybe GameSettings.codec) (settingsOf . Scenario.start)
+          first = Fields.defaulted "first" Nothing (Common.maybe Label.codec) (firstOf . Scenario.start)
+          picked = Fields.defaulted "picked" Nothing (Common.maybe Label.codec) (pickedOf . Scenario.start)
+          every = (,,,,,) <$> board <*> game <*> format <*> settings <*> first <*> picked
+       in every
+            { Fields.decode = \pairs -> do
+                found <- Fields.decode every pairs
+                case found of
+                  (Just b, Nothing, Nothing, Nothing, Nothing, Nothing) -> Right (Start.FromBoard b)
+                  (Just _, Nothing, Just _, _, _, _) -> Left (Text.pack "a format is a game's, not a board's")
+                  (Just _, Nothing, _, Just _, _, _) -> Left (Text.pack "settings are a game's, not a board's")
+                  (Just _, Nothing, _, _, Just _, _) -> Left (Text.pack "a starting player is a game's, not a board's")
+                  (Just _, Nothing, _, _, _, Just _) -> Left (Text.pack "a player picked to choose the starting player is a game's, not a board's")
+                  (Nothing, Just g, f, o, s, p)
+                    | any (Maybe.isJust . GameSettings.Type.format) o -> Left (Text.pack "a game's format is under \"format\", not its settings")
+                    | otherwise -> Right (Start.FromDecks (Maybe.fromMaybe GameSettings.Type.plain o) {GameSettings.Type.format = f} g s p)
+                  _ -> Left (Text.pack "expected exactly one of board and game")
+            }

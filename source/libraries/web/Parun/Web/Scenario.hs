@@ -40,12 +40,12 @@ nameOf root path =
 -- finished here's as its match-up did (History.deck), a scenario's by the
 -- name its list gives it (DeckList.nameOf), else by the seat's label.
 placesOf :: Maybe History.Game -> Scenario.Type.Scenario -> [Text.Text]
-placesOf played scenario = case (played, Scenario.Type.start scenario) of
-  (Just game, _) | length (History.seats game) == length labels -> fmap History.deck (History.seats game)
-  (_, Start.FromDecks _ entrants _ _) -> fmap (\entrant -> Maybe.fromMaybe (Label.unwrap (Entrant.name entrant)) (DeckList.nameOf (Text.unlines (Entrant.deck entrant)))) (Foldable.toList entrants)
-  _ -> fmap (\label -> Label.unwrap label <> Text.pack ", as the board stands") labels
-  where
-    labels = Scenario.seatsOf scenario
+placesOf played scenario =
+  let labels = Scenario.seatsOf scenario
+   in case (played, Scenario.Type.start scenario) of
+        (Just game, _) | length (History.seats game) == length labels -> fmap History.deck (History.seats game)
+        (_, Start.FromDecks _ entrants _ _) -> fmap (\entrant -> Maybe.fromMaybe (Label.unwrap (Entrant.name entrant)) (DeckList.nameOf (Text.unlines (Entrant.deck entrant)))) (Foldable.toList entrants)
+        _ -> fmap (\label -> Label.unwrap label <> Text.pack ", as the board stands") labels
 
 -- | The game kept for a scenario file imported (#10658) `at` milliseconds
 -- since the epoch, the clock `ahead` minutes ahead of UTC, on `build`:

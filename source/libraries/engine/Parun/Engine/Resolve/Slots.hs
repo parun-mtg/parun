@@ -2022,52 +2022,52 @@ relationsOf = Functor.getConst . overRelations (Functor.Const . pure)
 -- carry a relation must answer here, or an InSlot in it is never baked and admits
 -- nobody.
 overRelations :: (Applicative f) => (ControllerRelation.ControllerRelation -> f ControllerRelation.ControllerRelation) -> ReplacementEffect.ReplacementEffect card ability effect -> f (ReplacementEffect.ReplacementEffect card ability effect)
-overRelations f re = case re of
-  ReplacementEffect.ZoneChangeR r ->
-    let pat = ZoneChangeR.matching r
-     in (\w -> ReplacementEffect.ZoneChangeR r {ZoneChangeR.matching = pat {ZoneChangePattern.whoseObject = w}}) <$> f (ZoneChangePattern.whoseObject pat)
-  ReplacementEffect.CounterR r ->
-    let pat = CounterR.matching r
-     in (\subject whose onWho -> ReplacementEffect.CounterR r {CounterR.matching = pat {CounterPattern.subject = subject, CounterPattern.whose = whose, CounterPattern.onWho = onWho}})
-          <$> overSubject (CounterPattern.subject pat)
-          <*> f (CounterPattern.whose pat)
-          <*> traverse f (CounterPattern.onWho pat)
-  ReplacementEffect.TokenR r ->
-    let pat = TokenR.matching r
-     in (\w -> ReplacementEffect.TokenR r {TokenR.matching = pat {TokenPattern.whose = w}}) <$> f (TokenPattern.whose pat)
-  ReplacementEffect.LifeLossR r ->
-    let pat = LifeLossR.matching r
-     in (\w -> ReplacementEffect.LifeLossR r {LifeLossR.matching = pat {LifeLossPattern.whose = w}}) <$> f (LifeLossPattern.whose pat)
-  ReplacementEffect.LifeGainR r -> (\w -> ReplacementEffect.LifeGainR r {LifeGainR.whose = w}) <$> f (LifeGainR.whose r)
-  -- CR 109.5's relation rides the Filter (Filter.HeldBy Holder.Controller), EntryR's answer.
-  ReplacementEffect.CounterLossR _ -> pure re
-  ReplacementEffect.DrawR r -> (\w -> ReplacementEffect.DrawR r {DrawR.whose = w}) <$> f (DrawR.whose r)
-  ReplacementEffect.DrawCountR r -> (\w -> ReplacementEffect.DrawCountR r {DrawCountR.whose = w}) <$> f (DrawCountR.whose r)
-  ReplacementEffect.InstructionR r -> (\w -> ReplacementEffect.InstructionR r {InstructionR.whose = w}) <$> f (InstructionR.whose r)
-  ReplacementEffect.DieRollR r -> (\w -> ReplacementEffect.DieRollR r {DieRollR.whose = w}) <$> f (DieRollR.whose r)
-  ReplacementEffect.PerformerR _ -> pure re
-  ReplacementEffect.ManaR _ -> pure re
-  ReplacementEffect.GameLossR r -> (\w -> ReplacementEffect.GameLossR r {GameLossR.whose = w}) <$> f (GameLossR.whose r)
-  ReplacementEffect.PlaneswalkR r -> (\w -> ReplacementEffect.PlaneswalkR r {PlaneswalkR.whose = w}) <$> f (PlaneswalkR.whose r)
-  ReplacementEffect.PhaseR r -> (\w -> ReplacementEffect.PhaseR r {PhaseR.phases = (PhaseR.phases r) {PhasePattern.whosePhase = w}}) <$> f (PhasePattern.whosePhase (PhaseR.phases r))
-  -- The player half of the recipient (CR 120.3a); the object half rides a Filter.
-  ReplacementEffect.DamageR r ->
-    let pat = DamageR.matching r
-     in (\w -> ReplacementEffect.DamageR r {DamageR.matching = pat {DamagePattern.whoRecipient = w}}) <$> traverse f (DamagePattern.whoRecipient pat)
-  -- CR 109.5's relation rides EntryR's Filter (Filter.HeldBy Holder.Controller); the
-  -- other four name no player at all.
-  ReplacementEffect.EntryR _ -> pure re
-  ReplacementEffect.DestructionR _ -> pure re
-  ReplacementEffect.TurnUpR _ -> pure re
-  ReplacementEffect.AttachR _ -> pure re
-  ReplacementEffect.TransformR _ -> pure re
-  ReplacementEffect.SetInMotionR _ -> pure re
-  ReplacementEffect.UntapR _ -> pure re
-  where
-    overSubject subject = case subject of
-      CounterSubject.ByPlayer rel -> CounterSubject.ByPlayer <$> f rel
-      CounterSubject.ByEffect -> pure subject
-      CounterSubject.ByAnything -> pure subject
+overRelations f re =
+  let overSubject subject = case subject of
+        CounterSubject.ByPlayer rel -> CounterSubject.ByPlayer <$> f rel
+        CounterSubject.ByEffect -> pure subject
+        CounterSubject.ByAnything -> pure subject
+   in case re of
+        ReplacementEffect.ZoneChangeR r ->
+          let pat = ZoneChangeR.matching r
+           in (\w -> ReplacementEffect.ZoneChangeR r {ZoneChangeR.matching = pat {ZoneChangePattern.whoseObject = w}}) <$> f (ZoneChangePattern.whoseObject pat)
+        ReplacementEffect.CounterR r ->
+          let pat = CounterR.matching r
+           in (\subject whose onWho -> ReplacementEffect.CounterR r {CounterR.matching = pat {CounterPattern.subject = subject, CounterPattern.whose = whose, CounterPattern.onWho = onWho}})
+                <$> overSubject (CounterPattern.subject pat)
+                <*> f (CounterPattern.whose pat)
+                <*> traverse f (CounterPattern.onWho pat)
+        ReplacementEffect.TokenR r ->
+          let pat = TokenR.matching r
+           in (\w -> ReplacementEffect.TokenR r {TokenR.matching = pat {TokenPattern.whose = w}}) <$> f (TokenPattern.whose pat)
+        ReplacementEffect.LifeLossR r ->
+          let pat = LifeLossR.matching r
+           in (\w -> ReplacementEffect.LifeLossR r {LifeLossR.matching = pat {LifeLossPattern.whose = w}}) <$> f (LifeLossPattern.whose pat)
+        ReplacementEffect.LifeGainR r -> (\w -> ReplacementEffect.LifeGainR r {LifeGainR.whose = w}) <$> f (LifeGainR.whose r)
+        -- CR 109.5's relation rides the Filter (Filter.HeldBy Holder.Controller), EntryR's answer.
+        ReplacementEffect.CounterLossR _ -> pure re
+        ReplacementEffect.DrawR r -> (\w -> ReplacementEffect.DrawR r {DrawR.whose = w}) <$> f (DrawR.whose r)
+        ReplacementEffect.DrawCountR r -> (\w -> ReplacementEffect.DrawCountR r {DrawCountR.whose = w}) <$> f (DrawCountR.whose r)
+        ReplacementEffect.InstructionR r -> (\w -> ReplacementEffect.InstructionR r {InstructionR.whose = w}) <$> f (InstructionR.whose r)
+        ReplacementEffect.DieRollR r -> (\w -> ReplacementEffect.DieRollR r {DieRollR.whose = w}) <$> f (DieRollR.whose r)
+        ReplacementEffect.PerformerR _ -> pure re
+        ReplacementEffect.ManaR _ -> pure re
+        ReplacementEffect.GameLossR r -> (\w -> ReplacementEffect.GameLossR r {GameLossR.whose = w}) <$> f (GameLossR.whose r)
+        ReplacementEffect.PlaneswalkR r -> (\w -> ReplacementEffect.PlaneswalkR r {PlaneswalkR.whose = w}) <$> f (PlaneswalkR.whose r)
+        ReplacementEffect.PhaseR r -> (\w -> ReplacementEffect.PhaseR r {PhaseR.phases = (PhaseR.phases r) {PhasePattern.whosePhase = w}}) <$> f (PhasePattern.whosePhase (PhaseR.phases r))
+        -- The player half of the recipient (CR 120.3a); the object half rides a Filter.
+        ReplacementEffect.DamageR r ->
+          let pat = DamageR.matching r
+           in (\w -> ReplacementEffect.DamageR r {DamageR.matching = pat {DamagePattern.whoRecipient = w}}) <$> traverse f (DamagePattern.whoRecipient pat)
+        -- CR 109.5's relation rides EntryR's Filter (Filter.HeldBy Holder.Controller); the
+        -- other four name no player at all.
+        ReplacementEffect.EntryR _ -> pure re
+        ReplacementEffect.DestructionR _ -> pure re
+        ReplacementEffect.TurnUpR _ -> pure re
+        ReplacementEffect.AttachR _ -> pure re
+        ReplacementEffect.TransformR _ -> pure re
+        ReplacementEffect.SetInMotionR _ -> pure re
+        ReplacementEffect.UntapR _ -> pure re
 
 -- The card-authored EFFECT PROGRAMS one waiting row carries: CR 614.1c's "as
 -- [this permanent] enters, [do something]", CR 614.1a's "instead [do something]"
@@ -3196,20 +3196,19 @@ resolutionReads legal resolving source controller gs =
 -- several beside ownZones.
 chosenCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ChosenPermanents.ChosenPermanents -> [ObjectId.ObjectId]
 chosenCandidates legal resolving controller source gs choice =
-  shared <> case playerRefPlayers legal resolving source controller gs (ChosenPermanents.chooser choice) of
-    [pid] -> concatMap (`inZoneOf` pid) (Set.toList (ChosenPermanents.ownZones choice))
-    _ -> []
-  where
-    -- CR 614.12a: an as-enters choice is made before the permanent enters, so
-    -- it can't name the entering subject (Scratch.enteringSubjects; Scheming
-    -- Fence's scenario).
-    shared = case ChosenPermanents.zone choice of
-      Zone.Battlefield -> filter (`Map.notMember` Scratch.enteringSubjects (GameState.scratch gs)) (battlefieldMatching legal resolving controller source gs (ChosenPermanents.filter choice))
-      zone -> concatMap (inZoneOf zone) (Game.apnapOrder gs)
-    context = effectContext gs resolving controller source legal (slotBindings resolving gs)
-    viewOf = Projection.viewsOf gs
-    baked = Filter.bakeBound (Binding.playerSlots (slotBindings resolving gs)) Map.empty Map.empty (const Nothing) (ChosenPermanents.filter choice)
-    inZoneOf zone pid = List.sort (filter (\oid -> Filter.matches context (viewOf oid) baked) (Game.zoneMembers zone pid gs))
+  let -- CR 614.12a: an as-enters choice is made before the permanent enters, so
+      -- it can't name the entering subject (Scratch.enteringSubjects; Scheming
+      -- Fence's scenario).
+      shared = case ChosenPermanents.zone choice of
+        Zone.Battlefield -> filter (`Map.notMember` Scratch.enteringSubjects (GameState.scratch gs)) (battlefieldMatching legal resolving controller source gs (ChosenPermanents.filter choice))
+        zone -> concatMap (inZoneOf zone) (Game.apnapOrder gs)
+      context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+      viewOf = Projection.viewsOf gs
+      baked = Filter.bakeBound (Binding.playerSlots (slotBindings resolving gs)) Map.empty Map.empty (const Nothing) (ChosenPermanents.filter choice)
+      inZoneOf zone pid = List.sort (filter (\oid -> Filter.matches context (viewOf oid) baked) (Game.zoneMembers zone pid gs))
+   in shared <> case playerRefPlayers legal resolving source controller gs (ChosenPermanents.chooser choice) of
+        [pid] -> concatMap (`inZoneOf` pid) (Set.toList (ChosenPermanents.ownZones choice))
+        _ -> []
 
 -- CR 109.2's battlefield, narrowed by an effect-borne Filter and sorted into CR
 -- 608.2f's APNAP order. ObjectRef.EachMatching's whole answer, and the
@@ -3998,19 +3997,18 @@ clauseSlots clause =
 -- slot.
 payGateSlots :: PayGate.PayGate -> Map.Map SlotName.SlotName SlotArity.SlotArity
 payGateSlots gate =
-  joinSlots
-    [ playerRefSlots (PayGate.payer gate),
-      maybe Map.empty quantitySlots (PayGate.perEach gate),
-      maybe Map.empty quantitySlots (PayGate.x gate),
-      maybe Map.empty (oneSlot . CostBasis.slot) (PayGate.basis gate),
-      joinSlots (fmap oneSlot (filter (/= Binding.variableX) (foldMap costSlots (CostChoice.unwrap (PayGate.cost gate))))),
-      -- A cost's Filters read too: Lamplight Phoenix's "exile it" is a
-      -- Filter.IsBound at Binding.became.
-      joinSlots (fmap filterSlotsOf (foldMap costFilters (CostChoice.unwrap (PayGate.cost gate))))
-    ]
-  where
-    costSlots = Functor.getConst . Children.costChildren Children.costLeaves {Children.costSlot = \slot -> Functor.Const [slot]}
-    costFilters = Functor.getConst . Children.costChildren Children.costLeaves {Children.costFilter = \criterion -> Functor.Const [criterion]}
+  let costSlots = Functor.getConst . Children.costChildren Children.costLeaves {Children.costSlot = \slot -> Functor.Const [slot]}
+      costFilters = Functor.getConst . Children.costChildren Children.costLeaves {Children.costFilter = \criterion -> Functor.Const [criterion]}
+   in joinSlots
+        [ playerRefSlots (PayGate.payer gate),
+          maybe Map.empty quantitySlots (PayGate.perEach gate),
+          maybe Map.empty quantitySlots (PayGate.x gate),
+          maybe Map.empty (oneSlot . CostBasis.slot) (PayGate.basis gate),
+          joinSlots (fmap oneSlot (filter (/= Binding.variableX) (foldMap costSlots (CostChoice.unwrap (PayGate.cost gate))))),
+          -- A cost's Filters read too: Lamplight Phoenix's "exile it" is a
+          -- Filter.IsBound at Binding.became.
+          joinSlots (fmap filterSlotsOf (foldMap costFilters (CostChoice.unwrap (PayGate.cost gate))))
+        ]
 
 -- The slot a target pool draws its candidates from, if it draws them from one
 -- (CR 400.1's per-player graveyard), read singly.

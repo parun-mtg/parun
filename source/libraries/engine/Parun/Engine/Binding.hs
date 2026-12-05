@@ -594,9 +594,9 @@ creatorLink = AbilityName.MkAbilityName (Text.pack "exiledByThisCreator")
 -- sources are then two abilities to a restriction on their use, and none is the
 -- holder's own ability of that name. Reserved, as craftLink is.
 acquiredFrom :: ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> AbilityName.AbilityName
-acquiredFrom oid = maybe card (qualified card)
-  where
-    card = AbilityName.MkAbilityName (acquiredPrefix <> Text.pack (show (ObjectId.unwrap oid)))
+acquiredFrom oid =
+  let card = AbilityName.MkAbilityName (acquiredPrefix <> Text.pack (show (ObjectId.unwrap oid)))
+   in maybe card (qualified card)
 
 -- CR 607.2a / 607.5: whether acquiredFrom gave this name, so what an ability
 -- acquired that way exiled is linked to none of its holder's own abilities.
@@ -715,9 +715,9 @@ linkAsSeenBy src creator link
 -- data/cards/ pairs an acquired "exiled with" reader with a NAMED exiling
 -- ability beside it, so keeping the whole name leaves the suite green.
 pairOf :: Maybe AbilityName.AbilityName -> Maybe AbilityName.AbilityName
-pairOf = fmap (AbilityName.MkAbilityName . card . AbilityName.unwrap) . Monad.mfilter isAcquired
-  where
-    card t = acquiredPrefix <> Text.takeWhile Char.isDigit (Text.drop (Text.length acquiredPrefix) t)
+pairOf =
+  let card t = acquiredPrefix <> Text.takeWhile Char.isDigit (Text.drop (Text.length acquiredPrefix) t)
+   in fmap (AbilityName.MkAbilityName . card . AbilityName.unwrap) . Monad.mfilter isAcquired
 
 -- The name acquiredFrom gives the ability named `name` acquired from the
 -- card whose unnamed abilities it names `card`.
@@ -736,9 +736,9 @@ acquiredPrefix = Text.pack "acquiredFrom"
 -- holds; CR 607.5 gives a second instance the copy brought only its own pair.
 -- Volatile Chimera's 2016-08-23 ruling is the neighbouring case (CR 607.2n).
 keptAbility :: ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> AbilityName.AbilityName
-keptAbility holder = maybe kept (qualified kept)
-  where
-    kept = AbilityName.MkAbilityName (keptPrefix <> Text.pack (show (ObjectId.unwrap holder)))
+keptAbility holder =
+  let kept = AbilityName.MkAbilityName (keptPrefix <> Text.pack (show (ObjectId.unwrap holder)))
+   in maybe kept (qualified kept)
 
 -- | Whether keptAbility named this ability kept by `holder`.
 isKeptOn :: ObjectId.ObjectId -> AbilityName.AbilityName -> Bool

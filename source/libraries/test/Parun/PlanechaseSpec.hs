@@ -786,184 +786,184 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
 -- CR 901.14, Grand Melee Planechase: eight seats unless said, range 1 and two
 -- turn markers, at seats 0 and 4 (CR 807.2a, 807.4b), seat 0's turn worked.
 grandMeleeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-grandMeleeSpec s registry = Spec.describe s "CR 901.14" $ do
-  -- CR 901.14a through the whole of Setup.newGame, seated at random (CR
-  -- 807.3): each marker holder's top plane is face up, theirs to control.
-  Spec.it s "CR 901.14a each player with a turn marker sets a starting plane" $ do
-    forest <- S.printingOf s registry "Forest"
-    planes <- traverse (S.printingOf s registry) ["Tazeem", "Academy at Tolaria West", "Naya"]
-    let deck = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromSet (const 1) (Set.fromList planes))}
-        pids = fmap PlayerId.MkPlayerId [0 .. 7]
-        start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
-        started = S.runPure S.identityAnswer start (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) (fmap (\pid -> (pid, deck)) (PlayerId.MkPlayerId 0 :| drop 1 pids)))
-        faceUps = List.sort (fmap (\oid -> (Projection.controllerOf oid started, fmap Object.owner (Game.lookupObject oid started))) (Planechase.faceUp started))
-        holders = List.sort (fmap ((\pid -> (Just pid, Just pid)) . TurnMarker.holder) (GameState.turnMarkers started))
-    Spec.assertEqWith s "the premise: two markers" (length (GameState.turnMarkers started)) 2
-    Spec.assertEqWith s "CR 901.14a each holder's own plane is face up, under their control" faceUps holders
+grandMeleeSpec s registry =
+  let seat = PlayerId.MkPlayerId
+      passed gs = maybe gs (`GrandMelee.passLeft` gs) (GrandMelee.markerNumbered 2 gs)
+   in Spec.describe s "CR 901.14" $ do
+        -- CR 901.14a through the whole of Setup.newGame, seated at random (CR
+        -- 807.3): each marker holder's top plane is face up, theirs to control.
+        Spec.it s "CR 901.14a each player with a turn marker sets a starting plane" $ do
+          forest <- S.printingOf s registry "Forest"
+          planes <- traverse (S.printingOf s registry) ["Tazeem", "Academy at Tolaria West", "Naya"]
+          let deck = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromSet (const 1) (Set.fromList planes))}
+              pids = fmap PlayerId.MkPlayerId [0 .. 7]
+              start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
+              started = S.runPure S.identityAnswer start (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) (fmap (\pid -> (pid, deck)) (PlayerId.MkPlayerId 0 :| drop 1 pids)))
+              faceUps = List.sort (fmap (\oid -> (Projection.controllerOf oid started, fmap Object.owner (Game.lookupObject oid started))) (Planechase.faceUp started))
+              holders = List.sort (fmap ((\pid -> (Just pid, Just pid)) . TurnMarker.holder) (GameState.turnMarkers started))
+          Spec.assertEqWith s "the premise: two markers" (length (GameState.turnMarkers started)) 2
+          Spec.assertEqWith s "CR 901.14a each holder's own plane is face up, under their control" faceUps holders
 
-  -- CR 901.6 / 901.14a: seat 4's Academy at Tolaria West ("At the beginning
-  -- of your end step, if you have no cards in hand, draw seven cards.") is
-  -- seat 4's, not the worked turn's active player's.
-  Spec.it s "CR 901.6 a Grand Melee plane is its own marker holder's" $ do
-    board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem"]), (seat 4, ["Academy at Tolaria West"])]
-    let zeros = endStep (seat 0) board
-        fours = endStep (seat 4) board
-    Spec.assertEqWith s "CR 901.6 seat 0's end step draws nobody seven" (S.handSize (seat 0) zeros, S.handSize (seat 4) zeros) (0, 0)
-    Spec.assertEqWith s "CR 901.6 seat 4's draws seat 4 seven" (S.handSize (seat 0) fours, S.handSize (seat 4) fours) (0, 7)
+        -- CR 901.6 / 901.14a: seat 4's Academy at Tolaria West ("At the beginning
+        -- of your end step, if you have no cards in hand, draw seven cards.") is
+        -- seat 4's, not the worked turn's active player's.
+        Spec.it s "CR 901.6 a Grand Melee plane is its own marker holder's" $ do
+          board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem"]), (seat 4, ["Academy at Tolaria West"])]
+          let zeros = endStep (seat 0) board
+              fours = endStep (seat 4) board
+          Spec.assertEqWith s "CR 901.6 seat 0's end step draws nobody seven" (S.handSize (seat 0) zeros, S.handSize (seat 4) zeros) (0, 0)
+          Spec.assertEqWith s "CR 901.6 seat 4's draws seat 4 seven" (S.handSize (seat 0) fours, S.handSize (seat 4) fours) (0, 7)
 
-  -- CR 901.13: seat 0's Tazeem ("Creatures can't block") reaches seat 1, in
-  -- its range, and not seat 2.
-  Spec.it s "CR 901.13 a Grand Melee Tazeem reaches only its controller's range" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem"]), (seat 4, ["Academy at Tolaria West"])]
-    let (ones, withOne) = S.addPermanent piker (seat 1) board
-        (twos, staged) = S.addPermanent piker (seat 2) withOne
-    Spec.assertBool s (Set.member ones (CombatRestriction.cantBlock (Just (seat 1)) [ones] staged)) "seat 1's creature can't block"
-    Spec.assertBool s (not (Set.member twos (CombatRestriction.cantBlock (Just (seat 2)) [twos] staged))) "CR 901.13 seat 2's, outside seat 0's range, can"
+        -- CR 901.13: seat 0's Tazeem ("Creatures can't block") reaches seat 1, in
+        -- its range, and not seat 2.
+        Spec.it s "CR 901.13 a Grand Melee Tazeem reaches only its controller's range" $ do
+          piker <- S.printingOf s registry "Goblin Piker"
+          board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem"]), (seat 4, ["Academy at Tolaria West"])]
+          let (ones, withOne) = S.addPermanent piker (seat 1) board
+              (twos, staged) = S.addPermanent piker (seat 2) withOne
+          Spec.assertBool s (Set.member ones (CombatRestriction.cantBlock (Just (seat 1)) [ones] staged)) "seat 1's creature can't block"
+          Spec.assertBool s (not (Set.member twos (CombatRestriction.cantBlock (Just (seat 2)) [twos] staged))) "CR 901.13 seat 2's, outside seat 0's range, can"
 
-  -- CR 701.31b / 901.11c: seat 0 rolls the Planeswalker symbol and walks away
-  -- from seat 4's Academy as well as its own Tazeem. Seat 4 is a planar
-  -- controller too, so may planeswalk on seat 0's turn, its plane coming
-  -- under its own marker; seat 1 is none.
-  Spec.it s "CR 901.11c a Grand Melee planeswalk walks away from every face-up plane" $ do
-    board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem", "Naya"]), (seat 4, ["Academy at Tolaria West", "Panopticon"])]
-    let walked = S.runPure (rolling 6) (inMain (seat 0) board) (Planechase.roll S.manaPerformer (seat 0) >> Engine.priorityLoop)
-        walking pid = S.runPure S.identityAnswer board (Planechase.planeswalk PlaneswalkCause.Instruction PlaneswalkAway.FromEveryCard Nothing pid)
-    Spec.assertEqWith s "the premise" (List.sort (faceUpNames board)) [cardName "Academy at Tolaria West", cardName "Tazeem"]
-    Spec.assertEqWith s "CR 901.11c only seat 0's Naya is face up" (faceUpNames walked) [cardName "Naya"]
-    Spec.assertEqWith s "and seat 4's Academy is on the bottom" (deckNames (seat 4) walked) (fmap cardName ["Panopticon", "Academy at Tolaria West"])
-    Spec.assertEqWith s "CR 901.14a seat 4 planeswalks to Panopticon" (faceUpNames (walking (seat 4))) [cardName "Panopticon"]
-    Spec.assertEqWith s "under its own control" (faceUpControllers "Panopticon" (walking (seat 4))) [Just (seat 4)]
-    Spec.assertEqWith s "CR 701.31a seat 1 does not planeswalk" (List.sort (faceUpNames (walking (seat 1)))) [cardName "Academy at Tolaria West", cardName "Tazeem"]
-    Spec.assertEqWith s "CR 901.6 passed to seat 5 with the marker (CR 807.4c)" (faceUpControllers "Panopticon" (passed (walking (seat 4)))) [Just (seat 5)]
+        -- CR 701.31b / 901.11c: seat 0 rolls the Planeswalker symbol and walks away
+        -- from seat 4's Academy as well as its own Tazeem. Seat 4 is a planar
+        -- controller too, so may planeswalk on seat 0's turn, its plane coming
+        -- under its own marker; seat 1 is none.
+        Spec.it s "CR 901.11c a Grand Melee planeswalk walks away from every face-up plane" $ do
+          board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem", "Naya"]), (seat 4, ["Academy at Tolaria West", "Panopticon"])]
+          let walked = S.runPure (rolling 6) (inMain (seat 0) board) (Planechase.roll S.manaPerformer (seat 0) >> Engine.priorityLoop)
+              walking pid = S.runPure S.identityAnswer board (Planechase.planeswalk PlaneswalkCause.Instruction PlaneswalkAway.FromEveryCard Nothing pid)
+          Spec.assertEqWith s "the premise" (List.sort (faceUpNames board)) [cardName "Academy at Tolaria West", cardName "Tazeem"]
+          Spec.assertEqWith s "CR 901.11c only seat 0's Naya is face up" (faceUpNames walked) [cardName "Naya"]
+          Spec.assertEqWith s "and seat 4's Academy is on the bottom" (deckNames (seat 4) walked) (fmap cardName ["Panopticon", "Academy at Tolaria West"])
+          Spec.assertEqWith s "CR 901.14a seat 4 planeswalks to Panopticon" (faceUpNames (walking (seat 4))) [cardName "Panopticon"]
+          Spec.assertEqWith s "under its own control" (faceUpControllers "Panopticon" (walking (seat 4))) [Just (seat 4)]
+          Spec.assertEqWith s "CR 701.31a seat 1 does not planeswalk" (List.sort (faceUpNames (walking (seat 1)))) [cardName "Academy at Tolaria West", cardName "Tazeem"]
+          Spec.assertEqWith s "CR 901.6 passed to seat 5 with the marker (CR 807.4c)" (faceUpControllers "Panopticon" (passed (walking (seat 4)))) [Just (seat 5)]
 
-  -- CR 704.6f / 901.14a: seat 4 planeswalks on seat 0's turn to Mutual
-  -- Epiphany ("When you encounter Mutual Epiphany, each player draws four
-  -- cards."), and as its ability leaves the stack seat 4, its controller,
-  -- planeswalks on to Panopticon ("When you planeswalk to Panopticon, draw a
-  -- card.").
-  Spec.it s "CR 704.6f a Grand Melee phenomenon's own planar controller planeswalks away" $ do
-    board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem", "Naya"]), (seat 4, ["Academy at Tolaria West", "Mutual Epiphany", "Panopticon"])]
-    let walked = S.runPure S.identityAnswer board (Planechase.planeswalk PlaneswalkCause.Instruction PlaneswalkAway.FromEveryCard Nothing (seat 4) >> Engine.priorityLoop)
-    Spec.assertEqWith s "CR 704.6f seat 4 walked on to Panopticon" (faceUpNames walked, faceUpControllers "Panopticon" walked) ([cardName "Panopticon"], [Just (seat 4)])
-    Spec.assertEqWith s "CR 312.5 seat 4 drew four for Mutual Epiphany and one for Panopticon" (S.handSize (seat 4) walked) 5
+        -- CR 704.6f / 901.14a: seat 4 planeswalks on seat 0's turn to Mutual
+        -- Epiphany ("When you encounter Mutual Epiphany, each player draws four
+        -- cards."), and as its ability leaves the stack seat 4, its controller,
+        -- planeswalks on to Panopticon ("When you planeswalk to Panopticon, draw a
+        -- card.").
+        Spec.it s "CR 704.6f a Grand Melee phenomenon's own planar controller planeswalks away" $ do
+          board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem", "Naya"]), (seat 4, ["Academy at Tolaria West", "Mutual Epiphany", "Panopticon"])]
+          let walked = S.runPure S.identityAnswer board (Planechase.planeswalk PlaneswalkCause.Instruction PlaneswalkAway.FromEveryCard Nothing (seat 4) >> Engine.priorityLoop)
+          Spec.assertEqWith s "CR 704.6f seat 4 walked on to Panopticon" (faceUpNames walked, faceUpControllers "Panopticon" walked) ([cardName "Panopticon"], [Just (seat 4)])
+          Spec.assertEqWith s "CR 312.5 seat 4 drew four for Mutual Epiphany and one for Panopticon" (S.handSize (seat 4) walked) 5
 
-  -- CR 901.9 / 807.4b: each marker holder rolls in their own turn's main phase
-  -- with its stack empty, and not in another's.
-  Spec.it s "CR 901.9 each Grand Melee marker holder rolls the planar die in their own turn" $ do
-    board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem"]), (seat 4, ["Academy at Tolaria West"])]
-    let zeros = Melee.untilPhase Phase.PrecombatMain board
-        fours = Melee.untilPhase Phase.PrecombatMain (Engine.workOn 2 zeros)
-    Spec.assertEqWith s "seat 0's turn is worked" (TurnRegisters.activePlayer (GameState.turn zeros)) (seat 0)
-    Spec.assertEqWith s "CR 901.9 seat 0 may roll, seat 4 not" (Planechase.canRoll (seat 0) zeros, Planechase.canRoll (seat 4) zeros) (True, False)
-    Spec.assertEqWith s "seat 4's turn is worked" (TurnRegisters.activePlayer (GameState.turn fours)) (seat 4)
-    Spec.assertEqWith s "CR 901.9 seat 4 may roll, seat 0 not" (Planechase.canRoll (seat 0) fours, Planechase.canRoll (seat 4) fours) (False, True)
+        -- CR 901.9 / 807.4b: each marker holder rolls in their own turn's main phase
+        -- with its stack empty, and not in another's.
+        Spec.it s "CR 901.9 each Grand Melee marker holder rolls the planar die in their own turn" $ do
+          board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem"]), (seat 4, ["Academy at Tolaria West"])]
+          let zeros = Melee.untilPhase Phase.PrecombatMain board
+              fours = Melee.untilPhase Phase.PrecombatMain (Engine.workOn 2 zeros)
+          Spec.assertEqWith s "seat 0's turn is worked" (TurnRegisters.activePlayer (GameState.turn zeros)) (seat 0)
+          Spec.assertEqWith s "CR 901.9 seat 0 may roll, seat 4 not" (Planechase.canRoll (seat 0) zeros, Planechase.canRoll (seat 4) zeros) (True, False)
+          Spec.assertEqWith s "seat 4's turn is worked" (TurnRegisters.activePlayer (GameState.turn fours)) (seat 4)
+          Spec.assertEqWith s "CR 901.9 seat 4 may roll, seat 0 not" (Planechase.canRoll (seat 0) fours, Planechase.canRoll (seat 4) fours) (False, True)
 
-  -- CR 901.10: at nine seats seat 4 concedes without costing a marker, its
-  -- marker going to seat 5 at once (CR 807.4c), and seat 5 turns up its top
-  -- plane in place of seat 4's.
-  Spec.it s "CR 901.10 a departing Grand Melee holder's plane is replaced by its marker's next planar controller" $ do
-    board <- meleePlanarBoard s registry 9 [(seat 0, ["Tazeem"]), (seat 4, ["Academy at Tolaria West"]), (seat 5, ["Panopticon"])]
-    let conceded = S.departs Departure.Type.Conceded (seat 4) board
-    Spec.assertEqWith s "CR 901.10 Panopticon replaces Academy" (List.sort (faceUpNames conceded)) [cardName "Panopticon", cardName "Tazeem"]
-    Spec.assertEqWith s "under seat 5's control" (faceUpControllers "Panopticon" conceded) [Just (seat 5)]
+        -- CR 901.10: at nine seats seat 4 concedes without costing a marker, its
+        -- marker going to seat 5 at once (CR 807.4c), and seat 5 turns up its top
+        -- plane in place of seat 4's.
+        Spec.it s "CR 901.10 a departing Grand Melee holder's plane is replaced by its marker's next planar controller" $ do
+          board <- meleePlanarBoard s registry 9 [(seat 0, ["Tazeem"]), (seat 4, ["Academy at Tolaria West"]), (seat 5, ["Panopticon"])]
+          let conceded = S.departs Departure.Type.Conceded (seat 4) board
+          Spec.assertEqWith s "CR 901.10 Panopticon replaces Academy" (List.sort (faceUpNames conceded)) [cardName "Panopticon", cardName "Tazeem"]
+          Spec.assertEqWith s "under seat 5's control" (faceUpControllers "Panopticon" conceded) [Just (seat 5)]
 
-  -- CR 901.14b: at eight seats seat 4's departure costs a marker (CR 807.4e).
-  -- Seat 4 controls its own Academy and seat 0's Naya, turned up under seat
-  -- 4's marker. The Academy leaves the game with seat 4, the Naya goes to the
-  -- bottom of seat 0's planar deck, and nobody turns up a plane. With seat 4's
-  -- turn under way the marker stays at its seat (CR 807.4c), and seat 5, CR
-  -- 901.6's heir, does not become a planar controller.
-  Spec.it s "CR 901.14b a departing marker holder's planes go to the bottom and nobody planeswalks" $ do
-    board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem", "Naya", "Orzhova"]), (seat 4, ["Academy at Tolaria West"]), (seat 5, ["Panopticon"])]
-    let lent = S.runPure S.identityAnswer board (Monad.void (Planechase.turnUpTop (Just 2) (seat 0)))
-        underWay = GrandMelee.overMarker 2 (\m -> m {TurnMarker.underWay = True}) lent
-        conceded = S.departs Departure.Type.Conceded (seat 4) lent
-        concededUnderWay = S.departs Departure.Type.Conceded (seat 4) underWay
-    Spec.assertEqWith s "the premise: seat 4 controls Naya" (faceUpControllers "Naya" lent) [Just (seat 4)]
-    Spec.assertEqWith s "CR 901.14b only Tazeem stays face up" (faceUpNames conceded) [cardName "Tazeem"]
-    Spec.assertEqWith s "CR 901.14b Naya is on the bottom of seat 0's planar deck" (deckNames (seat 0) conceded) (fmap cardName ["Orzhova", "Naya"])
-    Spec.assertEqWith s "CR 901.14b nobody planeswalked" (deckNames (seat 5) conceded) [cardName "Panopticon"]
-    Spec.assertEqWith s "the same with seat 4's turn under way" (faceUpNames concededUnderWay, deckNames (seat 5) concededUnderWay) ([cardName "Tazeem"], [cardName "Panopticon"])
-    Spec.assertEqWith s "CR 901.14b and seat 5 is no planar controller" (Planechase.canPlaneswalk (seat 5) concededUnderWay) False
-    Spec.assertEqWith s "while seat 0 still is" (Planechase.canPlaneswalk (seat 0) concededUnderWay) True
+        -- CR 901.14b: at eight seats seat 4's departure costs a marker (CR 807.4e).
+        -- Seat 4 controls its own Academy and seat 0's Naya, turned up under seat
+        -- 4's marker. The Academy leaves the game with seat 4, the Naya goes to the
+        -- bottom of seat 0's planar deck, and nobody turns up a plane. With seat 4's
+        -- turn under way the marker stays at its seat (CR 807.4c), and seat 5, CR
+        -- 901.6's heir, does not become a planar controller.
+        Spec.it s "CR 901.14b a departing marker holder's planes go to the bottom and nobody planeswalks" $ do
+          board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem", "Naya", "Orzhova"]), (seat 4, ["Academy at Tolaria West"]), (seat 5, ["Panopticon"])]
+          let lent = S.runPure S.identityAnswer board (Monad.void (Planechase.turnUpTop (Just 2) (seat 0)))
+              underWay = GrandMelee.overMarker 2 (\m -> m {TurnMarker.underWay = True}) lent
+              conceded = S.departs Departure.Type.Conceded (seat 4) lent
+              concededUnderWay = S.departs Departure.Type.Conceded (seat 4) underWay
+          Spec.assertEqWith s "the premise: seat 4 controls Naya" (faceUpControllers "Naya" lent) [Just (seat 4)]
+          Spec.assertEqWith s "CR 901.14b only Tazeem stays face up" (faceUpNames conceded) [cardName "Tazeem"]
+          Spec.assertEqWith s "CR 901.14b Naya is on the bottom of seat 0's planar deck" (deckNames (seat 0) conceded) (fmap cardName ["Orzhova", "Naya"])
+          Spec.assertEqWith s "CR 901.14b nobody planeswalked" (deckNames (seat 5) conceded) [cardName "Panopticon"]
+          Spec.assertEqWith s "the same with seat 4's turn under way" (faceUpNames concededUnderWay, deckNames (seat 5) concededUnderWay) ([cardName "Tazeem"], [cardName "Panopticon"])
+          Spec.assertEqWith s "CR 901.14b and seat 5 is no planar controller" (Planechase.canPlaneswalk (seat 5) concededUnderWay) False
+          Spec.assertEqWith s "while seat 0 still is" (Planechase.canPlaneswalk (seat 0) concededUnderWay) True
 
-  -- CR 807.4g: seat 4's departure designates seat 0's marker for removal (CR
-  -- 807.4e), so as seat 0's turn ends its Tazeem goes to the bottom
-  -- (docs/decisions.md, "Where a removed turn marker's planes go"), before
-  -- seat 5 begins its turn.
-  Spec.it s "CR 807.4g a removed turn marker's plane goes to the bottom" $ do
-    board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem", "Naya"]), (seat 4, ["Academy at Tolaria West"])]
-    let conceded = S.departs Departure.Type.Conceded (seat 4) board
-        next = fmap snd (Melee.turnStates 1 conceded)
-    Spec.assertEqWith s "the premise: Tazeem is face up, seat 0's marker designated" (faceUpNames conceded, fmap TurnMarker.removals (GameState.turnMarkers conceded)) ([cardName "Tazeem"], [1, 0])
-    Spec.assertEqWith s "seat 5's turn begins next" (fmap (TurnRegisters.activePlayer . GameState.turn) next) [seat 5]
-    Spec.assertEqWith s "CR 807.4g Tazeem is on the bottom" (fmap (\gs -> (faceUpNames gs, deckNames (seat 0) gs)) next) [([], fmap cardName ["Naya", "Tazeem"])]
+        -- CR 807.4g: seat 4's departure designates seat 0's marker for removal (CR
+        -- 807.4e), so as seat 0's turn ends its Tazeem goes to the bottom
+        -- (docs/decisions.md, "Where a removed turn marker's planes go"), before
+        -- seat 5 begins its turn.
+        Spec.it s "CR 807.4g a removed turn marker's plane goes to the bottom" $ do
+          board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem", "Naya"]), (seat 4, ["Academy at Tolaria West"])]
+          let conceded = S.departs Departure.Type.Conceded (seat 4) board
+              next = fmap snd (Melee.turnStates 1 conceded)
+          Spec.assertEqWith s "the premise: Tazeem is face up, seat 0's marker designated" (faceUpNames conceded, fmap TurnMarker.removals (GameState.turnMarkers conceded)) ([cardName "Tazeem"], [1, 0])
+          Spec.assertEqWith s "seat 5's turn begins next" (fmap (TurnRegisters.activePlayer . GameState.turn) next) [seat 5]
+          Spec.assertEqWith s "CR 807.4g Tazeem is on the bottom" (fmap (\gs -> (faceUpNames gs, deckNames (seat 0) gs)) next) [([], fmap cardName ["Naya", "Tazeem"])]
 
-  -- CR 506.1 / 807.4b on Glen Elendra, "At end of combat, you may exchange
-  -- control of target creature you control that dealt combat damage to a
-  -- player this combat and target creature that player controls." Seat 0's
-  -- Grizzly Bears hits seat 1, then seat 4's beginning of combat begins, then
-  -- seat 0's end of combat: "this combat" is still seat 0's own, so the
-  -- trigger is offered the Bears.
-  Spec.it s "CR 807.4b Glen Elendra's this combat is its own turn's, not another running turn's" $ do
-    bears <- S.printingOf s registry "Grizzly Bears"
-    board <- meleePlanarBoard s registry 8 [(seat 0, ["Glen Elendra"]), (seat 4, ["Academy at Tolaria West"])]
-    let (zeros, withZeros) = S.addPermanent bears (seat 0) (Melee.untilPhase Phase.PrecombatMain board)
-        (ones, staged) = S.addPermanent bears (seat 1) withZeros
-        attack :: Prompt.Prompt r -> r
-        attack p = case p of
-          Prompt.DeclareAttackers _ _ ids -> filter (== zeros) ids
-          Prompt.DeclareBlockers {} -> Map.empty
-          Prompt.ChooseAttackTarget {} -> S.attackTo (seat 1) p
-          Prompt.ChooseTargets {} -> Map.fromList [(yours, Set.singleton (Recipient.ToCreature zeros)), (theirs, Set.singleton (Recipient.ToCreature ones))]
-          _ -> S.identityAnswer p
-        (hit, _) = unitsOf attack 1 (Phase.Combat CombatStep.EndOfCombat) (staged, [])
-        (fourBegan, _) = unitsOf attack 2 (Phase.Combat CombatStep.DeclareAttackers) (hit, [])
-        (_, offers) = unitsOf attack 1 Phase.PostcombatMain (fourBegan, [])
-        yours = SlotName.MkSlotName (Text.pack "yours")
-        theirs = SlotName.MkSlotName (Text.pack "theirs")
-    Spec.assertEqWith s "the premise: the Bears hit seat 1" (S.lifeOf (seat 1) hit) (Just 18)
-    Spec.assertBool s (notElem (fmap TurnRegisters.phase (registersOf 2 hit)) (fmap (Just . Phase.Combat) [minBound .. maxBound])) "the premise: seat 4's combat had not begun"
-    Spec.assertEqWith s "the premise: seat 4's combat began after it" (fmap TurnRegisters.phase (registersOf 2 fourBegan)) (Just (Phase.Combat CombatStep.DeclareAttackers))
-    Spec.assertEqWith s "CR 506.1 Glen Elendra's first target is the Bears" (fmap (Map.lookup yours) offers) [Just (Set.singleton (Recipient.ToCreature zeros))]
+        -- CR 506.1 / 807.4b on Glen Elendra, "At end of combat, you may exchange
+        -- control of target creature you control that dealt combat damage to a
+        -- player this combat and target creature that player controls." Seat 0's
+        -- Grizzly Bears hits seat 1, then seat 4's beginning of combat begins, then
+        -- seat 0's end of combat: "this combat" is still seat 0's own, so the
+        -- trigger is offered the Bears.
+        Spec.it s "CR 807.4b Glen Elendra's this combat is its own turn's, not another running turn's" $ do
+          bears <- S.printingOf s registry "Grizzly Bears"
+          board <- meleePlanarBoard s registry 8 [(seat 0, ["Glen Elendra"]), (seat 4, ["Academy at Tolaria West"])]
+          let (zeros, withZeros) = S.addPermanent bears (seat 0) (Melee.untilPhase Phase.PrecombatMain board)
+              (ones, staged) = S.addPermanent bears (seat 1) withZeros
+              attack :: Prompt.Prompt r -> r
+              attack p = case p of
+                Prompt.DeclareAttackers _ _ ids -> filter (== zeros) ids
+                Prompt.DeclareBlockers {} -> Map.empty
+                Prompt.ChooseAttackTarget {} -> S.attackTo (seat 1) p
+                Prompt.ChooseTargets {} -> Map.fromList [(yours, Set.singleton (Recipient.ToCreature zeros)), (theirs, Set.singleton (Recipient.ToCreature ones))]
+                _ -> S.identityAnswer p
+              (hit, _) = unitsOf attack 1 (Phase.Combat CombatStep.EndOfCombat) (staged, [])
+              (fourBegan, _) = unitsOf attack 2 (Phase.Combat CombatStep.DeclareAttackers) (hit, [])
+              (_, offers) = unitsOf attack 1 Phase.PostcombatMain (fourBegan, [])
+              yours = SlotName.MkSlotName (Text.pack "yours")
+              theirs = SlotName.MkSlotName (Text.pack "theirs")
+          Spec.assertEqWith s "the premise: the Bears hit seat 1" (S.lifeOf (seat 1) hit) (Just 18)
+          Spec.assertBool s (notElem (fmap TurnRegisters.phase (registersOf 2 hit)) (fmap (Just . Phase.Combat) [minBound .. maxBound])) "the premise: seat 4's combat had not begun"
+          Spec.assertEqWith s "the premise: seat 4's combat began after it" (fmap TurnRegisters.phase (registersOf 2 fourBegan)) (Just (Phase.Combat CombatStep.DeclareAttackers))
+          Spec.assertEqWith s "CR 506.1 Glen Elendra's first target is the Bears" (fmap (Map.lookup yours) offers) [Just (Set.singleton (Recipient.ToCreature zeros))]
 
-  -- CR 807.4b / 901.14a: seat 4's starting Two Streams Facility triggers at
-  -- the first upkeep of marker 2's opening turn (docs/decisions.md, "Which
-  -- upkeep is the first of a Grand Melee game"), and only seats 3 to 5, in
-  -- seat 4's range, choose (CR 801.10, 901.13).
-  Spec.it s "CR 807.4b a later Grand Melee starting plane has the first upkeep of the game" $ do
-    board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem"]), (seat 4, ["Two Streams Facility"])]
-    let zeros = Melee.untilPhase Phase.PrecombatMain board
-        fours = Melee.untilPhase Phase.PrecombatMain (Engine.workOn 2 zeros)
-        choosers gs = do
-          oid <- Planechase.faceUp gs
-          Monad.guard (fmap Face.name (Game.faceOf oid gs) == cardName "Two Streams Facility")
-          obj <- Maybe.maybeToList (Game.lookupObject oid gs)
-          pure (Map.keys (Map.unions (Map.elems (Object.chosenNumberBy obj))))
-    Spec.assertEqWith s "seat 4's turn is worked" (TurnRegisters.activePlayer (GameState.turn fours)) (seat 4)
-    Spec.assertEqWith s "CR 807.4b / 801.10 seats 3 to 5 chose" (choosers fours) [[seat 3, seat 4, seat 5]]
-  where
-    seat = PlayerId.MkPlayerId
-    passed gs = maybe gs (`GrandMelee.passLeft` gs) (GrandMelee.markerNumbered 2 gs)
+        -- CR 807.4b / 901.14a: seat 4's starting Two Streams Facility triggers at
+        -- the first upkeep of marker 2's opening turn (docs/decisions.md, "Which
+        -- upkeep is the first of a Grand Melee game"), and only seats 3 to 5, in
+        -- seat 4's range, choose (CR 801.10, 901.13).
+        Spec.it s "CR 807.4b a later Grand Melee starting plane has the first upkeep of the game" $ do
+          board <- meleePlanarBoard s registry 8 [(seat 0, ["Tazeem"]), (seat 4, ["Two Streams Facility"])]
+          let zeros = Melee.untilPhase Phase.PrecombatMain board
+              fours = Melee.untilPhase Phase.PrecombatMain (Engine.workOn 2 zeros)
+              choosers gs = do
+                oid <- Planechase.faceUp gs
+                Monad.guard (fmap Face.name (Game.faceOf oid gs) == cardName "Two Streams Facility")
+                obj <- Maybe.maybeToList (Game.lookupObject oid gs)
+                pure (Map.keys (Map.unions (Map.elems (Object.chosenNumberBy obj))))
+          Spec.assertEqWith s "seat 4's turn is worked" (TurnRegisters.activePlayer (GameState.turn fours)) (seat 4)
+          Spec.assertEqWith s "CR 807.4b / 801.10 seats 3 to 5 chose" (choosers fours) [[seat 3, seat 4, seat 5]]
 
 -- Run marker `n`'s Grand Melee units alone, each answered by `answer`, until
 -- `phase` is the one its turn runs next; each target menu offered meanwhile,
 -- by slot, appended to the list. Bounded at 400 units.
 unitsOf :: (forall r. Prompt.Prompt r -> r) -> Natural.Natural -> Phase.Phase -> (GameState.GameState, [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)]) -> (GameState.GameState, [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)])
-unitsOf answer n phase = go (400 :: Int)
-  where
-    go budget (gs, offers)
-      | budget <= 0 || fmap TurnRegisters.phase (registersOf n gs) == Just phase = (gs, offers)
-      | otherwise =
-          let -- runMarkedUnit works the marker after the one worked last.
-              other = if n == 1 then 2 else 1
-              ((_, next), offered) = State.runState (Engine.runGame recording (Engine.workOn other gs) Engine.runStep) offers
-           in go (budget - 1) (next, offered)
-    recording :: Prompt.Prompt r -> State.State [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)] r
-    recording p = case p of
-      Prompt.ChooseTargets _ _ _ slots -> answer p <$ State.modify' (<> [fmap snd slots])
-      _ -> pure (answer p)
+unitsOf answer n phase =
+  let go budget (gs, offers)
+        | budget <= 0 || fmap TurnRegisters.phase (registersOf n gs) == Just phase = (gs, offers)
+        | otherwise =
+            let -- runMarkedUnit works the marker after the one worked last.
+                other = if n == 1 then 2 else 1
+                ((_, next), offered) = State.runState (Engine.runGame recording (Engine.workOn other gs) Engine.runStep) offers
+             in go (budget - 1) (next, offered)
+      recording :: Prompt.Prompt r -> State.State [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)] r
+      recording p = case p of
+        Prompt.ChooseTargets _ _ _ slots -> answer p <$ State.modify' (<> [fmap snd slots])
+        _ -> pure (answer p)
+   in go (400 :: Int)
 
 -- Marker `n`'s turn's registers, worked or parked.
 registersOf :: Natural.Natural -> GameState.GameState -> Maybe TurnRegisters.TurnRegisters

@@ -25,15 +25,15 @@ import qualified Parun.Types.WhichCounters as WhichCounters.Type
 -- is refused outright: no cost removes "up to" a count. Every is accepted only
 -- spread FromAmong, every admitted permanent giving up its counters.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (CountersFromPermanents.CountersFromPermanents keyword)
-codec keywordCodec = Fields.objectWith check $ do
-  count <- Fields.required "count" ObjectCount.codec CountersFromPermanents.count
-  kind <- Fields.required "kind" (WhichCounters.codec keywordCodec) CountersFromPermanents.kind
-  whichPermanent <- Fields.required "whichPermanent" (Filter.codec keywordCodec) CountersFromPermanents.whichPermanent
-  spread <- Fields.defaulted "spread" CounterSpread.Type.FromOne CounterSpread.codec CountersFromPermanents.spread
-  pure CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = count, CountersFromPermanents.kind = kind, CountersFromPermanents.whichPermanent = whichPermanent, CountersFromPermanents.spread = spread}
-  where
-    check removal = case (CountersFromPermanents.kind removal, CountersFromPermanents.spread removal) of
-      _ | CountersFromPermanents.count removal == ObjectCount.Type.Every && CountersFromPermanents.spread removal /= CounterSpread.Type.FromAmong -> Left (Text.pack "RemoveCounters: every counter is removed only from among the permanents")
-      (_, CounterSpread.Type.FromAmongAtMost) -> Left (Text.pack "RemoveCounters: no cost removes up to a count")
-      (WhichCounters.Type.OfAnyKind, CounterSpread.Type.FromAmongAtLeast) -> Left (Text.pack "RemoveCounters: counters of any kind are removed only at a fixed count")
-      _ -> Right removal
+codec keywordCodec =
+  let check removal = case (CountersFromPermanents.kind removal, CountersFromPermanents.spread removal) of
+        _ | CountersFromPermanents.count removal == ObjectCount.Type.Every && CountersFromPermanents.spread removal /= CounterSpread.Type.FromAmong -> Left (Text.pack "RemoveCounters: every counter is removed only from among the permanents")
+        (_, CounterSpread.Type.FromAmongAtMost) -> Left (Text.pack "RemoveCounters: no cost removes up to a count")
+        (WhichCounters.Type.OfAnyKind, CounterSpread.Type.FromAmongAtLeast) -> Left (Text.pack "RemoveCounters: counters of any kind are removed only at a fixed count")
+        _ -> Right removal
+   in Fields.objectWith check $ do
+        count <- Fields.required "count" ObjectCount.codec CountersFromPermanents.count
+        kind <- Fields.required "kind" (WhichCounters.codec keywordCodec) CountersFromPermanents.kind
+        whichPermanent <- Fields.required "whichPermanent" (Filter.codec keywordCodec) CountersFromPermanents.whichPermanent
+        spread <- Fields.defaulted "spread" CounterSpread.Type.FromOne CounterSpread.codec CountersFromPermanents.spread
+        pure CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = count, CountersFromPermanents.kind = kind, CountersFromPermanents.whichPermanent = whichPermanent, CountersFromPermanents.spread = spread}

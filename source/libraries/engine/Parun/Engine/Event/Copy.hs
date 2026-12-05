@@ -278,14 +278,13 @@ becomeCopyAs batch candidate asCopy oid = do
 -- unchanged.
 copiedSnapshot :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 copiedSnapshot src gs =
-  (stampedOn (Game.withFlipped False src gs))
-    { PC.flipped =
-        if Game.hasFlipHalf src gs
-          then Just (stampedOn (Game.withFlipped True src gs))
-          else Nothing
-    }
-  where
-    stampedOn = copiedReading src
+  let stampedOn = copiedReading src
+   in (stampedOn (Game.withFlipped False src gs))
+        { PC.flipped =
+            if Game.hasFlipHalf src gs
+              then Just (stampedOn (Game.withFlipped True src gs))
+              else Nothing
+        }
 
 -- One of `copiedSnapshot`'s two readings: the copiable values off this board,
 -- with CR 202.3's mana-value overrides.

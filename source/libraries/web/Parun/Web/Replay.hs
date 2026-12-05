@@ -550,51 +550,50 @@ picker shown listedScenarios =
 
 -- | The games finished here or imported, then the panel to import one.
 yourGames :: Listing -> [Html.Html Event]
-yourGames shown = rows <> [importView shown]
-  where
-    rows = case games shown of
-      [] -> [Element.el "p" ["muted"] [] [Element.string "The games you finish in this browser show here, to watch again."]]
-      played -> playedRows shown played
+yourGames shown =
+  let rows = case games shown of
+        [] -> [Element.el "p" ["muted"] [] [Element.string "The games you finish in this browser show here, to watch again."]]
+        played -> playedRows shown played
+   in rows <> [importView shown]
 
 -- | The games kept, newest first, each to watch, play again, download or
 -- delete, and the way to delete them all, each deletion asked about first.
 playedRows :: Listing -> [History.Game] -> [Html.Html Event]
 playedRows shown played =
-  [ Element.el "p" ["count"] [] [Element.string ("Kept in this browser: the last " <> show History.cap <> ".")],
-    Element.el
-      "section"
-      ["panel", "your-games"]
-      []
-      [ Element.el "ul" ["game-rows"] [] (fmap gameRow played),
-        case forgetting shown of
-          Just MkForgetAll -> asking "Delete every game kept here? This cannot be undone." "Delete all"
-          _ -> Element.el "div" ["history-actions"] [] [Element.button ["danger"] (MkForget MkForgetAll) [Element.string "Clear history"]]
+  let gameRow game =
+        let k = History.key game
+         in case forgetting shown of
+              Just (MkForgetGame asked) | asked == k -> History.row game [asking "Delete this game? This cannot be undone." "Delete"]
+              _ ->
+                History.row
+                  game
+                  ( [Element.button [] (MkWatch k) [Element.string "Watch"]]
+                      <> ( do
+                             Monad.guard (all (Maybe.isJust . History.deckName) (History.seats game))
+                             [Element.button [] (MkPlayAgain k) [Element.string "Play again"]]
+                         )
+                      <> [Element.button [] (MkDownload k) [Element.string "Download"]]
+                      <> [Element.button ["danger"] (MkForget (MkForgetGame k)) [Element.string "Delete"]]
+                  )
+      asking asked confirm =
+        Element.el
+          "div"
+          ["confirm-delete"]
+          [Element.attr "role" (Text.pack "alertdialog"), Element.attr "aria-label" (Text.pack asked)]
+          [ Element.el "p" [] [] [Element.string asked],
+            Element.el "div" ["choices"] [] [Element.button ["danger"] MkConfirmForget [Element.string confirm], Element.button [] MkCancelForget [Element.string "Cancel"]]
+          ]
+   in [ Element.el "p" ["count"] [] [Element.string ("Kept in this browser: the last " <> show History.cap <> ".")],
+        Element.el
+          "section"
+          ["panel", "your-games"]
+          []
+          [ Element.el "ul" ["game-rows"] [] (fmap gameRow played),
+            case forgetting shown of
+              Just MkForgetAll -> asking "Delete every game kept here? This cannot be undone." "Delete all"
+              _ -> Element.el "div" ["history-actions"] [] [Element.button ["danger"] (MkForget MkForgetAll) [Element.string "Clear history"]]
+          ]
       ]
-  ]
-  where
-    gameRow game =
-      let k = History.key game
-       in case forgetting shown of
-            Just (MkForgetGame asked) | asked == k -> History.row game [asking "Delete this game? This cannot be undone." "Delete"]
-            _ ->
-              History.row
-                game
-                ( [Element.button [] (MkWatch k) [Element.string "Watch"]]
-                    <> ( do
-                           Monad.guard (all (Maybe.isJust . History.deckName) (History.seats game))
-                           [Element.button [] (MkPlayAgain k) [Element.string "Play again"]]
-                       )
-                    <> [Element.button [] (MkDownload k) [Element.string "Download"]]
-                    <> [Element.button ["danger"] (MkForget (MkForgetGame k)) [Element.string "Delete"]]
-                )
-    asking asked confirm =
-      Element.el
-        "div"
-        ["confirm-delete"]
-        [Element.attr "role" (Text.pack "alertdialog"), Element.attr "aria-label" (Text.pack asked)]
-        [ Element.el "p" [] [] [Element.string asked],
-          Element.el "div" ["choices"] [] [Element.button ["danger"] MkConfirmForget [Element.string confirm], Element.button [] MkCancelForget [Element.string "Cancel"]]
-        ]
 
 -- | The panel a replay or scenario file is imported from (#10658), chosen
 -- or pasted, and why the last import was refused.

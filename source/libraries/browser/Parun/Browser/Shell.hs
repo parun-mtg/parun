@@ -233,26 +233,26 @@ framed section = Bar.framed Screen.MkNav (Just section)
 -- | The home screen, from this one, until it leads somewhere, listing the
 -- decks saved here as they are read.
 home :: (Stack.HasCallStack) => Shell -> Home.Home -> IO Home.Outcome
-home shell = go
-  where
-    go shown = do
-      now <- IORef.readIORef (loaded shell)
-      games <- IORef.readIORef (finished shell)
-      let current =
-            shown
-              { Home.problem = Loading.problem (loading now),
-                Home.finished = games,
-                Home.saved = fmap (\name -> Home.MkDeck name (snd (DeckBrowser.describe (titles now) name)) (Map.findWithDefault Set.empty name (palette now)) (Map.lookup name (deckSizes now))) (filter DeckBrowser.isSaved (foldMap Map.keys (deckFiles now)))
-              }
-      Browser.display (page shell) (framed Bar.MkHome (fmap Screen.MkHome (Home.view current)))
-      woke <- await shell
-      let tapped event = case Home.update event current of
-            Home.MkStay next -> go next
-            outcome -> pure outcome
-      case woke of
-        MkTapped (Screen.MkHome event) _ -> tapped event
-        MkTapped (Screen.MkNav section) _ -> tapped (Home.navigate section)
-        _ -> go current
+home shell =
+  let go shown = do
+        now <- IORef.readIORef (loaded shell)
+        games <- IORef.readIORef (finished shell)
+        let current =
+              shown
+                { Home.problem = Loading.problem (loading now),
+                  Home.finished = games,
+                  Home.saved = fmap (\name -> Home.MkDeck name (snd (DeckBrowser.describe (titles now) name)) (Map.findWithDefault Set.empty name (palette now)) (Map.lookup name (deckSizes now))) (filter DeckBrowser.isSaved (foldMap Map.keys (deckFiles now)))
+                }
+        Browser.display (page shell) (framed Bar.MkHome (fmap Screen.MkHome (Home.view current)))
+        woke <- await shell
+        let tapped event = case Home.update event current of
+              Home.MkStay next -> go next
+              outcome -> pure outcome
+        case woke of
+          MkTapped (Screen.MkHome event) _ -> tapped event
+          MkTapped (Screen.MkNav section) _ -> tapped (Home.navigate section)
+          _ -> go current
+   in go
 
 -- | The lobby, from this one once the invited slots' channels said these
 -- and this event, if any, is done, until it goes home or starts a game,
@@ -263,140 +263,140 @@ home shell = go
 -- A lobby with a game paused leads back to it, or abandons it (Navigate.MkToAbandoned)
 -- before it starts another.
 lobby :: (Stack.HasCallStack) => Shell -> Lobby.Lobby -> [Browser.Linked] -> Maybe (Lobby.Event, Text.Text) -> IO Navigate.Next
-lobby shell initial said pending = do
-  need shell Loading.MkDecks
-  need shell Loading.MkCards
-  styles <- IORef.readIORef (opponent shell)
-  chosenOptions <- IORef.readIORef (gameOptions shell)
-  saved <- IORef.readIORef (yourName shell)
-  heard' <- Monad.foldM heardBy initial {Lobby.bots = styles, Lobby.options = chosenOptions, Lobby.naming = Map.alter (\current -> Foldable.asum [current, saved]) (Lobby.yourPlace initial) (Lobby.naming initial)} said
-  go'' heard' Map.empty pending
-  where
-    -- A game played on is reached from the replays.
-    section = if Maybe.isJust (Lobby.playingOn initial) then Bar.MkReplays else Bar.MkPlay
-    go' shown told = go'' shown told Nothing
-    go'' shown told first = do
-      current <- refreshed shell shown >>= Lobby.botsNamed randomBelow
-      keepName shell (Map.lookup (Lobby.yourPlace current) (Lobby.naming current))
-      IORef.writeIORef (opponent shell) (Lobby.bots current)
-      IORef.writeIORef (gameOptions shell) (Lobby.options current)
-      -- A game played on holds no deck of yours.
-      Monad.when (Maybe.isNothing (Lobby.playingOn current)) $ IORef.writeIORef (yourDeck shell) (Lobby.mine current)
-      told' <- tellPlaces current told
-      if Lobby.starts current
-        then startWith current told'
-        else do
-          Browser.display (page shell) (framed section (fmap Screen.MkLobby (Lobby.view current)))
-          woke <- maybe (await shell) (\(event, value) -> pure (MkTapped (Screen.MkLobby event) value)) first
-          -- Every invite the lobby drops has its channel closed, and every
-          -- one it makes a link made.
-          let linksOf = Set.fromList . fmap Lobby.linkNumber . Map.elems . Lobby.invites
-              go next = do
-                mapM_ Browser.linkClose (Set.difference (linksOf current) (linksOf next))
-                mapM_ (\n -> Browser.linkHost n (Lobby.inviteStage next)) (Set.difference (linksOf next) (linksOf current))
-                go' next (Map.restrictKeys told' (linksOf next))
-              leaving next = mapM_ Browser.linkClose (linksOf current) >> pure next
-          case woke of
-            MkHeard heard' -> heardBy current heard' >>= go
-            MkTapped (Screen.MkNav tapped) _
-              | tapped /= section -> leaving (Navigate.sectionNext tapped)
-            MkTapped (Screen.MkLobby event) value -> case event of
-              Lobby.MkOpenBuilder -> leaving (Navigate.MkToBuilder Nothing (Navigate.MkToLobby Nothing))
-              Lobby.MkEdit name -> leaving (Navigate.MkToBuilder (Just name) (Navigate.MkToLobby Nothing))
-              Lobby.MkAbandon | Just (left, event') <- Lobby.abandoned current -> leaving (Navigate.MkToAbandoned left event')
-              Lobby.MkResume -> leaving Navigate.MkToPaused
-              Lobby.MkStart
-                | not (Lobby.paused current),
-                  Map.null (Lobby.invites current),
-                  Just game <- Lobby.playedOn current ->
-                    leaving (Navigate.MkToPlayedOn game)
-              Lobby.MkStart
-                | not (Lobby.paused current),
-                  Map.null (Lobby.invites current),
-                  Right chosen <- Lobby.settings current,
-                  Right mine <- Lobby.startable current -> do
-                    others <- dealtFor shell current
-                    files <- Maybe.fromMaybe Map.empty <$> decksRead shell
-                    -- A bot with no deck to play keeps the lobby up.
-                    case sequence others >>= traverse (\name -> (,) name <$> Map.lookup name files) . (mine :|) of
-                      Just seats -> do
-                        dealt <- listsOf seats >>= sideDealtFor shell current
-                        case dealt of
-                          Right lists -> play shell lists (Lobby.seatNames current) chosen (Lobby.clock (Lobby.options current)) Map.empty (Lobby.locals current) Nothing
-                          Left why -> go current {Lobby.refusal = Just why}
-                      Nothing -> go current
-              Lobby.MkConnect i | Just invite <- Map.lookup i (Lobby.invites current) -> do
-                Browser.linkAccept (Lobby.linkNumber invite) (Text.strip (Lobby.replyCode invite))
-                go current
-              Lobby.MkBrowse DeckBrowser.MkSubmitImport -> do
-                (browsed, done) <- importDeck shell (\shown' -> Browser.display (page shell) . framed Bar.MkPlay . fmap Screen.MkLobby $ Lobby.view current {Lobby.browser = shown'}) (Lobby.browser current)
-                go (maybe id Lobby.imported done current {Lobby.browser = browsed})
-              Lobby.MkBrowse (DeckBrowser.MkDelete name) | DeckBrowser.isSaved name -> do
-                forgetSaved shell name
-                go (Lobby.deleted name current)
-              Lobby.MkBrowse (DeckBrowser.MkExport name) -> do
-                contents <- Maybe.fromMaybe Text.empty <$> deckText shell name
-                go (Lobby.browsed (\b -> b {DeckBrowser.exporting = Just (name, contents)}) current)
-              Lobby.MkRandom -> do
-                picked <- randomOf (Seq.fromList (Lobby.shown current))
-                go (maybe current (\name -> Lobby.update (Lobby.MkPick name) Text.empty current) picked)
-              _ -> go (Lobby.update event value current)
-            _ -> go current
-    -- What an invited slot's channel said: its link, its opening, a
-    -- message, or its closing, which makes a new link to send.
-    heardBy current heard' = case Lobby.seatOfLink (Browser.link heard') current of
-      Nothing -> pure current
-      Just i -> case Text.unpack (Browser.kind heard') of
-        "offer" -> pure (Lobby.linked i (\invite -> invite {Lobby.link = Just (Browser.said heard')}) current)
-        "open" -> pure (Lobby.linked i (\invite -> invite {Lobby.connected = True, Lobby.inviteProblem = Nothing}) current)
-        "message" -> case Link.decode (build shell) (Browser.said heard') of
-          Right told -> pure (Lobby.heard i told current)
-          Left problem -> reinvite i (Lobby.capitalised problem <> Text.pack ".") current
-        "closed" -> reinvite i connectionClosed current
-        _ -> pure current
-    -- Each connected player told the match-up and the game's options where
-    -- they changed since, by link number.
-    tellPlaces current told = do
-      (named, listed) <- deckColouring shell
-      fmap Map.fromList
-        . Monad.forM
-          (fmap (\(i, invite) -> (Lobby.linkNumber invite, Link.MkMatchup (Lobby.placesFor named listed i current) (Lobby.told current))) (filter (\(_, invite) -> Lobby.connected invite) (Map.toList (Lobby.invites current))))
-        $ \(n, news) -> do
-          Monad.when (Map.lookup n told /= Just news) $ Link.send (Browser.channel (page shell) (build shell) n) news
-          pure (n, news)
-    -- Every player is ready: the game starts, each player invited told
-    -- their seat; in a game played on, as its lobby seats it; else each
-    -- bot without a deck given one at random, and each seat its planar and
-    -- scheme decks (sideDealtFor), or the lobby says why not.
-    startWith current told
-      | Just game <- Lobby.playedOn current = do
-          let invited = Map.fromList (fmap (\(place, invite) -> (PlayerId.MkPlayerId (Int.toNaturalSaturating place), Lobby.linkNumber invite)) (Map.toList (Lobby.invites current)))
-          Monad.forM_ (Map.toList invited) $ \(seat, n) -> Link.send (Browser.channel (page shell) (build shell) n) (Link.MkStart seat Ending.unseen)
-          playOnFrom shell game invited Nothing
-      | otherwise = do
-          others <- dealtFor shell current
-          files <- Maybe.fromMaybe Map.empty <$> decksRead shell
-          let invited = Lobby.invites current
-              slot (i, name) = case Map.lookup i invited >>= Lobby.guestDeck of
-                Just contents -> pure (Just (Lobby.guestSeat i contents))
-                Nothing -> traverse (\(held, path) -> (,) held . Encoding.decodeUtf8Lenient <$> ByteString.readFile path) (name >>= \held -> (,) held <$> Map.lookup held files)
-          mineFile <- traverse (\name -> traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)) (Lobby.mine current)
-          seated <- traverse slot (zip [0 ..] others)
-          dealt <- traverse (sideDealtFor shell current) ((:|) <$> ((,) <$> Lobby.mine current <*> Monad.join mineFile) <*> sequence seated)
-          case dealt of
-            Just (Left why) -> go' current {Lobby.ready = False, Lobby.refusal = Just why} told
-            Just (Right seats) | Right chosen <- Lobby.settings current -> do
-              -- Each player told the match-up again with every bot's deck drawn,
-              -- which the history of their game names (Join.places), then their seat.
-              (named, listed) <- deckColouring shell
-              Monad.forM_ (Map.toList invited) $ \(i, invite) -> do
-                let channel = Browser.channel (page shell) (build shell) (Lobby.linkNumber invite)
-                Link.send channel (Link.MkMatchup (Lobby.placesFor named listed i current {Lobby.theirs = others}) (Lobby.told current))
-                Link.send channel (Link.MkStart (Lobby.seatOf i) Ending.unseen)
-              play shell seats (Lobby.seatNames current) chosen (Lobby.clock (Lobby.options current)) (fmap Lobby.linkNumber invited) (Lobby.locals current) Nothing
-            -- A bot with no deck to play, or a table the variant refuses
-            -- (Lobby.settings), keeps the lobby up.
-            _ -> go' current {Lobby.ready = False} told
+lobby shell initial said pending =
+  let -- A game played on is reached from the replays.
+      section = if Maybe.isJust (Lobby.playingOn initial) then Bar.MkReplays else Bar.MkPlay
+      go' shown told = go'' shown told Nothing
+      go'' shown told first = do
+        current <- refreshed shell shown >>= Lobby.botsNamed randomBelow
+        keepName shell (Map.lookup (Lobby.yourPlace current) (Lobby.naming current))
+        IORef.writeIORef (opponent shell) (Lobby.bots current)
+        IORef.writeIORef (gameOptions shell) (Lobby.options current)
+        -- A game played on holds no deck of yours.
+        Monad.when (Maybe.isNothing (Lobby.playingOn current)) $ IORef.writeIORef (yourDeck shell) (Lobby.mine current)
+        told' <- tellPlaces current told
+        if Lobby.starts current
+          then startWith current told'
+          else do
+            Browser.display (page shell) (framed section (fmap Screen.MkLobby (Lobby.view current)))
+            woke <- maybe (await shell) (\(event, value) -> pure (MkTapped (Screen.MkLobby event) value)) first
+            -- Every invite the lobby drops has its channel closed, and every
+            -- one it makes a link made.
+            let linksOf = Set.fromList . fmap Lobby.linkNumber . Map.elems . Lobby.invites
+                go next = do
+                  mapM_ Browser.linkClose (Set.difference (linksOf current) (linksOf next))
+                  mapM_ (\n -> Browser.linkHost n (Lobby.inviteStage next)) (Set.difference (linksOf next) (linksOf current))
+                  go' next (Map.restrictKeys told' (linksOf next))
+                leaving next = mapM_ Browser.linkClose (linksOf current) >> pure next
+            case woke of
+              MkHeard heard' -> heardBy current heard' >>= go
+              MkTapped (Screen.MkNav tapped) _
+                | tapped /= section -> leaving (Navigate.sectionNext tapped)
+              MkTapped (Screen.MkLobby event) value -> case event of
+                Lobby.MkOpenBuilder -> leaving (Navigate.MkToBuilder Nothing (Navigate.MkToLobby Nothing))
+                Lobby.MkEdit name -> leaving (Navigate.MkToBuilder (Just name) (Navigate.MkToLobby Nothing))
+                Lobby.MkAbandon | Just (left, event') <- Lobby.abandoned current -> leaving (Navigate.MkToAbandoned left event')
+                Lobby.MkResume -> leaving Navigate.MkToPaused
+                Lobby.MkStart
+                  | not (Lobby.paused current),
+                    Map.null (Lobby.invites current),
+                    Just game <- Lobby.playedOn current ->
+                      leaving (Navigate.MkToPlayedOn game)
+                Lobby.MkStart
+                  | not (Lobby.paused current),
+                    Map.null (Lobby.invites current),
+                    Right chosen <- Lobby.settings current,
+                    Right mine <- Lobby.startable current -> do
+                      others <- dealtFor shell current
+                      files <- Maybe.fromMaybe Map.empty <$> decksRead shell
+                      -- A bot with no deck to play keeps the lobby up.
+                      case sequence others >>= traverse (\name -> (,) name <$> Map.lookup name files) . (mine :|) of
+                        Just seats -> do
+                          dealt <- listsOf seats >>= sideDealtFor shell current
+                          case dealt of
+                            Right lists -> play shell lists (Lobby.seatNames current) chosen (Lobby.clock (Lobby.options current)) Map.empty (Lobby.locals current) Nothing
+                            Left why -> go current {Lobby.refusal = Just why}
+                        Nothing -> go current
+                Lobby.MkConnect i | Just invite <- Map.lookup i (Lobby.invites current) -> do
+                  Browser.linkAccept (Lobby.linkNumber invite) (Text.strip (Lobby.replyCode invite))
+                  go current
+                Lobby.MkBrowse DeckBrowser.MkSubmitImport -> do
+                  (browsed, done) <- importDeck shell (\shown' -> Browser.display (page shell) . framed Bar.MkPlay . fmap Screen.MkLobby $ Lobby.view current {Lobby.browser = shown'}) (Lobby.browser current)
+                  go (maybe id Lobby.imported done current {Lobby.browser = browsed})
+                Lobby.MkBrowse (DeckBrowser.MkDelete name) | DeckBrowser.isSaved name -> do
+                  forgetSaved shell name
+                  go (Lobby.deleted name current)
+                Lobby.MkBrowse (DeckBrowser.MkExport name) -> do
+                  contents <- Maybe.fromMaybe Text.empty <$> deckText shell name
+                  go (Lobby.browsed (\b -> b {DeckBrowser.exporting = Just (name, contents)}) current)
+                Lobby.MkRandom -> do
+                  picked <- randomOf (Seq.fromList (Lobby.shown current))
+                  go (maybe current (\name -> Lobby.update (Lobby.MkPick name) Text.empty current) picked)
+                _ -> go (Lobby.update event value current)
+              _ -> go current
+      -- What an invited slot's channel said: its link, its opening, a
+      -- message, or its closing, which makes a new link to send.
+      heardBy current heard' = case Lobby.seatOfLink (Browser.link heard') current of
+        Nothing -> pure current
+        Just i -> case Text.unpack (Browser.kind heard') of
+          "offer" -> pure (Lobby.linked i (\invite -> invite {Lobby.link = Just (Browser.said heard')}) current)
+          "open" -> pure (Lobby.linked i (\invite -> invite {Lobby.connected = True, Lobby.inviteProblem = Nothing}) current)
+          "message" -> case Link.decode (build shell) (Browser.said heard') of
+            Right told -> pure (Lobby.heard i told current)
+            Left problem -> reinvite i (Lobby.capitalised problem <> Text.pack ".") current
+          "closed" -> reinvite i connectionClosed current
+          _ -> pure current
+      -- Each connected player told the match-up and the game's options where
+      -- they changed since, by link number.
+      tellPlaces current told = do
+        (named, listed) <- deckColouring shell
+        fmap Map.fromList
+          . Monad.forM
+            (fmap (\(i, invite) -> (Lobby.linkNumber invite, Link.MkMatchup (Lobby.placesFor named listed i current) (Lobby.told current))) (filter (\(_, invite) -> Lobby.connected invite) (Map.toList (Lobby.invites current))))
+          $ \(n, news) -> do
+            Monad.when (Map.lookup n told /= Just news) $ Link.send (Browser.channel (page shell) (build shell) n) news
+            pure (n, news)
+      -- Every player is ready: the game starts, each player invited told
+      -- their seat; in a game played on, as its lobby seats it; else each
+      -- bot without a deck given one at random, and each seat its planar and
+      -- scheme decks (sideDealtFor), or the lobby says why not.
+      startWith current told
+        | Just game <- Lobby.playedOn current = do
+            let invited = Map.fromList (fmap (\(place, invite) -> (PlayerId.MkPlayerId (Int.toNaturalSaturating place), Lobby.linkNumber invite)) (Map.toList (Lobby.invites current)))
+            Monad.forM_ (Map.toList invited) $ \(seat, n) -> Link.send (Browser.channel (page shell) (build shell) n) (Link.MkStart seat Ending.unseen)
+            playOnFrom shell game invited Nothing
+        | otherwise = do
+            others <- dealtFor shell current
+            files <- Maybe.fromMaybe Map.empty <$> decksRead shell
+            let invited = Lobby.invites current
+                slot (i, name) = case Map.lookup i invited >>= Lobby.guestDeck of
+                  Just contents -> pure (Just (Lobby.guestSeat i contents))
+                  Nothing -> traverse (\(held, path) -> (,) held . Encoding.decodeUtf8Lenient <$> ByteString.readFile path) (name >>= \held -> (,) held <$> Map.lookup held files)
+            mineFile <- traverse (\name -> traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)) (Lobby.mine current)
+            seated <- traverse slot (zip [0 ..] others)
+            dealt <- traverse (sideDealtFor shell current) ((:|) <$> ((,) <$> Lobby.mine current <*> Monad.join mineFile) <*> sequence seated)
+            case dealt of
+              Just (Left why) -> go' current {Lobby.ready = False, Lobby.refusal = Just why} told
+              Just (Right seats) | Right chosen <- Lobby.settings current -> do
+                -- Each player told the match-up again with every bot's deck drawn,
+                -- which the history of their game names (Join.places), then their seat.
+                (named, listed) <- deckColouring shell
+                Monad.forM_ (Map.toList invited) $ \(i, invite) -> do
+                  let channel = Browser.channel (page shell) (build shell) (Lobby.linkNumber invite)
+                  Link.send channel (Link.MkMatchup (Lobby.placesFor named listed i current {Lobby.theirs = others}) (Lobby.told current))
+                  Link.send channel (Link.MkStart (Lobby.seatOf i) Ending.unseen)
+                play shell seats (Lobby.seatNames current) chosen (Lobby.clock (Lobby.options current)) (fmap Lobby.linkNumber invited) (Lobby.locals current) Nothing
+              -- A bot with no deck to play, or a table the variant refuses
+              -- (Lobby.settings), keeps the lobby up.
+              _ -> go' current {Lobby.ready = False} told
+   in do
+        need shell Loading.MkDecks
+        need shell Loading.MkCards
+        styles <- IORef.readIORef (opponent shell)
+        chosenOptions <- IORef.readIORef (gameOptions shell)
+        saved <- IORef.readIORef (yourName shell)
+        heard' <- Monad.foldM heardBy initial {Lobby.bots = styles, Lobby.options = chosenOptions, Lobby.naming = Map.alter (\current -> Foldable.asum [current, saved]) (Lobby.yourPlace initial) (Lobby.naming initial)} said
+        go'' heard' Map.empty pending
 
 -- | The lobby with invited slot `i` made afresh, a new link made for it
 -- under its number, saying why.
@@ -547,69 +547,69 @@ deckColouring shell = do
 -- for its detail: a deck imported, renamed, duplicated or deleted here is
 -- saved or forgotten as the builder's are (rememberSaved, forgetSaved).
 decksScreen :: (Stack.HasCallStack) => Shell -> Maybe Text.Text -> IO Navigate.Next
-decksScreen shell chosen = do
-  need shell Loading.MkDecks
-  need shell Loading.MkCards
-  go (Web.Decks.new chosen)
-  where
-    display screen = Browser.display (page shell) (framed Bar.MkDecks (fmap Screen.MkDecks (Web.Decks.view screen)))
-    go shown = do
-      current <- refreshedDecks shown
-      display current
-      woke <- await shell
-      now' <- IORef.readIORef (loaded shell)
-      let unread' = Text.pack "The decks did not load: reload to try again."
-      case woke of
-        MkTapped (Screen.MkNav section) _
-          | section /= Bar.MkDecks -> pure (Navigate.sectionNext section)
-        MkTapped (Screen.MkDecks event) value -> case event of
-          Web.Decks.MkNewDeck -> pure (Navigate.MkToBuilder Nothing (Navigate.MkToDecks (Web.Decks.selected current)))
-          Web.Decks.MkEdit name -> pure (Navigate.MkToBuilder (Just name) (Navigate.MkToDecks (Just name)))
-          Web.Decks.MkPlay name -> pure (Navigate.MkToLobby (Just name))
-          Web.Decks.MkSubmitRename -> case Web.Decks.renameTarget current of
-            Left problems -> go (Web.Decks.refused problems current)
-            Right _ | Maybe.isNothing (deckFiles now') -> go (Web.Decks.refused [unread'] current)
-            Right (old, renamed) -> do
-              let typed = maybe Text.empty fst (Web.Decks.renaming current)
-              read' <- deckText shell old
-              case read' of
-                Nothing -> go (Web.Decks.refused [Text.pack "That deck could not be read."] current)
-                -- The same file, its name as typed.
-                Just contents
-                  | old == renamed -> do
-                      rememberSaved shell old typed contents
-                      go (Web.Decks.update Web.Decks.MkCancelRename Text.empty current)
-                  | otherwise -> do
-                      rememberSaved shell renamed typed contents
-                      forgetSaved shell old
-                      go (Web.Decks.savedAs renamed (Web.Decks.deleted old current))
-          Web.Decks.MkDuplicate name
-            | DeckBrowser.isSaved name,
-              Just files <- deckFiles now' -> do
-                read' <- deckText shell name
+decksScreen shell chosen =
+  let display screen = Browser.display (page shell) (framed Bar.MkDecks (fmap Screen.MkDecks (Web.Decks.view screen)))
+      go shown = do
+        current <- refreshedDecks shown
+        display current
+        woke <- await shell
+        now' <- IORef.readIORef (loaded shell)
+        let unread' = Text.pack "The decks did not load: reload to try again."
+        case woke of
+          MkTapped (Screen.MkNav section) _
+            | section /= Bar.MkDecks -> pure (Navigate.sectionNext section)
+          MkTapped (Screen.MkDecks event) value -> case event of
+            Web.Decks.MkNewDeck -> pure (Navigate.MkToBuilder Nothing (Navigate.MkToDecks (Web.Decks.selected current)))
+            Web.Decks.MkEdit name -> pure (Navigate.MkToBuilder (Just name) (Navigate.MkToDecks (Just name)))
+            Web.Decks.MkPlay name -> pure (Navigate.MkToLobby (Just name))
+            Web.Decks.MkSubmitRename -> case Web.Decks.renameTarget current of
+              Left problems -> go (Web.Decks.refused problems current)
+              Right _ | Maybe.isNothing (deckFiles now') -> go (Web.Decks.refused [unread'] current)
+              Right (old, renamed) -> do
+                let typed = maybe Text.empty fst (Web.Decks.renaming current)
+                read' <- deckText shell old
                 case read' of
-                  Nothing -> go current
-                  Just contents -> do
-                    let copy = Web.Decks.copyName (Seq.fromList (Map.keys files)) name
-                    rememberSaved shell copy (Web.Decks.copyTitle (DeckBrowser.titles (Web.Decks.browser current)) name copy) contents
-                    go (Web.Decks.savedAs copy current)
-          Web.Decks.MkBrowse DeckBrowser.MkSubmitImport -> do
-            (browsed, done) <- importDeck shell (\shown' -> display current {Web.Decks.browser = shown'}) (Web.Decks.browser current)
-            go (maybe id Web.Decks.savedAs done current {Web.Decks.browser = browsed})
-          Web.Decks.MkBrowse (DeckBrowser.MkDelete name) | DeckBrowser.isSaved name -> do
-            forgetSaved shell name
-            go (Web.Decks.deleted name current)
-          Web.Decks.MkBrowse (DeckBrowser.MkExport name) -> do
-            contents <- Maybe.fromMaybe Text.empty <$> deckText shell name
-            go (Web.Decks.browsed (\b -> b {DeckBrowser.exporting = Just (name, contents)}) current)
-          _ -> go (Web.Decks.update event value current)
-        _ -> go current
-    -- The decks as read so far, and what is read of them.
-    refreshedDecks shown = do
-      now <- IORef.readIORef (loaded shell)
-      let withDecks = maybe shown (\files -> Web.Decks.withDecks (Seq.fromList (Map.keys files)) (formats now) (titles now) shown) (deckFiles now)
-      browsed <- catalogued shell (Maybe.maybeToList (Web.Decks.selected withDecks)) (Web.Decks.browser withDecks)
-      pure withDecks {Web.Decks.browser = browsed}
+                  Nothing -> go (Web.Decks.refused [Text.pack "That deck could not be read."] current)
+                  -- The same file, its name as typed.
+                  Just contents
+                    | old == renamed -> do
+                        rememberSaved shell old typed contents
+                        go (Web.Decks.update Web.Decks.MkCancelRename Text.empty current)
+                    | otherwise -> do
+                        rememberSaved shell renamed typed contents
+                        forgetSaved shell old
+                        go (Web.Decks.savedAs renamed (Web.Decks.deleted old current))
+            Web.Decks.MkDuplicate name
+              | DeckBrowser.isSaved name,
+                Just files <- deckFiles now' -> do
+                  read' <- deckText shell name
+                  case read' of
+                    Nothing -> go current
+                    Just contents -> do
+                      let copy = Web.Decks.copyName (Seq.fromList (Map.keys files)) name
+                      rememberSaved shell copy (Web.Decks.copyTitle (DeckBrowser.titles (Web.Decks.browser current)) name copy) contents
+                      go (Web.Decks.savedAs copy current)
+            Web.Decks.MkBrowse DeckBrowser.MkSubmitImport -> do
+              (browsed, done) <- importDeck shell (\shown' -> display current {Web.Decks.browser = shown'}) (Web.Decks.browser current)
+              go (maybe id Web.Decks.savedAs done current {Web.Decks.browser = browsed})
+            Web.Decks.MkBrowse (DeckBrowser.MkDelete name) | DeckBrowser.isSaved name -> do
+              forgetSaved shell name
+              go (Web.Decks.deleted name current)
+            Web.Decks.MkBrowse (DeckBrowser.MkExport name) -> do
+              contents <- Maybe.fromMaybe Text.empty <$> deckText shell name
+              go (Web.Decks.browsed (\b -> b {DeckBrowser.exporting = Just (name, contents)}) current)
+            _ -> go (Web.Decks.update event value current)
+          _ -> go current
+      -- The decks as read so far, and what is read of them.
+      refreshedDecks shown = do
+        now <- IORef.readIORef (loaded shell)
+        let withDecks = maybe shown (\files -> Web.Decks.withDecks (Seq.fromList (Map.keys files)) (formats now) (titles now) shown) (deckFiles now)
+        browsed <- catalogued shell (Maybe.maybeToList (Web.Decks.selected withDecks)) (Web.Decks.browser withDecks)
+        pure withDecks {Web.Decks.browser = browsed}
+   in do
+        need shell Loading.MkDecks
+        need shell Loading.MkCards
+        go (Web.Decks.new chosen)
 
 -- | The deck builder until it leads back where `back` says, or elsewhere
 -- from the top bar, on this deck if any (a saved one to save over, any
@@ -617,75 +617,75 @@ decksScreen shell chosen = do
 -- each change once the registry is built, and saved as a lobby deck. Leaving
 -- with changes unsaved asks first.
 builder :: (Stack.HasCallStack) => Shell -> Maybe Text.Text -> Navigate.Next -> IO Navigate.Next
-builder shell deck back = do
-  need shell Loading.MkDecks
-  need shell Loading.MkCards
-  IORef.modifyIORef' (loaded shell) $ \l -> l {indexWanted = True}
-  files <- Maybe.fromMaybe Map.empty <$> decksRead shell
-  listed <- IORef.readIORef (loaded shell)
-  initial <- case deck >>= \name -> (,) name <$> Map.lookup name files of
-    Just (name, path) -> do
-      contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
-      pure (Builder.open (if DeckBrowser.isSaved name then Just name else Nothing) (snd (DeckBrowser.describe (titles listed) name)) contents (Builder.new []))
-    Nothing ->
-      pure
-        (Builder.new [])
-          { Builder.notices = Monad.guard (Maybe.isJust deck) *> [Text.pack "That deck could not be opened, so this is a new one."]
-          }
-  go initial Nothing back
-  where
-    -- The builder, the list it was last checked at, and where leaving it
-    -- leads.
-    go shown lastChecked leaving = do
-      now <- IORef.readIORef (loaded shell)
-      named <- if null (Builder.formats shown) then Legality.builtFormats Browser.dataRoot else pure (Builder.formats shown)
-      least <- maybe (Legality.minimumFor Browser.dataRoot (Builder.format shown)) (pure . Just) (Builder.least shown)
-      let indexed = if Maybe.isNothing (Builder.index shown) then maybe id Builder.withIndex (cardIndex now) shown else shown
-          filled = indexed {Builder.formats = named, Builder.least = least, Builder.sets = Builder.setsNamed (releases now) (Map.keys (setLists now)), Builder.loadProblem = Loading.problem (loading now)}
-          -- Checked again whenever the list it saves would change.
-          key = Builder.listText filled
-      -- Taps waiting go first: the list is checked once they are done.
-      waiting <- Browser.pending (page shell)
-      current <- case registry now of
-        Just reg
-          | not waiting,
-            lastChecked /= Just key,
-            Loading.ready Loading.MkRules (loading now) -> do
-              (found, cards') <- deckProblems shell reg (Builder.listText filled)
-              pure (Builder.checked found cards' filled, Just key)
-        _ -> pure (filled, lastChecked)
-      Browser.display (page shell) (framed Bar.MkDecks (fmap Screen.MkBuilder (Builder.view (fst current))))
-      woke <- await shell
-      let shownNow = fst current
-          -- Leaves for `next`, asking first while changes are unsaved.
-          leave next
-            | Builder.dirty shownNow = go (Builder.update Builder.MkBack Text.empty shownNow) (snd current) next
-            | otherwise = pure (Navigate.returnTo shownNow next)
-      case woke of
-        MkTapped (Screen.MkNav section) _ -> leave (Navigate.sectionNext section)
-        MkTapped (Screen.MkBuilder event) value -> case event of
-          Builder.MkBack -> leave back
-          -- Where it leads as the builder now stands: a save since the
-          -- question was asked selects the deck saved.
-          Builder.MkLeave -> pure (Navigate.returnTo shownNow leaving)
-          Builder.MkSave -> do
-            saved' <- saveBuilt shell shownNow
-            go saved' (snd current) leaving
-          Builder.MkFormat -> go (Builder.update event value shownNow) {Builder.least = Nothing} (snd current) leaving
-          Builder.MkPoolChoice
-            | Just code <- Text.stripPrefix (Text.pack "set:") value -> do
-                listed <- setLists <$> IORef.readIORef (loaded shell)
-                read' <- traverse (Exception.try . ByteString.readFile) (Map.lookup code listed)
-                go
-                  ( case read' of
-                      Just (Right bytes) -> Builder.setPool code (fmap snd (Lobby.entries (Encoding.decodeUtf8Lenient bytes))) shownNow
-                      Just (Left problem) -> shownNow {Builder.poolProblems = [Text.pack ("The set's cards did not load: " <> Exception.displayException (problem :: Exception.IOException))]}
-                      Nothing -> shownNow {Builder.poolProblems = [Text.pack "No such set: " <> code]}
-                  )
-                  (snd current)
-                  leaving
-          _ -> go (Builder.update event value shownNow) (snd current) leaving
-        _ -> go shownNow (snd current) leaving
+builder shell deck back =
+  let -- The builder, the list it was last checked at, and where leaving it
+      -- leads.
+      go shown lastChecked leaving = do
+        now <- IORef.readIORef (loaded shell)
+        named <- if null (Builder.formats shown) then Legality.builtFormats Browser.dataRoot else pure (Builder.formats shown)
+        least <- maybe (Legality.minimumFor Browser.dataRoot (Builder.format shown)) (pure . Just) (Builder.least shown)
+        let indexed = if Maybe.isNothing (Builder.index shown) then maybe id Builder.withIndex (cardIndex now) shown else shown
+            filled = indexed {Builder.formats = named, Builder.least = least, Builder.sets = Builder.setsNamed (releases now) (Map.keys (setLists now)), Builder.loadProblem = Loading.problem (loading now)}
+            -- Checked again whenever the list it saves would change.
+            key = Builder.listText filled
+        -- Taps waiting go first: the list is checked once they are done.
+        waiting <- Browser.pending (page shell)
+        current <- case registry now of
+          Just reg
+            | not waiting,
+              lastChecked /= Just key,
+              Loading.ready Loading.MkRules (loading now) -> do
+                (found, cards') <- deckProblems shell reg (Builder.listText filled)
+                pure (Builder.checked found cards' filled, Just key)
+          _ -> pure (filled, lastChecked)
+        Browser.display (page shell) (framed Bar.MkDecks (fmap Screen.MkBuilder (Builder.view (fst current))))
+        woke <- await shell
+        let shownNow = fst current
+            -- Leaves for `next`, asking first while changes are unsaved.
+            leave next
+              | Builder.dirty shownNow = go (Builder.update Builder.MkBack Text.empty shownNow) (snd current) next
+              | otherwise = pure (Navigate.returnTo shownNow next)
+        case woke of
+          MkTapped (Screen.MkNav section) _ -> leave (Navigate.sectionNext section)
+          MkTapped (Screen.MkBuilder event) value -> case event of
+            Builder.MkBack -> leave back
+            -- Where it leads as the builder now stands: a save since the
+            -- question was asked selects the deck saved.
+            Builder.MkLeave -> pure (Navigate.returnTo shownNow leaving)
+            Builder.MkSave -> do
+              saved' <- saveBuilt shell shownNow
+              go saved' (snd current) leaving
+            Builder.MkFormat -> go (Builder.update event value shownNow) {Builder.least = Nothing} (snd current) leaving
+            Builder.MkPoolChoice
+              | Just code <- Text.stripPrefix (Text.pack "set:") value -> do
+                  listed <- setLists <$> IORef.readIORef (loaded shell)
+                  read' <- traverse (Exception.try . ByteString.readFile) (Map.lookup code listed)
+                  go
+                    ( case read' of
+                        Just (Right bytes) -> Builder.setPool code (fmap snd (Lobby.entries (Encoding.decodeUtf8Lenient bytes))) shownNow
+                        Just (Left problem) -> shownNow {Builder.poolProblems = [Text.pack ("The set's cards did not load: " <> Exception.displayException (problem :: Exception.IOException))]}
+                        Nothing -> shownNow {Builder.poolProblems = [Text.pack "No such set: " <> code]}
+                    )
+                    (snd current)
+                    leaving
+            _ -> go (Builder.update event value shownNow) (snd current) leaving
+          _ -> go shownNow (snd current) leaving
+   in do
+        need shell Loading.MkDecks
+        need shell Loading.MkCards
+        IORef.modifyIORef' (loaded shell) $ \l -> l {indexWanted = True}
+        files <- Maybe.fromMaybe Map.empty <$> decksRead shell
+        listed <- IORef.readIORef (loaded shell)
+        initial <- case deck >>= \name -> (,) name <$> Map.lookup name files of
+          Just (name, path) -> do
+            contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
+            pure (Builder.open (if DeckBrowser.isSaved name then Just name else Nothing) (snd (DeckBrowser.describe (titles listed) name)) contents (Builder.new []))
+          Nothing ->
+            pure
+              (Builder.new [])
+                { Builder.notices = Monad.guard (Maybe.isJust deck) *> [Text.pack "That deck could not be opened, so this is a new one."]
+                }
+        go initial Nothing back
 
 -- | The builder once its deck is saved under the name it was saved as, or
 -- the name typed (Builder.saveTarget), as rememberSaved saves it; refused
@@ -1018,29 +1018,29 @@ tracked down i channel =
 -- the code pasted does not connect; the guest's makes its reply from the
 -- link pasted.
 rejoin :: (Stack.HasCallStack) => Shell -> Int -> Rejoin.Rejoin -> IO Bool
-rejoin shell n initial = do
-  before <- fmap snd <$> IORef.readIORef (Browser.shown (page shell))
-  Monad.when hosting (Browser.linkHost n Route.MkUnderWay)
-  let go shown = do
-        Browser.display (page shell) (fmap Screen.MkRejoin (Rejoin.view shown))
-        woke <- awaitLink shell n
-        case woke of
-          MkHeard heard' -> case Text.unpack (Browser.kind heard') of
-            kind | kind == (if hosting then "offer" else "reply") -> go shown {Rejoin.code = Just (Browser.said heard')}
-            "open" -> mapM_ (Browser.display (page shell)) before >> pure True
-            "closed" -> do
-              Monad.when hosting (Browser.linkHost n Route.MkUnderWay)
-              go shown {Rejoin.code = Nothing, Rejoin.typed = Text.empty, Rejoin.problem = Just (Text.pack (if hosting then "That code did not connect: send them the new link." else "That link did not connect: ask the host for a new one."))}
-            _ -> go shown
-          MkTapped (Screen.MkRejoin Rejoin.MkConnect) _
-            | hosting -> Browser.linkAccept n (Text.strip (Rejoin.typed shown)) >> go shown {Rejoin.problem = Nothing}
-            | otherwise -> Browser.linkJoin n (Rejoin.offerIn (Rejoin.typed shown)) >> go shown {Rejoin.problem = Nothing}
-          MkTapped (Screen.MkRejoin Rejoin.MkGiveUp) _ -> Browser.linkClose n >> pure False
-          MkTapped (Screen.MkRejoin event) value -> go (Rejoin.update event value shown)
-          _ -> go shown
-  go initial
-  where
-    hosting = Rejoin.side initial /= Rejoin.MkGuest
+rejoin shell n initial =
+  let hosting = Rejoin.side initial /= Rejoin.MkGuest
+   in do
+        before <- fmap snd <$> IORef.readIORef (Browser.shown (page shell))
+        Monad.when hosting (Browser.linkHost n Route.MkUnderWay)
+        let go shown = do
+              Browser.display (page shell) (fmap Screen.MkRejoin (Rejoin.view shown))
+              woke <- awaitLink shell n
+              case woke of
+                MkHeard heard' -> case Text.unpack (Browser.kind heard') of
+                  kind | kind == (if hosting then "offer" else "reply") -> go shown {Rejoin.code = Just (Browser.said heard')}
+                  "open" -> mapM_ (Browser.display (page shell)) before >> pure True
+                  "closed" -> do
+                    Monad.when hosting (Browser.linkHost n Route.MkUnderWay)
+                    go shown {Rejoin.code = Nothing, Rejoin.typed = Text.empty, Rejoin.problem = Just (Text.pack (if hosting then "That code did not connect: send them the new link." else "That link did not connect: ask the host for a new one."))}
+                  _ -> go shown
+                MkTapped (Screen.MkRejoin Rejoin.MkConnect) _
+                  | hosting -> Browser.linkAccept n (Text.strip (Rejoin.typed shown)) >> go shown {Rejoin.problem = Nothing}
+                  | otherwise -> Browser.linkJoin n (Rejoin.offerIn (Rejoin.typed shown)) >> go shown {Rejoin.problem = Nothing}
+                MkTapped (Screen.MkRejoin Rejoin.MkGiveUp) _ -> Browser.linkClose n >> pure False
+                MkTapped (Screen.MkRejoin event) value -> go (Rejoin.update event value shown)
+                _ -> go shown
+        go initial
 
 -- | A tap waiting, else what data channel `n` said, waiting for either; what
 -- the others say stays for later.
@@ -1056,101 +1056,101 @@ awaitLink shell n = do
 -- unless the game is under way, the reply code made, and the match-up shown
 -- as the host tells it, until the game starts or the player goes home.
 joinGame :: (Stack.HasCallStack) => Shell -> Route.Stage -> Text.Text -> IO Navigate.Next
-joinGame shell stage offer = do
-  need shell Loading.MkDecks
-  need shell Loading.MkCards
-  need shell Loading.MkRules
-  saved <- IORef.readIORef (yourName shell)
-  go (Join.new stage) {Join.yourName = saved}
-  where
-    n :: Int
-    n = 0
-    hostChannel = Browser.channel (page shell) (build shell) n
-    go shown = do
-      loaded' <- IORef.readIORef (loaded shell)
-      let withDecks = case deckFiles loaded' of
-            Just named | DeckBrowser.reading (Join.browser shown) -> shown {Join.browser = DeckBrowser.withDecks (Seq.fromList (Map.keys named)) (formats loaded') (titles loaded') (Join.browser shown)}
-            _ -> shown
-      browsed <- catalogued shell (Maybe.maybeToList (Join.picked withDecks)) (Join.browser withDecks)
-      let current = withDecks {Join.browser = browsed}
-      Browser.display (page shell) (framed Bar.MkPlay (fmap Screen.MkJoin (Join.view current)))
-      woke <- await shell
-      case woke of
-        MkTapped (Screen.MkNav section) _
-          | section /= Bar.MkPlay -> Browser.linkClose n >> pure (Navigate.sectionNext section)
-        MkHeard heard' | Browser.link heard' == n -> case Text.unpack (Browser.kind heard') of
-          "reply" -> go current {Join.reply = Just (Browser.said heard')}
-          "open" -> hello current >> go current {Join.connected = True, Join.problem = Nothing}
-          "message" -> case Link.decode (build shell) (Browser.said heard') of
-            Left problem -> Browser.linkClose n >> go (lost (Lobby.capitalised problem <> Text.pack ".") current)
-            Right (Link.MkMatchup places options) -> matched current {Join.places = places, Join.options = options}
-            Right (Link.MkStart seat seen) -> guestGame current seat seen
-            Right _ -> go current
-          "closed" -> go (lost hostClosed current)
+joinGame shell stage offer =
+  let n :: Int
+      n = 0
+      hostChannel = Browser.channel (page shell) (build shell) n
+      go shown = do
+        loaded' <- IORef.readIORef (loaded shell)
+        let withDecks = case deckFiles loaded' of
+              Just named | DeckBrowser.reading (Join.browser shown) -> shown {Join.browser = DeckBrowser.withDecks (Seq.fromList (Map.keys named)) (formats loaded') (titles loaded') (Join.browser shown)}
+              _ -> shown
+        browsed <- catalogued shell (Maybe.maybeToList (Join.picked withDecks)) (Join.browser withDecks)
+        let current = withDecks {Join.browser = browsed}
+        Browser.display (page shell) (framed Bar.MkPlay (fmap Screen.MkJoin (Join.view current)))
+        woke <- await shell
+        case woke of
+          MkTapped (Screen.MkNav section) _
+            | section /= Bar.MkPlay -> Browser.linkClose n >> pure (Navigate.sectionNext section)
+          MkHeard heard' | Browser.link heard' == n -> case Text.unpack (Browser.kind heard') of
+            "reply" -> go current {Join.reply = Just (Browser.said heard')}
+            "open" -> hello current >> go current {Join.connected = True, Join.problem = Nothing}
+            "message" -> case Link.decode (build shell) (Browser.said heard') of
+              Left problem -> Browser.linkClose n >> go (lost (Lobby.capitalised problem <> Text.pack ".") current)
+              Right (Link.MkMatchup places options) -> matched current {Join.places = places, Join.options = options}
+              Right (Link.MkStart seat seen) -> guestGame current seat seen
+              Right _ -> go current
+            "closed" -> go (lost hostClosed current)
+            _ -> go current
+          MkTapped (Screen.MkJoin event) value -> case event of
+            Join.MkMakeReply | Join.canReply current -> Browser.linkJoin n offer >> go current
+            Join.MkReady | Join.connected current -> Link.send hostChannel (Link.MkReady (not (Join.isReady current))) >> go current
+            _ -> do
+              let next = Join.update event value current
+              keepName shell (Join.yourName next)
+              Monad.when (Join.connected next && (Join.picked next, Join.yourName next) /= (Join.picked current, Join.yourName current)) (hello next)
+              go next
           _ -> go current
-        MkTapped (Screen.MkJoin event) value -> case event of
-          Join.MkMakeReply | Join.canReply current -> Browser.linkJoin n offer >> go current
-          Join.MkReady | Join.connected current -> Link.send hostChannel (Link.MkReady (not (Join.isReady current))) >> go current
-          _ -> do
-            let next = Join.update event value current
-            keepName shell (Join.yourName next)
-            Monad.when (Join.connected next && (Join.picked next, Join.yourName next) /= (Join.picked current, Join.yourName current)) (hello next)
-            go next
-        _ -> go current
-    hostClosed = Text.pack "The connection to the host closed: ask them for a new link."
-    lost problem current = current {Join.connected = False, Join.reply = Nothing, Join.places = [], Join.options = [], Join.problem = Just problem}
-    -- The match-up the host told, your name told it again where its lobby
-    -- lost it (Join.retell).
-    matched current = Monad.when (Join.retell current) (hello current) >> go current
-    -- Your name, where it is on the list, and the deck chosen, sent to the
-    -- host.
-    hello current = do
-      contents <- maybe (pure Nothing) (deckText shell) (Join.picked current)
-      Link.send hostChannel (Link.MkHello (Join.yourName current >>= Name.onWire) contents)
-    -- The game as this seat, its log starting from what the host says it
-    -- has seen, once the registry is built for the cards' text; then its
-    -- ending, the channel kept open, until the host's
-    -- Rematch tells the match-up again, the player's Rematch goes back to
-    -- it, or the player goes home.
-    guestGame current seat seen = do
-      -- The offer is answered, so a reload goes home rather than reply again.
-      Browser.locate Browser.MkReplace (Route.render Route.MkHome)
-      Browser.display (page shell) (message ["Loading the cards\x2026"])
-      built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
-      case built of
-        Left problem -> Browser.linkClose n >> notice shell [problem]
-        Right reg -> do
-          chosen <- IORef.newIORef Navigate.MkToHome
-          played <- Guest.play (page shell) (Identity.runIdentity . Interpreter.chosenCard reg) (level shell) hostChannel n (rejoin shell n Rejoin.guest) (Name.naming (Join.seatNames current)) seat seen (leaveFor shell (Name.naming (Join.seatNames current)) chosen (Join.labels current))
-          case played of
-            Ending.MkAbandoned -> Browser.linkClose n >> IORef.readIORef chosen
-            Ending.MkFinished ending -> do
-              palette' <- palette <$> IORef.readIORef (loaded shell)
-              -- The game's format, as your own deck's header names it.
-              format <- DeckList.formatOf . Maybe.fromMaybe Text.empty <$> maybe (pure Nothing) (deckText shell) (Join.picked current)
-              let placed (place, (deck, called))
-                    | Link.yours place = History.MkSeat History.MkYou deck (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current)) called
-                    | Link.bot place = History.MkSeat History.MkBot deck Nothing (Link.colours place) called
-                    | otherwise = History.MkSeat History.MkPerson deck Nothing (Link.colours place) called
-              kept <- remember shell (fmap placed (zip (Join.places current) (zip (Join.labels current) (Join.seatNames current)))) format played
-              let back = Join.rematched current
-                  ended closed = do
-                    Browser.display (page shell) (endingScreen (Name.naming (Join.seatNames current)) kept ending)
-                    woke <- await shell
-                    case woke of
-                      MkTapped (Screen.MkNav section) _ -> Browser.linkClose n >> pure (Navigate.sectionNext section)
-                      MkHeard heard' | Browser.link heard' == n -> case Text.unpack (Browser.kind heard') of
-                        "message" | Right (Link.MkMatchup places options) <- Link.decode (build shell) (Browser.said heard') -> matched back {Join.places = places, Join.options = options}
-                        "closed" -> ended True
+      hostClosed = Text.pack "The connection to the host closed: ask them for a new link."
+      lost problem current = current {Join.connected = False, Join.reply = Nothing, Join.places = [], Join.options = [], Join.problem = Just problem}
+      -- The match-up the host told, your name told it again where its lobby
+      -- lost it (Join.retell).
+      matched current = Monad.when (Join.retell current) (hello current) >> go current
+      -- Your name, where it is on the list, and the deck chosen, sent to the
+      -- host.
+      hello current = do
+        contents <- maybe (pure Nothing) (deckText shell) (Join.picked current)
+        Link.send hostChannel (Link.MkHello (Join.yourName current >>= Name.onWire) contents)
+      -- The game as this seat, its log starting from what the host says it
+      -- has seen, once the registry is built for the cards' text; then its
+      -- ending, the channel kept open, until the host's
+      -- Rematch tells the match-up again, the player's Rematch goes back to
+      -- it, or the player goes home.
+      guestGame current seat seen = do
+        -- The offer is answered, so a reload goes home rather than reply again.
+        Browser.locate Browser.MkReplace (Route.render Route.MkHome)
+        Browser.display (page shell) (message ["Loading the cards\x2026"])
+        built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
+        case built of
+          Left problem -> Browser.linkClose n >> notice shell [problem]
+          Right reg -> do
+            chosen <- IORef.newIORef Navigate.MkToHome
+            played <- Guest.play (page shell) (Identity.runIdentity . Interpreter.chosenCard reg) (level shell) hostChannel n (rejoin shell n Rejoin.guest) (Name.naming (Join.seatNames current)) seat seen (leaveFor shell (Name.naming (Join.seatNames current)) chosen (Join.labels current))
+            case played of
+              Ending.MkAbandoned -> Browser.linkClose n >> IORef.readIORef chosen
+              Ending.MkFinished ending -> do
+                palette' <- palette <$> IORef.readIORef (loaded shell)
+                -- The game's format, as your own deck's header names it.
+                format <- DeckList.formatOf . Maybe.fromMaybe Text.empty <$> maybe (pure Nothing) (deckText shell) (Join.picked current)
+                let placed (place, (deck, called))
+                      | Link.yours place = History.MkSeat History.MkYou deck (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current)) called
+                      | Link.bot place = History.MkSeat History.MkBot deck Nothing (Link.colours place) called
+                      | otherwise = History.MkSeat History.MkPerson deck Nothing (Link.colours place) called
+                kept <- remember shell (fmap placed (zip (Join.places current) (zip (Join.labels current) (Join.seatNames current)))) format played
+                let back = Join.rematched current
+                    ended closed = do
+                      Browser.display (page shell) (endingScreen (Name.naming (Join.seatNames current)) kept ending)
+                      woke <- await shell
+                      case woke of
+                        MkTapped (Screen.MkNav section) _ -> Browser.linkClose n >> pure (Navigate.sectionNext section)
+                        MkHeard heard' | Browser.link heard' == n -> case Text.unpack (Browser.kind heard') of
+                          "message" | Right (Link.MkMatchup places options) <- Link.decode (build shell) (Browser.said heard') -> matched back {Join.places = places, Join.options = options}
+                          "closed" -> ended True
+                          _ -> ended closed
+                        MkTapped (Screen.MkEnding Ending.MkRematch) _
+                          | closed -> go (lost hostClosed back)
+                          | otherwise -> go back
+                        MkTapped (Screen.MkEnding Ending.MkWatchReplay) _ -> Browser.linkClose n >> pure (maybe Navigate.MkToReplays Navigate.replayOf kept)
+                        MkTapped (Screen.MkEnding Ending.MkNewGame) _ -> Browser.linkClose n >> pure Navigate.MkToHome
                         _ -> ended closed
-                      MkTapped (Screen.MkEnding Ending.MkRematch) _
-                        | closed -> go (lost hostClosed back)
-                        | otherwise -> go back
-                      MkTapped (Screen.MkEnding Ending.MkWatchReplay) _ -> Browser.linkClose n >> pure (maybe Navigate.MkToReplays Navigate.replayOf kept)
-                      MkTapped (Screen.MkEnding Ending.MkNewGame) _ -> Browser.linkClose n >> pure Navigate.MkToHome
-                      _ -> ended closed
-              -- A game stopped on a dropped connection left it closed.
-              ended (Ending.verdict ending == Ending.MkStopped)
+                -- A game stopped on a dropped connection left it closed.
+                ended (Ending.verdict ending == Ending.MkStopped)
+   in do
+        need shell Loading.MkDecks
+        need shell Loading.MkCards
+        need shell Loading.MkRules
+        saved <- IORef.readIORef (yourName shell)
+        go (Join.new stage) {Join.yourName = saved}
 
 -- | The home screen with a game between these decks (in seat order) paused
 -- at this board, its seats called as `called` names them, the replays, the builder and the lobby reachable from it,
@@ -1158,26 +1158,26 @@ joinGame shell stage offer = do
 -- in `chosen`, which the lobby asks about at its Start. What the game's data
 -- channels say meanwhile is kept for it (Browser.aside).
 leaveFor :: (Stack.HasCallStack) => Shell -> Naming.Naming -> IORef.IORef Navigate.Next -> [Text.Text] -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave
-leaveFor shell called chosen played board = Browser.aside (page shell) (go paused)
-  where
-    paused = Home.new {Home.paused = Just (Home.pausedOn called played board)}
-    go shown = do
-      located Navigate.MkToHome
-      outcome <- home shell shown
-      case outcome of
-        Home.MkGo _ -> visit (Navigate.afterHome outcome)
-        _ -> pure Hotseat.MkResume
-    visit next = case next of
-      Navigate.MkToReplays -> located next >> replays shell >>= visit
-      Navigate.MkToReplay source at -> located next >> replay shell source at >>= visit
-      Navigate.MkToMatchup decks -> located next >> lobby shell (Navigate.matchup decks) {Lobby.paused = True} [] Nothing >>= visit
-      Navigate.MkToBuilder deck back -> located next >> builder shell deck back >>= visit
-      Navigate.MkToPlayOn game -> located next >> playOnLobby shell game True >>= visit
-      Navigate.MkToDecks deck -> located next >> decksScreen shell deck >>= visit
-      Navigate.MkToLobby deck -> located next >> lobbyHolding shell deck >>= \shown -> lobby shell shown {Lobby.paused = True} [] Nothing >>= visit
-      Navigate.MkToAbandoned _ _ -> IORef.writeIORef chosen next >> pure Hotseat.MkAbandon
-      Navigate.MkToPaused -> pure Hotseat.MkResume
-      _ -> go paused
+leaveFor shell called chosen played board =
+  let paused = Home.new {Home.paused = Just (Home.pausedOn called played board)}
+      go shown = do
+        located Navigate.MkToHome
+        outcome <- home shell shown
+        case outcome of
+          Home.MkGo _ -> visit (Navigate.afterHome outcome)
+          _ -> pure Hotseat.MkResume
+      visit next = case next of
+        Navigate.MkToReplays -> located next >> replays shell >>= visit
+        Navigate.MkToReplay source at -> located next >> replay shell source at >>= visit
+        Navigate.MkToMatchup decks -> located next >> lobby shell (Navigate.matchup decks) {Lobby.paused = True} [] Nothing >>= visit
+        Navigate.MkToBuilder deck back -> located next >> builder shell deck back >>= visit
+        Navigate.MkToPlayOn game -> located next >> playOnLobby shell game True >>= visit
+        Navigate.MkToDecks deck -> located next >> decksScreen shell deck >>= visit
+        Navigate.MkToLobby deck -> located next >> lobbyHolding shell deck >>= \shown -> lobby shell shown {Lobby.paused = True} [] Nothing >>= visit
+        Navigate.MkToAbandoned _ _ -> IORef.writeIORef chosen next >> pure Hotseat.MkAbandon
+        Navigate.MkToPaused -> pure Hotseat.MkResume
+        _ -> go paused
+   in Browser.aside (page shell) (go paused)
 
 -- | The replays screen, the scenarios fetched first, until a replay is
 -- opened and left for a game or the home screen: the games finished here,
@@ -1408,11 +1408,11 @@ awaitWork shell = do
       pure worked
 
 arrived :: Shell -> [Browser.Arrival] -> IO ()
-arrived shell chunks = IORef.modifyIORef' (loaded shell) $ \l -> l {loading = foldr (Loading.arrive . arrival) (loading l) chunks}
-  where
-    arrival a = case a of
-      Browser.MkArrived name -> Right name
-      Browser.MkFailed name -> Left name
+arrived shell chunks =
+  let arrival a = case a of
+        Browser.MkArrived name -> Right name
+        Browser.MkFailed name -> Left name
+   in IORef.modifyIORef' (loaded shell) $ \l -> l {loading = foldr (Loading.arrive . arrival) (loading l) chunks}
 
 -- | Asks the worker for what a screen waits on, first.
 need :: Shell -> Loading.Need -> IO ()
@@ -1426,126 +1426,126 @@ need shell wanted = do
 -- card list, eight decks' colours, or the registry, which goes before the
 -- colours once a game waits on it.
 work :: (Stack.HasCallStack) => Shell -> IO Bool
-work shell = do
-  now <- IORef.readIORef (loaded shell)
-  let ready n = Loading.ready n (loading now)
-      gameWaits = Loading.MkRules `elem` Loading.wanted (loading now)
-      buildRegistry = case cards now of
-        Just byFile
-          | ready Loading.MkRules,
-            Maybe.isNothing (registry now) -> Just $ do
-              built <- Registry.defaultRegistry Browser.dataRoot (LazyMap.toList byFile)
-              IORef.modifyIORef' (loaded shell) $ \l -> l {registry = Just built}
-        _ -> Nothing
-      readColours = case (cards now, unread now) of
-        (Just byFile, _ : _) -> Just $ do
-          let root = Registry.rootIn Browser.dataRoot
-          let (batch, rest) = splitAt 8 (unread now)
-              colours = Lobby.colourIn root byFile
-          read' <- Monad.forM batch $ \(name, path) -> do
-            contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
-            size <- Exception.evaluate (Lobby.mainCount contents)
-            shape <- Exception.evaluate (DeckBrowser.curveOf (fmap (uncurry (Lobby.lineOf root byFile)) (Lobby.mainEntries contents)))
-            _ <- Exception.evaluate (sum shape)
-            Exception.evaluate . (,) name . (,,) size shape $! Lobby.deckColours colours contents
-          IORef.modifyIORef' (loaded shell) $ \l ->
-            l
-              { palette =
-                  Map.union
-                    ( Map.fromList
-                        ( do
-                            (name, (_, _, colours')) <- read'
-                            pure (name, colours')
-                        )
-                    )
-                    (palette l),
-                deckSizes =
-                  Map.union
-                    ( Map.fromList
-                        ( do
-                            (name, (size, _, _)) <- read'
-                            pure (name, size)
-                        )
-                    )
-                    (deckSizes l),
-                deckCurves =
-                  Map.union
-                    ( Map.fromList
-                        ( do
-                            (name, (_, shape, _)) <- read'
-                            pure (name, shape)
-                        )
-                    )
-                    (deckCurves l),
-                unread = rest
-              }
-        _ -> Nothing
-      -- The builder's index, 500 cards a batch, timed to the console.
-      buildIndex = case (cards now, indexing now) of
-        (Just byFile, Nothing)
-          | indexWanted now,
-            Maybe.isNothing (cardIndex now) -> Just $ do
-              began <- Clock.getMonotonicTime
-              IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Just (Seq.empty, LazyMap.elems byFile, began)}
-        (_, Just (built, pending, began)) -> Just $ do
-          let (batch, rest) = splitAt 500 pending
-              entries = Seq.fromList (Maybe.mapMaybe (either (const Nothing) CardIndex.entryOf) batch)
-          _ <- Exception.evaluate (foldr (\e n -> Text.length (CardIndex.folded e) + n) 0 entries)
-          if null rest
-            then do
-              ended <- Clock.getMonotonicTime
-              let done = built <> entries
-              Browser.logLine (Text.pack ("Indexed " <> show (Seq.length done) <> " cards in " <> show (ended - began) <> " s"))
-              IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Nothing, cardIndex = Just done}
-            else IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Just (built <> entries, rest, began)}
-        _ -> Nothing
-      -- One saved deck checked against its format a batch.
-      checkSaved = case (registry now, unchecked now) of
-        (Just reg, _ : _) | ready Loading.MkRules -> Just $ do
-          let (batch, rest) = splitAt 1 (unchecked now)
-          found <- Monad.forM batch $ \(name, path) -> do
-            contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
-            (,) name . fst <$> deckProblems shell reg contents
-          IORef.modifyIORef' (loaded shell) $ \l -> l {illegal = Map.union (Map.filter (not . null) (Map.fromList found)) (foldr (Map.delete . fst) (illegal l) batch), unchecked = rest}
-        _ -> Nothing
-      steps =
-        [ Monad.guard (ready Loading.MkDecks && Maybe.isNothing (deckFiles now)) >> Just readDecks,
-          Monad.guard (ready Loading.MkCards && Maybe.isNothing (cards now)) >> Just readCards
-        ]
-          <> (if gameWaits then [buildRegistry, readColours] else [readColours, buildRegistry])
-          <> [buildIndex, checkSaved]
-  case Maybe.catMaybes steps of
-    step : _ -> step >> pure True
-    [] -> pure False
-  where
-    readDecks = do
-      let deckRoot = Decks.rootIn Browser.dataRoot
-      paths <- Decks.listRoot deckRoot
-      let files =
-            Map.fromList
-              ( do
-                  path <- paths
-                  let name = Lobby.deckName deckRoot path
-                  Monad.guard (Lobby.playable name)
-                  pure (name, path)
-              )
-      texts <- traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) files
-      let lists =
-            Map.fromList
-              ( do
-                  path <- paths
-                  Just code <- [Text.stripPrefix (Text.pack "sets/") (Lobby.deckName deckRoot path) >>= Text.stripSuffix (Text.pack "/all")]
-                  pure (code, path)
-              )
-      sets <- DeckBrowser.releasesOf . Encoding.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
-      Monad.forM_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)
-      IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, unread = Map.toList files, unchecked = filter (DeckBrowser.isSaved . fst) (Map.toList files), setLists = lists, releases = Either.fromRight Map.empty sets}
-    readCards = do
-      let root = Registry.rootIn Browser.dataRoot
-      bundles <- traverse ByteString.readFile (Registry.bundlePaths Browser.dataRoot)
-      let byFile = LazyMap.fromList (Registry.loadBundles root bundles)
-      _ <- Exception.evaluate (LazyMap.size byFile)
-      IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile}
+work shell =
+  let readDecks = do
+        let deckRoot = Decks.rootIn Browser.dataRoot
+        paths <- Decks.listRoot deckRoot
+        let files =
+              Map.fromList
+                ( do
+                    path <- paths
+                    let name = Lobby.deckName deckRoot path
+                    Monad.guard (Lobby.playable name)
+                    pure (name, path)
+                )
+        texts <- traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) files
+        let lists =
+              Map.fromList
+                ( do
+                    path <- paths
+                    Just code <- [Text.stripPrefix (Text.pack "sets/") (Lobby.deckName deckRoot path) >>= Text.stripSuffix (Text.pack "/all")]
+                    pure (code, path)
+                )
+        sets <- DeckBrowser.releasesOf . Encoding.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
+        Monad.forM_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)
+        IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, unread = Map.toList files, unchecked = filter (DeckBrowser.isSaved . fst) (Map.toList files), setLists = lists, releases = Either.fromRight Map.empty sets}
+      readCards = do
+        let root = Registry.rootIn Browser.dataRoot
+        bundles <- traverse ByteString.readFile (Registry.bundlePaths Browser.dataRoot)
+        let byFile = LazyMap.fromList (Registry.loadBundles root bundles)
+        _ <- Exception.evaluate (LazyMap.size byFile)
+        IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile}
+   in do
+        now <- IORef.readIORef (loaded shell)
+        let ready n = Loading.ready n (loading now)
+            gameWaits = Loading.MkRules `elem` Loading.wanted (loading now)
+            buildRegistry = case cards now of
+              Just byFile
+                | ready Loading.MkRules,
+                  Maybe.isNothing (registry now) -> Just $ do
+                    built <- Registry.defaultRegistry Browser.dataRoot (LazyMap.toList byFile)
+                    IORef.modifyIORef' (loaded shell) $ \l -> l {registry = Just built}
+              _ -> Nothing
+            readColours = case (cards now, unread now) of
+              (Just byFile, _ : _) -> Just $ do
+                let root = Registry.rootIn Browser.dataRoot
+                let (batch, rest) = splitAt 8 (unread now)
+                    colours = Lobby.colourIn root byFile
+                read' <- Monad.forM batch $ \(name, path) -> do
+                  contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
+                  size <- Exception.evaluate (Lobby.mainCount contents)
+                  shape <- Exception.evaluate (DeckBrowser.curveOf (fmap (uncurry (Lobby.lineOf root byFile)) (Lobby.mainEntries contents)))
+                  _ <- Exception.evaluate (sum shape)
+                  Exception.evaluate . (,) name . (,,) size shape $! Lobby.deckColours colours contents
+                IORef.modifyIORef' (loaded shell) $ \l ->
+                  l
+                    { palette =
+                        Map.union
+                          ( Map.fromList
+                              ( do
+                                  (name, (_, _, colours')) <- read'
+                                  pure (name, colours')
+                              )
+                          )
+                          (palette l),
+                      deckSizes =
+                        Map.union
+                          ( Map.fromList
+                              ( do
+                                  (name, (size, _, _)) <- read'
+                                  pure (name, size)
+                              )
+                          )
+                          (deckSizes l),
+                      deckCurves =
+                        Map.union
+                          ( Map.fromList
+                              ( do
+                                  (name, (_, shape, _)) <- read'
+                                  pure (name, shape)
+                              )
+                          )
+                          (deckCurves l),
+                      unread = rest
+                    }
+              _ -> Nothing
+            -- The builder's index, 500 cards a batch, timed to the console.
+            buildIndex = case (cards now, indexing now) of
+              (Just byFile, Nothing)
+                | indexWanted now,
+                  Maybe.isNothing (cardIndex now) -> Just $ do
+                    began <- Clock.getMonotonicTime
+                    IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Just (Seq.empty, LazyMap.elems byFile, began)}
+              (_, Just (built, pending, began)) -> Just $ do
+                let (batch, rest) = splitAt 500 pending
+                    entries = Seq.fromList (Maybe.mapMaybe (either (const Nothing) CardIndex.entryOf) batch)
+                _ <- Exception.evaluate (foldr (\e n -> Text.length (CardIndex.folded e) + n) 0 entries)
+                if null rest
+                  then do
+                    ended <- Clock.getMonotonicTime
+                    let done = built <> entries
+                    Browser.logLine (Text.pack ("Indexed " <> show (Seq.length done) <> " cards in " <> show (ended - began) <> " s"))
+                    IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Nothing, cardIndex = Just done}
+                  else IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Just (built <> entries, rest, began)}
+              _ -> Nothing
+            -- One saved deck checked against its format a batch.
+            checkSaved = case (registry now, unchecked now) of
+              (Just reg, _ : _) | ready Loading.MkRules -> Just $ do
+                let (batch, rest) = splitAt 1 (unchecked now)
+                found <- Monad.forM batch $ \(name, path) -> do
+                  contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
+                  (,) name . fst <$> deckProblems shell reg contents
+                IORef.modifyIORef' (loaded shell) $ \l -> l {illegal = Map.union (Map.filter (not . null) (Map.fromList found)) (foldr (Map.delete . fst) (illegal l) batch), unchecked = rest}
+              _ -> Nothing
+            steps =
+              [ Monad.guard (ready Loading.MkDecks && Maybe.isNothing (deckFiles now)) >> Just readDecks,
+                Monad.guard (ready Loading.MkCards && Maybe.isNothing (cards now)) >> Just readCards
+              ]
+                <> (if gameWaits then [buildRegistry, readColours] else [readColours, buildRegistry])
+                <> [buildIndex, checkSaved]
+        case Maybe.catMaybes steps of
+          step : _ -> step >> pure True
+          [] -> pure False
 
 message :: [String] -> Html.Html msg
 message said = Element.el "main" ["message"] [] (fmap (\t -> Element.el "p" [] [] [Element.string t]) said)

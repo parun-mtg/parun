@@ -131,15 +131,15 @@ weighted options = do
 -- | Every order equally likely: Fisher and Yates, swapping each position from
 -- the last down with one at or below it.
 shuffle :: (Monad m) => [a] -> State.StateT Generator.Generator m [a]
-shuffle xs = fmap Foldable.toList (go (Seq.length items - 1) items)
-  where
-    items = Seq.fromList xs
-    go i acc
-      | i < 1 = pure acc
-      | otherwise = do
-          j <- fmap Natural.toIntSaturating (between 0 (Int.toNaturalSaturating i))
-          go (i - 1) (swap i j acc)
-    swap i j acc = Maybe.fromMaybe acc $ do
-      a <- Seq.lookup i acc
-      b <- Seq.lookup j acc
-      pure (Seq.update i b (Seq.update j a acc))
+shuffle xs =
+  let items = Seq.fromList xs
+      go i acc
+        | i < 1 = pure acc
+        | otherwise = do
+            j <- fmap Natural.toIntSaturating (between 0 (Int.toNaturalSaturating i))
+            go (i - 1) (swap i j acc)
+      swap i j acc = Maybe.fromMaybe acc $ do
+        a <- Seq.lookup i acc
+        b <- Seq.lookup j acc
+        pure (Seq.update i b (Seq.update j a acc))
+   in fmap Foldable.toList (go (Seq.length items - 1) items)

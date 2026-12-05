@@ -59,19 +59,19 @@ recording seats sink =
 -- 104.3a's Concede move when a seat concedes, and nothing for a standing
 -- refusal to concede or the interpreter's questions.
 entryFor :: Map.Map PlayerId.PlayerId Label.Label -> Asked.Asked GameState.GameState r -> r -> Maybe Timed.Timed
-entryFor seats asked answer = case prompt of
-  Prompt.Concede pid
-    | answer == Concession.Concedes -> Just (at pid Move.Concede)
-    | otherwise -> Nothing
-  _
-    | Scenario.recorded prompt ->
-        let replied = Reply.encode (Reply.shapeOf prompt) (namer seats gs) answer
-         in Just (at (Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs)) (Driver.deciderOf prompt)) (Move.Answer (Answer.MkAnswer (Scenario.Prompt.kindOf prompt) replied False)))
-    | otherwise -> Nothing
-  where
-    prompt = Asked.prompt asked
-    gs = Asked.game asked
-    at = timedAt seats gs (Natural.length (Asked.enclosing asked))
+entryFor seats asked answer =
+  let prompt = Asked.prompt asked
+      gs = Asked.game asked
+      at = timedAt seats gs (Natural.length (Asked.enclosing asked))
+   in case prompt of
+        Prompt.Concede pid
+          | answer == Concession.Concedes -> Just (at pid Move.Concede)
+          | otherwise -> Nothing
+        _
+          | Scenario.recorded prompt ->
+              let replied = Reply.encode (Reply.shapeOf prompt) (namer seats gs) answer
+               in Just (at (Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs)) (Driver.deciderOf prompt)) (Move.Answer (Answer.MkAnswer (Scenario.Prompt.kindOf prompt) replied False)))
+          | otherwise -> Nothing
 
 -- | CR 104.3a: seat `pid` conceding while a prompt is pending, asked in `gs`
 -- at that depth (CR 730.1a), which ends a game of two at once

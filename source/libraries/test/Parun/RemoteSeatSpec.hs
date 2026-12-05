@@ -472,14 +472,14 @@ build = Text.pack "test"
 -- guest told whose decision the game waits on. A guest whose channel drops
 -- rejoins the first time, and not again.
 hosted :: (Monad m) => [PlayerId.PlayerId] -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> State.StateT Wire m (Either Text.Text (Result.Result, GameState.GameState))
-hosted guests matchup = Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Link.deciding decides] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) (Protocol.bySeat (Map.fromList (fmap (\g -> (g, Link.seeing (\shown -> State.modify' (\w -> w {hostSeen = seenBy shown (hostSeen w)})) (Link.remote (rejoined g) played (Map.findWithDefault Ending.unseen g . hostSeen <$> State.get) (pure Map.empty) (pure Nothing) (channel g)))) guests)) (page hostPage)))) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
-  where
-    decides seat gs depth = do
-      let owing g = if g == seat then Nothing else Just (seat, (PlayerView.Engine.viewFor g gs) {PlayerView.priority = Nothing}, depth)
-          owe g due = if take 1 due == [owing g] then due else owing g : due
-      State.modify' (\w -> w {deciders = seat : deciders w, owed = foldr (\g -> Map.alter (Just . owe g . Maybe.fromMaybe []) g) (owed w) guests})
-      now <- State.gets lastTold >>= Link.telling (Map.fromList (fmap (\g -> (g, channel g)) guests)) seat gs depth Map.empty
-      State.modify' (\w -> w {lastTold = now})
+hosted guests matchup =
+  let decides seat gs depth = do
+        let owing g = if g == seat then Nothing else Just (seat, (PlayerView.Engine.viewFor g gs) {PlayerView.priority = Nothing}, depth)
+            owe g due = if take 1 due == [owing g] then due else owing g : due
+        State.modify' (\w -> w {deciders = seat : deciders w, owed = foldr (\g -> Map.alter (Just . owe g . Maybe.fromMaybe []) g) (owed w) guests})
+        now <- State.gets lastTold >>= Link.telling (Map.fromList (fmap (\g -> (g, channel g)) guests)) seat gs depth Map.empty
+        State.modify' (\w -> w {lastTold = now})
+   in Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Link.deciding decides] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) (Protocol.bySeat (Map.fromList (fmap (\g -> (g, Link.seeing (\shown -> State.modify' (\w -> w {hostSeen = seenBy shown (hostSeen w)})) (Link.remote (rejoined g) played (Map.findWithDefault Ending.unseen g . hostSeen <$> State.get) (pure Map.empty) (pure Nothing) (channel g)))) guests)) (page hostPage)))) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
 
 -- Each deck cut to this many cards, its printings in turn. A game every seat
 -- passes through ends once a seat draws from an empty library (CR 704.5b), so
@@ -527,17 +527,17 @@ againstSearch matchup =
 
 -- The search bot, at 2 samples cut off after 40 prompts, noting each search.
 searching :: (Monad m) => Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play (State.StateT Resumed m))
-searching = Answerer.MkAnswerer $ \prompted -> do
-  Monad.when (Maybe.isJust (Protocol.requestFor prompted)) $ Game.underneath (State.modify' (\r -> r {searches = length (kept r) : searches r}))
-  Answerer.unwrap (Search.search (S.fixtureRegistry []) budget Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) Search.unhurried) prompted
-  where
-    budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
+searching =
+  let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
+   in Answerer.MkAnswerer $ \prompted -> do
+        Monad.when (Maybe.isJust (Protocol.requestFor prompted)) $ Game.underneath (State.modify' (\r -> r {searches = length (kept r) : searches r}))
+        Answerer.unwrap (Search.search (S.fixtureRegistry []) budget Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) Search.unhurried) prompted
 
 -- Each request answered from the replies stored, then by a page that passes.
 resuming :: (Monad m) => Protocol.Exchange (State.StateT Resumed m)
-resuming = Protocol.resumed nextStored (const (State.modify' (\r -> r {replays = replays r + 1}))) (\reply -> State.modify' (\r -> r {kept = reply : kept r})) asking
-  where
-    asking request = State.modify' (\r -> r {live = request : live r}) >> pure (Just (Right (answer request)))
+resuming =
+  let asking request = State.modify' (\r -> r {live = request : live r}) >> pure (Just (Right (answer request)))
+   in Protocol.resumed nextStored (const (State.modify' (\r -> r {replays = replays r + 1}))) (\reply -> State.modify' (\r -> r {kept = reply : kept r})) asking
 
 -- The host's page, as `asked` keys it.
 hostPage :: Maybe PlayerId.PlayerId
@@ -547,20 +547,20 @@ hostPage = Nothing
 -- back as a line, answered at once by the guest's page (Link.guest), whose
 -- reply waits for the host to read.
 channel :: (Monad m) => PlayerId.PlayerId -> Link.Channel (State.StateT Wire m)
-channel g = Link.MkChannel send (received g)
-  where
-    send message = case Link.decode build (Link.encode build message) of
-      Left _ -> pure ()
-      -- A reloaded page starts from what its seat has seen (Guest.play).
-      Right again@(Link.MkStart _ seen') -> State.modify' (\w -> w {sentAgain = sentAgain w <> [again], pageSeen = Map.insert g seen' (pageSeen w)})
-      Right again@(Link.MkMatchup _ _) -> State.modify' (\w -> w {sentAgain = sentAgain w <> [again]})
-      Right line -> do
-        heard <- Link.guest (const (page (Just g))) line
-        case heard of
-          Link.MkReply reply -> State.modify' (\w -> w {inbox = Map.insertWith (flip (<>)) g [Link.encode build reply] (inbox w)})
-          Link.MkEnded {} -> State.modify' (\w -> w {ended = Map.insert g heard (ended w)})
-          Link.MkWaitingOn seat shown depth _ -> State.modify' (\w -> w {waitedOn = Map.insertWith (<>) g [(seat, shown, depth)] (waitedOn w)})
-          Link.MkIgnored -> pure ()
+channel g =
+  let send message = case Link.decode build (Link.encode build message) of
+        Left _ -> pure ()
+        -- A reloaded page starts from what its seat has seen (Guest.play).
+        Right again@(Link.MkStart _ seen') -> State.modify' (\w -> w {sentAgain = sentAgain w <> [again], pageSeen = Map.insert g seen' (pageSeen w)})
+        Right again@(Link.MkMatchup _ _) -> State.modify' (\w -> w {sentAgain = sentAgain w <> [again]})
+        Right line -> do
+          heard <- Link.guest (const (page (Just g))) line
+          case heard of
+            Link.MkReply reply -> State.modify' (\w -> w {inbox = Map.insertWith (flip (<>)) g [Link.encode build reply] (inbox w)})
+            Link.MkEnded {} -> State.modify' (\w -> w {ended = Map.insert g heard (ended w)})
+            Link.MkWaitingOn seat shown depth _ -> State.modify' (\w -> w {waitedOn = Map.insertWith (<>) g [(seat, shown, depth)] (waitedOn w)})
+            Link.MkIgnored -> pure ()
+   in Link.MkChannel send (received g)
 
 -- The next line this guest's page sent, read; Nothing once there is none,
 -- and once the channel drops, which loses the line unread.

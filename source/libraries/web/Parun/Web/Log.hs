@@ -54,42 +54,41 @@ data Weight
 -- from before the first turn (CR 103) under a heading of their own.
 unseen :: Naming.Naming -> Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural) -> PlayerView.PlayerView -> (Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), [Entry])
 unseen naming seen view =
-  let mark = (PlayerView.viewer view, PlayerView.game view)
-      turn = PlayerView.turn view
-      entries = PlayerView.witnessed view
-      before = pregame view
-      (opening, played) = List.genericSplitAt before entries
-      -- This turn's entries from the nth on, its heading where the turn began.
-      from n =
-        told naming view (List.genericDrop n opening)
-          <> ( do
-                 Monad.guard (PlayerView.begun view)
-                 Monad.guard (n <= before)
-                 [MkTurn turn (PlayerView.active view)]
-             )
-          <> told naming view (List.genericDrop (n `less` before) played)
-      missed = case Map.lookup mark seen of
-        Just (t, n)
-          | t == turn -> from n
-          | t + 1 == turn -> told naming view (List.genericDrop n (PlayerView.witnessedLastTurn view)) <> from 0
-        _ ->
-          (Monad.guard (before > 0 || not (PlayerView.begun view)) *> [MkPregame])
-            <> from 0
-   in (Map.insert mark (turn, Natural.length entries) seen, missed)
-  where
-    less a b = if a > b then a - b else 0
+  let less a b = if a > b then a - b else 0
+   in let mark = (PlayerView.viewer view, PlayerView.game view)
+          turn = PlayerView.turn view
+          entries = PlayerView.witnessed view
+          before = pregame view
+          (opening, played) = List.genericSplitAt before entries
+          -- This turn's entries from the nth on, its heading where the turn began.
+          from n =
+            told naming view (List.genericDrop n opening)
+              <> ( do
+                     Monad.guard (PlayerView.begun view)
+                     Monad.guard (n <= before)
+                     [MkTurn turn (PlayerView.active view)]
+                 )
+              <> told naming view (List.genericDrop (n `less` before) played)
+          missed = case Map.lookup mark seen of
+            Just (t, n)
+              | t == turn -> from n
+              | t + 1 == turn -> told naming view (List.genericDrop n (PlayerView.witnessedLastTurn view)) <> from 0
+            _ ->
+              (Monad.guard (before > 0 || not (PlayerView.begun view)) *> [MkPregame])
+                <> from 0
+       in (Map.insert mark (turn, Natural.length entries) seen, missed)
 
 -- | How many of the turn's entries are from before the first turn (CR 103.8,
 -- as Turn.pregame reads it): all of them until it begins, then those ahead
 -- of its first step's.
 pregame :: PlayerView.PlayerView -> Natural.Type.Natural
-pregame view
-  | not (PlayerView.begun view) = Natural.length (PlayerView.witnessed view)
-  | otherwise = Natural.length (takeWhile (not . isStep . LoggedEvent.event) (PlayerView.witnessed view))
-  where
-    isStep e = case e of
-      GameEvent.StepBegan {} -> True
-      _ -> False
+pregame view =
+  let isStep e = case e of
+        GameEvent.StepBegan {} -> True
+        _ -> False
+   in if not (PlayerView.begun view)
+        then Natural.length (PlayerView.witnessed view)
+        else Natural.length (takeWhile (not . isStep . LoggedEvent.event) (PlayerView.witnessed view))
 
 -- | The log with entries read after it, a run of one player's mana
 -- abilities joined across the reads, as Wording.events joins it in one: the
@@ -146,23 +145,23 @@ isTurn entry = case entry of
 -- read and what tapping one sends, each name in the entry becomes a link
 -- to that object's sheet.
 item :: Naming.Naming -> PlayerId.PlayerId -> Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg) -> Bool -> Entry -> Html.Html msg
-item naming viewer linked fresh entry = case entry of
-  MkPregame -> Element.el "li" ["turn"] [] [Element.text (sentence naming viewer entry)]
-  MkTurn _ _ -> Element.el "li" ["turn"] [] [Element.text (sentence naming viewer entry)]
-  MkEvent w t -> said (w == MkMinor) t
-  MkMana _ _ -> said False (sentence naming viewer entry)
-  where
-    said isMinor t =
-      Element.el
-        "li"
-        ( ( do
-              Monad.guard fresh
-              ["fresh"]
+item naming viewer linked fresh entry =
+  let said isMinor t =
+        Element.el
+          "li"
+          ( ( do
+                Monad.guard fresh
+                ["fresh"]
+            )
+              <> (Monad.guard isMinor *> ["minor"])
           )
-            <> (Monad.guard isMinor *> ["minor"])
-        )
-        []
-        (maybe (Mana.rich t) (\(known, reading) -> linking known reading t) linked)
+          []
+          (maybe (Mana.rich t) (\(known, reading) -> linking known reading t) linked)
+   in case entry of
+        MkPregame -> Element.el "li" ["turn"] [] [Element.text (sentence naming viewer entry)]
+        MkTurn _ _ -> Element.el "li" ["turn"] [] [Element.text (sentence naming viewer entry)]
+        MkEvent w t -> said (w == MkMinor) t
+        MkMana _ _ -> said False (sentence naming viewer entry)
 
 -- | Entries in the order given, each beside its place in the log, as a list
 -- per turn under that turn's heading ("Turn 5 · You"), a turn with no

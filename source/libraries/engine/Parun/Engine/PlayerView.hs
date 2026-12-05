@@ -65,35 +65,34 @@ import qualified Parun.Types.Zone as Zone
 -- | CR 400.2 / 724.4: everything `pid` may see of the game.
 viewFor :: PlayerId.PlayerId -> GameState.GameState -> PlayerView.PlayerView
 viewFor pid gs =
-  PlayerView.MkPlayerView
-    { PlayerView.viewer = pid,
-      PlayerView.game = MatchScope.gameNumber (GameState.match gs),
-      PlayerView.turn = TurnRegisters.turnNumber (GameState.turn gs),
-      PlayerView.begun = not (Turn.pregame gs),
-      PlayerView.phase = TurnRegisters.phase (GameState.turn gs),
-      PlayerView.remaining = TurnRegisters.remaining (GameState.turn gs),
-      PlayerView.extra = extraStep gs,
-      PlayerView.active = TurnRegisters.activePlayer (GameState.turn gs),
-      PlayerView.priority = TurnRegisters.priority (GameState.turn gs),
-      PlayerView.seats = Maybe.mapMaybe (seatView pid gs) (Turn.turnOrder gs),
-      PlayerView.battlefield = Maybe.mapMaybe (objectView pid gs) (Foldable.toList (GameState.battlefield gs)),
-      PlayerView.phasedOut = Maybe.mapMaybe (objectView pid gs) (Map.keys (GameState.phasedOut gs)),
-      PlayerView.command = Maybe.mapMaybe (objectView pid gs) (Foldable.toList (GameState.command gs)),
-      PlayerView.stack = Maybe.mapMaybe (objectView pid gs) (TurnRegisters.stack (GameState.turn gs)),
-      PlayerView.attackers = Combat.attackers (TurnRegisters.combat (GameState.turn gs)),
-      PlayerView.blockers = Combat.blockers (TurnRegisters.combat (GameState.turn gs)),
-      PlayerView.parkedStacks = fmap (Maybe.mapMaybe (objectView pid gs) . TurnRegisters.stack) (GameState.parkedTurns gs),
-      PlayerView.witnessed = witnessedIn (Turn.eventsThisTurn gs),
-      PlayerView.witnessedLastTurn = witnessedIn (Game.turnLog WhichTurn.LastTurn Nothing gs),
-      PlayerView.monarch = GameState.monarch gs,
-      PlayerView.initiative = GameState.initiative gs,
-      PlayerView.daytime = GameState.daytime gs,
-      PlayerView.result = GameState.result gs,
-      PlayerView.undone = Map.lookup pid (Bookkeeping.undone (GameState.bookkeeping gs))
-    }
-  where
-    witnessedIn :: Seq.Seq LoggedEvent.LoggedEvent -> [LoggedEvent.LoggedEvent]
-    witnessedIn = filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) . Foldable.toList
+  let witnessedIn :: Seq.Seq LoggedEvent.LoggedEvent -> [LoggedEvent.LoggedEvent]
+      witnessedIn = filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) . Foldable.toList
+   in PlayerView.MkPlayerView
+        { PlayerView.viewer = pid,
+          PlayerView.game = MatchScope.gameNumber (GameState.match gs),
+          PlayerView.turn = TurnRegisters.turnNumber (GameState.turn gs),
+          PlayerView.begun = not (Turn.pregame gs),
+          PlayerView.phase = TurnRegisters.phase (GameState.turn gs),
+          PlayerView.remaining = TurnRegisters.remaining (GameState.turn gs),
+          PlayerView.extra = extraStep gs,
+          PlayerView.active = TurnRegisters.activePlayer (GameState.turn gs),
+          PlayerView.priority = TurnRegisters.priority (GameState.turn gs),
+          PlayerView.seats = Maybe.mapMaybe (seatView pid gs) (Turn.turnOrder gs),
+          PlayerView.battlefield = Maybe.mapMaybe (objectView pid gs) (Foldable.toList (GameState.battlefield gs)),
+          PlayerView.phasedOut = Maybe.mapMaybe (objectView pid gs) (Map.keys (GameState.phasedOut gs)),
+          PlayerView.command = Maybe.mapMaybe (objectView pid gs) (Foldable.toList (GameState.command gs)),
+          PlayerView.stack = Maybe.mapMaybe (objectView pid gs) (TurnRegisters.stack (GameState.turn gs)),
+          PlayerView.attackers = Combat.attackers (TurnRegisters.combat (GameState.turn gs)),
+          PlayerView.blockers = Combat.blockers (TurnRegisters.combat (GameState.turn gs)),
+          PlayerView.parkedStacks = fmap (Maybe.mapMaybe (objectView pid gs) . TurnRegisters.stack) (GameState.parkedTurns gs),
+          PlayerView.witnessed = witnessedIn (Turn.eventsThisTurn gs),
+          PlayerView.witnessedLastTurn = witnessedIn (Game.turnLog WhichTurn.LastTurn Nothing gs),
+          PlayerView.monarch = GameState.monarch gs,
+          PlayerView.initiative = GameState.initiative gs,
+          PlayerView.daytime = GameState.daytime gs,
+          PlayerView.result = GameState.result gs,
+          PlayerView.undone = Map.lookup pid (Bookkeeping.undone (GameState.bookkeeping gs))
+        }
 
 -- | CR 500.8 / 500.9: whether the step under way is an extra one: begun after
 -- a step no earlier in the turn's order (Turn.turnRank) began this turn, the
@@ -277,24 +276,24 @@ componentName gs component = case ShownComponent.face component of
 -- one that has left, which the seat can name only by what it witnessed; and
 -- which ability it is, which the stack shows every seat (CR 400.2).
 abilityView :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Maybe AbilityView.AbilityView
-abilityView pid gs oid = do
-  object <- Game.lookupObject oid gs
-  stacked <-
-    if Object.zone object /= Zone.Stack
-      then Nothing
-      else case Object.source object of
-        Source.OfAbility a -> Just (StackedAbility.Activated (ActivatedAbilitySource.ability a))
-        Source.OfTrigger t -> Just (StackedAbility.Triggered (TriggeredAbilitySource.ability t))
-        Source.OfInherentTrigger t -> Just (StackedAbility.Triggered (InherentTriggerSource.ability t))
-        Source.OfCard _ -> Nothing
-        Source.OfMeld _ -> Nothing
-        Source.OfMerge _ -> Nothing
-        Source.OfToken _ -> Nothing
-        Source.OfEmblem _ -> Nothing
-        Source.OfSpellCopy _ -> Nothing
-        Source.OfCardCopy _ -> Nothing
-  pure (AbilityView.MkAbilityView (Game.abilitySourceOf oid gs >>= known) stacked)
-  where
-    known source = case Game.zoneOf source gs of
-      Just zone | Game.isHiddenZone zone && Visibility.sees pid source gs /= Visibility.Type.Visible -> Nothing
-      _ -> Just source
+abilityView pid gs oid =
+  let known source = case Game.zoneOf source gs of
+        Just zone | Game.isHiddenZone zone && Visibility.sees pid source gs /= Visibility.Type.Visible -> Nothing
+        _ -> Just source
+   in do
+        object <- Game.lookupObject oid gs
+        stacked <-
+          if Object.zone object /= Zone.Stack
+            then Nothing
+            else case Object.source object of
+              Source.OfAbility a -> Just (StackedAbility.Activated (ActivatedAbilitySource.ability a))
+              Source.OfTrigger t -> Just (StackedAbility.Triggered (TriggeredAbilitySource.ability t))
+              Source.OfInherentTrigger t -> Just (StackedAbility.Triggered (InherentTriggerSource.ability t))
+              Source.OfCard _ -> Nothing
+              Source.OfMeld _ -> Nothing
+              Source.OfMerge _ -> Nothing
+              Source.OfToken _ -> Nothing
+              Source.OfEmblem _ -> Nothing
+              Source.OfSpellCopy _ -> Nothing
+              Source.OfCardCopy _ -> Nothing
+        pure (AbilityView.MkAbilityView (Game.abilitySourceOf oid gs >>= known) stacked)

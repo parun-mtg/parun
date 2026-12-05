@@ -74,61 +74,61 @@ data Origin
 -- Fire), so the change is to each of them. Only power and toughness and
 -- keywords are spelled out here.
 modifications :: Origin -> Filter.Number -> Bool -> Target.Context -> [Modification.Modification Ability] -> [(Text.Text, Text.Text)]
-modifications origin number each context ms = do
-  parts <- traverse part (List.groupBy (\a b -> (Maybe.isJust (keywordOf a) && fmap fst (keywordOf a) == fmap fst (keywordOf b)) || (Maybe.isJust (barredOf a) && Maybe.isJust (barredOf b))) ms)
-  case parts of
-    [(change, MkTrailing following ends)] -> [(change, following <> ends)]
-    _ ->
-      [ ( Prose.listing
-            "and"
-            ( do
-                (change, MkTrailing following _) <- parts
-                pure (change <> following)
-            ),
-          Text.concat
-            ( do
-                (_, MkTrailing _ ends) <- parts
-                pure ends
-            )
-        )
-      ]
-  where
-    verb one many = Text.pack $ case number of
-      Filter.Singular -> one
-      Filter.Plural -> many
-    part group = case group of
-      [Modification.ModifyPowerToughness pt] -> do
-        (change, trailing) <- powerToughness context (ModifyPowerToughness.power pt) (ModifyPowerToughness.toughness pt)
-        [(verb "gets " (if each then "each get " else "get ") <> change, trailing)]
-      [Modification.GainAbility a] | Just blockers <- unblockable a -> do
-        by <- blockedBy context blockers
-        [(Text.pack "can't be blocked", MkTrailing by Text.empty)]
-      m : _ | Just (gained, _) <- keywordOf m -> do
-        keywords <- fmap protectionsJoined (traverse (foldMap (either granted Keyword.Oracle.family . snd) . keywordOf) group)
-        let change = case (gained, origin) of
-              (False, _) -> verb "loses " "lose "
-              (True, Created) -> verb "gains " "gain "
-              (True, Static) -> verb "has " "have "
-        [(change <> Prose.listing "and" keywords, MkTrailing Text.empty Text.empty)]
-      -- CR 113.11: a static ability's objects "can't have or gain" the
-      -- keyword (Archetype of Courage), a created effect's "can't have" it
-      -- (Arcane Lighthouse).
-      m : _ | Just _ <- barredOf m -> do
-        keywords <- traverse (foldMap designated . barredOf) group
-        let cant = case origin of
-              Created -> " and can't have "
-              Static -> " and can't have or gain "
-        [(verb "loses " "lose " <> Prose.listing "and" keywords <> Text.pack cant <> Prose.listing "or" keywords, MkTrailing Text.empty Text.empty)]
-      _ -> []
-    designated d = case d of
-      KeywordDesignator.OfKeyword k -> granted k
-      KeywordDesignator.OfFamily f -> Keyword.Oracle.family f
-      _ -> []
-    -- A granted "bands with other" is quoted, as Oracle text prints it
-    -- (Cathedral of Serra).
-    granted k = case k of
-      Keyword.BandsWithOther _ -> fmap (\w -> Text.pack "\"" <> w <> Text.pack "\"") (Target.keyword context k)
-      _ -> Target.keyword context k
+modifications origin number each context ms =
+  let verb one many = Text.pack $ case number of
+        Filter.Singular -> one
+        Filter.Plural -> many
+      part group = case group of
+        [Modification.ModifyPowerToughness pt] -> do
+          (change, trailing) <- powerToughness context (ModifyPowerToughness.power pt) (ModifyPowerToughness.toughness pt)
+          [(verb "gets " (if each then "each get " else "get ") <> change, trailing)]
+        [Modification.GainAbility a] | Just blockers <- unblockable a -> do
+          by <- blockedBy context blockers
+          [(Text.pack "can't be blocked", MkTrailing by Text.empty)]
+        m : _ | Just (gained, _) <- keywordOf m -> do
+          keywords <- fmap protectionsJoined (traverse (foldMap (either granted Keyword.Oracle.family . snd) . keywordOf) group)
+          let change = case (gained, origin) of
+                (False, _) -> verb "loses " "lose "
+                (True, Created) -> verb "gains " "gain "
+                (True, Static) -> verb "has " "have "
+          [(change <> Prose.listing "and" keywords, MkTrailing Text.empty Text.empty)]
+        -- CR 113.11: a static ability's objects "can't have or gain" the
+        -- keyword (Archetype of Courage), a created effect's "can't have" it
+        -- (Arcane Lighthouse).
+        m : _ | Just _ <- barredOf m -> do
+          keywords <- traverse (foldMap designated . barredOf) group
+          let cant = case origin of
+                Created -> " and can't have "
+                Static -> " and can't have or gain "
+          [(verb "loses " "lose " <> Prose.listing "and" keywords <> Text.pack cant <> Prose.listing "or" keywords, MkTrailing Text.empty Text.empty)]
+        _ -> []
+      designated d = case d of
+        KeywordDesignator.OfKeyword k -> granted k
+        KeywordDesignator.OfFamily f -> Keyword.Oracle.family f
+        _ -> []
+      -- A granted "bands with other" is quoted, as Oracle text prints it
+      -- (Cathedral of Serra).
+      granted k = case k of
+        Keyword.BandsWithOther _ -> fmap (\w -> Text.pack "\"" <> w <> Text.pack "\"") (Target.keyword context k)
+        _ -> Target.keyword context k
+   in do
+        parts <- traverse part (List.groupBy (\a b -> (Maybe.isJust (keywordOf a) && fmap fst (keywordOf a) == fmap fst (keywordOf b)) || (Maybe.isJust (barredOf a) && Maybe.isJust (barredOf b))) ms)
+        case parts of
+          [(change, MkTrailing following ends)] -> [(change, following <> ends)]
+          _ ->
+            [ ( Prose.listing
+                  "and"
+                  ( do
+                      (change, MkTrailing following _) <- parts
+                      pure (change <> following)
+                  ),
+                Text.concat
+                  ( do
+                      (_, MkTrailing _ ends) <- parts
+                      pure ends
+                  )
+              )
+            ]
 
 -- | Protections granted together on one phrase, last, as Oracle text prints
 -- them: "and protection from black and from red" (Akroma's Memorial).
@@ -157,47 +157,46 @@ data Trailing = MkTrailing Text.Text Text.Text
 -- it is doubling (CR 701.10b-c), which no change here reads as.
 powerToughness :: Target.Context -> Quantity.Quantity -> Quantity.Quantity -> [(Text.Text, Trailing)]
 powerToughness context power toughness =
-  let plain = do
-        p <- signed toughness power
-        t <- signed power toughness
-        [(p <> Text.pack "/" <> t, MkTrailing Text.empty Text.empty)]
-      perEach = do
-        (pn, pc) <- Maybe.maybeToList (unit power)
-        (tn, tc) <- Maybe.maybeToList (unit toughness)
-        counted <- case Maybe.catMaybes [pc, tc] of
-          c : cs | all (== c) cs -> [c]
-          _ -> []
-        a <- Target.amounts context counted
-        e <- do
-          Target.ForEach 1 e <- [Target.reading a]
-          pure e
-        Monad.guard (null (Target.names a))
-        p <- signed (Quantity.Literal tn) (Quantity.Literal pn)
-        t <- signed (Quantity.Literal pn) (Quantity.Literal tn)
-        [(p <> Text.pack "/" <> t, MkTrailing (Text.pack " for each " <> e) Text.empty)]
-      variable = do
-        (v, measured) <- case filter (/= Quantity.Literal 0) [power, toughness] of
-          v@(Quantity.Count _) : vs | all (== v) vs -> [(v, v)]
-          v@(Quantity.Arithmetic (Arithmetic.NonNegative m)) : vs | all (== v) vs -> [(v, m)]
-          v@(Quantity.Arithmetic (Arithmetic.Negate m@(Quantity.Count _))) : vs | all (== v) vs -> [(v, m)]
-          _ -> []
-        a <- Target.amounts context measured
-        e <- do
-          Target.EqualTo e <- [Target.reading a]
-          pure e
-        Monad.guard (null (Target.names a))
-        let sign = if v == Quantity.Arithmetic (Arithmetic.Negate measured) then "-" else "+"
-            x q = Text.pack (sign <> if q == v then "X" else "0")
-        [(x power <> Text.pack "/" <> x toughness, MkTrailing Text.empty (Text.pack ", where X is " <> e))]
-   in if null plain then perEach <> variable else plain
-  where
-    -- How much one counted object changes it by, and the count, if any.
-    unit q = case q of
-      Quantity.Literal n -> Just (n, Nothing)
-      Quantity.Count _ -> Just (1, Just q)
-      Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) c@(Quantity.Count _))) -> Just (f, Just c)
-      Quantity.Arithmetic (Arithmetic.Negate inner) -> fmap (Bifunctor.first negate) (unit inner)
-      _ -> Nothing
+  let -- How much one counted object changes it by, and the count, if any.
+      unit q = case q of
+        Quantity.Literal n -> Just (n, Nothing)
+        Quantity.Count _ -> Just (1, Just q)
+        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) c@(Quantity.Count _))) -> Just (f, Just c)
+        Quantity.Arithmetic (Arithmetic.Negate inner) -> fmap (Bifunctor.first negate) (unit inner)
+        _ -> Nothing
+   in let plain = do
+            p <- signed toughness power
+            t <- signed power toughness
+            [(p <> Text.pack "/" <> t, MkTrailing Text.empty Text.empty)]
+          perEach = do
+            (pn, pc) <- Maybe.maybeToList (unit power)
+            (tn, tc) <- Maybe.maybeToList (unit toughness)
+            counted <- case Maybe.catMaybes [pc, tc] of
+              c : cs | all (== c) cs -> [c]
+              _ -> []
+            a <- Target.amounts context counted
+            e <- do
+              Target.ForEach 1 e <- [Target.reading a]
+              pure e
+            Monad.guard (null (Target.names a))
+            p <- signed (Quantity.Literal tn) (Quantity.Literal pn)
+            t <- signed (Quantity.Literal pn) (Quantity.Literal tn)
+            [(p <> Text.pack "/" <> t, MkTrailing (Text.pack " for each " <> e) Text.empty)]
+          variable = do
+            (v, measured) <- case filter (/= Quantity.Literal 0) [power, toughness] of
+              v@(Quantity.Count _) : vs | all (== v) vs -> [(v, v)]
+              v@(Quantity.Arithmetic (Arithmetic.NonNegative m)) : vs | all (== v) vs -> [(v, m)]
+              v@(Quantity.Arithmetic (Arithmetic.Negate m@(Quantity.Count _))) : vs | all (== v) vs -> [(v, m)]
+              _ -> []
+            a <- Target.amounts context measured
+            e <- do
+              Target.EqualTo e <- [Target.reading a]
+              pure e
+            Monad.guard (null (Target.names a))
+            let sign = if v == Quantity.Arithmetic (Arithmetic.Negate measured) then "-" else "+"
+                x q = Text.pack (sign <> if q == v then "X" else "0")
+            [(x power <> Text.pack "/" <> x toughness, MkTrailing Text.empty (Text.pack ", where X is " <> e))]
+       in if null plain then perEach <> variable else plain
 
 -- | The blockers a granted rule says the object can't be blocked by (CR
 -- 509.1b), when that rule is all the ability is.
@@ -213,25 +212,25 @@ unblockable a = case a of
 -- none for any creature, " by Walls", " by creatures with horsemanship", and
 -- for all but those of a description " except by Walls".
 blockedBy :: Target.Context -> Filter.Type.Filter Keyword.Keyword -> [Text.Text]
-blockedBy context f = case f of
-  Filter.Type.And [] -> [Text.empty]
-  -- "by non-Wall creatures" (Flow of Maggots) is not spelled out here: no
-  -- pool card prints it beside "except by Walls" (Invisibility).
-  Filter.Type.Not g -> fmap (Text.pack " except by " <>) (creatures g)
-  -- "by Knights or Walls" (Rampart Smasher): each creature type names its own
-  -- creatures. Alternatives of other kinds read "black and/or red creatures"
-  -- (Sacred Knight), left to 'creatures'.
-  Filter.Type.Or gs@(_ : _ : _) | all isSubtype gs -> fmap (\parts -> Text.pack " by " <> Prose.listing "or" parts) (traverse creatures gs)
-  _ -> fmap (Text.pack " by " <>) (creatures f)
-  where
-    isSubtype g = case g of
-      Filter.Type.HasSubtype _ -> True
-      _ -> False
-    -- A creature type names them alone, "by Walls", the first of
-    -- 'Target.creature''s forms.
-    creatures g = do
-      p <- Filter.phrase g (Target.keyword context) >>= take 1 . Target.creature
-      Filter.describe Filter.Plural Target.permanent p
+blockedBy context f =
+  let isSubtype g = case g of
+        Filter.Type.HasSubtype _ -> True
+        _ -> False
+      -- A creature type names them alone, "by Walls", the first of
+      -- 'Target.creature''s forms.
+      creatures g = do
+        p <- Filter.phrase g (Target.keyword context) >>= take 1 . Target.creature
+        Filter.describe Filter.Plural Target.permanent p
+   in case f of
+        Filter.Type.And [] -> [Text.empty]
+        -- "by non-Wall creatures" (Flow of Maggots) is not spelled out here: no
+        -- pool card prints it beside "except by Walls" (Invisibility).
+        Filter.Type.Not g -> fmap (Text.pack " except by " <>) (creatures g)
+        -- "by Knights or Walls" (Rampart Smasher): each creature type names its own
+        -- creatures. Alternatives of other kinds read "black and/or red creatures"
+        -- (Sacred Knight), left to 'creatures'.
+        Filter.Type.Or gs@(_ : _ : _) | all isSubtype gs -> fmap (\parts -> Text.pack " by " <> Prose.listing "or" parts) (traverse creatures gs)
+        _ -> fmap (Text.pack " by " <>) (creatures f)
 
 -- | The keyword the modification grants, or with False the one it takes away,
 -- or every keyword of a family it takes away (CR 613.1f).
@@ -277,77 +276,75 @@ duration d = case d of
 -- A zone it functions from, a lingering duration or a name is not spelled out
 -- here.
 static :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> StaticAbility.StaticAbility Ability -> [Text.Text]
-static context attached enchants a
-  | Set.null (StaticAbility.functionsFrom a),
-    Maybe.isNothing (StaticAbility.lingers a),
-    Maybe.isNothing (StaticAbility.name a) =
-      let body = bodyWith (Text.pack " ")
-          bodyWith between context' = do
-            subject <- affected context' attached enchants (StaticAbility.affected a)
-            (verb, defined) <- modifications Static (Target.number subject) False context' (Foldable.toList (StaticAbility.modifications a))
-            [Target.wording subject <> between <> verb <> defined]
-       in case StaticAbility.condition a of
-            -- Free: an ability word the effect earns (Song of Stupefaction's
-            -- fathomless descent).
-            Nothing ->
-              ( do
-                  stated <- fmap Prose.sentence (body context)
-                  stated : fmap (\word -> word <> stated) (Trigger.effectWord stated)
-              )
-                <> hostIs
-            Just c -> do
-              words' <- Trigger.condition context c
-              word <- Trigger.abilityWord words'
-              -- A condition on the source's own status names it first, and
-              -- what follows calls it "it": "As long as this creature is
-              -- attacking, it gets +2/+0", "This creature gets +2/+0 as long
-              -- as it's attacking".
-              let itself = Trigger.aboutSource c
-                  it = context {Target.self = Text.pack "it"}
-              stated <- body (if itself then it else context)
-              full <- body context
-              -- Free: "also" after the subject where the condition closes
-              -- the sentence, a later tier of the same grant saying so
-              -- (Jetmir, Nexus of Revels).
-              let alsos = bodyWith (Text.pack " also ") context
-              after <- if itself then fmap (\w -> maybe w (Text.pack "it's " <>) (Text.stripPrefix (Text.pack "it is ") w)) (Trigger.condition it c) else [words']
-              let opened = if Text.isPrefixOf (Target.self context) stated then stated else Prose.decapitalise stated
-              -- Free: the condition opens the sentence (Excavating Anurid) or
-              -- closes it (Kird Ape), and your turn opens it "During your
-              -- turn" (Blood Burglar) or "As long as it's your turn" (Faithful
-              -- Pikemaster).
-              let openings =
-                    [Text.pack "As long as " <> words' <> Text.pack ", "] <> (Monad.guard (words' == Text.pack "it's your turn") *> [Text.pack "During your turn, "])
-              fmap (\opening -> word <> opening <> opened <> Text.pack ".") openings <> fmap (\closed -> word <> Prose.sentence (closed <> Text.pack " as long as " <> after)) (full : alsos)
-  | otherwise = []
-  where
-    -- Free: the attached creature's own supertype or colour as the condition,
-    -- which then calls it "it" (Hero's Heirloom's "As long as equipped
-    -- creature is legendary, it has trample and haste."), or its subtype
-    -- (Hope Against Hope's "As long as enchanted creature is a Human, it has
-    -- first strike.").
-    hostIs = do
-      word <- Maybe.maybeToList attached
-      qualities <- case StaticAbility.affected a of
-        Affected.Matching (Filter.Type.And fs)
-          | elem hosted fs,
-            [Filter.Type.HasCardType creature] <- filter (\f -> f /= hosted && Maybe.isNothing (quality f)) fs,
-            Filter.cardType Filter.Singular creature == Text.pack "creature" ->
-              [Maybe.mapMaybe quality fs]
-        _ -> []
-      Monad.guard (not (null qualities))
-      (verb, defined) <- modifications Static Filter.Singular False context {Target.self = Text.pack "it"} (Foldable.toList (StaticAbility.modifications a))
-      -- Free: "an additional" where the grant adds to the Equipment's own
-      -- bonus (True-Faith Censer's "As long as equipped creature is a Human,
-      -- it gets an additional +1/+0.").
-      change <- verb : fmap (\rest -> Text.pack "gets an additional " <> rest) (Maybe.maybeToList (Text.stripPrefix (Text.pack "gets ") verb))
-      [Prose.sentence (Text.pack "as long as " <> word <> Text.pack " creature is " <> Prose.listing "and" qualities <> Text.pack ", it " <> change <> defined)]
-    hosted = Filter.Type.HasAttached Filter.Type.IsSource
-    quality f = case f of
-      Filter.Type.HasSupertype s -> Just (Filter.supertype s)
-      Filter.Type.HasColor c -> Just (Filter.color c)
-      Filter.Type.HasSubtype s -> let word = Subtype.subtypeWord s in Just ((if Text.take 1 word `elem` fmap Text.pack ["A", "E", "I", "O", "U"] then Text.pack "an " else Text.pack "a ") <> word)
-      _ -> Nothing
+static context attached enchants a =
+  let -- Free: the attached creature's own supertype or colour as the condition,
+      -- which then calls it "it" (Hero's Heirloom's "As long as equipped
+      -- creature is legendary, it has trample and haste."), or its subtype
+      -- (Hope Against Hope's "As long as enchanted creature is a Human, it has
+      -- first strike.").
+      hostIs = do
+        word <- Maybe.maybeToList attached
+        qualities <- case StaticAbility.affected a of
+          Affected.Matching (Filter.Type.And fs)
+            | elem hosted fs,
+              [Filter.Type.HasCardType creature] <- filter (\f -> f /= hosted && Maybe.isNothing (quality f)) fs,
+              Filter.cardType Filter.Singular creature == Text.pack "creature" ->
+                [Maybe.mapMaybe quality fs]
+          _ -> []
+        Monad.guard (not (null qualities))
+        (verb, defined) <- modifications Static Filter.Singular False context {Target.self = Text.pack "it"} (Foldable.toList (StaticAbility.modifications a))
+        -- Free: "an additional" where the grant adds to the Equipment's own
+        -- bonus (True-Faith Censer's "As long as equipped creature is a Human,
+        -- it gets an additional +1/+0.").
+        change <- verb : fmap (\rest -> Text.pack "gets an additional " <> rest) (Maybe.maybeToList (Text.stripPrefix (Text.pack "gets ") verb))
+        [Prose.sentence (Text.pack "as long as " <> word <> Text.pack " creature is " <> Prose.listing "and" qualities <> Text.pack ", it " <> change <> defined)]
+      hosted = Filter.Type.HasAttached Filter.Type.IsSource
+      quality f = case f of
+        Filter.Type.HasSupertype s -> Just (Filter.supertype s)
+        Filter.Type.HasColor c -> Just (Filter.color c)
+        Filter.Type.HasSubtype s -> let word = Subtype.subtypeWord s in Just ((if Text.take 1 word `elem` fmap Text.pack ["A", "E", "I", "O", "U"] then Text.pack "an " else Text.pack "a ") <> word)
+        _ -> Nothing
+   in if Set.null (StaticAbility.functionsFrom a) && Maybe.isNothing (StaticAbility.lingers a) && Maybe.isNothing (StaticAbility.name a)
+        then
+          let body = bodyWith (Text.pack " ")
+              bodyWith between context' = do
+                subject <- affected context' attached enchants (StaticAbility.affected a)
+                (verb, defined) <- modifications Static (Target.number subject) False context' (Foldable.toList (StaticAbility.modifications a))
+                [Target.wording subject <> between <> verb <> defined]
+           in case StaticAbility.condition a of
+                -- Free: an ability word the effect earns (Song of Stupefaction's
+                -- fathomless descent).
+                Nothing ->
+                  ( do
+                      stated <- fmap Prose.sentence (body context)
+                      stated : fmap (\word -> word <> stated) (Trigger.effectWord stated)
+                  )
+                    <> hostIs
+                Just c -> do
+                  words' <- Trigger.condition context c
+                  word <- Trigger.abilityWord words'
+                  -- A condition on the source's own status names it first, and
+                  -- what follows calls it "it": "As long as this creature is
+                  -- attacking, it gets +2/+0", "This creature gets +2/+0 as long
+                  -- as it's attacking".
+                  let itself = Trigger.aboutSource c
+                      it = context {Target.self = Text.pack "it"}
+                  stated <- body (if itself then it else context)
+                  full <- body context
+                  -- Free: "also" after the subject where the condition closes
+                  -- the sentence, a later tier of the same grant saying so
+                  -- (Jetmir, Nexus of Revels).
+                  let alsos = bodyWith (Text.pack " also ") context
+                  after <- if itself then fmap (\w -> maybe w (Text.pack "it's " <>) (Text.stripPrefix (Text.pack "it is ") w)) (Trigger.condition it c) else [words']
+                  let opened = if Text.isPrefixOf (Target.self context) stated then stated else Prose.decapitalise stated
+                  -- Free: the condition opens the sentence (Excavating Anurid) or
+                  -- closes it (Kird Ape), and your turn opens it "During your
+                  -- turn" (Blood Burglar) or "As long as it's your turn" (Faithful
+                  -- Pikemaster).
+                  let openings =
+                        [Text.pack "As long as " <> words' <> Text.pack ", "] <> (Monad.guard (words' == Text.pack "it's your turn") *> [Text.pack "During your turn, "])
+                  fmap (\opening -> word <> opening <> opened <> Text.pack ".") openings <> fmap (\closed -> word <> Prose.sentence (closed <> Text.pack " as long as " <> after)) (full : alsos)
+        else []
 
 -- | A face's static abilities and combat restrictions, an unconditional
 -- change to power and toughness and a "can't be blocked" or "can't block" of
@@ -358,32 +355,31 @@ static context attached enchants a
 -- them after the restriction (Whispersilk Cloak).
 evasive :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> [StaticAbility.StaticAbility Ability] -> [CombatRestriction.CombatRestriction] -> ([StaticAbility.StaticAbility Ability], [CombatRestriction.CombatRestriction], [[Text.Text]])
 evasive context attached enchants statics rs =
-  case ( do
-           s <- statics
-           r <- rs
-           (a, restrictions) <- restricts r
-           let ws = together s a restrictions
-           Monad.guard (not (null ws))
-           pure (s, r, ws)
-       ) of
-    (s, r, ws) : _ -> (List.delete s statics, List.delete r rs, [ws])
-    [] -> (statics, rs, [])
-  where
-    restricts r = case r of
-      CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy a b PairwiseFrame.Attacker Nothing Nothing) -> [(a, fmap (Text.pack "can't be blocked" <>) (blockedBy context b))]
-      CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless a Nothing Nothing Nothing) -> [(a, [Text.pack "can't block"])]
-      _ -> []
-    together s a restrictions = do
-      Monad.guard (s == s {StaticAbility.condition = Nothing, StaticAbility.functionsFrom = Set.empty, StaticAbility.lingers = Nothing, StaticAbility.name = Nothing})
-      subject <- affected context attached enchants (StaticAbility.affected s)
-      other <- ruled context attached enchants a
-      Monad.guard (Target.wording subject == Target.wording other)
-      (verb, defined) <- modifications Static (Target.number subject) False context (Foldable.toList (StaticAbility.modifications s))
-      Monad.guard (Text.null defined)
-      restriction <- restrictions
-      let before = Prose.sentence (Target.wording subject <> Text.pack " " <> verb <> Text.pack " and " <> restriction)
-          after = Prose.sentence (Target.wording subject <> Text.pack " " <> restriction <> Text.pack " and " <> verb)
-      if any (Maybe.isJust . keywordOf) (StaticAbility.modifications s) then [after] else [before]
+  let restricts r = case r of
+        CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy a b PairwiseFrame.Attacker Nothing Nothing) -> [(a, fmap (Text.pack "can't be blocked" <>) (blockedBy context b))]
+        CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless a Nothing Nothing Nothing) -> [(a, [Text.pack "can't block"])]
+        _ -> []
+      together s a restrictions = do
+        Monad.guard (s == s {StaticAbility.condition = Nothing, StaticAbility.functionsFrom = Set.empty, StaticAbility.lingers = Nothing, StaticAbility.name = Nothing})
+        subject <- affected context attached enchants (StaticAbility.affected s)
+        other <- ruled context attached enchants a
+        Monad.guard (Target.wording subject == Target.wording other)
+        (verb, defined) <- modifications Static (Target.number subject) False context (Foldable.toList (StaticAbility.modifications s))
+        Monad.guard (Text.null defined)
+        restriction <- restrictions
+        let before = Prose.sentence (Target.wording subject <> Text.pack " " <> verb <> Text.pack " and " <> restriction)
+            after = Prose.sentence (Target.wording subject <> Text.pack " " <> restriction <> Text.pack " and " <> verb)
+        if any (Maybe.isJust . keywordOf) (StaticAbility.modifications s) then [after] else [before]
+   in case ( do
+               s <- statics
+               r <- rs
+               (a, restrictions) <- restricts r
+               let ws = together s a restrictions
+               Monad.guard (not (null ws))
+               pure (s, r, ws)
+           ) of
+        (s, r, ws) : _ -> (List.delete s statics, List.delete r rs, [ws])
+        [] -> (statics, rs, [])
 
 -- | A characteristic-defining ability (CR 604.3) giving the power or
 -- toughness the face prints as a star (CR 208.2): "Nightmare's power and
@@ -418,27 +414,27 @@ defining context power toughness pt = do
 -- restriction with an "unless" or a name, or any other restriction, is not
 -- spelled out here.
 combatRestrictions :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> [CombatRestriction.CombatRestriction] -> [[Text.Text]]
-combatRestrictions context attached enchants rs = case rs of
-  [] -> []
-  CombatRestriction.CantAttack a : CombatRestriction.CantBlock b : rest
-    | a == b -> restricted a (Text.pack "can't attack or block") : combatRestrictions context attached enchants rest
-  CombatRestriction.CantBlock a@(AffectedUnless.MkAffectedUnless affected' Nothing Nothing Nothing) : CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy affected'' (Filter.Type.And []) PairwiseFrame.Attacker Nothing Nothing) : rest
-    | affected' == affected'' -> restricted a (Text.pack "can't block and can't be blocked") : combatRestrictions context attached enchants rest
-  r : rest -> one r : combatRestrictions context attached enchants rest
-  where
-    one r = case r of
-      CombatRestriction.CantAttack a -> restricted a (Text.pack "can't attack")
-      CombatRestriction.CantBlock a -> restricted a (Text.pack "can't block")
-      CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy affected' blockers PairwiseFrame.Attacker Nothing Nothing) -> do
-        subject <- ruled context attached enchants affected'
-        by <- blockedBy context blockers
-        [Prose.sentence (Target.wording subject <> Text.pack " can't be blocked" <> by)]
-      _ -> []
-    restricted a verb = case a of
-      AffectedUnless.MkAffectedUnless affected' Nothing Nothing Nothing -> do
-        subject <- ruled context attached enchants affected'
-        [Prose.sentence (Target.wording subject <> Text.pack " " <> verb)]
-      _ -> []
+combatRestrictions context attached enchants rs =
+  let one r = case r of
+        CombatRestriction.CantAttack a -> restricted a (Text.pack "can't attack")
+        CombatRestriction.CantBlock a -> restricted a (Text.pack "can't block")
+        CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy affected' blockers PairwiseFrame.Attacker Nothing Nothing) -> do
+          subject <- ruled context attached enchants affected'
+          by <- blockedBy context blockers
+          [Prose.sentence (Target.wording subject <> Text.pack " can't be blocked" <> by)]
+        _ -> []
+      restricted a verb = case a of
+        AffectedUnless.MkAffectedUnless affected' Nothing Nothing Nothing -> do
+          subject <- ruled context attached enchants affected'
+          [Prose.sentence (Target.wording subject <> Text.pack " " <> verb)]
+        _ -> []
+   in case rs of
+        [] -> []
+        CombatRestriction.CantAttack a : CombatRestriction.CantBlock b : rest
+          | a == b -> restricted a (Text.pack "can't attack or block") : combatRestrictions context attached enchants rest
+        CombatRestriction.CantBlock a@(AffectedUnless.MkAffectedUnless affected' Nothing Nothing Nothing) : CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy affected'' (Filter.Type.And []) PairwiseFrame.Attacker Nothing Nothing) : rest
+          | affected' == affected'' -> restricted a (Text.pack "can't block and can't be blocked") : combatRestrictions context attached enchants rest
+        r : rest -> one r : combatRestrictions context attached enchants rest
 
 -- | A static ability's rule for players (CR 604.1) making spells of a
 -- description cost more mana to cast (CR 601.2f): "Red spells cost {2} more
@@ -447,28 +443,28 @@ combatRestrictions context attached enchants rs = case rs of
 -- another, any other rule, or one with a condition or a name is not spelled
 -- out here.
 playerRule :: Target.Context -> PlayerStaticAbility.PlayerStaticAbility -> [Text.Text]
-playerRule context a = case a of
-  PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing zones Nothing (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells f Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase k)))
-    | Set.null zones,
-      not (null (ManaCost.unwrap k)),
-      not (any disjoined (conjuncts f)) -> do
-        casters <- case relation of
-          PlayerRelation.AnyPlayer -> [Text.empty]
-          PlayerRelation.Opponent -> [Text.pack " your opponents cast"]
-          PlayerRelation.You -> [Text.pack " you cast"]
-          _ -> []
-        let spell = Filter.noun (Text.pack "spell") (Just (Text.pack "spells"))
-        p <- Filter.phrase f (Target.keyword context)
-        many <- Filter.describe Filter.Plural Target.permanent (Filter.merge p spell)
-        [Prose.sentence (many <> casters <> Text.pack " cost " <> Cost.manaCost k <> Text.pack " more to cast")]
-  _ -> []
-  where
-    conjuncts g = case g of
-      Filter.Type.And gs -> gs
-      _ -> [g]
-    disjoined g = case g of
-      Filter.Type.Or _ -> True
-      _ -> False
+playerRule context a =
+  let conjuncts g = case g of
+        Filter.Type.And gs -> gs
+        _ -> [g]
+      disjoined g = case g of
+        Filter.Type.Or _ -> True
+        _ -> False
+   in case a of
+        PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing zones Nothing (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells f Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase k)))
+          | Set.null zones,
+            not (null (ManaCost.unwrap k)),
+            not (any disjoined (conjuncts f)) -> do
+              casters <- case relation of
+                PlayerRelation.AnyPlayer -> [Text.empty]
+                PlayerRelation.Opponent -> [Text.pack " your opponents cast"]
+                PlayerRelation.You -> [Text.pack " you cast"]
+                _ -> []
+              let spell = Filter.noun (Text.pack "spell") (Just (Text.pack "spells"))
+              p <- Filter.phrase f (Target.keyword context)
+              many <- Filter.describe Filter.Plural Target.permanent (Filter.merge p spell)
+              [Prose.sentence (many <> casters <> Text.pack " cost " <> Cost.manaCost k <> Text.pack " more to cast")]
+        _ -> []
 
 -- | The permanents a rule restricts, as its sentence's subject: as a static
 -- ability's, except that permanents described by their noun alone read
@@ -482,50 +478,50 @@ ruled context attached enchants a = do
 -- object its source is attached to is named by the given word: "enchanted"
 -- (CR 303.4b, CR 303.4m) or "equipped" (CR 301.5a).
 affected :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> Affected.Affected -> [Target.Reference]
-affected context attached enchants a = case a of
-  Affected.Attached
-    | Just word <- attached,
-      [slot] <- enchants -> do
-        -- Free: the enchant ability's filter left out, as
-        -- Parun.Oracle.faceAbilities's host leaves it (Silken Strength's
-        -- "enchanted permanent").
-        (one, _) <- Target.described context slot <> Target.described context slot {TargetSlot.filter = Nothing}
-        [Target.MkReference (word <> Text.pack " " <> one) [] Filter.Singular []]
-  Affected.Matching Filter.Type.IsSource -> [Target.MkReference (Target.self context) [] Filter.Singular []]
-  Affected.Matching f
-    | elem attachedToSource (conjuncts f) -> do
-        word <- Maybe.maybeToList attached
-        -- Described by nothing else, the object is a creature when that is
-        -- all the source attaches to: an Aura enchanting creatures
-        -- (Invisibility), or an Equipment (CR 301.5). Otherwise it is a
-        -- permanent (Teferi's Curse).
-        wording <- case (filter (/= attachedToSource) (conjuncts f), fmap TargetSlot.pool enchants) of
-          ([], [Pool.Creatures]) -> [word <> Text.pack " creature"]
-          ([], []) -> [word <> Text.pack " creature"]
-          -- An Aura that may enchant a noncreature permanent affects its
-          -- host only while that is a creature, by a static ability or a
-          -- restriction alike (Gift of Wrath, Clawing Torment), or so named
-          -- outright (Mists of Littjara's "enchanted creature").
-          ([Filter.Type.HasCardType CardType.Creature], [Pool.Permanents]) ->
-            [Text.pack "as long as " <> word <> Text.pack " permanent is a creature, it", word <> Text.pack " creature"]
-          (rest, _) -> do
-            p <- Filter.phrase (Filter.Type.And rest) (Target.keyword context)
-            one <- Filter.describe Filter.Singular Target.permanent p
-            [word <> Text.pack " " <> one]
-        [Target.MkReference wording [] Filter.Singular []]
-    -- Free, as Parun.Oracle.Effect.modified reads them: the objects together
-    -- or, where they read together, each of them (Coppercoat Vanguard's "Each
-    -- other Human you control gets").
-    | otherwise ->
-        let together = Target.object context Target.Affected (ObjectRef.EachMatching f)
-            each = fmap (\r -> r {Target.number = Filter.Singular}) (Target.object context Target.Each (ObjectRef.EachMatching f))
-         in if null together then [] else together <> each
-  _ -> []
-  where
-    attachedToSource = Filter.Type.HasAttached Filter.Type.IsSource
-    conjuncts g = case g of
-      Filter.Type.And gs -> gs
-      _ -> [g]
+affected context attached enchants a =
+  let attachedToSource = Filter.Type.HasAttached Filter.Type.IsSource
+      conjuncts g = case g of
+        Filter.Type.And gs -> gs
+        _ -> [g]
+   in case a of
+        Affected.Attached
+          | Just word <- attached,
+            [slot] <- enchants -> do
+              -- Free: the enchant ability's filter left out, as
+              -- Parun.Oracle.faceAbilities's host leaves it (Silken Strength's
+              -- "enchanted permanent").
+              (one, _) <- Target.described context slot <> Target.described context slot {TargetSlot.filter = Nothing}
+              [Target.MkReference (word <> Text.pack " " <> one) [] Filter.Singular []]
+        Affected.Matching Filter.Type.IsSource -> [Target.MkReference (Target.self context) [] Filter.Singular []]
+        Affected.Matching f
+          | elem attachedToSource (conjuncts f) -> do
+              word <- Maybe.maybeToList attached
+              -- Described by nothing else, the object is a creature when that is
+              -- all the source attaches to: an Aura enchanting creatures
+              -- (Invisibility), or an Equipment (CR 301.5). Otherwise it is a
+              -- permanent (Teferi's Curse).
+              wording <- case (filter (/= attachedToSource) (conjuncts f), fmap TargetSlot.pool enchants) of
+                ([], [Pool.Creatures]) -> [word <> Text.pack " creature"]
+                ([], []) -> [word <> Text.pack " creature"]
+                -- An Aura that may enchant a noncreature permanent affects its
+                -- host only while that is a creature, by a static ability or a
+                -- restriction alike (Gift of Wrath, Clawing Torment), or so named
+                -- outright (Mists of Littjara's "enchanted creature").
+                ([Filter.Type.HasCardType CardType.Creature], [Pool.Permanents]) ->
+                  [Text.pack "as long as " <> word <> Text.pack " permanent is a creature, it", word <> Text.pack " creature"]
+                (rest, _) -> do
+                  p <- Filter.phrase (Filter.Type.And rest) (Target.keyword context)
+                  one <- Filter.describe Filter.Singular Target.permanent p
+                  [word <> Text.pack " " <> one]
+              [Target.MkReference wording [] Filter.Singular []]
+          -- Free, as Parun.Oracle.Effect.modified reads them: the objects together
+          -- or, where they read together, each of them (Coppercoat Vanguard's "Each
+          -- other Human you control gets").
+          | otherwise ->
+              let together = Target.object context Target.Affected (ObjectRef.EachMatching f)
+                  each = fmap (\r -> r {Target.number = Filter.Singular}) (Target.object context Target.Each (ObjectRef.EachMatching f))
+               in if null together then [] else together <> each
+        _ -> []
 
 -- | What the object a permanent is attached to is called: "enchanted" for an
 -- Aura's, or a creature's with bestow, which is attached as an Aura (CR

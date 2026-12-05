@@ -244,15 +244,15 @@ takeLinked page = do
 -- what the others say stays for later, and each tap taken meanwhile goes to
 -- the handler 'meanwhile' gives, if any.
 nextLinked :: (Stack.HasCallStack) => Page msg -> Int -> IO Linked
-nextLinked page n = takeLinkedWith page ((== n) . link) >>= maybe waiting pure
-  where
-    waiting = do
-      handler <- IORef.readIORef (tapped page)
-      queued <- pending page
-      case handler of
-        Just handle | queued -> next page >>= handle
-        _ -> waitOn page
-      nextLinked page n
+nextLinked page n =
+  let waiting = do
+        handler <- IORef.readIORef (tapped page)
+        queued <- pending page
+        case handler of
+          Just handle | queued -> next page >>= handle
+          _ -> waitOn page
+        nextLinked page n
+   in takeLinkedWith page ((== n) . link) >>= maybe waiting pure
 
 -- | Runs `action`, each tap taken while it waits on a data channel
 -- (nextLinked) given to `handle`: the page stays live while another
@@ -281,29 +281,29 @@ takeLinkedWith page wanted = do
 -- | Moves what the data channels said since last asked onto the page's own
 -- queue.
 gather :: Page msg -> IO ()
-gather page = do
-  received <- fmap (Text.lines . Text.pack . Prim.fromJSString) takeLinks
-  let parsed = foldMap (either (const []) pure . (Common.parse >=> linkedOf)) received
-  Monad.unless (null parsed) . IORef.atomicModifyIORef' (heard page) $ \ls -> (ls <> Seq.fromList parsed, ())
-  where
-    linkedOf value = do
-      fields <- Common.asObject value
-      MkLinked
-        <$> (Common.field "seat" fields >>= Common.asInteger >>= maybe (Left (Text.pack "not a channel")) Right . Integer.toInt)
-        <*> (Common.field "kind" fields >>= Common.asText)
-        <*> (Common.field "text" fields >>= Common.asText)
+gather page =
+  let linkedOf value = do
+        fields <- Common.asObject value
+        MkLinked
+          <$> (Common.field "seat" fields >>= Common.asInteger >>= maybe (Left (Text.pack "not a channel")) Right . Integer.toInt)
+          <*> (Common.field "kind" fields >>= Common.asText)
+          <*> (Common.field "text" fields >>= Common.asText)
+   in do
+        received <- fmap (Text.lines . Text.pack . Prim.fromJSString) takeLinks
+        let parsed = foldMap (either (const []) pure . (Common.parse >=> linkedOf)) received
+        Monad.unless (null parsed) . IORef.atomicModifyIORef' (heard page) $ \ls -> (ls <> Seq.fromList parsed, ())
 
 -- | Data channel `n` as one end of a link (Parun.Web.Link), each message
 -- stamped with this build and one from another build refused.
 channel :: (Stack.HasCallStack) => Page msg -> Text.Text -> Int -> Link.Channel IO
-channel page build n = Link.MkChannel (linkSend n . Link.encode build) receive
-  where
-    receive = do
-      heard' <- nextLinked page n
-      case Text.unpack (kind heard') of
-        "message" -> pure (either (const Nothing) Just (Link.decode build (said heard')))
-        "closed" -> pure Nothing
-        _ -> receive
+channel page build n =
+  let receive = do
+        heard' <- nextLinked page n
+        case Text.unpack (kind heard') of
+          "message" -> pure (either (const Nothing) Just (Link.decode build (said heard')))
+          "closed" -> pure Nothing
+          _ -> receive
+   in Link.MkChannel (linkSend n . Link.encode build) receive
 
 -- | Opens data channel `n`, for a seat a guest plays in a game at this
 -- stage: page.js says "offer" with the link to send them once it is made,
@@ -427,19 +427,19 @@ hearNow page = do
 -- channel 'heeding' names said something, each channel heard (hearing)
 -- read meanwhile.
 waitOn :: (Stack.HasCallStack) => Page msg -> IO ()
-waitOn page = expire >> wait >> expire
-  where
-    expire = do
-      deadline <- IORef.readIORef (due page)
-      now <- Clock.getMonotonicTime
-      Monad.when (any (now >=) deadline) (Exception.Extra.throw Expired.MkExpired)
-      hearNow page
-      heed <- IORef.readIORef (heeded page)
-      holding <- IORef.readIORef (held page)
-      Monad.forM_ heed $ \n -> Monad.unless holding $ do
-        gather page
-        said' <- any ((== n) . link) <$> IORef.readIORef (heard page)
-        Monad.when said' (Exception.Extra.throw Interrupted.MkInterrupted)
+waitOn page =
+  let expire = do
+        deadline <- IORef.readIORef (due page)
+        now <- Clock.getMonotonicTime
+        Monad.when (any (now >=) deadline) (Exception.Extra.throw Expired.MkExpired)
+        hearNow page
+        heed <- IORef.readIORef (heeded page)
+        holding <- IORef.readIORef (held page)
+        Monad.forM_ heed $ \n -> Monad.unless holding $ do
+          gather page
+          said' <- any ((== n) . link) <$> IORef.readIORef (heard page)
+          Monad.when said' (Exception.Extra.throw Interrupted.MkInterrupted)
+   in expire >> wait >> expire
 
 -- | Waits until 'wake' is called: the waiting thread is suspended, and the
 -- page goes on. The import's result is a thunk, forced here.

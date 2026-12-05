@@ -8,7 +8,6 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Continuous as Continuous
@@ -441,64 +440,64 @@ acted context word r = do
 -- onto the battlefield tapped: Gem of Becoming, Krosan Verge. Any other search
 -- is not spelled out here.
 searched :: Target.Context -> Search.Search -> [Predicate.Predicate]
-searched context s
-  | plain,
-    Search.quantity s == Just (Quantity.Literal 1),
-    Seq.null (Search.descriptions s) = do
-      one <- card (Search.filter s)
-      let onto = [Text.pack "put that card onto the battlefield", Text.pack "put it onto the battlefield"]
-          revealed = [Text.pack "reveal it", Text.pack "reveal that card"]
-          onTop = [Text.pack "that card", Text.pack "the card", Text.pack "it"]
-      gone <- case Search.destination s of
-        SearchDestination.Hand -> [Text.pack ", put that card into your hand, then shuffle", Text.pack ", put it into your hand, then shuffle"]
-        SearchDestination.RevealThenHand -> fmap (\r -> Text.pack ", " <> r <> Text.pack ", put it into your hand, then shuffle") revealed
-        -- Free besides: "and" and a sentence of its own for the shuffle
-        -- (Spoils of Victory), commas (Nature's Lore), or "shuffle your
-        -- library" (Perhaps You've Met My Cohort).
-        SearchDestination.Battlefield -> fmap (\o -> Text.pack ", " <> o <> Text.pack ", then shuffle") onto <> [Text.pack " and put that card onto the battlefield. Then shuffle", Text.pack ", put it onto the battlefield, then shuffle your library"]
-        SearchDestination.BattlefieldTapped -> fmap (\o -> Text.pack ", " <> o <> Text.pack " tapped, then shuffle") onto
-        SearchDestination.Top -> fmap (\c -> Text.pack ", then shuffle and put " <> c <> Text.pack " on top") onTop
-        SearchDestination.RevealThenTop -> fmap (\c -> Text.pack ", reveal it, then shuffle and put " <> c <> Text.pack " on top") onTop
+searched context s =
+  let you = PlayerRef.Relative PlayerRelation.You
+      plain =
+        Search.searcher s == you
+          && Search.owner s == you
+          && Search.zones s == Set.singleton Zone.Library
+          && not (Search.outsideTheGame s)
+          && not (Search.upTo s)
+          && Map.null (Search.counters s)
+          && Maybe.isNothing (Search.subject s)
+          && Maybe.isNothing (Search.slot s)
+          && Maybe.isNothing (Search.handSlot s)
+          && Maybe.isNothing (Search.librarySlot s)
+          && Set.null (Search.differentIn s)
+          && not (Search.exactly s)
+          && not (Search.andOr s)
+          && Maybe.isNothing (Search.top s)
+          && Search.selection s == CardSelection.ByChoice
+      card f =
+        described f <> case f of
+          -- Free: "card" after each description, with an article on the later
+          -- ones (Mystical Teachings) or without (Final Frontier).
+          Filter.Type.Or fs@(_ : _ : _) -> do
+            (first, rest) <- Maybe.mapMaybe List.uncons (traverse described fs)
+            articled <- [False, True]
+            [Prose.listing "or" (first : fmap (\d -> if articled then Prose.article d <> Text.pack " " <> d else d) rest)]
+          _ -> []
+      described f = do
+        p <- Filter.phrase f (Target.keyword context)
+        Filter.describe Filter.Singular Target.card (Filter.merge p (Filter.MkPhrase [] [Target.card] []))
+   in case Foldable.toList (Search.descriptions s) of
+        []
+          | plain,
+            Search.quantity s == Just (Quantity.Literal 1) -> do
+              one <- card (Search.filter s)
+              let onto = [Text.pack "put that card onto the battlefield", Text.pack "put it onto the battlefield"]
+                  revealed = [Text.pack "reveal it", Text.pack "reveal that card"]
+                  onTop = [Text.pack "that card", Text.pack "the card", Text.pack "it"]
+              gone <- case Search.destination s of
+                SearchDestination.Hand -> [Text.pack ", put that card into your hand, then shuffle", Text.pack ", put it into your hand, then shuffle"]
+                SearchDestination.RevealThenHand -> fmap (\r -> Text.pack ", " <> r <> Text.pack ", put it into your hand, then shuffle") revealed
+                -- Free besides: "and" and a sentence of its own for the shuffle
+                -- (Spoils of Victory), commas (Nature's Lore), or "shuffle your
+                -- library" (Perhaps You've Met My Cohort).
+                SearchDestination.Battlefield -> fmap (\o -> Text.pack ", " <> o <> Text.pack ", then shuffle") onto <> [Text.pack " and put that card onto the battlefield. Then shuffle", Text.pack ", put it onto the battlefield, then shuffle your library"]
+                SearchDestination.BattlefieldTapped -> fmap (\o -> Text.pack ", " <> o <> Text.pack " tapped, then shuffle") onto
+                SearchDestination.Top -> fmap (\c -> Text.pack ", then shuffle and put " <> c <> Text.pack " on top") onTop
+                SearchDestination.RevealThenTop -> fmap (\c -> Text.pack ", reveal it, then shuffle and put " <> c <> Text.pack " on top") onTop
+                _ -> []
+              [Predicate.MkPredicate Nothing (Text.pack "search your library for " <> Prose.article one <> Text.pack " " <> one <> gone) [] [] Nothing False]
+        descriptions@(_ : _ : _)
+          | plain,
+            Search.filter s == Filter.Type.And [],
+            Search.quantity s == Just (Quantity.Literal (List.genericLength descriptions)) -> do
+              ones <- traverse card descriptions
+              gone <- case Search.destination s of
+                SearchDestination.RevealThenHand -> [Text.pack ". Reveal those cards, put them into your hand, then shuffle"]
+                SearchDestination.BattlefieldTapped -> [Text.pack ", put them onto the battlefield tapped, then shuffle"]
+                _ -> []
+              [Predicate.MkPredicate Nothing (Text.pack "search your library for " <> Prose.listing "and" (fmap (\one -> Prose.article one <> Text.pack " " <> one) ones) <> gone) [] [] Nothing False]
         _ -> []
-      [Predicate.MkPredicate Nothing (Text.pack "search your library for " <> Prose.article one <> Text.pack " " <> one <> gone) [] [] Nothing False]
-  | plain,
-    Search.filter s == Filter.Type.And [],
-    descriptions@(_ : _ : _) <- Foldable.toList (Search.descriptions s),
-    Search.quantity s == Just (Quantity.Literal (List.genericLength descriptions)) = do
-      ones <- traverse card descriptions
-      gone <- case Search.destination s of
-        SearchDestination.RevealThenHand -> [Text.pack ". Reveal those cards, put them into your hand, then shuffle"]
-        SearchDestination.BattlefieldTapped -> [Text.pack ", put them onto the battlefield tapped, then shuffle"]
-        _ -> []
-      [Predicate.MkPredicate Nothing (Text.pack "search your library for " <> Prose.listing "and" (fmap (\one -> Prose.article one <> Text.pack " " <> one) ones) <> gone) [] [] Nothing False]
-  | otherwise = []
-  where
-    you = PlayerRef.Relative PlayerRelation.You
-    plain =
-      Search.searcher s == you
-        && Search.owner s == you
-        && Search.zones s == Set.singleton Zone.Library
-        && not (Search.outsideTheGame s)
-        && not (Search.upTo s)
-        && Map.null (Search.counters s)
-        && Maybe.isNothing (Search.subject s)
-        && Maybe.isNothing (Search.slot s)
-        && Maybe.isNothing (Search.handSlot s)
-        && Maybe.isNothing (Search.librarySlot s)
-        && Set.null (Search.differentIn s)
-        && not (Search.exactly s)
-        && not (Search.andOr s)
-        && Maybe.isNothing (Search.top s)
-        && Search.selection s == CardSelection.ByChoice
-    card f =
-      described f <> case f of
-        -- Free: "card" after each description, with an article on the later
-        -- ones (Mystical Teachings) or without (Final Frontier).
-        Filter.Type.Or fs@(_ : _ : _) -> do
-          (first, rest) <- Maybe.mapMaybe List.uncons (traverse described fs)
-          articled <- [False, True]
-          [Prose.listing "or" (first : fmap (\d -> if articled then Prose.article d <> Text.pack " " <> d else d) rest)]
-        _ -> []
-    described f = do
-      p <- Filter.phrase f (Target.keyword context)
-      Filter.describe Filter.Singular Target.card (Filter.merge p (Filter.MkPhrase [] [Target.card] []))

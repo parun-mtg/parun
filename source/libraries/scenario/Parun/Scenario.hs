@@ -418,11 +418,11 @@ goOn kept at = do
   let others = filter ((/= from) . fst) (keptPauses kept)
       remember taken paused = take pausesKept ((taken, paused) : others)
       walk marks progress = case progress of
-        MkPaused next there later
-          | entriesTaken there >= at -> Just (kept {keptSteps = stepsKept there, keptPauses = remember (entriesTaken there) paused, keptMarks = marked (entriesTaken there) paused marks}, Right next)
-          | otherwise -> walk (marked (entriesTaken there) paused marks) (later there)
-          where
-            paused = MkPausedAt next there later
+        MkPaused next there later ->
+          let paused = MkPausedAt next there later
+           in if entriesTaken there >= at
+                then Just (kept {keptSteps = stepsKept there, keptPauses = remember (entriesTaken there) paused, keptMarks = marked (entriesTaken there) paused marks}, Right next)
+                else walk (marked (entriesTaken there) paused marks) (later there)
         MkDone (finalSteps, final) -> Just (kept {keptSteps = finalSteps, keptPauses = others, keptMarks = marks}, Right final)
         MkHalted _ -> Nothing
   if from == at
@@ -433,52 +433,52 @@ goOn kept at = do
 -- run pauses on the way at the first multiple of markEvery entries and at
 -- each entry after, and marks them (keptMarks).
 fresh :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural.Type.Natural -> Scenario.Scenario -> m (Kept, Either Failure.ScenarioFailure Stop.Stop)
-fresh registry kept stop scenario = do
-  staging <- case Scenario.start scenario of
-    Start.FromBoard board -> fmap (fmap (\placed' -> (placed', pure (Staged.state placed')))) (stage registry board)
-    Start.FromDecks settings entrants starter picked -> fmap (fmap (\(seated, matchup) -> (seated, dealt matchup (Staged.state seated)))) (enter registry settings entrants starter picked)
-  let fromDecks = case Scenario.start scenario of
-        Start.FromBoard _ -> False
-        Start.FromDecks {} -> True
-      steps = keptSteps kept
-      budget = case Scenario.start scenario of
-        Start.FromBoard _ -> stepBudget
-        Start.FromDecks {} -> replayBudget
-      resumed = maybe (Map.lookupMax steps) (`Map.lookupLE` steps) stop
-      -- The first multiple of markEvery at or after the step start resumed at.
-      boundary = let from = maybe 0 fst resumed in from + (markEvery - from `mod` markEvery) `mod` markEvery
-      pausing = if keepingSteps kept then fmap (min boundary) stop else stop
-      keepStep gs = State.modify' $ \rehearsal -> rehearsal {stepsKept = if keepingSteps kept then Map.insert (entriesTaken rehearsal) (gs, rehearsal {stepsKept = Map.empty}) (stepsKept rehearsal) else stepsKept rehearsal, stepsDriven = stepsDriven rehearsal + 1}
-      onward driven = Driver.drive [] scripted (budget - driven) (\gs -> keepStep gs >> finished gs)
-      attempt whole known = do
-        (begin, playing) <- case resumed of
-          Just (_, (gs, rehearsal)) -> pure (rehearsal, onward (stepsDriven rehearsal) gs)
-          Nothing -> do
-            (board, opening) <- either (MkHalted . Failed) pure staging
-            pure ((rehearsalOf (Scenario.timeline scenario) board) {replaying = fromDecks}, opening >>= onward 0)
-        (reached, rehearsal) <- State.runStateT playing begin {reference = Just known, catalogue = whole, stopAt = pausing, stepsKept = steps}
-        let final = Maybe.fromMaybe reached (ended rehearsal)
-        either (MkHalted . Failed) pure (settle rehearsal final)
-        State.evalStateT (mapM_ (expect Nothing final Nothing) (Scenario.final scenario)) rehearsal {depth = 0}
-        pure (stepsKept rehearsal, Stop.MkEnded final)
-      fetching whole known = walking whole known (keptMarks kept) (attempt whole known)
-      -- The run on to its stop past the marks it pauses at first.
-      walking whole known marks progress =
-        let held taken = MkKept known whole (keepingSteps kept) taken (keptPauses kept) marks
-         in case progress of
-              MkHalted (Fetching name) -> fetchInto registry name known >>= either (pure . (,) (held steps) . Left) (fetching whole)
-              MkHalted Enumerating -> Registry.cards registry >>= either (pure . (,) (held steps) . Left . Failure.MkInvalidCorpus) (\every -> fetching (Just every) known)
-              MkHalted (Failed failure) -> pure (held steps, Left failure)
-              MkPaused reached here rest
-                | maybe False (entriesTaken here <) stop -> walking whole known (marked (entriesTaken here) (MkPausedAt reached here rest) marks) (rest here)
-                | otherwise ->
-                    let paused = if keepingSteps kept then take pausesKept ((entriesTaken here, MkPausedAt reached here rest) : filter ((/= entriesTaken here) . fst) (keptPauses kept)) else []
-                        marks' = if keepingSteps kept then marked (entriesTaken here) (MkPausedAt reached here rest) marks else marks
-                     in pure ((held (stepsKept here)) {keptPauses = paused, keptMarks = marks'}, Right reached)
-              MkDone (finalSteps, final) -> pure (held finalSteps, Right final)
-  fetching (keptWhole kept) (keptNames kept)
-  where
-    dealt matchup gs = snd <$> Engine.runGameAsked answerPrompt gs (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)
+fresh registry kept stop scenario =
+  let dealt matchup gs = snd <$> Engine.runGameAsked answerPrompt gs (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)
+   in do
+        staging <- case Scenario.start scenario of
+          Start.FromBoard board -> fmap (fmap (\placed' -> (placed', pure (Staged.state placed')))) (stage registry board)
+          Start.FromDecks settings entrants starter picked -> fmap (fmap (\(seated, matchup) -> (seated, dealt matchup (Staged.state seated)))) (enter registry settings entrants starter picked)
+        let fromDecks = case Scenario.start scenario of
+              Start.FromBoard _ -> False
+              Start.FromDecks {} -> True
+            steps = keptSteps kept
+            budget = case Scenario.start scenario of
+              Start.FromBoard _ -> stepBudget
+              Start.FromDecks {} -> replayBudget
+            resumed = maybe (Map.lookupMax steps) (`Map.lookupLE` steps) stop
+            -- The first multiple of markEvery at or after the step start resumed at.
+            boundary = let from = maybe 0 fst resumed in from + (markEvery - from `mod` markEvery) `mod` markEvery
+            pausing = if keepingSteps kept then fmap (min boundary) stop else stop
+            keepStep gs = State.modify' $ \rehearsal -> rehearsal {stepsKept = if keepingSteps kept then Map.insert (entriesTaken rehearsal) (gs, rehearsal {stepsKept = Map.empty}) (stepsKept rehearsal) else stepsKept rehearsal, stepsDriven = stepsDriven rehearsal + 1}
+            onward driven = Driver.drive [] scripted (budget - driven) (\gs -> keepStep gs >> finished gs)
+            attempt whole known = do
+              (begin, playing) <- case resumed of
+                Just (_, (gs, rehearsal)) -> pure (rehearsal, onward (stepsDriven rehearsal) gs)
+                Nothing -> do
+                  (board, opening) <- either (MkHalted . Failed) pure staging
+                  pure ((rehearsalOf (Scenario.timeline scenario) board) {replaying = fromDecks}, opening >>= onward 0)
+              (reached, rehearsal) <- State.runStateT playing begin {reference = Just known, catalogue = whole, stopAt = pausing, stepsKept = steps}
+              let final = Maybe.fromMaybe reached (ended rehearsal)
+              either (MkHalted . Failed) pure (settle rehearsal final)
+              State.evalStateT (mapM_ (expect Nothing final Nothing) (Scenario.final scenario)) rehearsal {depth = 0}
+              pure (stepsKept rehearsal, Stop.MkEnded final)
+            fetching whole known = walking whole known (keptMarks kept) (attempt whole known)
+            -- The run on to its stop past the marks it pauses at first.
+            walking whole known marks progress =
+              let held taken = MkKept known whole (keepingSteps kept) taken (keptPauses kept) marks
+               in case progress of
+                    MkHalted (Fetching name) -> fetchInto registry name known >>= either (pure . (,) (held steps) . Left) (fetching whole)
+                    MkHalted Enumerating -> Registry.cards registry >>= either (pure . (,) (held steps) . Left . Failure.MkInvalidCorpus) (\every -> fetching (Just every) known)
+                    MkHalted (Failed failure) -> pure (held steps, Left failure)
+                    MkPaused reached here rest
+                      | maybe False (entriesTaken here <) stop -> walking whole known (marked (entriesTaken here) (MkPausedAt reached here rest) marks) (rest here)
+                      | otherwise ->
+                          let paused = if keepingSteps kept then take pausesKept ((entriesTaken here, MkPausedAt reached here rest) : filter ((/= entriesTaken here) . fst) (keptPauses kept)) else []
+                              marks' = if keepingSteps kept then marked (entriesTaken here) (MkPausedAt reached here rest) marks else marks
+                           in pure ((held (stepsKept here)) {keptPauses = paused, keptMarks = marks'}, Right reached)
+                    MkDone (finalSteps, final) -> pure (held finalSteps, Right final)
+        fetching (keptWhole kept) (keptNames kept)
 
 -- | The reference `known` with a name's card and the face it answers to when
 -- chosen (Interpreter.chosenFace) fetched into it.
@@ -502,45 +502,45 @@ data Branching
 -- fetched and the question asked again, where `run` starts over, which takes
 -- the same answers to the same question.
 branch :: (Monad m) => Registry.Registry m -> Natural.Type.Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
-branch registry at onward scenario = do
-  staging <- case Scenario.start scenario of
-    Start.FromBoard board -> fmap (fmap (\placed' -> (placed', Nothing))) (stage registry board)
-    Start.FromDecks settings entrants starter picked -> fmap (fmap (fmap Just)) (enter registry settings entrants starter picked)
-  case staging of
-    Left failure -> pure (Left failure)
-    Right (board, matchup) ->
-      let first = (rehearsalOf (Scenario.timeline scenario) board) {reference = Just Map.empty, replaying = Maybe.isJust matchup, stopAt = Just at}
-          dealt = maybe (pure (Staged.state board)) (fmap snd . Engine.runGameAsked (answerBranch registry onward) (Staged.state board) . Setup.newGame (Resolve.performHandAction Engine.playSubgame)) matchup
-       in Except.runExceptT (State.evalStateT (dealt >>= Driver.drive [] (Answerer.MkAnswerer (answerBranch registry onward)) replayBudget handOver) (MkScripted first))
-  where
-    -- A board's run hands over where `replay` ends it.
-    handOver gs = do
-      standing <- State.get
-      case standing of
-        MkScripted rehearsal | Right True <- settled (State.evalStateT (finished gs) rehearsal) -> False <$ State.put MkOnward
-        _ -> pure False
+branch registry at onward scenario =
+  let -- A board's run hands over where `replay` ends it.
+      handOver gs = do
+        standing <- State.get
+        case standing of
+          MkScripted rehearsal | Right True <- settled (State.evalStateT (finished gs) rehearsal) -> False <$ State.put MkOnward
+          _ -> pure False
+   in do
+        staging <- case Scenario.start scenario of
+          Start.FromBoard board -> fmap (fmap (\placed' -> (placed', Nothing))) (stage registry board)
+          Start.FromDecks settings entrants starter picked -> fmap (fmap (fmap Just)) (enter registry settings entrants starter picked)
+        case staging of
+          Left failure -> pure (Left failure)
+          Right (board, matchup) ->
+            let first = (rehearsalOf (Scenario.timeline scenario) board) {reference = Just Map.empty, replaying = Maybe.isJust matchup, stopAt = Just at}
+                dealt = maybe (pure (Staged.state board)) (fmap snd . Engine.runGameAsked (answerBranch registry onward) (Staged.state board) . Setup.newGame (Resolve.performHandAction Engine.playSubgame)) matchup
+             in Except.runExceptT (State.evalStateT (dealt >>= Driver.drive [] (Answerer.MkAnswerer (answerBranch registry onward)) replayBudget handOver) (MkScripted first))
 
 -- | A branch's question: answered from the timeline until the stop, then by
 -- `onward`.
 answerBranch :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Asked.Asked GameState.GameState r -> State.StateT Branching (Except.ExceptT Failure.ScenarioFailure m) r
-answerBranch registry onward asked = do
-  standing <- State.get
-  case standing of
-    MkOnward -> Trans.lift (Trans.lift (Answerer.unwrap onward asked))
-    MkScripted rehearsal
-      | replaying rehearsal && Map.null (queues rehearsal) && recorded (Asked.prompt asked) -> State.put MkOnward >> again
-      | otherwise -> case settled (State.runStateT (answerPrompt asked) rehearsal) of
-          Right (answered, next) -> answered <$ State.put (MkScripted next)
-          Left (Right _) -> State.put MkOnward >> again
-          Left (Left (Failed failure)) -> Trans.lift (Except.throwE failure)
-          Left (Left (Fetching name)) ->
-            Trans.lift (Trans.lift (fetchInto registry name (Maybe.fromMaybe Map.empty (reference rehearsal))))
-              >>= either (Trans.lift . Except.throwE) (\known -> State.put (MkScripted rehearsal {reference = Just known}) >> again)
-          Left (Left Enumerating) ->
-            Trans.lift (Trans.lift (Registry.cards registry))
-              >>= either (Trans.lift . Except.throwE . Failure.MkInvalidCorpus) (\every -> State.put (MkScripted rehearsal {catalogue = Just every}) >> again)
-  where
-    again = answerBranch registry onward asked
+answerBranch registry onward asked =
+  let again = answerBranch registry onward asked
+   in do
+        standing <- State.get
+        case standing of
+          MkOnward -> Trans.lift (Trans.lift (Answerer.unwrap onward asked))
+          MkScripted rehearsal
+            | replaying rehearsal && Map.null (queues rehearsal) && recorded (Asked.prompt asked) -> State.put MkOnward >> again
+            | otherwise -> case settled (State.runStateT (answerPrompt asked) rehearsal) of
+                Right (answered, next) -> answered <$ State.put (MkScripted next)
+                Left (Right _) -> State.put MkOnward >> again
+                Left (Left (Failed failure)) -> Trans.lift (Except.throwE failure)
+                Left (Left (Fetching name)) ->
+                  Trans.lift (Trans.lift (fetchInto registry name (Maybe.fromMaybe Map.empty (reference rehearsal))))
+                    >>= either (Trans.lift . Except.throwE) (\known -> State.put (MkScripted rehearsal {reference = Just known}) >> again)
+                Left (Left Enumerating) ->
+                  Trans.lift (Trans.lift (Registry.cards registry))
+                    >>= either (Trans.lift . Except.throwE . Failure.MkInvalidCorpus) (\every -> State.put (MkScripted rehearsal {catalogue = Just every}) >> again)
 
 -- | CR 103: each entrant seated in seating order, numbered by its place, its
 -- deck list read and its graveyard order set (CR 404.3), under `settings`'
@@ -776,30 +776,30 @@ settleStartingLife board =
 -- game and dungeons, as setup would have recorded them, each card interned as
 -- a placement's is.
 recordOutsideCards :: (Monad m) => Registry.Registry m -> [(Seat.Seat, PlayerId.PlayerId)] -> Staged.Staged -> m (Either Failure.ScenarioFailure Staged.Staged)
-recordOutsideCards registry seated board = Monad.foldM record (Right board) (decks <> outside <> dungeons)
-  where
-    decks = do
-      (seat, pid) <- seated
-      (name, count) <- Map.toAscList (Seat.startingDeck seat)
-      pure (pid, name, \printingId p -> p {Player.startingDeck = Map.insertWith (+) printingId count (Player.startingDeck p)})
-    outside = do
-      (seat, pid) <- seated
-      (name, count) <- Map.toAscList (Seat.outsideTheGame seat)
-      pure (pid, name, \printingId p -> p {Player.outsideTheGame = Map.insertWith (+) printingId count (Player.outsideTheGame p)})
-    dungeons = do
-      (seat, pid) <- seated
-      name <- Set.toAscList (Seat.dungeons seat)
-      pure (pid, name, \printingId p -> p {Player.dungeons = Set.insert printingId (Player.dungeons p)})
-    record next (pid, name, stamp) = case next of
-      Left failure -> pure (Left failure)
-      Right sofar -> do
-        found <- Registry.fetchCard registry name
-        pure $ case found of
-          Left corpus -> Left (Failure.MkInvalidCorpus corpus)
-          Right Nothing -> Left (Failure.MkUnknownCard name)
-          Right (Just card) ->
-            let (printingId, interned) = Game.intern (Printing.ofCard card) (Staged.state sofar)
-             in Right sofar {Staged.state = interned {GameState.players = Map.adjust (stamp printingId) pid (GameState.players interned)}}
+recordOutsideCards registry seated board =
+  let decks = do
+        (seat, pid) <- seated
+        (name, count) <- Map.toAscList (Seat.startingDeck seat)
+        pure (pid, name, \printingId p -> p {Player.startingDeck = Map.insertWith (+) printingId count (Player.startingDeck p)})
+      outside = do
+        (seat, pid) <- seated
+        (name, count) <- Map.toAscList (Seat.outsideTheGame seat)
+        pure (pid, name, \printingId p -> p {Player.outsideTheGame = Map.insertWith (+) printingId count (Player.outsideTheGame p)})
+      dungeons = do
+        (seat, pid) <- seated
+        name <- Set.toAscList (Seat.dungeons seat)
+        pure (pid, name, \printingId p -> p {Player.dungeons = Set.insert printingId (Player.dungeons p)})
+      record next (pid, name, stamp) = case next of
+        Left failure -> pure (Left failure)
+        Right sofar -> do
+          found <- Registry.fetchCard registry name
+          pure $ case found of
+            Left corpus -> Left (Failure.MkInvalidCorpus corpus)
+            Right Nothing -> Left (Failure.MkUnknownCard name)
+            Right (Just card) ->
+              let (printingId, interned) = Game.intern (Printing.ofCard card) (Staged.state sofar)
+               in Right sofar {Staged.state = interned {GameState.players = Map.adjust (stamp printingId) pid (GameState.players interned)}}
+   in Monad.foldM record (Right board) (decks <> outside <> dungeons)
 
 -- | One unrestricted unit of a type, as a board floats it (CR 106.4).
 plainUnit :: ManaType.ManaType -> ManaUnit.ManaUnit
@@ -845,15 +845,15 @@ stackUpward = reverse . Foldable.toList . Board.stack
 
 -- | Each spell on the board's stack, by its owner, the top one placed last.
 placeStack :: (Monad m) => Registry.Registry m -> Board.Board -> Staged.Staged -> m (Either Failure.ScenarioFailure Staged.Staged)
-placeStack registry board seated = Monad.foldM placeOne (Right seated) (stackUpward board)
-  where
-    placeOne next spell = case next of
-      Left failure -> pure (Left failure)
-      Right sofar -> case Map.lookup (StackPlacement.owner spell) (Staged.seats sofar) of
-        Nothing -> pure (Left (Failure.MkUnknownOwner (StackPlacement.owner spell)))
-        Just owner -> do
-          placed <- placeAll registry Zone.Stack Nothing owner [StackPlacement.placement spell] sofar
-          pure (placed >>= announcePlaced (StackPlacement.placement spell))
+placeStack registry board seated =
+  let placeOne next spell = case next of
+        Left failure -> pure (Left failure)
+        Right sofar -> case Map.lookup (StackPlacement.owner spell) (Staged.seats sofar) of
+          Nothing -> pure (Left (Failure.MkUnknownOwner (StackPlacement.owner spell)))
+          Just owner -> do
+            placed <- placeAll registry Zone.Stack Nothing owner [StackPlacement.placement spell] sofar
+            pure (placed >>= announcePlaced (StackPlacement.placement spell))
+   in Monad.foldM placeOne (Right seated) (stackUpward board)
 
 -- | CR 601.2b-c: the spell just placed holds the modes its selection forces,
 -- as a cast would have stamped them. A board names no mode or target, so a
@@ -934,20 +934,20 @@ placeSeats registry seated board = case seated of
 -- every object exists, and only where Parun.Engine.Attach would allow it. Staging
 -- creates one object per placement, in placementsOf's order, so the two zip.
 attachAll :: [Placement.Placement] -> Staged.Staged -> Either Failure.ScenarioFailure Staged.Staged
-attachAll placements board = Monad.foldM attachOne board (zip (Map.keys (GameState.objects (Staged.state board))) placements)
-  where
-    attachOne sofar (oid, placement) = case Placement.attached placement of
-      Nothing -> Right sofar
-      Just host ->
-        let gs = Staged.state sofar
-            destination = case (Map.lookup host (Staged.objects sofar), Map.lookup host (Staged.seats sofar)) of
-              (Just hostId, _) -> Just (Recipient.ToObject hostId)
-              (_, Just pid) -> Just (Recipient.ToPlayer pid)
-              _ -> Nothing
-         in case destination >>= \recipient -> Attach.attachmentFor oid recipient gs of
-              Nothing -> Left (Failure.MkIllegalAttachment host)
-              Just recipient ->
-                Right sofar {Staged.state = gs {GameState.objects = Map.adjust (\obj -> obj {Object.attachedTo = Just recipient}) oid (GameState.objects gs)}}
+attachAll placements board =
+  let attachOne sofar (oid, placement) = case Placement.attached placement of
+        Nothing -> Right sofar
+        Just host ->
+          let gs = Staged.state sofar
+              destination = case (Map.lookup host (Staged.objects sofar), Map.lookup host (Staged.seats sofar)) of
+                (Just hostId, _) -> Just (Recipient.ToObject hostId)
+                (_, Just pid) -> Just (Recipient.ToPlayer pid)
+                _ -> Nothing
+           in case destination >>= \recipient -> Attach.attachmentFor oid recipient gs of
+                Nothing -> Left (Failure.MkIllegalAttachment host)
+                Just recipient ->
+                  Right sofar {Staged.state = gs {GameState.objects = Map.adjust (\obj -> obj {Object.attachedTo = Just recipient}) oid (GameState.objects gs)}}
+   in Monad.foldM attachOne board (zip (Map.keys (GameState.objects (Staged.state board))) placements)
 
 placeAll :: (Monad m) => Registry.Registry m -> Zone.Zone -> Maybe SideDeck.SideDeck -> PlayerId.PlayerId -> [Placement.Placement] -> Staged.Staged -> m (Either Failure.ScenarioFailure Staged.Staged)
 placeAll registry zone deck owner placements board = case placements of
@@ -1005,12 +1005,12 @@ placeAll registry zone deck owner placements board = case placements of
 -- that allowed it list -- CR 702.168b's and CR 701.58a's ward {2}, else CR
 -- 708.2a's.
 facingFor :: FaceDownReason.FaceDownReason -> Facing.Facing
-facingFor reason = case reason of
-  FaceDownReason.Disguised -> listing
-  FaceDownReason.Cloaked -> listing
-  _ -> Facing.faceDown reason
-  where
-    listing = Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = reason, FaceDownState.listed = FaceDownCharacteristics.disguisedValue, FaceDownState.turnsUpBefore = Set.empty}
+facingFor reason =
+  let listing = Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = reason, FaceDownState.listed = FaceDownCharacteristics.disguisedValue, FaceDownState.turnsUpBefore = Set.empty}
+   in case reason of
+        FaceDownReason.Disguised -> listing
+        FaceDownReason.Cloaked -> listing
+        _ -> Facing.faceDown reason
 
 -- Answering -------------------------------------------------------------------
 
@@ -1149,20 +1149,19 @@ asksAgain answered kind =
 -- a triggered ability's (CR 603.3c-d).
 subChoiceFor :: When.When -> Prompt.Type.Prompt r -> Maybe Label.Label -> Choices.Choices -> Bool
 subChoiceFor key prompt decider choices =
-  decider == Just (When.player key) && case prompt of
-    Prompt.Type.ChooseTargets {} -> holdsTargets
-    Prompt.Type.AnnounceTargets {} -> holdsTargets
-    Prompt.Type.ChooseModes {} -> Maybe.isJust (Choices.modes choices)
-    -- X alone: a count announced beside it (CR 601.2b) is an Answer's.
-    Prompt.Type.ChooseX _ _ _ variable _ _ -> variable == Binding.variableX
-    Prompt.Type.ChooseCost {} -> True
-    Prompt.Type.OrderCostComponents {} -> True
-    Prompt.Type.ChooseManaSource {} -> True
-    Prompt.Type.ChooseExtraManaSource {} -> True
-    Prompt.Type.ChooseManaYield {} -> True
-    _ -> False
-  where
-    holdsTargets = Maybe.isJust (Choices.targets choices) || not (Map.null (Choices.targetsBySlot choices))
+  let holdsTargets = Maybe.isJust (Choices.targets choices) || not (Map.null (Choices.targetsBySlot choices))
+   in decider == Just (When.player key) && case prompt of
+        Prompt.Type.ChooseTargets {} -> holdsTargets
+        Prompt.Type.AnnounceTargets {} -> holdsTargets
+        Prompt.Type.ChooseModes {} -> Maybe.isJust (Choices.modes choices)
+        -- X alone: a count announced beside it (CR 601.2b) is an Answer's.
+        Prompt.Type.ChooseX _ _ _ variable _ _ -> variable == Binding.variableX
+        Prompt.Type.ChooseCost {} -> True
+        Prompt.Type.OrderCostComponents {} -> True
+        Prompt.Type.ChooseManaSource {} -> True
+        Prompt.Type.ChooseExtraManaSource {} -> True
+        Prompt.Type.ChooseManaYield {} -> True
+        _ -> False
 
 answerTopPrompt :: Maybe Label.Label -> Asked.Asked GameState.GameState r -> Run r
 answerTopPrompt decider asked = do
@@ -1409,46 +1408,46 @@ keyAt :: GameState.GameState -> Label.Label -> Run When.When
 keyAt gs label = fmap (When.MkWhen (TurnRegisters.turnNumber (GameState.turn gs)) (TurnRegisters.phase (GameState.turn gs)) label) (State.gets depth)
 
 answerGeneric :: GameState.GameState -> When.When -> Text.Text -> Int -> Timed.Timed -> Prompt.Type.Prompt r -> Run r
-answerGeneric gs key kind index timed prompt = case Timed.entry timed of
-  Entry.Do verb@(Move.Answer answer) -> do
-    popAt key index
-    chosen <- decodeAnswer verb answer
-    allowed <- legalAnswer gs prompt chosen
-    -- An answer outside the offer reaches the engine only when the script says
-    -- it means one (Answer.unoffered), and then it must be outside: a script
-    -- out of line with its prompt fails either way rather than passing on the
-    -- engine's fallback.
-    case (allowed, withinOffer prompt chosen, Answer.unoffered answer) of
-      (False, _, _) -> failWith (Failure.MkUnexpectedActionChoice key verb (kind <> Text.pack ": the rule refuses it") [])
-      (True, True, False) -> pure chosen
-      (True, False, True) -> pure chosen
-      (True, False, False) -> failWith (Failure.MkUnofferedAnswer key verb kind)
-      (True, True, True) -> failWith (Failure.MkOfferedAnswer key verb kind)
-  -- An answer the runner judges, as an interpreter does (legalAnswer), is
-  -- one a refused Answer can carry; the prompt then takes the next entry.
-  Entry.Refuse verb@(Move.Answer answer) -> do
-    popAt key index
-    chosen <- decodeAnswer verb answer
-    allowed <- legalAnswer gs prompt chosen
-    -- One the runner cannot judge goes to the engine, which must ask the same
-    -- prompt again (CR 734.1), as a refused action must: answerPrompt checks
-    -- the next prompt, and settle the end of the run.
-    if allowed && withinOffer prompt chosen
-      then chosen <$ State.modify' (\rehearsal -> rehearsal {refusing = Just (key, verb, kind)})
-      else do
-        found <- takeAnswer gs (Just (When.player key)) kind
-        case found of
-          Just (answerKey, next, nextTimed) -> answerGeneric gs answerKey kind next nextTimed prompt
-          Nothing -> failWith (Failure.MkUnscheduledPrompt (When.depth key) (When.turn key) (When.phase key) (Just (When.player key)) kind [])
-  entry -> failWith (Failure.MkUnexpectedPrompt key entry kind [])
-  where
-    decodeAnswer verb answer =
-      let resolve needs = case needs of
-            Reply.Done a -> pure a
-            Reply.Failed problem -> failWith (Failure.MkUnexpectedActionChoice key verb (kind <> Text.pack ": " <> problem) [])
-            Reply.NeedObject ref k -> resolveObject ref gs >>= resolve . k
-            Reply.NeedPlayer label k -> resolvePlayer label >>= resolve . k
-       in resolve (Reply.decode (Reply.shapeOf prompt) (Answer.with answer))
+answerGeneric gs key kind index timed prompt =
+  let decodeAnswer verb answer =
+        let resolve needs = case needs of
+              Reply.Done a -> pure a
+              Reply.Failed problem -> failWith (Failure.MkUnexpectedActionChoice key verb (kind <> Text.pack ": " <> problem) [])
+              Reply.NeedObject ref k -> resolveObject ref gs >>= resolve . k
+              Reply.NeedPlayer label k -> resolvePlayer label >>= resolve . k
+         in resolve (Reply.decode (Reply.shapeOf prompt) (Answer.with answer))
+   in case Timed.entry timed of
+        Entry.Do verb@(Move.Answer answer) -> do
+          popAt key index
+          chosen <- decodeAnswer verb answer
+          allowed <- legalAnswer gs prompt chosen
+          -- An answer outside the offer reaches the engine only when the script says
+          -- it means one (Answer.unoffered), and then it must be outside: a script
+          -- out of line with its prompt fails either way rather than passing on the
+          -- engine's fallback.
+          case (allowed, withinOffer prompt chosen, Answer.unoffered answer) of
+            (False, _, _) -> failWith (Failure.MkUnexpectedActionChoice key verb (kind <> Text.pack ": the rule refuses it") [])
+            (True, True, False) -> pure chosen
+            (True, False, True) -> pure chosen
+            (True, False, False) -> failWith (Failure.MkUnofferedAnswer key verb kind)
+            (True, True, True) -> failWith (Failure.MkOfferedAnswer key verb kind)
+        -- An answer the runner judges, as an interpreter does (legalAnswer), is
+        -- one a refused Answer can carry; the prompt then takes the next entry.
+        Entry.Refuse verb@(Move.Answer answer) -> do
+          popAt key index
+          chosen <- decodeAnswer verb answer
+          allowed <- legalAnswer gs prompt chosen
+          -- One the runner cannot judge goes to the engine, which must ask the same
+          -- prompt again (CR 734.1), as a refused action must: answerPrompt checks
+          -- the next prompt, and settle the end of the run.
+          if allowed && withinOffer prompt chosen
+            then chosen <$ State.modify' (\rehearsal -> rehearsal {refusing = Just (key, verb, kind)})
+            else do
+              found <- takeAnswer gs (Just (When.player key)) kind
+              case found of
+                Just (answerKey, next, nextTimed) -> answerGeneric gs answerKey kind next nextTimed prompt
+                Nothing -> failWith (Failure.MkUnscheduledPrompt (When.depth key) (When.turn key) (When.phase key) (Just (When.player key)) kind [])
+        entry -> failWith (Failure.MkUnexpectedPrompt key entry kind [])
 
 -- | CR 201.4 / 201.4a: a chosen name must be a card's, and one the prompt's
 -- restriction admits from the chooser's seat. Every other answer passes: the
@@ -1986,15 +1985,14 @@ answerActionChoice key verb choices asked =
 -- `costOffer` name, each read only where given.
 namedCandidate :: Choices.Choices -> CandidateCost.CandidateCost -> Bool
 namedCandidate choices candidate =
-  all ((== Cost.mana (CandidateCost.cost candidate)) . Just) (Choices.cost choices)
-    && all offered (Choices.costOffer choices)
-  where
-    arming = Maybe.isJust (CandidateCost.arms candidate)
-    offered offer = case (offer, CandidateCost.keyword candidate) of
-      (CostOffer.ByKeyword designator, Just keyword) -> Keyword.designates designator keyword
-      (CostOffer.ByNoKeyword, Nothing) -> not arming
-      (CostOffer.Arming, _) -> arming
-      _ -> False
+  let arming = Maybe.isJust (CandidateCost.arms candidate)
+      offered offer = case (offer, CandidateCost.keyword candidate) of
+        (CostOffer.ByKeyword designator, Just keyword) -> Keyword.designates designator keyword
+        (CostOffer.ByNoKeyword, Nothing) -> not arming
+        (CostOffer.Arming, _) -> arming
+        _ -> False
+   in all ((== Cost.mana (CandidateCost.cost candidate)) . Just) (Choices.cost choices)
+        && all offered (Choices.costOffer choices)
 
 -- | Whether a refused action left the state as it found it: the stack and the
 -- acting player's hand unchanged, and no permanent added to their
@@ -2289,58 +2287,58 @@ resolvePlayer label = do
     Nothing -> failWith (Failure.MkNotAPlayer label)
 
 resolveObject :: Reference.Reference -> GameState.GameState -> Run ObjectId.ObjectId
-resolveObject ref gs = case ref of
-  Reference.Labelled label -> do
-    board <- State.gets staged
-    case Map.lookup label (Staged.objects board) of
-      Just oid
-        | Map.member oid (GameState.objects gs) -> pure oid
-        | otherwise -> failWith (Failure.MkUnknownObject ref True)
-      Nothing
-        | Map.member label (Staged.seats board) -> failWith (Failure.MkNotAnObject ref)
-        | otherwise -> failWith (Failure.MkUnknownObject ref False)
-  Reference.Printed existence name occurrence -> case occurrence of
-    0 -> failWith (Failure.MkUnknownObject ref False)
-    _ -> case List.genericDrop (occurrence - 1) (namedObjects existence name gs) of
-      oid : _ -> pure oid
-      [] -> failWith (Failure.MkUnknownObject ref False)
-  Reference.TriggerOf source -> onStack source $ \obj -> case Object.source obj of
-    Source.OfTrigger trigger -> Just (TriggeredAbilitySource.source trigger)
-    _ -> Nothing
-  Reference.AbilityOf source -> onStack source $ \obj -> case Object.source obj of
-    Source.OfAbility ability -> Just (ActivatedAbilitySource.source ability)
-    _ -> Nothing
-  -- Read off the turn's log rather than the stack, so the spell is still named
-  -- once it has resolved or been countered: an effect it left behind keeps it as
-  -- its source.
-  Reference.SpellOf source -> do
-    card <- sourceObject source
-    case List.reverse (castsOf card gs) of
-      oid : _ -> pure oid
-      [] -> failWith (Failure.MkUnknownObject ref False)
-  Reference.OnStack position -> case position of
-    0 -> failWith (Failure.MkUnknownObject ref False)
-    _ -> case List.genericDrop (position - 1) (TurnRegisters.stack (GameState.turn gs)) of
-      oid : _ -> pure oid
-      [] -> failWith (Failure.MkUnknownObject ref False)
-  where
-    onStack source sourceOf = do
-      wanted <- sourceObject source
-      case ( do
-               oid <- TurnRegisters.stack (GameState.turn gs)
-               Just from <- [Game.lookupObject oid gs >>= sourceOf]
-               Monad.guard (from == wanted)
-               pure oid
-           ) of
-        oid : _ -> pure oid
-        [] -> failWith (Failure.MkUnknownObject ref False)
-    -- The source may have left the game since (CR 113.7a), so a label is read
-    -- off the board without asking that its object still exist.
-    sourceObject source = do
-      labels <- State.gets (Staged.objects . staged)
-      case source of
-        Reference.Labelled label | Just oid <- Map.lookup label labels -> pure oid
-        _ -> resolveObject source gs
+resolveObject ref gs =
+  let onStack source sourceOf = do
+        wanted <- sourceObject source
+        case ( do
+                 oid <- TurnRegisters.stack (GameState.turn gs)
+                 Just from <- [Game.lookupObject oid gs >>= sourceOf]
+                 Monad.guard (from == wanted)
+                 pure oid
+             ) of
+          oid : _ -> pure oid
+          [] -> failWith (Failure.MkUnknownObject ref False)
+      -- The source may have left the game since (CR 113.7a), so a label is read
+      -- off the board without asking that its object still exist.
+      sourceObject source = do
+        labels <- State.gets (Staged.objects . staged)
+        case source of
+          Reference.Labelled label | Just oid <- Map.lookup label labels -> pure oid
+          _ -> resolveObject source gs
+   in case ref of
+        Reference.Labelled label -> do
+          board <- State.gets staged
+          case Map.lookup label (Staged.objects board) of
+            Just oid
+              | Map.member oid (GameState.objects gs) -> pure oid
+              | otherwise -> failWith (Failure.MkUnknownObject ref True)
+            Nothing
+              | Map.member label (Staged.seats board) -> failWith (Failure.MkNotAnObject ref)
+              | otherwise -> failWith (Failure.MkUnknownObject ref False)
+        Reference.Printed existence name occurrence -> case occurrence of
+          0 -> failWith (Failure.MkUnknownObject ref False)
+          _ -> case List.genericDrop (occurrence - 1) (namedObjects existence name gs) of
+            oid : _ -> pure oid
+            [] -> failWith (Failure.MkUnknownObject ref False)
+        Reference.TriggerOf source -> onStack source $ \obj -> case Object.source obj of
+          Source.OfTrigger trigger -> Just (TriggeredAbilitySource.source trigger)
+          _ -> Nothing
+        Reference.AbilityOf source -> onStack source $ \obj -> case Object.source obj of
+          Source.OfAbility ability -> Just (ActivatedAbilitySource.source ability)
+          _ -> Nothing
+        -- Read off the turn's log rather than the stack, so the spell is still named
+        -- once it has resolved or been countered: an effect it left behind keeps it as
+        -- its source.
+        Reference.SpellOf source -> do
+          card <- sourceObject source
+          case List.reverse (castsOf card gs) of
+            oid : _ -> pure oid
+            [] -> failWith (Failure.MkUnknownObject ref False)
+        Reference.OnStack position -> case position of
+          0 -> failWith (Failure.MkUnknownObject ref False)
+          _ -> case List.genericDrop (position - 1) (TurnRegisters.stack (GameState.turn gs)) of
+            oid : _ -> pure oid
+            [] -> failWith (Failure.MkUnknownObject ref False)
 
 -- | The spells this card became on the stack this turn (CR 601.2a), oldest
 -- first: each move onto the stack that the card departed for.
@@ -2412,25 +2410,24 @@ resolveSlots gs key verb offered chosen =
 -- (CR 603.3d), so the next entry announces its own counts.
 refuseTargets :: GameState.GameState -> When.When -> Move.Move -> Map.Map SlotName.SlotName (Natural.Type.Natural, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Maybe (Int, Timed.Timed)) -> Run (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
 refuseTargets gs key verb offered chosen select =
-  State.StateT $ \before -> catchHalt (State.runStateT (resolveSlots gs key verb offered chosen) before) $ \stopped -> case stopped of
-    Failed failure | refusedAlready failure -> State.runStateT (recounted stopped) before
-    _ -> MkHalted stopped
-  where
-    recounted stopped = do
-      next <- select
-      let recounts later = Map.filter (> 0) (fmap Natural.length later) /= fmap fst offered
-          submit ref candidates = resolveRecipient gs ref candidates (fmap (either Recipient.ToPlayer Recipient.ToObject) (resolveEither ref gs))
-      case fmap (Timed.entry . snd) next of
-        Just (Entry.Do (Move.ChooseTargets later)) | recounts later -> pure ()
-        Just (Entry.Refuse (Move.ChooseTargets later)) | recounts later -> pure ()
-        _ -> halt stopped
-      Map.traverseWithKey
-        (\slot refs -> fmap Set.fromList (mapM (\ref -> submit ref (maybe Set.empty snd (Map.lookup slot offered))) (Foldable.toList refs)))
-        (Map.filter (not . Seq.null) chosen)
-    refusedAlready failure = case failure of
-      Failure.MkActionNotOffered {} -> True
-      Failure.MkUnofferedObject {} -> True
-      _ -> False
+  let recounted stopped = do
+        next <- select
+        let recounts later = Map.filter (> 0) (fmap Natural.length later) /= fmap fst offered
+            submit ref candidates = resolveRecipient gs ref candidates (fmap (either Recipient.ToPlayer Recipient.ToObject) (resolveEither ref gs))
+        case fmap (Timed.entry . snd) next of
+          Just (Entry.Do (Move.ChooseTargets later)) | recounts later -> pure ()
+          Just (Entry.Refuse (Move.ChooseTargets later)) | recounts later -> pure ()
+          _ -> halt stopped
+        Map.traverseWithKey
+          (\slot refs -> fmap Set.fromList (mapM (\ref -> submit ref (maybe Set.empty snd (Map.lookup slot offered))) (Foldable.toList refs)))
+          (Map.filter (not . Seq.null) chosen)
+      refusedAlready failure = case failure of
+        Failure.MkActionNotOffered {} -> True
+        Failure.MkUnofferedObject {} -> True
+        _ -> False
+   in State.StateT $ \before -> catchHalt (State.runStateT (resolveSlots gs key verb offered chosen) before) $ \stopped -> case stopped of
+        Failed failure | refusedAlready failure -> State.runStateT (recounted stopped) before
+        _ -> MkHalted stopped
 
 -- | Fails the run on a target entry naming a slot its triggered ability does
 -- not have, which a refusal would otherwise pass over as refused already. A
@@ -2561,33 +2558,33 @@ describeObject gs oid = do
 -- or made; one none of those reach as @object@ and its id, which no reference
 -- reads back.
 referenceTo :: Map.Map Label.Label ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Reference.Reference
-referenceTo labels gs oid = case List.find ((== oid) . snd) (Map.toAscList labels) of
-  Just (label, _) -> Reference.Labelled label
-  Nothing -> case Game.cardOf oid gs of
-    Nothing -> case fmap Object.source (Game.lookupObject oid gs) of
-      Just (Source.OfTrigger trigger) -> Reference.TriggerOf (sourceOf (TriggeredAbilitySource.source trigger))
-      Just (Source.OfAbility ability) -> Reference.AbilityOf (sourceOf (ActivatedAbilitySource.source ability))
-      _ -> case ( do
-                    (label, card) <- Map.toAscList labels
-                    Monad.guard (elem oid (castsOf card gs))
-                    pure label
-                ) of
-        label : _ -> Reference.SpellOf (Reference.Labelled label)
-        [] -> maybe (unreached oid) (printed Existence.Departed) (Game.cardOfWithLastKnown oid gs)
-    Just card -> printed Existence.Live card
-  where
-    -- A source is named as the first live object of its name, which is how a
-    -- scenario writes "trigger of Ravenous Rats" (Parun.ScenarioSpec's life
-    -- triggers), and not by the occurrence a departed one would carry.
-    sourceOf source = case List.find ((== source) . snd) (Map.toAscList labels) of
-      Just (label, _) -> Reference.Labelled label
-      Nothing -> case Game.cardOfWithLastKnown source gs of
-        Just card -> Reference.Printed Existence.Live (Face.name (NonEmpty.head (Card.faces card))) 1
-        Nothing -> unreached source
-    printed existence card =
-      let name = Face.name (NonEmpty.head (Card.faces card))
-       in Reference.Printed existence name (Natural.length (takeWhile (/= oid) (namedObjects existence name gs)) + 1)
-    unreached o = Reference.Printed Existence.Live (CardName.MkCardName (Text.pack ("object " <> show (ObjectId.unwrap o)))) 1
+referenceTo labels gs oid =
+  let -- A source is named as the first live object of its name, which is how a
+      -- scenario writes "trigger of Ravenous Rats" (Parun.ScenarioSpec's life
+      -- triggers), and not by the occurrence a departed one would carry.
+      sourceOf source = case List.find ((== source) . snd) (Map.toAscList labels) of
+        Just (label, _) -> Reference.Labelled label
+        Nothing -> case Game.cardOfWithLastKnown source gs of
+          Just card -> Reference.Printed Existence.Live (Face.name (NonEmpty.head (Card.faces card))) 1
+          Nothing -> unreached source
+      printed existence card =
+        let name = Face.name (NonEmpty.head (Card.faces card))
+         in Reference.Printed existence name (Natural.length (takeWhile (/= oid) (namedObjects existence name gs)) + 1)
+      unreached o = Reference.Printed Existence.Live (CardName.MkCardName (Text.pack ("object " <> show (ObjectId.unwrap o)))) 1
+   in case List.find ((== oid) . snd) (Map.toAscList labels) of
+        Just (label, _) -> Reference.Labelled label
+        Nothing -> case Game.cardOf oid gs of
+          Nothing -> case fmap Object.source (Game.lookupObject oid gs) of
+            Just (Source.OfTrigger trigger) -> Reference.TriggerOf (sourceOf (TriggeredAbilitySource.source trigger))
+            Just (Source.OfAbility ability) -> Reference.AbilityOf (sourceOf (ActivatedAbilitySource.source ability))
+            _ -> case ( do
+                          (label, card) <- Map.toAscList labels
+                          Monad.guard (elem oid (castsOf card gs))
+                          pure label
+                      ) of
+              label : _ -> Reference.SpellOf (Reference.Labelled label)
+              [] -> maybe (unreached oid) (printed Existence.Departed) (Game.cardOfWithLastKnown oid gs)
+          Just card -> printed Existence.Live card
 
 -- | Each action's line among `actions`, in their order, as a scenario's Take
 -- and Offered view name it (Parun.Scenario.Offer).

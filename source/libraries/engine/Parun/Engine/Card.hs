@@ -112,95 +112,94 @@ import qualified Parun.Types.TypeLine as TypeLine
 -- that names a card (Parun.Engine.PlayerEffect.prohibitsCasting).
 faceDownFace :: FaceDownCharacteristics.FaceDownCharacteristics (GrantedAbility.GrantedAbility Card.Card) -> Face.Face Card.Card
 faceDownFace listed =
-  Face.MkFace
-    { Face.name = CardName.MkCardName Text.empty,
-      Face.oracleText = Nothing,
-      Face.manaCost = Nothing,
-      Face.typeLine = FaceDownCharacteristics.typeLine listed,
-      Face.power = FaceDownCharacteristics.power listed,
-      Face.toughness = FaceDownCharacteristics.toughness listed,
-      Face.loyalty = Nothing,
-      Face.defense = Nothing,
-      Face.startingIntensity = Nothing,
-      Face.vanguard = Nothing,
-      Face.canBeYourCommander = False,
-      Face.claimsStartingPlayer = False,
-      Face.additionalHand = Nothing,
-      Face.anteOnly = False,
-      Face.circlesTwo = False,
-      Face.deckLimit = Nothing,
-      Face.commanderDeckRules = Set.empty,
-      Face.pregameExile = Nothing,
-      Face.keywords = Map.fromSet (const 1) (FaceDownCharacteristics.keywords listed),
-      Face.colorIndicator = Set.empty,
-      Face.characteristicPT = Nothing,
-      Face.characteristicColors = Nothing,
-      Face.staticAbilities = do
-        GrantedAbility.Static a <- listedAbilities
-        pure a,
-      Face.spell = Face.defaultSpell,
-      Face.activatedAbilities = do
-        GrantedAbility.Activated a <- listedAbilities
-        pure a,
-      Face.replacementEffects = do
-        GrantedAbility.Replacement a <- listedAbilities
-        pure a,
-      Face.triggeredAbilities = do
-        GrantedAbility.Triggered a <- listedAbilities
-        pure a,
-      Face.delayedAbilities = Map.empty,
-      Face.lentKeywords = [],
-      Face.rooms = Seq.empty,
-      Face.dungeonEntryQuality = Nothing,
-      Face.castingPermissions = [],
-      Face.castingRestrictions = [],
-      Face.enchant = [],
-      Face.counterability = Counterability.Counterable,
-      Face.copyability = Copyability.Copyable,
-      Face.additionalCosts = [],
-      Face.additionalCostChoices = [],
-      Face.modeCosts = Map.empty,
-      Face.modeChooser = PlayerRelation.You,
-      Face.maximumX = [],
-      Face.minimumX = 0,
-      Face.alternativeCosts = do
-        GrantedAbility.SelfAlternativeCost a <- listedAbilities
-        pure a,
-      Face.costReductions = do
-        GrantedAbility.SelfCostReduction a <- listedAbilities
-        pure a,
-      Face.playerAbilities = do
-        GrantedAbility.Player a <- listedAbilities
-        pure a,
-      Face.blockRequirements = RuleAbilities.blockRequirements listedRules,
-      Face.blockPermissions = RuleAbilities.blockPermissions listedRules,
-      Face.attackRequirements = RuleAbilities.attackRequirements listedRules,
-      Face.combatRestrictions = RuleAbilities.combatRestrictions listedRules,
-      Face.objectRestrictions = RuleAbilities.objectRestrictions listedRules,
-      Face.untapRestrictions = RuleAbilities.untapRestrictions listedRules,
-      Face.attachRestrictions = RuleAbilities.attachRestrictions listedRules,
-      Face.counterRestrictions = RuleAbilities.counterRestrictions listedRules,
-      Face.keywordCostRestrictions = RuleAbilities.keywordCostRestrictions listedRules,
-      Face.targetRestrictions = RuleAbilities.targetRestrictions listedRules,
-      Face.rulePermissions = RuleAbilities.rulePermissions listedRules,
-      Face.activationProhibitions = RuleAbilities.activationProhibitions listedRules,
-      Face.entryRestrictions = RuleAbilities.entryRestrictions listedRules,
-      Face.attackCosts = RuleAbilities.attackCosts listedRules,
-      Face.blockCosts = RuleAbilities.blockCosts listedRules,
-      Face.counterLimits = RuleAbilities.counterLimits listedRules,
-      Face.mulliganActions = [],
-      Face.openingHandActions = [],
-      Face.gameStartActions = [],
-      Face.specialActions = []
-    }
-  where
-    listedAbilities = FaceDownCharacteristics.abilities listed
-    listedRules =
-      mconcat
-        ( do
-            GrantedAbility.Rules a <- listedAbilities
-            pure a
-        )
+  let listedAbilities = FaceDownCharacteristics.abilities listed
+      listedRules =
+        mconcat
+          ( do
+              GrantedAbility.Rules a <- listedAbilities
+              pure a
+          )
+   in Face.MkFace
+        { Face.name = CardName.MkCardName Text.empty,
+          Face.oracleText = Nothing,
+          Face.manaCost = Nothing,
+          Face.typeLine = FaceDownCharacteristics.typeLine listed,
+          Face.power = FaceDownCharacteristics.power listed,
+          Face.toughness = FaceDownCharacteristics.toughness listed,
+          Face.loyalty = Nothing,
+          Face.defense = Nothing,
+          Face.startingIntensity = Nothing,
+          Face.vanguard = Nothing,
+          Face.canBeYourCommander = False,
+          Face.claimsStartingPlayer = False,
+          Face.additionalHand = Nothing,
+          Face.anteOnly = False,
+          Face.circlesTwo = False,
+          Face.deckLimit = Nothing,
+          Face.commanderDeckRules = Set.empty,
+          Face.pregameExile = Nothing,
+          Face.keywords = Map.fromSet (const 1) (FaceDownCharacteristics.keywords listed),
+          Face.colorIndicator = Set.empty,
+          Face.characteristicPT = Nothing,
+          Face.characteristicColors = Nothing,
+          Face.staticAbilities = do
+            GrantedAbility.Static a <- listedAbilities
+            pure a,
+          Face.spell = Face.defaultSpell,
+          Face.activatedAbilities = do
+            GrantedAbility.Activated a <- listedAbilities
+            pure a,
+          Face.replacementEffects = do
+            GrantedAbility.Replacement a <- listedAbilities
+            pure a,
+          Face.triggeredAbilities = do
+            GrantedAbility.Triggered a <- listedAbilities
+            pure a,
+          Face.delayedAbilities = Map.empty,
+          Face.lentKeywords = [],
+          Face.rooms = Seq.empty,
+          Face.dungeonEntryQuality = Nothing,
+          Face.castingPermissions = [],
+          Face.castingRestrictions = [],
+          Face.enchant = [],
+          Face.counterability = Counterability.Counterable,
+          Face.copyability = Copyability.Copyable,
+          Face.additionalCosts = [],
+          Face.additionalCostChoices = [],
+          Face.modeCosts = Map.empty,
+          Face.modeChooser = PlayerRelation.You,
+          Face.maximumX = [],
+          Face.minimumX = 0,
+          Face.alternativeCosts = do
+            GrantedAbility.SelfAlternativeCost a <- listedAbilities
+            pure a,
+          Face.costReductions = do
+            GrantedAbility.SelfCostReduction a <- listedAbilities
+            pure a,
+          Face.playerAbilities = do
+            GrantedAbility.Player a <- listedAbilities
+            pure a,
+          Face.blockRequirements = RuleAbilities.blockRequirements listedRules,
+          Face.blockPermissions = RuleAbilities.blockPermissions listedRules,
+          Face.attackRequirements = RuleAbilities.attackRequirements listedRules,
+          Face.combatRestrictions = RuleAbilities.combatRestrictions listedRules,
+          Face.objectRestrictions = RuleAbilities.objectRestrictions listedRules,
+          Face.untapRestrictions = RuleAbilities.untapRestrictions listedRules,
+          Face.attachRestrictions = RuleAbilities.attachRestrictions listedRules,
+          Face.counterRestrictions = RuleAbilities.counterRestrictions listedRules,
+          Face.keywordCostRestrictions = RuleAbilities.keywordCostRestrictions listedRules,
+          Face.targetRestrictions = RuleAbilities.targetRestrictions listedRules,
+          Face.rulePermissions = RuleAbilities.rulePermissions listedRules,
+          Face.activationProhibitions = RuleAbilities.activationProhibitions listedRules,
+          Face.entryRestrictions = RuleAbilities.entryRestrictions listedRules,
+          Face.attackCosts = RuleAbilities.attackCosts listedRules,
+          Face.blockCosts = RuleAbilities.blockCosts listedRules,
+          Face.counterLimits = RuleAbilities.counterLimits listedRules,
+          Face.mulliganActions = [],
+          Face.openingHandActions = [],
+          Face.gameStartActions = [],
+          Face.specialActions = []
+        }
 
 -- The face a card shows where nothing has singled out one half for itself. WHICH
 -- face that is, is exactly what the layout decides, and the three rules disagree:
@@ -728,17 +727,21 @@ definedBox ::
   (Face.Face Card.Card -> Maybe Quantity.Quantity) ->
   (CharacteristicPT.CharacteristicPT -> Quantity.Quantity) ->
   (Maybe Quantity.Quantity, Maybe Quantity.Quantity)
-definedBox l r box slot
-  | defines leftBox leftAbility = (leftBox, leftAbility)
-  | defines rightBox rightAbility = (rightBox, rightAbility)
-  | Maybe.isJust leftBox = (leftBox, leftAbility)
-  | otherwise = (rightBox, rightAbility)
-  where
-    leftBox = box l
-    rightBox = box r
-    leftAbility = fmap slot (Face.characteristicPT l)
-    rightAbility = fmap slot (Face.characteristicPT r)
-    defines b ability = Maybe.isJust ability && any Star.containsStar b
+definedBox l r box slot =
+  let leftBox = box l
+      rightBox = box r
+      leftAbility = fmap slot (Face.characteristicPT l)
+      rightAbility = fmap slot (Face.characteristicPT r)
+      defines b ability = Maybe.isJust ability && any Star.containsStar b
+   in if defines leftBox leftAbility
+        then (leftBox, leftAbility)
+        else
+          if defines rightBox rightAbility
+            then (rightBox, rightAbility)
+            else
+              if Maybe.isJust leftBox
+                then (leftBox, leftAbility)
+                else (rightBox, rightAbility)
 
 -- CR 202.1b: "Some objects have no mana cost. This normally includes all land
 -- cards." So Nothing is no mana cost at all, not a zero one, and two Nothings
@@ -2000,26 +2003,25 @@ foldEnchant :: [TargetSlot.TargetSlot] -> Maybe TargetSlot.TargetSlot
 foldEnchant slots = case slots of
   [] -> Nothing
   first : rest ->
-    Just
-      ( case poolMeet (fmap TargetSlot.pool (first : rest)) of
-          Just meet ->
-            first
-              { TargetSlot.pool = meet,
-                TargetSlot.filter = allOf TargetSlot.filter,
-                TargetSlot.asCast = allOf TargetSlot.asCast
-              }
-          -- The empty disjunction, which matches nothing: no candidate for CR
-          -- 601.2c to choose, so CR 303.4a leaves the spell uncastable, CR 303.4g
-          -- keeps an entering one where it is and CR 704.5m bins one attached.
-          -- A fence rather than a proven arm: the lint poolMeet names keeps
-          -- every card off it, so no test observes it.
-          Nothing -> first {TargetSlot.filter = Just (Filter.Or [])}
-      )
-    where
-      allOf field = case Maybe.mapMaybe field (first : rest) of
-        [] -> Nothing
-        [one] -> Just one
-        many -> Just (Filter.And many)
+    let allOf field = case Maybe.mapMaybe field (first : rest) of
+          [] -> Nothing
+          [one] -> Just one
+          many -> Just (Filter.And many)
+     in Just
+          ( case poolMeet (fmap TargetSlot.pool (first : rest)) of
+              Just meet ->
+                first
+                  { TargetSlot.pool = meet,
+                    TargetSlot.filter = allOf TargetSlot.filter,
+                    TargetSlot.asCast = allOf TargetSlot.asCast
+                  }
+              -- The empty disjunction, which matches nothing: no candidate for CR
+              -- 601.2c to choose, so CR 303.4a leaves the spell uncastable, CR 303.4g
+              -- keeps an entering one where it is and CR 704.5m bins one attached.
+              -- A fence rather than a proven arm: the lint poolMeet names keeps
+              -- every card off it, so no test observes it.
+              Nothing -> first {TargetSlot.filter = Just (Filter.Or [])}
+          )
 
 -- The pool among these that every other one CONTAINS, if one does: the
 -- intersection CR 702.5c asks for whenever the pools are nested (enchant

@@ -56,17 +56,17 @@ longest = 20
 -- line-breaking characters, its runs of white space made single spaces, and
 -- cut to 'longest' characters.
 cleaned :: Text.Text -> Text.Text
-cleaned = Text.strip . Text.take longest . Text.unwords . Text.words . Text.filter kept
-  where
-    kept c = case Char.generalCategory c of
-      Char.Control -> False
-      Char.Format -> False
-      Char.LineSeparator -> False
-      Char.ParagraphSeparator -> False
-      Char.Surrogate -> False
-      Char.PrivateUse -> False
-      Char.NotAssigned -> False
-      _ -> True
+cleaned =
+  let kept c = case Char.generalCategory c of
+        Char.Control -> False
+        Char.Format -> False
+        Char.LineSeparator -> False
+        Char.ParagraphSeparator -> False
+        Char.Surrogate -> False
+        Char.PrivateUse -> False
+        Char.NotAssigned -> False
+        _ -> True
+   in Text.strip . Text.take longest . Text.unwords . Text.words . Text.filter kept
 
 -- | Whether a name is one the game gives a seat itself, in any case: "You",
 -- or "Player" and a number.
@@ -97,13 +97,12 @@ initial = Text.toUpper . Text.take 1 . text
 -- else the fallback.
 labels :: [(Text.Text, Maybe Name)] -> [Text.Text]
 labels seats =
-  do
-    (n, (fallback, named)) <- zip [1 :: Int ..] seats
-    pure (maybe fallback (\name -> if Map.findWithDefault 0 (key name) counts > 1 then text name <> Text.pack (" (seat " <> show n <> ")") else text name) named)
-  where
-    key = Text.toCaseFold . text
-    counts :: Map.Map Text.Text Int
-    counts = Map.fromListWith (+) (fmap (\name -> (key name, 1)) (Maybe.mapMaybe snd seats))
+  let key = Text.toCaseFold . text
+      counts :: Map.Map Text.Text Int
+      counts = Map.fromListWith (+) (fmap (\name -> (key name, 1)) (Maybe.mapMaybe snd seats))
+   in do
+        (n, (fallback, named)) <- zip [1 :: Int ..] seats
+        pure (maybe fallback (\name -> if Map.findWithDefault 0 (key name) counts > 1 then text name <> Text.pack (" (seat " <> show n <> ")") else text name) named)
 
 -- | What a game calls each of these seats, in seat order: each named one
 -- by its label ('labels'), the rest left to their numbers.
@@ -123,9 +122,9 @@ wired = listed Monad.<=< onWire
 
 -- | The listed names no seat of these holds.
 free :: [Maybe Name] -> [Text.Text]
-free held = filter (\t -> Text.toCaseFold t `notElem` taken) roster
-  where
-    taken = fmap (Text.toCaseFold . text) (Maybe.catMaybes held)
+free held =
+  let taken = fmap (Text.toCaseFold . text) (Maybe.catMaybes held)
+   in filter (\t -> Text.toCaseFold t `notElem` taken) roster
 
 -- | The listed name a draw of `r` (any number) picks of those no seat of
 -- these holds ('free'); none once every one is held.

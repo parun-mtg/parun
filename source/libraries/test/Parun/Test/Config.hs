@@ -45,18 +45,18 @@ fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [Flag.Flag] -> m Config
 fromFlags = Monad.foldM applyFlag initial
 
 applyFlag :: (Stack.HasCallStack, Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
-applyFlag config flag = case flag of
-  Flag.Data d -> pure config {dataRoot = DataRoot.MkDataRoot d}
-  Flag.FailFast b -> pure config {failFast = b}
-  Flag.Help b -> pure config {help = b}
-  Flag.Json file -> pure config {json = Just file}
-  Flag.List b -> pure config {list = b}
-  Flag.Pattern p -> pure config {patterns = patterns config <> [Text.pack p]}
-  Flag.Seed k -> maybe (invalid $ "not a seed: " <> k) (\x -> pure config {seed = Just x}) . Key.fromHex $ Text.pack k
-  Flag.Timeout d -> maybe (invalid $ "not a duration: " <> d) (\n -> pure config {timeout = Just n}) $ duration d
-  where
-    invalid :: (Stack.HasCallStack, Catch.MonadThrow m1) => String -> m1 a
-    invalid problem = Exception.Extra.throw $ InvalidOption.MkInvalidOption problem
+applyFlag config flag =
+  let invalid :: (Stack.HasCallStack, Catch.MonadThrow m1) => String -> m1 a
+      invalid problem = Exception.Extra.throw $ InvalidOption.MkInvalidOption problem
+   in case flag of
+        Flag.Data d -> pure config {dataRoot = DataRoot.MkDataRoot d}
+        Flag.FailFast b -> pure config {failFast = b}
+        Flag.Help b -> pure config {help = b}
+        Flag.Json file -> pure config {json = Just file}
+        Flag.List b -> pure config {list = b}
+        Flag.Pattern p -> pure config {patterns = patterns config <> [Text.pack p]}
+        Flag.Seed k -> maybe (invalid $ "not a seed: " <> k) (\x -> pure config {seed = Just x}) . Key.fromHex $ Text.pack k
+        Flag.Timeout d -> maybe (invalid $ "not a duration: " <> d) (\n -> pure config {timeout = Just n}) $ duration d
 
 -- | A duration in microseconds: a count of seconds, or of the unit it ends in.
 duration :: String -> Maybe Natural.Natural

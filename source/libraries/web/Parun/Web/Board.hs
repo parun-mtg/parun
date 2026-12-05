@@ -309,121 +309,120 @@ seatArea naming marks board own s =
 
 seatHead :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> Bool -> SeatView.SeatView -> Html.Html msg
 seatHead naming marks board own s =
-  let pid = SeatView.player s
-      label = if own then Text.pack "You" else name naming pid
-      lifeBox = Element.keyed "span" ["life"] [Element.attr "title" (Text.pack "Life"), Element.attr "data-seat-life" (Text.pack (show (PlayerId.unwrap pid)))] [(Text.pack (show (SeatView.life s)), Element.el "span" ["value"] [] [Element.string (show (SeatView.life s))])]
-      -- A seat that may be chosen is a button, ringed as a tile is.
-      identity = case seat marks pid of
-        Just cue -> Element.button (["who"] <> Card.marks cue) (Card.tap cue) [Element.el "span" ["seat-name"] [] [Element.text label], lifeBox]
-        Nothing -> Element.el "div" ["who"] [] [Element.el "span" ["seat-name"] [] [Element.text label], lifeBox]
-      chip cls k v tip =
-        Element.el
-          "span"
-          ["count", cls]
-          [Element.attr "title" (Text.pack tip)]
-          ([Element.el "span" ["k"] [] [Element.string k]] <> (Monad.guard (not (null v)) *> [Element.string v]))
-      counterWord = Text.unpack . Oracle.Cost.playerCounterWord
-      -- CR 903.10a: the combat damage each commander has dealt the seat, in
-      -- one quiet chip by the most any one has dealt, opening to each by its
-      -- name up to its comma; nothing until one has.
-      whose owner = if owner == PlayerView.viewer board then "your" else Text.unpack (name naming owner) <> "'s"
-      dealtBy =
-        do
-          (owner, dealt) <- Map.toList (SeatView.commanderDamage s)
-          (commander, n) <- Map.toList dealt
-          Monad.guard (n > 0)
-          pure (owner, commander, n)
-      dealtLine (owner, commander, n) =
-        Element.el
-          "span"
-          ["dealt"]
-          [Element.attr "title" (Text.pack ("Combat damage dealt by " <> Text.unpack (CardName.unwrap commander) <> ", " <> whose owner <> " commander (CR 903.10a)"))]
-          [Element.el "span" ["k"] [] [Element.string (takeWhile (/= ',') (Text.unpack (CardName.unwrap commander)))], Element.string (show n)]
-      commanderDamage =
-        do
-          let most = maximum (0 : fmap (\(_, _, n) -> n) dealtBy)
-          Monad.guard (not (null dealtBy))
-          List.singleton
-            ( Element.el
-                "details"
-                ["count", "commander-damage"]
-                []
-                [ Element.el
-                    "summary"
-                    []
-                    [Element.attr "title" (Text.pack "Commander damage: the most one commander has dealt (CR 903.10a)"), Element.attr "aria-label" (Text.pack (show most <> " commander damage"))]
-                    [Icon.icon [] Icon.MkCombat, Element.string (show most)],
-                  Element.el "span" ["dealt-by"] [] (fmap dealtLine dealtBy)
-                ]
-            )
-      -- The seat's team (CR 808.1), designations (CR 726.1, 727.1,
-      -- 701.54c, 702.179b, 702.131c, 702.195b, 309.7) and player counters
-      -- (CR 122.1).
-      designations =
-        ( do
-            Just team <- [SeatView.team s]
-            pure (chip "team" (Text.unpack (Wording.team team)) "" ("On " <> Text.unpack (Wording.team team) <> " (CR 808.1)"))
-        )
-          <> ( do
-                 Monad.guard (PlayerView.monarch board == Just pid)
-                 [Element.el "span" ["count", "monarch"] [Element.attr "title" (Text.pack "The monarch draws a card at the beginning of their end step (CR 726)")] [Element.el "span" ["k"] [] [Icon.icon [] Icon.MkCrown, Element.string " Monarch"]]]
-             )
-          <> ( do
-                 Monad.guard (PlayerView.initiative board == Just pid)
-                 [chip "initiative" "Initiative" "" "Has the initiative: ventures into Undercity on taking it and at their upkeep (CR 727)"]
-             )
-          <> ( do
-                 Monad.guard (SeatView.ringTemptations s > 0)
-                 [chip "ring" "The Ring" (show (SeatView.ringTemptations s)) "Times the Ring has tempted this player (CR 701.54)"]
-             )
-          <> ( do
-                 Just n <- [SeatView.speed s]
-                 pure (chip "speed" "Speed" (show n) "Speed (CR 702.179)")
-             )
-          <> fmap (\d -> chip "blessing" (designationName d) "" (designationTip d)) (Set.toList (SeatView.designations s))
-          <> ( do
-                 Monad.guard (SeatView.completedDungeons s > 0)
-                 [chip "dungeons" "Dungeons" (show (SeatView.completedDungeons s)) "Dungeons completed (CR 309.7)"]
-             )
-          <> fmap (\(kind, n) -> chip (if kind == PlayerCounterKind.Poison then "poison" else "player-counter") (capitalized (counterWord kind)) (show n) (counterWord kind <> " counters")) (filter (\(_, n) -> n > 0) (Map.toList (SeatView.counters s)))
-      -- CR 102.1 / 117.1: whose turn it is and who holds priority.
-      holding =
-        (Monad.guard ((PlayerView.active board == pid) && PlayerView.begun board) *> [chip "turn" (if own then "Your turn" else "Their turn") "" "Whose turn it is: the active player (CR 102.1)"])
-          <> (Monad.guard (PlayerView.priority board == Just pid) *> [chip "priority" (if own then "You have priority" else "Has priority") "" "Holds priority (CR 117.1)"])
-      pool = Mana.unwrap (SeatView.manaPool s)
-      aimed = Card.targetingPlayer board pid
-   in Element.el
-        "div"
-        (["seat-head"] <> (Monad.guard (not (null aimed)) *> ["targeted"]))
-        (Monad.guard (not (null aimed)) *> [Element.attr "title" (Text.pack "Targeted by " <> Wording.listing aimed)])
-        $ [ identity,
+  let unit u = Text.pack "{" <> Wording.manaType (ManaUnit.manaType u) <> Text.pack "}"
+   in let pid = SeatView.player s
+          label = if own then Text.pack "You" else name naming pid
+          lifeBox = Element.keyed "span" ["life"] [Element.attr "title" (Text.pack "Life"), Element.attr "data-seat-life" (Text.pack (show (PlayerId.unwrap pid)))] [(Text.pack (show (SeatView.life s)), Element.el "span" ["value"] [] [Element.string (show (SeatView.life s))])]
+          -- A seat that may be chosen is a button, ringed as a tile is.
+          identity = case seat marks pid of
+            Just cue -> Element.button (["who"] <> Card.marks cue) (Card.tap cue) [Element.el "span" ["seat-name"] [] [Element.text label], lifeBox]
+            Nothing -> Element.el "div" ["who"] [] [Element.el "span" ["seat-name"] [] [Element.text label], lifeBox]
+          chip cls k v tip =
             Element.el
-              "div"
-              ["counts"]
-              []
-              ( holding
-                  <> commanderDamage
-                  <> [ chip "zone" "Hand" (show (SeatView.handSize s)) "Cards in hand",
-                       chip "zone" "Library" (show (SeatView.librarySize s)) "Cards in library"
-                     ]
-                  <> pile naming marks board "Graveyard" (SeatView.graveyard s)
-                  <> pile naming marks board "Exile" (SeatView.exile s)
-                  <> pile naming marks board "Ante" (SeatView.ante s)
-                  <> designations
-              )
-          ]
-          <> ( do
-                 Monad.guard (not (null pool))
-                 [Element.el "div" ["pool"] [Element.attr "title" (Text.pack "Mana pool")] (Element.el "span" ["k"] [] [Element.string "Pool"] : concatMap (Web.Mana.rich . unit) pool)]
-             )
-          <> ( do
-                 Monad.guard (not own)
-                 Monad.guard (not (null (SeatView.hand s)))
-                 [Element.el "div" ["seen"] [] (Element.el "span" ["k"] [] [Element.string "Seen in hand"] : fmap (\o -> Card.tile naming board (object marks o) o) (Wording.handOrder board (SeatView.hand s)))]
-             )
-          <> (Monad.guard (not (null (SeatView.library s))) *> [Element.el "div" ["seen"] [] (Element.el "span" ["k"] [] [Element.string "Library, top first"] : fmap (\o -> Card.tile naming board (object marks o) o) (SeatView.library s))])
-  where
-    unit u = Text.pack "{" <> Wording.manaType (ManaUnit.manaType u) <> Text.pack "}"
+              "span"
+              ["count", cls]
+              [Element.attr "title" (Text.pack tip)]
+              ([Element.el "span" ["k"] [] [Element.string k]] <> (Monad.guard (not (null v)) *> [Element.string v]))
+          counterWord = Text.unpack . Oracle.Cost.playerCounterWord
+          -- CR 903.10a: the combat damage each commander has dealt the seat, in
+          -- one quiet chip by the most any one has dealt, opening to each by its
+          -- name up to its comma; nothing until one has.
+          whose owner = if owner == PlayerView.viewer board then "your" else Text.unpack (name naming owner) <> "'s"
+          dealtBy =
+            do
+              (owner, dealt) <- Map.toList (SeatView.commanderDamage s)
+              (commander, n) <- Map.toList dealt
+              Monad.guard (n > 0)
+              pure (owner, commander, n)
+          dealtLine (owner, commander, n) =
+            Element.el
+              "span"
+              ["dealt"]
+              [Element.attr "title" (Text.pack ("Combat damage dealt by " <> Text.unpack (CardName.unwrap commander) <> ", " <> whose owner <> " commander (CR 903.10a)"))]
+              [Element.el "span" ["k"] [] [Element.string (takeWhile (/= ',') (Text.unpack (CardName.unwrap commander)))], Element.string (show n)]
+          commanderDamage =
+            do
+              let most = maximum (0 : fmap (\(_, _, n) -> n) dealtBy)
+              Monad.guard (not (null dealtBy))
+              List.singleton
+                ( Element.el
+                    "details"
+                    ["count", "commander-damage"]
+                    []
+                    [ Element.el
+                        "summary"
+                        []
+                        [Element.attr "title" (Text.pack "Commander damage: the most one commander has dealt (CR 903.10a)"), Element.attr "aria-label" (Text.pack (show most <> " commander damage"))]
+                        [Icon.icon [] Icon.MkCombat, Element.string (show most)],
+                      Element.el "span" ["dealt-by"] [] (fmap dealtLine dealtBy)
+                    ]
+                )
+          -- The seat's team (CR 808.1), designations (CR 726.1, 727.1,
+          -- 701.54c, 702.179b, 702.131c, 702.195b, 309.7) and player counters
+          -- (CR 122.1).
+          designations =
+            ( do
+                Just team <- [SeatView.team s]
+                pure (chip "team" (Text.unpack (Wording.team team)) "" ("On " <> Text.unpack (Wording.team team) <> " (CR 808.1)"))
+            )
+              <> ( do
+                     Monad.guard (PlayerView.monarch board == Just pid)
+                     [Element.el "span" ["count", "monarch"] [Element.attr "title" (Text.pack "The monarch draws a card at the beginning of their end step (CR 726)")] [Element.el "span" ["k"] [] [Icon.icon [] Icon.MkCrown, Element.string " Monarch"]]]
+                 )
+              <> ( do
+                     Monad.guard (PlayerView.initiative board == Just pid)
+                     [chip "initiative" "Initiative" "" "Has the initiative: ventures into Undercity on taking it and at their upkeep (CR 727)"]
+                 )
+              <> ( do
+                     Monad.guard (SeatView.ringTemptations s > 0)
+                     [chip "ring" "The Ring" (show (SeatView.ringTemptations s)) "Times the Ring has tempted this player (CR 701.54)"]
+                 )
+              <> ( do
+                     Just n <- [SeatView.speed s]
+                     pure (chip "speed" "Speed" (show n) "Speed (CR 702.179)")
+                 )
+              <> fmap (\d -> chip "blessing" (designationName d) "" (designationTip d)) (Set.toList (SeatView.designations s))
+              <> ( do
+                     Monad.guard (SeatView.completedDungeons s > 0)
+                     [chip "dungeons" "Dungeons" (show (SeatView.completedDungeons s)) "Dungeons completed (CR 309.7)"]
+                 )
+              <> fmap (\(kind, n) -> chip (if kind == PlayerCounterKind.Poison then "poison" else "player-counter") (capitalized (counterWord kind)) (show n) (counterWord kind <> " counters")) (filter (\(_, n) -> n > 0) (Map.toList (SeatView.counters s)))
+          -- CR 102.1 / 117.1: whose turn it is and who holds priority.
+          holding =
+            (Monad.guard ((PlayerView.active board == pid) && PlayerView.begun board) *> [chip "turn" (if own then "Your turn" else "Their turn") "" "Whose turn it is: the active player (CR 102.1)"])
+              <> (Monad.guard (PlayerView.priority board == Just pid) *> [chip "priority" (if own then "You have priority" else "Has priority") "" "Holds priority (CR 117.1)"])
+          pool = Mana.unwrap (SeatView.manaPool s)
+          aimed = Card.targetingPlayer board pid
+       in Element.el
+            "div"
+            (["seat-head"] <> (Monad.guard (not (null aimed)) *> ["targeted"]))
+            (Monad.guard (not (null aimed)) *> [Element.attr "title" (Text.pack "Targeted by " <> Wording.listing aimed)])
+            $ [ identity,
+                Element.el
+                  "div"
+                  ["counts"]
+                  []
+                  ( holding
+                      <> commanderDamage
+                      <> [ chip "zone" "Hand" (show (SeatView.handSize s)) "Cards in hand",
+                           chip "zone" "Library" (show (SeatView.librarySize s)) "Cards in library"
+                         ]
+                      <> pile naming marks board "Graveyard" (SeatView.graveyard s)
+                      <> pile naming marks board "Exile" (SeatView.exile s)
+                      <> pile naming marks board "Ante" (SeatView.ante s)
+                      <> designations
+                  )
+              ]
+              <> ( do
+                     Monad.guard (not (null pool))
+                     [Element.el "div" ["pool"] [Element.attr "title" (Text.pack "Mana pool")] (Element.el "span" ["k"] [] [Element.string "Pool"] : concatMap (Web.Mana.rich . unit) pool)]
+                 )
+              <> ( do
+                     Monad.guard (not own)
+                     Monad.guard (not (null (SeatView.hand s)))
+                     [Element.el "div" ["seen"] [] (Element.el "span" ["k"] [] [Element.string "Seen in hand"] : fmap (\o -> Card.tile naming board (object marks o) o) (Wording.handOrder board (SeatView.hand s)))]
+                 )
+              <> (Monad.guard (not (null (SeatView.library s))) *> [Element.el "div" ["seen"] [] (Element.el "span" ["k"] [] [Element.string "Library, top first"] : fmap (\o -> Card.tile naming board (object marks o) o) (SeatView.library s))])
 
 designationName :: PlayerDesignation.PlayerDesignation -> String
 designationName d = case d of

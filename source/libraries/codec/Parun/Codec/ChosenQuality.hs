@@ -25,56 +25,55 @@ import qualified Parun.Types.ColorlessOption as ColorlessOption
 
 codec :: Codec.Codec ChosenQuality.ChosenQuality
 codec =
-  Arm.tagged
-    tagOf
-    [ Arm.payload "Colors" colors (uncurry ChosenQuality.Colors) (\x -> case x of ChosenQuality.Colors range colorless -> Just (range, colorless); _ -> Nothing),
-      Arm.payload "Subtype" subtype (\(ordinal, distinct, family, among) -> ChosenQuality.Subtype ordinal distinct family among) (\x -> case x of ChosenQuality.Subtype ordinal distinct family among -> Just (ordinal, distinct, family, among); _ -> Nothing),
-      Arm.optionalPayload "CardType" cardType (uncurry ChosenQuality.CardType . Maybe.fromMaybe ([], Nothing)) (\x -> case x of ChosenQuality.CardType [] Nothing -> Just Nothing; ChosenQuality.CardType except among -> Just (Just (except, among)); _ -> Nothing),
-      Arm.payload "Number" number (\(least, most, selection) -> ChosenQuality.Number least most selection) (\x -> case x of ChosenQuality.Number least most selection -> Just (least, most, selection); _ -> Nothing),
-      Arm.nullary "Parity" ChosenQuality.Parity,
-      Arm.payload "Word" (Common.nonEmpty Common.text) ChosenQuality.Word (\x -> case x of ChosenQuality.Word y -> Just y; _ -> Nothing),
-      Arm.nullary "Letter" ChosenQuality.Letter,
-      Arm.payload "ExiledCard" exiledCard (uncurry ChosenQuality.ExiledCard) (\x -> case x of ChosenQuality.ExiledCard pile cards -> Just (pile, cards); _ -> Nothing)
-    ]
-  where
-    -- ChooseBetween's object, with colorless offered beside the colours where
-    -- the card says so.
-    colors =
-      Fields.objectWith (\(range, colorless) -> if ChooseBetween.least range > ChooseBetween.most range then Left (Text.pack "Colors: least must not exceed most") else Right (range, colorless)) $
-        (\least most colorless -> (ChooseBetween.MkChooseBetween least most, colorless))
-          <$> Fields.required "least" Common.natural (ChooseBetween.least . fst)
-          <*> Fields.required "most" Common.natural (ChooseBetween.most . fst)
-          <*> Fields.defaulted "colorless" ColorlessOption.ColorsOnly ColorlessOption.codec snd
-    subtype =
-      Fields.object $
-        (,,,)
-          <$> Fields.defaulted "ordinal" ChoiceOrdinal.First ChoiceOrdinal.codec (\(o, _, _, _) -> o)
-          <*> Fields.defaulted "distinct" ChoiceDistinct.MayRepeat ChoiceDistinct.codec (\(_, d, _, _) -> d)
-          <*> Fields.required "family" SubtypeFamily.codec (\(_, _, f, _) -> f)
-          <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty Subtype.codec)) (\(_, _, _, a) -> a)
-    -- No value offers every card type (Umori, the Collector).
-    cardType =
-      Fields.object $
-        (,)
-          <$> Fields.defaulted "except" [] (Common.list CardType.codec) fst
-          <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) snd
-    -- An absent "most" is no maximum ("a number greater than 0"), and refused
-    -- at random (ChosenQuality.Number's Unprinted).
-    number =
-      Fields.objectWith numberPrinted $
-        (,,)
-          <$> Fields.required "least" Common.natural (\(l, _, _) -> l)
-          <*> Fields.defaulted "most" Nothing (Common.maybe Common.natural) (\(_, m, _) -> m)
-          <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec (\(_, _, s) -> s)
-    numberPrinted (least, most, selection)
-      | maybe False (least >) most = Left (Text.pack "Number: least must not exceed most")
-      | Maybe.isNothing most && selection == CardSelection.Type.AtRandom = Left (Text.pack "Number: a random number needs a most")
-      | otherwise = Right (least, most, selection)
-    exiledCard =
-      Fields.object $
-        (,)
-          <$> Fields.required "pile" ExiledPile.codec fst
-          <*> Fields.required "filter" (Filter.codec Keyword.codec) snd
+  let -- ChooseBetween's object, with colorless offered beside the colours where
+      -- the card says so.
+      colors =
+        Fields.objectWith (\(range, colorless) -> if ChooseBetween.least range > ChooseBetween.most range then Left (Text.pack "Colors: least must not exceed most") else Right (range, colorless)) $
+          (\least most colorless -> (ChooseBetween.MkChooseBetween least most, colorless))
+            <$> Fields.required "least" Common.natural (ChooseBetween.least . fst)
+            <*> Fields.required "most" Common.natural (ChooseBetween.most . fst)
+            <*> Fields.defaulted "colorless" ColorlessOption.ColorsOnly ColorlessOption.codec snd
+      subtype =
+        Fields.object $
+          (,,,)
+            <$> Fields.defaulted "ordinal" ChoiceOrdinal.First ChoiceOrdinal.codec (\(o, _, _, _) -> o)
+            <*> Fields.defaulted "distinct" ChoiceDistinct.MayRepeat ChoiceDistinct.codec (\(_, d, _, _) -> d)
+            <*> Fields.required "family" SubtypeFamily.codec (\(_, _, f, _) -> f)
+            <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty Subtype.codec)) (\(_, _, _, a) -> a)
+      -- No value offers every card type (Umori, the Collector).
+      cardType =
+        Fields.object $
+          (,)
+            <$> Fields.defaulted "except" [] (Common.list CardType.codec) fst
+            <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) snd
+      -- An absent "most" is no maximum ("a number greater than 0"), and refused
+      -- at random (ChosenQuality.Number's Unprinted).
+      number =
+        Fields.objectWith numberPrinted $
+          (,,)
+            <$> Fields.required "least" Common.natural (\(l, _, _) -> l)
+            <*> Fields.defaulted "most" Nothing (Common.maybe Common.natural) (\(_, m, _) -> m)
+            <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec (\(_, _, s) -> s)
+      numberPrinted (least, most, selection)
+        | maybe False (least >) most = Left (Text.pack "Number: least must not exceed most")
+        | Maybe.isNothing most && selection == CardSelection.Type.AtRandom = Left (Text.pack "Number: a random number needs a most")
+        | otherwise = Right (least, most, selection)
+      exiledCard =
+        Fields.object $
+          (,)
+            <$> Fields.required "pile" ExiledPile.codec fst
+            <*> Fields.required "filter" (Filter.codec Keyword.codec) snd
+   in Arm.tagged
+        tagOf
+        [ Arm.payload "Colors" colors (uncurry ChosenQuality.Colors) (\x -> case x of ChosenQuality.Colors range colorless -> Just (range, colorless); _ -> Nothing),
+          Arm.payload "Subtype" subtype (\(ordinal, distinct, family, among) -> ChosenQuality.Subtype ordinal distinct family among) (\x -> case x of ChosenQuality.Subtype ordinal distinct family among -> Just (ordinal, distinct, family, among); _ -> Nothing),
+          Arm.optionalPayload "CardType" cardType (uncurry ChosenQuality.CardType . Maybe.fromMaybe ([], Nothing)) (\x -> case x of ChosenQuality.CardType [] Nothing -> Just Nothing; ChosenQuality.CardType except among -> Just (Just (except, among)); _ -> Nothing),
+          Arm.payload "Number" number (\(least, most, selection) -> ChosenQuality.Number least most selection) (\x -> case x of ChosenQuality.Number least most selection -> Just (least, most, selection); _ -> Nothing),
+          Arm.nullary "Parity" ChosenQuality.Parity,
+          Arm.payload "Word" (Common.nonEmpty Common.text) ChosenQuality.Word (\x -> case x of ChosenQuality.Word y -> Just y; _ -> Nothing),
+          Arm.nullary "Letter" ChosenQuality.Letter,
+          Arm.payload "ExiledCard" exiledCard (uncurry ChosenQuality.ExiledCard) (\x -> case x of ChosenQuality.ExiledCard pile cards -> Just (pile, cards); _ -> Nothing)
+        ]
 
 tagOf :: ChosenQuality.ChosenQuality -> String
 tagOf x = case x of

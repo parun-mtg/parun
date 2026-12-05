@@ -388,21 +388,21 @@ superlative controllerOf' roster' gs leading =
 -- source: Merseine's "the controller of the enchanted creature". A grant bakes
 -- its reference as it resolves (Parun.Engine.Resolve.Arms.Damage.modifyTarget).
 activatorPermits :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Activator.Activator -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
-activatorPermits controllerOf' activator usual oid pid gs = case activator of
-  Activator.Related relation -> PlayerRelation.holds (Game.teams gs) relation usual pid
-  Activator.Owner -> fmap Object.owner (Game.lookupObject oid gs) == Just pid
-  Activator.Player ref -> maybe False (elem pid) (named given gs ref)
-  where
-    given =
-      MkReads
-        { perspective = Just usual,
-          bound = False,
-          slotPlayers = const Nothing,
-          slotObject = \slot -> if slot == Binding.triggerSource then Just oid else Nothing,
-          slotObjects = \slot -> if slot == Binding.triggerSource then Just [oid] else Nothing,
-          controllerOf = controllerOf',
-          ownerOf = fmap Object.owner . (`Game.lookupObject` gs),
-          acquisitionOf = (`Game.acquisitionOf` gs),
-          roster = Game.stillPlaying gs,
-          reaches = const True
-        }
+activatorPermits controllerOf' activator usual oid pid gs =
+  let given =
+        MkReads
+          { perspective = Just usual,
+            bound = False,
+            slotPlayers = const Nothing,
+            slotObject = \slot -> if slot == Binding.triggerSource then Just oid else Nothing,
+            slotObjects = \slot -> if slot == Binding.triggerSource then Just [oid] else Nothing,
+            controllerOf = controllerOf',
+            ownerOf = fmap Object.owner . (`Game.lookupObject` gs),
+            acquisitionOf = (`Game.acquisitionOf` gs),
+            roster = Game.stillPlaying gs,
+            reaches = const True
+          }
+   in case activator of
+        Activator.Related relation -> PlayerRelation.holds (Game.teams gs) relation usual pid
+        Activator.Owner -> fmap Object.owner (Game.lookupObject oid gs) == Just pid
+        Activator.Player ref -> maybe False (elem pid) (named given gs ref)

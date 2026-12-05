@@ -107,13 +107,13 @@ load registry path = do
 -- problems labelled `label`, a name no card has with the registry's nearest
 -- (DeckList.nearest); or every problem with it.
 loadText :: Registry.Registry Identity.Identity -> FilePath -> Text.Text -> Either [Text.Text] DeckList.Listed
-loadText registry label contents = case Identity.runIdentity (DeckList.parse registry contents) of
-  Left corpus -> Left [Text.pack (Exception.displayException corpus)]
-  Right listed -> case DeckList.sound listed of
-    Left problems -> Left (fmap (\p -> Text.pack (label <> ": ") <> DeckList.explain near p) problems)
-    Right _ -> Right listed
-  where
-    near = DeckList.nearest (either (const []) (fmap (CardName.MkCardName . DeckList.written)) (Identity.runIdentity (Registry.cards registry)))
+loadText registry label contents =
+  let near = DeckList.nearest (either (const []) (fmap (CardName.MkCardName . DeckList.written)) (Identity.runIdentity (Registry.cards registry)))
+   in case Identity.runIdentity (DeckList.parse registry contents) of
+        Left corpus -> Left [Text.pack (Exception.displayException corpus)]
+        Right listed -> case DeckList.sound listed of
+          Left problems -> Left (fmap (\p -> Text.pack (label <> ": ") <> DeckList.explain near p) problems)
+          Right _ -> Right listed
 
 -- | Every problem with a deck list's text, unlabelled, as a panel it is
 -- pasted into shows them: a bad line, or a breach of the format its header
@@ -121,11 +121,10 @@ loadText registry label contents = case Identity.runIdentity (DeckList.parse reg
 -- can start a game.
 check :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Text.Text -> IO [Text.Text]
 check dataRoot registry contents =
-  fmap (unlabelled label) <$> case loadText registry label contents of
-    Left problems -> pure problems
-    Right listed -> Either.fromLeft [] <$> settle dataRoot GameSettings.plain Nothing [(label, listed)]
-  where
-    label = "deck"
+  let label = "deck"
+   in fmap (unlabelled label) <$> case loadText registry label contents of
+        Left problems -> pure problems
+        Right listed -> Either.fromLeft [] <$> settle dataRoot GameSettings.plain Nothing [(label, listed)]
 
 -- | A problem without the label 'loadText' or 'settle' put before it.
 unlabelled :: FilePath -> Text.Text -> Text.Text
@@ -150,17 +149,17 @@ settle dataRoot settings asked lists = case gameFormat asked lists of
 -- | The name of the format a game between these lists is under: the one asked
 -- for, else the one their headers name; or why there is none.
 gameFormat :: Maybe Text.Text -> [(FilePath, DeckList.Listed)] -> Either Text.Text (Maybe Text.Text)
-gameFormat asked lists = case (asked, headers) of
-  (Just _, _) -> Right asked
-  (Nothing, []) -> Right Nothing
-  (Nothing, (_, named) : rest)
-    | all ((== named) . snd) rest -> Right (Just named)
-    | otherwise -> Left (Text.intercalate (Text.pack ", ") (fmap (\(path, name) -> Text.pack (path <> " names ") <> name) headers) <> Text.pack "; name one with --format")
-  where
-    headers = do
-      (path, listed) <- lists
-      Just (_, name) <- [DeckList.format listed]
-      pure (path, name)
+gameFormat asked lists =
+  let headers = do
+        (path, listed) <- lists
+        Just (_, name) <- [DeckList.format listed]
+        pure (path, name)
+   in case (asked, headers) of
+        (Just _, _) -> Right asked
+        (Nothing, []) -> Right Nothing
+        (Nothing, (_, named) : rest)
+          | all ((== named) . snd) rest -> Right (Just named)
+          | otherwise -> Left (Text.intercalate (Text.pack ", ") (fmap (\(path, name) -> Text.pack (path <> " names ") <> name) headers) <> Text.pack "; name one with --format")
 
 -- | Why the game can't start: a list's header names a format other than the
 -- one asked for, or its deck breaks the rules or pool of the format asked for

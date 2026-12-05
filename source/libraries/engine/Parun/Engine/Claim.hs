@@ -79,27 +79,27 @@ fillable capacity entries =
       -- An augmenting path from `index`: a resource with room, or one whose
       -- holder can itself move to another. The resources seen are threaded
       -- through every branch, so each is tried once per search.
-      seek assigned index = tryEach (Set.toList (Map.findWithDefault Set.empty index reachOf))
-        where
-          tryEach resources seen = case resources of
-            [] -> (seen, Nothing)
-            resource : rest
-              | Set.member resource seen -> tryEach rest seen
-              | otherwise ->
-                  let seen' = Set.insert resource seen
-                      holders = Map.findWithDefault Map.empty resource assigned
-                   in if held holders < capacity resource
-                        then (seen', Just (give resource index assigned))
-                        else case tryHolders resource (Map.keys holders) seen' of
-                          (seen'', Just grown) -> (seen'', Just grown)
-                          (seen'', Nothing) -> tryEach rest seen''
-          tryHolders resource holders seen = case holders of
-            [] -> (seen, Nothing)
-            holder : rest
-              | holder == index -> tryHolders resource rest seen
-              | otherwise -> case seek assigned holder seen of
-                  (seen', Just grown) -> (seen', Just (move resource holder index grown))
-                  (seen', Nothing) -> tryHolders resource rest seen'
+      seek assigned index =
+        let tryEach resources seen = case resources of
+              [] -> (seen, Nothing)
+              resource : rest
+                | Set.member resource seen -> tryEach rest seen
+                | otherwise ->
+                    let seen' = Set.insert resource seen
+                        holders = Map.findWithDefault Map.empty resource assigned
+                     in if held holders < capacity resource
+                          then (seen', Just (give resource index assigned))
+                          else case tryHolders resource (Map.keys holders) seen' of
+                            (seen'', Just grown) -> (seen'', Just grown)
+                            (seen'', Nothing) -> tryEach rest seen''
+            tryHolders resource holders seen = case holders of
+              [] -> (seen, Nothing)
+              holder : rest
+                | holder == index -> tryHolders resource rest seen
+                | otherwise -> case seek assigned holder seen of
+                    (seen', Just grown) -> (seen', Just (move resource holder index grown))
+                    (seen', Nothing) -> tryHolders resource rest seen'
+         in tryEach (Set.toList (Map.findWithDefault Set.empty index reachOf))
       go assigned owed = case owed of
         [] -> True
         (_, 0) : rest -> go assigned rest
@@ -420,15 +420,14 @@ readsValues claim = case Claim.selection claim of
 -- The claim with one object written out of its pool and its selection.
 without :: ObjectId.ObjectId -> Claim.Claim -> Claim.Claim
 without oid claim =
-  claim
-    { Claim.pool = Set.delete oid (Claim.pool claim),
-      Claim.selection = fmap dropping (Claim.selection claim)
-    }
-  where
-    dropping selection = case selection of
-      Selection.Reaching threshold -> Selection.Reaching threshold {Threshold.amounts = Map.delete oid (Threshold.amounts threshold)}
-      Selection.KeptApart n values -> Selection.KeptApart n (Map.delete oid values)
-      Selection.SharingOne n types -> Selection.SharingOne n (Map.delete oid types)
+  let dropping selection = case selection of
+        Selection.Reaching threshold -> Selection.Reaching threshold {Threshold.amounts = Map.delete oid (Threshold.amounts threshold)}
+        Selection.KeptApart n values -> Selection.KeptApart n (Map.delete oid values)
+        Selection.SharingOne n types -> Selection.SharingOne n (Map.delete oid types)
+   in claim
+        { Claim.pool = Set.delete oid (Claim.pool claim),
+          Claim.selection = fmap dropping (Claim.selection claim)
+        }
 
 -- The claims grouped by the axis they draw on.
 byAxis :: [Claim.Claim] -> [[Claim.Claim]]

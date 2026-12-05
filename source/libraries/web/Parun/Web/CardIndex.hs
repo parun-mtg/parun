@@ -83,38 +83,38 @@ cap = 60
 -- builder edits holds: a synthetic one, a vanguard or scheme card (CR
 -- 313.1, 314.1), a dungeon (CR 309.2) or a conspiracy (CR 315.3).
 entryOf :: Card.Card -> Maybe Entry
-entryOf c
-  | Card.synthetic c || any (`Set.member` kindsOf) outside = Nothing
-  | otherwise =
-      Just
-        MkEntry
-          { -- As a deck list writes it (Parun.DeckList.written).
-            name = CardName.MkCardName (Text.intercalate (Text.pack " // ") (NonEmpty.toList (fmap (CardName.unwrap . Face.name) (EngineCard.combinedFaces c)))),
-            faceNames = named,
-            cost = Face.manaCost (EngineCard.combined c),
-            value = Quantity.manaValueOf (EngineCard.combined c),
-            colours = Lobby.cardColours c,
-            types = kindsOf,
-            typeLine = typeWords (Face.typeLine front),
-            rules = fmap (\face -> (CardName.unwrap (Face.name face), foldMap Text.lines (Face.oracleText face))) (filter (Maybe.isJust . Face.oracleText) faces),
-            folded = Text.toCaseFold (Text.unlines (named <> fmap (typeWords . Face.typeLine) faces <> said)),
-            choices =
-              Set.fromList
-                ( do
-                    section <- [DeckList.Main, DeckList.Side, DeckList.Commander]
-                    choice <- [minBound .. maxBound]
-                    Monad.guard (DeckList.makes section choice c)
-                    pure (section, choice)
-                ),
-            basic = Set.member Supertype.Basic (TypeLine.supertypes (Face.typeLine front)) && Set.member CardType.Land (TypeLine.types (Face.typeLine front))
-          }
-  where
-    faces = NonEmpty.toList (Card.faces c)
-    front = NonEmpty.head (Card.faces c)
-    named = fmap (CardName.unwrap . Face.name) faces
-    said = foldMap (foldMap Text.lines . Face.oracleText) faces
-    kindsOf = foldMap (TypeLine.types . Face.typeLine) faces
-    outside = [CardType.Conspiracy, CardType.Dungeon, CardType.Scheme, CardType.Vanguard]
+entryOf c =
+  let faces = NonEmpty.toList (Card.faces c)
+      front = NonEmpty.head (Card.faces c)
+      named = fmap (CardName.unwrap . Face.name) faces
+      said = foldMap (foldMap Text.lines . Face.oracleText) faces
+      kindsOf = foldMap (TypeLine.types . Face.typeLine) faces
+      outside = [CardType.Conspiracy, CardType.Dungeon, CardType.Scheme, CardType.Vanguard]
+   in if Card.synthetic c || any (`Set.member` kindsOf) outside
+        then Nothing
+        else
+          Just
+            MkEntry
+              { -- As a deck list writes it (Parun.DeckList.written).
+                name = CardName.MkCardName (Text.intercalate (Text.pack " // ") (NonEmpty.toList (fmap (CardName.unwrap . Face.name) (EngineCard.combinedFaces c)))),
+                faceNames = named,
+                cost = Face.manaCost (EngineCard.combined c),
+                value = Quantity.manaValueOf (EngineCard.combined c),
+                colours = Lobby.cardColours c,
+                types = kindsOf,
+                typeLine = typeWords (Face.typeLine front),
+                rules = fmap (\face -> (CardName.unwrap (Face.name face), foldMap Text.lines (Face.oracleText face))) (filter (Maybe.isJust . Face.oracleText) faces),
+                folded = Text.toCaseFold (Text.unlines (named <> fmap (typeWords . Face.typeLine) faces <> said)),
+                choices =
+                  Set.fromList
+                    ( do
+                        section <- [DeckList.Main, DeckList.Side, DeckList.Commander]
+                        choice <- [minBound .. maxBound]
+                        Monad.guard (DeckList.makes section choice c)
+                        pure (section, choice)
+                    ),
+                basic = Set.member Supertype.Basic (TypeLine.supertypes (Face.typeLine front)) && Set.member CardType.Land (TypeLine.types (Face.typeLine front))
+              }
 
 -- | The supplementary deck a card belongs in: a plane or phenomenon card's
 -- planar deck (CR 901.3); nothing for a traditional card.

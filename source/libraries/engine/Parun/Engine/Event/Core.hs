@@ -6148,13 +6148,13 @@ divertEntry batch from oid =
 -- whose one draw a replacement made several still draws its turn-based card
 -- first (CR 504.1).
 drawSeries :: DrawKind.DrawKind -> Settle.Settle -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game [ObjectId.ObjectId]
-drawSeries first settle spent pid n = Maybe.catMaybes <$> traverse one (List.genericTake n (first : List.repeat DrawKind.Other))
-  where
-    one kind = do
-      playing <- State.gets (List.elem pid . Game.stillPlaying)
-      if playing
-        then drawCardSpentReturning kind settle spent pid <* Settle.queued settle
-        else pure Nothing
+drawSeries first settle spent pid n =
+  let one kind = do
+        playing <- State.gets (List.elem pid . Game.stillPlaying)
+        if playing
+          then drawCardSpentReturning kind settle spent pid <* Settle.queued settle
+          else pure Nothing
+   in Maybe.catMaybes <$> traverse one (List.genericTake n (first : List.repeat DrawKind.Other))
 
 -- CR 121.2a: an instruction to draw `n` cards is one replaceable event, settled
 -- before any of CR 121.2's individual draws (CR 616.1g), and the count it leaves

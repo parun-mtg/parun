@@ -29,16 +29,16 @@ import qualified Parun.Types.PermissionLimit as PermissionLimit
 -- earlier casts it counts are matched with no amount framed -- Scryfall
 -- o:"first" o:"without paying" o:"each turn", 2026-11-14, finds no such grant.
 codec :: Codec.Codec FreeCast.FreeCast
-codec = Fields.objectWith check $ do
-  spells <- Fields.required "spells" (Filter.codec Keyword.codec) FreeCast.spells
-  mana <- Fields.defaulted "mana" (ManaCost.MkManaCost []) ManaCost.codec FreeCast.mana
-  instead <- Fields.defaulted "instead" [] (Common.list (CostComponent.codec Keyword.codec)) FreeCast.instead
-  amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) FreeCast.amount
-  from <- Fields.defaulted "from" Nothing (Common.maybe Zone.codec) FreeCast.from
-  onlyNth <- Fields.defaulted "onlyNth" Nothing (Common.maybe TurnOrdinal.codec) FreeCast.onlyNth
-  limit <- Fields.defaulted "limit" PermissionLimit.Unlimited PermissionLimit.codec FreeCast.limit
-  pure FreeCast.MkFreeCast {FreeCast.spells = spells, FreeCast.mana = mana, FreeCast.instead = instead, FreeCast.amount = amount, FreeCast.from = from, FreeCast.onlyNth = onlyNth, FreeCast.limit = limit}
-  where
-    check grant
-      | Maybe.isJust (FreeCast.amount grant) && Maybe.isJust (FreeCast.onlyNth grant) = Left (Text.pack "FreeCast: onlyNth beside amount has no printing")
-      | otherwise = Right grant
+codec =
+  let check grant
+        | Maybe.isJust (FreeCast.amount grant) && Maybe.isJust (FreeCast.onlyNth grant) = Left (Text.pack "FreeCast: onlyNth beside amount has no printing")
+        | otherwise = Right grant
+   in Fields.objectWith check $ do
+        spells <- Fields.required "spells" (Filter.codec Keyword.codec) FreeCast.spells
+        mana <- Fields.defaulted "mana" (ManaCost.MkManaCost []) ManaCost.codec FreeCast.mana
+        instead <- Fields.defaulted "instead" [] (Common.list (CostComponent.codec Keyword.codec)) FreeCast.instead
+        amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) FreeCast.amount
+        from <- Fields.defaulted "from" Nothing (Common.maybe Zone.codec) FreeCast.from
+        onlyNth <- Fields.defaulted "onlyNth" Nothing (Common.maybe TurnOrdinal.codec) FreeCast.onlyNth
+        limit <- Fields.defaulted "limit" PermissionLimit.Unlimited PermissionLimit.codec FreeCast.limit
+        pure FreeCast.MkFreeCast {FreeCast.spells = spells, FreeCast.mana = mana, FreeCast.instead = instead, FreeCast.amount = amount, FreeCast.from = from, FreeCast.onlyNth = onlyNth, FreeCast.limit = limit}

@@ -164,31 +164,31 @@ commanderAtMost most deck
 -- deck in limited play (CR 903.13a); and a Brawl or Commander Draft game is a
 -- Commander game (CR 903.12a, 903.13g), so CR 904.13a's option covers it.
 supplementary :: RuleFamily.RuleFamily -> GameSettings.GameSettings -> Deck.Deck -> [Violation.Violation]
-supplementary family settings deck = foldMap judge (Map.toList (Map.filter (not . Map.null) (Deck.sideDecks deck)))
-  where
-    limited = family == RuleFamily.Limited || family == RuleFamily.CommanderDraft
-    commanderGame = family == RuleFamily.Commander || family == RuleFamily.Brawl || family == RuleFamily.CommanderDraft
-    judge (pile, held) =
-      let sized least limit = atLeast (Just pile) least (const held) deck <> copiesAtMost (Just pile) (const False) limit (const held) deck
-          (belongs, rule) = case pile of
-            -- CR 718.2b / 718.2a.
-            SideDeck.Attraction -> (\card -> Game.sideDeckBackOf card == Just SideDeck.Attraction, if limited then sized 3 Nothing else sized 10 (Just 1))
-            -- The Unstable FAQ's rulings of 2018-01-19 (Applied Aeronautics):
-            -- in limited play any number, duplicates allowed; in constructed
-            -- at least fifteen, no two of a name.
-            SideDeck.Contraption -> (\card -> Game.sideDeckBackOf card == Just SideDeck.Contraption, if limited then [] else sized 15 (Just 1))
-            -- CR 901.3. Under CR 901.15a's communal deck every seat's cards
-            -- are one deck, so one seat's share is not sized alone: checkGame
-            -- sizes the whole.
-            SideDeck.Planar -> (\card -> hasType CardType.Plane card || hasType CardType.Phenomenon card, if GameSettings.singlePlanarDeck settings then [] else planarDeck 1 held)
-            -- CR 904.13d / 904.3.
-            SideDeck.Scheme -> (hasType CardType.Scheme, if commanderGame then sized 10 (Just 1) else sized 20 (Just 2))
-       in ( do
-              card <- Set.toList (Set.fromList (fmap Printing.card (Map.keys held)))
-              Monad.guard (not (belongs card))
-              pure (Violation.MisplacedCard pile (Face.name (Card.combined card)))
-          )
-            <> rule
+supplementary family settings deck =
+  let limited = family == RuleFamily.Limited || family == RuleFamily.CommanderDraft
+      commanderGame = family == RuleFamily.Commander || family == RuleFamily.Brawl || family == RuleFamily.CommanderDraft
+      judge (pile, held) =
+        let sized least limit = atLeast (Just pile) least (const held) deck <> copiesAtMost (Just pile) (const False) limit (const held) deck
+            (belongs, rule) = case pile of
+              -- CR 718.2b / 718.2a.
+              SideDeck.Attraction -> (\card -> Game.sideDeckBackOf card == Just SideDeck.Attraction, if limited then sized 3 Nothing else sized 10 (Just 1))
+              -- The Unstable FAQ's rulings of 2018-01-19 (Applied Aeronautics):
+              -- in limited play any number, duplicates allowed; in constructed
+              -- at least fifteen, no two of a name.
+              SideDeck.Contraption -> (\card -> Game.sideDeckBackOf card == Just SideDeck.Contraption, if limited then [] else sized 15 (Just 1))
+              -- CR 901.3. Under CR 901.15a's communal deck every seat's cards
+              -- are one deck, so one seat's share is not sized alone: checkGame
+              -- sizes the whole.
+              SideDeck.Planar -> (\card -> hasType CardType.Plane card || hasType CardType.Phenomenon card, if GameSettings.singlePlanarDeck settings then [] else planarDeck 1 held)
+              -- CR 904.13d / 904.3.
+              SideDeck.Scheme -> (hasType CardType.Scheme, if commanderGame then sized 10 (Just 1) else sized 20 (Just 2))
+         in ( do
+                card <- Set.toList (Set.fromList (fmap Printing.card (Map.keys held)))
+                Monad.guard (not (belongs card))
+                pure (Violation.MisplacedCard pile (Face.name (Card.combined card)))
+            )
+              <> rule
+   in foldMap judge (Map.toList (Map.filter (not . Map.null) (Deck.sideDecks deck)))
 
 -- CR 902.3: the vanguard a deck brings is a vanguard card. Deck.vanguard holds
 -- one, which is CR 902.1's limit.
@@ -204,13 +204,13 @@ vanguardCard deck = do
 -- under the single planar deck option, and CR 902.3's vanguard card for each
 -- player once any brings one. Parun.Legality.check judges each deck alone.
 checkGame :: GameSettings.GameSettings -> [Deck.Deck] -> [Violation.Violation]
-checkGame settings decks = communal <> vanguards
-  where
-    players = Natural.length decks
-    pooled = Map.unionsWith (+) (fmap (Map.findWithDefault Map.empty SideDeck.Planar . Deck.sideDecks) decks)
-    communal = if GameSettings.singlePlanarDeck settings && not (Map.null pooled) then planarDeck players pooled else []
-    missing = Natural.length (filter (Maybe.isNothing . Deck.vanguard) decks)
-    vanguards = Monad.guard ((missing > 0) && (missing < players)) *> [Violation.MissingVanguard missing players]
+checkGame settings decks =
+  let players = Natural.length decks
+      pooled = Map.unionsWith (+) (fmap (Map.findWithDefault Map.empty SideDeck.Planar . Deck.sideDecks) decks)
+      communal = if GameSettings.singlePlanarDeck settings && not (Map.null pooled) then planarDeck players pooled else []
+      missing = Natural.length (filter (Maybe.isNothing . Deck.vanguard) decks)
+      vanguards = Monad.guard ((missing > 0) && (missing < players)) *> [Violation.MissingVanguard missing players]
+   in communal <> vanguards
 
 -- CR 901.3 / 901.15a: a planar deck's size and names, and its phenomena, for
 -- a deck shared by this many players: one for a player's own.
@@ -283,27 +283,26 @@ withCommander deck = Map.unionWith (+) (Deck.cards deck) (Deck.commander deck)
 -- are the whole of it.
 copiesAtMost :: Maybe SideDeck.SideDeck -> (Card.Type.Card -> Bool) -> Maybe Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
 copiesAtMost pile restricted limit counted deck =
-  let tallies =
-        Map.fromListWith
-          (\(_, new) (card, old) -> (card, old + new))
-          ( do
-              (printing, count) <- Map.toList (counted deck)
-              let card = Printing.card printing
-              Monad.guard (not (basicLand card))
-              pure (Face.name (Card.combined card), (card, count))
-          )
-   in do
-        (written, (card, count)) <- Map.toList tallies
-        Just most <- [limitOf card]
-        Monad.guard (count > most)
-        pure (Violation.TooManyCopies pile written count most)
-  where
-    limitOf card
-      | restricted card = Just 1
-      | otherwise = case Face.deckLimit (Card.combined card) of
-          Nothing -> limit
-          Just (DeckLimit.UpTo most) -> Just most
-          Just DeckLimit.AnyNumber -> Nothing
+  let limitOf card
+        | restricted card = Just 1
+        | otherwise = case Face.deckLimit (Card.combined card) of
+            Nothing -> limit
+            Just (DeckLimit.UpTo most) -> Just most
+            Just DeckLimit.AnyNumber -> Nothing
+   in let tallies =
+            Map.fromListWith
+              (\(_, new) (card, old) -> (card, old + new))
+              ( do
+                  (printing, count) <- Map.toList (counted deck)
+                  let card = Printing.card printing
+                  Monad.guard (not (basicLand card))
+                  pure (Face.name (Card.combined card), (card, count))
+              )
+       in do
+            (written, (card, count)) <- Map.toList tallies
+            Just most <- [limitOf card]
+            Monad.guard (count > most)
+            pure (Violation.TooManyCopies pile written count most)
 
 -- CR 100.4a: a maximum sideboard size.
 sideboardAtMost :: Natural.Natural -> Deck.Deck -> [Violation.Violation]
@@ -412,14 +411,14 @@ poolStanding table pool card = fmap (Map.lookup pool) (Map.lookup (Ingest.cardKe
 -- Each card of deck and sideboard the pool bans, does not have, or the table
 -- cannot say of. A restricted card is copiesAtMost's.
 inPool :: (Card.Type.Card -> Maybe (Maybe Legality.Legality)) -> Deck.Deck -> [Violation.Violation]
-inPool standing = foldMap judge . cardsIn
-  where
-    judge (written, card) = case standing card of
-      Nothing -> [Violation.NoLegalityData written]
-      Just Nothing -> [Violation.NotLegalCard written]
-      Just (Just Legality.Banned) -> [Violation.BannedCard written]
-      Just (Just Legality.Restricted) -> []
-      Just (Just Legality.Legal) -> []
+inPool standing =
+  let judge (written, card) = case standing card of
+        Nothing -> [Violation.NoLegalityData written]
+        Just Nothing -> [Violation.NotLegalCard written]
+        Just (Just Legality.Banned) -> [Violation.BannedCard written]
+        Just (Just Legality.Restricted) -> []
+        Just (Just Legality.Legal) -> []
+   in foldMap judge . cardsIn
 
 -- CR 607.2n: the cards exiled before the game with cards of each name are
 -- ones an ability of that name exiles, and as many as some number of the
@@ -429,33 +428,33 @@ inPool standing = foldMap judge . cardsIn
 -- constructed (docs/decisions.md, "Which cards a player drafted that aren't in
 -- their deck").
 exiledBeforeGame :: Bool -> Deck.Deck -> [Violation.Violation]
-exiledBeforeGame drafted deck = foldMap judge (Map.toList (Deck.exiledBeforeGame deck))
-  where
-    context = Filter.contextFor Teams.none Nothing Nothing
-    judge (written, exiled) =
-      let revealable = do
-            (printing, count) <- Map.toList (Deck.cards deck)
-            let face = Card.combined (Printing.card printing)
-            Monad.guard (Face.name face == written)
-            Just exile <- [Face.pregameExile face]
-            pure (exile, count)
-          -- How many of them the deck could reveal; two printings of one name
-          -- print one ability, so which one is read does not matter.
-          copies = sum (fmap snd revealable)
-          exiling = fmap fst (Maybe.listToMaybe revealable)
-          total = sum exiled
-          allowed exile = drafted && PregameExile.Engine.admits exile copies total
-          matches exile printing = Filter.matches context (Projection.viewOfCard (Card.combined (Printing.card printing))) (PregameExile.filter exile)
-       in ( do
-              Monad.guard (total > 0)
-              Monad.guard (not (any allowed exiling))
-              [Violation.PregameExileCount written total]
-          )
-            <> do
-              Just exile <- [exiling]
-              printing <- Map.keys exiled
-              Monad.guard (not (matches exile printing))
-              pure (Violation.PregameExileMismatch (Face.name (Card.combined (Printing.card printing))) written)
+exiledBeforeGame drafted deck =
+  let context = Filter.contextFor Teams.none Nothing Nothing
+      judge (written, exiled) =
+        let revealable = do
+              (printing, count) <- Map.toList (Deck.cards deck)
+              let face = Card.combined (Printing.card printing)
+              Monad.guard (Face.name face == written)
+              Just exile <- [Face.pregameExile face]
+              pure (exile, count)
+            -- How many of them the deck could reveal; two printings of one name
+            -- print one ability, so which one is read does not matter.
+            copies = sum (fmap snd revealable)
+            exiling = fmap fst (Maybe.listToMaybe revealable)
+            total = sum exiled
+            allowed exile = drafted && PregameExile.Engine.admits exile copies total
+            matches exile printing = Filter.matches context (Projection.viewOfCard (Card.combined (Printing.card printing))) (PregameExile.filter exile)
+         in ( do
+                Monad.guard (total > 0)
+                Monad.guard (not (any allowed exiling))
+                [Violation.PregameExileCount written total]
+            )
+              <> do
+                Just exile <- [exiling]
+                printing <- Map.keys exiled
+                Monad.guard (not (matches exile printing))
+                pure (Violation.PregameExileMismatch (Face.name (Card.combined (Printing.card printing))) written)
+   in foldMap judge (Map.toList (Deck.exiledBeforeGame deck))
 
 -- CR 407.3: no ante card in deck or sideboard of a game not played for ante,
 -- with a pool or without one.
@@ -576,37 +575,37 @@ minimumFor dataRoot name = either (const Nothing) (\format -> Just (RuleFamily.E
 
 -- | A violation as a line a person can read.
 explain :: Violation.Violation -> Text.Text
-explain violation = Text.pack $ case violation of
-  Violation.TooFewCards pile size least -> show size <> " cards in " <> pileName pile <> ", fewer than " <> show least
-  Violation.TooManyCards size most -> show size <> " cards in the deck, more than " <> show most
-  Violation.TooManyCopies pile written count limit -> show count <> " copies of " <> spelled written <> foldMap (\kind -> " in " <> pileName (Just kind)) pile <> ", more than " <> show limit
-  Violation.SideboardTooLarge size most -> show size <> " cards in the sideboard, more than " <> show most
-  Violation.BannedCard written -> spelled written <> " is banned"
-  Violation.NotLegalCard written -> spelled written <> " is not legal"
-  Violation.NoLegalityData written -> spelled written <> " has no legality data"
-  Violation.AnteCard written -> spelled written <> " is an ante card in a game not for ante"
-  Violation.ConspiracyCard written -> spelled written <> " is a conspiracy card in constructed play"
-  Violation.MiscircledCard written circled instructed -> spelled written <> " circles " <> show circled <> " colours, not " <> show instructed
-  Violation.NoCommander -> "no commander"
-  Violation.IllegalCommander written -> spelled written <> " cannot be this deck's commander"
-  Violation.OutsideColorIdentity written -> spelled written <> " is outside the commander's colour identity"
-  Violation.TooFewStickerSheets size least -> show size <> " sticker sheets, fewer than " <> show least
-  Violation.DuplicateStickerSheet name count -> show count <> " copies of the sticker sheet " <> Text.unpack name <> ", more than 1"
-  Violation.TooManyPhenomena count most -> show count <> " phenomena in the planar deck, more than " <> show most
-  Violation.MisplacedCard pile written -> spelled written <> " does not belong in " <> pileName (Just pile)
-  Violation.NotInCardPool written -> spelled written <> " is not in the card pool"
-  Violation.NotVanguardCard written -> spelled written <> " is not a vanguard card"
-  Violation.MissingVanguard missing players -> show missing <> " of " <> show players <> " players without a vanguard card"
-  Violation.PregameExileCount written count -> show count <> " cards exiled with cards named " <> spelled written <> ", which the deck's do not allow"
-  Violation.PregameExileMismatch exiled written -> spelled exiled <> " is not a card that cards named " <> spelled written <> " exile"
-  where
-    spelled = Text.unpack . CardName.unwrap
-    pileName pile = case pile of
-      Nothing -> "the deck"
-      Just SideDeck.Attraction -> "the Attraction deck"
-      Just SideDeck.Contraption -> "the Contraption deck"
-      Just SideDeck.Planar -> "the planar deck"
-      Just SideDeck.Scheme -> "the scheme deck"
+explain violation =
+  let spelled = Text.unpack . CardName.unwrap
+      pileName pile = case pile of
+        Nothing -> "the deck"
+        Just SideDeck.Attraction -> "the Attraction deck"
+        Just SideDeck.Contraption -> "the Contraption deck"
+        Just SideDeck.Planar -> "the planar deck"
+        Just SideDeck.Scheme -> "the scheme deck"
+   in Text.pack $ case violation of
+        Violation.TooFewCards pile size least -> show size <> " cards in " <> pileName pile <> ", fewer than " <> show least
+        Violation.TooManyCards size most -> show size <> " cards in the deck, more than " <> show most
+        Violation.TooManyCopies pile written count limit -> show count <> " copies of " <> spelled written <> foldMap (\kind -> " in " <> pileName (Just kind)) pile <> ", more than " <> show limit
+        Violation.SideboardTooLarge size most -> show size <> " cards in the sideboard, more than " <> show most
+        Violation.BannedCard written -> spelled written <> " is banned"
+        Violation.NotLegalCard written -> spelled written <> " is not legal"
+        Violation.NoLegalityData written -> spelled written <> " has no legality data"
+        Violation.AnteCard written -> spelled written <> " is an ante card in a game not for ante"
+        Violation.ConspiracyCard written -> spelled written <> " is a conspiracy card in constructed play"
+        Violation.MiscircledCard written circled instructed -> spelled written <> " circles " <> show circled <> " colours, not " <> show instructed
+        Violation.NoCommander -> "no commander"
+        Violation.IllegalCommander written -> spelled written <> " cannot be this deck's commander"
+        Violation.OutsideColorIdentity written -> spelled written <> " is outside the commander's colour identity"
+        Violation.TooFewStickerSheets size least -> show size <> " sticker sheets, fewer than " <> show least
+        Violation.DuplicateStickerSheet name count -> show count <> " copies of the sticker sheet " <> Text.unpack name <> ", more than 1"
+        Violation.TooManyPhenomena count most -> show count <> " phenomena in the planar deck, more than " <> show most
+        Violation.MisplacedCard pile written -> spelled written <> " does not belong in " <> pileName (Just pile)
+        Violation.NotInCardPool written -> spelled written <> " is not in the card pool"
+        Violation.NotVanguardCard written -> spelled written <> " is not a vanguard card"
+        Violation.MissingVanguard missing players -> show missing <> " of " <> show players <> " players without a vanguard card"
+        Violation.PregameExileCount written count -> show count <> " cards exiled with cards named " <> spelled written <> ", which the deck's do not allow"
+        Violation.PregameExileMismatch exiled written -> spelled exiled <> " is not a card that cards named " <> spelled written <> " exile"
 
 -- | The check of the format a name means that the data directory ships,
 -- against its table: "constructed" and "limited" for the rules alone,
