@@ -1,0 +1,11 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Abzan Kin-Guard", "label": "kg"}], "hand": [{"card": "Walking Corpse", "label": "wc"}], "manaPool": "BB", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Savannah Lions", "label": "sl"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 611.3a / 613.1f Abzan Kin-Guard has lifelink as long as its controller controls a white or black permanent",
+  "note": "The Kin-Guard is green and bob's Savannah Lions does not count; once alice's Walking Corpse resolves it has lifelink.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$kg", "keyword": {"type": "Lifelink"}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$wc"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$kg", "keyword": {"type": "Lifelink"}, "count": 1}}}
+  ]
+}

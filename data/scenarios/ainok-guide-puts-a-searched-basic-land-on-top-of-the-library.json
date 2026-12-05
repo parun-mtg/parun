@@ -1,0 +1,15 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "hand": [{"card": "Ainok Guide", "label": "ag"}], "library": [{"card": "Grizzly Bears", "label": "b1"}, {"card": "Forest", "label": "fo"}, {"card": "Wind Drake", "label": "d1"}, {"card": "Hill Giant", "label": "g1"}], "manaPool": "GG"}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 700.2 / 701.23a / 701.24a Ainok Guide's entering trigger may instead search for a basic land card and put it on top after shuffling",
+  "note": "The Forest found from second place ends on top, above the shuffled rest; no counter is put on the Guide.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$ag"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseModes", "with": [1]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "Search", "with": ["$fo"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "Shuffle", "with": ["$b1", "$d1", "$g1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Zone", "player": "alice", "zone": "Library", "is": ["Forest", "Grizzly Bears", "Wind Drake", "Hill Giant"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "Ainok Guide", "power": 1, "toughness": 1}}}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Memnite", "label": "mm"}, {"card": "Abzan Runemark", "label": "rm", "attached": "mm"}], "hand": [{"card": "Llanowar Elves", "label": "en"}], "manaPool": "G", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "bp"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 303.4 / 611.3a / 613.4c / 613.1f Abzan Runemark's enchanted creature gets +2/+2 and has vigilance as long as its controller controls a black or green permanent",
+  "note": "Memnite is colourless and the Aura's own colour does not qualify; bob's Grizzly Bears does not count. Once alice's Llanowar Elves resolves, the enchanted Memnite has vigilance.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$mm", "power": 3, "toughness": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$mm", "keyword": {"type": "Vigilance"}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$en"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$mm", "keyword": {"type": "Vigilance"}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$mm", "power": 3, "toughness": 3}}}
+  ]
+}

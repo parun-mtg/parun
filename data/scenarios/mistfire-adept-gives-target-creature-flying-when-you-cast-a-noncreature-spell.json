@@ -1,0 +1,17 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Mistfire Adept", "label": "ma"}, {"card": "Grizzly Bears", "label": "gb"}], "hand": [{"card": "Memnite", "label": "mm"}, {"card": "Shock", "label": "sh"}], "manaPool": "R", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "hg"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 601.2 / 603.2 / 611.2a Mistfire Adept gives target creature flying until end of turn whenever its controller casts a noncreature spell",
+  "note": "Casting Memnite triggers nothing; casting Shock at bob's Hill Giant gives the Bears flying, which ends at cleanup.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$mm"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$sh", "targets": ["$hg"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"OrderTriggers": ["$ma", "$ma"]}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseTargets": {"target": ["$gb"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$gb", "keyword": {"type": "Flying"}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$ma", "power": 4, "toughness": 4}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"Keywords": {"object": "$gb", "keyword": {"type": "Flying"}, "count": 0}}}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "board": {"active": "alice", "step": "BeginningOfCombat", "seats": [{"name": "alice", "battlefield": [{"card": "Wandering Champion", "label": "wc", "ready": true}, {"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}], "hand": [{"card": "Storm Crow", "label": "sc"}, {"card": "Hill Giant", "label": "hg"}], "library": [{"card": "Forest"}, {"card": "Plains"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 603.4 / 510.2 / 603.2 Wandering Champion's controller may discard a card and draw one when it deals combat damage to a player, if they control a blue or red permanent",
+  "note": "Turn 1 alice controls no blue or red permanent, so nothing triggers. Turn 3, with her Storm Crow out, she discards the Hill Giant and draws the Plains under the Forest her draw step took.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$wc"]}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Hill Giant", "count": 0}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Life": {"player": "bob", "life": 17}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "do": {"Cast": {"object": "$sc", "mana": ["$i1", "$i2"]}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 3, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$wc"]}},
+    {"turn": 3, "step": "CombatDamage", "player": "alice", "do": {"ChooseToPay": {"decision": "Pays"}}},
+    {"turn": 3, "step": "CombatDamage", "player": "alice", "do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$hg"]}}},
+    {"turn": 3, "step": "EndOfCombat", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Hill Giant", "count": 1}}},
+    {"turn": 3, "step": "EndOfCombat", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Plains", "count": 1}}},
+    {"turn": 3, "step": "EndOfCombat", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Forest", "count": 1}}},
+    {"turn": 3, "step": "EndOfCombat", "player": "alice", "check": {"Life": {"player": "bob", "life": 14}}}
+  ]
+}

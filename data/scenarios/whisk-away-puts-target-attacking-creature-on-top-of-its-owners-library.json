@@ -1,0 +1,14 @@
+{
+  "board": {"active": "bob", "step": "BeginningOfCombat", "seats": [{"name": "alice", "battlefield": [{"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}, {"card": "Island", "label": "i3"}], "hand": [{"card": "Whisk Away", "label": "wa"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "hg", "ready": true}, {"card": "Grizzly Bears", "label": "gb", "ready": true}, {"card": "Memnite", "label": "mm", "ready": true}], "library": [{"card": "Island", "label": "l1"}, {"card": "Island", "label": "l2"}, {"card": "Island", "label": "l3"}, {"card": "Island", "label": "l4"}, {"card": "Island", "label": "l5"}, {"card": "Island", "label": "l6"}]}]},
+  "description": "CR 115.1 / 506.4 Whisk Away puts target attacking or blocking creature on top of its owner's library",
+  "note": "Bob attacks with the Hill Giant and the Bears; his Memnite, not attacking, is no legal target, and the Giant ends on top of bob's library.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": ["$hg", "$gb"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Attackers": {"attackers": {"$hg": "$alice", "$gb": "$alice"}}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "refuse": {"Cast": {"object": "$wa", "targets": ["$mm"], "mana": ["$i1", "$i2", "$i3"]}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Cast": {"object": "$wa", "targets": ["$hg"], "mana": ["$i1", "$i2", "$i3"]}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"View": {"of": "Zone", "player": "bob", "zone": "Library", "is": ["Hill Giant", "$l1", "$l2", "$l3", "$l4", "$l5", "$l6"]}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Life": {"player": "alice", "life": 18}}}
+  ]
+}
