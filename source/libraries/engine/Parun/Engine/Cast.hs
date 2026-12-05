@@ -92,6 +92,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterCause as CounterCause
+import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DuringPhase as DuringPhase
@@ -4134,7 +4135,8 @@ clauseAppliesAt pid sid gs clause = case Clause.condition clause of
 
 -- CR 601.2i: files the game as the spell becomes cast, if a Quantity.AsCast
 -- will read it: in its clauses' conditions, effects or modifications (Lethal
--- Exploit's -1/-1 each), or, CR 400.7d, in the triggered abilities' and
+-- Exploit's -1/-1 each), in its CR 113.6g can't-be-countered condition
+-- (Dragonlord's Prerogative), or, CR 400.7d, in the triggered abilities' and
 -- printed replacements' conditions and effects of the permanent it becomes
 -- (Orator of Ojutai's intervening if, Scaleguard Sentinels' entry counter).
 -- After CR 601.2g's mana abilities, so a Dragon sacrificed for mana is gone
@@ -4175,7 +4177,10 @@ fileCastBoard sid gs =
       inCondition = Const.getConst . Children.conditionChildren Children.conditionLeaves {Children.conditionQuantity = Const.Const . inQuantity, Children.conditionNested = Const.Const . inCondition}
       inEffect = Const.getConst . Children.effectChildren Children.effectLeaves {Children.onQuantity = Const.Const . inQuantity, Children.onCondition = Const.Const . inCondition, Children.onModification = Const.Const . inModification, Children.onEffect = Const.Const . inEffect}
       inModification = Const.getConst . Children.modificationChildren Children.modificationLeaves {Children.modificationQuantity = Const.Const . inQuantity}
-      wraps = Monoid.getAny (inClauses (PC.spell projected) <> onPermanent)
+      uncounterable = case PC.counterability projected of
+        Counterability.CantBeCountered condition -> foldMap inCondition condition
+        Counterability.Counterable -> mempty
+      wraps = Monoid.getAny (inClauses (PC.spell projected) <> uncounterable <> onPermanent)
       snapshots = GameState.snapshots gs
       board = gs {GameState.snapshots = snapshots {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing, Snapshots.heldBoards = [], Snapshots.boardAsCast = Map.empty}}
    in if wraps then gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.insert sid (sid, board) (Snapshots.boardAsCast snapshots)}} else gs
