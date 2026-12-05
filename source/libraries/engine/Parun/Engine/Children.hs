@@ -863,117 +863,117 @@ designatorChildren children designator = case designator of
 
 -- | A Quantity's immediate children, each through its visitor.
 quantityChildren :: (Applicative f) => Children Keyword.Keyword f -> Quantity.Quantity -> f Quantity.Quantity
-quantityChildren children quantity = case quantity of
-  Quantity.Literal _ -> pure quantity
-  Quantity.Measure _ -> pure quantity
-  Quantity.Intensity -> pure quantity
-  Quantity.ManaSymbolCount _ -> pure quantity
-  -- AMOUNT, for each of the six: the slot's number (Binding.amountOf), its
-  -- division (CR 601.2d), whether it is bound at all (CR 701.4b), or a tally,
-  -- never one recipient, so none reaches Filter.slotOneObject.
-  Quantity.InSlot name -> fmap Quantity.InSlot (slot children SlotArity.Amount name)
-  Quantity.Share name -> fmap Quantity.Share (slot children SlotArity.Amount name)
-  Quantity.WasBound name -> fmap Quantity.WasBound (slot children SlotArity.Amount name)
-  Quantity.BoundCount name -> fmap Quantity.BoundCount (slot children SlotArity.Amount name)
-  Quantity.UniqueVowelsOnSticker name -> fmap Quantity.UniqueVowelsOnSticker (slot children SlotArity.Amount name)
-  Quantity.VotesReceived (VotesReceived.MkVotesReceived name ref) -> fmap Quantity.VotesReceived (VotesReceived.MkVotesReceived <$> slot children SlotArity.Amount name <*> player children ref)
-  Quantity.LettersOnNameStickers _ -> pure quantity
-  Quantity.NameStickers _ -> pure quantity
-  Quantity.PowerOfStickers -> pure quantity
-  Quantity.ToughnessOfStickers -> pure quantity
-  Quantity.Star -> pure quantity
-  Quantity.Arithmetic arithmetic -> fmap Quantity.Arithmetic (traverse (term children) arithmetic)
-  Quantity.AtMost atMost -> fmap Quantity.AtMost (traverse (term children) atMost)
-  Quantity.Count c -> fmap Quantity.Count (countChildren children c)
-  Quantity.ManaCount (ManaCount.MkManaCount ref manaFilter) -> fmap (\renamed -> Quantity.ManaCount (ManaCount.MkManaCount renamed manaFilter)) (player children ref)
-  Quantity.LifeTotal ref -> fmap Quantity.LifeTotal (player children ref)
-  Quantity.StartingLifeTotal ref -> fmap Quantity.StartingLifeTotal (player children ref)
-  Quantity.StartingDeckSize ref -> fmap Quantity.StartingDeckSize (player children ref)
-  Quantity.Speed ref -> fmap Quantity.Speed (player children ref)
-  Quantity.IsMonarch ref -> fmap Quantity.IsMonarch (player children ref)
-  Quantity.Boons ref -> fmap Quantity.Boons (player children ref)
-  Quantity.HasDaytime daytime -> pure (Quantity.HasDaytime daytime)
-  Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally ref mark) -> fmap (\renamed -> Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally renamed mark)) (player children ref)
-  Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally ref team) -> fmap (\renamed -> Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally renamed team)) (player children ref)
-  Quantity.IsStartingPlayer ref -> fmap Quantity.IsStartingPlayer (player children ref)
-  Quantity.IsActivePlayer ref -> fmap Quantity.IsActivePlayer (player children ref)
-  Quantity.TurnsBegun kind ref -> fmap (Quantity.TurnsBegun kind) (player children ref)
-  Quantity.IsFirstTurnOfGame -> pure quantity
-  Quantity.Devotion (Devotion.MkDevotion ref colors) -> fmap (\renamed -> Quantity.Devotion (Devotion.MkDevotion renamed colors)) (player children ref)
-  Quantity.PartySize ref -> fmap Quantity.PartySize (player children ref)
-  Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally ref kind) -> fmap (\renamed -> Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally renamed kind)) (player children ref)
-  Quantity.ObjectCounters kind -> fmap Quantity.ObjectCounters (counterKindChildren children kind)
-  Quantity.ObjectCountersOfAnyKind -> pure quantity
-  Quantity.CountersMovedThisTurn motion kind -> fmap (Quantity.CountersMovedThisTurn motion) (traverse (counterKindChildren children) kind)
-  Quantity.HasDesignation _ -> pure quantity
-  Quantity.DesignationValue _ -> pure quantity
-  Quantity.StoredResultsOfSameValue -> pure quantity
-  Quantity.ItsDieResult -> pure quantity
-  Quantity.ClassLevel -> pure quantity
-  Quantity.WasForetold -> pure quantity
-  Quantity.TributeWasPaid -> pure quantity
-  Quantity.TimesPaid designator -> fmap Quantity.TimesPaid (designatorChildren children designator)
-  Quantity.CastUsing designator -> fmap Quantity.CastUsing (designatorChildren children designator)
-  Quantity.TagWasSpent _ -> pure quantity
-  Quantity.TagWasSpentOfOwnColor _ -> pure quantity
-  Quantity.ChosenColorsItIs -> pure quantity
-  Quantity.ChosenNumber -> pure quantity
-  Quantity.NotedLifeTotal -> pure quantity
-  Quantity.ManaSpent _ -> pure quantity
-  Quantity.WasToken -> pure quantity
-  Quantity.WasAttacking -> pure quantity
-  Quantity.WasBlocking -> pure quantity
-  Quantity.WasBlockedThisTurn -> pure quantity
-  Quantity.Convokers -> pure quantity
-  Quantity.ControlGained window ref -> fmap (Quantity.ControlGained window) (player children ref)
-  Quantity.PlayedBy ref -> fmap Quantity.PlayedBy (player children ref)
-  Quantity.OpponentsAttacked window ref -> fmap (Quantity.OpponentsAttacked window) (player children ref)
-  Quantity.AttackersDeclaredThisTurn ref -> fmap Quantity.AttackersDeclaredThisTurn (player children ref)
-  Quantity.AttackersDeclaredThisCombat -> pure quantity
-  Quantity.AttackedInLastTurnOf ref -> fmap Quantity.AttackedInLastTurnOf (player children ref)
-  Quantity.AttackersInTheirLastTurn ref -> fmap Quantity.AttackersInTheirLastTurn (player children ref)
-  -- CR 608.2i: a discard tally's filter is judged of each discarded card.
-  Quantity.Tallied tally ref -> Quantity.Tallied <$> turnTallyChildren tally <*> player children ref
-  Quantity.LifeChanged (LifeTally.MkLifeTally ref direction turn) -> fmap (\renamed -> Quantity.LifeChanged (LifeTally.MkLifeTally renamed direction turn)) (player children ref)
-  Quantity.PlayersDealtDamage (DamageTally.MkDamageTally dealt turn) -> fmap (\renamed -> Quantity.PlayersDealtDamage (DamageTally.MkDamageTally renamed turn)) (dealtDamageChildren children dealt)
-  Quantity.DamageDealtToPlayersThisTurn dealt -> fmap Quantity.DamageDealtToPlayersThisTurn (dealtDamageChildren children dealt)
-  Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to) -> (\visited renamed -> Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction visited kind renamed)) <$> traverse (nest children) by <*> traverse (player children) to
-  Quantity.SpellsCast (SpellTally.MkSpellTally ref turn) -> fmap (\renamed -> Quantity.SpellsCast (SpellTally.MkSpellTally renamed turn)) (player children ref)
-  Quantity.TimesHappened _ -> pure quantity
-  Quantity.ActivationsThisTurn (ActivationsThisTurn.MkActivationsThisTurn ref source criteria) -> fmap Quantity.ActivationsThisTurn (ActivationsThisTurn.MkActivationsThisTurn <$> player children ref <*> nest children source <*> activationCriteriaChildren children criteria)
-  Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn ref total) -> fmap Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn <$> player children ref <*> term children total)
-  Quantity.PermanentsDiedThisTurn -> pure quantity
-  Quantity.DamagePreventedThisWay -> pure quantity
-  Quantity.SpellsCastUsingThisTurn _ -> pure quantity
-  Quantity.PhasesBegunThisTurn _ -> pure quantity
-  Quantity.SubgamesThisMatch -> pure quantity
-  Quantity.DungeonsCompleted ref -> fmap Quantity.DungeonsCompleted (player children ref)
-  Quantity.CommanderCasts ref -> fmap Quantity.CommanderCasts (player children ref)
-  Quantity.CommanderColors (CommanderColors.MkCommanderColors ref colors) -> fmap (\renamed -> Quantity.CommanderColors (CommanderColors.MkCommanderColors renamed colors)) (player children ref)
-  Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon ref name) -> fmap (\renamed -> Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon renamed name)) (player children ref)
-  Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally ref name fold) -> fmap (\renamed -> Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally renamed name fold)) (player children ref)
-  Quantity.EnteredThisTurn -> pure quantity
-  Quantity.PlaneswalkedTo ref -> fmap Quantity.PlaneswalkedTo (player children ref)
-  Quantity.EnteredFrom from -> fmap Quantity.EnteredFrom (inZoneChildren children from)
-  Quantity.WasCastFrom (CastFrom.MkCastFrom caster from ordinal) -> fmap Quantity.WasCastFrom (CastFrom.MkCastFrom <$> player children caster <*> traverse (inZoneChildren children) from <*> pure ordinal)
-  Quantity.BlockersBeyond _ -> pure quantity
-  -- ONE: the payload is read against the one object the slot names, through
-  -- Filter.slotOneObject, which declines a slot naming several.
-  Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot name inner) -> fmap Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot <$> slot children SlotArity.One name <*> redirected children inner)
-  -- CR 607.2a's pile is a relation on the board, named by no slot.
-  Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile inner) -> fmap (Quantity.AgainstExiledPile . AgainstExiledPile.MkAgainstExiledPile pile) (redirected children inner)
-  Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith criterion inner) -> fmap Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith <$> nest children criterion <*> redirected children inner)
-  Quantity.StationMeasure -> pure quantity
-  Quantity.ControllerGranted _ -> pure quantity
-  Quantity.AsCast inner -> Quantity.AsCast <$> term children inner
-  where
-    turnTallyChildren tally = case tally of
-      TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way f which) -> fmap (\visited -> TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way visited which)) (nest children f)
-      TurnTally.CardsDrawn _ -> pure tally
-      TurnTally.ActionsDone _ -> pure tally
-      TurnTally.DilemmasFaced -> pure tally
-      TurnTally.CrimesCommitted -> pure tally
-      TurnTally.LandsPlayed _ -> pure tally
+quantityChildren children quantity =
+  let turnTallyChildren tally = case tally of
+        TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way f which) -> fmap (\visited -> TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way visited which)) (nest children f)
+        TurnTally.CardsDrawn _ -> pure tally
+        TurnTally.ActionsDone _ -> pure tally
+        TurnTally.DilemmasFaced -> pure tally
+        TurnTally.CrimesCommitted -> pure tally
+        TurnTally.LandsPlayed _ -> pure tally
+   in case quantity of
+        Quantity.Literal _ -> pure quantity
+        Quantity.Measure _ -> pure quantity
+        Quantity.Intensity -> pure quantity
+        Quantity.ManaSymbolCount _ -> pure quantity
+        -- AMOUNT, for each of the six: the slot's number (Binding.amountOf), its
+        -- division (CR 601.2d), whether it is bound at all (CR 701.4b), or a tally,
+        -- never one recipient, so none reaches Filter.slotOneObject.
+        Quantity.InSlot name -> fmap Quantity.InSlot (slot children SlotArity.Amount name)
+        Quantity.Share name -> fmap Quantity.Share (slot children SlotArity.Amount name)
+        Quantity.WasBound name -> fmap Quantity.WasBound (slot children SlotArity.Amount name)
+        Quantity.BoundCount name -> fmap Quantity.BoundCount (slot children SlotArity.Amount name)
+        Quantity.UniqueVowelsOnSticker name -> fmap Quantity.UniqueVowelsOnSticker (slot children SlotArity.Amount name)
+        Quantity.VotesReceived (VotesReceived.MkVotesReceived name ref) -> fmap Quantity.VotesReceived (VotesReceived.MkVotesReceived <$> slot children SlotArity.Amount name <*> player children ref)
+        Quantity.LettersOnNameStickers _ -> pure quantity
+        Quantity.NameStickers _ -> pure quantity
+        Quantity.PowerOfStickers -> pure quantity
+        Quantity.ToughnessOfStickers -> pure quantity
+        Quantity.Star -> pure quantity
+        Quantity.Arithmetic arithmetic -> fmap Quantity.Arithmetic (traverse (term children) arithmetic)
+        Quantity.AtMost atMost -> fmap Quantity.AtMost (traverse (term children) atMost)
+        Quantity.Count c -> fmap Quantity.Count (countChildren children c)
+        Quantity.ManaCount (ManaCount.MkManaCount ref manaFilter) -> fmap (\renamed -> Quantity.ManaCount (ManaCount.MkManaCount renamed manaFilter)) (player children ref)
+        Quantity.LifeTotal ref -> fmap Quantity.LifeTotal (player children ref)
+        Quantity.StartingLifeTotal ref -> fmap Quantity.StartingLifeTotal (player children ref)
+        Quantity.StartingDeckSize ref -> fmap Quantity.StartingDeckSize (player children ref)
+        Quantity.Speed ref -> fmap Quantity.Speed (player children ref)
+        Quantity.IsMonarch ref -> fmap Quantity.IsMonarch (player children ref)
+        Quantity.Boons ref -> fmap Quantity.Boons (player children ref)
+        Quantity.HasDaytime daytime -> pure (Quantity.HasDaytime daytime)
+        Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally ref mark) -> fmap (\renamed -> Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally renamed mark)) (player children ref)
+        Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally ref team) -> fmap (\renamed -> Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally renamed team)) (player children ref)
+        Quantity.IsStartingPlayer ref -> fmap Quantity.IsStartingPlayer (player children ref)
+        Quantity.IsActivePlayer ref -> fmap Quantity.IsActivePlayer (player children ref)
+        Quantity.TurnsBegun kind ref -> fmap (Quantity.TurnsBegun kind) (player children ref)
+        Quantity.IsFirstTurnOfGame -> pure quantity
+        Quantity.Devotion (Devotion.MkDevotion ref colors) -> fmap (\renamed -> Quantity.Devotion (Devotion.MkDevotion renamed colors)) (player children ref)
+        Quantity.PartySize ref -> fmap Quantity.PartySize (player children ref)
+        Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally ref kind) -> fmap (\renamed -> Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally renamed kind)) (player children ref)
+        Quantity.ObjectCounters kind -> fmap Quantity.ObjectCounters (counterKindChildren children kind)
+        Quantity.ObjectCountersOfAnyKind -> pure quantity
+        Quantity.CountersMovedThisTurn motion kind -> fmap (Quantity.CountersMovedThisTurn motion) (traverse (counterKindChildren children) kind)
+        Quantity.HasDesignation _ -> pure quantity
+        Quantity.DesignationValue _ -> pure quantity
+        Quantity.StoredResultsOfSameValue -> pure quantity
+        Quantity.ItsDieResult -> pure quantity
+        Quantity.ClassLevel -> pure quantity
+        Quantity.WasForetold -> pure quantity
+        Quantity.TributeWasPaid -> pure quantity
+        Quantity.TimesPaid designator -> fmap Quantity.TimesPaid (designatorChildren children designator)
+        Quantity.CastUsing designator -> fmap Quantity.CastUsing (designatorChildren children designator)
+        Quantity.TagWasSpent _ -> pure quantity
+        Quantity.TagWasSpentOfOwnColor _ -> pure quantity
+        Quantity.ChosenColorsItIs -> pure quantity
+        Quantity.ChosenNumber -> pure quantity
+        Quantity.NotedLifeTotal -> pure quantity
+        Quantity.ManaSpent _ -> pure quantity
+        Quantity.WasToken -> pure quantity
+        Quantity.WasAttacking -> pure quantity
+        Quantity.WasBlocking -> pure quantity
+        Quantity.WasBlockedThisTurn -> pure quantity
+        Quantity.Convokers -> pure quantity
+        Quantity.ControlGained window ref -> fmap (Quantity.ControlGained window) (player children ref)
+        Quantity.PlayedBy ref -> fmap Quantity.PlayedBy (player children ref)
+        Quantity.OpponentsAttacked window ref -> fmap (Quantity.OpponentsAttacked window) (player children ref)
+        Quantity.AttackersDeclaredThisTurn ref -> fmap Quantity.AttackersDeclaredThisTurn (player children ref)
+        Quantity.AttackersDeclaredThisCombat -> pure quantity
+        Quantity.AttackedInLastTurnOf ref -> fmap Quantity.AttackedInLastTurnOf (player children ref)
+        Quantity.AttackersInTheirLastTurn ref -> fmap Quantity.AttackersInTheirLastTurn (player children ref)
+        -- CR 608.2i: a discard tally's filter is judged of each discarded card.
+        Quantity.Tallied tally ref -> Quantity.Tallied <$> turnTallyChildren tally <*> player children ref
+        Quantity.LifeChanged (LifeTally.MkLifeTally ref direction turn) -> fmap (\renamed -> Quantity.LifeChanged (LifeTally.MkLifeTally renamed direction turn)) (player children ref)
+        Quantity.PlayersDealtDamage (DamageTally.MkDamageTally dealt turn) -> fmap (\renamed -> Quantity.PlayersDealtDamage (DamageTally.MkDamageTally renamed turn)) (dealtDamageChildren children dealt)
+        Quantity.DamageDealtToPlayersThisTurn dealt -> fmap Quantity.DamageDealtToPlayersThisTurn (dealtDamageChildren children dealt)
+        Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to) -> (\visited renamed -> Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction visited kind renamed)) <$> traverse (nest children) by <*> traverse (player children) to
+        Quantity.SpellsCast (SpellTally.MkSpellTally ref turn) -> fmap (\renamed -> Quantity.SpellsCast (SpellTally.MkSpellTally renamed turn)) (player children ref)
+        Quantity.TimesHappened _ -> pure quantity
+        Quantity.ActivationsThisTurn (ActivationsThisTurn.MkActivationsThisTurn ref source criteria) -> fmap Quantity.ActivationsThisTurn (ActivationsThisTurn.MkActivationsThisTurn <$> player children ref <*> nest children source <*> activationCriteriaChildren children criteria)
+        Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn ref total) -> fmap Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn <$> player children ref <*> term children total)
+        Quantity.PermanentsDiedThisTurn -> pure quantity
+        Quantity.DamagePreventedThisWay -> pure quantity
+        Quantity.SpellsCastUsingThisTurn _ -> pure quantity
+        Quantity.PhasesBegunThisTurn _ -> pure quantity
+        Quantity.SubgamesThisMatch -> pure quantity
+        Quantity.DungeonsCompleted ref -> fmap Quantity.DungeonsCompleted (player children ref)
+        Quantity.CommanderCasts ref -> fmap Quantity.CommanderCasts (player children ref)
+        Quantity.CommanderColors (CommanderColors.MkCommanderColors ref colors) -> fmap (\renamed -> Quantity.CommanderColors (CommanderColors.MkCommanderColors renamed colors)) (player children ref)
+        Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon ref name) -> fmap (\renamed -> Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon renamed name)) (player children ref)
+        Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally ref name fold) -> fmap (\renamed -> Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally renamed name fold)) (player children ref)
+        Quantity.EnteredThisTurn -> pure quantity
+        Quantity.PlaneswalkedTo ref -> fmap Quantity.PlaneswalkedTo (player children ref)
+        Quantity.EnteredFrom from -> fmap Quantity.EnteredFrom (inZoneChildren children from)
+        Quantity.WasCastFrom (CastFrom.MkCastFrom caster from ordinal) -> fmap Quantity.WasCastFrom (CastFrom.MkCastFrom <$> player children caster <*> traverse (inZoneChildren children) from <*> pure ordinal)
+        Quantity.BlockersBeyond _ -> pure quantity
+        -- ONE: the payload is read against the one object the slot names, through
+        -- Filter.slotOneObject, which declines a slot naming several.
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot name inner) -> fmap Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot <$> slot children SlotArity.One name <*> redirected children inner)
+        -- CR 607.2a's pile is a relation on the board, named by no slot.
+        Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile inner) -> fmap (Quantity.AgainstExiledPile . AgainstExiledPile.MkAgainstExiledPile pile) (redirected children inner)
+        Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith criterion inner) -> fmap Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith <$> nest children criterion <*> redirected children inner)
+        Quantity.StationMeasure -> pure quantity
+        Quantity.ControllerGranted _ -> pure quantity
+        Quantity.AsCast inner -> Quantity.AsCast <$> term children inner
 
 -- | A count's children: its scope, the Filter its members are judged by, and
 -- the per-member quantity a Greatest or a Total folds.
@@ -1401,11 +1401,11 @@ effectChildren c effect = case effect of
     fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
   Effect.ExileHandThenDraw -> pure effect
   Effect.Note {} -> pure effect
-  Effect.Proliferate targeted -> fmap Effect.Proliferate (traverse anotherCounter targeted)
-    where
-      anotherCounter x = case x of
-        AnotherCounter.EachKind (EachKind.MkEachKind named step) -> AnotherCounter.EachKind . (`EachKind.MkEachKind` step) <$> onSlot c named
-        AnotherCounter.ChosenKind named -> AnotherCounter.ChosenKind <$> onSlot c named
+  Effect.Proliferate targeted ->
+    let anotherCounter x = case x of
+          AnotherCounter.EachKind (EachKind.MkEachKind named step) -> AnotherCounter.EachKind . (`EachKind.MkEachKind` step) <$> onSlot c named
+          AnotherCounter.ChosenKind named -> AnotherCounter.ChosenKind <$> onSlot c named
+     in fmap Effect.Proliferate (traverse anotherCounter targeted)
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection) ->
     fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection)
   Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onFilter c) quality <*> pure linked <*> pure secret <*> pure chooser)
@@ -3972,27 +3972,27 @@ modificationChildren c modification = case modification of
 -- | A combat restriction's children (CR 508.1c, 509.1b). Its name, limit,
 -- comparison, company count and defenders are left as they are.
 combatRestrictionChildren :: (Applicative f) => RuleChildren f -> CombatRestriction.CombatRestriction -> f CombatRestriction.CombatRestriction
-combatRestrictionChildren c restriction = case restriction of
-  CombatRestriction.CantAttack x -> CombatRestriction.CantAttack <$> affectedUnlessChildren x
-  CombatRestriction.CantBlock x -> CombatRestriction.CantBlock <$> affectedUnlessChildren x
-  CombatRestriction.CantBeAttacked x -> CombatRestriction.CantBeAttacked <$> affectedUnlessChildren x
-  CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy affected blockers frame unless name) ->
-    fmap CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy <$> ruleAffected c affected <*> ruleFilter c blockers <*> pure frame <*> traverse (ruleCondition c) unless <*> pure name)
-  CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures affected attackers unless name) ->
-    fmap CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures <$> ruleAffected c affected <*> ruleFilter c attackers <*> traverse (ruleCondition c) unless <*> pure name)
-  CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer affected defenders kinds unless name) ->
-    fmap CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer <$> ruleAffected c affected <*> pure defenders <*> pure kinds <*> traverse (ruleCondition c) unless <*> pure name)
-  CombatRestriction.CantAttackAlone x -> CombatRestriction.CantAttackAlone <$> aloneUnlessChildren x
-  CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders unless) ->
-    fmap CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders <$> traverse (ruleCondition c) unless)
-  CombatRestriction.CantBlockAlone x -> CombatRestriction.CantBlockAlone <$> aloneUnlessChildren x
-  CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit comparison attackers unless) ->
-    fmap CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit comparison <$> traverse (ruleAffected c) attackers <*> traverse (ruleCondition c) unless)
-  where
-    affectedUnlessChildren (AffectedUnless.MkAffectedUnless affected unless name amount) =
-      AffectedUnless.MkAffectedUnless <$> ruleAffected c affected <*> traverse (ruleCondition c) unless <*> pure name <*> traverse (ruleQuantity c) amount
-    aloneUnlessChildren (AloneUnless.MkAloneUnless affected alongside others unless name) =
-      AloneUnless.MkAloneUnless <$> ruleAffected c affected <*> traverse (ruleFilter c) alongside <*> pure others <*> traverse (ruleCondition c) unless <*> pure name
+combatRestrictionChildren c restriction =
+  let affectedUnlessChildren (AffectedUnless.MkAffectedUnless affected unless name amount) =
+        AffectedUnless.MkAffectedUnless <$> ruleAffected c affected <*> traverse (ruleCondition c) unless <*> pure name <*> traverse (ruleQuantity c) amount
+      aloneUnlessChildren (AloneUnless.MkAloneUnless affected alongside others unless name) =
+        AloneUnless.MkAloneUnless <$> ruleAffected c affected <*> traverse (ruleFilter c) alongside <*> pure others <*> traverse (ruleCondition c) unless <*> pure name
+   in case restriction of
+        CombatRestriction.CantAttack x -> CombatRestriction.CantAttack <$> affectedUnlessChildren x
+        CombatRestriction.CantBlock x -> CombatRestriction.CantBlock <$> affectedUnlessChildren x
+        CombatRestriction.CantBeAttacked x -> CombatRestriction.CantBeAttacked <$> affectedUnlessChildren x
+        CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy affected blockers frame unless name) ->
+          fmap CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy <$> ruleAffected c affected <*> ruleFilter c blockers <*> pure frame <*> traverse (ruleCondition c) unless <*> pure name)
+        CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures affected attackers unless name) ->
+          fmap CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures <$> ruleAffected c affected <*> ruleFilter c attackers <*> traverse (ruleCondition c) unless <*> pure name)
+        CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer affected defenders kinds unless name) ->
+          fmap CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer <$> ruleAffected c affected <*> pure defenders <*> pure kinds <*> traverse (ruleCondition c) unless <*> pure name)
+        CombatRestriction.CantAttackAlone x -> CombatRestriction.CantAttackAlone <$> aloneUnlessChildren x
+        CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders unless) ->
+          fmap CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders <$> traverse (ruleCondition c) unless)
+        CombatRestriction.CantBlockAlone x -> CombatRestriction.CantBlockAlone <$> aloneUnlessChildren x
+        CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit comparison attackers unless) ->
+          fmap CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit comparison <$> traverse (ruleAffected c) attackers <*> traverse (ruleCondition c) unless)
 
 -- | A cost to attack's children (CR 508.1h). Its scope is left as it is.
 attackCostChildren :: (Applicative f) => RuleChildren f -> AttackCost.AttackCost -> f AttackCost.AttackCost
@@ -4226,21 +4226,20 @@ copyLeaves =
 -- receives it and whether it is optional are left as they are.
 asCopyChildren :: (Applicative f) => CopyChildren ability effect f -> AsCopy.AsCopy ability effect -> f (AsCopy.AsCopy ability effect)
 asCopyChildren c (AsCopy.MkAsCopy eligible amount clauses tapped whenYouDo among duration recipient optional) =
-  AsCopy.MkAsCopy
-    <$> copyFilter c eligible
-    <*> traverse (copyQuantity c) amount
-    <*> traverse (copyClauseChildren c) clauses
-    <*> pure tapped
-    <*> traverse (copyEffect c) whenYouDo
-    <*> copyDomainChildren among
-    <*> traverse (copyDuration c) duration
-    <*> pure recipient
-    <*> pure optional
-  where
-    copyDomainChildren domain = case domain of
-      CopyDomain.InZone _ -> pure domain
-      CopyDomain.InPile _ -> pure domain
-      CopyDomain.InSlot name -> CopyDomain.InSlot <$> copySlot c name
+  let copyDomainChildren domain = case domain of
+        CopyDomain.InZone _ -> pure domain
+        CopyDomain.InPile _ -> pure domain
+        CopyDomain.InSlot name -> CopyDomain.InSlot <$> copySlot c name
+   in AsCopy.MkAsCopy
+        <$> copyFilter c eligible
+        <*> traverse (copyQuantity c) amount
+        <*> traverse (copyClauseChildren c) clauses
+        <*> pure tapped
+        <*> traverse (copyEffect c) whenYouDo
+        <*> copyDomainChildren among
+        <*> traverse (copyDuration c) duration
+        <*> pure recipient
+        <*> pure optional
 
 -- | One clause of a copy's exceptions: its condition (CR 707.9f), its
 -- exceptions and its counters (CR 707.9e).
@@ -4292,37 +4291,36 @@ traverseCounters c =
 -- exiled face down or noted are left as they are.
 entryRidersChildren :: (Applicative f) => CopyChildren ability effect f -> EntryRiders.EntryRiders Quantity.Quantity ability -> f (EntryRiders.EntryRiders Quantity.Quantity ability)
 entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown noted characteristics) =
-  EntryRiders.MkEntryRiders tapped
-    <$> traverse attack attacking
-    <*> traverse block blocking
-    <*> pure transformed
-    <*> traverseEntryCounters counters
-    <*> controller under
-    <*> pure exiledFaceDown
-    <*> traverse host attachedTo
-    <*> traverse (faceDownStateChildren c) faceDown
-    <*> pure noted
-    <*> traverse (copyModification c) characteristics
-  where
-    -- Kind and gate (CR 614.12) alike; traverseCounters' merge on collision.
-    traverseEntryCounters =
-      fmap (Map.fromListWith (\greater lesser -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus lesser greater))))
-        . traverse (\(EntryCounter.MkEntryCounter kind gate, amount) -> (,) <$> (EntryCounter.MkEntryCounter <$> copyCounterKind c kind <*> traverse (copyFilter c) gate) <*> copyQuantity c amount)
-        . Map.toList
-    attack a = case a of
-      EntryAttack.Chosen -> pure a
-      EntryAttack.SameAs name -> EntryAttack.SameAs <$> copySlot c name
-      EntryAttack.UnderPlayer name -> EntryAttack.UnderPlayer <$> copySlot c name
-      EntryAttack.ThatPlayer name -> EntryAttack.ThatPlayer <$> copySlot c name
-    block b = case b of
-      EntryBlock.Chosen -> pure b
-      EntryBlock.Specified name -> EntryBlock.Specified <$> copySlot c name
-    controller u = case u of
-      EntryController.Instructed who -> EntryController.Instructed <$> copyPlayer c who
-      EntryController.Owner -> pure u
-    host h = case h of
-      EntryHost.Specified name -> EntryHost.Specified <$> copySlot c name
-      EntryHost.Chosen selection chooser filter_ -> EntryHost.Chosen selection <$> traverse (copyPlayer c) chooser <*> copyFilter c filter_
+  let -- Kind and gate (CR 614.12) alike; traverseCounters' merge on collision.
+      traverseEntryCounters =
+        fmap (Map.fromListWith (\greater lesser -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus lesser greater))))
+          . traverse (\(EntryCounter.MkEntryCounter kind gate, amount) -> (,) <$> (EntryCounter.MkEntryCounter <$> copyCounterKind c kind <*> traverse (copyFilter c) gate) <*> copyQuantity c amount)
+          . Map.toList
+      attack a = case a of
+        EntryAttack.Chosen -> pure a
+        EntryAttack.SameAs name -> EntryAttack.SameAs <$> copySlot c name
+        EntryAttack.UnderPlayer name -> EntryAttack.UnderPlayer <$> copySlot c name
+        EntryAttack.ThatPlayer name -> EntryAttack.ThatPlayer <$> copySlot c name
+      block b = case b of
+        EntryBlock.Chosen -> pure b
+        EntryBlock.Specified name -> EntryBlock.Specified <$> copySlot c name
+      controller u = case u of
+        EntryController.Instructed who -> EntryController.Instructed <$> copyPlayer c who
+        EntryController.Owner -> pure u
+      host h = case h of
+        EntryHost.Specified name -> EntryHost.Specified <$> copySlot c name
+        EntryHost.Chosen selection chooser filter_ -> EntryHost.Chosen selection <$> traverse (copyPlayer c) chooser <*> copyFilter c filter_
+   in EntryRiders.MkEntryRiders tapped
+        <$> traverse attack attacking
+        <*> traverse block blocking
+        <*> pure transformed
+        <*> traverseEntryCounters counters
+        <*> controller under
+        <*> pure exiledFaceDown
+        <*> traverse host attachedTo
+        <*> traverse (faceDownStateChildren c) faceDown
+        <*> pure noted
+        <*> traverse (copyModification c) characteristics
 
 -- | A face-down state's listing (CR 708.2). Why it is face down and the events
 -- turning it up are left as they are.
@@ -4393,41 +4391,40 @@ permissionLeaves =
 -- are left as they are; its total's weight and ceiling are quantities.
 targetSlotChildren :: (Applicative f) => PermissionChildren f -> TargetSlot.TargetSlot -> f TargetSlot.TargetSlot
 targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser perPlayer divided together total asCast selection) =
-  TargetSlot.MkTargetSlot
-    <$> poolChildren pool
-    <*> traverse (permissionFilter c) filter_
-    <*> slotCountChildren count
-    <*> traverse (permissionQuantity c) amount
-    <*> traverse (permissionPlayer c) chooser
-    <*> traverse perPlayerChildren perPlayer
-    <*> traverse (permissionQuantity c) divided
-    <*> pure together
-    <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> permissionQuantity c weight <*> permissionQuantity c most) total
-    <*> traverse (permissionFilter c) asCast
-    <*> pure selection
-  where
-    poolChildren p = case p of
-      Pool.Creatures -> pure p
-      Pool.Players -> pure p
-      Pool.AnyTarget -> pure p
-      Pool.Permanents -> pure p
-      Pool.Spells -> pure p
-      Pool.Abilities -> pure p
-      Pool.SpellsAndPermanents -> pure p
-      Pool.SpellsAndAbilities -> pure p
-      Pool.PlayersAndPlaneswalkers -> pure p
-      Pool.PermanentsAndPlayers -> pure p
-      Pool.CardsInGraveyard zones -> Pool.CardsInGraveyard <$> permissionZones c zones
-      Pool.CardsInExile -> pure p
-      Pool.CardsInAnte -> pure p
-      Pool.CardsInGraveyardAnd partner zones -> Pool.CardsInGraveyardAnd partner <$> permissionZones c zones
-    slotCountChildren n = case n of
-      SlotCount.Printed _ -> pure n
-      SlotCount.AnnouncedX -> pure n
-      SlotCount.UpToAnnouncedX -> pure n
-      SlotCount.UpToComputed bound -> SlotCount.UpToComputed <$> permissionQuantity c bound
-    perPlayerChildren (PlayerSlot.MkPlayerSlot players thatPlayer) =
-      PlayerSlot.MkPlayerSlot players <$> permissionSlot c thatPlayer
+  let poolChildren p = case p of
+        Pool.Creatures -> pure p
+        Pool.Players -> pure p
+        Pool.AnyTarget -> pure p
+        Pool.Permanents -> pure p
+        Pool.Spells -> pure p
+        Pool.Abilities -> pure p
+        Pool.SpellsAndPermanents -> pure p
+        Pool.SpellsAndAbilities -> pure p
+        Pool.PlayersAndPlaneswalkers -> pure p
+        Pool.PermanentsAndPlayers -> pure p
+        Pool.CardsInGraveyard zones -> Pool.CardsInGraveyard <$> permissionZones c zones
+        Pool.CardsInExile -> pure p
+        Pool.CardsInAnte -> pure p
+        Pool.CardsInGraveyardAnd partner zones -> Pool.CardsInGraveyardAnd partner <$> permissionZones c zones
+      slotCountChildren n = case n of
+        SlotCount.Printed _ -> pure n
+        SlotCount.AnnouncedX -> pure n
+        SlotCount.UpToAnnouncedX -> pure n
+        SlotCount.UpToComputed bound -> SlotCount.UpToComputed <$> permissionQuantity c bound
+      perPlayerChildren (PlayerSlot.MkPlayerSlot players thatPlayer) =
+        PlayerSlot.MkPlayerSlot players <$> permissionSlot c thatPlayer
+   in TargetSlot.MkTargetSlot
+        <$> poolChildren pool
+        <*> traverse (permissionFilter c) filter_
+        <*> slotCountChildren count
+        <*> traverse (permissionQuantity c) amount
+        <*> traverse (permissionPlayer c) chooser
+        <*> traverse perPlayerChildren perPlayer
+        <*> traverse (permissionQuantity c) divided
+        <*> pure together
+        <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> permissionQuantity c weight <*> permissionQuantity c most) total
+        <*> traverse (permissionFilter c) asCast
+        <*> pure selection
 
 -- | A casting permission's children (CR 601.3). A keyword family, an
 -- alternative cost and a flash cast's additional mana cost are left as they are.

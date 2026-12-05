@@ -672,61 +672,61 @@ phasePatternOffends replacement = case replacement of
 -- Retriever Phoenix's ReturnSourceInstead on a learn.
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 instructionRowOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
-instructionRowOffends replacement = case replacement of
-  ReplacementEffect.InstructionR row -> rewriteOffends (InstructionR.instruction row) (InstructionR.rewrite row)
-  ReplacementEffect.PerformerR row ->
-    List.notElem (PerformerR.instruction row) [PlayerInstruction.Assemble, PlayerInstruction.Connive, PlayerInstruction.Explore]
-      || rewriteOffends (PerformerR.instruction row) (PerformerR.rewrite row)
-  ReplacementEffect.PhaseR _ -> False
-  ReplacementEffect.CounterR {} -> False
-  ReplacementEffect.CounterLossR {} -> False
-  ReplacementEffect.ZoneChangeR {} -> False
-  ReplacementEffect.EntryR {} -> False
-  ReplacementEffect.DamageR {} -> False
-  ReplacementEffect.DestructionR _ -> False
-  ReplacementEffect.TokenR {} -> False
-  ReplacementEffect.TurnUpR {} -> False
-  ReplacementEffect.AttachR {} -> False
-  ReplacementEffect.TransformR {} -> False
-  ReplacementEffect.SetInMotionR {} -> False
-  ReplacementEffect.UntapR _ -> False
-  ReplacementEffect.LifeLossR {} -> False
-  ReplacementEffect.LifeGainR {} -> False
-  ReplacementEffect.DrawR {} -> False
-  ReplacementEffect.DrawCountR {} -> False
-  ReplacementEffect.DieRollR {} -> False
-  ReplacementEffect.ManaR {} -> False
-  ReplacementEffect.GameLossR {} -> False
-  ReplacementEffect.PlaneswalkR {} -> False
-  where
-    rewriteOffends instruction rewrite =
-      (instruction == PlayerInstruction.Explore && not (performsFirst rewrite)) || rewriteMisfits instruction rewrite
-    rewriteMisfits instruction rewrite = case rewrite of
-      InstructionRewrite.DrawInstead -> instruction /= PlayerInstruction.Scry
-      InstructionRewrite.RollD20Instead -> instruction /= PlayerInstruction.FlipCoin
-      InstructionRewrite.PerformFirst first ->
-        instruction == PlayerInstruction.FlipCoin
-          || List.notElem first [PlayerInstruction.DrawCards, PlayerInstruction.Scry]
-      InstructionRewrite.ReturnSourceInstead -> instruction /= PlayerInstruction.Learn
-      InstructionRewrite.SetTo count -> instruction == PlayerInstruction.FlipCoin || count == 0
-      InstructionRewrite.Scaled scaling -> case scaling of
-        Scaling.Multiply m -> m == 0
-        -- A computed quantity can be negative (CR 107.1b) and so reach zero.
-        Scaling.AddMore quantity -> case quantity of
-          Quantity.Type.Literal n -> n < 0
-          _ -> True
-        Scaling.Subtract _ -> True
-        Scaling.Halve -> True
-        Scaling.Exactly quantity -> case quantity of
-          Quantity.Type.Literal n -> n <= 0
-          _ -> True
-    performsFirst rewrite = case rewrite of
-      InstructionRewrite.PerformFirst _ -> True
-      InstructionRewrite.Scaled _ -> False
-      InstructionRewrite.DrawInstead -> False
-      InstructionRewrite.RollD20Instead -> False
-      InstructionRewrite.SetTo _ -> False
-      InstructionRewrite.ReturnSourceInstead -> False
+instructionRowOffends replacement =
+  let rewriteOffends instruction rewrite =
+        (instruction == PlayerInstruction.Explore && not (performsFirst rewrite)) || rewriteMisfits instruction rewrite
+      rewriteMisfits instruction rewrite = case rewrite of
+        InstructionRewrite.DrawInstead -> instruction /= PlayerInstruction.Scry
+        InstructionRewrite.RollD20Instead -> instruction /= PlayerInstruction.FlipCoin
+        InstructionRewrite.PerformFirst first ->
+          instruction == PlayerInstruction.FlipCoin
+            || List.notElem first [PlayerInstruction.DrawCards, PlayerInstruction.Scry]
+        InstructionRewrite.ReturnSourceInstead -> instruction /= PlayerInstruction.Learn
+        InstructionRewrite.SetTo count -> instruction == PlayerInstruction.FlipCoin || count == 0
+        InstructionRewrite.Scaled scaling -> case scaling of
+          Scaling.Multiply m -> m == 0
+          -- A computed quantity can be negative (CR 107.1b) and so reach zero.
+          Scaling.AddMore quantity -> case quantity of
+            Quantity.Type.Literal n -> n < 0
+            _ -> True
+          Scaling.Subtract _ -> True
+          Scaling.Halve -> True
+          Scaling.Exactly quantity -> case quantity of
+            Quantity.Type.Literal n -> n <= 0
+            _ -> True
+      performsFirst rewrite = case rewrite of
+        InstructionRewrite.PerformFirst _ -> True
+        InstructionRewrite.Scaled _ -> False
+        InstructionRewrite.DrawInstead -> False
+        InstructionRewrite.RollD20Instead -> False
+        InstructionRewrite.SetTo _ -> False
+        InstructionRewrite.ReturnSourceInstead -> False
+   in case replacement of
+        ReplacementEffect.InstructionR row -> rewriteOffends (InstructionR.instruction row) (InstructionR.rewrite row)
+        ReplacementEffect.PerformerR row ->
+          List.notElem (PerformerR.instruction row) [PlayerInstruction.Assemble, PlayerInstruction.Connive, PlayerInstruction.Explore]
+            || rewriteOffends (PerformerR.instruction row) (PerformerR.rewrite row)
+        ReplacementEffect.PhaseR _ -> False
+        ReplacementEffect.CounterR {} -> False
+        ReplacementEffect.CounterLossR {} -> False
+        ReplacementEffect.ZoneChangeR {} -> False
+        ReplacementEffect.EntryR {} -> False
+        ReplacementEffect.DamageR {} -> False
+        ReplacementEffect.DestructionR _ -> False
+        ReplacementEffect.TokenR {} -> False
+        ReplacementEffect.TurnUpR {} -> False
+        ReplacementEffect.AttachR {} -> False
+        ReplacementEffect.TransformR {} -> False
+        ReplacementEffect.SetInMotionR {} -> False
+        ReplacementEffect.UntapR _ -> False
+        ReplacementEffect.LifeLossR {} -> False
+        ReplacementEffect.LifeGainR {} -> False
+        ReplacementEffect.DrawR {} -> False
+        ReplacementEffect.DrawCountR {} -> False
+        ReplacementEffect.DieRollR {} -> False
+        ReplacementEffect.ManaR {} -> False
+        ReplacementEffect.GameLossR {} -> False
+        ReplacementEffect.PlaneswalkR {} -> False
 
 isInstructionR :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 isInstructionR replacement = case replacement of
@@ -752,14 +752,14 @@ isInstructionR replacement = case replacement of
 --
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 engineOnlyOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
-engineOnlyOffends replacement = any isAmong (Resolve.relationsOf replacement) || engineOnlyArmOffends replacement
-  where
-    isAmong rel = case rel of
-      ControllerRelation.Among _ -> True
-      ControllerRelation.Related _ -> False
-      ControllerRelation.NamedBySource _ -> False
-      ControllerRelation.InSlot _ -> False
-      ControllerRelation.LeftOf _ -> True
+engineOnlyOffends replacement =
+  let isAmong rel = case rel of
+        ControllerRelation.Among _ -> True
+        ControllerRelation.Related _ -> False
+        ControllerRelation.NamedBySource _ -> False
+        ControllerRelation.InSlot _ -> False
+        ControllerRelation.LeftOf _ -> True
+   in any isAmong (Resolve.relationsOf replacement) || engineOnlyArmOffends replacement
 
 -- Unprinted: a replacement row watching the SOURCE's chosen player anywhere but
 -- a damage recipient (Sawhorn Nemesis's) -- "if the chosen player would draw",
@@ -884,17 +884,17 @@ engineMintedDestruction rewrite = case rewrite of
 -- named permanent, a continuous effect on one. Anything else may ask before it
 -- moves ("CR 614.1a no destruction replacement asks before it moves").
 destructionAsksOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
-destructionAsksOffends replacement = case replacement of
-  ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.RunEffects effects)) -> not (all quiet effects)
-  _ -> False
-  where
-    named ref = case ref of
-      ObjectRef.InSlot _ -> True
-      _ -> False
-    quiet effect = case effect of
-      Effect.Sacrifice sacrifice -> named (SacrificeEffect.ref sacrifice)
-      Effect.ModifyTarget modify -> named (ModifyTarget.ref modify)
-      _ -> False
+destructionAsksOffends replacement =
+  let named ref = case ref of
+        ObjectRef.InSlot _ -> True
+        _ -> False
+      quiet effect = case effect of
+        Effect.Sacrifice sacrifice -> named (SacrificeEffect.ref sacrifice)
+        Effect.ModifyTarget modify -> named (ModifyTarget.ref modify)
+        _ -> False
+   in case replacement of
+        ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.RunEffects effects)) -> not (all quiet effects)
+        _ -> False
 
 -- The non-vacuity half of destructionAsksOffends' lint.
 isDestructionRunEffects :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
@@ -918,11 +918,10 @@ isPhaseR replacement = case replacement of
 -- turns only (Stranglehold) is spent with the entry it skips.
 turnSkipOffends :: Face.Face Card.Type.Card -> Bool
 turnSkipOffends card =
-  any isTurnPhaseR (CardSpec.cardReplacementEffects card) || any unspentTurnSkip (CardSpec.cardAuthoredEffects card)
-  where
-    isTurnPhaseR replacement = case replacement of
-      ReplacementEffect.PhaseR (PhaseR.MkPhaseR phasePattern PhaseRewrite.Skip) -> PhasePattern.whichPhase phasePattern == SkipWindow.WholeTurn TurnKind.AnyTurn
-      _ -> False
+  let isTurnPhaseR replacement = case replacement of
+        ReplacementEffect.PhaseR (PhaseR.MkPhaseR phasePattern PhaseRewrite.Skip) -> PhasePattern.whichPhase phasePattern == SkipWindow.WholeTurn TurnKind.AnyTurn
+        _ -> False
+   in any isTurnPhaseR (CardSpec.cardReplacementEffects card) || any unspentTurnSkip (CardSpec.cardAuthoredEffects card)
 
 -- | A SkipPhase naming any whole turn and never spent.
 unspentTurnSkip :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
@@ -1028,12 +1027,12 @@ turnUpRequiringOffends replacement = case replacement of
 -- stating one is refused here rather than silently weakened. A wildcard is
 -- right: this asks one rewrite one question.
 nonEntryCopyRiderOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
-nonEntryCopyRiderOffends replacement = case replacement of
-  ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy asCopy)) -> riders asCopy
-  ReplacementEffect.AttachR (AttachR.MkAttachR _ (AttachRewrite.AsCopy asCopy)) -> riders asCopy
-  _ -> False
-  where
-    riders asCopy = AsCopy.tapped asCopy || any (\c -> Maybe.isJust (CopyClause.counters c) || CopyClause.copiedCounters c) (AsCopy.clauses asCopy)
+nonEntryCopyRiderOffends replacement =
+  let riders asCopy = AsCopy.tapped asCopy || any (\c -> Maybe.isJust (CopyClause.counters c) || CopyClause.copiedCounters c) (AsCopy.clauses asCopy)
+   in case replacement of
+        ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy asCopy)) -> riders asCopy
+        ReplacementEffect.AttachR (AttachR.MkAttachR _ (AttachRewrite.AsCopy asCopy)) -> riders asCopy
+        _ -> False
 
 -- isPhaseR's twin: did the sweep above have anything to look at? A wildcard for
 -- the same reason.
@@ -1453,16 +1452,15 @@ unpreventablePatternOffends playerEffect = case playerEffect of
 -- Effect.Replace's install bakes and which this carrier would read as nobody.
 engineOnlyPatternOffends :: DamagePattern.DamagePattern -> Bool
 engineOnlyPatternOffends pattern_ =
-  Maybe.isJust (DamagePattern.whichRecipient pattern_)
-    || Maybe.isJust (DamagePattern.whichSource pattern_)
-    || maybe False bakedOnly (DamagePattern.whoRecipient pattern_)
-  where
-    bakedOnly rel = case rel of
-      ControllerRelation.Among _ -> True
-      ControllerRelation.InSlot _ -> True
-      ControllerRelation.Related _ -> False
-      ControllerRelation.NamedBySource _ -> False
-      ControllerRelation.LeftOf _ -> False
+  let bakedOnly rel = case rel of
+        ControllerRelation.Among _ -> True
+        ControllerRelation.InSlot _ -> True
+        ControllerRelation.Related _ -> False
+        ControllerRelation.NamedBySource _ -> False
+        ControllerRelation.LeftOf _ -> False
+   in Maybe.isJust (DamagePattern.whichRecipient pattern_)
+        || Maybe.isJust (DamagePattern.whichSource pattern_)
+        || maybe False bakedOnly (DamagePattern.whoRecipient pattern_)
 
 -- The non-vacuity half of both lints above: is this a damage-event prohibition
 -- at all -- CR 615.12's or CR 614.9's? A wildcard is right here, where it is not
@@ -2033,29 +2031,29 @@ inertChoosers effect =
 -- The other opcodes' one-ref reads (a sticker's candidates, a copy's archived
 -- source, a reveal's shower) would read the union as a single arm.
 strayAllOf :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-strayAllOf effect = case effect of
-  Effect.MoveToZone {} -> False
-  Effect.GrantPlayFromExile {} -> False
-  Effect.ForEach {} -> False
-  Effect.DealDamage {} -> False
-  Effect.Destroy {} -> False
-  Effect.ModifyTarget {} -> False
-  Effect.ShuffleIntoLibrary {} -> False
-  Effect.OfferCast {} -> False
-  Effect.Tap {} -> False
-  Effect.Untap {} -> False
-  -- The lenders of a token's triggered abilities, read through
-  -- Resolve.Common.objectRefRecipients, which takes every ref an AllOf holds
-  -- (The Book of Vile Darkness).
-  Effect.Create {} -> False
-  Effect.CopyStackObject x -> case CopyStackObject.targets x of
-    CopyTargets.ForEach _ -> holdsAllOf (CopyStackObject.ref x)
-    _ -> any (holdsAllOf . snd) (effectObjectRefs effect)
-  _ -> any (holdsAllOf . snd) (effectObjectRefs effect)
-  where
-    holdsAllOf ref = case ref of
-      ObjectRef.AllOf _ -> True
-      _ -> False
+strayAllOf effect =
+  let holdsAllOf ref = case ref of
+        ObjectRef.AllOf _ -> True
+        _ -> False
+   in case effect of
+        Effect.MoveToZone {} -> False
+        Effect.GrantPlayFromExile {} -> False
+        Effect.ForEach {} -> False
+        Effect.DealDamage {} -> False
+        Effect.Destroy {} -> False
+        Effect.ModifyTarget {} -> False
+        Effect.ShuffleIntoLibrary {} -> False
+        Effect.OfferCast {} -> False
+        Effect.Tap {} -> False
+        Effect.Untap {} -> False
+        -- The lenders of a token's triggered abilities, read through
+        -- Resolve.Common.objectRefRecipients, which takes every ref an AllOf holds
+        -- (The Book of Vile Darkness).
+        Effect.Create {} -> False
+        Effect.CopyStackObject x -> case CopyStackObject.targets x of
+          CopyTargets.ForEach _ -> holdsAllOf (CopyStackObject.ref x)
+          _ -> any (holdsAllOf . snd) (effectObjectRefs effect)
+        _ -> any (holdsAllOf . snd) (effectObjectRefs effect)
 
 -- CR 709.4a: a card's faces are referred to BY NAME (Card.faceNamed), so two
 -- faces sharing a name make that reference ambiguous -- faceNamed would return
@@ -4749,17 +4747,17 @@ writesGameDiscardTally = writesQuantity ["CardsDiscarded"] $ \quantity -> case q
 -- Does the face write a quantity, encoded under one of these tags, that
 -- `offends` holds of? Read off the encoding, so every position is swept.
 writesQuantity :: [String] -> (Quantity.Type.Quantity -> Bool) -> CardSpec.Surveyed -> Bool
-writesQuantity tags offends card = any (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card /= 0) tags && sweep (CardSpec.surveyedEncoding card)
-  where
-    tagged o = any (\tag -> elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) (Object.unwrap o)) tags
-    here value = either (const False) offends (Codec.decode Quantity.Codec.codec value)
-    sweep value = case value of
-      Value.Object o -> (tagged o && here value) || any (sweep . Pair.value) (Object.unwrap o)
-      Value.Array a -> any sweep (Array.unwrap a)
-      Value.String _ -> False
-      Value.Null _ -> False
-      Value.Boolean _ -> False
-      Value.Number _ -> False
+writesQuantity tags offends card =
+  let tagged o = any (\tag -> elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) (Object.unwrap o)) tags
+      here value = either (const False) offends (Codec.decode Quantity.Codec.codec value)
+      sweep value = case value of
+        Value.Object o -> (tagged o && here value) || any (sweep . Pair.value) (Object.unwrap o)
+        Value.Array a -> any sweep (Array.unwrap a)
+        Value.String _ -> False
+        Value.Null _ -> False
+        Value.Boolean _ -> False
+        Value.Number _ -> False
+   in any (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card /= 0) tags && sweep (CardSpec.surveyedEncoding card)
 
 -- How many window durations this face writes on a carrier that asks
 -- Expiry.begun.

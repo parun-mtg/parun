@@ -208,11 +208,11 @@ allows pid oid action gs = case HandAction.condition action of
 -- breach of design.md section 1: every arm answers the one question in the
 -- type, and none acts on which effect it is.
 revealsItself :: HandAction.HandAction Card.Card -> Bool
-revealsItself = any isSelfReveal . HandAction.effects
-  where
-    isSelfReveal effect = case effect of
-      Effect.Reveal reveal -> Reveal.ref reveal == ObjectRef.InSlot Binding.triggerSource
-      _ -> False
+revealsItself =
+  let isSelfReveal effect = case effect of
+        Effect.Reveal reveal -> Reveal.ref reveal == ObjectRef.InSlot Binding.triggerSource
+        _ -> False
+   in any isSelfReveal . HandAction.effects
 
 -- The shared CR 103.5b / CR 103.6 loop: offer this player every action their
 -- hand grants through `field`, on the `question` channel, until they decline or
@@ -271,40 +271,40 @@ handWindowExcept ::
   HandActionPerformer.HandActionPerformer ->
   PlayerId.PlayerId ->
   Game.Type.Game ()
-handWindowExcept cap revealed field question perform pid = do
-  -- Filtered before the offer, not after the answer: an action the rule no longer
-  -- allows is not a choice the player is asked to make. Two filters, and the
-  -- SAME line is where both live -- CR 103.6b's cap, and the action's own printed
-  -- clause (`allows`). Re-read on every pass of the loop rather than once, so an
-  -- action taken earlier in this window that changed the board is seen by the
-  -- next read.
-  candidates <- State.gets (\gs -> filter (\((oid, _), action) -> uncapped oid action && allows pid oid action gs) (actionsFor field pid gs))
-  case candidates of
-    -- Where the rules leave nothing to ask, don't prompt.
-    [] -> pure ()
-    _ -> do
-      decider <- State.gets (Decide.deciderFor pid)
-      answer <- Game.choose (question decider pid (fmap fst candidates))
-      case answer of
-        Nothing -> pure ()
-        -- The card AND the index, because a card granting two actions leaves the
-        -- card alone ambiguous, and picking either one for the player would be
-        -- the engine making a choice.
-        Just key -> case lookup key candidates of
-          -- A key that was not offered: validated by MEMBERSHIP, the
-          -- Action.Activate posture, which keeps this total with no partial
-          -- lookup and no way for an interpreter to conjure an action.
-          Nothing -> pure ()
-          Just action -> do
-            perform (fst key) pid (HandAction.effects action)
-            -- CR 103.6b: the CR 103.6 window's reveal lasts; CR 103.5b's does not.
-            Monad.when (cap == HandWindowCap.RevealOncePerCard && revealsItself action) (Event.stampReveal RevealWindow.UntilFirstTurn (fst key))
-            let revealed2 = if revealsItself action then Set.insert (fst key) revealed else revealed
-            handWindowExcept cap revealed2 field question perform pid
-  where
-    uncapped oid action = case cap of
-      HandWindowCap.Repeatable -> True
-      HandWindowCap.RevealOncePerCard -> not (revealsItself action && Set.member oid revealed)
+handWindowExcept cap revealed field question perform pid =
+  let uncapped oid action = case cap of
+        HandWindowCap.Repeatable -> True
+        HandWindowCap.RevealOncePerCard -> not (revealsItself action && Set.member oid revealed)
+   in do
+        -- Filtered before the offer, not after the answer: an action the rule no longer
+        -- allows is not a choice the player is asked to make. Two filters, and the
+        -- SAME line is where both live -- CR 103.6b's cap, and the action's own printed
+        -- clause (`allows`). Re-read on every pass of the loop rather than once, so an
+        -- action taken earlier in this window that changed the board is seen by the
+        -- next read.
+        candidates <- State.gets (\gs -> filter (\((oid, _), action) -> uncapped oid action && allows pid oid action gs) (actionsFor field pid gs))
+        case candidates of
+          -- Where the rules leave nothing to ask, don't prompt.
+          [] -> pure ()
+          _ -> do
+            decider <- State.gets (Decide.deciderFor pid)
+            answer <- Game.choose (question decider pid (fmap fst candidates))
+            case answer of
+              Nothing -> pure ()
+              -- The card AND the index, because a card granting two actions leaves the
+              -- card alone ambiguous, and picking either one for the player would be
+              -- the engine making a choice.
+              Just key -> case lookup key candidates of
+                -- A key that was not offered: validated by MEMBERSHIP, the
+                -- Action.Activate posture, which keeps this total with no partial
+                -- lookup and no way for an interpreter to conjure an action.
+                Nothing -> pure ()
+                Just action -> do
+                  perform (fst key) pid (HandAction.effects action)
+                  -- CR 103.6b: the CR 103.6 window's reveal lasts; CR 103.5b's does not.
+                  Monad.when (cap == HandWindowCap.RevealOncePerCard && revealsItself action) (Event.stampReveal RevealWindow.UntilFirstTurn (fst key))
+                  let revealed2 = if revealsItself action then Set.insert (fst key) revealed else revealed
+                  handWindowExcept cap revealed2 field question perform pid
 
 -- CR 103.6: the starting player acts first, then each other player in turn
 -- order, which is exactly the order `owners` arrives in. A player who has left

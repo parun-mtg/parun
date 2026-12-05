@@ -10,12 +10,12 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.StackedAbility as StackedAbility
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
-spec s = Spec.describe s "Parun.Codec.AbilityView" $ do
-  Spec.it s "a known source" $
-    Common.assertCodec s AbilityView.codec (AbilityView.MkAbilityView (Just (ObjectId.MkObjectId 5)) triggered) (" {\"source\":5," <> json <> "} ")
-  Spec.it s "an unknown source" $
-    Common.assertCodec s AbilityView.codec (AbilityView.MkAbilityView Nothing triggered) (" {\"source\":null," <> json <> "} ")
-  Spec.it s "has a schema" $ Common.assertHasSchema s AbilityView.codec
-  where
-    triggered = StackedAbility.Triggered TriggeredAbilitySourceSpec.ability
-    json = "\"ability\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}"
+spec s =
+  let triggered = StackedAbility.Triggered TriggeredAbilitySourceSpec.ability
+      json = "\"ability\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}"
+   in Spec.describe s "Parun.Codec.AbilityView" $ do
+        Spec.it s "a known source" $
+          Common.assertCodec s AbilityView.codec (AbilityView.MkAbilityView (Just (ObjectId.MkObjectId 5)) triggered) (" {\"source\":5," <> json <> "} ")
+        Spec.it s "an unknown source" $
+          Common.assertCodec s AbilityView.codec (AbilityView.MkAbilityView Nothing triggered) (" {\"source\":null," <> json <> "} ")
+        Spec.it s "has a schema" $ Common.assertHasSchema s AbilityView.codec

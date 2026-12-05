@@ -276,12 +276,11 @@ asThough gs de = withRiders (Map.fromListWith (+) (fmap (\keyword -> (keyword, 1
 -- reverse-polarity-counts-every-event-of-a-source-turned-face-up-dealing-them and
 -- cr-702-2b-a-masked-vampire-nighthawk-dealt-damage-first-fights-with-deathtouch-and-lifelink.
 asDealt :: GameState.GameState -> GameState.GameState -> DamageEvent.DamageEvent -> DamageEvent.DamageEvent
-asDealt before after de
-  | faceDown before && not (faceDown after) =
-      damageEvent after (DamageEvent.kind de) (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de)
-  | otherwise = de
-  where
-    faceDown gs = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject (DamageEvent.source de) gs)
+asDealt before after de =
+  let faceDown gs = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject (DamageEvent.source de) gs)
+   in if faceDown before && not (faceDown after)
+        then damageEvent after (DamageEvent.kind de) (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de)
+        else de
 
 -- Which threads settle this round. A row that adds damage or moves it (CR 614.9)
 -- and is its event's only effect asks no one anything (CR 616.1's "two or

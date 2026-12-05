@@ -342,66 +342,66 @@ produced :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Acquisiti
 produced bound acquisition oid gs = producedVisiting bound Set.empty acquisition oid gs gs
 
 producedVisiting :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set ObjectId.ObjectId -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> ManaProduction.ManaProduction -> Produced
-producedVisiting bound visited acquisition oid gs poolBoard production = case production of
-  ManaProduction.OfType manaType -> Settles [manaType]
-  ManaProduction.OneOf amongTypes -> amongSpread (ManaAmong.spread amongTypes) (Set.toList (ManaAmong.types amongTypes))
-  ManaProduction.AnyColor spread ->
-    Offers
-      spread
-      (fmap ManaType.Colored (Color.White :| [Color.Blue, Color.Black, Color.Red, Color.Green]))
-  ManaProduction.Chosen ->
-    among (fmap ManaType.Colored (Set.toList (Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition oid gs))))
-  ManaProduction.SnowSymbol -> Settles [ManaType.Colorless]
-  ManaProduction.Noted -> Settles (case Map.lookup oid (GameState.notes gs) of Just (Noted.NotedMana run) -> Foldable.toList run; _ -> [])
-  ManaProduction.CouldProduce could ->
-    let visiting = Set.insert oid visited
-        context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Projection.controllerOf oid gs) oid)
-        asked other = Set.notMember other visiting && maybe False (\view -> Filter.matches context view (CouldProduce.among could)) (Projection.fullView gs other)
-        types = Set.filter (ManaFilter.matchesType (CouldProduce.types could)) (Set.fromList (concatMap (\other -> manaTypesVisiting visiting other gs) (filter asked (Set.toList (GameState.battlefield gs)))))
-     in among (Set.toList types)
-  ManaProduction.Pooled counted ->
-    let context = Projection.sourceContext poolBoard (Projection.controllerOf oid gs) oid
-     in Settles (foldMap (fmap ManaUnit.manaType) (ManaCount.units (Projection.fullView poolBoard) context poolBoard counted))
-  ManaProduction.ProducedByTapped ->
-    among
-      ( do
-          Recipient.ToObject tapped <- foldMap Set.toList (Map.lookup Binding.manaSource bound)
-          Set.toList (latestTapProduced tapped gs)
-      )
-  ManaProduction.InCommanderIdentity ->
-    among (foldMap (fmap ManaType.Colored . Set.toList) (Projection.controllerOf oid gs >>= (`Commander.commanderColorIdentity` gs)))
-  ManaProduction.Circled -> among (fmap ManaType.Colored (Set.toList (PC.circled (Projection.project oid gs))))
-  ManaProduction.DraftNoted card ->
-    let noted = maybe Seq.empty (Map.findWithDefault Seq.empty card . Player.draftNotes) (Projection.controllerOf oid gs >>= (`Map.lookup` GameState.players gs))
-     in among
-          ( fmap
-              ManaType.Colored
-              ( Set.toList
-                  ( Set.fromList
-                      ( do
-                          DraftNote.Color color <- Foldable.toList noted
-                          pure color
-                      )
-                  )
-              )
-          )
-  -- Framed by the slots, so Omnath, Locus of All's "its colors" reads the card
-  -- its own look bound; its reveal scenario in data/scenarios proves it.
-  ManaProduction.ColorAmong (ColorAmong.MkColorAmong matching spread) ->
-    let context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Projection.controllerOf oid gs) oid)
-        colorsOf other = maybe Set.empty (\view -> if Filter.matches context view matching then Filter.colors view else Set.empty) (Projection.fullView gs other)
-        colors = fmap ManaType.Colored (Set.toList (foldMap colorsOf (Map.keys (GameState.objects gs))))
-     in maybe (Settles colors) (`amongSpread` colors) spread
-  ManaProduction.ManaCostOf matching ->
-    let context = Projection.sourceContext gs (Projection.controllerOf oid gs) oid
-        costOf other = foldMap (\view -> if Filter.matches context view matching then foldMap ManaCost.unwrap (Filter.manaCost view) else []) (Projection.fullView gs other)
-        symbols = fmap (\symbol -> (symbol, symbolAdds symbol)) (concatMap costOf (Set.toList (GameState.battlefield gs)))
-     in if all (null . NonEmpty.tail . snd) symbols then Settles (concatMap (snd . NonEmpty.head . snd) symbols) else PerSymbol symbols
-  where
-    among = amongSpread ColorSpread.OneColor
-    amongSpread spread types = case types of
-      first : second : more -> Offers spread (first :| (second : more))
-      settled -> Settles settled
+producedVisiting bound visited acquisition oid gs poolBoard production =
+  let among = amongSpread ColorSpread.OneColor
+      amongSpread spread types = case types of
+        first : second : more -> Offers spread (first :| (second : more))
+        settled -> Settles settled
+   in case production of
+        ManaProduction.OfType manaType -> Settles [manaType]
+        ManaProduction.OneOf amongTypes -> amongSpread (ManaAmong.spread amongTypes) (Set.toList (ManaAmong.types amongTypes))
+        ManaProduction.AnyColor spread ->
+          Offers
+            spread
+            (fmap ManaType.Colored (Color.White :| [Color.Blue, Color.Black, Color.Red, Color.Green]))
+        ManaProduction.Chosen ->
+          among (fmap ManaType.Colored (Set.toList (Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition oid gs))))
+        ManaProduction.SnowSymbol -> Settles [ManaType.Colorless]
+        ManaProduction.Noted -> Settles (case Map.lookup oid (GameState.notes gs) of Just (Noted.NotedMana run) -> Foldable.toList run; _ -> [])
+        ManaProduction.CouldProduce could ->
+          let visiting = Set.insert oid visited
+              context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Projection.controllerOf oid gs) oid)
+              asked other = Set.notMember other visiting && maybe False (\view -> Filter.matches context view (CouldProduce.among could)) (Projection.fullView gs other)
+              types = Set.filter (ManaFilter.matchesType (CouldProduce.types could)) (Set.fromList (concatMap (\other -> manaTypesVisiting visiting other gs) (filter asked (Set.toList (GameState.battlefield gs)))))
+           in among (Set.toList types)
+        ManaProduction.Pooled counted ->
+          let context = Projection.sourceContext poolBoard (Projection.controllerOf oid gs) oid
+           in Settles (foldMap (fmap ManaUnit.manaType) (ManaCount.units (Projection.fullView poolBoard) context poolBoard counted))
+        ManaProduction.ProducedByTapped ->
+          among
+            ( do
+                Recipient.ToObject tapped <- foldMap Set.toList (Map.lookup Binding.manaSource bound)
+                Set.toList (latestTapProduced tapped gs)
+            )
+        ManaProduction.InCommanderIdentity ->
+          among (foldMap (fmap ManaType.Colored . Set.toList) (Projection.controllerOf oid gs >>= (`Commander.commanderColorIdentity` gs)))
+        ManaProduction.Circled -> among (fmap ManaType.Colored (Set.toList (PC.circled (Projection.project oid gs))))
+        ManaProduction.DraftNoted card ->
+          let noted = maybe Seq.empty (Map.findWithDefault Seq.empty card . Player.draftNotes) (Projection.controllerOf oid gs >>= (`Map.lookup` GameState.players gs))
+           in among
+                ( fmap
+                    ManaType.Colored
+                    ( Set.toList
+                        ( Set.fromList
+                            ( do
+                                DraftNote.Color color <- Foldable.toList noted
+                                pure color
+                            )
+                        )
+                    )
+                )
+        -- Framed by the slots, so Omnath, Locus of All's "its colors" reads the card
+        -- its own look bound; its reveal scenario in data/scenarios proves it.
+        ManaProduction.ColorAmong (ColorAmong.MkColorAmong matching spread) ->
+          let context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Projection.controllerOf oid gs) oid)
+              colorsOf other = maybe Set.empty (\view -> if Filter.matches context view matching then Filter.colors view else Set.empty) (Projection.fullView gs other)
+              colors = fmap ManaType.Colored (Set.toList (foldMap colorsOf (Map.keys (GameState.objects gs))))
+           in maybe (Settles colors) (`amongSpread` colors) spread
+        ManaProduction.ManaCostOf matching ->
+          let context = Projection.sourceContext gs (Projection.controllerOf oid gs) oid
+              costOf other = foldMap (\view -> if Filter.matches context view matching then foldMap ManaCost.unwrap (Filter.manaCost view) else []) (Projection.fullView gs other)
+              symbols = fmap (\symbol -> (symbol, symbolAdds symbol)) (concatMap costOf (Set.toList (GameState.battlefield gs)))
+           in if all (null . NonEmpty.tail . snd) symbols then Settles (concatMap (snd . NonEmpty.head . snd) symbols) else PerSymbol symbols
 
 -- CR 105.1 / 106.1b: the colours among some mana's types, colourless having none.
 colorsAmong :: [ManaType.ManaType] -> Set.Set Color.Color
@@ -414,11 +414,11 @@ colorsAmong manaTypes =
 
 -- CR 106.12a: the types of mana a permanent's latest tap for mana produced.
 latestTapProduced :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ManaType.ManaType
-latestTapProduced oid = Foldable.foldl' newest Set.empty . Turn.eventsThisTurn
-  where
-    newest older logged = case LoggedEvent.event logged of
-      GameEvent.TappedForMana tapped | TappedForMana.permanent tapped == oid -> TappedForMana.mana tapped
-      _ -> older
+latestTapProduced oid =
+  let newest older logged = case LoggedEvent.event logged of
+        GameEvent.TappedForMana tapped | TappedForMana.permanent tapped == oid -> TappedForMana.mana tapped
+        _ -> older
+   in Foldable.foldl' newest Set.empty . Turn.eventsThisTurn
 
 -- CR 106.3: what one AddMana instruction's production comes to on a board --
 -- a settled run of mana, possibly empty (CR 106.5's undefined type adds none),
@@ -456,32 +456,32 @@ symbolRuns howMany symbols =
 -- (Parun.ManaSpec's Firemind Vessel case); a shorter last run is each
 -- assignment instead, the order a pool never keeps again left out.
 choicesOf :: Int -> ColorSpread.ColorSpread -> NonEmpty.NonEmpty ManaType.ManaType -> [[ManaType.ManaType]]
-choicesOf howMany spread offered = case spread of
-  ColorSpread.OneColor -> fmap (replicate howMany) (NonEmpty.toList offered)
-  ColorSpread.AnyCombination -> multisets howMany (NonEmpty.toList offered)
-  ColorSpread.DifferentColors perColor -> case colorRuns perColor howMany of
-    runs@(run : rest) | all (== run) rest -> fmap (concatMap (replicate run)) (subsets (length runs) (NonEmpty.toList offered))
-    runs -> ListUtils.nubOrd (fmap List.sort (assigned runs (NonEmpty.toList offered)))
-  where
-    assigned runs types = case runs of
-      [] -> [[]]
-      run : rest -> do
-        (picked, left) <- picks types
-        others <- assigned rest left
-        pure (replicate run picked <> others)
-    picks types = do
-      (before, picked : after) <- zip (List.inits types) (List.tails types)
-      pure (picked, before <> after)
-    subsets n types
-      | n <= 0 = [[]]
-      | otherwise = case types of
-          [] -> []
-          first : rest -> fmap (first :) (subsets (n - 1) rest) <> subsets n rest
-    multisets n types
-      | n <= 0 = [[]]
-      | otherwise = case types of
-          [] -> []
-          first : rest -> fmap (first :) (multisets (n - 1) types) <> multisets n rest
+choicesOf howMany spread offered =
+  let assigned runs types = case runs of
+        [] -> [[]]
+        run : rest -> do
+          (picked, left) <- picks types
+          others <- assigned rest left
+          pure (replicate run picked <> others)
+      picks types = do
+        (before, picked : after) <- zip (List.inits types) (List.tails types)
+        pure (picked, before <> after)
+      subsets n types
+        | n <= 0 = [[]]
+        | otherwise = case types of
+            [] -> []
+            first : rest -> fmap (first :) (subsets (n - 1) rest) <> subsets n rest
+      multisets n types
+        | n <= 0 = [[]]
+        | otherwise = case types of
+            [] -> []
+            first : rest -> fmap (first :) (multisets (n - 1) types) <> multisets n rest
+   in case spread of
+        ColorSpread.OneColor -> fmap (replicate howMany) (NonEmpty.toList offered)
+        ColorSpread.AnyCombination -> multisets howMany (NonEmpty.toList offered)
+        ColorSpread.DifferentColors perColor -> case colorRuns perColor howMany of
+          runs@(run : rest) | all (== run) rest -> fmap (concatMap (replicate run)) (subsets (length runs) (NonEmpty.toList offered))
+          runs -> ListUtils.nubOrd (fmap List.sort (assigned runs (NonEmpty.toList offered)))
 
 -- CR 105.4: the runs of one colour each "of different colors" splits
 -- `howMany` units into, `perColor` long but the last, which takes what is left.
@@ -1121,23 +1121,23 @@ pricedCostSlots cost =
    in Set.fromList (chosen <> counted)
 
 readsPool :: (Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), a) -> Bool
-readsPool (clause, _) = any (poolProduction . ManaAddition.production) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)))
-  where
-    poolProduction production = case production of
-      ManaProduction.OfType _ -> False
-      ManaProduction.OneOf _ -> False
-      ManaProduction.AnyColor _ -> False
-      ManaProduction.Chosen -> False
-      ManaProduction.SnowSymbol -> False
-      ManaProduction.Noted -> False
-      ManaProduction.CouldProduce _ -> False
-      ManaProduction.Pooled _ -> True
-      ManaProduction.ProducedByTapped -> False
-      ManaProduction.InCommanderIdentity -> False
-      ManaProduction.Circled -> False
-      ManaProduction.DraftNoted _ -> False
-      ManaProduction.ColorAmong _ -> False
-      ManaProduction.ManaCostOf _ -> False
+readsPool (clause, _) =
+  let poolProduction production = case production of
+        ManaProduction.OfType _ -> False
+        ManaProduction.OneOf _ -> False
+        ManaProduction.AnyColor _ -> False
+        ManaProduction.Chosen -> False
+        ManaProduction.SnowSymbol -> False
+        ManaProduction.Noted -> False
+        ManaProduction.CouldProduce _ -> False
+        ManaProduction.Pooled _ -> True
+        ManaProduction.ProducedByTapped -> False
+        ManaProduction.InCommanderIdentity -> False
+        ManaProduction.Circled -> False
+        ManaProduction.DraftNoted _ -> False
+        ManaProduction.ColorAmong _ -> False
+        ManaProduction.ManaCostOf _ -> False
+   in any (poolProduction . ManaAddition.production) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)))
 
 -- CR 603.7a / 106.6a: the delayed ability a Parun.Types.WhenSpent creates as
 -- one mana is produced, its text read off the source's rules text now.
@@ -1338,16 +1338,18 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
       -- two the player could not tell apart.
       rewritesAt option = ListUtils.nubOrd (rewritesOf oid (Natural.length (yieldUnits option)))
       outcomesOf rewrites option = if null rewrites then [option] else fmap (\(manaType, amount, factor) -> multiplied factor (maybe id resized amount (maybe id retype manaType option))) rewrites
-      retyped cost (offered, priced)
-        | notElem CostComponent.TapThis (Cost.components cost) = [(offered, priced)]
-        | offeredRewrites == pricedRewrites = zip (outcomesOf offeredRewrites offered) (outcomesOf pricedRewrites priced)
-        | otherwise = do
-            o <- outcomesOf offeredRewrites offered
-            p <- outcomesOf pricedRewrites priced
-            pure (o, p)
-        where
-          offeredRewrites = rewritesAt offered
-          pricedRewrites = rewritesAt priced
+      retyped cost (offered, priced) =
+        let offeredRewrites = rewritesAt offered
+            pricedRewrites = rewritesAt priced
+         in if notElem CostComponent.TapThis (Cost.components cost)
+              then [(offered, priced)]
+              else
+                if offeredRewrites == pricedRewrites
+                  then zip (outcomesOf offeredRewrites offered) (outcomesOf pricedRewrites priced)
+                  else do
+                    o <- outcomesOf offeredRewrites offered
+                    p <- outcomesOf pricedRewrites priced
+                    pure (o, p)
       retype manaType option =
         let retypeMana = Mana.MkMana . fmap (\unit -> unit {ManaUnit.manaType = manaType}) . unitsOf
             reclause clause = maybe (Mint.intrinsicManaClause manaType) (const clause) (ManaOption.ability option)
@@ -1523,11 +1525,11 @@ sourceChoicesOf oid gs = case Game.lookupObject oid gs of
 --
 -- `here` is `oid`'s projection on `gs`.
 producerOf :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
-producerOf here oid gs = case Game.lookupObject oid gs of
-  Just _ | readsOwnMana here || any (readsOwnMana . (`Projection.copiableCharacteristics` gs)) (Map.keys (GameState.objects gs)) -> Just oid
-  _ -> Nothing
-  where
-    readsOwnMana = any (triggerReadsProducer . TriggeredAbility.condition) . PC.triggeredAbilities
+producerOf here oid gs =
+  let readsOwnMana = any (triggerReadsProducer . TriggeredAbility.condition) . PC.triggeredAbilities
+   in case Game.lookupObject oid gs of
+        Just _ | readsOwnMana here || any (readsOwnMana . (`Projection.copiableCharacteristics` gs)) (Map.keys (GameState.objects gs)) -> Just oid
+        _ -> Nothing
 
 -- Does a trigger condition, nested ones included, carry
 -- Filter.PaidWithManaFromSource?
@@ -2828,20 +2830,20 @@ hybridHalvesOf symbol = case symbol of
 -- 106.9), {S} colorless (CR 106.11), and {X} nothing, read off a permanent's
 -- mana cost as 0 (CR 107.3g; Elemental Resonance's ruling, 2006-05-01).
 symbolAdds :: ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType.ManaType])
-symbolAdds symbol = case hybridHalvesOf symbol of
-  Just (first : others) -> fmap (\half -> (half, plain half)) (first :| others)
-  _ -> (symbol, plain symbol) :| []
-  where
-    plain one = case one of
-      ManaSymbol.Generic n -> List.genericReplicate n ManaType.Colorless
-      ManaSymbol.OfType manaType -> [manaType]
-      ManaSymbol.Phyrexian color -> [ManaType.Colored color]
-      ManaSymbol.Snow -> [ManaType.Colorless]
-      ManaSymbol.Variable -> []
-      -- Unreachable: hybridHalvesOf halves every hybrid symbol.
-      ManaSymbol.Hybrid _ -> []
-      ManaSymbol.MonocoloredHybrid _ -> []
-      ManaSymbol.HybridPhyrexian _ -> []
+symbolAdds symbol =
+  let plain one = case one of
+        ManaSymbol.Generic n -> List.genericReplicate n ManaType.Colorless
+        ManaSymbol.OfType manaType -> [manaType]
+        ManaSymbol.Phyrexian color -> [ManaType.Colored color]
+        ManaSymbol.Snow -> [ManaType.Colorless]
+        ManaSymbol.Variable -> []
+        -- Unreachable: hybridHalvesOf halves every hybrid symbol.
+        ManaSymbol.Hybrid _ -> []
+        ManaSymbol.MonocoloredHybrid _ -> []
+        ManaSymbol.HybridPhyrexian _ -> []
+   in case hybridHalvesOf symbol of
+        Just (first : others) -> fmap (\half -> (half, plain half)) (first :| others)
+        _ -> (symbol, plain symbol) :| []
 
 -- CR 601.2b: a cost paid as a spell is cast has its Phyrexian and its hybrid
 -- symbols announced -- "the player announces whether they intend to pay 2 life or
@@ -3188,8 +3190,10 @@ canPayCommittingGiven subject spending costClauses sources pcs pid committed com
   | plainPayable subject spending costClauses sources pid committed committedEnergy claimed cost gs = True
   | not (ceilingAdmits spending costClauses sources pid cost gs) = False
   | otherwise = not (null (payableResolutionsGiven subject spending costClauses sources pcs pid committed committedEnergy claimed cost gs))
-  where
-    demandsNothing (demands, generic, life) = null demands && generic == 0 && life == 0
+
+-- Does this resolution of a cost demand no mana, no generic and no life?
+demandsNothing :: ([Demand], Natural.Type.Natural, Natural.Type.Natural) -> Bool
+demandsNothing (demands, generic, life) = null demands && generic == 0 && life == 0
 
 -- A source the walk would only ever add supplies for, and what it adds: one
 -- route group (sourceOptions' `groupsOf`) eating no mana, paying no life or
@@ -3204,33 +3208,33 @@ canPayCommittingGiven subject spending costClauses sources pcs pid committed com
 -- cost's own payment alone, which every unrestricted unit has at an
 -- unnarrowed subject.
 plainSupplies :: [SpendManaAsThough.SpendManaAsThough] -> ObjectId.ObjectId -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> Maybe [(Supply, Natural.Type.Natural)]
-plainSupplies clauses oid routes = case ListUtils.nubOrd (fmap (\(activations, _, _, _) -> activations) routes) of
-  [activations]
-    | Activations.life activations == 0,
-      Activations.energy activations == 0,
-      all ownClaim (Activations.claims activations),
-      all plainRoute routes,
-      all (Set.null . ManaUnit.restrictions) units ->
-        let times = Activations.times activations
-            supply unitsOfOne = rewriteSupply clauses MkSupply {supplyTypes = typesIn unitsOfOne, supplyMade = typesIn unitsOfOne, supplyTags = Set.unions (fmap ManaUnit.tags unitsOfOne), supplyAdmits = Set.empty, supplyGeneric = True}
-         in if all ((<= 1) . length) yields
-              then
-                Just
-                  (Monad.guard (not (null units)) *> [(supply units, times)])
-              else case yields of
-                [only] -> Just (fmap (\unit -> (supply [unit], times)) only)
-                _ -> Nothing
-  _ -> Nothing
-  where
-    yields = fmap (\(_, yield, _, _) -> unitsOf (yieldMana yield)) routes
-    units = concat yields
-    typesIn = Set.fromList . fmap ManaUnit.manaType
-    ownClaim claim = Claim.Type.pool claim == Set.singleton oid && Maybe.isNothing (Claim.Type.selection claim)
-    plainRoute (activations, yield, manaCost, own) =
-      own == activations
-        && null (ManaCost.unwrap manaCost)
-        && Map.null (yieldDoubling yield)
-        && Maybe.isNothing (yieldX yield)
+plainSupplies clauses oid routes =
+  let yields = fmap (\(_, yield, _, _) -> unitsOf (yieldMana yield)) routes
+      units = concat yields
+      typesIn = Set.fromList . fmap ManaUnit.manaType
+      ownClaim claim = Claim.Type.pool claim == Set.singleton oid && Maybe.isNothing (Claim.Type.selection claim)
+      plainRoute (activations, yield, manaCost, own) =
+        own == activations
+          && null (ManaCost.unwrap manaCost)
+          && Map.null (yieldDoubling yield)
+          && Maybe.isNothing (yieldX yield)
+   in case ListUtils.nubOrd (fmap (\(activations, _, _, _) -> activations) routes) of
+        [activations]
+          | Activations.life activations == 0,
+            Activations.energy activations == 0,
+            all ownClaim (Activations.claims activations),
+            all plainRoute routes,
+            all (Set.null . ManaUnit.restrictions) units ->
+              let times = Activations.times activations
+                  supply unitsOfOne = rewriteSupply clauses MkSupply {supplyTypes = typesIn unitsOfOne, supplyMade = typesIn unitsOfOne, supplyTags = Set.unions (fmap ManaUnit.tags unitsOfOne), supplyAdmits = Set.empty, supplyGeneric = True}
+               in if all ((<= 1) . length) yields
+                    then
+                      Just
+                        (Monad.guard (not (null units)) *> [(supply units, times)])
+                    else case yields of
+                      [only] -> Just (fmap (\unit -> (supply [unit], times)) only)
+                      _ -> Nothing
+        _ -> Nothing
 
 -- A SUFFICIENT condition for payableResolutionsGiven, asked first because it
 -- costs no walk: the board the pool and the plain sources make (plainSupplies)
@@ -3249,28 +3253,27 @@ plainSupplies clauses oid routes = case ListUtils.nubOrd (fmap (\(activations, _
 -- `costClauses` is costClausesFor's answer for the subject on `gs`.
 plainPayable :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
 plainPayable subject spending costClauses swept pid committed committedEnergy claimed cost gs =
-  narrowingOf subject == ManaNarrowing.none
-    && Claim.satisfiable claimed
-    && committedEnergy <= Game.energyOf pid gs
-    && any payable (resolutions spending cost)
-  where
-    clauses = sourceClauses swept
-    servesCost
-      | costClauses == clauses = serves
-      | otherwise = serves . rewriteSupply costClauses
-    withheld = Map.restrictKeys (sourcePlain swept) (Set.unions (fmap Claim.Type.pool claimed))
-    lessen total less = if total > less then Just (total - less) else Nothing
-    sourced = Map.differenceWith lessen (sourcePlainTotal swept) (Map.fromListWith (+) (concat (Map.elems withheld)))
-    pooled = fmap (rewriteSupply clauses . supplyOf (const Set.empty)) (filter (admitsUnder subject cost pid gs) (unitsOf (Game.poolOf pid gs)))
-    supplies = Map.toList (Map.unionWith (+) sourced (Map.fromListWith (+) (fmap (\supply -> (supply, 1)) pooled)))
-    payable (demands, generic, life) =
-      let wanted_ = demands <> List.genericReplicate generic anyTypeDemand
-          couldServe subset =
-            sum
-              (fmap snd (filter (\(supply, _) -> any (servesCost supply) subset) supplies))
-          demandedIn subset = Natural.length (filter (`elem` subset) wanted_)
-       in sourceLifePayable swept (committed + life)
-            && all (\subset -> demandedIn subset <= couldServe subset) (List.subsequences (Set.toList (Set.fromList wanted_)))
+  let clauses = sourceClauses swept
+      servesCost
+        | costClauses == clauses = serves
+        | otherwise = serves . rewriteSupply costClauses
+      withheld = Map.restrictKeys (sourcePlain swept) (Set.unions (fmap Claim.Type.pool claimed))
+      lessen total less = if total > less then Just (total - less) else Nothing
+      sourced = Map.differenceWith lessen (sourcePlainTotal swept) (Map.fromListWith (+) (concat (Map.elems withheld)))
+      pooled = fmap (rewriteSupply clauses . supplyOf (const Set.empty)) (filter (admitsUnder subject cost pid gs) (unitsOf (Game.poolOf pid gs)))
+      supplies = Map.toList (Map.unionWith (+) sourced (Map.fromListWith (+) (fmap (\supply -> (supply, 1)) pooled)))
+      payable (demands, generic, life) =
+        let wanted_ = demands <> List.genericReplicate generic anyTypeDemand
+            couldServe subset =
+              sum
+                (fmap snd (filter (\(supply, _) -> any (servesCost supply) subset) supplies))
+            demandedIn subset = Natural.length (filter (`elem` subset) wanted_)
+         in sourceLifePayable swept (committed + life)
+              && all (\subset -> demandedIn subset <= couldServe subset) (List.subsequences (Set.toList (Set.fromList wanted_)))
+   in narrowingOf subject == ManaNarrowing.none
+        && Claim.satisfiable claimed
+        && committedEnergy <= Game.energyOf pid gs
+        && any payable (resolutions spending cost)
 
 -- What a board's sources could add at most, ignoring what they spend: the
 -- bound ceilingAdmits holds a cost to.
@@ -3352,55 +3355,55 @@ ceilingOf clauses lifeForMana supplies atOne = do
 --
 -- `costClauses` is costClausesFor's answer for the subject on `gs`.
 ceilingAdmits :: ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
-ceilingAdmits spending costClauses swept pid cost gs = case sourceCeiling swept of
-  Nothing -> True
-  Just ceiling_ -> any (reachable ceiling_) (resolutions spending cost)
-  where
-    clauses = sourceClauses swept
-    servesCost
-      | costClauses == clauses = serves
-      | otherwise = serves . rewriteSupply costClauses
-    pooled = fmap (rewriteSupply clauses . supplyOf (const Set.empty)) (unitsOf (Game.poolOf pid gs))
-    -- What the doublings make of every type the pool, a group, life for mana
-    -- or another doubling could hold.
-    doubledFrom ceiling_ =
-      let bounded =
-            pooled <> ceilingLifeForMana ceiling_ <> ceilingConverters ceiling_ <> do
-              (yields, times) <- Map.toList (ceilingGroups ceiling_)
-              Monad.guard (times > 0)
-              concat yields
-          close made =
-            let grown =
-                  Set.union
-                    made
-                    ( Set.unions
-                        ( do
-                            (manaType, supplies) <- Map.toList (ceilingDoubling ceiling_)
-                            Monad.guard (Set.member manaType made)
-                            supply <- supplies
-                            pure (supplyMade supply)
-                        )
-                    )
-             in if grown == made then made else close grown
-          made_ = close (Set.unions (fmap supplyMade bounded))
-       in concat (Map.elems (Map.restrictKeys (ceilingDoubling ceiling_) made_))
-    reachable ceiling_ (demands, generic, _) =
-      let wanted_ = demands <> List.genericReplicate generic anyTypeDemand
-          servesAny subset supply = any (servesCost supply) subset
-          unbounded = ceilingLifeForMana ceiling_ <> doubledFrom ceiling_
-          couldServe subset =
-            Natural.length (filter (servesAny subset) pooled)
-              + sum (fmap (\(yields, times) -> times * List.foldl' max 0 (fmap (Natural.length . filter (servesAny subset)) yields)) (Map.toList (ceilingGroups ceiling_)))
-          -- Every unit made, whatever it serves: what a conversion could turn
-          -- into the demands at hand.
-          made = couldServe (Set.singleton anyTypeDemand)
-          converted subset = any (servesAny subset) (ceilingConverters ceiling_)
-          demandedIn subset = Natural.length (filter (`elem` subset) wanted_)
-          met subset
-            | any (servesAny subset) unbounded = True
-            | converted subset = not (null unbounded) || demandedIn subset <= made
-            | otherwise = demandedIn subset <= couldServe subset
-       in all met (List.subsequences (Set.toList (Set.fromList wanted_)))
+ceilingAdmits spending costClauses swept pid cost gs =
+  let clauses = sourceClauses swept
+      servesCost
+        | costClauses == clauses = serves
+        | otherwise = serves . rewriteSupply costClauses
+      pooled = fmap (rewriteSupply clauses . supplyOf (const Set.empty)) (unitsOf (Game.poolOf pid gs))
+      -- What the doublings make of every type the pool, a group, life for mana
+      -- or another doubling could hold.
+      doubledFrom ceiling_ =
+        let bounded =
+              pooled <> ceilingLifeForMana ceiling_ <> ceilingConverters ceiling_ <> do
+                (yields, times) <- Map.toList (ceilingGroups ceiling_)
+                Monad.guard (times > 0)
+                concat yields
+            close made =
+              let grown =
+                    Set.union
+                      made
+                      ( Set.unions
+                          ( do
+                              (manaType, supplies) <- Map.toList (ceilingDoubling ceiling_)
+                              Monad.guard (Set.member manaType made)
+                              supply <- supplies
+                              pure (supplyMade supply)
+                          )
+                      )
+               in if grown == made then made else close grown
+            made_ = close (Set.unions (fmap supplyMade bounded))
+         in concat (Map.elems (Map.restrictKeys (ceilingDoubling ceiling_) made_))
+      reachable ceiling_ (demands, generic, _) =
+        let wanted_ = demands <> List.genericReplicate generic anyTypeDemand
+            servesAny subset supply = any (servesCost supply) subset
+            unbounded = ceilingLifeForMana ceiling_ <> doubledFrom ceiling_
+            couldServe subset =
+              Natural.length (filter (servesAny subset) pooled)
+                + sum (fmap (\(yields, times) -> times * List.foldl' max 0 (fmap (Natural.length . filter (servesAny subset)) yields)) (Map.toList (ceilingGroups ceiling_)))
+            -- Every unit made, whatever it serves: what a conversion could turn
+            -- into the demands at hand.
+            made = couldServe (Set.singleton anyTypeDemand)
+            converted subset = any (servesAny subset) (ceilingConverters ceiling_)
+            demandedIn subset = Natural.length (filter (`elem` subset) wanted_)
+            met subset
+              | any (servesAny subset) unbounded = True
+              | converted subset = not (null unbounded) || demandedIn subset <= made
+              | otherwise = demandedIn subset <= couldServe subset
+         in all met (List.subsequences (Set.toList (Set.fromList wanted_)))
+   in case sourceCeiling swept of
+        Nothing -> True
+        Just ceiling_ -> any (reachable ceiling_) (resolutions spending cost)
 
 -- CR 118.3 asked of the board activating no mana ability: the claims, CR
 -- 107.14's energy and CR 119.4's life the rest of the cost spends, held by

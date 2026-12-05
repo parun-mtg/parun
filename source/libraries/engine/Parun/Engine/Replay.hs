@@ -62,12 +62,12 @@ import qualified Parun.Types.XDecision as XDecision
 -- asked. What lets a caller tell an identical repeated answer from a different
 -- one (Parun.Engine.Resolve.Common.payAgain) without seeing the prompts.
 recording :: Game.Game a -> Game.Game (a, [Response.Response])
-recording game = State.StateT (go . State.runStateT game)
-  where
-    go :: Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, [Response.Response]), GameState.GameState)
-    go program = case program of
-      Program.Return (a, gs) -> Program.Return ((a, []), gs)
-      Program.Then asked k -> Program.Then asked (\answer -> fmap (\((a, rest), gs) -> ((a, encode (Asked.prompt asked) answer : rest), gs)) (go (k answer)))
+recording game =
+  let go :: Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, [Response.Response]), GameState.GameState)
+      go program = case program of
+        Program.Return (a, gs) -> Program.Return ((a, []), gs)
+        Program.Then asked k -> Program.Then asked (\answer -> fmap (\((a, rest), gs) -> ((a, encode (Asked.prompt asked) answer : rest), gs)) (go (k answer)))
+   in State.StateT (go . State.runStateT game)
 
 -- | `recording`'s inverse: run `game` answering its questions from `answers`,
 -- each answer the next question's for as long as it fits, and ask from there on.
@@ -78,14 +78,14 @@ replaying answers = fmap fst . replayingRest answers
 -- | `replaying`, also handing back the answers `game` did not use, for the rest
 -- of the same choice run later (Parun.Engine.Resolve.Effect.payGatePaid).
 replayingRest :: [Response.Response] -> Game.Game a -> Game.Game (a, [Response.Response])
-replayingRest answers game = State.StateT (go answers . State.runStateT game)
-  where
-    go :: [Response.Response] -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, [Response.Response]), GameState.GameState)
-    go remaining program = case program of
-      Program.Return (a, gs) -> Program.Return ((a, remaining), gs)
-      Program.Then asked k -> case remaining of
-        next : rest | Just answer <- decode (Asked.prompt asked) next -> go rest (k answer)
-        _ -> Program.Then asked (go [] . k)
+replayingRest answers game =
+  let go :: [Response.Response] -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, [Response.Response]), GameState.GameState)
+      go remaining program = case program of
+        Program.Return (a, gs) -> Program.Return ((a, remaining), gs)
+        Program.Then asked k -> case remaining of
+          next : rest | Just answer <- decode (Asked.prompt asked) next -> go rest (k answer)
+          _ -> Program.Then asked (go [] . k)
+   in State.StateT (go answers . State.runStateT game)
 
 -- Flatten an answer into the log. The GADT refines 'r' per branch, so each
 -- constructor pairs with the response that carries its payload.

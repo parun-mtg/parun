@@ -947,27 +947,26 @@ reactions samples incoming = do
 -- entrant off the firing event.
 triggeredEvent :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> GameState.GameState -> PendingTrigger.PendingTrigger -> GameEvent.GameEvent
 triggeredEvent samples gs pending =
-  GameEvent.AbilityTriggered
-    AbilityTriggered.MkAbilityTriggered
-      { AbilityTriggered.source = PendingTrigger.source pending,
-        AbilityTriggered.controller = PendingTrigger.controller pending,
-        AbilityTriggered.ability = PendingTrigger.ability pending,
-        AbilityTriggered.stackObject = PendingTrigger.stackId pending,
-        AbilityTriggered.causers = Map.filter (not . Set.null) $ case (PendingTrigger.source pending, PendingTrigger.firedBy pending) of
-          (TriggerSource.OfObject bearer, Just logged) ->
-            Map.fromList
-              [ (TriggeringMove.Attacking, EventBinding.attackCausers (Map.findWithDefault Map.empty (LoggedEvent.group logged) samples) gs bearer (PendingTrigger.controller pending) (TriggeredAbility.condition (PendingTrigger.ability pending)) (LoggedEvent.event logged)),
-                (TriggeringMove.Entering, entrantOf logged)
-              ]
-          (TriggerSource.Sourceless, Just logged) -> Map.singleton TriggeringMove.Entering (entrantOf logged)
-          _ -> Map.empty
-      }
-  where
-    -- CR 603.6a: the permanent whose entering the firing event was, by
-    -- Parun.Engine.Event.Trigger's reading for Yarok, the Desecrated
-    -- (docs/decisions.md, "A silenced entry silences its departure" and "An
-    -- entry's own triggers are the zone change's").
-    entrantOf logged = foldMap (Set.singleton . ZoneChange.object) (Game.enteredBattlefieldChange (LoggedEvent.event logged))
+  let -- CR 603.6a: the permanent whose entering the firing event was, by
+      -- Parun.Engine.Event.Trigger's reading for Yarok, the Desecrated
+      -- (docs/decisions.md, "A silenced entry silences its departure" and "An
+      -- entry's own triggers are the zone change's").
+      entrantOf logged = foldMap (Set.singleton . ZoneChange.object) (Game.enteredBattlefieldChange (LoggedEvent.event logged))
+   in GameEvent.AbilityTriggered
+        AbilityTriggered.MkAbilityTriggered
+          { AbilityTriggered.source = PendingTrigger.source pending,
+            AbilityTriggered.controller = PendingTrigger.controller pending,
+            AbilityTriggered.ability = PendingTrigger.ability pending,
+            AbilityTriggered.stackObject = PendingTrigger.stackId pending,
+            AbilityTriggered.causers = Map.filter (not . Set.null) $ case (PendingTrigger.source pending, PendingTrigger.firedBy pending) of
+              (TriggerSource.OfObject bearer, Just logged) ->
+                Map.fromList
+                  [ (TriggeringMove.Attacking, EventBinding.attackCausers (Map.findWithDefault Map.empty (LoggedEvent.group logged) samples) gs bearer (PendingTrigger.controller pending) (TriggeredAbility.condition (PendingTrigger.ability pending)) (LoggedEvent.event logged)),
+                    (TriggeringMove.Entering, entrantOf logged)
+                  ]
+              (TriggerSource.Sourceless, Just logged) -> Map.singleton TriggeringMove.Entering (entrantOf logged)
+              _ -> Map.empty
+          }
 
 -- CR 603.3: reserve the id one triggered ability takes on the stack.
 reserve :: PendingTrigger.PendingTrigger -> Game.Type.Game PendingTrigger.PendingTrigger
@@ -2404,16 +2403,16 @@ beginMarked marker = do
 -- CR 807.4b: work marker `n`'s turn: park the worked turn, if one runs, and
 -- make `n`'s GameState.turn, a turn not yet begun if it has none parked.
 workOn :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
-workOn n gs
-  | worked == Just n = gs
-  | otherwise =
-      let parked = maybe id (\w -> Map.insert w (GameState.turn gs)) worked (GameState.parkedTurns gs)
-       in gs
-            { GameState.turn = Map.findWithDefault (unbegunRegisters gs) n parked,
-              GameState.parkedTurns = Map.delete n parked
-            }
-  where
-    worked = Turn.workedMarker gs
+workOn n gs =
+  let worked = Turn.workedMarker gs
+   in if worked == Just n
+        then gs
+        else
+          let parked = maybe id (\w -> Map.insert w (GameState.turn gs)) worked (GameState.parkedTurns gs)
+           in gs
+                { GameState.turn = Map.findWithDefault (unbegunRegisters gs) n parked,
+                  GameState.parkedTurns = Map.delete n parked
+                }
 
 -- The fields of a turn not yet begun, as closeTurn leaves them, for newTurn.
 unbegunRegisters :: GameState.GameState -> TurnRegisters.TurnRegisters
@@ -2476,57 +2475,57 @@ chooseStack n order = do
 -- (TurnRegisters.loopTrail), so a loop on one stack is seen across them;
 -- Parun.GrandMeleeSpec's "CR 733.3" case is the proof.
 runUnit :: Bool -> Game.Type.Game ()
-runUnit alone = do
-  resume <- State.gets (TurnRegisters.turnResume . GameState.turn)
-  case resume of
-    TurnResume.AtStepStart
-      | alone -> enterStep >>= Foldable.traverse_ runStepThatBegan
-      | otherwise -> do
-          began <- enterStep
-          Foldable.for_ began $ \phase -> do
-            started <- startStep phase
-            Foldable.for_ started $ \grants ->
-              if grants
-                then resumeAt TurnResume.InWindow >> Monad.void openPriorityWindow
-                else resumeAt TurnResume.AtStepEnd
-    TurnResume.InWindow
-      | alone -> do
-          State.gets (TurnRegisters.loopTrail . GameState.turn) >>= (`priorityDecisions` Nothing)
-          keepTrail LoopTrail.empty
-          finishStep
-      | otherwise -> do
-          (window, _) <- State.gets (TurnRegisters.loopTrail . GameState.turn) >>= priorityDecision Nothing
-          keepTrail (case window of PriorityWindow.Open trail -> trail; PriorityWindow.Closed -> LoopTrail.empty)
-          restarted <- State.gets GameState.restartSignal
-          case (window, restarted) of
-            (PriorityWindow.Closed, RestartSignal.Playing) -> resumeAt TurnResume.AtStepEnd
-            _ -> pure ()
-    TurnResume.AtStepEnd -> finishStep
-  where
-    resumeAt resume =
-      State.modify'
-        ( \g ->
-            g
-              { GameState.turn =
-                  (GameState.turn g)
-                    { TurnRegisters.turnResume = resume
-                    }
-              }
-        )
-    keepTrail trail =
-      State.modify'
-        ( \g ->
-            g
-              { GameState.turn =
-                  (GameState.turn g)
-                    { TurnRegisters.loopTrail = trail
-                    }
-              }
-        )
-    finishStep = do
-      phase <- State.gets (TurnRegisters.phase . GameState.turn)
-      resumeAt TurnResume.AtStepStart
-      endStep phase
+runUnit alone =
+  let resumeAt resume =
+        State.modify'
+          ( \g ->
+              g
+                { GameState.turn =
+                    (GameState.turn g)
+                      { TurnRegisters.turnResume = resume
+                      }
+                }
+          )
+      keepTrail trail =
+        State.modify'
+          ( \g ->
+              g
+                { GameState.turn =
+                    (GameState.turn g)
+                      { TurnRegisters.loopTrail = trail
+                      }
+                }
+          )
+      finishStep = do
+        phase <- State.gets (TurnRegisters.phase . GameState.turn)
+        resumeAt TurnResume.AtStepStart
+        endStep phase
+   in do
+        resume <- State.gets (TurnRegisters.turnResume . GameState.turn)
+        case resume of
+          TurnResume.AtStepStart
+            | alone -> enterStep >>= Foldable.traverse_ runStepThatBegan
+            | otherwise -> do
+                began <- enterStep
+                Foldable.for_ began $ \phase -> do
+                  started <- startStep phase
+                  Foldable.for_ started $ \grants ->
+                    if grants
+                      then resumeAt TurnResume.InWindow >> Monad.void openPriorityWindow
+                      else resumeAt TurnResume.AtStepEnd
+          TurnResume.InWindow
+            | alone -> do
+                State.gets (TurnRegisters.loopTrail . GameState.turn) >>= (`priorityDecisions` Nothing)
+                keepTrail LoopTrail.empty
+                finishStep
+            | otherwise -> do
+                (window, _) <- State.gets (TurnRegisters.loopTrail . GameState.turn) >>= priorityDecision Nothing
+                keepTrail (case window of PriorityWindow.Open trail -> trail; PriorityWindow.Closed -> LoopTrail.empty)
+                restarted <- State.gets GameState.restartSignal
+                case (window, restarted) of
+                  (PriorityWindow.Closed, RestartSignal.Playing) -> resumeAt TurnResume.AtStepEnd
+                  _ -> pure ()
+          TurnResume.AtStepEnd -> finishStep
 
 -- CR 800.4k / 800.4m / 702.26n: a turn `pid` would have begun and doesn't.
 -- It sweeps `pid` alone: a teammate still playing has no turn that would have

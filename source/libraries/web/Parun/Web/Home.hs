@@ -131,37 +131,36 @@ update event home = case event of
 
 view :: Home -> Html.Html Event
 view home =
-  Element.el "main" ["home"] [] $
-    fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (problem home))
-      <> foldMap (pure . pausedView) (paused home)
-      <> [ Element.el
-             "nav"
-             ["tiles"]
-             [Element.attr "aria-label" (Text.pack "What to do")]
-             [ tile
-                 (Monad.guard (Maybe.isNothing (paused home)) *> ["lead"])
-                 (MkNewGame Nothing)
-                 "New game"
-                 "Pick your deck, then add a seat for each bot or player, or play alone.",
-               tile [] MkBuildDeck "Build a deck" "Start from a blank list, then save it to play.",
-               tile [] MkReplays "Replays" "Watch your games again, or the scenarios the rules are tested on."
+  let tile classes choice title said =
+        Element.button
+          ("tile" : classes)
+          (MkChoose choice)
+          [Element.el "strong" [] [] [Element.string title], Element.el "span" ["muted"] [] [Element.string said]]
+   in Element.el "main" ["home"] [] $
+        fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (problem home))
+          <> foldMap (pure . pausedView) (paused home)
+          <> [ Element.el
+                 "nav"
+                 ["tiles"]
+                 [Element.attr "aria-label" (Text.pack "What to do")]
+                 [ tile
+                     (Monad.guard (Maybe.isNothing (paused home)) *> ["lead"])
+                     (MkNewGame Nothing)
+                     "New game"
+                     "Pick your deck, then add a seat for each bot or player, or play alone.",
+                   tile [] MkBuildDeck "Build a deck" "Start from a blank list, then save it to play.",
+                   tile [] MkReplays "Replays" "Watch your games again, or the scenarios the rules are tested on."
+                 ]
              ]
-         ]
-      <> ( do
-             Monad.guard (not (null (finished home)))
-             [recentView (take recentCount (finished home))]
-         )
-      <> ( do
-             Monad.guard (not (null (saved home)))
-             [decksView (saved home)]
-         )
-      <> [legal]
-  where
-    tile classes choice title said =
-      Element.button
-        ("tile" : classes)
-        (MkChoose choice)
-        [Element.el "strong" [] [] [Element.string title], Element.el "span" ["muted"] [] [Element.string said]]
+          <> ( do
+                 Monad.guard (not (null (finished home)))
+                 [recentView (take recentCount (finished home))]
+             )
+          <> ( do
+                 Monad.guard (not (null (saved home)))
+                 [decksView (saved home)]
+             )
+          <> [legal]
 
 -- | The game in progress: its turn, each seat's life total and deck, and
 -- the way back to it.
@@ -206,41 +205,39 @@ recentView games =
 -- and each with the way to edit it.
 decksView :: [Deck] -> Html.Html Event
 decksView decks =
-  Element.el
-    "section"
-    ["panel", "your-decks"]
-    []
-    [ Element.el "h2" [] [] [Element.string "Your decks"],
-      Element.el "ul" ["deck-rows"] [] (fmap row decks)
-    ]
-  where
-    row deck =
-      Element.el
-        "li"
+  let row deck =
+        Element.el
+          "li"
+          []
+          []
+          [ Element.el "span" ["pips"] [] (fmap (Mana.symbol . Text.pack . Card.letterUpper) (Set.toList (colours deck))),
+            Element.button ["quiet", "deck-row-name"] (MkChoose (MkBrowseDecks (Just (name deck)))) [Element.text (shownAs deck)],
+            Element.el "span" ["muted"] [] [Element.string (maybe "" (\n -> show n <> " cards") (size deck))],
+            Element.button ["quiet"] (MkChoose (MkEditDeck (name deck))) [Element.string "Edit"]
+          ]
+   in Element.el
+        "section"
+        ["panel", "your-decks"]
         []
-        []
-        [ Element.el "span" ["pips"] [] (fmap (Mana.symbol . Text.pack . Card.letterUpper) (Set.toList (colours deck))),
-          Element.button ["quiet", "deck-row-name"] (MkChoose (MkBrowseDecks (Just (name deck)))) [Element.text (shownAs deck)],
-          Element.el "span" ["muted"] [] [Element.string (maybe "" (\n -> show n <> " cards") (size deck))],
-          Element.button ["quiet"] (MkChoose (MkEditDeck (name deck))) [Element.string "Edit"]
+        [ Element.el "h2" [] [] [Element.string "Your decks"],
+          Element.el "ul" ["deck-rows"] [] (fmap row decks)
         ]
 
 -- | The Fan Content Policy's notice, and where Parun's source is.
 legal :: Html.Html msg
 legal =
-  Element.el
-    "footer"
-    ["legal"]
-    []
-    [ Element.el
-        "p"
+  let link href said = Element.el "a" [] [Element.attr "href" (Text.pack href), Element.attr "target" (Text.pack "_blank"), Element.attr "rel" (Text.pack "noopener")] [Element.string said]
+   in Element.el
+        "footer"
+        ["legal"]
         []
-        []
-        [ Element.string "Parun is unofficial Fan Content permitted under the ",
-          link "https://company.wizards.com/en/legal/fancontentpolicy" "Fan Content Policy",
-          Element.string ". Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. \x00a9Wizards of the Coast LLC. Magic: The Gathering is a trademark of Wizards of the Coast LLC; Universes Beyond names belong to their respective owners."
-        ],
-      Element.el "p" [] [] [link "https://github.com/parun-mtg/parun" "Parun on GitHub"]
-    ]
-  where
-    link href said = Element.el "a" [] [Element.attr "href" (Text.pack href), Element.attr "target" (Text.pack "_blank"), Element.attr "rel" (Text.pack "noopener")] [Element.string said]
+        [ Element.el
+            "p"
+            []
+            []
+            [ Element.string "Parun is unofficial Fan Content permitted under the ",
+              link "https://company.wizards.com/en/legal/fancontentpolicy" "Fan Content Policy",
+              Element.string ". Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. \x00a9Wizards of the Coast LLC. Magic: The Gathering is a trademark of Wizards of the Coast LLC; Universes Beyond names belong to their respective owners."
+            ],
+          Element.el "p" [] [] [link "https://github.com/parun-mtg/parun" "Parun on GitHub"]
+        ]

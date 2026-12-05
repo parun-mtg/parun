@@ -179,20 +179,19 @@ keywordOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
 -- re-target announces nothing. Judged on `announced`, becameTarget's board.
 committedCrime :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
 committedCrime announced source criminal chosen =
-  Monad.when (any (any (maybe False victim . wronged)) chosen)
-    . State.modify'
-    . Record.recordEvent
-    $ GameEvent.CommittedCrime CommittedCrime.MkCommittedCrime {CommittedCrime.player = criminal, CommittedCrime.object = source}
-  where
-    victim = PlayerRelation.holds (Game.teams announced) PlayerRelation.Opponent criminal
-    wronged recipient = case (Recipient.playerOf recipient, Recipient.objectOf recipient) of
-      (Just pid, _) -> Just pid
-      (Nothing, Just oid) -> case Game.zoneOf oid announced of
-        Just Zone.Battlefield -> Projection.controllerOf oid announced
-        Just Zone.Stack -> Projection.controllerOf oid announced
-        Just Zone.Graveyard -> fmap Object.owner (Game.lookupObject oid announced)
-        _ -> Nothing
-      (Nothing, Nothing) -> Nothing
+  let victim = PlayerRelation.holds (Game.teams announced) PlayerRelation.Opponent criminal
+      wronged recipient = case (Recipient.playerOf recipient, Recipient.objectOf recipient) of
+        (Just pid, _) -> Just pid
+        (Nothing, Just oid) -> case Game.zoneOf oid announced of
+          Just Zone.Battlefield -> Projection.controllerOf oid announced
+          Just Zone.Stack -> Projection.controllerOf oid announced
+          Just Zone.Graveyard -> fmap Object.owner (Game.lookupObject oid announced)
+          _ -> Nothing
+        (Nothing, Nothing) -> Nothing
+   in Monad.when (any (any (maybe False victim . wronged)) chosen)
+        . State.modify'
+        . Record.recordEvent
+        $ GameEvent.CommittedCrime CommittedCrime.MkCommittedCrime {CommittedCrime.player = criminal, CommittedCrime.object = source}
 
 -- CR 701.3d: record that `subject` BECAME UNATTACHED from `host`. The funnel every
 -- route rule 701.3d lists goes through, so a condition watching for one sees them

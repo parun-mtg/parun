@@ -165,14 +165,14 @@ data Heeded
 -- seen. Gives the page's state after, its watched board drawn afresh where
 -- a tap was handled, and what the taps ask beyond it.
 heed :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> [Web.Question.Event] -> Seat -> (Seat, [Heeded])
-heed lookUp events start = Foldable.foldl' step (start, []) events
-  where
-    step (state, asks) event = case event of
-      Web.Question.MkRead object -> handled (reread (current state >>= \request -> readingOf lookUp request object True) state) []
-      Web.Question.MkClose -> handled (reread Nothing state) []
-      Web.Question.MkLevel l -> handled state {level = l} []
-      Web.Question.MkConcede -> handled state {conceding = foldr Set.insert (conceding state) (facing state)} (MkConcedes <$> Maybe.maybeToList (facing state))
-      Web.Question.MkHome -> handled state [MkGoesHome]
-      _ -> (state, asks)
-      where
-        handled after more = (after {watched = Nothing}, asks <> more)
+heed lookUp events start =
+  let step (state, asks) event =
+        let handled after more = (after {watched = Nothing}, asks <> more)
+         in case event of
+              Web.Question.MkRead object -> handled (reread (current state >>= \request -> readingOf lookUp request object True) state) []
+              Web.Question.MkClose -> handled (reread Nothing state) []
+              Web.Question.MkLevel l -> handled state {level = l} []
+              Web.Question.MkConcede -> handled state {conceding = foldr Set.insert (conceding state) (facing state)} (MkConcedes <$> Maybe.maybeToList (facing state))
+              Web.Question.MkHome -> handled state [MkGoesHome]
+              _ -> (state, asks)
+   in Foldable.foldl' step (start, []) events

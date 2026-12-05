@@ -247,19 +247,17 @@ storeEntryEffect entered gs (source, modification) =
 -- object" (CR 400.8, CR 400.10), and Game.leftOrigin is what keeps the logged
 -- move from reading as a departure.
 alreadyIn :: ObjectId.ObjectId -> Object.Object -> Zone.Zone -> GameState.GameState -> Bool
-alreadyIn oid obj dest gs
-  | Object.zone obj /= dest = False
-  | otherwise = case dest of
-      Zone.Graveyard -> heldByOwner
-      Zone.Hand -> heldByOwner
-      Zone.Library -> heldByOwner
-      Zone.Battlefield -> True
-      Zone.Stack -> True
-      Zone.Ante -> True
-      Zone.Exile -> False
-      Zone.Command -> False
-  where
-    heldByOwner = Game.pileHolderOf oid gs == Just (Object.owner obj)
+alreadyIn oid obj dest gs =
+  let heldByOwner = Game.pileHolderOf oid gs == Just (Object.owner obj)
+   in Object.zone obj == dest && case dest of
+        Zone.Graveyard -> heldByOwner
+        Zone.Hand -> heldByOwner
+        Zone.Library -> heldByOwner
+        Zone.Battlefield -> True
+        Zone.Stack -> True
+        Zone.Ante -> True
+        Zone.Exile -> False
+        Zone.Command -> False
 
 -- CR 400.7's answer for an object put into the zone it is already in
 -- (alreadyIn): nothing is logged, and outside a library it stays the object it

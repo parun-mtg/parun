@@ -743,17 +743,17 @@ playOptions styles count you people =
 -- | Whether two decks are under one format, and so may meet: the game's
 -- format is the one their headers name (Parun.Play.Command.settle).
 together :: Lobby -> Text.Text -> Text.Text -> Bool
-together lobby one two = case (Map.lookup one (DeckBrowser.formats (browser lobby)), Map.lookup two (DeckBrowser.formats (browser lobby))) of
-  -- A Limited deck meets a deck naming no format that a Limited game takes,
-  -- since the game is then Limited (Parun.Play.Command.gameFormat): the
-  -- client's reading, so a sealed deck has opponents. A deck not yet
-  -- counted is offered, and Start refuses it if it is too small.
-  (Just named, Nothing) | named == limited -> bigEnough two
-  (Nothing, Just named) | named == limited -> bigEnough one
-  (mine', theirs') -> mine' == theirs'
-  where
-    limited = Text.pack "limited"
-    bigEnough name = maybe True (>= RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) (Map.lookup name (DeckBrowser.sizes (browser lobby)))
+together lobby one two =
+  let limited = Text.pack "limited"
+      bigEnough name = maybe True (>= RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) (Map.lookup name (DeckBrowser.sizes (browser lobby)))
+   in case (Map.lookup one (DeckBrowser.formats (browser lobby)), Map.lookup two (DeckBrowser.formats (browser lobby))) of
+        -- A Limited deck meets a deck naming no format that a Limited game takes,
+        -- since the game is then Limited (Parun.Play.Command.gameFormat): the
+        -- client's reading, so a sealed deck has opponents. A deck not yet
+        -- counted is offered, and Start refuses it if it is too small.
+        (Just named, Nothing) | named == limited -> bigEnough two
+        (Nothing, Just named) | named == limited -> bigEnough one
+        (mine', theirs') -> mine' == theirs'
 
 -- | The decks the bot may play against yours: every deck, until yours is
 -- chosen.
@@ -797,15 +797,15 @@ shuffledBy pick among = case among of
 -- first ten, a phenomenon past the second passed over; and the cards left,
 -- in order. Nothing where too few are.
 planarHand :: [(CardName.CardName, Bool)] -> Maybe ([CardName.CardName], [(CardName.CardName, Bool)])
-planarHand = go [] (0 :: Int) []
-  where
-    go hand phenomena passed rest
-      | length hand == 10 = Just (reverse hand, reverse passed <> rest)
-      | otherwise = case rest of
-          [] -> Nothing
-          card@(name, phenomenon) : more
-            | phenomenon && phenomena >= 2 -> go hand phenomena (card : passed) more
-            | otherwise -> go (name : hand) (if phenomenon then phenomena + 1 else phenomena) passed more
+planarHand =
+  let go hand phenomena passed rest
+        | length hand == 10 = Just (reverse hand, reverse passed <> rest)
+        | otherwise = case rest of
+            [] -> Nothing
+            card@(name, phenomenon) : more
+              | phenomenon && phenomena >= 2 -> go hand phenomena (card : passed) more
+              | otherwise -> go (name : hand) (if phenomenon then phenomena + 1 else phenomena) passed more
+   in go [] (0 :: Int) []
 
 -- | The names of the supplementary deck of this kind a deck list brings,
 -- one per card.
@@ -833,27 +833,29 @@ seatLabel seat@(name, _) = DeckBrowser.label (DeckBrowser.titleIn seat) name
 -- brings, so the communal deck repeats none. Refused, saying why, where the
 -- pool runs short.
 planarDealt :: (Monad m) => ([(CardName.CardName, Bool)] -> m [(CardName.CardName, Bool)]) -> Options -> [(CardName.CardName, Bool)] -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> m (Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)))
-planarDealt shuffle chosen' pool seats
-  | not (planechase chosen') = pure $ case filter brings (NonEmpty.toList seats) of
-      seat : _ -> Left (Text.concat [Text.pack "Planechase is off, but ", seatLabel seat, Text.pack " brings a planar deck: turn Planechase on, or drop its Planar Deck section."])
-      [] -> Right seats
-  | singlePlanarDeck chosen' = do
-      let brought = Set.fromList (foldMap (sideNames SideDeck.Planar . snd) seats)
-          step left seat
-            | brings seat = (left, Right seat)
-            | otherwise = maybe (left, Left short) (\(hand, rest) -> (rest, Right (withSide SideDeck.Planar hand seat))) (planarHand left)
-      order <-
-        shuffle
-          ( do
-              card@(name, _) <- pool
-              Monad.guard (Set.notMember name brought)
-              pure card
-          )
-      pure (sequence (snd (Traversable.mapAccumL step order seats)))
-  | otherwise = sequence <$> traverse (\seat -> if brings seat then pure (Right seat) else maybe (Left short) (\(hand, _) -> Right (withSide SideDeck.Planar hand seat)) . planarHand <$> shuffle pool) seats
-  where
-    brings = not . null . sideNames SideDeck.Planar . snd
-    short = Text.pack ("The pool's " <> show (length pool) <> " planes and phenomena can't deal " <> (if singlePlanarDeck chosen' then "one planar deck for " <> show (length seats) <> " players" else "every seat a planar deck") <> ": turn the single planar deck off, or seat fewer players.")
+planarDealt shuffle chosen' pool seats =
+  let brings = not . null . sideNames SideDeck.Planar . snd
+      short = Text.pack ("The pool's " <> show (length pool) <> " planes and phenomena can't deal " <> (if singlePlanarDeck chosen' then "one planar deck for " <> show (length seats) <> " players" else "every seat a planar deck") <> ": turn the single planar deck off, or seat fewer players.")
+   in if not (planechase chosen')
+        then pure $ case filter brings (NonEmpty.toList seats) of
+          seat : _ -> Left (Text.concat [Text.pack "Planechase is off, but ", seatLabel seat, Text.pack " brings a planar deck: turn Planechase on, or drop its Planar Deck section."])
+          [] -> Right seats
+        else
+          if singlePlanarDeck chosen'
+            then do
+              let brought = Set.fromList (foldMap (sideNames SideDeck.Planar . snd) seats)
+                  step left seat
+                    | brings seat = (left, Right seat)
+                    | otherwise = maybe (left, Left short) (\(hand, rest) -> (rest, Right (withSide SideDeck.Planar hand seat))) (planarHand left)
+              order <-
+                shuffle
+                  ( do
+                      card@(name, _) <- pool
+                      Monad.guard (Set.notMember name brought)
+                      pure card
+                  )
+              pure (sequence (snd (Traversable.mapAccumL step order seats)))
+            else sequence <$> traverse (\seat -> if brings seat then pure (Right seat) else maybe (Left short) (\(hand, _) -> Right (withSide SideDeck.Planar hand seat)) . planarHand <$> shuffle pool) seats
 
 -- | A card a scheme deck may hold (CR 904.3): its name; nothing for any
 -- other card, or a synthetic one.
@@ -876,29 +878,29 @@ schemeDeckSize = 20
 -- order `shuffle` puts them (CR 904.3). Refused, saying why, where the pool
 -- runs short.
 schemeDealt :: (Monad m) => ([CardName.CardName] -> m [CardName.CardName]) -> Options -> [CardName.CardName] -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> m (Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)))
-schemeDealt shuffle chosen' pool seats = case archenemy chosen' of
-  Nothing -> pure $ case filter brings (NonEmpty.toList seats) of
-    seat : _ -> Left (Text.concat [Text.pack "Archenemy is off, but ", seatLabel seat, Text.pack " brings a scheme deck: turn Archenemy on, or drop its Scheme Deck section."])
-    [] -> Right seats
-  Just place -> case ( do
-                         (i, seat) <- zip [0 ..] (NonEmpty.toList seats)
-                         Monad.guard (i /= place)
-                         Monad.guard (brings seat)
-                         pure seat
-                     ) of
-    seat : _ -> pure (Left (Text.concat [Text.pack "Only the archenemy plays a scheme deck, but ", seatLabel seat, Text.pack " brings one: make it the archenemy, or drop its Scheme Deck section."]))
-    [] -> do
-      order <- shuffle (names <> names)
-      let deck = take schemeDeckSize order
-          deal i seat
-            | i /= place || brings seat = Right seat
-            | length deck < schemeDeckSize = Left short
-            | otherwise = Right (withSide SideDeck.Scheme deck seat)
-      pure (traverse (uncurry deal) (NonEmpty.zip (0 :| [1 ..]) seats))
-  where
-    names = ListUtils.nubOrd pool
-    brings = not . null . sideNames SideDeck.Scheme . snd
-    short = Text.pack ("The pool's " <> show (length names) <> " schemes can't deal a scheme deck of " <> show schemeDeckSize <> ", two of a name at most: bring one in the archenemy's list.")
+schemeDealt shuffle chosen' pool seats =
+  let names = ListUtils.nubOrd pool
+      brings = not . null . sideNames SideDeck.Scheme . snd
+      short = Text.pack ("The pool's " <> show (length names) <> " schemes can't deal a scheme deck of " <> show schemeDeckSize <> ", two of a name at most: bring one in the archenemy's list.")
+   in case archenemy chosen' of
+        Nothing -> pure $ case filter brings (NonEmpty.toList seats) of
+          seat : _ -> Left (Text.concat [Text.pack "Archenemy is off, but ", seatLabel seat, Text.pack " brings a scheme deck: turn Archenemy on, or drop its Scheme Deck section."])
+          [] -> Right seats
+        Just place -> case ( do
+                               (i, seat) <- zip [0 ..] (NonEmpty.toList seats)
+                               Monad.guard (i /= place)
+                               Monad.guard (brings seat)
+                               pure seat
+                           ) of
+          seat : _ -> pure (Left (Text.concat [Text.pack "Only the archenemy plays a scheme deck, but ", seatLabel seat, Text.pack " brings one: make it the archenemy, or drop its Scheme Deck section."]))
+          [] -> do
+            order <- shuffle (names <> names)
+            let deck = take schemeDeckSize order
+                deal i seat
+                  | i /= place || brings seat = Right seat
+                  | length deck < schemeDeckSize = Left short
+                  | otherwise = Right (withSide SideDeck.Scheme deck seat)
+            pure (traverse (uncurry deal) (NonEmpty.zip (0 :| [1 ..]) seats))
 
 -- | A card's colours as a deck shows them: those of the mana symbols in
 -- its faces' costs.
@@ -992,125 +994,125 @@ abandoned lobby = (,) lobby {paused = False, abandoning = Nothing} <$> abandonin
 -- only as 'seatedOn' has it, each invite following it ('invitedFor'), by
 -- its clock, and by an invite's reply code and you being ready.
 updated :: Event -> Text.Text -> Lobby -> Lobby
-updated event typed lobby
-  | Just table <- playingOn lobby = case event of
-      MkClock -> fresh
-      MkCancel -> fresh
-      MkReplyCode _ -> fresh
-      MkReady -> fresh
-      MkName _ -> fresh
-      _ ->
-        let seated = seatedOn event typed table
-         in invitedFor lobby {playingOn = Just seated, naming = renamed (begun table) (begun seated) (naming lobby)}
-  | otherwise = fresh
-  where
-    fresh = newGameUpdated event typed lobby
+updated event typed lobby =
+  let fresh = newGameUpdated event typed lobby
+   in case playingOn lobby of
+        Just table -> case event of
+          MkClock -> fresh
+          MkCancel -> fresh
+          MkReplyCode _ -> fresh
+          MkReady -> fresh
+          MkName _ -> fresh
+          _ ->
+            let seated = seatedOn event typed table
+             in invitedFor lobby {playingOn = Just seated, naming = renamed (begun table) (begun seated) (naming lobby)}
+        Nothing -> fresh
 
 -- | 'updated' for a new game.
 newGameUpdated :: Event -> Text.Text -> Lobby -> Lobby
-newGameUpdated event typed lobby = case event of
-  MkPick name
-    | Foldable.notElem name (decks lobby) -> lobby
-    | MkTheirs i <- choosing lobby ->
-        if Foldable.notElem name (opponents lobby) then lobby else lobby {theirs = fmap (\(j, deck) -> if j == i then Just name else deck) (zip [0 ..] (theirs lobby))}
-    | otherwise -> lobby {mine = Just name, theirs = fmap (Monad.mfilter (together lobby name)) (theirs lobby)}
-  MkChoose slot
-    | MkTheirs i <- slot, Map.member i (invites lobby) -> lobby
-    | otherwise -> lobby {choosing = slot}
-  MkBrowse e -> browsed (DeckBrowser.update e typed) lobby
-  MkRandom -> lobby
-  MkAdd occupant
-    | i < mostOthers ->
-        let added = lobby {theirs = theirs lobby <> [Nothing], choosing = MkTheirs i}
-         in case occupant of
-              MkBot -> added
-              MkInvited -> added {choosing = choosing lobby, invites = Map.insert i (newInvite (nextLink lobby)) (invites lobby), nextLink = nextLink lobby + 1}
-              MkHere sitting -> added {locals = Map.insert i sitting (locals lobby)}
-    | otherwise -> lobby
-    where
-      i = length (theirs lobby)
-  MkDrop i
-    | removable lobby i ->
-        let moved j = if j > i then j - 1 else j
-            placed place = if place > i + 1 then place - 1 else place
-         in lobby
-              { theirs = do
-                  (j, deck) <- zip [0 ..] (theirs lobby)
-                  Monad.guard (j /= i)
-                  pure deck,
-                choosing = case choosing lobby of
-                  MkTheirs j | j == i -> MkMine | otherwise -> MkTheirs (moved j)
-                  MkMine -> MkMine,
-                invites = Map.mapKeys moved (Map.delete i (invites lobby)),
-                locals = Map.mapKeys moved (Map.delete i (locals lobby)),
-                bots = Map.mapKeys moved (Map.delete i (bots lobby)),
-                naming = Map.mapKeys placed (Map.delete (i + 1) (naming lobby)),
-                -- Yours is the table's first place, before each in 'theirs'.
-                teams = Map.mapKeys placed (Map.delete (i + 1) (teams lobby)),
-                emperors = placed <$> Map.filter (/= i + 1) (emperors lobby),
-                -- The archenemy unseated, yours is the archenemy's seat.
-                options = (options lobby) {archenemy = (\place -> if place == i + 1 then 0 else placed place) <$> archenemy (options lobby)}
-              }
-    | otherwise -> lobby
-  MkStart -> lobby
-  MkOpenBuilder -> lobby
-  MkEdit _ -> lobby
-  MkReplyCode i -> lobby {invites = Map.adjust (\invite -> invite {replyCode = typed}) i (invites lobby)}
-  MkConnect _ -> lobby
-  MkReady -> lobby {ready = not (ready lobby)}
-  MkName place
-    | nameable lobby place -> lobby {naming = Map.alter (const (Name.chosen typed)) place (naming lobby)}
-    | otherwise -> lobby
-  MkFill _ -> lobby
-  MkTakeSeat _ -> lobby
-  MkDifficulty i -> maybe lobby (\d -> styled i (\(_, p) -> (d, p))) (Opponent.named Opponent.difficultyName (Text.unpack typed))
-  MkPersona i -> maybe lobby (\p -> styled i (\(d, _) -> (d, p))) (Opponent.named Opponent.personaName (Text.unpack typed))
-  MkAbandon -> lobby
-  MkResume -> lobby
-  MkCancel -> lobby {abandoning = Nothing}
-  MkAnte -> optioned (\o -> o {ante = not (ante o)})
-  MkPlanechase -> optioned (\o -> o {planechase = not (planechase o)})
-  MkSinglePlanarDeck -> optioned (\o -> o {singlePlanarDeck = not (singlePlanarDeck o)})
-  MkArchenemy -> optioned (\o -> o {archenemy = maybe (Just 0) (const Nothing) (archenemy o)})
-  MkArchenemySeat
-    | archenemyGame lobby, Just place <- Read.readMaybe (Text.unpack typed), place >= 0, Int.toNaturalSaturating place < seatCount lobby -> optioned (\o -> o {archenemy = Just place})
-    | otherwise -> lobby
-  MkAttackOption -> maybe lobby (\a -> optioned (\o -> o {attackOption = a})) (valued attackOptions)
-  MkRangeOfInfluence -> maybe lobby (\r -> optioned (\o -> o {rangeOfInfluence = r})) (valued ranges)
-  MkDeployCreatures -> optioned (\o -> o {deployCreatures = not (deployCreatures o)})
-  MkSharedTeamTurns -> optioned (\o -> o {sharedTeamTurns = not (sharedTeamTurns o)})
-  MkClock -> maybe lobby (\c -> optioned (\o -> o {clock = c})) (valued Clock.choices)
-  MkVariant -> maybe lobby (\v -> (optioned (\o -> o {variant = v})) {teams = Map.empty, emperors = Map.empty}) (valued variants)
-  MkTeam place
-    | place >= 0 && Int.toNaturalSaturating place < seatCount lobby, Just n <- Read.readMaybe (Text.unpack typed), Just team <- Integer.toNatural n, team < teamChoices lobby -> lobby {teams = Map.insert place team (teams lobby)}
-    | otherwise -> lobby
-  MkEmperorSeat team
-    | variantOf lobby == MkEmperor, Just place <- Read.readMaybe (Text.unpack typed), place `elem` membersOf lobby team -> lobby {emperors = Map.insert team place (emperors lobby)}
-    | otherwise -> lobby
-  where
-    optioned f = lobby {options = f (options lobby)}
-    valued :: [(a, (String, String))] -> Maybe a
-    valued among =
-      Maybe.listToMaybe
-        ( do
-            (option, (value, _)) <- among
-            Monad.guard (value == Text.unpack typed)
-            pure option
-        )
-    styled i f
-      | removable lobby i = lobby {bots = Map.insert i (f (botAt i (bots lobby))) (bots lobby)}
-      | otherwise = lobby
+newGameUpdated event typed lobby =
+  let optioned f = lobby {options = f (options lobby)}
+      valued :: [(a, (String, String))] -> Maybe a
+      valued among =
+        Maybe.listToMaybe
+          ( do
+              (option, (value, _)) <- among
+              Monad.guard (value == Text.unpack typed)
+              pure option
+          )
+      styled i f
+        | removable lobby i = lobby {bots = Map.insert i (f (botAt i (bots lobby))) (bots lobby)}
+        | otherwise = lobby
+   in case event of
+        MkPick name
+          | Foldable.notElem name (decks lobby) -> lobby
+          | MkTheirs i <- choosing lobby ->
+              if Foldable.notElem name (opponents lobby) then lobby else lobby {theirs = fmap (\(j, deck) -> if j == i then Just name else deck) (zip [0 ..] (theirs lobby))}
+          | otherwise -> lobby {mine = Just name, theirs = fmap (Monad.mfilter (together lobby name)) (theirs lobby)}
+        MkChoose slot
+          | MkTheirs i <- slot, Map.member i (invites lobby) -> lobby
+          | otherwise -> lobby {choosing = slot}
+        MkBrowse e -> browsed (DeckBrowser.update e typed) lobby
+        MkRandom -> lobby
+        MkAdd occupant ->
+          let i = length (theirs lobby)
+           in if i < mostOthers
+                then
+                  let added = lobby {theirs = theirs lobby <> [Nothing], choosing = MkTheirs i}
+                   in case occupant of
+                        MkBot -> added
+                        MkInvited -> added {choosing = choosing lobby, invites = Map.insert i (newInvite (nextLink lobby)) (invites lobby), nextLink = nextLink lobby + 1}
+                        MkHere sitting -> added {locals = Map.insert i sitting (locals lobby)}
+                else lobby
+        MkDrop i
+          | removable lobby i ->
+              let moved j = if j > i then j - 1 else j
+                  placed place = if place > i + 1 then place - 1 else place
+               in lobby
+                    { theirs = do
+                        (j, deck) <- zip [0 ..] (theirs lobby)
+                        Monad.guard (j /= i)
+                        pure deck,
+                      choosing = case choosing lobby of
+                        MkTheirs j | j == i -> MkMine | otherwise -> MkTheirs (moved j)
+                        MkMine -> MkMine,
+                      invites = Map.mapKeys moved (Map.delete i (invites lobby)),
+                      locals = Map.mapKeys moved (Map.delete i (locals lobby)),
+                      bots = Map.mapKeys moved (Map.delete i (bots lobby)),
+                      naming = Map.mapKeys placed (Map.delete (i + 1) (naming lobby)),
+                      -- Yours is the table's first place, before each in 'theirs'.
+                      teams = Map.mapKeys placed (Map.delete (i + 1) (teams lobby)),
+                      emperors = placed <$> Map.filter (/= i + 1) (emperors lobby),
+                      -- The archenemy unseated, yours is the archenemy's seat.
+                      options = (options lobby) {archenemy = (\place -> if place == i + 1 then 0 else placed place) <$> archenemy (options lobby)}
+                    }
+          | otherwise -> lobby
+        MkStart -> lobby
+        MkOpenBuilder -> lobby
+        MkEdit _ -> lobby
+        MkReplyCode i -> lobby {invites = Map.adjust (\invite -> invite {replyCode = typed}) i (invites lobby)}
+        MkConnect _ -> lobby
+        MkReady -> lobby {ready = not (ready lobby)}
+        MkName place
+          | nameable lobby place -> lobby {naming = Map.alter (const (Name.chosen typed)) place (naming lobby)}
+          | otherwise -> lobby
+        MkFill _ -> lobby
+        MkTakeSeat _ -> lobby
+        MkDifficulty i -> maybe lobby (\d -> styled i (\(_, p) -> (d, p))) (Opponent.named Opponent.difficultyName (Text.unpack typed))
+        MkPersona i -> maybe lobby (\p -> styled i (\(d, _) -> (d, p))) (Opponent.named Opponent.personaName (Text.unpack typed))
+        MkAbandon -> lobby
+        MkResume -> lobby
+        MkCancel -> lobby {abandoning = Nothing}
+        MkAnte -> optioned (\o -> o {ante = not (ante o)})
+        MkPlanechase -> optioned (\o -> o {planechase = not (planechase o)})
+        MkSinglePlanarDeck -> optioned (\o -> o {singlePlanarDeck = not (singlePlanarDeck o)})
+        MkArchenemy -> optioned (\o -> o {archenemy = maybe (Just 0) (const Nothing) (archenemy o)})
+        MkArchenemySeat
+          | archenemyGame lobby, Just place <- Read.readMaybe (Text.unpack typed), place >= 0, Int.toNaturalSaturating place < seatCount lobby -> optioned (\o -> o {archenemy = Just place})
+          | otherwise -> lobby
+        MkAttackOption -> maybe lobby (\a -> optioned (\o -> o {attackOption = a})) (valued attackOptions)
+        MkRangeOfInfluence -> maybe lobby (\r -> optioned (\o -> o {rangeOfInfluence = r})) (valued ranges)
+        MkDeployCreatures -> optioned (\o -> o {deployCreatures = not (deployCreatures o)})
+        MkSharedTeamTurns -> optioned (\o -> o {sharedTeamTurns = not (sharedTeamTurns o)})
+        MkClock -> maybe lobby (\c -> optioned (\o -> o {clock = c})) (valued Clock.choices)
+        MkVariant -> maybe lobby (\v -> (optioned (\o -> o {variant = v})) {teams = Map.empty, emperors = Map.empty}) (valued variants)
+        MkTeam place
+          | place >= 0 && Int.toNaturalSaturating place < seatCount lobby, Just n <- Read.readMaybe (Text.unpack typed), Just team <- Integer.toNatural n, team < teamChoices lobby -> lobby {teams = Map.insert place team (teams lobby)}
+          | otherwise -> lobby
+        MkEmperorSeat team
+          | variantOf lobby == MkEmperor, Just place <- Read.readMaybe (Text.unpack typed), place `elem` membersOf lobby team -> lobby {emperors = Map.insert team place (emperors lobby)}
+          | otherwise -> lobby
 
 -- | Whether the seat at this place at the table is named here: yours
 -- ('yourPlace'), or one played on this screen.
 nameable :: Lobby -> Int -> Bool
-nameable lobby place = case playingOn lobby of
-  Nothing -> place == 0 || Map.member (place - 1) (locals lobby)
-  Just table -> place == yourPlace lobby || (inTable table place && isHere (Link.fillingAt (begun table) (PlayerId.MkPlayerId (Int.toNaturalSaturating place))))
-  where
-    isHere filling = case filling of
-      Link.MkFilledHere _ -> True
-      _ -> False
+nameable lobby place =
+  let isHere filling = case filling of
+        Link.MkFilledHere _ -> True
+        _ -> False
+   in case playingOn lobby of
+        Nothing -> place == 0 || Map.member (place - 1) (locals lobby)
+        Just table -> place == yourPlace lobby || (inTable table place && isHere (Link.fillingAt (begun table) (PlayerId.MkPlayerId (Int.toNaturalSaturating place))))
 
 -- | Whether a game played on has a seat at this place at the table.
 inTable :: PlayOn -> Int -> Bool
@@ -1120,26 +1122,26 @@ inTable table place = place >= 0 && place < length (places table)
 -- no name, each drawn by `draw`, given how many there are to draw from, of
 -- the listed names no other seat holds (Parun.Web.Name.drawn).
 botsNamed :: (Monad m) => (Int -> m Int) -> Lobby -> m Lobby
-botsNamed draw lobby = Monad.foldM name lobby (filter (`Map.notMember` naming lobby) botPlaces)
-  where
-    botPlaces = case playingOn lobby of
-      Nothing -> fmap (\i -> i + 1) (filter (\i -> Map.notMember i (invites lobby) && Map.notMember i (locals lobby)) [0 .. length (theirs lobby) - 1])
-      Just table ->
-        do
-          place <- [0 .. length (places table) - 1]
-          Monad.guard (place /= yourPlace lobby)
-          Monad.guard
-            ( case Link.fillingAt (begun table) (PlayerId.MkPlayerId (Int.toNaturalSaturating place)) of
-                Link.MkFilledByBot {} -> True
-                Link.MkFilledByGoldfish -> True
-                Link.MkFilledHere _ -> False
-                Link.MkFilledByInvite -> False
-            )
-          pure place
-    name current place = do
-      let held = seatNames current
-      r <- draw (length (Name.free held))
-      pure (maybe current (\named -> current {naming = Map.insert place named (naming current)}) (Name.drawn r held))
+botsNamed draw lobby =
+  let botPlaces = case playingOn lobby of
+        Nothing -> fmap (\i -> i + 1) (filter (\i -> Map.notMember i (invites lobby) && Map.notMember i (locals lobby)) [0 .. length (theirs lobby) - 1])
+        Just table ->
+          do
+            place <- [0 .. length (places table) - 1]
+            Monad.guard (place /= yourPlace lobby)
+            Monad.guard
+              ( case Link.fillingAt (begun table) (PlayerId.MkPlayerId (Int.toNaturalSaturating place)) of
+                  Link.MkFilledByBot {} -> True
+                  Link.MkFilledByGoldfish -> True
+                  Link.MkFilledHere _ -> False
+                  Link.MkFilledByInvite -> False
+              )
+            pure place
+      name current place = do
+        let held = seatNames current
+        r <- draw (length (Name.free held))
+        pure (maybe current (\named -> current {naming = Map.insert place named (naming current)}) (Name.drawn r held))
+   in Monad.foldM name lobby (filter (`Map.notMember` naming lobby) botPlaces)
 
 -- | Each seat's name, by its place at the table: an invited player's their
 -- invite's, every other's 'naming'.
@@ -1152,11 +1154,11 @@ seatNames lobby = case playingOn lobby of
 -- name (Parun.Web.Name.labels), else its 'seatName', or in a game played on
 -- its number (Parun.Play.Wording.player).
 seatLabels :: Lobby -> [Text.Text]
-seatLabels lobby = Name.labels (zip fallbacks (seatNames lobby))
-  where
-    fallbacks = case playingOn lobby of
-      Nothing -> fmap (Text.pack . seatName) (MkMine : fmap MkTheirs [0 .. length (theirs lobby) - 1])
-      Just table -> fmap (Wording.player Wording.unnamed . PlayerId.MkPlayerId . Int.toNaturalSaturating) [0 .. length (places table) - 1]
+seatLabels lobby =
+  let fallbacks = case playingOn lobby of
+        Nothing -> fmap (Text.pack . seatName) (MkMine : fmap MkTheirs [0 .. length (theirs lobby) - 1])
+        Just table -> fmap (Wording.player Wording.unnamed . PlayerId.MkPlayerId . Int.toNaturalSaturating) [0 .. length (places table) - 1]
+   in Name.labels (zip fallbacks (seatNames lobby))
 
 -- | The label of the seat at this place at the table ('seatLabels').
 placeLabel :: Lobby -> Int -> Text.Text
@@ -1193,11 +1195,11 @@ linked i f lobby = settled lobby lobby {invites = Map.adjust f i (invites lobby)
 -- | The lobby after a change, every ready flag and Start's refusal cleared
 -- where the match-up changed: a deck, a seat, an invite or an option.
 settled :: Lobby -> Lobby -> Lobby
-settled before after
-  | matchupOf before == matchupOf after = after
-  | otherwise = (unready after) {refusal = Nothing}
-  where
-    matchupOf l = (mine l, theirs l, locals l, options l, teams l, emperors l, playingOn l, fmap (\invite -> (connected invite, guestDeck invite)) (invites l))
+settled before after =
+  let matchupOf l = (mine l, theirs l, locals l, options l, teams l, emperors l, playingOn l, fmap (\invite -> (connected invite, guestDeck invite)) (invites l))
+   in if matchupOf before == matchupOf after
+        then after
+        else (unready after) {refusal = Nothing}
 
 -- | The lobby with every ready flag cleared.
 unready :: Lobby -> Lobby
@@ -1288,19 +1290,18 @@ playOnPlaces i lobby table =
 -- | 'placesFor' a new game.
 newGamePlaces :: (Text.Text -> Set.Set Color.Color) -> (Text.Text -> Set.Set Color.Color) -> Int -> Lobby -> [Link.Place]
 newGamePlaces named listed i lobby =
-  Link.MkPlace (wiredName lobby 0) False (onTeam 0) (maybe Link.MkChoosing (const Link.MkChosen) (mine lobby)) (Just (ready lobby)) False (foldMap named (mine lobby))
-    : do
-      (j, held) <- zip [0 ..] (theirs lobby)
-      pure
-        ( case Map.lookup j (invites lobby) of
-            Just invite -> Link.MkPlace (wiredName lobby (j + 1)) (j == i) (onTeam (j + 1)) (maybe Link.MkChoosing (const Link.MkChosen) (guestDeck invite)) (Just (guestReady invite)) False (foldMap listed (guestDeck invite))
-            Nothing -> Link.MkPlace (wiredName lobby (j + 1)) False (onTeam (j + 1)) (maybe Link.MkRandom (const Link.MkChosen) held) Nothing (Map.notMember j (locals lobby)) (foldMap named held)
-        )
-  where
-    onTeam place
-      | teamed lobby = Just (teamAt lobby place, crowned place)
-      | otherwise = Nothing
-    crowned place = Emperors.isEmperor (seatEmperors lobby) (Command.idOf (Int.toNaturalSaturating place + 1))
+  let onTeam place
+        | teamed lobby = Just (teamAt lobby place, crowned place)
+        | otherwise = Nothing
+      crowned place = Emperors.isEmperor (seatEmperors lobby) (Command.idOf (Int.toNaturalSaturating place + 1))
+   in Link.MkPlace (wiredName lobby 0) False (onTeam 0) (maybe Link.MkChoosing (const Link.MkChosen) (mine lobby)) (Just (ready lobby)) False (foldMap named (mine lobby))
+        : do
+          (j, held) <- zip [0 ..] (theirs lobby)
+          pure
+            ( case Map.lookup j (invites lobby) of
+                Just invite -> Link.MkPlace (wiredName lobby (j + 1)) (j == i) (onTeam (j + 1)) (maybe Link.MkChoosing (const Link.MkChosen) (guestDeck invite)) (Just (guestReady invite)) False (foldMap listed (guestDeck invite))
+                Nothing -> Link.MkPlace (wiredName lobby (j + 1)) False (onTeam (j + 1)) (maybe Link.MkRandom (const Link.MkChosen) held) Nothing (Map.notMember j (locals lobby)) (foldMap named held)
+            )
 
 -- | The name of the seat at this place at the table as an invited player
 -- is told it: only one on the list, a typed one staying here.
@@ -1311,37 +1312,37 @@ wiredName lobby place = Monad.join (Maybe.listToMaybe (drop place (seatNames lob
 -- its value as 'optionsView' shows them: in a game played on, the clock, its
 -- only option.
 told :: Lobby -> [(Text.Text, Text.Text)]
-told lobby
-  | Maybe.isJust (playingOn lobby) = [timed]
-  | otherwise =
-      (Monad.guard (multiplayer (seatCount lobby) && not (archenemyGame lobby)) *> [(Text.pack "Variant", labelIn variants (variantOf lobby))])
-        <> [(Text.pack "Play for ante", yesNo (ante chosen')), (Text.pack "Planechase", yesNo (planechase chosen'))]
-        <> ( do
-               Monad.guard (planechase chosen')
-               [(Text.pack "Single planar deck", yesNo (singlePlanarDeck chosen'))]
-           )
-        <> [(Text.pack "Archenemy", maybe (Text.pack "No") (\place -> Text.pack ("Player " <> show (place + 1))) (archenemy chosen'))]
-        <> [timed]
-        <> ( do
-               Monad.guard (deployOffered lobby)
-               [(Text.pack "Deploy creatures", yesNo (deployCreatures chosen'))]
-           )
-        <> ( do
-               Monad.guard (sharedTurnsOffered lobby)
-               [(Text.pack "Shared team turns", yesNo (sharedTeamTurns chosen'))]
-           )
-        <> ( do
-               Monad.guard (chosesAttacks lobby)
-               Monad.guard (not (sharesTurns lobby))
-               [(Text.pack "Attacks", labelIn attackOptions (attackOption chosen'))]
-           )
-        <> (Monad.guard (chosesAttacks lobby) *> [(Text.pack "Range of influence", labelIn ranges (rangeOfInfluence chosen'))])
-  where
-    timed = (Text.pack "Clock", labelIn Clock.choices (clock chosen'))
-    chosen' = options lobby
-    yesNo on = Text.pack (if on then "Yes" else "No")
-    labelIn :: (Eq a) => [(a, (String, String))] -> a -> Text.Text
-    labelIn choices option = Text.pack (maybe "" snd (List.lookup option choices))
+told lobby =
+  let timed = (Text.pack "Clock", labelIn Clock.choices (clock chosen'))
+      chosen' = options lobby
+      yesNo on = Text.pack (if on then "Yes" else "No")
+      labelIn :: (Eq a) => [(a, (String, String))] -> a -> Text.Text
+      labelIn choices option = Text.pack (maybe "" snd (List.lookup option choices))
+   in if Maybe.isJust (playingOn lobby)
+        then [timed]
+        else
+          (Monad.guard (multiplayer (seatCount lobby) && not (archenemyGame lobby)) *> [(Text.pack "Variant", labelIn variants (variantOf lobby))])
+            <> [(Text.pack "Play for ante", yesNo (ante chosen')), (Text.pack "Planechase", yesNo (planechase chosen'))]
+            <> ( do
+                   Monad.guard (planechase chosen')
+                   [(Text.pack "Single planar deck", yesNo (singlePlanarDeck chosen'))]
+               )
+            <> [(Text.pack "Archenemy", maybe (Text.pack "No") (\place -> Text.pack ("Player " <> show (place + 1))) (archenemy chosen'))]
+            <> [timed]
+            <> ( do
+                   Monad.guard (deployOffered lobby)
+                   [(Text.pack "Deploy creatures", yesNo (deployCreatures chosen'))]
+               )
+            <> ( do
+                   Monad.guard (sharedTurnsOffered lobby)
+                   [(Text.pack "Shared team turns", yesNo (sharedTeamTurns chosen'))]
+               )
+            <> ( do
+                   Monad.guard (chosesAttacks lobby)
+                   Monad.guard (not (sharesTurns lobby))
+                   [(Text.pack "Attacks", labelIn attackOptions (attackOption chosen'))]
+               )
+            <> (Monad.guard (chosesAttacks lobby) *> [(Text.pack "Range of influence", labelIn ranges (rangeOfInfluence chosen'))])
 
 -- | Your deck, to start a game with; or why it may not: the problems a
 -- check found with it, or none while there is no deck.
@@ -1434,92 +1435,91 @@ newGameView lobby =
 -- Ready with players invited, at the foot.
 playOnView :: Lobby -> PlayOn -> Html.Html Event
 playOnView lobby table =
-  Element.el "main" ["lobby", "new-game", "play-on"] [] . pure . Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
-    [ Element.el "h1" [] [] [Element.string "Play on"],
-      Element.el "p" ["muted"] [] [Element.string "From the replay's position, each seat with the deck it had there."],
-      Element.el "span" ["eyebrow"] [] [Element.string "At the table"],
-      nameList
-    ]
-      <> List.intersperse (Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]) (zipWith seat [0 ..] (places table))
-      <> [ Element.el "fieldset" ["game-options"] [] [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"], clockMenu lobby],
-           startView lobby
-         ]
-  where
-    game = begun table
-    seat :: Int -> Text.Text -> Html.Html Event
-    seat place deck =
-      let pid = PlayerId.MkPlayerId (Int.toNaturalSaturating place)
-          yours = pid == Link.host game
-          filling = Link.fillingAt game pid
-          field = Text.pack ("play-on-" <> show place)
-          avatar = maybe unnamed (Element.text . Name.initial) (Monad.join (Maybe.listToMaybe (drop place (seatNames lobby))))
-          unnamed
-            | yours = Element.string "Y"
-            | otherwise = case filling of
-                Link.MkFilledByBot {} -> Icon.icon [] Icon.MkBot
-                Link.MkFilledHere Link.MkYours -> Element.string "Y"
-                Link.MkFilledHere Link.MkHandedOver -> Element.string (show (place + 1))
-                Link.MkFilledByGoldfish -> Element.string "G"
-                Link.MkFilledByInvite -> Element.string (show (place + 1))
-          invited = Map.lookup place (invites lobby)
-       in Element.el
-            "div"
-            (["lobby-seat", "play-on-seat"] <> (Monad.guard yours *> ["on"]))
-            []
-            $ Element.el
+  let game = begun table
+      seat :: Int -> Text.Text -> Html.Html Event
+      seat place deck =
+        let pid = PlayerId.MkPlayerId (Int.toNaturalSaturating place)
+            yours = pid == Link.host game
+            filling = Link.fillingAt game pid
+            field = Text.pack ("play-on-" <> show place)
+            avatar = maybe unnamed (Element.text . Name.initial) (Monad.join (Maybe.listToMaybe (drop place (seatNames lobby))))
+            unnamed
+              | yours = Element.string "Y"
+              | otherwise = case filling of
+                  Link.MkFilledByBot {} -> Icon.icon [] Icon.MkBot
+                  Link.MkFilledHere Link.MkYours -> Element.string "Y"
+                  Link.MkFilledHere Link.MkHandedOver -> Element.string (show (place + 1))
+                  Link.MkFilledByGoldfish -> Element.string "G"
+                  Link.MkFilledByInvite -> Element.string (show (place + 1))
+            invited = Map.lookup place (invites lobby)
+         in Element.el
               "div"
-              ["seat-pick"]
+              (["lobby-seat", "play-on-seat"] <> (Monad.guard yours *> ["on"]))
               []
-              [ Element.el
-                  "span"
-                  ["seat-head"]
-                  []
-                  ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.text (placeLabel lobby place)]]
-                      <> ( do
-                             Monad.guard yours
-                             [Element.el "span" ["chip", "choosing"] [] [Element.string "You"]]
-                         )
-                      <> do
-                        Just invite <- [invited]
-                        Monad.guard (connected invite)
-                        pure (Element.el "span" ["chip"] [] [Element.string (if guestReady invite then "Ready \x2713" else "Not ready")])
-                  ),
-                Element.el "span" ["seat-deck"] [] [Element.el "span" ["seat-deck-name"] [] [Element.text deck]]
-              ]
-              : ( do
-                    Monad.guard (nameable lobby place)
-                    [seatNameField ("seat-name-" <> show place) (MkName place) (Map.lookup place (naming lobby))]
-                )
-                <> if yours
-                  then []
-                  else
-                    [ Element.el
-                        "div"
-                        ["seat-filling"]
-                        []
-                        [ Element.el "label" [] [Element.attr "for" field] [Element.string "Played by"],
-                          Element.el
-                            "select"
-                            ["deck-menu"]
-                            [Element.attr "id" field, Element.on "change" (MkFill place)]
-                            ( do
-                                (kind, (value, label)) <- fillingChoices
-                                pure
-                                  ( Element.el
-                                      "option"
-                                      []
-                                      ([Element.attr "value" (Text.pack value)] <> (Monad.guard (sameKind kind filling) *> [Element.attr "selected" Text.empty]))
-                                      [Element.string label]
-                                  )
-                            )
-                        ]
-                    ]
-                      <> ( do
-                             Link.MkFilledByBot level style <- [filling]
-                             pure (BotSettings.botView ("play-on-" <> show place) (MkDifficulty place) (MkPersona place) (level, style))
-                         )
-                      <> foldMap (inviteSteps place) invited
-                      <> (Monad.guard (Maybe.isNothing invited) *> [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "take-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkTakeSeat place), Element.attr "aria-label" (Text.pack "Take " <> placeLabel lobby place)] [Element.string "Take this seat"]]])
+              $ Element.el
+                "div"
+                ["seat-pick"]
+                []
+                [ Element.el
+                    "span"
+                    ["seat-head"]
+                    []
+                    ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.text (placeLabel lobby place)]]
+                        <> ( do
+                               Monad.guard yours
+                               [Element.el "span" ["chip", "choosing"] [] [Element.string "You"]]
+                           )
+                        <> do
+                          Just invite <- [invited]
+                          Monad.guard (connected invite)
+                          pure (Element.el "span" ["chip"] [] [Element.string (if guestReady invite then "Ready \x2713" else "Not ready")])
+                    ),
+                  Element.el "span" ["seat-deck"] [] [Element.el "span" ["seat-deck-name"] [] [Element.text deck]]
+                ]
+                : ( do
+                      Monad.guard (nameable lobby place)
+                      [seatNameField ("seat-name-" <> show place) (MkName place) (Map.lookup place (naming lobby))]
+                  )
+                  <> if yours
+                    then []
+                    else
+                      [ Element.el
+                          "div"
+                          ["seat-filling"]
+                          []
+                          [ Element.el "label" [] [Element.attr "for" field] [Element.string "Played by"],
+                            Element.el
+                              "select"
+                              ["deck-menu"]
+                              [Element.attr "id" field, Element.on "change" (MkFill place)]
+                              ( do
+                                  (kind, (value, label)) <- fillingChoices
+                                  pure
+                                    ( Element.el
+                                        "option"
+                                        []
+                                        ([Element.attr "value" (Text.pack value)] <> (Monad.guard (sameKind kind filling) *> [Element.attr "selected" Text.empty]))
+                                        [Element.string label]
+                                    )
+                              )
+                          ]
+                      ]
+                        <> ( do
+                               Link.MkFilledByBot level style <- [filling]
+                               pure (BotSettings.botView ("play-on-" <> show place) (MkDifficulty place) (MkPersona place) (level, style))
+                           )
+                        <> foldMap (inviteSteps place) invited
+                        <> (Monad.guard (Maybe.isNothing invited) *> [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "take-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkTakeSeat place), Element.attr "aria-label" (Text.pack "Take " <> placeLabel lobby place)] [Element.string "Take this seat"]]])
+   in Element.el "main" ["lobby", "new-game", "play-on"] [] . pure . Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
+        [ Element.el "h1" [] [] [Element.string "Play on"],
+          Element.el "p" ["muted"] [] [Element.string "From the replay's position, each seat with the deck it had there."],
+          Element.el "span" ["eyebrow"] [] [Element.string "At the table"],
+          nameList
+        ]
+          <> List.intersperse (Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]) (zipWith seat [0 ..] (places table))
+          <> [ Element.el "fieldset" ["game-options"] [] [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"], clockMenu lobby],
+               startView lobby
+             ]
 
 -- | The menu of each seat's time on its clock (Clock.choices).
 clockMenu :: Lobby -> Html.Html Event
@@ -1556,97 +1556,96 @@ optionMenu field event label choices =
 -- game's options; and Start at the foot, saying what it waits on.
 seatsView :: Lobby -> Html.Html Event
 seatsView lobby =
-  Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
-    [ Element.el "h1" [] [] [Element.string "New game"],
-      Element.el "span" ["eyebrow"] [] [Element.string "At the table"],
-      nameList,
-      seat MkMine (avatarOf 0 (Element.string "Y")) (mine lobby) (nameField 0 : teamMenu 0) []
-    ]
-      <> concat
-        ( do
-            (i, held) <- zip [0 ..] others
-            pure
-              ( Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]
-                  : case Map.lookup i (invites lobby) of
-                    Just invite -> [inviteView (Name.naming (seatNames lobby)) i (Text.pack (slotLabel lobby (MkTheirs i))) (avatarOf (i + 1) (Element.string (show (i + 2)))) invite (teamMenu (i + 1) <> remove i)]
-                    Nothing -> case Map.lookup i (locals lobby) of
-                      Just sitting -> [seat (MkTheirs i) (avatarOf (i + 1) (Element.string (if sitting == Link.MkYours then "Y" else show (i + 2)))) held (nameField (i + 1) : teamMenu (i + 1)) (remove i)]
-                      Nothing -> [seat (MkTheirs i) (avatarOf (i + 1) (Icon.icon [] Icon.MkBot)) held (BotSettings.botView (show i) (MkDifficulty i) (MkPersona i) (botAt i (bots lobby)) : teamMenu (i + 1)) (remove i)]
-              )
-        )
-      <> ( do
-             Monad.guard (length others < mostOthers)
-             List.singleton
-               ( Element.el
-                   "div"
-                   ["seat-tools"]
-                   [Element.attr "role" (Text.pack "group"), Element.attr "aria-labelledby" (Text.pack "add-seat")]
-                   [ Element.el "span" ["eyebrow"] [Element.attr "id" (Text.pack "add-seat")] [Element.string (if null others then "Add a seat, or play alone" else "Add a seat")],
-                     Element.el
-                       "div"
-                       ["seat-choices"]
-                       []
-                       [ Element.button ["add-bot"] (MkAdd MkBot) [Element.string "Bot"],
-                         Element.button ["add-here"] (MkAdd (MkHere Link.MkHandedOver)) [Element.string "Player here"],
-                         Element.button ["add-invite"] (MkAdd MkInvited) [Element.string "Invite a player"],
-                         Element.button ["add-yours"] (MkAdd (MkHere Link.MkYours)) [Element.string "Yourself"]
-                       ]
-                   ]
-               )
-         )
-      <> [optionsView lobby, startView lobby]
-  where
-    others = theirs lobby
-    -- A named seat's initial, else `unnamed`, by its place at the table.
-    avatarOf place unnamed = maybe unnamed (Element.text . Name.initial) (Monad.join (Maybe.listToMaybe (drop place (seatNames lobby))))
-    nameField place = seatNameField ("seat-name-" <> show place) (MkName place) (Map.lookup place (naming lobby))
-    -- The seat's team where the game has teams, by its place at the table.
-    teamMenu place =
-      do
-        Monad.guard (teamed lobby)
-        List.singleton
-          ( Element.el
+  let others = theirs lobby
+      -- A named seat's initial, else `unnamed`, by its place at the table.
+      avatarOf place unnamed = maybe unnamed (Element.text . Name.initial) (Monad.join (Maybe.listToMaybe (drop place (seatNames lobby))))
+      nameField place = seatNameField ("seat-name-" <> show place) (MkName place) (Map.lookup place (naming lobby))
+      -- The seat's team where the game has teams, by its place at the table.
+      teamMenu place =
+        do
+          Monad.guard (teamed lobby)
+          List.singleton
+            ( Element.el
+                "div"
+                ["seat-team"]
+                []
+                [ Element.el "label" [] [Element.attr "for" (Text.pack ("team-" <> show place))] [Element.string "Team"],
+                  Element.el
+                    "select"
+                    ["deck-menu"]
+                    [Element.attr "id" (Text.pack ("team-" <> show place)), Element.on "change" (MkTeam place)]
+                    (fmap (\n -> Element.el "option" [] ([Element.attr "value" (Text.pack (show n))] <> (Monad.guard (n == teamAt lobby place) *> [Element.attr "selected" Text.empty])) [Element.text (Wording.team (TeamId.MkTeamId n))]) [0 .. teamChoices lobby - 1])
+                ]
+            )
+      remove i = Monad.guard (removable lobby i) *> [Element.el "button" ["quiet", "drop-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkDrop i), Element.attr "aria-label" (Text.pack ("Remove " <> slotLabel lobby (MkTheirs i)))] [Element.string "Remove"]]
+      seat which avatar held below extra =
+        let on = choosing lobby == which
+         in Element.el
               "div"
-              ["seat-team"]
+              (["lobby-seat"] <> (Monad.guard on *> ["on"]))
               []
-              [ Element.el "label" [] [Element.attr "for" (Text.pack ("team-" <> show place))] [Element.string "Team"],
-                Element.el
-                  "select"
-                  ["deck-menu"]
-                  [Element.attr "id" (Text.pack ("team-" <> show place)), Element.on "change" (MkTeam place)]
-                  (fmap (\n -> Element.el "option" [] ([Element.attr "value" (Text.pack (show n))] <> (Monad.guard (n == teamAt lobby place) *> [Element.attr "selected" Text.empty])) [Element.text (Wording.team (TeamId.MkTeamId n))]) [0 .. teamChoices lobby - 1])
-              ]
-          )
-    remove i = Monad.guard (removable lobby i) *> [Element.el "button" ["quiet", "drop-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkDrop i), Element.attr "aria-label" (Text.pack ("Remove " <> slotLabel lobby (MkTheirs i)))] [Element.string "Remove"]]
-    seat which avatar held below extra =
-      let on = choosing lobby == which
-       in Element.el
-            "div"
-            (["lobby-seat"] <> (Monad.guard on *> ["on"]))
-            []
-            $ Element.el
-              "button"
-              ["seat-pick"]
-              [Element.attr "type" (Text.pack "button"), Element.on "click" (MkChoose which), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false"))]
-              [ Element.el
-                  "span"
-                  ["seat-head"]
-                  []
-                  ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.string (slotLabel lobby which)]]
-                      <> ( do
-                             MkTheirs i <- [which]
-                             Monad.guard (Map.notMember i (locals lobby))
-                             pure (Element.el "span" ["chip", "bot"] [] [Element.string "Bot"])
-                         )
-                      <> (Monad.guard (on && Maybe.isNothing held) *> [Element.el "span" ["chip", "choosing"] [] [Element.string "Choosing a deck"]])
-                  ),
-                Element.el "span" ["seat-deck"] [] $ case held of
-                  Just name -> [DeckBrowser.pips (Map.findWithDefault Set.empty name (DeckBrowser.palette (browser lobby))), Element.el "span" ["seat-deck-name"] [] [Element.text (snd (DeckBrowser.describe (DeckBrowser.titles (browser lobby)) name))]]
-                  Nothing -> [Element.el "span" ["seat-deck-name"] [] [Element.string (if which == MkMine then "No deck yet" else "Random deck")]],
-                Element.el "span" ["seat-note", "muted"] [] [Element.string (maybe (if which == MkMine then "Choose one to start" else "Drawn when the game starts") (DeckBrowser.counted (browser lobby)) held)]
-              ]
-              : below
-                <> (Monad.guard (not (null extra)) *> [Element.el "div" ["seat-actions"] [] extra])
+              $ Element.el
+                "button"
+                ["seat-pick"]
+                [Element.attr "type" (Text.pack "button"), Element.on "click" (MkChoose which), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false"))]
+                [ Element.el
+                    "span"
+                    ["seat-head"]
+                    []
+                    ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.string (slotLabel lobby which)]]
+                        <> ( do
+                               MkTheirs i <- [which]
+                               Monad.guard (Map.notMember i (locals lobby))
+                               pure (Element.el "span" ["chip", "bot"] [] [Element.string "Bot"])
+                           )
+                        <> (Monad.guard (on && Maybe.isNothing held) *> [Element.el "span" ["chip", "choosing"] [] [Element.string "Choosing a deck"]])
+                    ),
+                  Element.el "span" ["seat-deck"] [] $ case held of
+                    Just name -> [DeckBrowser.pips (Map.findWithDefault Set.empty name (DeckBrowser.palette (browser lobby))), Element.el "span" ["seat-deck-name"] [] [Element.text (snd (DeckBrowser.describe (DeckBrowser.titles (browser lobby)) name))]]
+                    Nothing -> [Element.el "span" ["seat-deck-name"] [] [Element.string (if which == MkMine then "No deck yet" else "Random deck")]],
+                  Element.el "span" ["seat-note", "muted"] [] [Element.string (maybe (if which == MkMine then "Choose one to start" else "Drawn when the game starts") (DeckBrowser.counted (browser lobby)) held)]
+                ]
+                : below
+                  <> (Monad.guard (not (null extra)) *> [Element.el "div" ["seat-actions"] [] extra])
+   in Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
+        [ Element.el "h1" [] [] [Element.string "New game"],
+          Element.el "span" ["eyebrow"] [] [Element.string "At the table"],
+          nameList,
+          seat MkMine (avatarOf 0 (Element.string "Y")) (mine lobby) (nameField 0 : teamMenu 0) []
+        ]
+          <> concat
+            ( do
+                (i, held) <- zip [0 ..] others
+                pure
+                  ( Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]
+                      : case Map.lookup i (invites lobby) of
+                        Just invite -> [inviteView (Name.naming (seatNames lobby)) i (Text.pack (slotLabel lobby (MkTheirs i))) (avatarOf (i + 1) (Element.string (show (i + 2)))) invite (teamMenu (i + 1) <> remove i)]
+                        Nothing -> case Map.lookup i (locals lobby) of
+                          Just sitting -> [seat (MkTheirs i) (avatarOf (i + 1) (Element.string (if sitting == Link.MkYours then "Y" else show (i + 2)))) held (nameField (i + 1) : teamMenu (i + 1)) (remove i)]
+                          Nothing -> [seat (MkTheirs i) (avatarOf (i + 1) (Icon.icon [] Icon.MkBot)) held (BotSettings.botView (show i) (MkDifficulty i) (MkPersona i) (botAt i (bots lobby)) : teamMenu (i + 1)) (remove i)]
+                  )
+            )
+          <> ( do
+                 Monad.guard (length others < mostOthers)
+                 List.singleton
+                   ( Element.el
+                       "div"
+                       ["seat-tools"]
+                       [Element.attr "role" (Text.pack "group"), Element.attr "aria-labelledby" (Text.pack "add-seat")]
+                       [ Element.el "span" ["eyebrow"] [Element.attr "id" (Text.pack "add-seat")] [Element.string (if null others then "Add a seat, or play alone" else "Add a seat")],
+                         Element.el
+                           "div"
+                           ["seat-choices"]
+                           []
+                           [ Element.button ["add-bot"] (MkAdd MkBot) [Element.string "Bot"],
+                             Element.button ["add-here"] (MkAdd (MkHere Link.MkHandedOver)) [Element.string "Player here"],
+                             Element.button ["add-invite"] (MkAdd MkInvited) [Element.string "Invite a player"],
+                             Element.button ["add-yours"] (MkAdd (MkHere Link.MkYours)) [Element.string "Yourself"]
+                           ]
+                       ]
+                   )
+             )
+          <> [optionsView lobby, startView lobby]
 
 -- | The game's options: at three seats or more the variant, but in an
 -- Archenemy game, and in Emperor each team's emperor; ante, Planechase
@@ -1658,90 +1657,89 @@ seatsView lobby =
 -- shared team turns (CR 805.10a), and range of influence.
 optionsView :: Lobby -> Html.Html Event
 optionsView lobby =
-  Element.el "fieldset" ["game-options"] [] $
-    [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"]]
-      <> ( do
-             Monad.guard (multiplayer (seatCount lobby))
-             Monad.guard (not (archenemyGame lobby))
-             List.singleton
-               ( optionMenu
-                   "option-variant"
-                   MkVariant
-                   "Variant"
-                   ( do
-                       (option, (value, label)) <- variants
-                       pure (value, label, option == variant chosen')
+  let chosen' = options lobby
+      toggle :: String -> Event -> Bool -> String -> String -> Html.Html Event
+      toggle field event on label note =
+        Element.el
+          "div"
+          ["game-option"]
+          []
+          [ Element.el
+              "input"
+              []
+              ([Element.attr "id" (Text.pack field), Element.attr "type" (Text.pack "checkbox"), Element.attr "aria-describedby" (Text.pack (field <> "-note")), Element.on "change" event] <> (Monad.guard on *> [Element.attr "checked" Text.empty]))
+              [],
+            Element.el "label" [] [Element.attr "for" (Text.pack field)] [Element.string label],
+            Element.el "p" ["muted"] [Element.attr "id" (Text.pack (field <> "-note"))] [Element.string note]
+          ]
+   in Element.el "fieldset" ["game-options"] [] $
+        [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"]]
+          <> ( do
+                 Monad.guard (multiplayer (seatCount lobby))
+                 Monad.guard (not (archenemyGame lobby))
+                 List.singleton
+                   ( optionMenu
+                       "option-variant"
+                       MkVariant
+                       "Variant"
+                       ( do
+                           (option, (value, label)) <- variants
+                           pure (value, label, option == variant chosen')
+                       )
                    )
-               )
-         )
-      <> ( do
-             Monad.guard (variantOf lobby == MkEmperor)
-             team <- teamsSeated lobby
-             pure (optionMenu ("emperor-" <> show team) (MkEmperorSeat team) (Text.unpack (Wording.team (TeamId.MkTeamId team)) <> "'s emperor") (fmap (\place -> (show place, slotLabel lobby (if place == 0 then MkMine else MkTheirs (place - 1)), Just place == emperorOf lobby team)) (membersOf lobby team)))
-         )
-      <> [ toggle "option-ante" MkAnte (ante chosen') "Play for ante" "Each player antes a random card from their library; the winner owns them all.",
-           toggle "option-planechase" MkPlanechase (planechase chosen') "Planechase" "Each seat plays its list's planar deck, or one dealt from the planes and phenomena."
-         ]
-      <> ( do
-             Monad.guard (planechase chosen')
-             [toggle "option-single-planar-deck" MkSinglePlanarDeck (singlePlanarDeck chosen') "Single planar deck" "Every seat's planar deck is shuffled into one."]
-         )
-      <> [toggle "option-archenemy" MkArchenemy (archenemyGame lobby) "Archenemy" "One seat, the archenemy, plays its list's scheme deck, or one dealt from the schemes, against every other."]
-      <> ( do
-             Monad.guard (archenemyGame lobby)
-             [optionMenu "option-archenemy-seat" MkArchenemySeat "The archenemy" (fmap (\place -> (show place, slotLabel lobby (if place == 0 then MkMine else MkTheirs (place - 1)), Just place == archenemy chosen')) [0 .. Natural.toIntSaturating (seatCount lobby) - 1])]
-         )
-      <> [clockMenu lobby]
-      <> ( do
-             Monad.guard (deployOffered lobby)
-             [toggle "option-deploy-creatures" MkDeployCreatures (deployCreatures chosen') "Deploy creatures" "Each creature can tap to give itself to a teammate, as a sorcery."]
-         )
-      <> ( do
-             Monad.guard (sharedTurnsOffered lobby)
-             [toggle "option-shared-team-turns" MkSharedTeamTurns (sharedTeamTurns chosen') "Shared team turns" "Each team takes its turns together, attacking and blocking as one."]
-         )
-      <> ( do
-             Monad.guard (chosesAttacks lobby)
-             Monad.guard (not (sharesTurns lobby))
-             List.singleton
-               ( optionMenu
-                   "option-attack"
-                   MkAttackOption
-                   "Attacks"
-                   ( do
-                       (option, (value, label)) <- attackOptions
-                       pure (value, label, option == attackOption chosen')
+             )
+          <> ( do
+                 Monad.guard (variantOf lobby == MkEmperor)
+                 team <- teamsSeated lobby
+                 pure (optionMenu ("emperor-" <> show team) (MkEmperorSeat team) (Text.unpack (Wording.team (TeamId.MkTeamId team)) <> "'s emperor") (fmap (\place -> (show place, slotLabel lobby (if place == 0 then MkMine else MkTheirs (place - 1)), Just place == emperorOf lobby team)) (membersOf lobby team)))
+             )
+          <> [ toggle "option-ante" MkAnte (ante chosen') "Play for ante" "Each player antes a random card from their library; the winner owns them all.",
+               toggle "option-planechase" MkPlanechase (planechase chosen') "Planechase" "Each seat plays its list's planar deck, or one dealt from the planes and phenomena."
+             ]
+          <> ( do
+                 Monad.guard (planechase chosen')
+                 [toggle "option-single-planar-deck" MkSinglePlanarDeck (singlePlanarDeck chosen') "Single planar deck" "Every seat's planar deck is shuffled into one."]
+             )
+          <> [toggle "option-archenemy" MkArchenemy (archenemyGame lobby) "Archenemy" "One seat, the archenemy, plays its list's scheme deck, or one dealt from the schemes, against every other."]
+          <> ( do
+                 Monad.guard (archenemyGame lobby)
+                 [optionMenu "option-archenemy-seat" MkArchenemySeat "The archenemy" (fmap (\place -> (show place, slotLabel lobby (if place == 0 then MkMine else MkTheirs (place - 1)), Just place == archenemy chosen')) [0 .. Natural.toIntSaturating (seatCount lobby) - 1])]
+             )
+          <> [clockMenu lobby]
+          <> ( do
+                 Monad.guard (deployOffered lobby)
+                 [toggle "option-deploy-creatures" MkDeployCreatures (deployCreatures chosen') "Deploy creatures" "Each creature can tap to give itself to a teammate, as a sorcery."]
+             )
+          <> ( do
+                 Monad.guard (sharedTurnsOffered lobby)
+                 [toggle "option-shared-team-turns" MkSharedTeamTurns (sharedTeamTurns chosen') "Shared team turns" "Each team takes its turns together, attacking and blocking as one."]
+             )
+          <> ( do
+                 Monad.guard (chosesAttacks lobby)
+                 Monad.guard (not (sharesTurns lobby))
+                 List.singleton
+                   ( optionMenu
+                       "option-attack"
+                       MkAttackOption
+                       "Attacks"
+                       ( do
+                           (option, (value, label)) <- attackOptions
+                           pure (value, label, option == attackOption chosen')
+                       )
                    )
-               )
-         )
-      <> do
-        Monad.guard (chosesAttacks lobby)
-        List.singleton
-          ( optionMenu
-              "option-range"
-              MkRangeOfInfluence
-              "Range of influence"
-              ( do
-                  (option, (value, label)) <- ranges
-                  pure (value, label, option == rangeOfInfluence chosen')
+             )
+          <> do
+            Monad.guard (chosesAttacks lobby)
+            List.singleton
+              ( optionMenu
+                  "option-range"
+                  MkRangeOfInfluence
+                  "Range of influence"
+                  ( do
+                      (option, (value, label)) <- ranges
+                      pure (value, label, option == rangeOfInfluence chosen')
+                  )
               )
-          )
-  where
-    chosen' = options lobby
-    toggle :: String -> Event -> Bool -> String -> String -> Html.Html Event
-    toggle field event on label note =
-      Element.el
-        "div"
-        ["game-option"]
-        []
-        [ Element.el
-            "input"
-            []
-            ([Element.attr "id" (Text.pack field), Element.attr "type" (Text.pack "checkbox"), Element.attr "aria-describedby" (Text.pack (field <> "-note")), Element.on "change" event] <> (Monad.guard on *> [Element.attr "checked" Text.empty]))
-            [],
-          Element.el "label" [] [Element.attr "for" (Text.pack field)] [Element.string label],
-          Element.el "p" ["muted"] [Element.attr "id" (Text.pack (field <> "-note"))] [Element.string note]
-        ]
 
 -- | Start, or Ready with players invited, and what it waits on; else,
 -- asked about, whether to abandon the game in progress.
@@ -1798,26 +1796,25 @@ starting lobby =
 -- shelves, the filters, and the decks shown as tiles.
 browserView :: Lobby -> Html.Html Event
 browserView lobby =
-  Element.keyed "section" ["browser"] [Element.attr "aria-label" (Text.pack "Decks")] $
-    [ ( Text.pack "head",
-        Element.el
-          "div"
-          ["browser-head"]
-          []
-          [ Element.el "h2" [] [] [Element.string ("Deck for " <> slotLabel lobby (choosing lobby))],
-            Element.button ["open-import"] (MkBrowse DeckBrowser.MkOpenImport) [Element.string "Import a deck"],
-            Element.button ["open-builder"] MkOpenBuilder [Element.string "Build a deck"]
-          ]
-      )
-    ]
-      <> foldMap (pure . (,) (Text.pack "import") . fmap MkBrowse . DeckBrowser.importView) (DeckBrowser.importing browsing)
-      <> [ (Text.pack "shelves", fmap MkBrowse (DeckBrowser.shelvesView browsing)),
-           (Text.pack "filters", DeckBrowser.filtersView MkBrowse [Element.button ["random"] MkRandom [Element.string "Surprise me"]] browsing),
-           (Text.pack "decks", DeckBrowser.resultsView MkPick ((== held) . Just) [Element.el "p" ["empty"] [] [Element.string "No saved decks yet: build or import one."]] (offered lobby) browsing)
-         ]
-  where
-    browsing = browser lobby
-    held = chosen lobby (choosing lobby)
+  let browsing = browser lobby
+      held = chosen lobby (choosing lobby)
+   in Element.keyed "section" ["browser"] [Element.attr "aria-label" (Text.pack "Decks")] $
+        [ ( Text.pack "head",
+            Element.el
+              "div"
+              ["browser-head"]
+              []
+              [ Element.el "h2" [] [] [Element.string ("Deck for " <> slotLabel lobby (choosing lobby))],
+                Element.button ["open-import"] (MkBrowse DeckBrowser.MkOpenImport) [Element.string "Import a deck"],
+                Element.button ["open-builder"] MkOpenBuilder [Element.string "Build a deck"]
+              ]
+          )
+        ]
+          <> foldMap (pure . (,) (Text.pack "import") . fmap MkBrowse . DeckBrowser.importView) (DeckBrowser.importing browsing)
+          <> [ (Text.pack "shelves", fmap MkBrowse (DeckBrowser.shelvesView browsing)),
+               (Text.pack "filters", DeckBrowser.filtersView MkBrowse [Element.button ["random"] MkRandom [Element.string "Surprise me"]] browsing),
+               (Text.pack "decks", DeckBrowser.resultsView MkPick ((== held) . Just) [Element.el "p" ["empty"] [] [Element.string "No saved decks yet: build or import one."]] (offered lobby) browsing)
+             ]
 
 -- | The deck of the seat being chosen for: its detail (DeckBrowser.detailBody),
 -- and the ways to edit it, and a saved one's to copy it out and delete it.
@@ -1903,26 +1900,25 @@ seatNameField field event current =
 -- the warning that the host sees every card.
 inviteSteps :: Int -> Invite -> [Html.Html Event]
 inviteSteps i invite =
-  ( if connected invite
-      then []
-      else case link invite of
-        Nothing -> [Element.el "p" ["invite-step"] [] [Element.string "Making the link\x2026"]]
-        Just url ->
-          [ Element.el "label" [] [Element.attr "for" (field "invite-link")] [Element.string "1. Send them this link"],
-            Element.copyable ("invite-link-" <> show i) url,
-            Element.el "label" [] [Element.attr "for" (field "invite-reply")] [Element.string "2. Paste the code they send back"],
-            Element.el "input" ["invite-reply"] [Element.attr "id" (field "invite-reply"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "spellcheck" (Text.pack "false"), Element.on "input" (MkReplyCode i)] [],
-            Element.el
-              "button"
-              ["connect"]
-              ([Element.attr "type" (Text.pack "button"), Element.on "click" (MkConnect i)] <> (Monad.guard (Text.null (Text.strip (replyCode invite))) *> [Element.attr "disabled" Text.empty]))
-              [Element.string "Connect"]
-          ]
-  )
-    <> fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (inviteProblem invite))
-    <> [Element.el "p" ["invite-warning"] [] [Element.string "Your browser runs the game, so you could see their hidden cards: invite only friends."]]
-  where
-    field name = Text.pack (name <> "-" <> show i)
+  let field name = Text.pack (name <> "-" <> show i)
+   in ( if connected invite
+          then []
+          else case link invite of
+            Nothing -> [Element.el "p" ["invite-step"] [] [Element.string "Making the link\x2026"]]
+            Just url ->
+              [ Element.el "label" [] [Element.attr "for" (field "invite-link")] [Element.string "1. Send them this link"],
+                Element.copyable ("invite-link-" <> show i) url,
+                Element.el "label" [] [Element.attr "for" (field "invite-reply")] [Element.string "2. Paste the code they send back"],
+                Element.el "input" ["invite-reply"] [Element.attr "id" (field "invite-reply"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "spellcheck" (Text.pack "false"), Element.on "input" (MkReplyCode i)] [],
+                Element.el
+                  "button"
+                  ["connect"]
+                  ([Element.attr "type" (Text.pack "button"), Element.on "click" (MkConnect i)] <> (Monad.guard (Text.null (Text.strip (replyCode invite))) *> [Element.attr "disabled" Text.empty]))
+                  [Element.string "Connect"]
+              ]
+      )
+        <> fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (inviteProblem invite))
+        <> [Element.el "p" ["invite-warning"] [] [Element.string "Your browser runs the game, so you could see their hidden cards: invite only friends."]]
 
 -- | The seat the player invited to this bot's slot plays.
 seatOf :: Int -> PlayerId.PlayerId

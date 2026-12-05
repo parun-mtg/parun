@@ -31,10 +31,10 @@ import qualified Parun.Types.TapPermanents as TapPermanents
 -- count announced beside it (March of Wretched Sorrow's cards exiled) has no
 -- other half.
 substituteAnnounced :: SlotName.SlotName -> Natural.Natural -> Cost.Cost keyword -> Cost.Cost keyword
-substituteAnnounced slot n cost = cost {Cost.components = fmap (fixCriteria . Identity.runIdentity . traverseAmount (Identity.Identity . fixAt)) (Cost.components cost)}
-  where
-    fixAt amount = if amount == CostAmount.Announced slot then CostAmount.Fixed n else amount
-    fixCriteria = Identity.runIdentity . traverseCriterionReads slot (const (Identity.Identity (Operand.Literal (toInteger n))))
+substituteAnnounced slot n cost =
+  let fixAt amount = if amount == CostAmount.Announced slot then CostAmount.Fixed n else amount
+      fixCriteria = Identity.runIdentity . traverseCriterionReads slot (const (Identity.Identity (Operand.Literal (toInteger n))))
+   in cost {Cost.components = fmap (fixCriteria . Identity.runIdentity . traverseAmount (Identity.Identity . fixAt)) (Cost.components cost)}
 
 -- CR 107.3a / 601.2b: every comparison a component's criteria make against the
 -- value announced under this slot (Sidisi, Regent of the Mire's "a creature you
@@ -46,11 +46,11 @@ substituteAnnounced slot n cost = cost {Cost.components = fmap (fixCriteria . Id
 -- announced value (a Filter.HasCounters AmountInSlot operand) would need an arm
 -- here; no card prints one.
 traverseCriterionReads :: (Applicative f) => SlotName.SlotName -> (Measures.Measures -> f Operand.Operand) -> CostComponent.CostComponent keyword -> f (CostComponent.CostComponent keyword)
-traverseCriterionReads slot f = Children.costComponentChildren Children.costLeaves {Children.costFilter = filterReads}
-  where
-    filterReads predicate = case predicate of
-      Filter.Measures measures | Measures.operand measures == Operand.AmountInSlot slot -> (\operand -> Filter.Measures measures {Measures.operand = operand}) <$> f measures
-      _ -> Children.filterChildren (Children.descending filterReads) predicate
+traverseCriterionReads slot f =
+  let filterReads predicate = case predicate of
+        Filter.Measures measures | Measures.operand measures == Operand.AmountInSlot slot -> (\operand -> Filter.Measures measures {Measures.operand = operand}) <$> f measures
+        _ -> Children.filterChildren (Children.descending filterReads) predicate
+   in Children.costComponentChildren Children.costLeaves {Children.costFilter = filterReads}
 
 -- The comparisons `traverseCriterionReads` finds against this slot's value.
 criterionReads :: SlotName.SlotName -> CostComponent.CostComponent keyword -> [Measures.Measures]

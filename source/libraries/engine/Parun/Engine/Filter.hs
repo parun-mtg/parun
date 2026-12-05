@@ -2409,19 +2409,18 @@ relatesTo :: Context -> View -> Comparison.Comparison -> Operand.Operand -> Mayb
 relatesTo context view comparison operand measured = case (operand, measured) of
   (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates other scope), Just n) -> case candidateMeasures context of
     Just pool ->
-      all
-        (compares comparison n)
-        ( do
-            (oid, peer) <- Map.toList pool
-            Monad.guard (Just oid /= identity view)
-            Monad.guard (inScope peer)
-            Just t <- [measureOf other peer]
-            pure t
-        )
-      where
-        inScope peer = case scope of
-          CandidateScope.EveryCandidate -> True
-          CandidateScope.SameController -> Maybe.isJust (controller view) && controller peer == controller view
+      let inScope peer = case scope of
+            CandidateScope.EveryCandidate -> True
+            CandidateScope.SameController -> Maybe.isJust (controller view) && controller peer == controller view
+       in all
+            (compares comparison n)
+            ( do
+                (oid, peer) <- Map.toList pool
+                Monad.guard (Just oid /= identity view)
+                Monad.guard (inScope peer)
+                Just t <- [measureOf other peer]
+                pure t
+            )
     Nothing -> False
   (_, Just n) -> case operandValue context view operand of
     Just t -> compares comparison n t
@@ -2452,28 +2451,28 @@ compares comparison n t = case comparison of
 -- comparison, and a bounded one is a search over the totals reachable without
 -- passing `t`.
 someSubsetMeets :: Comparison.Comparison -> Integer -> Natural.Natural -> [Integer] -> Bool
-someSubsetMeets comparison t fewest values
-  | comparison `elem` [Comparison.AtLeast, Comparison.GreaterThan] = compares comparison (sum values) t && List.genericLength values >= fewest
-  | otherwise = any (\(total, count) -> count >= fewest && compares comparison total t) (Set.toList (List.foldl' step (Set.singleton (0, 0)) values))
-  where
-    step seen value =
-      Set.union
-        seen
-        ( Set.fromList
-            (fmap (\(total, count) -> (total + value, min fewest (count + 1))) (filter (\(total, _) -> total + value <= t) (Set.toList seen)))
-        )
+someSubsetMeets comparison t fewest values =
+  let step seen value =
+        Set.union
+          seen
+          ( Set.fromList
+              (fmap (\(total, count) -> (total + value, min fewest (count + 1))) (filter (\(total, _) -> total + value <= t) (Set.toList seen)))
+          )
+   in if comparison `elem` [Comparison.AtLeast, Comparison.GreaterThan]
+        then compares comparison (sum values) t && List.genericLength values >= fewest
+        else any (\(total, count) -> count >= fewest && compares comparison total t) (Set.toList (List.foldl' step (Set.singleton (0, 0)) values))
 
 -- The subsets `someSubsetMeets` asks after, each in the items' order, one
 -- taking an item listed before one leaving it.
 meetingSubsets :: Comparison.Comparison -> Integer -> Natural.Natural -> [(a, Integer)] -> [[a]]
-meetingSubsets comparison t fewest = go 0 0
-  where
-    bounded = comparison `notElem` [Comparison.AtLeast, Comparison.GreaterThan]
-    go total count items = case items of
-      [] -> Monad.guard ((count >= fewest) && compares comparison total t) *> [[]]
-      (item, value) : later ->
-        let taken = if bounded && total + value > t then [] else fmap (item :) (go (total + value) (count + 1 :: Natural.Natural) later)
-         in taken <> go total count later
+meetingSubsets comparison t fewest =
+  let bounded = comparison `notElem` [Comparison.AtLeast, Comparison.GreaterThan]
+      go total count items = case items of
+        [] -> Monad.guard ((count >= fewest) && compares comparison total t) *> [[]]
+        (item, value) : later ->
+          let taken = if bounded && total + value > t then [] else fmap (item :) (go (total + value) (count + 1 :: Natural.Natural) later)
+           in taken <> go total count later
+   in go 0 0
 
 -- A whole number's parity, zero being even (Void Winnower's and Gollum, Riddle
 -- Master's reminder text).
@@ -2505,130 +2504,130 @@ heldBy holder view = case holder of
 -- IsAttachedTo anchor the filter context carries no values for" keeps it out
 -- of card data.
 sharesAnchored :: Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Type.Keyword) -> Maybe (Context -> View -> Bool)
-sharesAnchored trait anchor = case anchor of
-  Anchor.Source -> case trait of
-    Trait.Color -> Just (\context view -> meets (colors view) (sourceColors context))
-    Trait.Name -> Just (\context view -> meets (names view) (sourceNames context))
-    Trait.Owner -> Just (\context view -> meets (foldMap Set.singleton (owner view)) (foldMap Set.singleton (sourceOwner context)))
-    Trait.Controller -> Nothing
-    Trait.Sector -> Just (\context view -> meets (Sector.sectorsIn (designations view)) (sourceSectors context))
-    Trait.CreatureType -> Nothing
-    Trait.CardType _ -> Nothing
-    Trait.LandType -> Nothing
-  -- The slot narrowed to the members the candidate's controller controls
-  -- (Winnowing's "the chosen creature they control"), so a group's other
-  -- members lend the candidate nothing. Bound's posture below for an unbound
-  -- slot; a candidate with no controller shares with no member. The scenarios
-  -- named for Winnowing prove the pairing.
-  Anchor.Bound (Just Holder.Controller) slot -> case trait of
-    Trait.CreatureType -> Just (\context view -> maybe True (\members -> meets (subtypes view) (foldMap (\player -> Map.findWithDefault Set.empty (Just player) members) (controller view))) (Map.lookup slot (slotCreatureTypes context)))
-    Trait.Name -> Nothing
-    Trait.Color -> Nothing
-    Trait.Owner -> Nothing
-    Trait.Controller -> Nothing
-    Trait.Sector -> Nothing
-    Trait.CardType _ -> Nothing
-    Trait.LandType -> Nothing
-  Anchor.Bound (Just Holder.Owner) _ -> Nothing
-  Anchor.Bound (Just Holder.Caster) _ -> Nothing
-  Anchor.Bound (Just Holder.Protector) _ -> Nothing
-  Anchor.Bound Nothing slot -> case trait of
-    -- A slot naming nothing leaves the bound side empty.
-    Trait.Name -> Just (\context view -> meets (names view) (Map.findWithDefault Set.empty slot (slotNames context)))
-    -- The context holds only the bound objects' creature types, so a shared land
-    -- type (Dryad Arbor's Forest) is not a match. VACUOUSLY TRUE where the slot is
-    -- unbound, ControllerRelatesToBound's posture and for its reason: CR 601.2c's
-    -- offer is made before the sibling target is chosen, and
-    -- Parun.Engine.Target.selectionLegal's joint check narrows it (Unbury's "two
-    -- target creature cards that share a creature type").
-    Trait.CreatureType -> Just (\context view -> maybe True (meets (subtypes view) . Foldable.fold) (Map.lookup slot (slotCreatureTypes context)))
-    -- CR 105.2, CreatureType's posture and for its reason. A colourless object
-    -- shares a colour with nothing, either side.
-    Trait.Color -> Just (\context view -> maybe True (meets (colors view)) (Map.lookup slot (slotColors context)))
-    Trait.Owner -> Nothing
-    Trait.Controller -> Nothing
-    Trait.Sector -> Nothing
-    -- CR 205.2a, CreatureType's posture and for its reason; among the named types
-    -- on the candidate's side alone, which is enough, since a type outside them
-    -- then has nothing to meet.
-    Trait.CardType among -> Just (\context view -> maybe True (meets (cardTypesAmong among view)) (Map.lookup slot (slotCardTypes context)))
-    Trait.LandType -> Nothing
-  Anchor.Evaluated -> case trait of
-    -- The object the surrounding quantity is aimed at (CR 613.4c), and vacuously
-    -- FALSE where nothing aims one: no CR 601.2c offer stands behind a Count to
-    -- narrow a widened answer afterwards.
-    Trait.CreatureType -> Just (\context view -> maybe False (meets (creatureTypes view) . creatureTypes) (evaluatedView context))
-    Trait.Name -> Just (\context view -> maybe False (meets (names view) . names) (evaluatedView context))
-    Trait.Color -> Nothing
-    Trait.Owner -> Nothing
-    Trait.Controller -> Nothing
-    Trait.Sector -> Nothing
-    Trait.CardType _ -> Nothing
-    Trait.LandType -> Nothing
-  -- Some object of the pool the nest admits, matched in the OUTER context, so
-  -- its "you" and "another" are the outer match's (Pattern Matcher's "another
-  -- creature you control"), and an IsExiledWithSource names the outer source's
-  -- pile (Cemetery Illuminator's "a card exiled with this creature"). Vacuously
-  -- False where nothing fills the pool's views. ExcludesCandidate drops the
-  -- candidate's own view, "another permanent you control" of a battlefield
-  -- candidate; the scenarios named for Yenna, Redtooth Regent prove it.
-  Anchor.AnyObject pool inclusion group ->
-    let pooled context = case pool of
-          AnchorPool.Permanents -> battlefieldViews context
-          AnchorPool.ExiledCards -> exiledViews context
-          AnchorPool.GraveyardCards -> graveyardViews context
-          AnchorPool.LibraryTops -> libraryTopViews context
-          AnchorPool.BoundAt slot -> Map.findWithDefault Seq.empty slot (slotViews context)
-        peerShares traitOf = Just (\context view -> any (\permanent -> eligible view permanent && matches context permanent group && meets (traitOf view) (traitOf permanent)) (pooled context))
-        eligible view permanent = case inclusion of
-          SelfInclusion.IncludesCandidate -> True
-          SelfInclusion.ExcludesCandidate -> case identity view of
-            Nothing -> True
-            Just candidate -> identity permanent /= Just candidate
-     in case trait of
-          Trait.Name -> peerShares names
-          Trait.Controller -> peerShares held
-          -- CR 205.3i: every land type, not the basic ones alone, off each side's
-          -- subtypes, a permanent's projected (Hiveheart Shaman).
-          Trait.LandType -> peerShares landTypes
-          -- CR 105.2. The scenario named for Jaded Response proves it.
-          Trait.Color -> peerShares colors
-          -- CR 205.3m, off each side's subtypes as LandType reads them. The scenario
-          -- named for Radagast the Brown proves it.
-          Trait.CreatureType -> peerShares creatureTypes
-          -- CR 205.2a, among the named types as at Bound. The scenarios named
-          -- for Cemetery Illuminator prove it.
-          Trait.CardType among -> peerShares (cardTypesAmong among)
+sharesAnchored trait anchor =
+  let meets a b = not (Set.disjoint a b)
+      held = foldMap Set.singleton . controller
+      landTypes = Set.filter Subtype.Engine.isLandType . subtypes
+      creatureTypes = Set.filter Subtype.Engine.isCreatureType . subtypes
+   in case anchor of
+        Anchor.Source -> case trait of
+          Trait.Color -> Just (\context view -> meets (colors view) (sourceColors context))
+          Trait.Name -> Just (\context view -> meets (names view) (sourceNames context))
+          Trait.Owner -> Just (\context view -> meets (foldMap Set.singleton (owner view)) (foldMap Set.singleton (sourceOwner context)))
+          Trait.Controller -> Nothing
+          Trait.Sector -> Just (\context view -> meets (Sector.sectorsIn (designations view)) (sourceSectors context))
+          Trait.CreatureType -> Nothing
+          Trait.CardType _ -> Nothing
+          Trait.LandType -> Nothing
+        -- The slot narrowed to the members the candidate's controller controls
+        -- (Winnowing's "the chosen creature they control"), so a group's other
+        -- members lend the candidate nothing. Bound's posture below for an unbound
+        -- slot; a candidate with no controller shares with no member. The scenarios
+        -- named for Winnowing prove the pairing.
+        Anchor.Bound (Just Holder.Controller) slot -> case trait of
+          Trait.CreatureType -> Just (\context view -> maybe True (\members -> meets (subtypes view) (foldMap (\player -> Map.findWithDefault Set.empty (Just player) members) (controller view))) (Map.lookup slot (slotCreatureTypes context)))
+          Trait.Name -> Nothing
+          Trait.Color -> Nothing
+          Trait.Owner -> Nothing
+          Trait.Controller -> Nothing
+          Trait.Sector -> Nothing
+          Trait.CardType _ -> Nothing
+          Trait.LandType -> Nothing
+        Anchor.Bound (Just Holder.Owner) _ -> Nothing
+        Anchor.Bound (Just Holder.Caster) _ -> Nothing
+        Anchor.Bound (Just Holder.Protector) _ -> Nothing
+        Anchor.Bound Nothing slot -> case trait of
+          -- A slot naming nothing leaves the bound side empty.
+          Trait.Name -> Just (\context view -> meets (names view) (Map.findWithDefault Set.empty slot (slotNames context)))
+          -- The context holds only the bound objects' creature types, so a shared land
+          -- type (Dryad Arbor's Forest) is not a match. VACUOUSLY TRUE where the slot is
+          -- unbound, ControllerRelatesToBound's posture and for its reason: CR 601.2c's
+          -- offer is made before the sibling target is chosen, and
+          -- Parun.Engine.Target.selectionLegal's joint check narrows it (Unbury's "two
+          -- target creature cards that share a creature type").
+          Trait.CreatureType -> Just (\context view -> maybe True (meets (subtypes view) . Foldable.fold) (Map.lookup slot (slotCreatureTypes context)))
+          -- CR 105.2, CreatureType's posture and for its reason. A colourless object
+          -- shares a colour with nothing, either side.
+          Trait.Color -> Just (\context view -> maybe True (meets (colors view)) (Map.lookup slot (slotColors context)))
+          Trait.Owner -> Nothing
+          Trait.Controller -> Nothing
+          Trait.Sector -> Nothing
+          -- CR 205.2a, CreatureType's posture and for its reason; among the named types
+          -- on the candidate's side alone, which is enough, since a type outside them
+          -- then has nothing to meet.
+          Trait.CardType among -> Just (\context view -> maybe True (meets (cardTypesAmong among view)) (Map.lookup slot (slotCardTypes context)))
+          Trait.LandType -> Nothing
+        Anchor.Evaluated -> case trait of
+          -- The object the surrounding quantity is aimed at (CR 613.4c), and vacuously
+          -- FALSE where nothing aims one: no CR 601.2c offer stands behind a Count to
+          -- narrow a widened answer afterwards.
+          Trait.CreatureType -> Just (\context view -> maybe False (meets (creatureTypes view) . creatureTypes) (evaluatedView context))
+          Trait.Name -> Just (\context view -> maybe False (meets (names view) . names) (evaluatedView context))
+          Trait.Color -> Nothing
+          Trait.Owner -> Nothing
+          Trait.Controller -> Nothing
+          Trait.Sector -> Nothing
+          Trait.CardType _ -> Nothing
+          Trait.LandType -> Nothing
+        -- Some object of the pool the nest admits, matched in the OUTER context, so
+        -- its "you" and "another" are the outer match's (Pattern Matcher's "another
+        -- creature you control"), and an IsExiledWithSource names the outer source's
+        -- pile (Cemetery Illuminator's "a card exiled with this creature"). Vacuously
+        -- False where nothing fills the pool's views. ExcludesCandidate drops the
+        -- candidate's own view, "another permanent you control" of a battlefield
+        -- candidate; the scenarios named for Yenna, Redtooth Regent prove it.
+        Anchor.AnyObject pool inclusion group ->
+          let pooled context = case pool of
+                AnchorPool.Permanents -> battlefieldViews context
+                AnchorPool.ExiledCards -> exiledViews context
+                AnchorPool.GraveyardCards -> graveyardViews context
+                AnchorPool.LibraryTops -> libraryTopViews context
+                AnchorPool.BoundAt slot -> Map.findWithDefault Seq.empty slot (slotViews context)
+              peerShares traitOf = Just (\context view -> any (\permanent -> eligible view permanent && matches context permanent group && meets (traitOf view) (traitOf permanent)) (pooled context))
+              eligible view permanent = case inclusion of
+                SelfInclusion.IncludesCandidate -> True
+                SelfInclusion.ExcludesCandidate -> case identity view of
+                  Nothing -> True
+                  Just candidate -> identity permanent /= Just candidate
+           in case trait of
+                Trait.Name -> peerShares names
+                Trait.Controller -> peerShares held
+                -- CR 205.3i: every land type, not the basic ones alone, off each side's
+                -- subtypes, a permanent's projected (Hiveheart Shaman).
+                Trait.LandType -> peerShares landTypes
+                -- CR 105.2. The scenario named for Jaded Response proves it.
+                Trait.Color -> peerShares colors
+                -- CR 205.3m, off each side's subtypes as LandType reads them. The scenario
+                -- named for Radagast the Brown proves it.
+                Trait.CreatureType -> peerShares creatureTypes
+                -- CR 205.2a, among the named types as at Bound. The scenarios named
+                -- for Cemetery Illuminator prove it.
+                Trait.CardType among -> peerShares (cardTypesAmong among)
+                Trait.Owner -> Nothing
+                Trait.Sector -> Nothing
+        -- A commander with no creature type shares none, and neither does a player
+        -- with no commander: both leave the set empty.
+        Anchor.YourCommander -> case trait of
+          Trait.CreatureType -> Just (\context view -> meets (subtypes view) (commanderCreatureTypes context))
+          Trait.Color -> Nothing
+          Trait.Name -> Nothing
+          Trait.Owner -> Nothing
+          Trait.Controller -> Nothing
+          Trait.Sector -> Nothing
+          Trait.CardType _ -> Nothing
+          Trait.LandType -> Nothing
+        -- The candidate's own host, off attachedToView, so an attacher reached through
+        -- Filter.HasAttached compares against the permanent it sits on: CR 700.9's
+        -- "an Aura that is controlled by that permanent's controller" (Lion Umbra).
+        Anchor.Host -> case trait of
+          Trait.Controller -> Just (\_ view -> meets (held view) (foldMap held (attachedToView view)))
+          Trait.Color -> Nothing
+          Trait.Name -> Nothing
           Trait.Owner -> Nothing
           Trait.Sector -> Nothing
-  -- A commander with no creature type shares none, and neither does a player
-  -- with no commander: both leave the set empty.
-  Anchor.YourCommander -> case trait of
-    Trait.CreatureType -> Just (\context view -> meets (subtypes view) (commanderCreatureTypes context))
-    Trait.Color -> Nothing
-    Trait.Name -> Nothing
-    Trait.Owner -> Nothing
-    Trait.Controller -> Nothing
-    Trait.Sector -> Nothing
-    Trait.CardType _ -> Nothing
-    Trait.LandType -> Nothing
-  -- The candidate's own host, off attachedToView, so an attacher reached through
-  -- Filter.HasAttached compares against the permanent it sits on: CR 700.9's
-  -- "an Aura that is controlled by that permanent's controller" (Lion Umbra).
-  Anchor.Host -> case trait of
-    Trait.Controller -> Just (\_ view -> meets (held view) (foldMap held (attachedToView view)))
-    Trait.Color -> Nothing
-    Trait.Name -> Nothing
-    Trait.Owner -> Nothing
-    Trait.Sector -> Nothing
-    Trait.CreatureType -> Nothing
-    Trait.CardType _ -> Nothing
-    Trait.LandType -> Nothing
-  where
-    meets a b = not (Set.disjoint a b)
-    held = foldMap Set.singleton . controller
-    landTypes = Set.filter Subtype.Engine.isLandType . subtypes
-    creatureTypes = Set.filter Subtype.Engine.isCreatureType . subtypes
+          Trait.CreatureType -> Nothing
+          Trait.CardType _ -> Nothing
+          Trait.LandType -> Nothing
 
 -- CR 701.3a / 301.5a: does a candidate attached to this object or player
 -- relate to the anchor -- the match's source, or under CR 613.4c the object the
@@ -2644,28 +2643,28 @@ sharesAnchored trait anchor = case anchor of
 -- Curse of Surveillance's "Curses attached to that player", which the scenario
 -- curse-of-surveillance-draws-per-curse-attached-to-the-enchanted-player proves.
 attachedAnchored :: Anchor.Anchor nested -> Maybe (Context -> Recipient.Recipient -> Bool)
-attachedAnchored anchor = case anchor of
-  Anchor.Source -> Just (\context -> objectHost (\host -> source context == Just host))
-  Anchor.Evaluated -> Just (\context -> objectHost (\host -> evaluated context == Just host))
-  Anchor.Bound Nothing slot ->
-    Just
-      ( \context attachment -> case (Recipient.objectOf attachment, Recipient.playerOf attachment) of
-          (Just host, _) ->
-            Map.notMember slot (slotControllers context)
-              || Set.member host (Map.findWithDefault Set.empty slot (slotObjects context))
-          (Nothing, Just pid) -> Set.member pid (Map.findWithDefault Set.empty slot (slotPlayers context))
-          (Nothing, Nothing) -> False
-      )
-  -- Unprinted: a slot narrowed to the members the candidate's holder holds.
-  -- sharesAnchored's lint keeps it out of card data too.
-  Anchor.Bound (Just _) _ -> Nothing
-  -- A group names no one host: Filter.AttachedTo is that reading.
-  Anchor.AnyObject {} -> Nothing
-  Anchor.YourCommander -> Nothing
-  -- The candidate's own host is the candidate's attachment, not an anchor.
-  Anchor.Host -> Nothing
-  where
-    objectHost answer = maybe False answer . Recipient.objectOf
+attachedAnchored anchor =
+  let objectHost answer = maybe False answer . Recipient.objectOf
+   in case anchor of
+        Anchor.Source -> Just (\context -> objectHost (\host -> source context == Just host))
+        Anchor.Evaluated -> Just (\context -> objectHost (\host -> evaluated context == Just host))
+        Anchor.Bound Nothing slot ->
+          Just
+            ( \context attachment -> case (Recipient.objectOf attachment, Recipient.playerOf attachment) of
+                (Just host, _) ->
+                  Map.notMember slot (slotControllers context)
+                    || Set.member host (Map.findWithDefault Set.empty slot (slotObjects context))
+                (Nothing, Just pid) -> Set.member pid (Map.findWithDefault Set.empty slot (slotPlayers context))
+                (Nothing, Nothing) -> False
+            )
+        -- Unprinted: a slot narrowed to the members the candidate's holder holds.
+        -- sharesAnchored's lint keeps it out of card data too.
+        Anchor.Bound (Just _) _ -> Nothing
+        -- A group names no one host: Filter.AttachedTo is that reading.
+        Anchor.AnyObject {} -> Nothing
+        Anchor.YourCommander -> Nothing
+        -- The candidate's own host is the candidate's attachment, not an anchor.
+        Anchor.Host -> Nothing
 
 -- CR 205.2a: a view's card types, among the named ones where a Trait names some.
 cardTypesAmong :: Maybe (Set.Set CardType.CardType) -> View -> Set.Set CardType.CardType
@@ -3204,15 +3203,15 @@ matches context view predicate = case predicate of
   -- creature removed from combat (CR 506.4) still attacked, which is what
   -- Relentless Assault's "creatures that attacked this turn" means.
   -- ThisCombat keeps only what the combat phase in progress logged (CR 511.3).
-  Filter.DeclaredThisTurn window role -> case role of
-    DeclaredRole.Attacked kind -> declared (DeclaredRole.Attacked kind)
-    DeclaredRole.Blocked Nothing -> declared (DeclaredRole.Blocked Nothing)
-    -- The partner under the unchanged context, DealtDamageThisTurn's posture.
-    DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker partner
-    DeclaredRole.BlockedBy partner -> partnered BlockRole.Attacker partner
-    where
-      declared r = any (\(w, r') -> r' == r && windowReaches window w) (declaredThisTurn view)
-      partnered side partner = any (\(w, r, v) -> r == side && windowReaches window w && matches context v partner) (blocksThisTurn view)
+  Filter.DeclaredThisTurn window role ->
+    let declared r = any (\(w, r') -> r' == r && windowReaches window w) (declaredThisTurn view)
+        partnered side partner = any (\(w, r, v) -> r == side && windowReaches window w && matches context v partner) (blocksThisTurn view)
+     in case role of
+          DeclaredRole.Attacked kind -> declared (DeclaredRole.Attacked kind)
+          DeclaredRole.Blocked Nothing -> declared (DeclaredRole.Blocked Nothing)
+          -- The partner under the unchanged context, DealtDamageThisTurn's posture.
+          DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker partner
+          DeclaredRole.BlockedBy partner -> partnered BlockRole.Attacker partner
   -- CR 508.1a-d: the record each declare attackers step wrote as it began, so
   -- a creature that arrived later, or a turn with no combat, answers False.
   Filter.CouldAttackThisTurn -> couldAttackThisTurn view
@@ -4652,12 +4651,12 @@ operandReadsSource operand = case operand of
 -- as its reader off a candidate's view, for Parun.Engine.Activatable.boundXs: a
 -- Measures atom's measure and a HasCounters atom's count of its kind.
 comparedReads :: Operand.Operand -> Filter.Filter Keyword.Type.Keyword -> [View -> Maybe Integer]
-comparedReads operand = Const.getConst . reads_
-  where
-    reads_ predicate = case predicate of
-      Filter.Measures measures | Measures.operand measures == operand -> Const.Const [measureOf (Measures.measure measures)]
-      Filter.HasCounters _ counted kind | counted == operand -> Const.Const [countersOf kind]
-      _ -> Children.filterChildren (Children.descending reads_) predicate
+comparedReads operand =
+  let reads_ predicate = case predicate of
+        Filter.Measures measures | Measures.operand measures == operand -> Const.Const [measureOf (Measures.measure measures)]
+        Filter.HasCounters _ counted kind | counted == operand -> Const.Const [countersOf kind]
+        _ -> Children.filterChildren (Children.descending reads_) predicate
+   in Const.getConst . reads_
 
 -- The slots a Filter READS: `slotArities`' keys, which
 -- Parun.Engine.Resolve.Slots.modeSlots folds over a mode's target slots, which
@@ -4748,18 +4747,17 @@ ofPlayer named aimer view =
 -- none.
 differingOf :: Set.Set DifferentIn.DifferentIn -> View -> Maybe (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))
 differingOf axes view =
-  if Set.member DifferentIn.Names axes && Set.null (names view)
-    then Nothing
-    else Just (foldMap valuesOf axes)
-  where
-    number axis = foldMap (Set.singleton . (,) axis . DifferingValue.MkNumber)
-    valuesOf axis = case axis of
-      DifferentIn.Names -> Set.map ((,) axis . DifferingValue.MkName) (names view)
-      DifferentIn.Powers -> number axis (power view)
-      DifferentIn.ManaValues -> number axis (manaValue view)
-      DifferentIn.Toughnesses -> number axis (toughness view)
-      DifferentIn.CardTypes -> Set.map ((,) axis . DifferingValue.MkCardType) (cardTypes view)
-      DifferentIn.Controllers -> foldMap (Set.singleton . (,) axis . DifferingValue.MkPlayer) (controller view)
+  let number axis = foldMap (Set.singleton . (,) axis . DifferingValue.MkNumber)
+      valuesOf axis = case axis of
+        DifferentIn.Names -> Set.map ((,) axis . DifferingValue.MkName) (names view)
+        DifferentIn.Powers -> number axis (power view)
+        DifferentIn.ManaValues -> number axis (manaValue view)
+        DifferentIn.Toughnesses -> number axis (toughness view)
+        DifferentIn.CardTypes -> Set.map ((,) axis . DifferingValue.MkCardType) (cardTypes view)
+        DifferentIn.Controllers -> foldMap (Set.singleton . (,) axis . DifferingValue.MkPlayer) (controller view)
+   in if Set.member DifferentIn.Names axes && Set.null (names view)
+        then Nothing
+        else Just (foldMap valuesOf axes)
 
 -- What makes two mana costs the same cost: their generic symbols summed and
 -- the rest as a multiset, so a split card's {1}{R} and {1}{U} combine (CR

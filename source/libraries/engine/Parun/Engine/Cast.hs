@@ -1040,14 +1040,14 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
 -- Sacrifice's being payable only at the mana values on the board. Those are the
 -- greatest payable X among `gateXs`.
 affordableX :: Seq.Seq ModeIndex.ModeIndex -> Maybe Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
-affordableX modes mCeiling extra spending narrowing pid oid gs cost
-  | readsAnnouncedX spell pid oid cost gs || Activatable.criterionReadsX cost = Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs spell pid oid gs cost))))
-  | otherwise = Cost.greatestPayableX mCeiling payableAt cost
-  where
-    boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
-    board = Snapshot.whole gs
-    sources = castSources board effects pid gs
-    payableAt x = payableCostAt (Just modes) board sources x extra spending narrowing boardReads pid oid gs cost
+affordableX modes mCeiling extra spending narrowing pid oid gs cost =
+  let boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
+      board = Snapshot.whole gs
+      sources = castSources board effects pid gs
+      payableAt x = payableCostAt (Just modes) board sources x extra spending narrowing boardReads pid oid gs cost
+   in if readsAnnouncedX spell pid oid cost gs || Activatable.criterionReadsX cost
+        then Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs spell pid oid gs cost))))
+        else Cost.greatestPayableX mCeiling payableAt cost
 
 -- CR 118.8a: "Any number of additional costs may be applied to a spell as it's
 -- being cast", summed into the total by CR 601.2f. So a card printing two entwine
@@ -2165,57 +2165,57 @@ xConfinement here oid gs = do
 
 -- Does the game state satisfy this one printed clause?
 restrictionMet :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CastingRestriction.CastingRestriction -> Bool
-restrictionMet pid oid gs restriction = case restriction of
-  -- CR 500.1's phases and steps: Turn.inWindow asks whether TurnRegisters.phase
-  -- falls inside the window the rider names. CONTAINMENT rather than equality,
-  -- since a rider may name a phase that has steps; Necrologia names one step of
-  -- the ending phase (CR 512.1), so the cleanup step of that same phase is
-  -- outside its window.
-  --
-  -- CR 109.5 supplies the second conjunct, a genuinely separate fact: Rally the
-  -- Troops names no turn (@Relative AnyPlayer@ -- the DEFENDING player casts it, on the
-  -- attacker's turn), while Necrologia's "your end step" is alice's and not
-  -- bob's. For a spell "you" is the would-be caster, which is `pid`.
-  --
-  -- The same two conjuncts Parun.Engine.ActivationRestriction.restrictionMet
-  -- reads off the same Parun.Types.DuringPhase bundle; deliberately duplicated
-  -- rather than shared, since the two gates differ in what else they may read
-  -- (CR 307.5).
-  CastingRestriction.DuringPhase (DuringPhase.MkDuringPhase window scope) ->
-    Turn.duringRunningTurn named gs (Just window) scope pid
-  -- CR 508.3b's question, and it lives in Parun.Engine.Turn because the ability
-  -- side's clause of the same name asks exactly it: one question about the combat
-  -- record, two gates that differ in what ELSE they may read (CR 307.5).
-  CastingRestriction.AttackedThisStep -> Turn.attackedThisStep pid gs
-  -- CR 506.8b, read off the combat record rather than off TurnRegisters.phase:
-  -- Turn.afterBlockersDeclared says why the record answers CR 506.8c and CR
-  -- 506.8f as well. Curtain of Light is the card; Trap Runner prints the same
-  -- clause on an activation, where CR 506.8g sends
-  -- Parun.Engine.ActivationRestriction to this same reader.
-  CastingRestriction.AfterBlockersDeclared -> Turn.afterBlockersDeclared gs
-  -- CR 506.8a, 506.8d and 506.8e; Turn.beforeStep, shared with the activation
-  -- side's arm of this name by CR 506.8g, says why it reads the turn's log.
-  CastingRestriction.BeforeStep target -> Turn.beforeStep target gs
-  -- CR 506.8b, 506.8c and 506.8e; Turn.duringCombatBefore says why it reads the
-  -- phase rather than the combat record. Panic.
-  CastingRestriction.DuringCombatBefore target -> Turn.duringCombatBefore target (TurnRegisters.phase (GameState.turn gs))
-  -- CR 102.1 alone: DuringPhase's second conjunct with no window.
-  CastingRestriction.DuringTurn scope -> Turn.duringRunningTurn named gs Nothing scope pid
-  -- CR 500.7: the caster's own turns, extra ones included; another player's
-  -- turn is never one of them (Serra Avenger's rulings).
-  CastingRestriction.NotDuringFirstTurns n -> not (Turn.hasTurnRunning gs pid && Turn.turnsBegun TurnKind.AnyTurn pid gs <= n)
-  -- CR 601.3's prohibition over a fact about the game, through the evaluation
-  -- CR 602.5's activation rider uses (ActivationRestriction.onlyIfHolds), with
-  -- the would-be caster as CR 109.5's "you". Against the board BEFORE CR
-  -- 601.2a's move, since CR 601.3 asks whether the player can BEGIN to cast:
-  -- the card is still where it lies. Illusory Angel;
-  -- data/scenarios/illusory-angel-* prove it.
-  CastingRestriction.OnlyIf condition -> ActivationRestriction.onlyIfHolds pid oid gs condition
-  -- A payment rule, not a gate: `xConfinement` hands it to Cost.confineX.
-  CastingRestriction.SpendOnlyOnX _ -> True
-  where
-    -- CR 102.1: the seats a TurnScope.PlayersTurn names, read from the spell.
-    named = Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) (Projection.sourceContext gs (Just pid) oid) gs
+restrictionMet pid oid gs restriction =
+  let -- CR 102.1: the seats a TurnScope.PlayersTurn names, read from the spell.
+      named = Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) (Projection.sourceContext gs (Just pid) oid) gs
+   in case restriction of
+        -- CR 500.1's phases and steps: Turn.inWindow asks whether TurnRegisters.phase
+        -- falls inside the window the rider names. CONTAINMENT rather than equality,
+        -- since a rider may name a phase that has steps; Necrologia names one step of
+        -- the ending phase (CR 512.1), so the cleanup step of that same phase is
+        -- outside its window.
+        --
+        -- CR 109.5 supplies the second conjunct, a genuinely separate fact: Rally the
+        -- Troops names no turn (@Relative AnyPlayer@ -- the DEFENDING player casts it, on the
+        -- attacker's turn), while Necrologia's "your end step" is alice's and not
+        -- bob's. For a spell "you" is the would-be caster, which is `pid`.
+        --
+        -- The same two conjuncts Parun.Engine.ActivationRestriction.restrictionMet
+        -- reads off the same Parun.Types.DuringPhase bundle; deliberately duplicated
+        -- rather than shared, since the two gates differ in what else they may read
+        -- (CR 307.5).
+        CastingRestriction.DuringPhase (DuringPhase.MkDuringPhase window scope) ->
+          Turn.duringRunningTurn named gs (Just window) scope pid
+        -- CR 508.3b's question, and it lives in Parun.Engine.Turn because the ability
+        -- side's clause of the same name asks exactly it: one question about the combat
+        -- record, two gates that differ in what ELSE they may read (CR 307.5).
+        CastingRestriction.AttackedThisStep -> Turn.attackedThisStep pid gs
+        -- CR 506.8b, read off the combat record rather than off TurnRegisters.phase:
+        -- Turn.afterBlockersDeclared says why the record answers CR 506.8c and CR
+        -- 506.8f as well. Curtain of Light is the card; Trap Runner prints the same
+        -- clause on an activation, where CR 506.8g sends
+        -- Parun.Engine.ActivationRestriction to this same reader.
+        CastingRestriction.AfterBlockersDeclared -> Turn.afterBlockersDeclared gs
+        -- CR 506.8a, 506.8d and 506.8e; Turn.beforeStep, shared with the activation
+        -- side's arm of this name by CR 506.8g, says why it reads the turn's log.
+        CastingRestriction.BeforeStep target -> Turn.beforeStep target gs
+        -- CR 506.8b, 506.8c and 506.8e; Turn.duringCombatBefore says why it reads the
+        -- phase rather than the combat record. Panic.
+        CastingRestriction.DuringCombatBefore target -> Turn.duringCombatBefore target (TurnRegisters.phase (GameState.turn gs))
+        -- CR 102.1 alone: DuringPhase's second conjunct with no window.
+        CastingRestriction.DuringTurn scope -> Turn.duringRunningTurn named gs Nothing scope pid
+        -- CR 500.7: the caster's own turns, extra ones included; another player's
+        -- turn is never one of them (Serra Avenger's rulings).
+        CastingRestriction.NotDuringFirstTurns n -> not (Turn.hasTurnRunning gs pid && Turn.turnsBegun TurnKind.AnyTurn pid gs <= n)
+        -- CR 601.3's prohibition over a fact about the game, through the evaluation
+        -- CR 602.5's activation rider uses (ActivationRestriction.onlyIfHolds), with
+        -- the would-be caster as CR 109.5's "you". Against the board BEFORE CR
+        -- 601.2a's move, since CR 601.3 asks whether the player can BEGIN to cast:
+        -- the card is still where it lies. Illusory Angel;
+        -- data/scenarios/illusory-angel-* prove it.
+        CastingRestriction.OnlyIf condition -> ActivationRestriction.onlyIfHolds pid oid gs condition
+        -- A payment rule, not a gate: `xConfinement` hands it to Cost.confineX.
+        CastingRestriction.SpendOnlyOnX _ -> True
 
 -- CR 709.3a / 716.3a: the half being cast, RECORDED ON THE OBJECT, so that every
 -- characteristic read of it resolves through Game.resolveFace to that half alone
@@ -3847,19 +3847,19 @@ wayCosts ways = case Maybe.fromMaybe [] ways of
 -- latter, "warped-space-adds-no-second-alternative-cost-to-a-valgavoth-cast"
 -- the grant.
 underAlternative :: (CandidateCost.CandidateCost -> Bool) -> Face.Face card -> Maybe PermissionCost.PermissionCost -> CandidateCost.CandidateCost -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
-underAlternative allowed face alternative candidate = case alternative of
-  Nothing -> Just cost
-  Just paid -> do
-    Monad.guard (Maybe.isNothing (CandidateCost.keyword candidate) && Maybe.isNothing (CandidateCost.granted candidate))
-    added <- case (Face.manaCost face, Cost.Type.mana cost) of
-      (Nothing, Nothing) -> Just []
-      (Just (ManaCost.MkManaCost printed), Just (ManaCost.MkManaCost symbols)) -> List.stripPrefix printed symbols
-      _ -> Nothing
-    let laid = Cost.plus (Cost.paidInstead paid face cost) (Cost.Type.MkCost (Just (ManaCost.MkManaCost added)) [])
-    Monad.guard (allowed candidate {CandidateCost.cost = laid})
-    pure laid
-  where
-    cost = CandidateCost.cost candidate
+underAlternative allowed face alternative candidate =
+  let cost = CandidateCost.cost candidate
+   in case alternative of
+        Nothing -> Just cost
+        Just paid -> do
+          Monad.guard (Maybe.isNothing (CandidateCost.keyword candidate) && Maybe.isNothing (CandidateCost.granted candidate))
+          added <- case (Face.manaCost face, Cost.Type.mana cost) of
+            (Nothing, Nothing) -> Just []
+            (Just (ManaCost.MkManaCost printed), Just (ManaCost.MkManaCost symbols)) -> List.stripPrefix printed symbols
+            _ -> Nothing
+          let laid = Cost.plus (Cost.paidInstead paid face cost) (Cost.Type.MkCost (Just (ManaCost.MkManaCost added)) [])
+          Monad.guard (allowed candidate {CandidateCost.cost = laid})
+          pure laid
 
 -- wayCosts at the gate, asked of the board castSpellWith asks: no spell's rider
 -- weighed, since the gate prices a cast and such a rider is no price.
@@ -4045,21 +4045,21 @@ installPermissionExile caster permission spell gs = case permission of
 -- duration. The scenarios under data/scenarios/cast-permission naming The Tomb
 -- of Aclazotz prove it.
 installPermissionTypes :: Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-installPermissionTypes permission spell gs = case permission of
-  Just (src, grant) -> List.foldl' (install src) gs (Set.toAscList (CastFromZone.creatureTypes grant))
-  Nothing -> gs
-  where
-    install src g subtype =
-      let (ts, g1) = Game.freshTimestamp g
-          effect =
-            ContinuousEffect.MkContinuousEffect
-              { ContinuousEffect.source = src,
-                ContinuousEffect.timestamp = ts,
-                ContinuousEffect.expiry = Expiry.Never,
-                ContinuousEffect.modification = Modification.CreatureSubtype ChangeMode.InAddition subtype,
-                ContinuousEffect.affected = Affected.TheseObjects (Set.singleton spell)
-              }
-       in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored g1)}}
+installPermissionTypes permission spell gs =
+  let install src g subtype =
+        let (ts, g1) = Game.freshTimestamp g
+            effect =
+              ContinuousEffect.MkContinuousEffect
+                { ContinuousEffect.source = src,
+                  ContinuousEffect.timestamp = ts,
+                  ContinuousEffect.expiry = Expiry.Never,
+                  ContinuousEffect.modification = Modification.CreatureSubtype ChangeMode.InAddition subtype,
+                  ContinuousEffect.affected = Affected.TheseObjects (Set.singleton spell)
+                }
+         in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored g1)}}
+   in case permission of
+        Just (src, grant) -> List.foldl' (install src) gs (Set.toAscList (CastFromZone.creatureTypes grant))
+        Nothing -> gs
 
 -- CR 601.2a / 106.6: the pooled units baked with this card as their source's
 -- last exiled card (Parun.Types.ManaUnit.sourceLastExiled) now name the spell the

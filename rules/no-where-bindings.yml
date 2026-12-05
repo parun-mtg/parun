@@ -1,0 +1,13 @@
+id: no-where-bindings
+language: haskell
+severity: error
+message: Bind with let, not where.
+note: docs/style-guide.md, "Bind in reading order".
+rule:
+  kind: local_binds
+  inside:
+    any:
+      - kind: bind
+      - kind: function
+      - kind: alternative
+    stopBy: neighbor

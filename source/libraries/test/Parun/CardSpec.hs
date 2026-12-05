@@ -1475,12 +1475,11 @@ gateCosts = NonEmpty.toList . CostChoice.unwrap . PayGate.cost
 -- CR 608.2f loop's per-member offer.
 payGatesOf :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [PayGate.PayGate]
 payGatesOf modal =
-  concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
-    <> concatMap loopGates (Modal.allEffects modal)
-  where
-    loopGates effect = case effect of
-      Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> concatMap loopGates (ForEach.body loop)
-      _ -> []
+  let loopGates effect = case effect of
+        Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> concatMap loopGates (ForEach.body loop)
+        _ -> []
+   in concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
+        <> concatMap loopGates (Modal.allEffects modal)
 
 -- The reserved slot a CR 118.12 cost this payload offers binds onto the
 -- resolving object as it is paid (Parun.Engine.Resolve.Common.foldPaid), so
@@ -2079,22 +2078,21 @@ faceModals card =
 -- own +1/+1 counters, the spelling that bypasses Effect.Adapt?
 adaptGatedOnCounters :: Face.Face Card.Type.Card -> Bool
 adaptGatedOnCounters card =
-  maybe False (Text.isInfixOf (Text.pack "Adapt ")) (Face.oracleText card)
-    && any
-      gated
-      ( do
-          modal <- faceModals card
-          mode <- Foldable.toList (Modal.modes modal)
-          Foldable.toList (Mode.clauses mode)
-      )
-  where
-    gated clause = readsOwnCounters (Clause.condition clause) && any putsPlusOne (Clause.effects clause)
-    readsOwnCounters condition = case condition of
-      Just (Condition.Type.Compares compares) -> Compares.measured compares == Quantity.Type.ObjectCounters CounterKind.PlusOnePlusOne
-      _ -> False
-    putsPlusOne effect = case effect of
-      Effect.PutCounters put -> PutCounters.kind put == CounterKind.PlusOnePlusOne
-      _ -> False
+  let gated clause = readsOwnCounters (Clause.condition clause) && any putsPlusOne (Clause.effects clause)
+      readsOwnCounters condition = case condition of
+        Just (Condition.Type.Compares compares) -> Compares.measured compares == Quantity.Type.ObjectCounters CounterKind.PlusOnePlusOne
+        _ -> False
+      putsPlusOne effect = case effect of
+        Effect.PutCounters put -> PutCounters.kind put == CounterKind.PlusOnePlusOne
+        _ -> False
+   in maybe False (Text.isInfixOf (Text.pack "Adapt ")) (Face.oracleText card)
+        && any
+          gated
+          ( do
+              modal <- faceModals card
+              mode <- Foldable.toList (Modal.modes modal)
+              Foldable.toList (Mode.clauses mode)
+          )
 
 -- Does a spell or a mana ability, printed or granted, carry a mode memory?
 -- Only a triggered ability's placement and an activation's announcement read
@@ -2236,18 +2234,18 @@ modeDivisionDangles mode =
 -- (KindStep.AnotherOrRemoveOne) whose slot admits a player, whose counters
 -- its prompt cannot offer.
 cardKindChoiceReachesPlayer :: Face.Face Card.Type.Card -> Bool
-cardKindChoiceReachesPlayer = any (any offends . Modal.modes) . faceModals
-  where
-    offends mode =
-      or
-        ( do
-            Effect.Proliferate (Just targeted) <- Foldable.toList (Mode.allEffects mode)
-            named <- case targeted of
-              AnotherCounter.EachKind (EachKind.MkEachKind named KindStep.AnotherOrRemoveOne) -> [named]
-              AnotherCounter.EachKind (EachKind.MkEachKind _ KindStep.Another) -> []
-              AnotherCounter.ChosenKind _ -> []
-            pure (maybe True (\slot -> not (Card.poolWithin (TargetSlot.pool slot) Pool.Permanents)) (Map.lookup named (Mode.targetSlots mode)))
-        )
+cardKindChoiceReachesPlayer =
+  let offends mode =
+        or
+          ( do
+              Effect.Proliferate (Just targeted) <- Foldable.toList (Mode.allEffects mode)
+              named <- case targeted of
+                AnotherCounter.EachKind (EachKind.MkEachKind named KindStep.AnotherOrRemoveOne) -> [named]
+                AnotherCounter.EachKind (EachKind.MkEachKind _ KindStep.Another) -> []
+                AnotherCounter.ChosenKind _ -> []
+              pure (maybe True (\slot -> not (Card.poolWithin (TargetSlot.pool slot) Pool.Permanents)) (Map.lookup named (Mode.targetSlots mode)))
+          )
+   in any (any offends . Modal.modes) . faceModals
 
 -- Whether any player effect a face writes offends: its own, those it grants,
 -- and those its effects store.
@@ -2272,29 +2270,29 @@ cardWritesEntriesTrigger offends = cardWritesPlayerEffect $ \effect -> case effe
 -- IsInZone Battlefield itself. Conservative: an atom not known to miss a
 -- dungeon card counts as matching it.
 cardBearersReachDungeon :: Face.Face Card.Type.Card -> Bool
-cardBearersReachDungeon = cardWritesPlayerEffect $ \effect -> case effect of
-  PlayerEffect.BearersTrigger rule -> let bearers = BearersTrigger.bearers rule in not (namesDungeon bearers || missesDungeon bearers)
-  _ -> False
-  where
-    namesDungeon filter' = case filter' of
-      Filter.Type.HasCardType CardType.Dungeon -> True
-      Filter.Type.And fs -> any namesDungeon fs
-      _ -> False
-    -- The atoms the pool's bearers write: a dungeon card is in the command
-    -- zone, a Dungeon with no other card type and no subtype but Undercity
-    -- (CR 205.3p), the source of no player effect, attached to nothing and
-    -- bound to no slot.
-    missesDungeon filter' = case filter' of
-      Filter.Type.And fs -> any missesDungeon fs
-      Filter.Type.Or fs -> all missesDungeon fs
-      Filter.Type.IsInZone zone -> zone /= Zone.Command
-      Filter.Type.HasCardType cardType -> cardType /= CardType.Dungeon
-      Filter.Type.HasSubtype subtype -> subtype /= Subtype.Undercity
-      Filter.Type.IsSource -> True
-      Filter.Type.HasAttached _ -> True
-      Filter.Type.IsAttachedTo _ -> True
-      Filter.Type.IsBound _ -> True
-      _ -> False
+cardBearersReachDungeon =
+  let namesDungeon filter' = case filter' of
+        Filter.Type.HasCardType CardType.Dungeon -> True
+        Filter.Type.And fs -> any namesDungeon fs
+        _ -> False
+      -- The atoms the pool's bearers write: a dungeon card is in the command
+      -- zone, a Dungeon with no other card type and no subtype but Undercity
+      -- (CR 205.3p), the source of no player effect, attached to nothing and
+      -- bound to no slot.
+      missesDungeon filter' = case filter' of
+        Filter.Type.And fs -> any missesDungeon fs
+        Filter.Type.Or fs -> all missesDungeon fs
+        Filter.Type.IsInZone zone -> zone /= Zone.Command
+        Filter.Type.HasCardType cardType -> cardType /= CardType.Dungeon
+        Filter.Type.HasSubtype subtype -> subtype /= Subtype.Undercity
+        Filter.Type.IsSource -> True
+        Filter.Type.HasAttached _ -> True
+        Filter.Type.IsAttachedTo _ -> True
+        Filter.Type.IsBound _ -> True
+        _ -> False
+   in cardWritesPlayerEffect $ \effect -> case effect of
+        PlayerEffect.BearersTrigger rule -> let bearers = BearersTrigger.bearers rule in not (namesDungeon bearers || missesDungeon bearers)
+        _ -> False
 
 -- Unprinted: a TriggeringMove.GainingLife row naming an entrant (CR 119.9's
 -- gain is no permanent's).
@@ -2404,19 +2402,19 @@ cardCostBasisStatesMana = any (any modeGateStatesMana . Modal.modes) . faceModal
 -- opponent or any player names several teams, whose permanents one pool would
 -- merge against CR 805.2 and 701.21a.
 cardJointUnsplittable :: Face.Face Card.Type.Card -> Bool
-cardJointUnsplittable = any (\modal -> any unsplittable (clauseGates modal) || any joint (loopGates modal) || any chosen (Modal.modes modal)) . faceModals
-  where
-    gatesIn = Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses
-    clauseGates = concatMap gatesIn . Modal.modes
-    chosen mode = any (Maybe.isJust . Clause.orElse) (Mode.clauses mode) && any joint (gatesIn mode)
-    loopGates modal = filter (`notElem` clauseGates modal) (payGatesOf modal)
-    joint gate = PayGate.grouping gate == PayerGrouping.Jointly
-    refused gate = case CostChoice.unwrap (PayGate.cost gate) of
-      option :| [] -> Maybe.isNothing (Resolve.Common.jointComponent option)
-      _ -> True
-    unsplittable gate =
-      joint gate
-        && (refused gate || PayGate.payer gate /= PlayerRef.InRole TurnRole.Active || Maybe.isJust (PayGate.basis gate) || Maybe.isJust (PayGate.perEach gate) || Maybe.isJust (PayGate.x gate))
+cardJointUnsplittable =
+  let gatesIn = Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses
+      clauseGates = concatMap gatesIn . Modal.modes
+      chosen mode = any (Maybe.isJust . Clause.orElse) (Mode.clauses mode) && any joint (gatesIn mode)
+      loopGates modal = filter (`notElem` clauseGates modal) (payGatesOf modal)
+      joint gate = PayGate.grouping gate == PayerGrouping.Jointly
+      refused gate = case CostChoice.unwrap (PayGate.cost gate) of
+        option :| [] -> Maybe.isNothing (Resolve.Common.jointComponent option)
+        _ -> True
+      unsplittable gate =
+        joint gate
+          && (refused gate || PayGate.payer gate /= PlayerRef.InRole TurnRole.Active || Maybe.isJust (PayGate.basis gate) || Maybe.isJust (PayGate.perEach gate) || Maybe.isJust (PayGate.x gate))
+   in any (\modal -> any unsplittable (clauseGates modal) || any joint (loopGates modal) || any chosen (Modal.modes modal)) . faceModals
 
 -- A land face whose mana cost is {0}, by Filter.manaCostKey.
 landCostsZero :: Face.Face Card.Type.Card -> Bool
@@ -2751,23 +2749,22 @@ effectMintedFaces effect =
 -- (CR 508.3a's `thatPlayer` under an attack trigger answers every copy).
 ownDeclaredTargetSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 ownDeclaredTargetSlots card =
-  Map.keysSet enchant
-    <> foldMap perPlayerSlots enchant
-    <> Const.getConst
-      ( Children.faceChildren
-          Children.faceLeaves
-            { Children.faceModal = Const.Const . modalDeclaredSlots,
-              Children.faceActivated = Children.activatedAbilityChildren declaring,
-              Children.faceTriggered = Children.triggeredAbilityChildren declaring,
-              Children.faceRoom = Const.Const . modalDeclaredSlots . DungeonRoom.ability
-            }
-          card
-      )
-    <> foldMap (modalDeclaredSlots . TriggeredAbility.modal) (carriedDelayedAbilities card)
-  where
-    enchant = Card.enchantSlotMap card
-    declaring :: Children.AbilityChildren Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) (Const.Const (Set.Set SlotName.SlotName))
-    declaring = Children.abilityLeaves {Children.abilityModal = Const.Const . modalDeclaredSlots}
+  let enchant = Card.enchantSlotMap card
+      declaring :: Children.AbilityChildren Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) (Const.Const (Set.Set SlotName.SlotName))
+      declaring = Children.abilityLeaves {Children.abilityModal = Const.Const . modalDeclaredSlots}
+   in Map.keysSet enchant
+        <> foldMap perPlayerSlots enchant
+        <> Const.getConst
+          ( Children.faceChildren
+              Children.faceLeaves
+                { Children.faceModal = Const.Const . modalDeclaredSlots,
+                  Children.faceActivated = Children.activatedAbilityChildren declaring,
+                  Children.faceTriggered = Children.triggeredAbilityChildren declaring,
+                  Children.faceRoom = Const.Const . modalDeclaredSlots . DungeonRoom.ability
+                }
+              card
+          )
+        <> foldMap (modalDeclaredSlots . TriggeredAbility.modal) (carriedDelayedAbilities card)
 
 -- Every slot a modal payload's modes declare (CR 601.2c), each per-player
 -- slot's "that player" name included.
@@ -3020,48 +3017,46 @@ protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma
 -- static ability's grants, and every grant its resolution effects make.
 protectionGroups :: Face.Face Card.Type.Card -> [[Filter.Type.Filter Keyword.Keyword]]
 protectionGroups face =
-  qualities (Map.keys (Face.keywords face))
-    : qualities (concatMap grantedBy (cardResolutionEffects face))
-    : fmap (qualities . Maybe.mapMaybe granted . NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face)
-  where
-    qualities keywords = do
-      Keyword.Protection protection <- keywords
-      pure (Protection.quality protection)
-    granted modification = case modification of
-      Modification.GainKeyword keyword -> Just keyword
-      _ -> Nothing
-    grantedBy effect = case effect of
-      Effect.ModifyTarget modifyTarget -> Maybe.maybeToList (granted (ModifyTarget.modification modifyTarget))
-      _ -> []
+  let qualities keywords = do
+        Keyword.Protection protection <- keywords
+        pure (Protection.quality protection)
+      granted modification = case modification of
+        Modification.GainKeyword keyword -> Just keyword
+        _ -> Nothing
+      grantedBy effect = case effect of
+        Effect.ModifyTarget modifyTarget -> Maybe.maybeToList (granted (ModifyTarget.modification modifyTarget))
+        _ -> []
+   in qualities (Map.keys (Face.keywords face))
+        : qualities (concatMap grantedBy (cardResolutionEffects face))
+        : fmap (qualities . Maybe.mapMaybe granted . NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face)
 
 -- Each fixed domain of CR 702.16h a group names two or more qualities of --
 -- CR 105.1's colours, CR 205.2a's card types -- and whether it names them all.
 protectionDomains :: [Filter.Type.Filter Keyword.Keyword] -> [(String, Bool)]
 protectionDomains qualities =
-  Maybe.catMaybes
-    [ domain
-        "color"
-        ( do
-            Filter.Type.HasColor color <- fmap unwritten qualities
-            pure color
-        ),
-      domain
-        "card type"
-        ( do
-            Filter.Type.HasCardType cardType <- fmap unwritten qualities
-            pure cardType
-        )
-    ]
-  where
-    unwritten quality = case quality of
-      Filter.Type.Unwritten nested -> nested
-      _ -> quality
-    domain :: (Bounded a, Enum a, Ord a) => String -> [a] -> Maybe (String, Bool)
-    domain label named =
-      let size = Set.size (Set.fromList named)
-       in if size < 2 then Nothing else Just (label, size == length (universe named))
-    universe :: (Bounded a, Enum a) => [a] -> [a]
-    universe _ = [minBound .. maxBound]
+  let unwritten quality = case quality of
+        Filter.Type.Unwritten nested -> nested
+        _ -> quality
+      domain :: (Bounded a, Enum a, Ord a) => String -> [a] -> Maybe (String, Bool)
+      domain label named =
+        let size = Set.size (Set.fromList named)
+         in if size < 2 then Nothing else Just (label, size == length (universe named))
+      universe :: (Bounded a, Enum a) => [a] -> [a]
+      universe _ = [minBound .. maxBound]
+   in Maybe.catMaybes
+        [ domain
+            "color"
+            ( do
+                Filter.Type.HasColor color <- fmap unwritten qualities
+                pure color
+            ),
+          domain
+            "card type"
+            ( do
+                Filter.Type.HasCardType cardType <- fmap unwritten qualities
+                pure cardType
+            )
+        ]
 
 -- What a face owes CR 702.16g and 702.16h: a group from one domain is
 -- classified, and a "from each" group is the whole domain, each quality under
@@ -3069,17 +3064,16 @@ protectionDomains qualities =
 -- swap.
 protectionOffences :: Face.Face Card.Type.Card -> [String]
 protectionOffences face =
-  concatMap judge (concatMap protectionDomains (protectionGroups face))
-    <> fmap (const "protection from each holds a written quality") (concatMap (filter (\quality -> Set.member (Face.name face) protectionFromEach && not (isUnwritten quality))) (protectionGroups face))
-  where
-    isUnwritten quality = case quality of
-      Filter.Type.Unwritten _ -> True
-      _ -> False
-    judge (label, complete)
-      | Set.member (Face.name face) protectionFromEach =
-          Monad.guard (not complete) *> ["protection from each " <> label <> " misses one"]
-      | Set.member (Face.name face) protectionListed = []
-      | otherwise = ["protection from two or more of one " <> label <> " is in neither protectionFromEach nor protectionListed"]
+  let isUnwritten quality = case quality of
+        Filter.Type.Unwritten _ -> True
+        _ -> False
+      judge (label, complete)
+        | Set.member (Face.name face) protectionFromEach =
+            Monad.guard (not complete) *> ["protection from each " <> label <> " misses one"]
+        | Set.member (Face.name face) protectionListed = []
+        | otherwise = ["protection from two or more of one " <> label <> " is in neither protectionFromEach nor protectionListed"]
+   in concatMap judge (concatMap protectionDomains (protectionGroups face))
+        <> fmap (const "protection from each holds a written quality") (concatMap (filter (\quality -> Set.member (Face.name face) protectionFromEach && not (isUnwritten quality))) (protectionGroups face))
 
 -- Every Filter a keyword carries: CR 702.29e's typecycling predicate, CR
 -- 702.14c's landwalk criterion, plus the components of any Cost a keyword names
@@ -3100,17 +3094,16 @@ protectionOffences face =
 -- different halves of it.
 riderFilters :: EntryRiders.EntryRiders Quantity.Type.Quantity (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 riderFilters riders =
-  concatMap (counterKindFilters . EntryCounter.kind) (Map.keys (EntryRiders.counters riders))
-    <> concatMap (foldMap (\f -> [(Unframed, f)]) . EntryCounter.onlyIf) (Map.keys (EntryRiders.counters riders))
-    <> concatMap quantityFilters (Map.elems (EntryRiders.counters riders))
-    -- CR 611.2e's effects, ModifyTarget's modification read.
-    <> foldMap (modificationFilters Unframed) (EntryRiders.characteristics riders)
-    -- CR 303.4f's narrowing of the host choice (EntryHost.Chosen).
-    <> foldMap hostFilters (EntryRiders.attachedTo riders)
-  where
-    hostFilters host = case host of
-      EntryHost.Specified _ -> []
-      EntryHost.Chosen _ _ f -> [(Unframed, f)]
+  let hostFilters host = case host of
+        EntryHost.Specified _ -> []
+        EntryHost.Chosen _ _ f -> [(Unframed, f)]
+   in concatMap (counterKindFilters . EntryCounter.kind) (Map.keys (EntryRiders.counters riders))
+        <> concatMap (foldMap (\f -> [(Unframed, f)]) . EntryCounter.onlyIf) (Map.keys (EntryRiders.counters riders))
+        <> concatMap quantityFilters (Map.elems (EntryRiders.counters riders))
+        -- CR 611.2e's effects, ModifyTarget's modification read.
+        <> foldMap (modificationFilters Unframed) (EntryRiders.characteristics riders)
+        -- CR 303.4f's narrowing of the host choice (EntryHost.Chosen).
+        <> foldMap hostFilters (EntryRiders.attachedTo riders)
 
 -- Both Filter positions a CR 614.1c counter row has: the KINDS it is keyed by
 -- (CR 122.1b's keyword counter carries a whole Keyword) and the COUNTS it holds
@@ -4351,225 +4344,225 @@ staticAbilityFilters ability =
 -- CR 603.6a's "whenever [a permanent] enters" carries one directly; CR 603.8's
 -- state trigger carries one through its Condition's Counts.
 triggerConditionFilters :: TriggerCondition.TriggerCondition -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
-triggerConditionFilters triggerCondition = case triggerCondition of
-  TriggerCondition.Enters t -> case EntersTrigger.permanent t of
-    ActingPermanent.Matching f -> unframed [f]
-    ActingPermanent.Self -> []
-  -- CR 709.5h names a half by name; nothing about the door is a Filter.
-  TriggerCondition.SelfHalfUnlocked _ -> []
-  -- CR 709.5i names a PlayerRelation; nothing about it is a Filter.
-  TriggerCondition.RoomFullyUnlocked _ -> []
-  -- Recursive, for triggerConditionCounts' reason: Balemurk Leech's AnyOf holds a
-  -- Matching Enters, whose Filter would otherwise never be swept.
-  TriggerCondition.AnyOf conditions -> concatMap triggerConditionFilters conditions
-  -- CR 113.7's source Filter is card text: Firesong and Sunspeaker's "a white
-  -- instant or sorcery spell".
-  TriggerCondition.CausedBy narrowed -> unframed (Maybe.maybeToList (CausedBy.sourceFilter narrowed)) <> triggerConditionFilters (CausedBy.condition narrowed)
-  -- CR 708.7's carries one under a Matching subject, and Aven Farseer's is the
-  -- trivial `And []` -- which this sweep must still see, an empty Filter being a
-  -- Filter.
-  TriggerCondition.TurnedFaceUp t -> case TurnedFaceUpTrigger.permanent t of
-    ActingPermanent.Matching f -> unframed [f]
-    ActingPermanent.Self -> []
-  -- CR 701.27f's face is a name and no Filter; a bystander subject carries one
-  -- -- Cult of the Waxing Moon's "a permanent you control ... into a non-Human
-  -- creature".
-  TriggerCondition.Transforms t -> actingFilters (TransformTrigger.permanent t)
-  TriggerCondition.FaceDownPermanentLeavesRevealed -> []
-  -- CR 702.112b's carries one too -- Valeron Wardens' "a creature you control".
-  TriggerCondition.PermanentBecomesDesignated (PermanentBecomesDesignated.MkPermanentBecomesDesignated _ f) -> unframed [f]
-  -- A bystander's PermanentActs DOES carry one, a predicate over the actor --
-  -- Wildgrowth Walker's "a creature you control" -- which the card lint must
-  -- sweep. The self-scoped reading carries nothing. A revealed-card Filter is
-  -- one more, Nicanzil, Current Conductor's "a land card".
-  TriggerCondition.PermanentActs acts -> actingFilters (PermanentActed.permanent (PermanentActsTrigger.acted acts)) <> unframed (Maybe.maybeToList (PermanentActed.revealed (PermanentActsTrigger.acted acts)))
-  -- CR 702.134c's carries none either: "equipped creature" is CR 301.5f's one
-  -- permanent rather than a class of them, and "a creature" narrows by nothing.
-  TriggerCondition.AttachedCreatureMentors -> []
-  -- Thoughtleech's "an Island an opponent controls" and Deeproot Pilgrimage's
-  -- "nontoken Merfolk you control" are card text, swept like Leaves'.
-  TriggerCondition.BecomesTapState watched -> actingFilters (BecomesTapState.actor watched) <> foldMap (frame Unframed . conditionFilters) (BecomesTapState.while watched)
-  -- Skull Skaab's two, both card text.
-  TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger exploiter exploited) -> actingFilters exploiter <> unframed [exploited]
-  -- CR 702.122e's carries none either: it names "this Vehicle" and nothing about
-  -- it to narrow by.
-  -- Nor does CR 702.122b's: it names "this creature" and nothing about the
-  -- Vehicle to narrow by.
-  TriggerCondition.Crews _ -> []
-  -- CR 106.12a's bystander reading DOES carry a Filter -- Autumn Willow,
-  -- Harmony's "a land creature" -- and is swept like the PermanentSacrificed arm
-  -- below; the attachment link carries none.
-  TriggerCondition.TappedForMana payload -> case TappedForManaTrigger.permanent payload of
-    TappedPermanent.Attached -> []
-    TappedPermanent.Matching f -> unframed [f]
-  -- Caged Sun's "a land's" is a Filter over the ability's source, swept alike.
-  TriggerCondition.AbilityAddsMana payload -> unframed [AbilityAddsMana.source payload]
-  TriggerCondition.SelfManaAbilityResolves -> []
-  -- CR 701.21a's Filter narrows the sacrificed permanent -- Vengeful Tracker's
-  -- "an artifact" -- and is swept like Leaves' below.
-  TriggerCondition.PermanentSacrificed payload -> unframed [PlayerActsOn.filter (SacrificeTrigger.acts payload)]
-  -- CR 715.2d's watcher names a PlayerRelation; the Saga is found through its
-  -- final chapter number rather than through a Filter.
-  TriggerCondition.AbilityWatch _ -> []
-  -- A card-zone trigger's Matching card is card text like any other: Planar
-  -- Void's "another card", Dutiful Knowledge Seeker's "cards".
-  TriggerCondition.LeavesZone t -> actingFilters (LeavesZoneTrigger.card t)
-  TriggerCondition.PutIntoZone t -> actingFilters (PutIntoZoneTrigger.card t)
-  TriggerCondition.StateIs condition -> frame Unframed (conditionFilters condition)
-  TriggerCondition.StepBegins {} -> []
-  -- A bystander's damage conditions carry one over the watched permanent, swept
-  -- for PermanentActs' reason: Noble Purpose's "a creature you control", Death
-  -- Pits of Rath's "a creature", Spirit Link's and Curiosity's "enchanted
-  -- creature", Tovolar's "a Wolf or Werewolf you control". The self-scoped
-  -- readings carry nothing, and a recipient holds no Filter.
-  TriggerCondition.DealsDamage watched ->
-    actingFilters (DamageTrigger.actor watched)
-      <> unframed
-        ( do
-            DamageRecipient.Permanent _ f <- Set.toList (DamageTrigger.recipients watched)
-            pure f
-        )
-  TriggerCondition.IsDealtDamage watched -> actingFilters (DealtDamage.recipient (PermanentIsDealtDamage.dealt watched))
-  TriggerCondition.PlayerIsDealtDamage _ -> []
-  -- CR 603.2c's batch reading of the same written form carries the same Filter,
-  -- swept the same way as a OneOrMore Leaves: answering [] here would exempt
-  -- Pia Nalaar's "artifact creatures you control" from every corpus filter lint.
-  TriggerCondition.PermanentsDealDamageToPlayer p -> unframed [PermanentsDealDamageToPlayer.filter p] <> foldMap (frame Unframed . conditionFilters) (PermanentsDealDamageToPlayer.while p)
-  TriggerCondition.CreatureDealtCombatDamageToMonarch -> []
-  TriggerCondition.CreaturesDealtCombatDamageToInitiative -> []
-  TriggerCondition.PlayerTookInitiative -> []
-  -- CR 508.3 names a quality of the attacker (rule 702.83a's "a creature you
-  -- control"), of the permanent attacked (Thrashing Frontliner's "a battle"), of
-  -- the other attackers (CR 702.149a's "power greater than this creature's
-  -- power") and of the creatures a declaration or an attacked target counts
-  -- (Hermes, Overseer of Elpis' "Birds", Attuma, Atlantean Warlord's
-  -- "Merfolk"); players carry none.
-  TriggerCondition.Attacks trigger -> case trigger of
-    AttackTrigger.Attacker (AttackerTrigger.MkAttackerTrigger creature target company _ while_) ->
-      unframed
-        ( creature
-            : ( do
-                  AttackerTarget.Permanent f <- [target]
+triggerConditionFilters triggerCondition =
+  let actingFilters watched = case watched of
+        ActingPermanent.Self -> []
+        ActingPermanent.Matching f -> unframed [f]
+   in case triggerCondition of
+        TriggerCondition.Enters t -> case EntersTrigger.permanent t of
+          ActingPermanent.Matching f -> unframed [f]
+          ActingPermanent.Self -> []
+        -- CR 709.5h names a half by name; nothing about the door is a Filter.
+        TriggerCondition.SelfHalfUnlocked _ -> []
+        -- CR 709.5i names a PlayerRelation; nothing about it is a Filter.
+        TriggerCondition.RoomFullyUnlocked _ -> []
+        -- Recursive, for triggerConditionCounts' reason: Balemurk Leech's AnyOf holds a
+        -- Matching Enters, whose Filter would otherwise never be swept.
+        TriggerCondition.AnyOf conditions -> concatMap triggerConditionFilters conditions
+        -- CR 113.7's source Filter is card text: Firesong and Sunspeaker's "a white
+        -- instant or sorcery spell".
+        TriggerCondition.CausedBy narrowed -> unframed (Maybe.maybeToList (CausedBy.sourceFilter narrowed)) <> triggerConditionFilters (CausedBy.condition narrowed)
+        -- CR 708.7's carries one under a Matching subject, and Aven Farseer's is the
+        -- trivial `And []` -- which this sweep must still see, an empty Filter being a
+        -- Filter.
+        TriggerCondition.TurnedFaceUp t -> case TurnedFaceUpTrigger.permanent t of
+          ActingPermanent.Matching f -> unframed [f]
+          ActingPermanent.Self -> []
+        -- CR 701.27f's face is a name and no Filter; a bystander subject carries one
+        -- -- Cult of the Waxing Moon's "a permanent you control ... into a non-Human
+        -- creature".
+        TriggerCondition.Transforms t -> actingFilters (TransformTrigger.permanent t)
+        TriggerCondition.FaceDownPermanentLeavesRevealed -> []
+        -- CR 702.112b's carries one too -- Valeron Wardens' "a creature you control".
+        TriggerCondition.PermanentBecomesDesignated (PermanentBecomesDesignated.MkPermanentBecomesDesignated _ f) -> unframed [f]
+        -- A bystander's PermanentActs DOES carry one, a predicate over the actor --
+        -- Wildgrowth Walker's "a creature you control" -- which the card lint must
+        -- sweep. The self-scoped reading carries nothing. A revealed-card Filter is
+        -- one more, Nicanzil, Current Conductor's "a land card".
+        TriggerCondition.PermanentActs acts -> actingFilters (PermanentActed.permanent (PermanentActsTrigger.acted acts)) <> unframed (Maybe.maybeToList (PermanentActed.revealed (PermanentActsTrigger.acted acts)))
+        -- CR 702.134c's carries none either: "equipped creature" is CR 301.5f's one
+        -- permanent rather than a class of them, and "a creature" narrows by nothing.
+        TriggerCondition.AttachedCreatureMentors -> []
+        -- Thoughtleech's "an Island an opponent controls" and Deeproot Pilgrimage's
+        -- "nontoken Merfolk you control" are card text, swept like Leaves'.
+        TriggerCondition.BecomesTapState watched -> actingFilters (BecomesTapState.actor watched) <> foldMap (frame Unframed . conditionFilters) (BecomesTapState.while watched)
+        -- Skull Skaab's two, both card text.
+        TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger exploiter exploited) -> actingFilters exploiter <> unframed [exploited]
+        -- CR 702.122e's carries none either: it names "this Vehicle" and nothing about
+        -- it to narrow by.
+        -- Nor does CR 702.122b's: it names "this creature" and nothing about the
+        -- Vehicle to narrow by.
+        TriggerCondition.Crews _ -> []
+        -- CR 106.12a's bystander reading DOES carry a Filter -- Autumn Willow,
+        -- Harmony's "a land creature" -- and is swept like the PermanentSacrificed arm
+        -- below; the attachment link carries none.
+        TriggerCondition.TappedForMana payload -> case TappedForManaTrigger.permanent payload of
+          TappedPermanent.Attached -> []
+          TappedPermanent.Matching f -> unframed [f]
+        -- Caged Sun's "a land's" is a Filter over the ability's source, swept alike.
+        TriggerCondition.AbilityAddsMana payload -> unframed [AbilityAddsMana.source payload]
+        TriggerCondition.SelfManaAbilityResolves -> []
+        -- CR 701.21a's Filter narrows the sacrificed permanent -- Vengeful Tracker's
+        -- "an artifact" -- and is swept like Leaves' below.
+        TriggerCondition.PermanentSacrificed payload -> unframed [PlayerActsOn.filter (SacrificeTrigger.acts payload)]
+        -- CR 715.2d's watcher names a PlayerRelation; the Saga is found through its
+        -- final chapter number rather than through a Filter.
+        TriggerCondition.AbilityWatch _ -> []
+        -- A card-zone trigger's Matching card is card text like any other: Planar
+        -- Void's "another card", Dutiful Knowledge Seeker's "cards".
+        TriggerCondition.LeavesZone t -> actingFilters (LeavesZoneTrigger.card t)
+        TriggerCondition.PutIntoZone t -> actingFilters (PutIntoZoneTrigger.card t)
+        TriggerCondition.StateIs condition -> frame Unframed (conditionFilters condition)
+        TriggerCondition.StepBegins {} -> []
+        -- A bystander's damage conditions carry one over the watched permanent, swept
+        -- for PermanentActs' reason: Noble Purpose's "a creature you control", Death
+        -- Pits of Rath's "a creature", Spirit Link's and Curiosity's "enchanted
+        -- creature", Tovolar's "a Wolf or Werewolf you control". The self-scoped
+        -- readings carry nothing, and a recipient holds no Filter.
+        TriggerCondition.DealsDamage watched ->
+          actingFilters (DamageTrigger.actor watched)
+            <> unframed
+              ( do
+                  DamageRecipient.Permanent _ f <- Set.toList (DamageTrigger.recipients watched)
                   pure f
               )
-              <> do
-                AttackCompany.WithAnother f <- [company]
-                pure f
-        )
-        <> foldMap (frame Unframed . conditionFilters) while_
-    AttackTrigger.Attacked t ->
-      unframed
-        ( do
-            Just count <- [AttackedTrigger.attackers t]
-            pure (AttackCount.filter count)
-        )
-    AttackTrigger.Declaration t ->
-      unframed
-        ( do
-            Just count <- [DeclarationTrigger.attackers t]
-            pure (AttackCount.filter count)
-        )
-        <> foldMap (frame Unframed . conditionFilters) (DeclarationTrigger.while t)
-    AttackTrigger.Unblocked f -> unframed [f]
-  -- CR 509.3 names a quality of the creature that blocks or becomes blocked
-  -- (Venom's "enchanted creature", CR 701.54c's "your Ring-bearer") and of the
-  -- creatures on the other side (Netcaster Spider's "with flying", rule
-  -- 702.25a's "without flanking", Serra Inquisitors' "black").
-  TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger _ creature count _ while_) ->
-    unframed
-      ( creature : case count of
-          BlockCount.Once -> []
-          BlockCount.EachCreature others -> [others]
-          BlockCount.AtLeast _ others -> [others]
-      )
-      <> foldMap (frame Unframed . conditionFilters) while_
-  -- CR 603.6c names a quality of the departed permanent ("a creature you
-  -- control", Tameshi's "noncreature permanents"), read off last known
-  -- information; the other subjects carry none.
-  TriggerCondition.Leaves t -> case LeavesTrigger.permanent t of
-    LeavingPermanent.Matching f -> unframed [f]
-    _ -> []
-  TriggerCondition.SelfRevealedForMiracle -> []
-  TriggerCondition.RevealedThisWay r -> unframed [RevealedThisWay.card r]
-  -- Waste Not's "a creature card", card text swept like PermanentSacrificed's.
-  TriggerCondition.Discards discardTrigger -> case DiscardTrigger.subject discardTrigger of
-    DiscardSubject.Self -> []
-    DiscardSubject.Discarder payload -> unframed [PlayerActsOn.filter payload]
-  TriggerCondition.PlayerDrawsNthCard {} -> []
-  -- CR 726.1's crowning condition is a PlayerRelation, which holds no Filter.
-  TriggerCondition.PlayerBecomesMonarch _ -> []
-  -- CR 603.7's slot-named subject holds a SlotName, which is no Filter -- what
-  -- the slot holds was selected by the arming spell's own target slot -- and CR
-  -- 603.10d's self subject carries nothing at all. Its Matching subject's
-  -- Filter, Zidane, Tantalus Thief's "a permanent", is swept like
-  -- PermanentSacrificed's.
-  TriggerCondition.LosesControl subject -> case subject of
-    LostPermanent.Self -> []
-    LostPermanent.Bound _ -> []
-    LostPermanent.Matching payload -> unframed [PlayerActsOn.filter payload]
-  TriggerCondition.RoomEntered _ -> []
-  -- CR 603.2's PlayerActs carries a PlayerAction and a PlayerRelation, neither
-  -- a Filter.
-  TriggerCondition.PlayerActs _ -> []
-  -- CR 603.9's too.
-  TriggerCondition.PlayerLosesGame _ -> []
-  TriggerCondition.PlayerPlaysLand payload -> unframed [PlaysLand.filter payload]
-  TriggerCondition.PlayerManifestsDread _ -> []
-  TriggerCondition.PlayerFacesDilemma _ -> []
-  TriggerCondition.PlayerCommitsCrime _ -> []
-  TriggerCondition.PlayerExpends _ -> []
-  TriggerCondition.PlayerRollsResult _ -> []
-  TriggerCondition.Visit -> []
-  TriggerCondition.ChaosEnsues -> []
-  TriggerCondition.DaytimeChanges -> []
-  TriggerCondition.GameBegins -> []
-  TriggerCondition.PlayerRollsPlanarDie _ -> []
-  TriggerCondition.TurnedUpOffDeck subject -> actingFilters subject
-  TriggerCondition.SelfPlaneswalkedAwayFrom -> []
-  TriggerCondition.FlipsCoin _ -> []
-  TriggerCondition.SelfBecomesPlotted -> []
-  TriggerCondition.PlacesSticker placesSticker -> unframed [PlacesSticker.object placesSticker]
-  -- CR 701.3a's carries one over the other end -- Bramble Elemental's "an
-  -- Aura", Enormous Energy Blade's "a creature" -- which this sweep must see for
-  -- a Matching TurnedFaceUp's reason. A Neither end carries a second, over the
-  -- attachment (Eriette, the Beguiler's "an Aura you control").
-  TriggerCondition.AttachmentChanges t -> case AttachmentTrigger.end t of
-    AttachmentEnd.Neither f -> [(Unframed, f), (AttachingHostFramed, AttachmentTrigger.other t)]
-    AttachmentEnd.Host -> unframed [AttachmentTrigger.other t]
-    AttachmentEnd.Attachment -> unframed [AttachmentTrigger.other t]
-  -- CR 603.12's carries nothing, so no Filter either.
-  TriggerCondition.Reflexive -> []
-  TriggerCondition.Countered _ -> []
-  TriggerCondition.DamageToPlayerPrevented _ -> []
-  -- Rule 615.13's other reading DOES carry one, a predicate over the damage's
-  -- source -- Samite Ministration's "black or red" -- which this sweep must see
-  -- for PermanentActs' reason.
-  TriggerCondition.SelfPreventsDamage f -> unframed [f]
-  TriggerCondition.LifeChanges _ -> []
-  -- A counter trigger may name a counter kind, and CR 122.1b's kind may be a
-  -- whole Keyword carrying a Filter -- "whenever the second
-  -- hexproof-from-Goblins counter is put on this permanent"; see #2728. A
-  -- Permanent holder carries one
-  -- over the permanents the counters moved on, swept like Leaves', so a
-  -- card's "one or more creatures" is not exempt from the corpus filter lints.
-  TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger kind _ holder _ _ _ _) ->
-    foldMap whichCountersFilters kind <> case holder of
-      CounterHolder.Self -> []
-      CounterHolder.Permanent f _ -> unframed [f]
-  TriggerCondition.SelfBecomesClassLevel _ -> []
-  -- CR 601.2i's "whenever you cast a [type] spell" carries one directly, over
-  -- the spell rather than over a permanent; "this spell" names the bearer and
-  -- needs no Filter to say so.
-  TriggerCondition.SpellCast c -> actingFilters (SpellCast.spell c) <> foldMap (frame Unframed . conditionFilters) (SpellCast.while c)
-  TriggerCondition.AbilityActivated f -> unframed [f]
-  -- Rule 702.21a's Self subject names the bearer and a You subject CR 109.5's
-  -- "you", and neither carries a Filter; a Matching one's is card text like any
-  -- other: Professor Hojo's "creatures you control".
-  TriggerCondition.BecomesTargeted c -> foldMap actingFilters (TargetedSubject.permanentOf (BecomesTargetedTrigger.subject c)) <> unframed (Maybe.maybeToList (BecomesTargetedTrigger.sourceFilter c))
-  where
-    actingFilters watched = case watched of
-      ActingPermanent.Self -> []
-      ActingPermanent.Matching f -> unframed [f]
+        TriggerCondition.IsDealtDamage watched -> actingFilters (DealtDamage.recipient (PermanentIsDealtDamage.dealt watched))
+        TriggerCondition.PlayerIsDealtDamage _ -> []
+        -- CR 603.2c's batch reading of the same written form carries the same Filter,
+        -- swept the same way as a OneOrMore Leaves: answering [] here would exempt
+        -- Pia Nalaar's "artifact creatures you control" from every corpus filter lint.
+        TriggerCondition.PermanentsDealDamageToPlayer p -> unframed [PermanentsDealDamageToPlayer.filter p] <> foldMap (frame Unframed . conditionFilters) (PermanentsDealDamageToPlayer.while p)
+        TriggerCondition.CreatureDealtCombatDamageToMonarch -> []
+        TriggerCondition.CreaturesDealtCombatDamageToInitiative -> []
+        TriggerCondition.PlayerTookInitiative -> []
+        -- CR 508.3 names a quality of the attacker (rule 702.83a's "a creature you
+        -- control"), of the permanent attacked (Thrashing Frontliner's "a battle"), of
+        -- the other attackers (CR 702.149a's "power greater than this creature's
+        -- power") and of the creatures a declaration or an attacked target counts
+        -- (Hermes, Overseer of Elpis' "Birds", Attuma, Atlantean Warlord's
+        -- "Merfolk"); players carry none.
+        TriggerCondition.Attacks trigger -> case trigger of
+          AttackTrigger.Attacker (AttackerTrigger.MkAttackerTrigger creature target company _ while_) ->
+            unframed
+              ( creature
+                  : ( do
+                        AttackerTarget.Permanent f <- [target]
+                        pure f
+                    )
+                    <> do
+                      AttackCompany.WithAnother f <- [company]
+                      pure f
+              )
+              <> foldMap (frame Unframed . conditionFilters) while_
+          AttackTrigger.Attacked t ->
+            unframed
+              ( do
+                  Just count <- [AttackedTrigger.attackers t]
+                  pure (AttackCount.filter count)
+              )
+          AttackTrigger.Declaration t ->
+            unframed
+              ( do
+                  Just count <- [DeclarationTrigger.attackers t]
+                  pure (AttackCount.filter count)
+              )
+              <> foldMap (frame Unframed . conditionFilters) (DeclarationTrigger.while t)
+          AttackTrigger.Unblocked f -> unframed [f]
+        -- CR 509.3 names a quality of the creature that blocks or becomes blocked
+        -- (Venom's "enchanted creature", CR 701.54c's "your Ring-bearer") and of the
+        -- creatures on the other side (Netcaster Spider's "with flying", rule
+        -- 702.25a's "without flanking", Serra Inquisitors' "black").
+        TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger _ creature count _ while_) ->
+          unframed
+            ( creature : case count of
+                BlockCount.Once -> []
+                BlockCount.EachCreature others -> [others]
+                BlockCount.AtLeast _ others -> [others]
+            )
+            <> foldMap (frame Unframed . conditionFilters) while_
+        -- CR 603.6c names a quality of the departed permanent ("a creature you
+        -- control", Tameshi's "noncreature permanents"), read off last known
+        -- information; the other subjects carry none.
+        TriggerCondition.Leaves t -> case LeavesTrigger.permanent t of
+          LeavingPermanent.Matching f -> unframed [f]
+          _ -> []
+        TriggerCondition.SelfRevealedForMiracle -> []
+        TriggerCondition.RevealedThisWay r -> unframed [RevealedThisWay.card r]
+        -- Waste Not's "a creature card", card text swept like PermanentSacrificed's.
+        TriggerCondition.Discards discardTrigger -> case DiscardTrigger.subject discardTrigger of
+          DiscardSubject.Self -> []
+          DiscardSubject.Discarder payload -> unframed [PlayerActsOn.filter payload]
+        TriggerCondition.PlayerDrawsNthCard {} -> []
+        -- CR 726.1's crowning condition is a PlayerRelation, which holds no Filter.
+        TriggerCondition.PlayerBecomesMonarch _ -> []
+        -- CR 603.7's slot-named subject holds a SlotName, which is no Filter -- what
+        -- the slot holds was selected by the arming spell's own target slot -- and CR
+        -- 603.10d's self subject carries nothing at all. Its Matching subject's
+        -- Filter, Zidane, Tantalus Thief's "a permanent", is swept like
+        -- PermanentSacrificed's.
+        TriggerCondition.LosesControl subject -> case subject of
+          LostPermanent.Self -> []
+          LostPermanent.Bound _ -> []
+          LostPermanent.Matching payload -> unframed [PlayerActsOn.filter payload]
+        TriggerCondition.RoomEntered _ -> []
+        -- CR 603.2's PlayerActs carries a PlayerAction and a PlayerRelation, neither
+        -- a Filter.
+        TriggerCondition.PlayerActs _ -> []
+        -- CR 603.9's too.
+        TriggerCondition.PlayerLosesGame _ -> []
+        TriggerCondition.PlayerPlaysLand payload -> unframed [PlaysLand.filter payload]
+        TriggerCondition.PlayerManifestsDread _ -> []
+        TriggerCondition.PlayerFacesDilemma _ -> []
+        TriggerCondition.PlayerCommitsCrime _ -> []
+        TriggerCondition.PlayerExpends _ -> []
+        TriggerCondition.PlayerRollsResult _ -> []
+        TriggerCondition.Visit -> []
+        TriggerCondition.ChaosEnsues -> []
+        TriggerCondition.DaytimeChanges -> []
+        TriggerCondition.GameBegins -> []
+        TriggerCondition.PlayerRollsPlanarDie _ -> []
+        TriggerCondition.TurnedUpOffDeck subject -> actingFilters subject
+        TriggerCondition.SelfPlaneswalkedAwayFrom -> []
+        TriggerCondition.FlipsCoin _ -> []
+        TriggerCondition.SelfBecomesPlotted -> []
+        TriggerCondition.PlacesSticker placesSticker -> unframed [PlacesSticker.object placesSticker]
+        -- CR 701.3a's carries one over the other end -- Bramble Elemental's "an
+        -- Aura", Enormous Energy Blade's "a creature" -- which this sweep must see for
+        -- a Matching TurnedFaceUp's reason. A Neither end carries a second, over the
+        -- attachment (Eriette, the Beguiler's "an Aura you control").
+        TriggerCondition.AttachmentChanges t -> case AttachmentTrigger.end t of
+          AttachmentEnd.Neither f -> [(Unframed, f), (AttachingHostFramed, AttachmentTrigger.other t)]
+          AttachmentEnd.Host -> unframed [AttachmentTrigger.other t]
+          AttachmentEnd.Attachment -> unframed [AttachmentTrigger.other t]
+        -- CR 603.12's carries nothing, so no Filter either.
+        TriggerCondition.Reflexive -> []
+        TriggerCondition.Countered _ -> []
+        TriggerCondition.DamageToPlayerPrevented _ -> []
+        -- Rule 615.13's other reading DOES carry one, a predicate over the damage's
+        -- source -- Samite Ministration's "black or red" -- which this sweep must see
+        -- for PermanentActs' reason.
+        TriggerCondition.SelfPreventsDamage f -> unframed [f]
+        TriggerCondition.LifeChanges _ -> []
+        -- A counter trigger may name a counter kind, and CR 122.1b's kind may be a
+        -- whole Keyword carrying a Filter -- "whenever the second
+        -- hexproof-from-Goblins counter is put on this permanent"; see #2728. A
+        -- Permanent holder carries one
+        -- over the permanents the counters moved on, swept like Leaves', so a
+        -- card's "one or more creatures" is not exempt from the corpus filter lints.
+        TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger kind _ holder _ _ _ _) ->
+          foldMap whichCountersFilters kind <> case holder of
+            CounterHolder.Self -> []
+            CounterHolder.Permanent f _ -> unframed [f]
+        TriggerCondition.SelfBecomesClassLevel _ -> []
+        -- CR 601.2i's "whenever you cast a [type] spell" carries one directly, over
+        -- the spell rather than over a permanent; "this spell" names the bearer and
+        -- needs no Filter to say so.
+        TriggerCondition.SpellCast c -> actingFilters (SpellCast.spell c) <> foldMap (frame Unframed . conditionFilters) (SpellCast.while c)
+        TriggerCondition.AbilityActivated f -> unframed [f]
+        -- Rule 702.21a's Self subject names the bearer and a You subject CR 109.5's
+        -- "you", and neither carries a Filter; a Matching one's is card text like any
+        -- other: Professor Hojo's "creatures you control".
+        TriggerCondition.BecomesTargeted c -> foldMap actingFilters (TargetedSubject.permanentOf (BecomesTargetedTrigger.subject c)) <> unframed (Maybe.maybeToList (BecomesTargetedTrigger.sourceFilter c))
 
 -- Every SlotName a TriggerCondition names OUTRIGHT: Parun.Engine.Children's
 -- triggerSlot, and the slots a damage recipient's PlayerRef reads at arity One
@@ -5181,32 +5174,32 @@ attackRequirementFilters requirement =
     <> foldMap conditionFilters (AttackRequirement.while requirement)
 
 combatRestrictionFilters :: CombatRestriction.CombatRestriction -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
-combatRestrictionFilters restriction = case restriction of
-  CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless affected condition _ amount) -> affectedSet affected <> foldMap conditionFilters condition <> foldMap quantityFilters amount
-  CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless affected condition _ amount) -> affectedSet affected <> foldMap conditionFilters condition <> foldMap quantityFilters amount
-  CombatRestriction.CantBeAttacked (AffectedUnless.MkAffectedUnless affected condition _ amount) -> affectedSet affected <> foldMap conditionFilters condition <> foldMap quantityFilters amount
-  -- Three positions on the PAIRWISE arm: the attackers restricted, the blockers
-  -- barred from them, and the gate.
-  CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy affected blockers _ condition _) -> affectedSet affected <> unframed [blockers] <> foldMap conditionFilters condition
-  CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures affected attackers condition _) -> affectedSet affected <> unframed [attackers] <> foldMap conditionFilters condition
-  -- Two on the attacking one: the creatures restricted and the gate. The
-  -- players they may not attack are a PlayerScope and the announcements barred
-  -- at those seats are CR 506.3 kinds, both card data with no Filter in them --
-  -- so nothing stands in for either here, the size-bounding arms' posture.
-  CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer affected _ _ condition _) -> affectedSet affected <> foldMap conditionFilters condition
-  -- Three on the "alone" arms: the creatures restricted, the company they
-  -- want, read pairwise in the restricted creature's context, and the gate.
-  CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless affected alongside _ condition _) -> affectedSet affected <> unframed (Maybe.maybeToList alongside) <> foldMap conditionFilters condition
-  CombatRestriction.CantBlockAlone (AloneUnless.MkAloneUnless affected alongside _ condition _) -> affectedSet affected <> unframed (Maybe.maybeToList alongside) <> foldMap conditionFilters condition
-  CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless _ _ condition) -> foldMap conditionFilters condition
-  -- The attackers a per-attacker bound counts against are an Affected.
-  CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless _ _ attackers condition) -> foldMap affectedSet attackers <> foldMap conditionFilters condition
-  where
-    -- AffectedSetFramed for staticAbilityFilters' reason: Parun.Engine.CombatRestriction
-    -- matches it through Projection.affectsOn, whose context is
-    -- SourceContext.sourceContext (Teferi's Moat). The pairwise blockers and
-    -- attackers are read in the OTHER creature's frame, so stay Unframed.
-    affectedSet = fmap ((,) AffectedSetFramed) . affectedFilters
+combatRestrictionFilters restriction =
+  let -- AffectedSetFramed for staticAbilityFilters' reason: Parun.Engine.CombatRestriction
+      -- matches it through Projection.affectsOn, whose context is
+      -- SourceContext.sourceContext (Teferi's Moat). The pairwise blockers and
+      -- attackers are read in the OTHER creature's frame, so stay Unframed.
+      affectedSet = fmap ((,) AffectedSetFramed) . affectedFilters
+   in case restriction of
+        CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless affected condition _ amount) -> affectedSet affected <> foldMap conditionFilters condition <> foldMap quantityFilters amount
+        CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless affected condition _ amount) -> affectedSet affected <> foldMap conditionFilters condition <> foldMap quantityFilters amount
+        CombatRestriction.CantBeAttacked (AffectedUnless.MkAffectedUnless affected condition _ amount) -> affectedSet affected <> foldMap conditionFilters condition <> foldMap quantityFilters amount
+        -- Three positions on the PAIRWISE arm: the attackers restricted, the blockers
+        -- barred from them, and the gate.
+        CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy affected blockers _ condition _) -> affectedSet affected <> unframed [blockers] <> foldMap conditionFilters condition
+        CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures affected attackers condition _) -> affectedSet affected <> unframed [attackers] <> foldMap conditionFilters condition
+        -- Two on the attacking one: the creatures restricted and the gate. The
+        -- players they may not attack are a PlayerScope and the announcements barred
+        -- at those seats are CR 506.3 kinds, both card data with no Filter in them --
+        -- so nothing stands in for either here, the size-bounding arms' posture.
+        CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer affected _ _ condition _) -> affectedSet affected <> foldMap conditionFilters condition
+        -- Three on the "alone" arms: the creatures restricted, the company they
+        -- want, read pairwise in the restricted creature's context, and the gate.
+        CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless affected alongside _ condition _) -> affectedSet affected <> unframed (Maybe.maybeToList alongside) <> foldMap conditionFilters condition
+        CombatRestriction.CantBlockAlone (AloneUnless.MkAloneUnless affected alongside _ condition _) -> affectedSet affected <> unframed (Maybe.maybeToList alongside) <> foldMap conditionFilters condition
+        CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless _ _ condition) -> foldMap conditionFilters condition
+        -- The attackers a per-attacker bound counts against are an Affected.
+        CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless _ _ attackers condition) -> foldMap affectedSet attackers <> foldMap conditionFilters condition
 
 -- ALL THREE of a blocking requirement's Filter positions -- CR 509.1c's subject
 -- axis (Razorgrass Screen), its object axis (Lure) and the CR 604.2 clause the
@@ -6730,15 +6723,15 @@ oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout 
 -- one written as a bare Clue Create, offends, and so does a bare "create a Clue
 -- token" (Air Nomad Legacy) written flagged beside an investigate.
 investigateMisflagged :: Face.Face Card.Type.Card -> Bool
-investigateMisflagged face = length (filter says paragraphs) /= length (filter (not . null) flagged) || not (all (all makesClue) flagged)
-  where
-    paragraphs = Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))
-    says line = any (`elem` fmap Text.pack ["investigate", "investigates"]) (Text.split (not . Char.isAlpha) (Text.toLower line))
-    flagged = fmap (concatMap (Maybe.mapMaybe flaggedClue . effectWithNested)) (investigateUnits face)
-    flaggedClue effect = case effect of
-      Effect.Create c | Create.investigate c -> Just (Create.card c)
-      _ -> Nothing
-    makesClue token = any (elem Subtype.Clue . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
+investigateMisflagged face =
+  let paragraphs = Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))
+      says line = any (`elem` fmap Text.pack ["investigate", "investigates"]) (Text.split (not . Char.isAlpha) (Text.toLower line))
+      flagged = fmap (concatMap (Maybe.mapMaybe flaggedClue . effectWithNested)) (investigateUnits face)
+      flaggedClue effect = case effect of
+        Effect.Create c | Create.investigate c -> Just (Create.card c)
+        _ -> Nothing
+      makesClue token = any (elem Subtype.Clue . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
+   in length (filter says paragraphs) /= length (filter (not . null) flagged) || not (all (all makesClue) flagged)
 
 -- The effects of each ability or mode a face prints, one list per Oracle
 -- paragraph it is written in: each mode of its spell, rooms and printed and
@@ -6746,27 +6739,26 @@ investigateMisflagged face = length (filter says paragraphs) /= length (filter (
 -- effects are left to the reader to close over.
 investigateUnits :: Face.Face Card.Type.Card -> [[Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]]
 investigateUnits face =
-  Const.getConst
-    ( Children.faceChildren
-        Children.faceLeaves
-          { Children.faceModal = Const.Const . modalUnits,
-            Children.faceActivated = Children.activatedAbilityChildren units,
-            Children.faceReplacement = Children.printedReplacementChildren units,
-            Children.faceTriggered = Children.triggeredAbilityChildren units,
-            Children.faceRoom = Const.Const . modalUnits . DungeonRoom.ability
+  let modalUnits modal = Foldable.toList (Mode.allEffects (Modal.sharedMode modal)) : Modal.modeEffects modal
+      units =
+        Children.abilityLeaves
+          { Children.abilityModal = Const.Const . modalUnits,
+            Children.abilityReplacement = Const.Const . pure . replacementPrintedEffects
           }
-        face
-    )
-    <> concatMap (modalUnits . ActivatedAbility.modal) (grantedActivatedAbilities face)
-    <> concatMap (modalUnits . TriggeredAbility.modal) (grantedTriggeredAbilities face)
-    <> handActions face
-  where
-    modalUnits modal = Foldable.toList (Mode.allEffects (Modal.sharedMode modal)) : Modal.modeEffects modal
-    units =
-      Children.abilityLeaves
-        { Children.abilityModal = Const.Const . modalUnits,
-          Children.abilityReplacement = Const.Const . pure . replacementPrintedEffects
-        }
+   in Const.getConst
+        ( Children.faceChildren
+            Children.faceLeaves
+              { Children.faceModal = Const.Const . modalUnits,
+                Children.faceActivated = Children.activatedAbilityChildren units,
+                Children.faceReplacement = Children.printedReplacementChildren units,
+                Children.faceTriggered = Children.triggeredAbilityChildren units,
+                Children.faceRoom = Const.Const . modalUnits . DungeonRoom.ability
+              }
+            face
+        )
+        <> concatMap (modalUnits . ActivatedAbility.modal) (grantedActivatedAbilities face)
+        <> concatMap (modalUnits . TriggeredAbility.modal) (grantedTriggeredAbilities face)
+        <> handActions face
 
 anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
 anyFace p = any p . Card.Type.faces
@@ -6793,32 +6785,31 @@ data Surveyed = MkSurveyed
 
 survey :: Face.Face Card.Type.Card -> Surveyed
 survey card =
-  MkSurveyed
-    { surveyedFace = card,
-      surveyedFilters = cardFilters card,
-      surveyedEncoding = encoded,
-      surveyedStrings = stringLeaves encoded,
-      surveyedResolutionEffects = cardResolutionEffects card,
-      surveyedAuthoredEffects = cardAuthoredEffects card,
-      surveyedReplacementEffects = cardReplacementEffects card,
-      surveyedMinted = mintedFaces card,
-      surveyedDeclaredTargetSlots = declaredTargetSlots card,
-      surveyedBoundSlots = boundSlots card
-    }
-  where
-    encoded = encodeFace card
+  let encoded = encodeFace card
+   in MkSurveyed
+        { surveyedFace = card,
+          surveyedFilters = cardFilters card,
+          surveyedEncoding = encoded,
+          surveyedStrings = stringLeaves encoded,
+          surveyedResolutionEffects = cardResolutionEffects card,
+          surveyedAuthoredEffects = cardAuthoredEffects card,
+          surveyedReplacementEffects = cardReplacementEffects card,
+          surveyedMinted = mintedFaces card,
+          surveyedDeclaredTargetSlots = declaredTargetSlots card,
+          surveyedBoundSlots = boundSlots card
+        }
 
 -- How many times each string sits in this encoding as a value, never a key.
 stringLeaves :: Value.Value -> Map.Map Text.Text Int
-stringLeaves = go Map.empty
-  where
-    go acc value = case value of
-      Value.String t -> Map.insertWith (+) (String.unwrap t) 1 acc
-      Value.Array a -> Foldable.foldl' go acc (Array.unwrap a)
-      Value.Object o -> Foldable.foldl' (\m pair -> go m (Pair.value pair)) acc (Object.unwrap o)
-      Value.Null _ -> acc
-      Value.Boolean _ -> acc
-      Value.Number _ -> acc
+stringLeaves =
+  let go acc value = case value of
+        Value.String t -> Map.insertWith (+) (String.unwrap t) 1 acc
+        Value.Array a -> Foldable.foldl' go acc (Array.unwrap a)
+        Value.Object o -> Foldable.foldl' (\m pair -> go m (Pair.value pair)) acc (Object.unwrap o)
+        Value.Null _ -> acc
+        Value.Boolean _ -> acc
+        Value.Number _ -> acc
+   in go Map.empty
 
 -- How many times a string sits in a face's encoding as a value: an atom's
 -- codec tag, counted as FilterPositionLintSpec.jsonAtoms counts it.

@@ -130,133 +130,135 @@ namesSelf c = case c of
 -- untapped creature you control", "Pay {E}{E}", "Flip a coin" (CR 701.21a,
 -- CR 701.9a, CR 118.1, CR 107.14, CR 705.1).
 component :: Text.Text -> (k -> [Text.Text]) -> CostComponent.CostComponent k -> [Text.Text]
-component self named c = case c of
-  CostComponent.TapThis -> [braced (Text.pack "T")]
-  CostComponent.UntapThis -> [braced (Text.pack "Q")]
-  CostComponent.ExertThis -> [Text.pack "Exert " <> self]
-  CostComponent.SacrificeThis -> [Text.pack "Sacrifice " <> self]
-  CostComponent.PayLife (CostAmount.Fixed n) -> [Text.pack ("Pay " <> show n <> " life")]
-  CostComponent.PayLife (CostAmount.Announced _) -> [Text.pack "Pay X life"]
-  CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) f axes) -> do
-    p <- Filter.phrase f named
-    fmap (Text.pack "Sacrifice " <>) (some (toInteger n) (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) (Filter.merge p (Filter.MkPhrase [] [] (fmap Filter.apart (Set.toList axes)))))
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _) -> [Text.pack "Discard your hand"]
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.AtRandom) -> do
-    p <- Filter.phrase f named
-    fmap (\phrase -> Text.pack "Discard " <> phrase <> Text.pack " at random") (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] [])))
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.ByChoice) -> do
-    p <- Filter.phrase f named
-    fmap (Text.pack "Discard " <>) (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] [])))
-      <> do
-        Monad.guard (n == 1)
-        Filter.Type.Or [left, right] <- [f]
-        one <- singular named card left
-        other <- singular named card right
-        -- Free: an article on the second too (Steamcore Scholar).
-        others <- [other, Prose.article other <> Text.pack " " <> other]
-        pure (Text.pack "Discard " <> Prose.article one <> Text.pack " " <> one <> Text.pack " or " <> others)
-  CostComponent.Blight (CostAmount.Fixed n) -> [Text.pack ("Blight " <> show n)]
-  CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->
-    fmap (Text.pack "Get " <>) (counted (playerCounterWord kind <> Text.pack " ") (toInteger n))
-  -- A loyalty symbol, its minus a minus sign (CR 107.7, CR 606.4).
-  CostComponent.AddLoyaltyToThis 0 -> [Text.pack "[0]"]
-  CostComponent.AddLoyaltyToThis n -> [Text.pack ("[+" <> show n <> "]")]
-  CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed n) | n > 0 -> [Text.pack ("[\8722" <> show n <> "]")]
-  CostComponent.RemoveLoyaltyFromThis (CostAmount.Announced _) -> [Text.pack "[\8722X]"]
-  CostComponent.ReturnThis -> [Text.pack "Return " <> self <> Text.pack " to its owner's hand"]
-  CostComponent.RevealThis -> [Text.pack "Reveal " <> self <> Text.pack " from your hand"]
-  CostComponent.FlipCoin -> [Text.pack "Flip a coin"]
-  CostComponent.PayManaCostOf Hop.Itself -> [Text.pack "Pay " <> self <> Text.pack "'s mana cost"]
-  CostComponent.PayManaCostOf Hop.Host -> fmap (\noun -> Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost") ["creature", "artifact", "enchantment", "land", "permanent"]
-  CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom zone destination) -> case (zone, destination) of
-    (Zone.Battlefield, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self]
-    (Zone.Battlefield, GraveyardCostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " on the bottom of its owner's library"]
-    (Zone.Graveyard, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your graveyard"]
-    (Zone.Hand, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your hand"]
-    (Zone.Graveyard, GraveyardCostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " from your graveyard on the bottom of your library"]
-    _ -> []
-  CostComponent.PayEnergy (CostAmount.Fixed n) | n > 0 -> [Text.pack "Pay " <> foldMap (const energy) [1 .. n]]
-  CostComponent.PayEnergy (CostAmount.Announced _) -> [Text.pack "Pay X " <> energy]
-  CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) f sharing becoming) | not sharing || n > 1 -> do
-    -- Free: "two artifacts and/or creatures" (Adaptive Gemguard).
-    p <- ListUtils.nubOrd (Filter.phrase f named <> Filter.phraseJoining Filter.Inclusive f named)
-    turned <- some (toInteger n) permanent p
-    let verb = case becoming of
-          TapState.Tapped -> Text.pack "Tap "
-          TapState.Untapped -> Text.pack "Untap "
-    [verb <> turned <> (if sharing then Text.pack " that share a creature type" else Text.empty)]
-  CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) f destination scope) -> do
-    p <- Filter.phrase f named
-    moved <- some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] []))
-    case (destination, scope) of
-      (GraveyardCostDestination.Exile, PlayerScope.Related PlayerRelation.You) -> [Text.pack "Exile " <> moved <> Text.pack " from your graveyard"]
-      (GraveyardCostDestination.LibraryBottom, PlayerScope.Related PlayerRelation.You) -> [Text.pack "Put " <> moved <> Text.pack " from your graveyard on the bottom of your library"]
-      _ -> []
-  CostComponent.RemoveCountersFromThis (CountersOnThis.MkCountersOnThis kind (CostAmount.Fixed n) Nothing) -> do
-    word <- counterWord named kind
-    removed <- counted (word <> Text.pack " ") (toInteger n)
-    [Text.pack "Remove " <> removed <> Text.pack " from " <> self]
-  CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents amount which f spread) -> do
-    word <- case which of
-      WhichCounters.OfKind kind -> fmap (<> Text.pack " ") (counterWord named kind)
-      WhichCounters.OfAnyKind -> [Text.empty]
-    removed <- case (spread, amount) of
-      (_, ObjectCount.Every) -> [Text.pack "all " <> word <> Text.pack "counters"]
-      (CounterSpread.FromAmongAtLeast, ObjectCount.Exactly (CostAmount.Fixed 0)) -> [Text.pack "any number of " <> word <> Text.pack "counters"]
-      (CounterSpread.FromAmongAtLeast, ObjectCount.Exactly (CostAmount.Fixed 1)) -> [Text.pack "one or more " <> word <> Text.pack "counters"]
-      (CounterSpread.FromAmongAtLeast, _) -> []
-      -- Refused by Parun.Codec.CountersFromPermanents.
-      (CounterSpread.FromAmongAtMost, _) -> []
-      (_, ObjectCount.Exactly (CostAmount.Fixed n)) -> counted word (toInteger n)
-      (_, ObjectCount.Exactly (CostAmount.Announced _)) -> [Text.pack "X " <> word <> Text.pack "counters"]
-    from <- case (f, spread) of
-      (Filter.Type.IsSource, _) -> [self]
-      (_, CounterSpread.FromOne) -> some 1 permanent =<< Filter.phrase f named
-      _ -> fmap (Text.pack "among " <>) (Filter.describe Filter.Plural permanent =<< Filter.phrase f named)
-    [Text.pack "Remove " <> removed <> Text.pack " from " <> from]
-  _ -> []
-  where
-    card = Filter.MkNoun (Text.pack "card") (Just (Text.pack "cards"))
-    permanent = Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))
-    energy = braced (Text.pack "E")
+component self named c =
+  let card = Filter.MkNoun (Text.pack "card") (Just (Text.pack "cards"))
+      permanent = Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))
+      energy = braced (Text.pack "E")
+   in case c of
+        CostComponent.TapThis -> [braced (Text.pack "T")]
+        CostComponent.UntapThis -> [braced (Text.pack "Q")]
+        CostComponent.ExertThis -> [Text.pack "Exert " <> self]
+        CostComponent.SacrificeThis -> [Text.pack "Sacrifice " <> self]
+        CostComponent.PayLife (CostAmount.Fixed n) -> [Text.pack ("Pay " <> show n <> " life")]
+        CostComponent.PayLife (CostAmount.Announced _) -> [Text.pack "Pay X life"]
+        CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) f axes) -> do
+          p <- Filter.phrase f named
+          fmap (Text.pack "Sacrifice " <>) (some (toInteger n) (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) (Filter.merge p (Filter.MkPhrase [] [] (fmap Filter.apart (Set.toList axes)))))
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _) -> [Text.pack "Discard your hand"]
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.AtRandom) -> do
+          p <- Filter.phrase f named
+          fmap (\phrase -> Text.pack "Discard " <> phrase <> Text.pack " at random") (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] [])))
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.ByChoice) -> do
+          p <- Filter.phrase f named
+          fmap (Text.pack "Discard " <>) (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] [])))
+            <> do
+              Monad.guard (n == 1)
+              Filter.Type.Or [left, right] <- [f]
+              one <- singular named card left
+              other <- singular named card right
+              -- Free: an article on the second too (Steamcore Scholar).
+              others <- [other, Prose.article other <> Text.pack " " <> other]
+              pure (Text.pack "Discard " <> Prose.article one <> Text.pack " " <> one <> Text.pack " or " <> others)
+        CostComponent.Blight (CostAmount.Fixed n) -> [Text.pack ("Blight " <> show n)]
+        CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->
+          fmap (Text.pack "Get " <>) (counted (playerCounterWord kind <> Text.pack " ") (toInteger n))
+        -- A loyalty symbol, its minus a minus sign (CR 107.7, CR 606.4).
+        CostComponent.AddLoyaltyToThis 0 -> [Text.pack "[0]"]
+        CostComponent.AddLoyaltyToThis n -> [Text.pack ("[+" <> show n <> "]")]
+        CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed n) | n > 0 -> [Text.pack ("[\8722" <> show n <> "]")]
+        CostComponent.RemoveLoyaltyFromThis (CostAmount.Announced _) -> [Text.pack "[\8722X]"]
+        CostComponent.ReturnThis -> [Text.pack "Return " <> self <> Text.pack " to its owner's hand"]
+        CostComponent.RevealThis -> [Text.pack "Reveal " <> self <> Text.pack " from your hand"]
+        CostComponent.FlipCoin -> [Text.pack "Flip a coin"]
+        CostComponent.PayManaCostOf Hop.Itself -> [Text.pack "Pay " <> self <> Text.pack "'s mana cost"]
+        CostComponent.PayManaCostOf Hop.Host -> fmap (\noun -> Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost") ["creature", "artifact", "enchantment", "land", "permanent"]
+        CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom zone destination) -> case (zone, destination) of
+          (Zone.Battlefield, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self]
+          (Zone.Battlefield, GraveyardCostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " on the bottom of its owner's library"]
+          (Zone.Graveyard, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your graveyard"]
+          (Zone.Hand, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your hand"]
+          (Zone.Graveyard, GraveyardCostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " from your graveyard on the bottom of your library"]
+          _ -> []
+        CostComponent.PayEnergy (CostAmount.Fixed n) | n > 0 -> [Text.pack "Pay " <> foldMap (const energy) [1 .. n]]
+        CostComponent.PayEnergy (CostAmount.Announced _) -> [Text.pack "Pay X " <> energy]
+        CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) f sharing becoming) | not sharing || n > 1 -> do
+          -- Free: "two artifacts and/or creatures" (Adaptive Gemguard).
+          p <- ListUtils.nubOrd (Filter.phrase f named <> Filter.phraseJoining Filter.Inclusive f named)
+          turned <- some (toInteger n) permanent p
+          let verb = case becoming of
+                TapState.Tapped -> Text.pack "Tap "
+                TapState.Untapped -> Text.pack "Untap "
+          [verb <> turned <> (if sharing then Text.pack " that share a creature type" else Text.empty)]
+        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) f destination scope) -> do
+          p <- Filter.phrase f named
+          moved <- some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] []))
+          case (destination, scope) of
+            (GraveyardCostDestination.Exile, PlayerScope.Related PlayerRelation.You) -> [Text.pack "Exile " <> moved <> Text.pack " from your graveyard"]
+            (GraveyardCostDestination.LibraryBottom, PlayerScope.Related PlayerRelation.You) -> [Text.pack "Put " <> moved <> Text.pack " from your graveyard on the bottom of your library"]
+            _ -> []
+        CostComponent.RemoveCountersFromThis (CountersOnThis.MkCountersOnThis kind (CostAmount.Fixed n) Nothing) -> do
+          word <- counterWord named kind
+          removed <- counted (word <> Text.pack " ") (toInteger n)
+          [Text.pack "Remove " <> removed <> Text.pack " from " <> self]
+        CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents amount which f spread) -> do
+          word <- case which of
+            WhichCounters.OfKind kind -> fmap (<> Text.pack " ") (counterWord named kind)
+            WhichCounters.OfAnyKind -> [Text.empty]
+          removed <- case (spread, amount) of
+            (_, ObjectCount.Every) -> [Text.pack "all " <> word <> Text.pack "counters"]
+            (CounterSpread.FromAmongAtLeast, ObjectCount.Exactly (CostAmount.Fixed 0)) -> [Text.pack "any number of " <> word <> Text.pack "counters"]
+            (CounterSpread.FromAmongAtLeast, ObjectCount.Exactly (CostAmount.Fixed 1)) -> [Text.pack "one or more " <> word <> Text.pack "counters"]
+            (CounterSpread.FromAmongAtLeast, _) -> []
+            -- Refused by Parun.Codec.CountersFromPermanents.
+            (CounterSpread.FromAmongAtMost, _) -> []
+            (_, ObjectCount.Exactly (CostAmount.Fixed n)) -> counted word (toInteger n)
+            (_, ObjectCount.Exactly (CostAmount.Announced _)) -> [Text.pack "X " <> word <> Text.pack "counters"]
+          from <- case (f, spread) of
+            (Filter.Type.IsSource, _) -> [self]
+            (_, CounterSpread.FromOne) -> some 1 permanent =<< Filter.phrase f named
+            _ -> fmap (Text.pack "among " <>) (Filter.describe Filter.Plural permanent =<< Filter.phrase f named)
+          [Text.pack "Remove " <> removed <> Text.pack " from " <> from]
+        _ -> []
 
 -- | So many counters, the kind's word given with its trailing space or empty
 -- for counters of any kind: "a +1/+1 counter", "three counters" (CR 122.1).
 counted :: Text.Text -> Integer -> [Text.Text]
-counted word n
-  | n == 1 = [Prose.article single <> Text.pack " " <> single]
-  | n > 1 = [Prose.cardinal n <> Text.pack " " <> word <> Text.pack "counters"]
-  | otherwise = []
-  where
-    single = word <> Text.pack "counter"
+counted word n =
+  let single = word <> Text.pack "counter"
+   in if n == 1
+        then [Prose.article single <> Text.pack " " <> single]
+        else
+          if n > 1
+            then [Prose.cardinal n <> Text.pack " " <> word <> Text.pack "counters"]
+            else []
 
 -- | A counter's kind as the word before "counter": "+1/+1", "flying" (CR
 -- 122.1).
 counterWord :: (k -> [Text.Text]) -> CounterKind.CounterKind k -> [Text.Text]
-counterWord named kind = case kind of
-  CounterKind.PlusOnePlusOne -> [Text.pack "+1/+1"]
-  CounterKind.MinusOneMinusOne -> [Text.pack "-1/-1"]
-  CounterKind.Keyword k -> named k
-  CounterKind.UnsafePowerToughness p t -> [signed t p <> Text.pack "/" <> signed p t]
-  CounterKind.Named n -> [CounterName.unwrap n]
-  CounterKind.Loyalty -> [Text.pack "loyalty"]
-  CounterKind.Lore -> [Text.pack "lore"]
-  CounterKind.Defense -> [Text.pack "defense"]
-  CounterKind.Time -> [Text.pack "time"]
-  CounterKind.Fade -> [Text.pack "fade"]
-  CounterKind.Age -> [Text.pack "age"]
-  CounterKind.Shield -> [Text.pack "shield"]
-  CounterKind.Finality -> [Text.pack "finality"]
-  CounterKind.Stun -> [Text.pack "stun"]
-  CounterKind.Level -> [Text.pack "level"]
-  CounterKind.Hone -> [Text.pack "hone"]
-  where
-    -- A +X/+Y counter's half, "-0" where the other half is negative.
-    signed other n
-      | n > 0 = Text.pack ("+" <> show n)
-      | n < 0 = Text.pack (show n)
-      | other < 0 = Text.pack "-0"
-      | otherwise = Text.pack "+0"
+counterWord named kind =
+  let -- A +X/+Y counter's half, "-0" where the other half is negative.
+      signed other n
+        | n > 0 = Text.pack ("+" <> show n)
+        | n < 0 = Text.pack (show n)
+        | other < 0 = Text.pack "-0"
+        | otherwise = Text.pack "+0"
+   in case kind of
+        CounterKind.PlusOnePlusOne -> [Text.pack "+1/+1"]
+        CounterKind.MinusOneMinusOne -> [Text.pack "-1/-1"]
+        CounterKind.Keyword k -> named k
+        CounterKind.UnsafePowerToughness p t -> [signed t p <> Text.pack "/" <> signed p t]
+        CounterKind.Named n -> [CounterName.unwrap n]
+        CounterKind.Loyalty -> [Text.pack "loyalty"]
+        CounterKind.Lore -> [Text.pack "lore"]
+        CounterKind.Defense -> [Text.pack "defense"]
+        CounterKind.Time -> [Text.pack "time"]
+        CounterKind.Fade -> [Text.pack "fade"]
+        CounterKind.Age -> [Text.pack "age"]
+        CounterKind.Shield -> [Text.pack "shield"]
+        CounterKind.Finality -> [Text.pack "finality"]
+        CounterKind.Stun -> [Text.pack "stun"]
+        CounterKind.Level -> [Text.pack "level"]
+        CounterKind.Hone -> [Text.pack "hone"]
 
 -- | A player counter's kind as the word before "counter": "poison" (CR 122.1).
 playerCounterWord :: PlayerCounterKind.PlayerCounterKind -> Text.Text
@@ -321,19 +323,19 @@ payment self named c = case (Cost.mana c, Cost.components c) of
 -- second repeats a shared "pay": "pays {1} or 1 life" (Erosion), "sacrifices a
 -- creature of their choice or pays 3 life" (Indulgent Tormentor).
 paymentChoice :: Text.Text -> (k -> [Text.Text]) -> NonEmpty.NonEmpty (Cost.Cost k) -> [(Text.Text, Text.Text)]
-paymentChoice self named options = case options of
-  only :| [] -> payment self named only
-  one :| [other] -> do
-    (second, third) <- payment self named one
-    (second', third') <- payment self named other
-    let either' a b = a <> Text.pack " or " <> b
-    case (Text.stripPrefix verb second, Text.stripPrefix verb second') of
-      (Just _, Just rest) -> [(either' second rest, either' third rest)]
-      _ -> []
-      <> [(either' second second', either' third third')]
-  _ -> []
-  where
-    verb = Text.pack "pay "
+paymentChoice self named options =
+  let verb = Text.pack "pay "
+   in case options of
+        only :| [] -> payment self named only
+        one :| [other] -> do
+          (second, third) <- payment self named one
+          (second', third') <- payment self named other
+          let either' a b = a <> Text.pack " or " <> b
+          case (Text.stripPrefix verb second, Text.stripPrefix verb second') of
+            (Just _, Just rest) -> [(either' second rest, either' third rest)]
+            _ -> []
+            <> [(either' second second', either' third third')]
+        _ -> []
 
 -- | A cost following a keyword: "Echo {1}{G}" for a cost of mana alone, and
 -- otherwise the cost as a sentence after a dash, "Ward--Pay 3 life." (CR

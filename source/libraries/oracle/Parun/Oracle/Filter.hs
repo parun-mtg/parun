@@ -241,11 +241,11 @@ opponentControls = MkQualifier (Text.pack "an opponent controls") (Text.pack "yo
 -- | A phrase as a count reads it, singular after "for each": "for each tapped
 -- land your opponents control" (Mana Geyser), never "an opponent controls".
 counted :: Phrase -> Phrase
-counted p = p {qualifiers = fmap theirs (qualifiers p)}
-  where
-    theirs q
-      | q == opponentControls = MkQualifier (many q) (many q)
-      | otherwise = q
+counted p =
+  let theirs q
+        | q == opponentControls = MkQualifier (many q) (many q)
+        | otherwise = q
+   in p {qualifiers = fmap theirs (qualifiers p)}
 
 qualifier :: Text.Text -> Text.Text -> Phrase
 qualifier o m = MkPhrase [] [] [MkQualifier o m]
@@ -255,16 +255,15 @@ qualifier o m = MkPhrase [] [] [MkQualifier o m]
 -- mana values" (Long Rest), "with different controllers" (Cloud's Limit Break).
 apart :: DifferentIn.DifferentIn -> Qualifier
 apart axis =
-  let words_ = Text.pack ("with different " <> axisWords)
-   in MkQualifier words_ words_
-  where
-    axisWords = case axis of
-      DifferentIn.Names -> "names"
-      DifferentIn.Powers -> "powers"
-      DifferentIn.ManaValues -> "mana values"
-      DifferentIn.Toughnesses -> "toughnesses"
-      DifferentIn.CardTypes -> "card types"
-      DifferentIn.Controllers -> "controllers"
+  let axisWords = case axis of
+        DifferentIn.Names -> "names"
+        DifferentIn.Powers -> "powers"
+        DifferentIn.ManaValues -> "mana values"
+        DifferentIn.Toughnesses -> "toughnesses"
+        DifferentIn.CardTypes -> "card types"
+        DifferentIn.Controllers -> "controllers"
+   in let words_ = Text.pack ("with different " <> axisWords)
+       in MkQualifier words_ words_
 
 -- | The card type a filter names, if that is all it names.
 cardTypeOf :: Filter.Filter k -> Maybe CardType.CardType

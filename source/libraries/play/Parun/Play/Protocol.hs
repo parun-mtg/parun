@@ -194,39 +194,39 @@ questionOf gs prompt =
 -- only to the spell's or ability's own, on the stack, and not to a mana
 -- ability's or a special action's X its payment asks.
 withdrawalOf :: GameState.GameState -> Prompt.Prompt r -> Maybe r
-withdrawalOf gs prompt
-  | Maybe.isNothing (Scratch.keptFaceDown (GameState.scratch gs)) = Nothing
-  | otherwise = case prompt of
-      Prompt.ChooseTargets _ chooser oid slots
-        | own chooser oid,
-          Just slot <- Set.lookupMin (Map.keysSet slots) ->
-            Just (Map.singleton slot (Set.singleton (Recipient.ToObject oid)))
-      Prompt.AnnounceTargets _ chooser oid offers
-        | own chooser oid,
-          Just (slot, (_, legal)) <- Map.lookupMin offers ->
-            Just (Map.singleton slot (Natural.length legal + 1))
-      Prompt.ChooseDivision _ divider oid _ _
-        | own divider oid -> Just Map.empty
-      Prompt.ChooseModes _ chooser oid legal _
-        | own chooser oid ->
-            Just (Seq.singleton (ModeIndex.MkModeIndex (maybe 0 ((+ 1) . ModeIndex.unwrap) (Set.lookupMax legal))))
-      Prompt.ChooseCost _ caster oid _ _ CostStep.Announcement
-        | own caster oid -> Just CandidateCost.unpayable
-      Prompt.ChooseManaSource _ payer _ _ (Just oid)
-        | own payer oid -> Just Nothing
-      Prompt.ChooseSplice _ caster oid ((card, _) : _)
-        | own caster oid -> Just [card, card]
-      Prompt.ChooseKicker _ caster oid _ _ _
-        | own caster oid -> Just KickerDecision.Withdraws
-      Prompt.ChooseX _ caster oid _ _ _
-        | own caster oid && Game.zoneOf oid gs == Just Zone.Stack -> Just XDecision.Withdraws
-      Prompt.ChooseEntwine _ caster oid _
-        | own caster oid -> Just EntwineDecision.Withdraws
-      Prompt.ChooseBuyback _ caster oid _
-        | own caster oid -> Just BuybackDecision.Withdraws
-      _ -> Nothing
-  where
-    own pid oid = Projection.View.controllerOf oid gs == Just pid
+withdrawalOf gs prompt =
+  let own pid oid = Projection.View.controllerOf oid gs == Just pid
+   in if Maybe.isNothing (Scratch.keptFaceDown (GameState.scratch gs))
+        then Nothing
+        else case prompt of
+          Prompt.ChooseTargets _ chooser oid slots
+            | own chooser oid,
+              Just slot <- Set.lookupMin (Map.keysSet slots) ->
+                Just (Map.singleton slot (Set.singleton (Recipient.ToObject oid)))
+          Prompt.AnnounceTargets _ chooser oid offers
+            | own chooser oid,
+              Just (slot, (_, legal)) <- Map.lookupMin offers ->
+                Just (Map.singleton slot (Natural.length legal + 1))
+          Prompt.ChooseDivision _ divider oid _ _
+            | own divider oid -> Just Map.empty
+          Prompt.ChooseModes _ chooser oid legal _
+            | own chooser oid ->
+                Just (Seq.singleton (ModeIndex.MkModeIndex (maybe 0 ((+ 1) . ModeIndex.unwrap) (Set.lookupMax legal))))
+          Prompt.ChooseCost _ caster oid _ _ CostStep.Announcement
+            | own caster oid -> Just CandidateCost.unpayable
+          Prompt.ChooseManaSource _ payer _ _ (Just oid)
+            | own payer oid -> Just Nothing
+          Prompt.ChooseSplice _ caster oid ((card, _) : _)
+            | own caster oid -> Just [card, card]
+          Prompt.ChooseKicker _ caster oid _ _ _
+            | own caster oid -> Just KickerDecision.Withdraws
+          Prompt.ChooseX _ caster oid _ _ _
+            | own caster oid && Game.zoneOf oid gs == Just Zone.Stack -> Just XDecision.Withdraws
+          Prompt.ChooseEntwine _ caster oid _
+            | own caster oid -> Just EntwineDecision.Withdraws
+          Prompt.ChooseBuyback _ caster oid _
+            | own caster oid -> Just BuybackDecision.Withdraws
+          _ -> Nothing
 
 decodeAnswer :: Prompt.Prompt r -> R.Reply -> Either Text.Text r
 decodeAnswer prompt = resolve . Reply.decode (Reply.shapeOf prompt)
@@ -262,22 +262,22 @@ idOf label =
 -- two seats it is PlayOrDraw, Play or Draw; among more, ChooseStarter, a
 -- seat's id. Nothing at the end of input.
 playOrDraw :: (Monad m) => Exchange m -> PlayerId.PlayerId -> NonEmpty.NonEmpty PlayerId.PlayerId -> m (Maybe PlayerId.PlayerId)
-playOrDraw send seat seats = go Nothing
-  where
-    (kind, choices, expected)
-      | length seats <= 2 = (Text.pack "PlayOrDraw", [(Text.pack "Play", seat), (Text.pack "Draw", next)], Text.pack "expected Play or Draw")
-      | otherwise = (Text.pack "ChooseStarter", fmap (\pid -> (Text.pack (show (PlayerId.unwrap pid)), pid)) (NonEmpty.toList seats), Text.pack "expected a seat's id")
-    next = nextSeat seat seats
-    question = Question.MkQuestion seat kind (R.Array (fmap (R.Text . fst) choices)) Nothing Nothing
-    go problem = do
-      sent <- send (Request.MkRequest Nothing question problem 0)
-      case fmap (>>= chosen) sent of
-        Nothing -> pure Nothing
-        Just (Right pid) -> pure (Just pid)
-        Just (Left again) -> go (Just again)
-    chosen reply = case reply of
-      R.Text word | Just pid <- lookup word choices -> Right pid
-      _ -> Left expected
+playOrDraw send seat seats =
+  let (kind, choices, expected)
+        | length seats <= 2 = (Text.pack "PlayOrDraw", [(Text.pack "Play", seat), (Text.pack "Draw", next)], Text.pack "expected Play or Draw")
+        | otherwise = (Text.pack "ChooseStarter", fmap (\pid -> (Text.pack (show (PlayerId.unwrap pid)), pid)) (NonEmpty.toList seats), Text.pack "expected a seat's id")
+      next = nextSeat seat seats
+      question = Question.MkQuestion seat kind (R.Array (fmap (R.Text . fst) choices)) Nothing Nothing
+      go problem = do
+        sent <- send (Request.MkRequest Nothing question problem 0)
+        case fmap (>>= chosen) sent of
+          Nothing -> pure Nothing
+          Just (Right pid) -> pure (Just pid)
+          Just (Left again) -> go (Just again)
+      chosen reply = case reply of
+        R.Text word | Just pid <- lookup word choices -> Right pid
+        _ -> Left expected
+   in go Nothing
 
 -- | The seat after `seat` in turn order among `seats`, the first after the
 -- last.

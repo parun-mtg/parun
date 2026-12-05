@@ -11,33 +11,32 @@ import qualified Parun.Types.Pool as Pool
 -- are unaffected, since Common.nullary IS Common.tagged with no value.
 codec :: Codec.Codec Pool.Pool
 codec =
-  Arm.tagged
-    tagOf
-    [ Arm.nullary "Creatures" Pool.Creatures,
-      Arm.nullary "Players" Pool.Players,
-      Arm.nullary "AnyTarget" Pool.AnyTarget,
-      Arm.nullary "Permanents" Pool.Permanents,
-      Arm.nullary "Spells" Pool.Spells,
-      Arm.nullary "Abilities" Pool.Abilities,
-      Arm.nullary "SpellsAndPermanents" Pool.SpellsAndPermanents,
-      Arm.nullary "SpellsAndAbilities" Pool.SpellsAndAbilities,
-      Arm.nullary "PlayersAndPlaneswalkers" Pool.PlayersAndPlaneswalkers,
-      Arm.nullary "PermanentsAndPlayers" Pool.PermanentsAndPlayers,
-      Arm.payload "CardsInGraveyard" ZoneScope.codec Pool.CardsInGraveyard (\x -> case x of Pool.CardsInGraveyard y -> Just y; _ -> Nothing),
-      -- Nullary: CR 400.1's shared zones have no per-player copy for a payload
-      -- to select among.
-      Arm.nullary "CardsInExile" Pool.CardsInExile,
-      Arm.nullary "CardsInAnte" Pool.CardsInAnte,
-      -- One arm per GraveyardPartner, told apart by the tag alone as
-      -- Parun.Codec.ZoneScope's slot-named arms are: each carries only the
-      -- graveyard half's ZoneScope.
-      partnerArm "CreaturesAndCardsInGraveyard" GraveyardPartner.BattlefieldCreatures,
-      partnerArm "CardsInGraveyardAndExile" GraveyardPartner.ExiledCards,
-      partnerArm "SpellsPermanentsAndCardsInGraveyard" GraveyardPartner.SpellsAndPermanents
-    ]
-  where
-    partnerArm tag partner =
-      Arm.payload tag ZoneScope.codec (Pool.CardsInGraveyardAnd partner) (\x -> case x of Pool.CardsInGraveyardAnd p y | p == partner -> Just y; _ -> Nothing)
+  let partnerArm tag partner =
+        Arm.payload tag ZoneScope.codec (Pool.CardsInGraveyardAnd partner) (\x -> case x of Pool.CardsInGraveyardAnd p y | p == partner -> Just y; _ -> Nothing)
+   in Arm.tagged
+        tagOf
+        [ Arm.nullary "Creatures" Pool.Creatures,
+          Arm.nullary "Players" Pool.Players,
+          Arm.nullary "AnyTarget" Pool.AnyTarget,
+          Arm.nullary "Permanents" Pool.Permanents,
+          Arm.nullary "Spells" Pool.Spells,
+          Arm.nullary "Abilities" Pool.Abilities,
+          Arm.nullary "SpellsAndPermanents" Pool.SpellsAndPermanents,
+          Arm.nullary "SpellsAndAbilities" Pool.SpellsAndAbilities,
+          Arm.nullary "PlayersAndPlaneswalkers" Pool.PlayersAndPlaneswalkers,
+          Arm.nullary "PermanentsAndPlayers" Pool.PermanentsAndPlayers,
+          Arm.payload "CardsInGraveyard" ZoneScope.codec Pool.CardsInGraveyard (\x -> case x of Pool.CardsInGraveyard y -> Just y; _ -> Nothing),
+          -- Nullary: CR 400.1's shared zones have no per-player copy for a payload
+          -- to select among.
+          Arm.nullary "CardsInExile" Pool.CardsInExile,
+          Arm.nullary "CardsInAnte" Pool.CardsInAnte,
+          -- One arm per GraveyardPartner, told apart by the tag alone as
+          -- Parun.Codec.ZoneScope's slot-named arms are: each carries only the
+          -- graveyard half's ZoneScope.
+          partnerArm "CreaturesAndCardsInGraveyard" GraveyardPartner.BattlefieldCreatures,
+          partnerArm "CardsInGraveyardAndExile" GraveyardPartner.ExiledCards,
+          partnerArm "SpellsPermanentsAndCardsInGraveyard" GraveyardPartner.SpellsAndPermanents
+        ]
 
 tagOf :: Pool.Pool -> String
 tagOf x = case x of

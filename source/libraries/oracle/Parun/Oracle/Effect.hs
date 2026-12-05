@@ -118,36 +118,36 @@ modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
 -- Insight; CR 107.1c admits zero), a spell's board condition read with or
 -- without "as you cast this spell" (Flame of Anor; See Double prints neither).
 choose :: Target.Context -> ModeMemory.ModeMemory -> ModeSelection.ModeSelection -> Int -> [Text.Text]
-choose context memory selection count = case (memory, selection) of
-  (ModeMemory.ObjectLifetime, ModeSelection.ChooseExactly n) -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack " that hasn't been chosen \8212"]
-  (ModeMemory.ObjectLifetime, _) -> []
-  (ModeMemory.ThisTurn, ModeSelection.ChooseExactly n) -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack " that hasn't been chosen this turn \8212"]
-  (ModeMemory.ThisTurn, _) -> []
-  (ModeMemory.NoMemory, _) -> case selection of
-    ModeSelection.ChooseExactly n -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack " \8212"]
-    ModeSelection.ChooseExactlyWithRepeats n -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack ". You may choose the same mode more than once."]
-    ModeSelection.ChooseBetween b
-      | ChooseBetween.least b == 1, toInteger (ChooseBetween.most b) == toInteger count -> [Text.pack (if count == 2 then "Choose one or both \8212" else "Choose one or more \8212")]
-    ModeSelection.ChooseBetweenWithRepeats b
-      | ChooseBetween.least b == 0 -> [Text.pack "Choose up to " <> Prose.cardinal (toInteger (ChooseBetween.most b)) <> Text.pack ". You may choose the same mode more than once."]
-    ModeSelection.ChooseUpTo (Quantity.InSlot slot)
-      | slot == Target.xSlot -> [Text.pack "Choose up to X \8212"]
-    ModeSelection.ChoosePawprintsWithRepeats cp -> [Text.pack "Choose up to " <> Prose.cardinal (toInteger (ChoosePawprints.most cp)) <> Text.pack " {P} worth of modes. You may choose the same mode more than once."]
-    ModeSelection.ChooseInstead ci
-      | ModeSelection.ChooseExactly n <- ChooseInstead.ordinary ci -> do
-          (words', _) <- condition context (ChooseInstead.condition ci)
-          casting <-
-            Text.empty : (Monad.guard (elem (Text.pack "\n") (Target.breaks context)) *> [Text.pack " as you cast this spell"])
-          widened <- case ChooseInstead.instead ci of
-            ModeSelection.ChooseExactly k | k > n -> [Text.pack "choose " <> many k]
-            ModeSelection.ChooseBetween b | ChooseBetween.least b == 1, n == 1, toInteger (ChooseBetween.most b) == toInteger count, count > 2 -> [Text.pack "choose one or more"]
-            ModeSelection.ChooseBetween b | ChooseBetween.least b == 0, toInteger (ChooseBetween.most b) == toInteger count, count > 2 -> [Text.pack "choose any number"]
-            ModeSelection.ChooseBetween b | ChooseBetween.least b == n, ChooseBetween.most b > n -> [Text.pack "you may choose " <> many (ChooseBetween.most b)]
-            _ -> []
-          [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack ". If " <> words' <> casting <> Text.pack ", " <> widened <> Text.pack " instead."]
-    _ -> []
-  where
-    many k = if count == 2 && k == 2 then Text.pack "both" else Prose.cardinal (toInteger k)
+choose context memory selection count =
+  let many k = if count == 2 && k == 2 then Text.pack "both" else Prose.cardinal (toInteger k)
+   in case (memory, selection) of
+        (ModeMemory.ObjectLifetime, ModeSelection.ChooseExactly n) -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack " that hasn't been chosen \8212"]
+        (ModeMemory.ObjectLifetime, _) -> []
+        (ModeMemory.ThisTurn, ModeSelection.ChooseExactly n) -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack " that hasn't been chosen this turn \8212"]
+        (ModeMemory.ThisTurn, _) -> []
+        (ModeMemory.NoMemory, _) -> case selection of
+          ModeSelection.ChooseExactly n -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack " \8212"]
+          ModeSelection.ChooseExactlyWithRepeats n -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack ". You may choose the same mode more than once."]
+          ModeSelection.ChooseBetween b
+            | ChooseBetween.least b == 1, toInteger (ChooseBetween.most b) == toInteger count -> [Text.pack (if count == 2 then "Choose one or both \8212" else "Choose one or more \8212")]
+          ModeSelection.ChooseBetweenWithRepeats b
+            | ChooseBetween.least b == 0 -> [Text.pack "Choose up to " <> Prose.cardinal (toInteger (ChooseBetween.most b)) <> Text.pack ". You may choose the same mode more than once."]
+          ModeSelection.ChooseUpTo (Quantity.InSlot slot)
+            | slot == Target.xSlot -> [Text.pack "Choose up to X \8212"]
+          ModeSelection.ChoosePawprintsWithRepeats cp -> [Text.pack "Choose up to " <> Prose.cardinal (toInteger (ChoosePawprints.most cp)) <> Text.pack " {P} worth of modes. You may choose the same mode more than once."]
+          ModeSelection.ChooseInstead ci
+            | ModeSelection.ChooseExactly n <- ChooseInstead.ordinary ci -> do
+                (words', _) <- condition context (ChooseInstead.condition ci)
+                casting <-
+                  Text.empty : (Monad.guard (elem (Text.pack "\n") (Target.breaks context)) *> [Text.pack " as you cast this spell"])
+                widened <- case ChooseInstead.instead ci of
+                  ModeSelection.ChooseExactly k | k > n -> [Text.pack "choose " <> many k]
+                  ModeSelection.ChooseBetween b | ChooseBetween.least b == 1, n == 1, toInteger (ChooseBetween.most b) == toInteger count, count > 2 -> [Text.pack "choose one or more"]
+                  ModeSelection.ChooseBetween b | ChooseBetween.least b == 0, toInteger (ChooseBetween.most b) == toInteger count, count > 2 -> [Text.pack "choose any number"]
+                  ModeSelection.ChooseBetween b | ChooseBetween.least b == n, ChooseBetween.most b > n -> [Text.pack "you may choose " <> many (ChooseBetween.most b)]
+                  _ -> []
+                [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack ". If " <> words' <> casting <> Text.pack ", " <> widened <> Text.pack " instead."]
+          _ -> []
 
 -- | What precedes each mode, in printed order: a bullet, or under CR 700.2i
 -- the mode's pawprints (CR 107.18).
@@ -159,24 +159,24 @@ bullets selection = case selection of
 -- | The symbols a mode adds, when adding mana is all it does and it names no
 -- target.
 manaMode :: Mode.Mode Card.Card Continuous.Ability -> Maybe Text.Text
-manaMode m = case (Foldable.toList (Mode.clauses m), Map.null (Mode.targetSlots m)) of
-  ([c], True)
-    | c == (unridden c) {Clause.effects = Clause.effects c},
-      Just ps <- traverse addition (Foldable.toList (Clause.effects c)),
-      [Predicate.MkPredicate {Predicate.mana = Just (Predicate.Symbols symbols)}] <- List.foldr addedTogether [] ps ->
-        Just symbols
-  _ -> Nothing
-  where
-    addition e = case e of
-      Effect.AddMana a
-        | ManaAddition.player a == PlayerRef.Relative PlayerRelation.You,
-          ManaAddition.retention a == ManaRetention.Ordinary,
-          Maybe.isNothing (ManaAddition.restriction a),
-          Maybe.isNothing (ManaAddition.rider a),
-          Maybe.isNothing (ManaAddition.whenSpent a),
-          [(Predicate.Symbols symbols, _)] <- Player.added (ManaAddition.production a) (ManaAddition.count a) ->
-            Just (Predicate.MkPredicate Nothing (Text.pack "add " <> symbols) [] [] (Just (Predicate.Symbols symbols)) False)
-      _ -> Nothing
+manaMode m =
+  let addition e = case e of
+        Effect.AddMana a
+          | ManaAddition.player a == PlayerRef.Relative PlayerRelation.You,
+            ManaAddition.retention a == ManaRetention.Ordinary,
+            Maybe.isNothing (ManaAddition.restriction a),
+            Maybe.isNothing (ManaAddition.rider a),
+            Maybe.isNothing (ManaAddition.whenSpent a),
+            [(Predicate.Symbols symbols, _)] <- Player.added (ManaAddition.production a) (ManaAddition.count a) ->
+              Just (Predicate.MkPredicate Nothing (Text.pack "add " <> symbols) [] [] (Just (Predicate.Symbols symbols)) False)
+        _ -> Nothing
+   in case (Foldable.toList (Mode.clauses m), Map.null (Mode.targetSlots m)) of
+        ([c], True)
+          | c == (unridden c) {Clause.effects = Clause.effects c},
+            Just ps <- traverse addition (Foldable.toList (Clause.effects c)),
+            [Predicate.MkPredicate {Predicate.mana = Just (Predicate.Symbols symbols)}] <- List.foldr addedTogether [] ps ->
+              Just symbols
+        _ -> Nothing
 
 -- | A mode whose first instruction adds mana and which does more after it,
 -- split there: the symbols that instruction adds, and the mode without it.
@@ -197,38 +197,38 @@ unridden c = c {Clause.ifTaken = Nothing, Clause.condition = Nothing, Clause.orE
 -- 601.2c): a slot named twice, or never, means the text is not the mode's.
 -- A spell's sentences are separated as the context's breaks allow.
 mode :: Target.Context -> Mode.Mode Card.Card Continuous.Ability -> [Text.Text]
-mode context m = named' <> chosen
-  where
-    inner = context {Target.slots = Mode.targetSlots m}
-    clauses' = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses m))
-    named' = do
-      rendered <- steps inner clauses'
-      Monad.guard (List.sort (concatMap snd rendered) == Map.keys (Mode.targetSlots m))
-      case fmap fst rendered of
-        [] -> [Text.empty]
-        first : rest -> Monad.foldM (followedBy context) first rest
-    -- A mode's one player target that its first instruction, unconditioned,
-    -- does not read is announced first, and "the chosen player" after (Haunt
-    -- the Network's "Choose target opponent. Create two ... Then the chosen
-    -- player loses X life"). Free: so announced, or named where an
-    -- instruction reads it.
-    chosen = do
-      Monad.guard (Map.size (Mode.targetSlots m) == 1)
-      (s, slot) <- Map.toList (Mode.targetSlots m)
-      (_, c) <- take 1 clauses'
-      e <- Maybe.maybeToList (Seq.lookup 0 (Clause.effects c))
-      -- The first instruction must render without the slot: one that renders
-      -- nothing names no slot only by failing (Archon of Cruelty's "target
-      -- opponent sacrifices ...").
-      let alone = clause inner c {Clause.effects = Seq.singleton e}
-      Monad.guard (TargetSlot.pool slot == Pool.Players && c == unridden c && not (null alone) && notElem s (concatMap snd alone))
-      announced <- Target.target inner s
-      rendered <- steps inner {Target.bound = Map.insert s (Text.pack "the chosen player") (Target.bound inner)} clauses'
-      Monad.guard (all (null . snd) rendered && any (Text.isInfixOf (Text.pack "the chosen player") . fst) rendered)
-      (first, rest) <- Maybe.maybeToList (List.uncons (fmap fst rendered))
-      body <- Monad.foldM (followedBy context) first rest
-      separator <- Target.breaks context
-      [Prose.sentence (Text.pack "choose " <> Target.wording announced) <> separator <> body]
+mode context m =
+  let inner = context {Target.slots = Mode.targetSlots m}
+      clauses' = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses m))
+      named' = do
+        rendered <- steps inner clauses'
+        Monad.guard (List.sort (concatMap snd rendered) == Map.keys (Mode.targetSlots m))
+        case fmap fst rendered of
+          [] -> [Text.empty]
+          first : rest -> Monad.foldM (followedBy context) first rest
+      -- A mode's one player target that its first instruction, unconditioned,
+      -- does not read is announced first, and "the chosen player" after (Haunt
+      -- the Network's "Choose target opponent. Create two ... Then the chosen
+      -- player loses X life"). Free: so announced, or named where an
+      -- instruction reads it.
+      chosen = do
+        Monad.guard (Map.size (Mode.targetSlots m) == 1)
+        (s, slot) <- Map.toList (Mode.targetSlots m)
+        (_, c) <- take 1 clauses'
+        e <- Maybe.maybeToList (Seq.lookup 0 (Clause.effects c))
+        -- The first instruction must render without the slot: one that renders
+        -- nothing names no slot only by failing (Archon of Cruelty's "target
+        -- opponent sacrifices ...").
+        let alone = clause inner c {Clause.effects = Seq.singleton e}
+        Monad.guard (TargetSlot.pool slot == Pool.Players && c == unridden c && not (null alone) && notElem s (concatMap snd alone))
+        announced <- Target.target inner s
+        rendered <- steps inner {Target.bound = Map.insert s (Text.pack "the chosen player") (Target.bound inner)} clauses'
+        Monad.guard (all (null . snd) rendered && any (Text.isInfixOf (Text.pack "the chosen player") . fst) rendered)
+        (first, rest) <- Maybe.maybeToList (List.uncons (fmap fst rendered))
+        body <- Monad.foldM (followedBy context) first rest
+        separator <- Target.breaks context
+        [Prose.sentence (Text.pack "choose " <> Target.wording announced) <> separator <> body]
+   in named' <> chosen
 
 -- | A mode's clauses as the steps its text takes, each with the slots it
 -- names. A clause hanging off the one before it reads with it (CR 608.2c):
@@ -405,35 +405,35 @@ clause context c
 -- its own slot, the slots alike but for the color their filters add (Rogues'
 -- Gallery).
 perColor :: Target.Context -> Clause.Clause Card.Card Continuous.Ability -> [(Text.Text, [SlotName.SlotName])]
-perColor context c = do
-  Monad.guard (Maybe.isNothing (Clause.payGate c) && Clause.optionality c == Optionality.Mandatory)
-  let moves = do
-        Effect.MoveToZone m <- Foldable.toList (Clause.effects c)
-        ObjectRef.InSlot s <- [MoveToZone.ref m]
-        pure (s, m)
-  Monad.guard (length moves == Seq.length (Clause.effects c))
-  (s, m) <- take 1 moves
-  slots <- Maybe.maybeToList (traverse ((`Map.lookup` Target.slots context) . fst) moves)
-  first <- take 1 slots
-  bases <- Maybe.maybeToList (traverse colorless (zip [minBound ..] slots))
-  base <- take 1 bases
-  Monad.guard (length slots == length [minBound .. maxBound :: Color.Color] && all (== base) bases)
-  Monad.guard (all (\slot -> slot {TargetSlot.filter = Nothing} == first {TargetSlot.filter = Nothing}) slots)
-  Monad.guard (all (\(s', m') -> m' == m {MoveToZone.ref = ObjectRef.InSlot s'}) moves)
-  let context' = context {Target.slots = Map.insert s first {TargetSlot.filter = Just base} (Target.slots context)}
-  predicates <- instructions context' [Effect.MoveToZone m]
-  (text, ms) <- joined context' (List.foldr addedTogether [] predicates)
-  reference <- Target.object context' Target.All (ObjectRef.InSlot s)
-  -- The color qualifies the noun, ahead of the zone it is found in.
-  wording <- Maybe.maybeToList (NonEmpty.nonEmpty (Text.unpack (Target.wording reference)))
-  let (noun, zone) = Text.Extra.breakOn (Text.pack " from ") (Target.wording reference)
-      text' = Text.Extra.replace wording (noun <> Text.pack " of that color" <> zone) text
-  Monad.guard (text' /= text)
-  [(Text.pack "For each color, " <> lowered context text', ms <> fmap fst (drop 1 moves))]
-  where
-    colorless (color, slot) = case TargetSlot.filter slot of
-      Just (Filter.Type.And [base, Filter.Type.HasColor color']) | color' == color -> Just base
-      _ -> Nothing
+perColor context c =
+  let colorless (color, slot) = case TargetSlot.filter slot of
+        Just (Filter.Type.And [base, Filter.Type.HasColor color']) | color' == color -> Just base
+        _ -> Nothing
+   in do
+        Monad.guard (Maybe.isNothing (Clause.payGate c) && Clause.optionality c == Optionality.Mandatory)
+        let moves = do
+              Effect.MoveToZone m <- Foldable.toList (Clause.effects c)
+              ObjectRef.InSlot s <- [MoveToZone.ref m]
+              pure (s, m)
+        Monad.guard (length moves == Seq.length (Clause.effects c))
+        (s, m) <- take 1 moves
+        slots <- Maybe.maybeToList (traverse ((`Map.lookup` Target.slots context) . fst) moves)
+        first <- take 1 slots
+        bases <- Maybe.maybeToList (traverse colorless (zip [minBound ..] slots))
+        base <- take 1 bases
+        Monad.guard (length slots == length [minBound .. maxBound :: Color.Color] && all (== base) bases)
+        Monad.guard (all (\slot -> slot {TargetSlot.filter = Nothing} == first {TargetSlot.filter = Nothing}) slots)
+        Monad.guard (all (\(s', m') -> m' == m {MoveToZone.ref = ObjectRef.InSlot s'}) moves)
+        let context' = context {Target.slots = Map.insert s first {TargetSlot.filter = Just base} (Target.slots context)}
+        predicates <- instructions context' [Effect.MoveToZone m]
+        (text, ms) <- joined context' (List.foldr addedTogether [] predicates)
+        reference <- Target.object context' Target.All (ObjectRef.InSlot s)
+        -- The color qualifies the noun, ahead of the zone it is found in.
+        wording <- Maybe.maybeToList (NonEmpty.nonEmpty (Text.unpack (Target.wording reference)))
+        let (noun, zone) = Text.Extra.breakOn (Text.pack " from ") (Target.wording reference)
+            text' = Text.Extra.replace wording (noun <> Text.pack " of that color" <> zone) text
+        Monad.guard (text' /= text)
+        [(Text.pack "For each color, " <> lowered context text', ms <> fmap fst (drop 1 moves))]
 
 -- | A condition a clause's instructions wait on, and whether its words name
 -- the source, which the instructions then call "it": "this spell was kicked"
@@ -443,25 +443,25 @@ perColor context c = do
 -- the spell only in a spell's instructions, the ones this tool lets a paragraph
 -- break ('Target.breaks').
 condition :: Target.Context -> Condition.Condition -> [(Text.Text, Bool)]
-condition context c = case c of
-  Condition.Compares (Compares.MkCompares measured Comparison.AtLeast (Quantity.Literal 1)) -> case measured of
-    Quantity.TimesPaid (KeywordDesignator.Printed KeywordFamily.Kicker) | spell -> [(Text.pack "this spell was kicked", True)]
-    Quantity.CastUsing (KeywordDesignator.OfFamily f) | spell -> do
-      name <- Keyword.Oracle.family f
-      [(Text.pack "this spell's " <> name <> Text.pack " cost was paid", False)]
-    Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s Quantity.WasToken) -> do
-      it <- Target.object context Target.All (ObjectRef.InSlot s)
-      Monad.guard (null (Target.mentions it) && Target.number it == Filter.Singular)
-      [(Target.wording it <> Text.pack " was a token", False)]
-    _ -> stated
-  -- CR 705.2: an earlier instruction's flip, won or lost.
-  Condition.Compares (Compares.MkCompares (Quantity.InSlot s) Comparison.Exactly (Quantity.Literal n))
-    | elem s (Target.flips context), n == 1 -> [(Text.pack "you win the flip", False)]
-    | elem s (Target.flips context), n == 0 -> [(Text.pack "you lose the flip", False)]
-  _ -> stated
-  where
-    spell = elem (Text.pack "\n") (Target.breaks context)
-    stated = fmap (\words' -> (words', False)) (Trigger.condition context c)
+condition context c =
+  let spell = elem (Text.pack "\n") (Target.breaks context)
+      stated = fmap (\words' -> (words', False)) (Trigger.condition context c)
+   in case c of
+        Condition.Compares (Compares.MkCompares measured Comparison.AtLeast (Quantity.Literal 1)) -> case measured of
+          Quantity.TimesPaid (KeywordDesignator.Printed KeywordFamily.Kicker) | spell -> [(Text.pack "this spell was kicked", True)]
+          Quantity.CastUsing (KeywordDesignator.OfFamily f) | spell -> do
+            name <- Keyword.Oracle.family f
+            [(Text.pack "this spell's " <> name <> Text.pack " cost was paid", False)]
+          Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s Quantity.WasToken) -> do
+            it <- Target.object context Target.All (ObjectRef.InSlot s)
+            Monad.guard (null (Target.mentions it) && Target.number it == Filter.Singular)
+            [(Target.wording it <> Text.pack " was a token", False)]
+          _ -> stated
+        -- CR 705.2: an earlier instruction's flip, won or lost.
+        Condition.Compares (Compares.MkCompares (Quantity.InSlot s) Comparison.Exactly (Quantity.Literal n))
+          | elem s (Target.flips context), n == 1 -> [(Text.pack "you win the flip", False)]
+          | elem s (Target.flips context), n == 0 -> [(Text.pack "you lose the flip", False)]
+        _ -> stated
 
 -- | Instructions with a cost paid on resolution (CR 118.12): "You may pay
 -- {1}{U}. If you do, draw a card." (Merfolk Seer), "Counter target spell
@@ -631,22 +631,22 @@ objectsOf e = case e of
 -- owners' hands from the battlefield, as one action (CR 608.2f), and nothing
 -- more.
 returnOf :: Target.Context -> Effect.Effect card Continuous.Ability -> Maybe [ObjectRef.ObjectRef]
-returnOf context e = case e of
-  Effect.MoveToZone m
-    | MoveToZone.zone m == Zone.Hand,
-      MoveToZone.riders m == EntryRiders.defaultValue,
-      Maybe.isNothing (MoveToZone.duration m),
-      Maybe.isNothing (MoveToZone.origin m),
-      ObjectRef.AllOf refs <- MoveToZone.ref m,
-      all targeted refs ->
-        Just (NonEmpty.toList refs)
-  _ -> Nothing
-  where
-    targeted ref = case ref of
-      ObjectRef.InSlot s -> case Map.lookup s (Target.slots context) of
-        Just slot -> TargetSlot.pool slot `elem` [Pool.Creatures, Pool.Permanents]
-        Nothing -> False
-      _ -> False
+returnOf context e =
+  let targeted ref = case ref of
+        ObjectRef.InSlot s -> case Map.lookup s (Target.slots context) of
+          Just slot -> TargetSlot.pool slot `elem` [Pool.Creatures, Pool.Permanents]
+          Nothing -> False
+        _ -> False
+   in case e of
+        Effect.MoveToZone m
+          | MoveToZone.zone m == Zone.Hand,
+            MoveToZone.riders m == EntryRiders.defaultValue,
+            Maybe.isNothing (MoveToZone.duration m),
+            Maybe.isNothing (MoveToZone.origin m),
+            ObjectRef.AllOf refs <- MoveToZone.ref m,
+            all targeted refs ->
+              Just (NonEmpty.toList refs)
+        _ -> Nothing
 
 -- | The instruction's continuous effect, if it is one.
 -- | Whether an instruction is an unlimited placement of counters on the
@@ -800,176 +800,180 @@ joined context predicates = case predicates of
   -- last step alone keeps "then" (Faithful Mending's "You gain 2 life, draw two cards, then discard two
   -- cards.") or "and" (Demogorgon's Clutches's "discards two cards, mills two
   -- cards, and loses 2 life").
-  p : rest@(_ : _ : _) -> ListUtils.nubOrd (apart <> series <> spliced)
-    where
-      -- Free: three steps comma-spliced, the last opened by ", then" (Inspired
-      -- Ultimatum's "Target player gains 5 life, Inspired Ultimatum deals 5
-      -- damage to any target, then you draw five cards.").
-      spliced =
-        do
-          Monad.guard (null (Predicate.after p))
-          [q, r] <- [rest]
-          Monad.guard (null (Predicate.after q))
-          pure (Prose.sentence (clauseText p <> Text.pack ", " <> clauseText q <> Text.pack ", then " <> clauseText r) <> trailing r, allMentions p <> allMentions q <> allMentions r)
-      apart = do
-        (first, rest') <- [splitAt 1 predicates, splitAt 2 predicates]
-        (text, ms) <- joined context first
-        (next, ns) <- joined context rest'
-        sentence' <- followedBy context text next <> thenJoined text next
-        [(sentence', ms <> ns)]
-      -- Free: one sentence, its second part opened by ", then" (Krydle of
-      -- Baldur's Gate's "that player loses 1 life and mills a card, then you
-      -- gain 1 life and scry 1").
-      thenJoined text next =
-        do
-          Just body <- [Text.stripSuffix (Text.pack ".") text]
-          Monad.guard (not (Text.isInfixOf (Text.pack ". ") body))
-          pure (body <> Text.pack ", then " <> (if Text.isPrefixOf (Target.self context) next then next else Prose.decapitalise next))
-      imperatives = all (\q -> Predicate.implied q || Maybe.isNothing (Predicate.subject q)) predicates
-      series = do
-        Monad.guard (all (sameSubject p) rest || imperatives)
-        -- Free: an imperative series drops its "you" (Mascot Exhibition).
-        opening <-
-          clauseText p : (Monad.guard imperatives *> [Predicate.verb p])
-        Just (middle, q) <- [List.unsnoc rest]
-        Monad.guard (all (null . Predicate.after) (p : middle))
-        Monad.guard (all (Maybe.isNothing . Predicate.mana) predicates)
-        (middle', q') <- (fmap Predicate.verb middle, Predicate.verb q) : sharedVerbElided (Predicate.verb p) (fmap Predicate.verb middle) (Predicate.verb q)
-        last' <- [", then ", ", and "]
-        pure (Prose.sentence (Text.intercalate (Text.pack ", ") (opening : middle') <> Text.pack last' <> q') <> trailing q, allMentions p <> foldMap Predicate.mentions rest)
-      -- Free: a verb every step shares, said once (Mascot Exhibition's "Create
-      -- a 2/1 ... token, a 3/2 ... token, and a 4/4 ... token.").
-      sharedVerbElided vp vms vq =
-        do
-          let word = fst (Text.Extra.breakOn (Text.pack " ") vp) <> Text.pack " "
-          Monad.guard (all (Text.isPrefixOf word) (vq : vms))
-          [(fmap (Text.drop (Text.length word)) vms, Text.drop (Text.length word) vq)]
-  [p, q]
-    | not (null (Predicate.after p)) || Maybe.isJust (Predicate.mana p) || Maybe.isJust (Predicate.mana q) -> apart
-    -- Free for "you": repeated (Ancient Craving) or not (Ambition's Cost).
-    -- Free: "and" (Ancient Craving) or ", then" (Owl Familiar).
-    | sameSubject p q ->
-        (Monad.guard (fmap Target.wording (Predicate.subject q) == Just (Text.pack "you")) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q)])
-          <> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
-          <> [(Prose.sentence ((if Predicate.implied p then Predicate.verb p else clauseText p) <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
-          -- Free: two imperatives joined by "and" (Make It So's "create a 1/1
-          -- red Officer creature token and draw two cards").
-          <> (Monad.guard (Predicate.implied p && Predicate.implied q) *> [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)])
-          -- Free: two imperatives joined by ", then" (Krenko, Tin Street
-          -- Kingpin's "put a +1/+1 counter on ~, then create a number of ...").
-          <> (Monad.guard (Predicate.implied p && Predicate.implied q) *> [(Prose.sentence (Predicate.verb p <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)])
-          -- Free: a verb both imperatives share, said once (Forbidden
-          -- Friendship's "Create a 1/1 ... token with haste and a 1/1 ...
-          -- token").
-          <> do
+  p : rest@(_ : _ : _) ->
+    let -- Free: three steps comma-spliced, the last opened by ", then" (Inspired
+        -- Ultimatum's "Target player gains 5 life, Inspired Ultimatum deals 5
+        -- damage to any target, then you draw five cards.").
+        spliced =
+          do
+            Monad.guard (null (Predicate.after p))
+            [q, r] <- [rest]
+            Monad.guard (null (Predicate.after q))
+            pure (Prose.sentence (clauseText p <> Text.pack ", " <> clauseText q <> Text.pack ", then " <> clauseText r) <> trailing r, allMentions p <> allMentions q <> allMentions r)
+        apart = do
+          (first, rest') <- [splitAt 1 predicates, splitAt 2 predicates]
+          (text, ms) <- joined context first
+          (next, ns) <- joined context rest'
+          sentence' <- followedBy context text next <> thenJoined text next
+          [(sentence', ms <> ns)]
+        -- Free: one sentence, its second part opened by ", then" (Krydle of
+        -- Baldur's Gate's "that player loses 1 life and mills a card, then you
+        -- gain 1 life and scry 1").
+        thenJoined text next =
+          do
+            Just body <- [Text.stripSuffix (Text.pack ".") text]
+            Monad.guard (not (Text.isInfixOf (Text.pack ". ") body))
+            pure (body <> Text.pack ", then " <> (if Text.isPrefixOf (Target.self context) next then next else Prose.decapitalise next))
+        imperatives = all (\q -> Predicate.implied q || Maybe.isNothing (Predicate.subject q)) predicates
+        series = do
+          Monad.guard (all (sameSubject p) rest || imperatives)
+          -- Free: an imperative series drops its "you" (Mascot Exhibition).
+          opening <-
+            clauseText p : (Monad.guard imperatives *> [Predicate.verb p])
+          Just (middle, q) <- [List.unsnoc rest]
+          Monad.guard (all (null . Predicate.after) (p : middle))
+          Monad.guard (all (Maybe.isNothing . Predicate.mana) predicates)
+          (middle', q') <- (fmap Predicate.verb middle, Predicate.verb q) : sharedVerbElided (Predicate.verb p) (fmap Predicate.verb middle) (Predicate.verb q)
+          last' <- [", then ", ", and "]
+          pure (Prose.sentence (Text.intercalate (Text.pack ", ") (opening : middle') <> Text.pack last' <> q') <> trailing q, allMentions p <> foldMap Predicate.mentions rest)
+        -- Free: a verb every step shares, said once (Mascot Exhibition's "Create
+        -- a 2/1 ... token, a 3/2 ... token, and a 4/4 ... token.").
+        sharedVerbElided vp vms vq =
+          do
+            let word = fst (Text.Extra.breakOn (Text.pack " ") vp) <> Text.pack " "
+            Monad.guard (all (Text.isPrefixOf word) (vq : vms))
+            [(fmap (Text.drop (Text.length word)) vms, Text.drop (Text.length word) vq)]
+     in ListUtils.nubOrd (apart <> series <> spliced)
+  [p, q] ->
+    let -- Free: the source, named, then called "it" as the next instruction's
+        -- subject, which drops it (Penregon Strongbull's "This creature gets
+        -- +1/+1 until end of turn and deals 1 damage to each opponent").
+        sourceAgain =
+          Monad.guard ((fmap Target.wording (Predicate.subject p) == Just (Target.self context)) && (fmap (\r -> (Target.wording r, Target.antecedents r)) (Predicate.subject q) == Just (Text.pack "it", []))) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
+        -- Free for one duration read twice: after each verb, above, or once ahead
+        -- of both (Rookie Mistake).
+        durationFirst =
+          do
+            Just vp <- [Text.stripSuffix (Text.pack " until end of turn") (Predicate.verb p)]
+            Just vq <- [Text.stripSuffix (Text.pack " until end of turn") (Predicate.verb q)]
+            pure (Prose.sentence (Text.pack "until end of turn, " <> clauseText p {Predicate.verb = vp} <> Text.pack " and " <> clauseText q {Predicate.verb = vq}) <> trailing q, allMentions p <> allMentions q)
+        -- Free: that duration ahead of both and one X defined once after them
+        -- (Monoist Circuit-Feeder).
+        durationFirstX =
+          do
+            let whereX = Text.pack ", where X is "
+                defined v = do
+                  let (before, rest) = Text.Extra.breakOn whereX v
+                  Monad.guard (not (Text.null rest))
+                  [(before, Text.drop (Text.length whereX) rest)]
+            (wp, e) <- defined (Predicate.verb p)
+            (wq, e') <- defined (Predicate.verb q)
+            Monad.guard (e == e')
+            Just vp <- [Text.stripSuffix (Text.pack " until end of turn") wp]
+            Just vq <- [Text.stripSuffix (Text.pack " until end of turn") wq]
+            pure (Prose.sentence (Text.pack "until end of turn, " <> clauseText p {Predicate.verb = vp} <> Text.pack " and " <> clauseText q {Predicate.verb = vq} <> whereX <> e) <> trailing q, allMentions p <> allMentions q)
+        together = [(Prose.sentence (clauseText p <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q)]
+        subjectlessThen = Monad.guard (Maybe.isNothing (Predicate.subject p)) *> [(Prose.sentence (clauseText p <> Text.pack ", then " <> clauseText q) <> trailing q, allMentions p <> allMentions q)]
+        apart = fmap (\text -> (text, allMentions p <> allMentions q)) (followedBy context (sentences p) (sentences q))
+        -- Free: after another player's sentence, an imperative of "you" keeps
+        -- its "you" (Test of Conviction's "Target opponent draws a card. You
+        -- draw two cards.").
+        apartRestated = fmap (\text -> (text, allMentions p <> allMentions q)) (filter (\_ -> Maybe.isJust (Predicate.subject p) && not (Predicate.implied p) && Predicate.implied q) (followedBy context (sentences p) (Prose.sentence (clauseText q) <> trailing q)))
+        -- Free: a series, whose last step alone keeps "then" (Curse-Marred
+        -- Demon's "put it into your hand, shuffle, then discard a card at random").
+        thenImperative = fmap (\first -> (Prose.sentence (first <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)) (filter (\_ -> Maybe.isNothing (Predicate.subject p) && Predicate.implied q) (clauseText p : serial (clauseText p)))
+        -- Free: a stated subject's clause, then an imperative (Burning Prophet's
+        -- "this creature gets +1/+0 until end of turn, then scry 1").
+        statedThenImperative = Monad.guard (Maybe.isJust (Predicate.subject p) && not (Predicate.implied p) && Predicate.implied q) *> [(Prose.sentence (clauseText p <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
+        serial t = do
+          let (before, rest) = Text.Extra.breakOnEnd (Text.pack ", then ") t
+          Monad.guard (not (Text.null before))
+          [Text.dropEnd 5 before <> rest]
+        -- Free: an imperative joined to the "you" of a stated clause (Izoni,
+        -- Thousand-Eyed's "You gain 1 life and draw a card").
+        statedAndImperative = Monad.guard ((fmap Target.wording (Predicate.subject p) == Just (Text.pack "you")) && not (Predicate.implied p) && Predicate.implied q) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
+        andImperative = Monad.guard (Maybe.isNothing (Predicate.subject p) && Predicate.implied q) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
+        -- Free: an imperative joined to a stated subject (Vampire Gourmand).
+        imperativeAnd = Monad.guard (Predicate.implied p && not (Predicate.implied q)) *> [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q)]
+        -- Free: "you" and another player given one instruction, "each" (Commander
+        -- William Riker's "You and target opponent each draw two cards").
+        eachDoes =
+          do
             Monad.guard (Predicate.implied p)
-            Monad.guard (Predicate.implied q)
-            let word = fst (Text.Extra.breakOn (Text.pack " ") (Predicate.verb p)) <> Text.pack " "
-            Monad.guard (Text.isPrefixOf word (Predicate.verb q))
-            [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> Text.drop (Text.length word) (Predicate.verb q)) <> trailing q, allMentions p <> Predicate.mentions q)]
-          -- Free: ", then you" (Wall Crawl).
-          <> (Monad.guard (fmap Target.wording (Predicate.subject q) == Just (Text.pack "you")) *> [(Prose.sentence ((if Predicate.implied p then Predicate.verb p else clauseText p) <> Text.pack ", then " <> clauseText q) <> trailing q, allMentions p <> allMentions q)])
-          -- Free for one count read twice: "equal to" each time, above, or one
-          -- X defined once (Graveborn Muse's "you draw X cards and lose X life,
-          -- where X is the number of Zombies you control").
-          <> do
+            Monad.guard (null (Predicate.after p))
+            let (word, rest) = Text.Extra.breakOn (Text.pack " ") (Predicate.verb p)
+            Monad.guard (Predicate.verb q == word <> Text.pack "s" <> rest)
+            Just s <- [Predicate.subject q]
+            pure (Prose.sentence (Text.pack "you and " <> Target.wording s <> Text.pack " each " <> Predicate.verb p) <> trailing q, allMentions p <> allMentions q)
+        -- Free: an imperative followed by a stated subject after ", then" (Hire a
+        -- Crew).
+        imperativeThen = Monad.guard (Predicate.implied p && not (Predicate.implied q)) *> [(Prose.sentence (Predicate.verb p <> Text.pack ", then " <> clauseText q) <> trailing q, allMentions p <> allMentions q)]
+        -- Free for one count read by two subjects: "equal to" each time, above,
+        -- or one X defined once (Tendrils of Corruption's "deals X damage to
+        -- target creature and you gain X life, where X is the number of Swamps
+        -- you control").
+        togetherX =
+          do
             (vp, vq, e) <- sharedX
-            pure (Prose.sentence (clauseText p {Predicate.verb = vp} <> Text.pack " and " <> vq <> Text.pack ", where X is " <> e) <> trailing q, allMentions p <> Predicate.mentions q)
-          -- Free: two sentences (Vraska's Final Mercy's "You lose 2 life.
-          -- Empower Jace 6.").
-          <> apart
-          -- Free: the same X with the second "you" restated (Champion of
-          -- Dusk's "you draw X cards and you lose X life, where X is").
-          <> togetherX
-          -- Free: an imperative joined to "you" restated (Shinra
-          -- Reinforcements's "mill three cards and you gain 3 life").
-          <> imperativeAnd
-    -- Free: two sentences (Afterlife Insurance), "and" (Bad Deal) or, after
-    -- an imperative, ", then" (Macabre Waltz) or "and" (Sorcerer's Strongbox).
-    | Predicate.implied p || Predicate.implied q -> apart <> apartRestated <> together <> togetherX <> thenImperative <> statedThenImperative <> statedAndImperative <> andImperative <> imperativeAnd <> imperativeThen <> eachDoes
-    -- Free: "and" (Vampiric Feast), two sentences (Soul Shred) or, after an
-    -- instruction naming no subject, ", then" (Rust Harvester).
-    | otherwise -> together <> apart <> togetherX <> durationFirst <> durationFirstX <> subjectlessThen <> sourceAgain
-    where
-      -- Free: the source, named, then called "it" as the next instruction's
-      -- subject, which drops it (Penregon Strongbull's "This creature gets
-      -- +1/+1 until end of turn and deals 1 damage to each opponent").
-      sourceAgain =
-        Monad.guard ((fmap Target.wording (Predicate.subject p) == Just (Target.self context)) && (fmap (\r -> (Target.wording r, Target.antecedents r)) (Predicate.subject q) == Just (Text.pack "it", []))) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
-      -- Free for one duration read twice: after each verb, above, or once ahead
-      -- of both (Rookie Mistake).
-      durationFirst =
-        do
-          Just vp <- [Text.stripSuffix (Text.pack " until end of turn") (Predicate.verb p)]
-          Just vq <- [Text.stripSuffix (Text.pack " until end of turn") (Predicate.verb q)]
-          pure (Prose.sentence (Text.pack "until end of turn, " <> clauseText p {Predicate.verb = vp} <> Text.pack " and " <> clauseText q {Predicate.verb = vq}) <> trailing q, allMentions p <> allMentions q)
-      -- Free: that duration ahead of both and one X defined once after them
-      -- (Monoist Circuit-Feeder).
-      durationFirstX =
-        do
-          let whereX = Text.pack ", where X is "
-              defined v = do
-                let (before, rest) = Text.Extra.breakOn whereX v
-                Monad.guard (not (Text.null rest))
-                [(before, Text.drop (Text.length whereX) rest)]
-          (wp, e) <- defined (Predicate.verb p)
-          (wq, e') <- defined (Predicate.verb q)
-          Monad.guard (e == e')
-          Just vp <- [Text.stripSuffix (Text.pack " until end of turn") wp]
-          Just vq <- [Text.stripSuffix (Text.pack " until end of turn") wq]
-          pure (Prose.sentence (Text.pack "until end of turn, " <> clauseText p {Predicate.verb = vp} <> Text.pack " and " <> clauseText q {Predicate.verb = vq} <> whereX <> e) <> trailing q, allMentions p <> allMentions q)
-      together = [(Prose.sentence (clauseText p <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q)]
-      subjectlessThen = Monad.guard (Maybe.isNothing (Predicate.subject p)) *> [(Prose.sentence (clauseText p <> Text.pack ", then " <> clauseText q) <> trailing q, allMentions p <> allMentions q)]
-      apart = fmap (\text -> (text, allMentions p <> allMentions q)) (followedBy context (sentences p) (sentences q))
-      -- Free: after another player's sentence, an imperative of "you" keeps
-      -- its "you" (Test of Conviction's "Target opponent draws a card. You
-      -- draw two cards.").
-      apartRestated = fmap (\text -> (text, allMentions p <> allMentions q)) (filter (\_ -> Maybe.isJust (Predicate.subject p) && not (Predicate.implied p) && Predicate.implied q) (followedBy context (sentences p) (Prose.sentence (clauseText q) <> trailing q)))
-      -- Free: a series, whose last step alone keeps "then" (Curse-Marred
-      -- Demon's "put it into your hand, shuffle, then discard a card at random").
-      thenImperative = fmap (\first -> (Prose.sentence (first <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)) (filter (\_ -> Maybe.isNothing (Predicate.subject p) && Predicate.implied q) (clauseText p : serial (clauseText p)))
-      -- Free: a stated subject's clause, then an imperative (Burning Prophet's
-      -- "this creature gets +1/+0 until end of turn, then scry 1").
-      statedThenImperative = Monad.guard (Maybe.isJust (Predicate.subject p) && not (Predicate.implied p) && Predicate.implied q) *> [(Prose.sentence (clauseText p <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
-      serial t = do
-        let (before, rest) = Text.Extra.breakOnEnd (Text.pack ", then ") t
-        Monad.guard (not (Text.null before))
-        [Text.dropEnd 5 before <> rest]
-      -- Free: an imperative joined to the "you" of a stated clause (Izoni,
-      -- Thousand-Eyed's "You gain 1 life and draw a card").
-      statedAndImperative = Monad.guard ((fmap Target.wording (Predicate.subject p) == Just (Text.pack "you")) && not (Predicate.implied p) && Predicate.implied q) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
-      andImperative = Monad.guard (Maybe.isNothing (Predicate.subject p) && Predicate.implied q) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
-      -- Free: an imperative joined to a stated subject (Vampire Gourmand).
-      imperativeAnd = Monad.guard (Predicate.implied p && not (Predicate.implied q)) *> [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q)]
-      -- Free: "you" and another player given one instruction, "each" (Commander
-      -- William Riker's "You and target opponent each draw two cards").
-      eachDoes =
-        do
-          Monad.guard (Predicate.implied p)
-          Monad.guard (null (Predicate.after p))
-          let (word, rest) = Text.Extra.breakOn (Text.pack " ") (Predicate.verb p)
-          Monad.guard (Predicate.verb q == word <> Text.pack "s" <> rest)
-          Just s <- [Predicate.subject q]
-          pure (Prose.sentence (Text.pack "you and " <> Target.wording s <> Text.pack " each " <> Predicate.verb p) <> trailing q, allMentions p <> allMentions q)
-      -- Free: an imperative followed by a stated subject after ", then" (Hire a
-      -- Crew).
-      imperativeThen = Monad.guard (Predicate.implied p && not (Predicate.implied q)) *> [(Prose.sentence (Predicate.verb p <> Text.pack ", then " <> clauseText q) <> trailing q, allMentions p <> allMentions q)]
-      -- Free for one count read by two subjects: "equal to" each time, above,
-      -- or one X defined once (Tendrils of Corruption's "deals X damage to
-      -- target creature and you gain X life, where X is the number of Swamps
-      -- you control").
-      togetherX =
-        do
-          (vp, vq, e) <- sharedX
-          pure (Prose.sentence (clauseText p {Predicate.verb = vp} <> Text.pack " and " <> clauseText q {Predicate.verb = vq} <> Text.pack ", where X is " <> e) <> trailing q, allMentions p <> allMentions q)
-      sharedX =
-        ListUtils.nubOrd
-          ( do
-              (vp, e) <- equalToX (Predicate.verb p)
-              (vq, e') <- equalToX (Predicate.verb q)
-              Monad.guard (e == e')
-              pure (vp, vq, e)
-          )
+            pure (Prose.sentence (clauseText p {Predicate.verb = vp} <> Text.pack " and " <> clauseText q {Predicate.verb = vq} <> Text.pack ", where X is " <> e) <> trailing q, allMentions p <> allMentions q)
+        sharedX =
+          ListUtils.nubOrd
+            ( do
+                (vp, e) <- equalToX (Predicate.verb p)
+                (vq, e') <- equalToX (Predicate.verb q)
+                Monad.guard (e == e')
+                pure (vp, vq, e)
+            )
+     in if not (null (Predicate.after p)) || Maybe.isJust (Predicate.mana p) || Maybe.isJust (Predicate.mana q)
+          then apart
+          -- Free for "you": repeated (Ancient Craving) or not (Ambition's Cost).
+          -- Free: "and" (Ancient Craving) or ", then" (Owl Familiar).
+          else
+            if sameSubject p q
+              then
+                (Monad.guard (fmap Target.wording (Predicate.subject q) == Just (Text.pack "you")) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q)])
+                  <> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
+                  <> [(Prose.sentence ((if Predicate.implied p then Predicate.verb p else clauseText p) <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
+                  -- Free: two imperatives joined by "and" (Make It So's "create a 1/1
+                  -- red Officer creature token and draw two cards").
+                  <> (Monad.guard (Predicate.implied p && Predicate.implied q) *> [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)])
+                  -- Free: two imperatives joined by ", then" (Krenko, Tin Street
+                  -- Kingpin's "put a +1/+1 counter on ~, then create a number of ...").
+                  <> (Monad.guard (Predicate.implied p && Predicate.implied q) *> [(Prose.sentence (Predicate.verb p <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)])
+                  -- Free: a verb both imperatives share, said once (Forbidden
+                  -- Friendship's "Create a 1/1 ... token with haste and a 1/1 ...
+                  -- token").
+                  <> do
+                    Monad.guard (Predicate.implied p)
+                    Monad.guard (Predicate.implied q)
+                    let word = fst (Text.Extra.breakOn (Text.pack " ") (Predicate.verb p)) <> Text.pack " "
+                    Monad.guard (Text.isPrefixOf word (Predicate.verb q))
+                    [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> Text.drop (Text.length word) (Predicate.verb q)) <> trailing q, allMentions p <> Predicate.mentions q)]
+                  -- Free: ", then you" (Wall Crawl).
+                  <> (Monad.guard (fmap Target.wording (Predicate.subject q) == Just (Text.pack "you")) *> [(Prose.sentence ((if Predicate.implied p then Predicate.verb p else clauseText p) <> Text.pack ", then " <> clauseText q) <> trailing q, allMentions p <> allMentions q)])
+                  -- Free for one count read twice: "equal to" each time, above, or one
+                  -- X defined once (Graveborn Muse's "you draw X cards and lose X life,
+                  -- where X is the number of Zombies you control").
+                  <> do
+                    (vp, vq, e) <- sharedX
+                    pure (Prose.sentence (clauseText p {Predicate.verb = vp} <> Text.pack " and " <> vq <> Text.pack ", where X is " <> e) <> trailing q, allMentions p <> Predicate.mentions q)
+                  -- Free: two sentences (Vraska's Final Mercy's "You lose 2 life.
+                  -- Empower Jace 6.").
+                  <> apart
+                  -- Free: the same X with the second "you" restated (Champion of
+                  -- Dusk's "you draw X cards and you lose X life, where X is").
+                  <> togetherX
+                  -- Free: an imperative joined to "you" restated (Shinra
+                  -- Reinforcements's "mill three cards and you gain 3 life").
+                  <> imperativeAnd
+              -- Free: two sentences (Afterlife Insurance), "and" (Bad Deal) or, after
+              -- an imperative, ", then" (Macabre Waltz) or "and" (Sorcerer's Strongbox).
+              else
+                if Predicate.implied p || Predicate.implied q
+                  then apart <> apartRestated <> together <> togetherX <> thenImperative <> statedThenImperative <> statedAndImperative <> andImperative <> imperativeAnd <> imperativeThen <> eachDoes
+                  -- Free: "and" (Vampiric Feast), two sentences (Soul Shred) or, after an
+                  -- instruction naming no subject, ", then" (Rust Harvester).
+                  else together <> apart <> togetherX <> durationFirst <> durationFirstX <> subjectlessThen <> sourceAgain
   _ -> []
 
 -- | A verb ending "NOUN equal to E" as "X NOUN" and E: "draw cards equal to
@@ -978,19 +982,18 @@ joined context predicates = case predicates of
 -- of reading the words after "equal to" as E and R.
 equalToX :: Text.Text -> [(Text.Text, Text.Text)]
 equalToX v =
-  let (before, rest) = Text.Extra.breakOn (Text.pack " equal to ") v
-   in case (Text.stripPrefix (Text.pack " equal to ") rest, reverse (Text.words before)) of
-        (Just e, noun : verbs@(_ : _))
-          | not (Text.null e) ->
-              (Text.unwords (reverse verbs <> [Text.pack "X", noun]), e)
-                : fmap (\(amount, recipients) -> (Text.unwords (reverse verbs <> [Text.pack "X", noun]) <> Text.pack " to " <> recipients, amount)) (filter (\(amount, recipients) -> (noun == Text.pack "damage") && not (Text.null amount) && not (Text.null recipients)) (splits e))
-        _ -> []
-  where
-    splits e = do
-      let parts = Text.Extra.splitOn (' ' :| "to ") e
-      n <- [1 .. length parts - 1]
-      let (a, b) = splitAt n parts
-      pure (Text.intercalate (Text.pack " to ") a, Text.intercalate (Text.pack " to ") b)
+  let splits e = do
+        let parts = Text.Extra.splitOn (' ' :| "to ") e
+        n <- [1 .. length parts - 1]
+        let (a, b) = splitAt n parts
+        pure (Text.intercalate (Text.pack " to ") a, Text.intercalate (Text.pack " to ") b)
+   in let (before, rest) = Text.Extra.breakOn (Text.pack " equal to ") v
+       in case (Text.stripPrefix (Text.pack " equal to ") rest, reverse (Text.words before)) of
+            (Just e, noun : verbs@(_ : _))
+              | not (Text.null e) ->
+                  (Text.unwords (reverse verbs <> [Text.pack "X", noun]), e)
+                    : fmap (\(amount, recipients) -> (Text.unwords (reverse verbs <> [Text.pack "X", noun]) <> Text.pack " to " <> recipients, amount)) (filter (\(amount, recipients) -> (noun == Text.pack "damage") && not (Text.null amount) && not (Text.null recipients)) (splits e))
+            _ -> []
 
 -- | Whether two predicates have one subject, so the second can drop it: the
 -- same words, or a second naming the first's target again ("Target creature

@@ -140,15 +140,21 @@ attachmentWith equippable src destination gs
   -- graveyard" proves it. CR 608.3c's Aura spell reaches its player without
   -- coming through here, so Parun.Engine.Sba.fallsOff is that road's gate.
   | Maybe.maybe False (\pid -> PlayerEffect.protectedFrom src pid gs) (Recipient.playerOf destination) = Nothing
+  | otherwise = attachmentBySubtype equippable (Projection.subtypesOf src gs) src destination gs
+
+-- attachmentWith past its prohibitions, by the attachment's subtype.
+attachmentBySubtype :: (ObjectId.ObjectId -> GameState.GameState -> Bool) -> Set.Set Subtype.Subtype -> ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient
+attachmentBySubtype equippable subtypes src destination gs
   -- CR 301.5, "it can't legally be attached to anything that isn't a creature" --
   -- which is also why a player destination falls to Nothing here rather than
   -- getting a branch of its own.
   | Set.member Subtype.Equipment subtypes =
-      if Projection.isCreatureOf src gs && not hasReconfigure
-        then Nothing
-        else case Recipient.objectOf destination of
-          Just oid | equippable oid gs -> Just (Recipient.ToCreature oid)
-          _ -> Nothing
+      let hasReconfigure = any ((== Just KeywordFamily.Reconfigure) . Keyword.familyOf) (Map.keys (Projection.keywordsOf src gs))
+       in if Projection.isCreatureOf src gs && not hasReconfigure
+            then Nothing
+            else case Recipient.objectOf destination of
+              Just oid | equippable oid gs -> Just (Recipient.ToCreature oid)
+              _ -> Nothing
   -- CR 301.6, the Equipment branch above with a land where that rule has a
   -- creature: "a Fortification can be attached to a land. It can't legally be
   -- attached to an object that isn't a land." A player destination falls to
@@ -182,16 +188,15 @@ attachmentWith equippable src destination gs
               (names destination)
               (Set.toList (Target.admittedRecipients (Projection.controllerOf src gs) src slot gs))
   | otherwise = Nothing
-  where
-    subtypes = Projection.subtypesOf src gs
-    hasReconfigure = any ((== Just KeywordFamily.Reconfigure) . Keyword.familyOf) (Map.keys (Projection.keywordsOf src gs))
-    -- Same object, or same player, however either was tagged. Two object tags
-    -- (ToCreature / ToObject) name one object; ToPlayer is the only player tag,
-    -- so those compare whole.
-    names a b = case (Recipient.objectOf a, Recipient.objectOf b) of
-      (Just x, Just y) -> x == y
-      (Nothing, Nothing) -> a == b
-      _ -> False
+
+-- Same object, or same player, however either was tagged. Two object tags
+-- (ToCreature / ToObject) name one object; ToPlayer is the only player tag,
+-- so those compare whole.
+names :: Recipient.Recipient -> Recipient.Recipient -> Bool
+names a b = case (Recipient.objectOf a, Recipient.objectOf b) of
+  (Just x, Just y) -> x == y
+  (Nothing, Nothing) -> a == b
+  _ -> False
 
 -- CR 701.3b: the attachment moving `subject` to `destination` stores, or
 -- Nothing when the move does nothing -- the legality reading refuses it, or
@@ -241,18 +246,18 @@ moveFor legality subject destination gs = do
 -- `src` is judged as the permanent it would be under `player`, who would put it
 -- onto the battlefield (enteringUnder).
 attachableWithLastKnown :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-attachableWithLastKnown player src host before = case Game.lastKnownOf host gs of
-  Nothing -> Maybe.isJust (attachmentFor src (Recipient.ToObject host) gs)
-  Just _ ->
-    src /= host
-      && Set.member Subtype.Aura (Projection.subtypesOf src gs)
-      && not (Projection.isCreatureOf src gs)
-      && Maybe.maybe
-        False
-        (\slot -> Target.lastKnownAdmits (Projection.controllerOf src gs) src slot host gs)
-        (Card.foldEnchant (Projection.enchantOf src gs))
-  where
-    gs = enteringUnder player src before
+attachableWithLastKnown player src host before =
+  let gs = enteringUnder player src before
+   in case Game.lastKnownOf host gs of
+        Nothing -> Maybe.isJust (attachmentFor src (Recipient.ToObject host) gs)
+        Just _ ->
+          src /= host
+            && Set.member Subtype.Aura (Projection.subtypesOf src gs)
+            && not (Projection.isCreatureOf src gs)
+            && Maybe.maybe
+              False
+              (\slot -> Target.lastKnownAdmits (Projection.controllerOf src gs) src slot host gs)
+              (Card.foldEnchant (Projection.enchantOf src gs))
 
 -- The destinations a Filter admits for a permanent being attached: battlefield
 -- permanents matching it, ascending, less the one the subject already holds.

@@ -101,10 +101,10 @@ type Banks = Map.Map PlayerId.PlayerId Double
 
 -- | Time banks on the wire, in whole milliseconds.
 banksCodec :: Codec.Codec Banks
-banksCodec = Common.keyedList (Common.tuple Codec.PlayerId.codec millis)
-  where
-    millis :: Codec.Codec Double
-    millis = Codec.MkCodec {Codec.encode = Codec.encode Common.natural . round . (* 1000) . max 0, Codec.decode = fmap ((/ 1000) . Natural.toDouble) . Codec.decode Common.natural, Codec.schema = Codec.schema Common.natural}
+banksCodec =
+  let millis :: Codec.Codec Double
+      millis = Codec.MkCodec {Codec.encode = Codec.encode Common.natural . round . (* 1000) . max 0, Codec.decode = fmap ((/ 1000) . Natural.toDouble) . Codec.decode Common.natural, Codec.schema = Codec.schema Common.natural}
+   in Common.keyedList (Common.tuple Codec.PlayerId.codec millis)
 
 -- | A seat of the match-up as the guest is shown it.
 data Place = MkPlace
@@ -144,20 +144,19 @@ data Deck
 -- seat (Wording.player), and each its team where the game has teams.
 placeLabels :: [Place] -> [Text.Text]
 placeLabels places =
-  zipWith
-    onTeam
-    places
-    ( Name.labels
-        ( do
-            (n, p) <- zip [0 :: Natural.Type.Natural ..] places
-            let pid = PlayerId.MkPlayerId n
-            pure (if yours p then (Text.pack "You", Nothing) else (Wording.player Wording.unnamed pid, who p >>= Name.listed))
+  let onTeam p label = case team p of
+        Nothing -> label
+        Just (n, crowned) -> label <> Text.pack ", " <> Wording.team (TeamId.MkTeamId n) <> Text.pack (if crowned then ", emperor" else "")
+   in zipWith
+        onTeam
+        places
+        ( Name.labels
+            ( do
+                (n, p) <- zip [0 :: Natural.Type.Natural ..] places
+                let pid = PlayerId.MkPlayerId n
+                pure (if yours p then (Text.pack "You", Nothing) else (Wording.player Wording.unnamed pid, who p >>= Name.listed))
+            )
         )
-    )
-  where
-    onTeam p label = case team p of
-      Nothing -> label
-      Just (n, crowned) -> label <> Text.pack ", " <> Wording.team (TeamId.MkTeamId n) <> Text.pack (if crowned then ", emperor" else "")
 
 -- | Another browser's deck as this one names it: by its seat, as `called`
 -- names the seat, never by what its player wrote.
@@ -201,55 +200,55 @@ encode build message =
 -- | A line's message, or why it does not read: one from another build is
 -- refused, since its requests and replies may not mean the same.
 decode :: Text.Text -> Text.Text -> Either Text.Text Message
-decode build line = do
-  pairs <- Common.parse line >>= Common.asObject
-  theirs <- Common.field "build" pairs >>= Common.asText
-  Monad.unless (theirs == build) . Left $ Text.pack "the other page runs another build of Parun (" <> theirs <> Text.pack ", this one " <> build <> Text.pack "): reload both pages"
-  tag <- Common.field "type" pairs >>= Common.asText
-  let text key = Common.field key pairs >>= Common.asText
-      clocks = Common.field "clocks" pairs >>= Codec.decode banksCodec
-  case Text.unpack tag of
-    "hello" -> MkHello (named (Common.optionalField "name" pairs)) <$> traverse (fmap DeckList.unnamed . Common.asText) (Common.optionalField "list" pairs)
-    "matchup" -> MkMatchup <$> (Common.field "seats" pairs >>= Common.asArray >>= traverse place) <*> (Common.field "options" pairs >>= Codec.decode (Common.list (Common.tuple Common.text Common.text)))
-    "ready" -> MkReady <$> (Common.field "ready" pairs >>= Common.asBoolean)
-    "start" -> MkStart <$> (Common.field "seat" pairs >>= Common.asInteger >>= natural) <*> (Common.field "seen" pairs >>= seenOf)
-    "ask" -> MkAsk <$> (Common.field "request" pairs >>= Codec.decode Codec.Request.codec) <*> clocks
-    "deciding" -> MkDeciding <$> (Common.field "seat" pairs >>= Common.asInteger >>= natural) <*> (Common.field "view" pairs >>= Codec.decode Codec.PlayerView.codec) <*> (Common.field "depth" pairs >>= Codec.decode Common.natural) <*> clocks
-    "answer" -> MkAnswer <$> (Common.field "reply" pairs >>= Codec.Reply.fromValue)
-    "concede" -> Right MkConcede
-    "end" ->
-      fmap MkEnd $
-        Ending.MkEnding
-          <$> (Common.field "verdict" pairs >>= Codec.decode Ending.verdictCodec)
-          <*> (Common.field "said" pairs >>= Common.asArray >>= traverse Common.asText)
-          <*> text "scenario"
-          <*> (Common.field "log" pairs >>= Common.asArray >>= fmap Seq.fromList . traverse entryOf)
-          <*> (Common.field "seat" pairs >>= Codec.decode Codec.PlayerId.codec)
-          <*> (Common.field "shared" pairs >>= Common.asBoolean)
-          <*> (Common.field "trail" pairs >>= Codec.decode trail)
-    other -> Left (Text.pack ("not a message: " <> other))
-  where
-    place value = do
-      fields <- Common.asObject value
-      MkPlace (named (Common.optionalField "who" fields))
-        <$> (Common.field "yours" fields >>= Common.asBoolean)
-        <*> maybe (Right Nothing) teamOf (Common.optionalField "team" fields)
-        <*> (Common.field "deck" fields >>= Codec.decode Arm.enum)
-        <*> maybe (Right Nothing) (\v -> if v == Value.null then Right Nothing else Just <$> Common.asBoolean v) (Common.optionalField "ready" fields)
-        <*> (Common.field "bot" fields >>= Common.asBoolean)
-        <*> (Common.field "colours" fields >>= Codec.decode (Common.set Codec.Color.codec))
-    -- A name only where it is exactly one on this browser's list; anything
-    -- else, a string or not, is no name.
-    named :: Maybe Value.Value -> Maybe Text.Text
-    named = (>>= either (const Nothing) Name.onList . Common.asText)
-    teamOf v
-      | v == Value.null = Right Nothing
-      | otherwise =
-          Common.asArray v >>= \items -> case items of
-            [n, crowned] -> curry Just <$> Codec.decode Common.natural n <*> Common.asBoolean crowned
-            _ -> Left (Text.pack "not a team")
-    natural :: Integer -> Either Text.Text PlayerId.PlayerId
-    natural = maybe (Left (Text.pack "not a seat")) (Right . PlayerId.MkPlayerId) . Integer.toNatural
+decode build line =
+  let place value = do
+        fields <- Common.asObject value
+        MkPlace (named (Common.optionalField "who" fields))
+          <$> (Common.field "yours" fields >>= Common.asBoolean)
+          <*> maybe (Right Nothing) teamOf (Common.optionalField "team" fields)
+          <*> (Common.field "deck" fields >>= Codec.decode Arm.enum)
+          <*> maybe (Right Nothing) (\v -> if v == Value.null then Right Nothing else Just <$> Common.asBoolean v) (Common.optionalField "ready" fields)
+          <*> (Common.field "bot" fields >>= Common.asBoolean)
+          <*> (Common.field "colours" fields >>= Codec.decode (Common.set Codec.Color.codec))
+      -- A name only where it is exactly one on this browser's list; anything
+      -- else, a string or not, is no name.
+      named :: Maybe Value.Value -> Maybe Text.Text
+      named = (>>= either (const Nothing) Name.onList . Common.asText)
+      teamOf v
+        | v == Value.null = Right Nothing
+        | otherwise =
+            Common.asArray v >>= \items -> case items of
+              [n, crowned] -> curry Just <$> Codec.decode Common.natural n <*> Common.asBoolean crowned
+              _ -> Left (Text.pack "not a team")
+      natural :: Integer -> Either Text.Text PlayerId.PlayerId
+      natural = maybe (Left (Text.pack "not a seat")) (Right . PlayerId.MkPlayerId) . Integer.toNatural
+   in do
+        pairs <- Common.parse line >>= Common.asObject
+        theirs <- Common.field "build" pairs >>= Common.asText
+        Monad.unless (theirs == build) . Left $ Text.pack "the other page runs another build of Parun (" <> theirs <> Text.pack ", this one " <> build <> Text.pack "): reload both pages"
+        tag <- Common.field "type" pairs >>= Common.asText
+        let text key = Common.field key pairs >>= Common.asText
+            clocks = Common.field "clocks" pairs >>= Codec.decode banksCodec
+        case Text.unpack tag of
+          "hello" -> MkHello (named (Common.optionalField "name" pairs)) <$> traverse (fmap DeckList.unnamed . Common.asText) (Common.optionalField "list" pairs)
+          "matchup" -> MkMatchup <$> (Common.field "seats" pairs >>= Common.asArray >>= traverse place) <*> (Common.field "options" pairs >>= Codec.decode (Common.list (Common.tuple Common.text Common.text)))
+          "ready" -> MkReady <$> (Common.field "ready" pairs >>= Common.asBoolean)
+          "start" -> MkStart <$> (Common.field "seat" pairs >>= Common.asInteger >>= natural) <*> (Common.field "seen" pairs >>= seenOf)
+          "ask" -> MkAsk <$> (Common.field "request" pairs >>= Codec.decode Codec.Request.codec) <*> clocks
+          "deciding" -> MkDeciding <$> (Common.field "seat" pairs >>= Common.asInteger >>= natural) <*> (Common.field "view" pairs >>= Codec.decode Codec.PlayerView.codec) <*> (Common.field "depth" pairs >>= Codec.decode Common.natural) <*> clocks
+          "answer" -> MkAnswer <$> (Common.field "reply" pairs >>= Codec.Reply.fromValue)
+          "concede" -> Right MkConcede
+          "end" ->
+            fmap MkEnd $
+              Ending.MkEnding
+                <$> (Common.field "verdict" pairs >>= Codec.decode Ending.verdictCodec)
+                <*> (Common.field "said" pairs >>= Common.asArray >>= traverse Common.asText)
+                <*> text "scenario"
+                <*> (Common.field "log" pairs >>= Common.asArray >>= fmap Seq.fromList . traverse entryOf)
+                <*> (Common.field "seat" pairs >>= Codec.decode Codec.PlayerId.codec)
+                <*> (Common.field "shared" pairs >>= Common.asBoolean)
+                <*> (Common.field "trail" pairs >>= Codec.decode trail)
+          other -> Left (Text.pack ("not a message: " <> other))
 
 -- | A log entry on the wire.
 entryValue :: Log.Entry -> Value.Value
@@ -280,18 +279,18 @@ seenValue seen' =
 
 -- | What a page has seen from the wire (seenValue).
 seenOf :: Value.Value -> Either Text.Text Ending.Seen
-seenOf value = do
-  fields <- Common.asObject value
-  marks' <- Common.field "marks" fields >>= Codec.decode marks
-  logged' <- Common.field "logged" fields >>= Common.asArray >>= traverse seatLog
-  lives' <- Common.field "lives" fields >>= Codec.decode trail
-  pure (Ending.MkSeen (Map.fromList marks') (Map.fromList logged') (Seq.fromList lives'))
-  where
-    seatLog pair = do
-      items <- Common.asArray pair
-      case items of
-        [seat, entries] -> (,) <$> Codec.decode Codec.PlayerId.codec seat <*> (Common.asArray entries >>= fmap Seq.fromList . traverse entryOf)
-        _ -> Left (Text.pack "not a seat's log")
+seenOf value =
+  let seatLog pair = do
+        items <- Common.asArray pair
+        case items of
+          [seat, entries] -> (,) <$> Codec.decode Codec.PlayerId.codec seat <*> (Common.asArray entries >>= fmap Seq.fromList . traverse entryOf)
+          _ -> Left (Text.pack "not a seat's log")
+   in do
+        fields <- Common.asObject value
+        marks' <- Common.field "marks" fields >>= Codec.decode marks
+        logged' <- Common.field "logged" fields >>= Common.asArray >>= traverse seatLog
+        lives' <- Common.field "lives" fields >>= Codec.decode trail
+        pure (Ending.MkSeen (Map.fromList marks') (Map.fromList logged') (Seq.fromList lives'))
 
 -- | How far each seat has read each game's log (Ending.marks) on the wire.
 marks :: Codec.Codec [((PlayerId.PlayerId, Natural.Type.Natural), (Natural.Type.Natural, Natural.Type.Natural))]
@@ -320,18 +319,18 @@ data Channel m = MkChannel
 -- request again, which a guest whose page reloaded needs all of; the
 -- end of input, which stops the game, only where it does not.
 remote :: (Monad m) => m Bool -> [Place] -> m Ending.Seen -> m Banks -> m (Maybe (Either Text.Text R.Reply)) -> Channel m -> Protocol.Exchange m
-remote rejoin places seen clocks conceded channel request = asked
-  where
-    asked = clocks >>= send channel . MkAsk request >> replied
-    replied = do
-      heard <- receive channel
-      case heard of
-        Just (MkAnswer reply) -> pure (Just (Right reply))
-        Just MkConcede -> conceded >>= maybe replied (pure . Just)
-        Just _ -> replied
-        Nothing -> do
-          back <- rejoin
-          if back then seen >>= \seen' -> send channel (MkMatchup places []) >> send channel (MkStart (Question.seat (Request.question request)) seen') >> asked else pure Nothing
+remote rejoin places seen clocks conceded channel request =
+  let asked = clocks >>= send channel . MkAsk request >> replied
+      replied = do
+        heard <- receive channel
+        case heard of
+          Just (MkAnswer reply) -> pure (Just (Right reply))
+          Just MkConcede -> conceded >>= maybe replied (pure . Just)
+          Just _ -> replied
+          Nothing -> do
+            back <- rejoin
+            if back then seen >>= \seen' -> send channel (MkMatchup places []) >> send channel (MkStart (Question.seat (Request.question request)) seen') >> asked else pure Nothing
+   in asked
 
 -- | This seat's view of the game as it ended, holding what happened after
 -- its last decision (the killing blow, say); Nothing for a game that stopped.
@@ -361,13 +360,13 @@ type Told = (PlayerId.PlayerId, PlayerView.PlayerView, Natural.Type.Natural)
 -- already, its clocks aside: a guest's own seat asked counts, since it is
 -- sent the request. What each was told of then.
 telling :: (Monad m) => Map.Map PlayerId.PlayerId (Channel m) -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Banks -> Map.Map PlayerId.PlayerId Told -> m (Map.Map PlayerId.PlayerId Told)
-telling guests seat gs depth clocks told = Map.traverseWithKey tell guests
-  where
-    tell g channel = do
-      let shown = (PlayerView.Engine.viewFor g gs) {PlayerView.priority = Nothing}
-          now = (seat, shown, depth)
-      Monad.when (g /= seat && Map.lookup g told /= Just now) (send channel (MkDeciding seat shown depth clocks))
-      pure now
+telling guests seat gs depth clocks told =
+  let tell g channel = do
+        let shown = (PlayerView.Engine.viewFor g gs) {PlayerView.priority = Nothing}
+            now = (seat, shown, depth)
+        Monad.when (g /= seat && Map.lookup g told /= Just now) (send channel (MkDeciding seat shown depth clocks))
+        pure now
+   in Map.traverseWithKey tell guests
 
 -- | Each prompt's deciding seat given to `decides` before it is answered,
 -- whoever answers it, a bot included, with the game then and its depth
@@ -584,67 +583,67 @@ savedRunning kept =
 -- | The game a page kept, or why it does not read: one another build played
 -- is refused, since its replies may not replay the same game.
 unsaved :: Text.Text -> Text.Text -> Either Text.Text Saved
-unsaved build kept = case Text.lines kept of
-  [] -> Left (Text.pack "no game")
-  first : rest -> do
-    pairs <- Common.parse first >>= Common.asObject
-    theirs <- Common.field "build" pairs >>= Common.asText
-    Monad.unless (theirs == build) . Left $ Text.pack "the game was played on another build of Parun"
-    key <- Common.field "seed" pairs >>= Common.asText >>= maybe (Left (Text.pack "not a seed")) Right . Key.fromHex
-    begun <- maybe (dealt pairs) (replayedFrom pairs) (Common.optionalField "replay" pairs)
-    styles <- Common.field "bots" pairs >>= Common.asArray >>= traverse styleOf
-    lines' <- traverse (Common.parse >=> Common.asObject) (filter (not . Text.null) rest)
-    let (answered, final) = case List.unsnoc lines' of
-          Just (before, end) | Just ran <- Common.optionalField "running" end -> (before, Just ran)
-          _ -> (lines', Nothing)
-    answers <- traverse replyOf answered
-    pending <- traverse runningOf final
-    pure (MkSaved key begun (Map.fromList styles) answers pending)
-  where
-    named :: (Bounded a, Enum a) => String -> (a -> (String, String)) -> Text.Text -> Either Text.Text a
-    named what nameOf name = maybe (Left (Text.pack ("not " <> what <> ": ") <> name)) Right (Opponent.named nameOf (Text.unpack name))
-    runningOf value = do
-      fields <- Common.asObject value
-      seat' <- Common.field "seat" fields >>= Codec.decode Codec.PlayerId.codec
-      bank <- Common.field "bank" fields >>= Codec.decode Common.natural
-      started <- Common.field "started" fields >>= Common.asInteger
-      leaving <- traverse Common.asInteger (Common.optionalField "left" fields)
-      pure (Clock.MkKept seat' (Natural.toDouble bank / 1000) started leaving)
-    replyOf fields = (,) <$> (Common.field "reply" fields >>= Codec.Reply.fromValue) <*> (Common.field "clocks" fields >>= Codec.decode banksCodec)
-    seat value = do
-      fields <- Common.asObject value
-      (,) <$> (Common.field "deck" fields >>= Common.asText) <*> (Common.field "list" fields >>= Common.asText)
-    styleOf value = do
-      fields <- Common.asObject value
-      i <- Common.field "slot" fields >>= Common.asInteger >>= maybe (Left (Text.pack "not a slot")) Right . Integer.toInt
-      level <- Common.field "difficulty" fields >>= Common.asText >>= named "a difficulty" Opponent.difficultyName
-      style <- Common.field "persona" fields >>= Common.asText >>= named "a persona" Opponent.personaName
-      pure (i, (level, style))
-    replayedFrom header value = do
-      route <- Common.asText value
-      case Route.parse route of
-        Route.MkReplay Route.MkPlayingOn source at -> do
-          seat' <- Common.field "host" header >>= Codec.decode Codec.PlayerId.codec
-          filled <- Common.field "fillings" header >>= Common.asArray >>= traverse fillingOf
-          called <- namesOf header
-          timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
-          pure (MkReplayed (MkPlayedOn source at seat' (Map.fromList filled) called timed))
-        _ -> Left (Text.pack "not a replay played on: " <> route)
-    fillingOf value = do
-      fields <- Common.asObject value
-      seat' <- Common.field "seat" fields >>= Codec.decode Codec.PlayerId.codec
-      token <- Common.field "filling" fields >>= Common.asText
-      filling <- maybe (Left (Text.pack "not a filling: " <> token)) Right (fillingFromToken token)
-      pure (seat', filling)
-    dealt header = do
-      listed <- Common.field "seats" header >>= Common.asArray >>= traverse seat
-      decks <- maybe (Left (Text.pack "no seats")) Right (NonEmpty.nonEmpty listed)
-      called <- namesOf header
-      let slotsAt name = Common.field name header >>= Common.asArray >>= traverse (Common.asInteger >=> maybe (Left (Text.pack "not a slot")) Right . Integer.toInt)
-      slots <- slotsAt "invited"
-      handed <- slotsAt "locals"
-      played <- slotsAt "yours"
-      options <- Common.field "settings" header >>= Codec.decode Codec.GameSettings.codec
-      timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
-      pure (MkLobby (MkDealt decks called slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed))
-    namesOf header = fmap (>>= Name.chosen) <$> (Common.field "names" header >>= Codec.decode (Common.list (Common.maybe Common.text)))
+unsaved build kept =
+  let named :: (Bounded a, Enum a) => String -> (a -> (String, String)) -> Text.Text -> Either Text.Text a
+      named what nameOf name = maybe (Left (Text.pack ("not " <> what <> ": ") <> name)) Right (Opponent.named nameOf (Text.unpack name))
+      runningOf value = do
+        fields <- Common.asObject value
+        seat' <- Common.field "seat" fields >>= Codec.decode Codec.PlayerId.codec
+        bank <- Common.field "bank" fields >>= Codec.decode Common.natural
+        started <- Common.field "started" fields >>= Common.asInteger
+        leaving <- traverse Common.asInteger (Common.optionalField "left" fields)
+        pure (Clock.MkKept seat' (Natural.toDouble bank / 1000) started leaving)
+      replyOf fields = (,) <$> (Common.field "reply" fields >>= Codec.Reply.fromValue) <*> (Common.field "clocks" fields >>= Codec.decode banksCodec)
+      seat value = do
+        fields <- Common.asObject value
+        (,) <$> (Common.field "deck" fields >>= Common.asText) <*> (Common.field "list" fields >>= Common.asText)
+      styleOf value = do
+        fields <- Common.asObject value
+        i <- Common.field "slot" fields >>= Common.asInteger >>= maybe (Left (Text.pack "not a slot")) Right . Integer.toInt
+        level <- Common.field "difficulty" fields >>= Common.asText >>= named "a difficulty" Opponent.difficultyName
+        style <- Common.field "persona" fields >>= Common.asText >>= named "a persona" Opponent.personaName
+        pure (i, (level, style))
+      replayedFrom header value = do
+        route <- Common.asText value
+        case Route.parse route of
+          Route.MkReplay Route.MkPlayingOn source at -> do
+            seat' <- Common.field "host" header >>= Codec.decode Codec.PlayerId.codec
+            filled <- Common.field "fillings" header >>= Common.asArray >>= traverse fillingOf
+            called <- namesOf header
+            timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
+            pure (MkReplayed (MkPlayedOn source at seat' (Map.fromList filled) called timed))
+          _ -> Left (Text.pack "not a replay played on: " <> route)
+      fillingOf value = do
+        fields <- Common.asObject value
+        seat' <- Common.field "seat" fields >>= Codec.decode Codec.PlayerId.codec
+        token <- Common.field "filling" fields >>= Common.asText
+        filling <- maybe (Left (Text.pack "not a filling: " <> token)) Right (fillingFromToken token)
+        pure (seat', filling)
+      dealt header = do
+        listed <- Common.field "seats" header >>= Common.asArray >>= traverse seat
+        decks <- maybe (Left (Text.pack "no seats")) Right (NonEmpty.nonEmpty listed)
+        called <- namesOf header
+        let slotsAt name = Common.field name header >>= Common.asArray >>= traverse (Common.asInteger >=> maybe (Left (Text.pack "not a slot")) Right . Integer.toInt)
+        slots <- slotsAt "invited"
+        handed <- slotsAt "locals"
+        played <- slotsAt "yours"
+        options <- Common.field "settings" header >>= Codec.decode Codec.GameSettings.codec
+        timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
+        pure (MkLobby (MkDealt decks called slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed))
+      namesOf header = fmap (>>= Name.chosen) <$> (Common.field "names" header >>= Codec.decode (Common.list (Common.maybe Common.text)))
+   in case Text.lines kept of
+        [] -> Left (Text.pack "no game")
+        first : rest -> do
+          pairs <- Common.parse first >>= Common.asObject
+          theirs <- Common.field "build" pairs >>= Common.asText
+          Monad.unless (theirs == build) . Left $ Text.pack "the game was played on another build of Parun"
+          key <- Common.field "seed" pairs >>= Common.asText >>= maybe (Left (Text.pack "not a seed")) Right . Key.fromHex
+          begun <- maybe (dealt pairs) (replayedFrom pairs) (Common.optionalField "replay" pairs)
+          styles <- Common.field "bots" pairs >>= Common.asArray >>= traverse styleOf
+          lines' <- traverse (Common.parse >=> Common.asObject) (filter (not . Text.null) rest)
+          let (answered, final) = case List.unsnoc lines' of
+                Just (before, end) | Just ran <- Common.optionalField "running" end -> (before, Just ran)
+                _ -> (lines', Nothing)
+          answers <- traverse replyOf answered
+          pending <- traverse runningOf final
+          pure (MkSaved key begun (Map.fromList styles) answers pending)

@@ -2243,12 +2243,11 @@ enteringPutter gs oid named = Foldable.asum [named, Projection.controllerOf oid 
 -- materialized it.
 matchingEnteringCounters :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterPattern.CounterPattern -> ObjectId.ObjectId -> Map.Map (Maybe PlayerId.PlayerId) (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
 matchingEnteringCounters gs candidate pat oid =
-  Map.filter (not . Map.null) (Map.mapWithKey admitted (enteringCountersOf gs oid))
-  where
-    admitted named pending
-      | maybe False (matchesPutter gs candidate (CounterPattern.subject pat) . CounterCause.ByEffect) (enteringPutter gs oid named) =
-          Map.filterWithKey (\k v -> v > 0 && maybe True (== k) (CounterPattern.whichKind pat) && not (CounterRestriction.prohibited oid k gs)) pending
-      | otherwise = Map.empty
+  let admitted named pending
+        | maybe False (matchesPutter gs candidate (CounterPattern.subject pat) . CounterCause.ByEffect) (enteringPutter gs oid named) =
+            Map.filterWithKey (\k v -> v > 0 && maybe True (== k) (CounterPattern.whichKind pat) && not (CounterRestriction.prohibited oid k gs)) pending
+        | otherwise = Map.empty
+   in Map.filter (not . Map.null) (Map.mapWithKey admitted (enteringCountersOf gs oid))
 
 -- CR 614.1a: apply a scaling to a number. "Plus one" and "twice that many" are
 -- the same operation with different data, and so is Furnace of Rath's doubling
@@ -3152,14 +3151,13 @@ interchangeable gs candidates =
 -- draw never did.
 observedSource :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Bool
 observedSource gs c =
-  (Maybe.isJust (ReplacementCandidate.rider c) && Maybe.isJust (Game.lookupObject source gs))
-    || any (\entry -> DelayedTrigger.source entry == source && Mentions.readsPrevention (DelayedTrigger.ability entry)) (StoredEffects.delayedTriggers (GameState.stored gs))
-    || any stackedReader (Game.allStacks gs)
-  where
-    source = ReplacementCandidate.source c
-    stackedReader oid = case fmap Object.source (Game.lookupObject oid gs) of
-      Just (Source.OfTrigger triggered) -> TriggeredAbilitySource.source triggered == source && Mentions.readsPrevention (TriggeredAbilitySource.ability triggered)
-      _ -> False
+  let source = ReplacementCandidate.source c
+      stackedReader oid = case fmap Object.source (Game.lookupObject oid gs) of
+        Just (Source.OfTrigger triggered) -> TriggeredAbilitySource.source triggered == source && Mentions.readsPrevention (TriggeredAbilitySource.ability triggered)
+        _ -> False
+   in (Maybe.isJust (ReplacementCandidate.rider c) && Maybe.isJust (Game.lookupObject source gs))
+        || any (\entry -> DelayedTrigger.source entry == source && Mentions.readsPrevention (DelayedTrigger.ability entry)) (StoredEffects.delayedTriggers (GameState.stored gs))
+        || any stackedReader (Game.allStacks gs)
 
 -- CR 614.1c: Booby Trap's "as this artifact enters, choose an opponent and a
 -- card name" is ONE replacement effect, written as one row per choice. Rows
@@ -3239,12 +3237,11 @@ seeingEverything = mempty {records = records touchesEverything}
 -- `second` spends from is no candidate for it (CR 614.13a).
 entryConflicts :: (PlayerId.PlayerId, EntryAccess) -> (PlayerId.PlayerId, EntryAccess) -> Bool
 entryConflicts (seat, first) (otherSeat, second) =
-  meets (removes first <> adds first) (records second)
-    || meets (reaching <> adds first) (ownRecords second)
-    || (seat /= otherSeat && meets (shared first) (removes second))
-  where
-    meets x y = not (Set.null (Set.intersection x y))
-    reaching = if seat == otherSeat then removes first else shared first
+  let meets x y = not (Set.null (Set.intersection x y))
+      reaching = if seat == otherSeat then removes first else shared first
+   in meets (removes first <> adds first) (records second)
+        || meets (reaching <> adds first) (ownRecords second)
+        || (seat /= otherSeat && meets (shared first) (removes second))
 
 -- What an entry row touches (`EntryAccess`), read against the board it would
 -- enter: a copy entry (CR 707.5) records its domain and may take on any
@@ -3258,77 +3255,77 @@ entryConflicts (seat, first) (otherSeat, second) =
 -- seat's included (Thunder-Thrash Elder devouring Goblin King beside a
 -- teammate's Frontier Mastodon).
 entryAccess :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> EntryAccess
-entryAccess gs seat oid = row asEntering
-  where
-    row onCopy effect = case effect of
-      ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> go onCopy rewrite
-      _ -> mempty
-    -- The entering object's own copy entry also takes on what it could copy;
-    -- a copy entry among those rows looks at the same battlefield, so it adds
-    -- only its look.
-    asEntering copy = looking copy <> foldMap (\copied -> foldMap (row looking . snd) (Projection.replacementsOf Zone.Battlefield copied gs)) (copiable copy)
-    looking copy = case AsCopy.among copy of
-      CopyDomain.InZone Zone.Battlefield -> reading [OnBattlefield]
-      _ -> touchesEverything
-    copiable copy = case AsCopy.among copy of
-      CopyDomain.InZone Zone.Battlefield -> GameState.battlefield gs
-      _ -> Set.empty
-    go onCopy rewrite = case rewrite of
-      EntryRewrite.InOrder rewrites -> foldMap (go onCopy) rewrites
-      EntryRewrite.AsCopy copy -> onCopy copy
-      EntryRewrite.ChoiceOf _ -> mempty
-      EntryRewrite.ChoiceByCoinFlip _ -> mempty
-      EntryRewrite.ChooseQuality _ -> mempty
-      EntryRewrite.ChoosePlayer _ -> mempty
-      EntryRewrite.ChooseCardName _ -> mempty
-      EntryRewrite.ChooseCardNames _ -> seeingEverything
-      EntryRewrite.WithCounters counters -> countsFrom (Just counters)
-      EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
-      EntryRewrite.EntersWith with -> countsFrom (EntersWith.counters with)
-      EntryRewrite.UnderControlOf _ -> mempty
-      EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion _ _ _) -> sacrificing criterion
-      EntryRewrite.SacrificeToEnter sacrifice -> sacrificing (SacrificeToEnter.filter sacrifice)
-      EntryRewrite.ExileFromGraveyard _ -> spending [InGraveyards] [InExile]
-      EntryRewrite.EntersAttachedTo _ -> reading [OnBattlefield]
-      EntryRewrite.Riot -> mempty
-      EntryRewrite.ReadAhead -> mempty
-      EntryRewrite.Unleash -> mempty
-      EntryRewrite.Sunburst -> mempty
-      EntryRewrite.ModularSunburst -> mempty
-      EntryRewrite.Bloodthirst _ -> reading [Elsewhere]
-      EntryRewrite.Amplify _ -> reading [InHands]
-      EntryRewrite.Tribute _ -> seeingEverything
-      EntryRewrite.Compleated _ -> mempty
-      EntryRewrite.EntersTapState _ -> mempty
-      EntryRewrite.Prepared -> mempty
-      EntryRewrite.EntersAttacking -> reading [OnBattlefield]
-      EntryRewrite.OrTapped orTapped ->
-        let paid = case OrTapped.price orTapped of
-              EntryPrice.PayLife _ -> spending [LifeTotals] []
-              EntryPrice.Reveal _ -> reading [InHands]
-              EntryPrice.Behold _ -> reading [OnBattlefield, InHands]
-              EntryPrice.ReturnToHand filter_ -> leaving InHands (controlledOnEntry seat filter_ gs)
-              EntryPrice.PutExiledIntoGraveyard _ -> spending [InExile] [InGraveyards]
-         in paid <> foldMap conditionAccess (OrTapped.unless orTapped) <> countsFrom (OrTapped.counters orTapped)
-      EntryRewrite.PayAnyLife _ -> spending [LifeTotals] []
-      EntryRewrite.EntersTransformed -> mempty
-      EntryRewrite.RunEffects _ -> touchesEverything
-    reading pools = mempty {records = Set.fromList pools}
-    spending from to = mempty {removes = Set.fromList from, adds = Set.fromList to, shared = Set.fromList from}
-    sacrificing criterion = leaving InGraveyards (sacrificeCandidates (Just seat) Map.empty seat (Just oid) criterion gs)
-    -- The row's controller's own permanents leaving for `to`, taking any static
-    -- abilities they had with them.
-    leaving to candidates =
-      let statics = do
-            Monad.guard (not (all (null . flip Projection.staticAbilitiesOf gs) candidates))
-            [Elsewhere]
-       in (spending [OnBattlefield] [to]) {adds = Set.fromList (to : statics), shared = Set.empty}
-    -- A count other than a printed number reads the board (Banner of Kinship).
-    countsFrom :: Maybe WithCounters.WithCounters -> EntryAccess
-    countsFrom = foldMap (\counters -> if all isLiteral (WithCounters.counters counters) then mempty else seeingEverything)
-    isLiteral quantity = case quantity of
-      Quantity.Type.Literal _ -> True
-      _ -> False
+entryAccess gs seat oid =
+  let row onCopy effect = case effect of
+        ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> go onCopy rewrite
+        _ -> mempty
+      -- The entering object's own copy entry also takes on what it could copy;
+      -- a copy entry among those rows looks at the same battlefield, so it adds
+      -- only its look.
+      asEntering copy = looking copy <> foldMap (\copied -> foldMap (row looking . snd) (Projection.replacementsOf Zone.Battlefield copied gs)) (copiable copy)
+      looking copy = case AsCopy.among copy of
+        CopyDomain.InZone Zone.Battlefield -> reading [OnBattlefield]
+        _ -> touchesEverything
+      copiable copy = case AsCopy.among copy of
+        CopyDomain.InZone Zone.Battlefield -> GameState.battlefield gs
+        _ -> Set.empty
+      go onCopy rewrite = case rewrite of
+        EntryRewrite.InOrder rewrites -> foldMap (go onCopy) rewrites
+        EntryRewrite.AsCopy copy -> onCopy copy
+        EntryRewrite.ChoiceOf _ -> mempty
+        EntryRewrite.ChoiceByCoinFlip _ -> mempty
+        EntryRewrite.ChooseQuality _ -> mempty
+        EntryRewrite.ChoosePlayer _ -> mempty
+        EntryRewrite.ChooseCardName _ -> mempty
+        EntryRewrite.ChooseCardNames _ -> seeingEverything
+        EntryRewrite.WithCounters counters -> countsFrom (Just counters)
+        EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
+        EntryRewrite.EntersWith with -> countsFrom (EntersWith.counters with)
+        EntryRewrite.UnderControlOf _ -> mempty
+        EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion _ _ _) -> sacrificing criterion
+        EntryRewrite.SacrificeToEnter sacrifice -> sacrificing (SacrificeToEnter.filter sacrifice)
+        EntryRewrite.ExileFromGraveyard _ -> spending [InGraveyards] [InExile]
+        EntryRewrite.EntersAttachedTo _ -> reading [OnBattlefield]
+        EntryRewrite.Riot -> mempty
+        EntryRewrite.ReadAhead -> mempty
+        EntryRewrite.Unleash -> mempty
+        EntryRewrite.Sunburst -> mempty
+        EntryRewrite.ModularSunburst -> mempty
+        EntryRewrite.Bloodthirst _ -> reading [Elsewhere]
+        EntryRewrite.Amplify _ -> reading [InHands]
+        EntryRewrite.Tribute _ -> seeingEverything
+        EntryRewrite.Compleated _ -> mempty
+        EntryRewrite.EntersTapState _ -> mempty
+        EntryRewrite.Prepared -> mempty
+        EntryRewrite.EntersAttacking -> reading [OnBattlefield]
+        EntryRewrite.OrTapped orTapped ->
+          let paid = case OrTapped.price orTapped of
+                EntryPrice.PayLife _ -> spending [LifeTotals] []
+                EntryPrice.Reveal _ -> reading [InHands]
+                EntryPrice.Behold _ -> reading [OnBattlefield, InHands]
+                EntryPrice.ReturnToHand filter_ -> leaving InHands (controlledOnEntry seat filter_ gs)
+                EntryPrice.PutExiledIntoGraveyard _ -> spending [InExile] [InGraveyards]
+           in paid <> foldMap conditionAccess (OrTapped.unless orTapped) <> countsFrom (OrTapped.counters orTapped)
+        EntryRewrite.PayAnyLife _ -> spending [LifeTotals] []
+        EntryRewrite.EntersTransformed -> mempty
+        EntryRewrite.RunEffects _ -> touchesEverything
+      reading pools = mempty {records = Set.fromList pools}
+      spending from to = mempty {removes = Set.fromList from, adds = Set.fromList to, shared = Set.fromList from}
+      sacrificing criterion = leaving InGraveyards (sacrificeCandidates (Just seat) Map.empty seat (Just oid) criterion gs)
+      -- The row's controller's own permanents leaving for `to`, taking any static
+      -- abilities they had with them.
+      leaving to candidates =
+        let statics = do
+              Monad.guard (not (all (null . flip Projection.staticAbilitiesOf gs) candidates))
+              [Elsewhere]
+         in (spending [OnBattlefield] [to]) {adds = Set.fromList (to : statics), shared = Set.empty}
+      -- A count other than a printed number reads the board (Banner of Kinship).
+      countsFrom :: Maybe WithCounters.WithCounters -> EntryAccess
+      countsFrom = foldMap (\counters -> if all isLiteral (WithCounters.counters counters) then mempty else seeingEverything)
+      isLiteral quantity = case quantity of
+        Quantity.Type.Literal _ -> True
+        _ -> False
+   in row asEntering
 
 -- What a condition (CR 614.1d's "unless") reads, as entry pools: a count of a
 -- zone records that zone, confined to the reader's own where the count is of
@@ -3348,26 +3345,26 @@ conditionAccess =
         }
 
 quantityAccess :: Quantity.Type.Quantity -> EntryAccess
-quantityAccess quantity = case quantity of
-  Quantity.Type.Count (Count.Type.MkCount over criterion aggregation) ->
-    zoneAccess over criterion <> filterAccess criterion <> Const.getConst (Children.aggregationChildren accessChildren aggregation)
-  Quantity.Type.Literal _ -> nested
-  Quantity.Type.Arithmetic _ -> nested
-  Quantity.Type.AtMost _ -> nested
-  Quantity.Type.InSlot _ -> nested
-  Quantity.Type.IsActivePlayer _ -> nested
-  Quantity.Type.TurnsBegun _ _ -> nested
-  Quantity.Type.IsFirstTurnOfGame -> nested
-  Quantity.Type.TimesPaid _ -> nested
-  Quantity.Type.CastUsing _ -> nested
-  Quantity.Type.ManaSpent _ -> nested
-  Quantity.Type.AttackersDeclaredThisTurn _ -> nested
-  Quantity.Type.AttackersDeclaredThisCombat -> nested
-  Quantity.Type.LifeTotal _ -> mempty {records = Set.singleton LifeTotals}
-  -- Every other quantity is read as reading every pool, the answer that asks.
-  _ -> seeingEverything
-  where
-    nested = Const.getConst (Children.quantityChildren accessChildren quantity)
+quantityAccess quantity =
+  let nested = Const.getConst (Children.quantityChildren accessChildren quantity)
+   in case quantity of
+        Quantity.Type.Count (Count.Type.MkCount over criterion aggregation) ->
+          zoneAccess over criterion <> filterAccess criterion <> Const.getConst (Children.aggregationChildren accessChildren aggregation)
+        Quantity.Type.Literal _ -> nested
+        Quantity.Type.Arithmetic _ -> nested
+        Quantity.Type.AtMost _ -> nested
+        Quantity.Type.InSlot _ -> nested
+        Quantity.Type.IsActivePlayer _ -> nested
+        Quantity.Type.TurnsBegun _ _ -> nested
+        Quantity.Type.IsFirstTurnOfGame -> nested
+        Quantity.Type.TimesPaid _ -> nested
+        Quantity.Type.CastUsing _ -> nested
+        Quantity.Type.ManaSpent _ -> nested
+        Quantity.Type.AttackersDeclaredThisTurn _ -> nested
+        Quantity.Type.AttackersDeclaredThisCombat -> nested
+        Quantity.Type.LifeTotal _ -> mempty {records = Set.singleton LifeTotals}
+        -- Every other quantity is read as reading every pool, the answer that asks.
+        _ -> seeingEverything
 
 filterAccess :: Filter.Type.Filter Keyword.Type.Keyword -> EntryAccess
 filterAccess = Const.getConst . Children.filterChildren accessChildren
@@ -3389,49 +3386,49 @@ accessChildren =
 -- mover is (Putrid Pals); of players, nothing where the filter asks nothing of
 -- them (Morphic Pool).
 zoneAccess :: Scope.Scope Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword -> EntryAccess
-zoneAccess over criterion = case over of
-  Scope.InZone (InZone.MkInZone zone player)
-    | yours -> mempty {ownRecords = pools}
-    | otherwise -> mempty {records = pools}
-    where
-      pools = Set.fromList [poolOf zone, Elsewhere]
-      yours = case zone of
-        Zone.Battlefield -> controlledByYou criterion
-        _ -> player == PlayerRef.Relative PlayerRelation.You
-  Scope.InHistory shape -> case shape of
-    EventShape.MovedBetween moved -> moves (MovedBetween.from moved)
-    EventShape.MovedFrom zone -> moves zone
-    EventShape.CardArrivedIn arrived -> moves (CardArrivedIn.to arrived)
-    EventShape.Sacrificed -> moves Zone.Battlefield
-    EventShape.SpellCast _ -> mempty
-    EventShape.AttackerDeclared _ -> mempty
-    EventShape.TurnedFaceUp -> mempty
-    EventShape.CountersMoved -> seeingEverything
-    EventShape.SourceDealtDamage _ -> seeingEverything
-    EventShape.PermanentDealtDamage -> seeingEverything
-  Scope.OverPlayers _
-    | asksNothing criterion -> mempty
-  _ -> seeingEverything
-  where
-    moves zone
-      | controlledByYou criterion = mempty {ownRecords = Set.singleton (poolOf zone)}
-      | otherwise = mempty {records = Set.singleton (poolOf zone)}
-    asksNothing predicate = case predicate of
-      Filter.Type.And conjuncts -> all asksNothing conjuncts
-      _ -> False
-    controlledByYou predicate = case predicate of
-      Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> True
-      Filter.Type.And conjuncts -> any controlledByYou conjuncts
-      _ -> False
-    poolOf zone = case zone of
-      Zone.Battlefield -> OnBattlefield
-      Zone.Graveyard -> InGraveyards
-      Zone.Exile -> InExile
-      Zone.Hand -> InHands
-      Zone.Library -> Elsewhere
-      Zone.Stack -> Elsewhere
-      Zone.Command -> Elsewhere
-      Zone.Ante -> Elsewhere
+zoneAccess over criterion =
+  let moves zone
+        | controlledByYou criterion = mempty {ownRecords = Set.singleton (poolOf zone)}
+        | otherwise = mempty {records = Set.singleton (poolOf zone)}
+      asksNothing predicate = case predicate of
+        Filter.Type.And conjuncts -> all asksNothing conjuncts
+        _ -> False
+      controlledByYou predicate = case predicate of
+        Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> True
+        Filter.Type.And conjuncts -> any controlledByYou conjuncts
+        _ -> False
+      poolOf zone = case zone of
+        Zone.Battlefield -> OnBattlefield
+        Zone.Graveyard -> InGraveyards
+        Zone.Exile -> InExile
+        Zone.Hand -> InHands
+        Zone.Library -> Elsewhere
+        Zone.Stack -> Elsewhere
+        Zone.Command -> Elsewhere
+        Zone.Ante -> Elsewhere
+   in case over of
+        Scope.InZone (InZone.MkInZone zone player) ->
+          let pools = Set.fromList [poolOf zone, Elsewhere]
+              yours = case zone of
+                Zone.Battlefield -> controlledByYou criterion
+                _ -> player == PlayerRef.Relative PlayerRelation.You
+           in if yours
+                then mempty {ownRecords = pools}
+                else mempty {records = pools}
+        Scope.InHistory shape -> case shape of
+          EventShape.MovedBetween moved -> moves (MovedBetween.from moved)
+          EventShape.MovedFrom zone -> moves zone
+          EventShape.CardArrivedIn arrived -> moves (CardArrivedIn.to arrived)
+          EventShape.Sacrificed -> moves Zone.Battlefield
+          EventShape.SpellCast _ -> mempty
+          EventShape.AttackerDeclared _ -> mempty
+          EventShape.TurnedFaceUp -> mempty
+          EventShape.CountersMoved -> seeingEverything
+          EventShape.SourceDealtDamage _ -> seeingEverything
+          EventShape.PermanentDealtDamage -> seeingEverything
+        Scope.OverPlayers _
+          | asksNothing criterion -> mempty
+        _ -> seeingEverything
 
 -- What a member entering the battlefield touches through its entry rows
 -- (`entryAccess`), Nothing where it carries none. A printed row's condition
@@ -3440,21 +3437,21 @@ zoneAccess over criterion = case over of
 -- (`conditionAccess`), whether or not it is live on the board before the batch
 -- (Sunpetal Grove beside Thunder-Thrash Elder devouring Alice's only Forest).
 entryMemberAccess :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe EntryAccess
-entryMemberAccess gs seat oid = case (live, conditioned) of
-  ([], []) -> Nothing
-  _ -> Just (foldMap (entryAccess gs seat oid) live <> foldMap (\(effect, condition) -> entryAccess gs seat oid effect <> conditionAccess condition) conditioned)
-  where
-    isEntry effect = case effect of
-      ReplacementEffect.EntryR _ -> True
-      _ -> False
-    live = filter isEntry (fmap snd (Projection.replacementsOf Zone.Battlefield oid gs))
-    conditioned =
-      do
-        pr <- PC.replacementEffects (Projection.project oid gs)
-        Monad.guard (Projection.functionsFromZoneOfRow Zone.Battlefield pr)
-        Monad.guard (isEntry (PrintedReplacement.effect pr))
-        Just condition <- [PrintedReplacement.condition pr]
-        pure (PrintedReplacement.effect pr, condition)
+entryMemberAccess gs seat oid =
+  let isEntry effect = case effect of
+        ReplacementEffect.EntryR _ -> True
+        _ -> False
+      live = filter isEntry (fmap snd (Projection.replacementsOf Zone.Battlefield oid gs))
+      conditioned =
+        do
+          pr <- PC.replacementEffects (Projection.project oid gs)
+          Monad.guard (Projection.functionsFromZoneOfRow Zone.Battlefield pr)
+          Monad.guard (isEntry (PrintedReplacement.effect pr))
+          Just condition <- [PrintedReplacement.condition pr]
+          pure (PrintedReplacement.effect pr, condition)
+   in case (live, conditioned) of
+        ([], []) -> Nothing
+        _ -> Just (foldMap (entryAccess gs seat oid) live <> foldMap (\(effect, condition) -> entryAccess gs seat oid effect <> conditionAccess condition) conditioned)
 
 -- Whether a row's whole work is a choice its entering object's controller alone
 -- makes and the object records (Object.chosenColors, chosenSubtype,
@@ -4029,11 +4026,11 @@ remainingOf rewrite = case rewrite of
 partialCoverage :: GameState.GameState -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 partialCoverage gs allowances candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de) -> case rewrite of
-    DamageRewrite.RedirectNext remaining dest
-      | Maybe.isJust (redirectDestination gs candidate dest) && covered < DamageEvent.amount de -> Just covered
-      | otherwise -> Nothing
-      where
-        covered = min remaining (Map.findWithDefault (DamageEvent.amount de) (ReplacementCandidate.identity candidate) allowances)
+    DamageRewrite.RedirectNext remaining dest ->
+      let covered = min remaining (Map.findWithDefault (DamageEvent.amount de) (ReplacementCandidate.identity candidate) allowances)
+       in if Maybe.isJust (redirectDestination gs candidate dest) && covered < DamageEvent.amount de
+            then Just covered
+            else Nothing
     -- CR 615.7's shield does its own arithmetic (Event.apply), shrinking the
     -- event rather than splitting it -- so nothing to split UNLESS the batch's
     -- allocation gave it less than the whole event, which is the one share it

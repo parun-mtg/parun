@@ -91,18 +91,18 @@ checkFile s root schema path = do
 -- Nothing is a side lacking the path. Objects are compared by key, arrays by
 -- index.
 differences :: String -> Value.Value -> Value.Value -> [(String, Maybe Text.Text, Maybe Text.Text)]
-differences at left right = case (left, right) of
-  (Value.Object l, Value.Object r) ->
-    let fields o = fmap (\f -> (Text.unpack (String.unwrap (Pair.name f)), Pair.value f)) (Object.unwrap o)
-        ls = fields l
-        rs = fields r
-     in concatMap (\k -> side (at <> "." <> k) (lookup k ls) (lookup k rs)) (Set.toList (Set.fromList (fmap fst (ls <> rs))))
-  (Value.Array l, Value.Array r) ->
-    let ls = Array.unwrap l
-        rs = Array.unwrap r
-        index i = Maybe.listToMaybe . drop i
-     in concatMap (\i -> side (at <> "[" <> show i <> "]") (index i ls) (index i rs)) [0 .. max (length ls) (length rs) - 1]
-  _ -> if left == right then [] else [(at, Just (Common.render left), Just (Common.render right))]
-  where
-    side path (Just a) (Just b) = differences path a b
-    side path a b = [(path, fmap Common.render a, fmap Common.render b)]
+differences at left right =
+  let side path (Just a) (Just b) = differences path a b
+      side path a b = [(path, fmap Common.render a, fmap Common.render b)]
+   in case (left, right) of
+        (Value.Object l, Value.Object r) ->
+          let fields o = fmap (\f -> (Text.unpack (String.unwrap (Pair.name f)), Pair.value f)) (Object.unwrap o)
+              ls = fields l
+              rs = fields r
+           in concatMap (\k -> side (at <> "." <> k) (lookup k ls) (lookup k rs)) (Set.toList (Set.fromList (fmap fst (ls <> rs))))
+        (Value.Array l, Value.Array r) ->
+          let ls = Array.unwrap l
+              rs = Array.unwrap r
+              index i = Maybe.listToMaybe . drop i
+           in concatMap (\i -> side (at <> "[" <> show i <> "]") (index i ls) (index i rs)) [0 .. max (length ls) (length rs) - 1]
+        _ -> if left == right then [] else [(at, Just (Common.render left), Just (Common.render right))]

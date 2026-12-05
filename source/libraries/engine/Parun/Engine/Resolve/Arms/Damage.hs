@@ -386,18 +386,18 @@ fight runPreventionRiders settleWith runSubgame resolving source controller lega
 -- nothing. Elided where one candidate is left (Game.chooseAmong). The pairs
 -- are ordered by the asking order.
 pairFighters :: PlayerId.PlayerId -> [(ObjectId.ObjectId, Integer)] -> [(ObjectId.ObjectId, Integer)] -> Game.Type.Game [((ObjectId.ObjectId, Integer), (ObjectId.ObjectId, Integer))]
-pairFighters controller firsts seconds
-  | length seconds < length firsts = fmap (fmap (\(two, one) -> (one, two))) (pairEach seconds firsts)
-  | otherwise = pairEach firsts seconds
-  where
-    pairEach subjects pool = fmap (reverse . fst) (Monad.foldM (pickFor pool) ([], Set.empty) subjects)
-    pickFor pool (made, taken) subject = do
-      let remaining = filter ((`Set.notMember` taken) . fst) pool
-          picks = if Set.null taken then Seq.empty else Seq.singleton (controller, taken)
-      answer <- Game.chooseAmong (\decider who offered -> Prompt.ChoosePermanent decider who (fst subject) offered picks Nothing) controller (fmap fst remaining)
-      pure $ case answer >>= \oid -> List.find ((== oid) . fst) remaining of
-        Just other -> ((subject, other) : made, Set.insert (fst other) taken)
-        Nothing -> (made, taken)
+pairFighters controller firsts seconds =
+  let pairEach subjects pool = fmap (reverse . fst) (Monad.foldM (pickFor pool) ([], Set.empty) subjects)
+      pickFor pool (made, taken) subject = do
+        let remaining = filter ((`Set.notMember` taken) . fst) pool
+            picks = if Set.null taken then Seq.empty else Seq.singleton (controller, taken)
+        answer <- Game.chooseAmong (\decider who offered -> Prompt.ChoosePermanent decider who (fst subject) offered picks Nothing) controller (fmap fst remaining)
+        pure $ case answer >>= \oid -> List.find ((== oid) . fst) remaining of
+          Just other -> ((subject, other) : made, Set.insert (fst other) taken)
+          Nothing -> (made, taken)
+   in if length seconds < length firsts
+        then fmap (fmap (\(two, one) -> (one, two))) (pairEach seconds firsts)
+        else pairEach firsts seconds
 
 modifyTarget :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 modifyTarget resolving source controller legal chosen (ModifyTarget.MkModifyTarget duration modification ref each) = do

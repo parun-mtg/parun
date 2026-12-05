@@ -290,12 +290,12 @@ attackTarget =
 -- seat label -- with the kind read off @offered@, one of the prompt's listed
 -- choices: every choice in one vote is of one kind (Parun.Types.VoteChoices).
 ballotChoice :: BallotChoice.BallotChoice a -> Shape (BallotChoice.BallotChoice ObjectId.ObjectId)
-ballotChoice offered = case offered of
-  BallotChoice.ForObject _ -> MkShape (fmap BallotChoice.ForObject . decode object) (\namer c -> case c of BallotChoice.ForObject oid -> encode object namer oid; _ -> R.Null)
-  BallotChoice.ForWord _ -> MkShape (fmap BallotChoice.ForWord . decode word) (\namer c -> case c of BallotChoice.ForWord slot -> encode word namer slot; _ -> R.Null)
-  BallotChoice.ForPlayer _ -> MkShape (fmap BallotChoice.ForPlayer . decode player) (\namer c -> case c of BallotChoice.ForPlayer pid -> encode player namer pid; _ -> R.Null)
-  where
-    word = viaCodec Codec.SlotName.codec
+ballotChoice offered =
+  let word = viaCodec Codec.SlotName.codec
+   in case offered of
+        BallotChoice.ForObject _ -> MkShape (fmap BallotChoice.ForObject . decode object) (\namer c -> case c of BallotChoice.ForObject oid -> encode object namer oid; _ -> R.Null)
+        BallotChoice.ForWord _ -> MkShape (fmap BallotChoice.ForWord . decode word) (\namer c -> case c of BallotChoice.ForWord slot -> encode word namer slot; _ -> R.Null)
+        BallotChoice.ForPlayer _ -> MkShape (fmap BallotChoice.ForPlayer . decode player) (\namer c -> case c of BallotChoice.ForPlayer pid -> encode player namer pid; _ -> R.Null)
 
 tagged :: String -> R.Reply -> R.Reply
 tagged tag x = R.Array [R.Text (Text.pack tag), x]

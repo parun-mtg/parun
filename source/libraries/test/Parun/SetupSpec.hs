@@ -1735,18 +1735,18 @@ recordShuffles answer p = do
 -- Cast whatever is castable, else pass, recording how deep each question was
 -- asked, the game it was asked of, and the cards of a shuffle.
 recordAsked :: Asked.Asked GameState.GameState r -> State.State [(Int, GameState.GameState, [ObjectId.ObjectId])] r
-recordAsked asked = do
-  let shuffled = case Asked.prompt asked of
-        Prompt.Shuffle ids -> ids
-        _ -> []
-  State.modify' (<> [(length (Asked.enclosing asked), Asked.game asked, shuffled)])
-  pure $ case Asked.prompt asked of
-    Prompt.ChooseAction _ _ actions -> Maybe.fromMaybe A.Pass (List.find isCast actions)
-    p -> S.identityAnswer p
-  where
-    isCast a = case a of
-      A.Cast {} -> True
-      _ -> False
+recordAsked asked =
+  let isCast a = case a of
+        A.Cast {} -> True
+        _ -> False
+   in do
+        let shuffled = case Asked.prompt asked of
+              Prompt.Shuffle ids -> ids
+              _ -> []
+        State.modify' (<> [(length (Asked.enclosing asked), Asked.game asked, shuffled)])
+        pure $ case Asked.prompt asked of
+          Prompt.ChooseAction _ _ actions -> Maybe.fromMaybe A.Pass (List.find isCast actions)
+          p -> S.identityAnswer p
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Setup" $ do

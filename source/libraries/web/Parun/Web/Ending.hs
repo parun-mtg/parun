@@ -63,23 +63,22 @@ data Verdict
 -- as @{"MkWonBy": seat}@ or @{"MkTeamWonBy": team}@.
 verdictCodec :: Codec.Codec Verdict
 verdictCodec =
-  Arm.keyed
-    tagOf
-    [ Arm.nullary "MkWon" MkWon,
-      Arm.nullary "MkLost" MkLost,
-      Arm.nullary "MkDrawn" MkDrawn,
-      Arm.payload "MkWonBy" Codec.PlayerId.codec MkWonBy (\v -> case v of MkWonBy pid -> Just pid; _ -> Nothing),
-      Arm.payload "MkTeamWonBy" Codec.TeamId.codec MkTeamWonBy (\v -> case v of MkTeamWonBy team -> Just team; _ -> Nothing),
-      Arm.nullary "MkStopped" MkStopped
-    ]
-  where
-    tagOf v = case v of
-      MkWon -> "MkWon"
-      MkLost -> "MkLost"
-      MkDrawn -> "MkDrawn"
-      MkWonBy _ -> "MkWonBy"
-      MkTeamWonBy _ -> "MkTeamWonBy"
-      MkStopped -> "MkStopped"
+  let tagOf v = case v of
+        MkWon -> "MkWon"
+        MkLost -> "MkLost"
+        MkDrawn -> "MkDrawn"
+        MkWonBy _ -> "MkWonBy"
+        MkTeamWonBy _ -> "MkTeamWonBy"
+        MkStopped -> "MkStopped"
+   in Arm.keyed
+        tagOf
+        [ Arm.nullary "MkWon" MkWon,
+          Arm.nullary "MkLost" MkLost,
+          Arm.nullary "MkDrawn" MkDrawn,
+          Arm.payload "MkWonBy" Codec.PlayerId.codec MkWonBy (\v -> case v of MkWonBy pid -> Just pid; _ -> Nothing),
+          Arm.payload "MkTeamWonBy" Codec.TeamId.codec MkTeamWonBy (\v -> case v of MkTeamWonBy team -> Just team; _ -> Nothing),
+          Arm.nullary "MkStopped" MkStopped
+        ]
 
 -- | How the game ended for this seat, or for no seat in particular: a
 -- team's win is each member's (CR 104.2c).

@@ -338,19 +338,19 @@ tagged tag rendered = case rendered of
 -- | `rendered` with each object id and timestamp written as its rank in `ids`
 -- and `stamps`, and one neither ranks marked as raw, so it matches no rank.
 renumber :: Map.Map Natural.Natural Int -> Map.Map Natural.Natural Int -> String -> String
-renumber ids stamps rendered = case rendered of
-  [] -> []
-  c : rest -> case (List.stripPrefix objectIdTag rendered, List.stripPrefix timestampTag rendered) of
-    (Just after, _) -> objectIdTag <> number ids after
-    (_, Just after) -> timestampTag <> number stamps after
-    _ -> c : renumber ids stamps rest
-  where
-    number ranks after =
-      let (digits, more) = span Char.isDigit after
-          written = case Read.readMaybe digits >>= (`Map.lookup` ranks) of
-            Just rank -> show rank
-            Nothing -> '?' : digits
-       in written <> renumber ids stamps more
+renumber ids stamps rendered =
+  let number ranks after =
+        let (digits, more) = span Char.isDigit after
+            written = case Read.readMaybe digits >>= (`Map.lookup` ranks) of
+              Just rank -> show rank
+              Nothing -> '?' : digits
+         in written <> renumber ids stamps more
+   in case rendered of
+        [] -> []
+        c : rest -> case (List.stripPrefix objectIdTag rendered, List.stripPrefix timestampTag rendered) of
+          (Just after, _) -> objectIdTag <> number ids after
+          (_, Just after) -> timestampTag <> number stamps after
+          _ -> c : renumber ids stamps rest
 
 -- | A game choice made in the state `here` digests, as CR 733.3 compares it:
 -- its object ids renumbered as `here`'s are (`digest`). So the same choice of a
@@ -490,22 +490,21 @@ layeredStamps gs =
 -- log is asked (CR 807.4b), each a turn's own.
 lapIsRead :: StateDigest.StateDigest -> GameState.GameState -> Bool
 lapIsRead there gs =
-  case sequence (lap (StateDigest.events there, StateDigest.activations there) (GameState.turn gs) : Map.elems (Map.intersectionWith lap (StateDigest.parkedLogs there) (GameState.parkedTurns gs))) of
-    Just laps
-      | Map.keysSet (StateDigest.parkedLogs there) == Map.keysSet (GameState.parkedTurns gs) ->
-          let events = foldMap fst laps
-              activations = foldMap snd laps
-              wrote reading = case reading of
-                HistoryRead.Activations -> not (Seq.null activations)
-                _ -> any (records reading . LoggedEvent.event) events
-           in any wrote (readers gs)
-    _ -> True
-  where
-    lap (events, activations) registers = (,) <$> appended events (TurnRegisters.events registers) <*> appended activations (TurnRegisters.activationsThisTurn registers)
-    appended :: (Eq a) => Seq.Seq a -> Seq.Seq a -> Maybe (Seq.Seq a)
-    appended before after =
-      let (prefix, rest) = Seq.splitAt (Seq.length before) after
-       in if prefix == before then Just rest else Nothing
+  let lap (events, activations) registers = (,) <$> appended events (TurnRegisters.events registers) <*> appended activations (TurnRegisters.activationsThisTurn registers)
+      appended :: (Eq a) => Seq.Seq a -> Seq.Seq a -> Maybe (Seq.Seq a)
+      appended before after =
+        let (prefix, rest) = Seq.splitAt (Seq.length before) after
+         in if prefix == before then Just rest else Nothing
+   in case sequence (lap (StateDigest.events there, StateDigest.activations there) (GameState.turn gs) : Map.elems (Map.intersectionWith lap (StateDigest.parkedLogs there) (GameState.parkedTurns gs))) of
+        Just laps
+          | Map.keysSet (StateDigest.parkedLogs there) == Map.keysSet (GameState.parkedTurns gs) ->
+              let events = foldMap fst laps
+                  activations = foldMap snd laps
+                  wrote reading = case reading of
+                    HistoryRead.Activations -> not (Seq.null activations)
+                    _ -> any (records reading . LoggedEvent.event) events
+               in any wrote (readers gs)
+        _ -> True
 
 -- | Every reader of the history in the game, as what it reads. Every
 -- printing, in every zone and outside the game, through Bookkeeping.printings,

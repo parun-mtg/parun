@@ -112,23 +112,23 @@ printed dataRoot s rule markers words' = do
 -- The items after each marker on the rule's line, up to the sentence's full
 -- stop, with "(see rule N)" asides dropped.
 listedBy :: (Stack.HasCallStack) => Text.Text -> String -> [String] -> Set.Set Text.Text
-listedBy rules rule markers = Set.fromList (concatMap items markers)
-  where
-    line = Maybe.fromMaybe Text.empty (List.find (Text.isPrefixOf (Text.pack (rule <> " "))) (Text.lines rules))
-    items :: (Stack.HasCallStack) => String -> [Text.Text]
-    items marker = case Text.Extra.breakOn (Text.pack marker) line of
-      (_, rest)
-        | Text.null rest -> []
-        | otherwise ->
-            let body = Text.takeWhile (/= '.') (dropAsides (Text.drop (length marker) rest))
-             in filter (not . Text.null) (fmap item (concatMap (Text.Extra.splitOn (' ' :| "and ")) (Text.Extra.splitOn (pure ',') body)))
-    item = stripAnd . Text.strip
-    stripAnd x = Maybe.fromMaybe x (Text.stripPrefix (Text.pack "and ") x)
-    dropAsides :: (Stack.HasCallStack) => Text.Text -> Text.Text
-    dropAsides t = case Text.Extra.breakOn (Text.pack "(") t of
-      (before, rest)
-        | Text.null rest -> before
-        | otherwise -> before <> dropAsides (Text.drop 1 (Text.dropWhile (/= ')') rest))
+listedBy rules rule markers =
+  let line = Maybe.fromMaybe Text.empty (List.find (Text.isPrefixOf (Text.pack (rule <> " "))) (Text.lines rules))
+      items :: (Stack.HasCallStack) => String -> [Text.Text]
+      items marker = case Text.Extra.breakOn (Text.pack marker) line of
+        (_, rest)
+          | Text.null rest -> []
+          | otherwise ->
+              let body = Text.takeWhile (/= '.') (dropAsides (Text.drop (length marker) rest))
+               in filter (not . Text.null) (fmap item (concatMap (Text.Extra.splitOn (' ' :| "and ")) (Text.Extra.splitOn (pure ',') body)))
+      item = stripAnd . Text.strip
+      stripAnd x = Maybe.fromMaybe x (Text.stripPrefix (Text.pack "and ") x)
+      dropAsides :: (Stack.HasCallStack) => Text.Text -> Text.Text
+      dropAsides t = case Text.Extra.breakOn (Text.pack "(") t of
+        (before, rest)
+          | Text.null rest -> before
+          | otherwise -> before <> dropAsides (Text.drop 1 (Text.dropWhile (/= ')') rest))
+   in Set.fromList (concatMap items markers)
 
 rulesText :: (Stack.HasCallStack) => DataRoot.DataRoot -> IO Text.Text
 rulesText dataRoot = do

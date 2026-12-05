@@ -318,15 +318,15 @@ replaysClean s registry scenario = do
 -- Whether an entry chooses targets, one of them named by its place on the
 -- stack.
 targetsStack :: Timed.Timed -> Bool
-targetsStack timed = case Timed.entry timed of
-  Entry.Do (Move.Answer answer) -> Answer.prompt answer == Text.pack "ChooseTargets" && onStack (Answer.with answer)
-  _ -> False
-  where
-    onStack reply = case reply of
-      Reply.Text text -> Text.isPrefixOf (Text.pack "stack ") text
-      Reply.Array replies -> any onStack replies
-      Reply.Object fields -> any (onStack . snd) fields
-      _ -> False
+targetsStack timed =
+  let onStack reply = case reply of
+        Reply.Text text -> Text.isPrefixOf (Text.pack "stack ") text
+        Reply.Array replies -> any onStack replies
+        Reply.Object fields -> any (onStack . snd) fields
+        _ -> False
+   in case Timed.entry timed of
+        Entry.Do (Move.Answer answer) -> Answer.prompt answer == Text.pack "ChooseTargets" && onStack (Answer.with answer)
+        _ -> False
 
 -- Two seats of Council of Advisors, whose enters trigger is on the stack for a
 -- Stifle to target, beside Soul Warden's: one trigger alone is bound unasked

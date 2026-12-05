@@ -1825,15 +1825,15 @@ seiferSwitching activate attackers blocks p = case p of
 -- How many times `oid` triggered on CR 509.3e's count form. Scoped to the
 -- CONDITION, since Seifer's goad fires off the same attack.
 countFiredBy :: ObjectId.ObjectId -> GameState.GameState -> Int
-countFiredBy oid gs = length (filter fired (S.eventsOf gs))
-  where
-    fired event = case event of
-      GameEvent.AbilityTriggered record ->
-        AbilityTriggered.source record == TriggerSource.OfObject oid
-          && case TriggeredAbility.condition (AbilityTriggered.ability record) of
-            TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast {}) _ _) -> True
-            _ -> False
-      _ -> False
+countFiredBy oid gs =
+  let fired event = case event of
+        GameEvent.AbilityTriggered record ->
+          AbilityTriggered.source record == TriggerSource.OfObject oid
+            && case TriggeredAbility.condition (AbilityTriggered.ability record) of
+              TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast {}) _ _) -> True
+              _ -> False
+        _ -> False
+   in length (filter fired (S.eventsOf gs))
 
 isActivation :: A.Action -> Bool
 isActivation a = case a of

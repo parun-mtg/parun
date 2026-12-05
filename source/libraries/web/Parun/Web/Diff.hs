@@ -80,28 +80,28 @@ apply :: Seq.Seq (Patch.Patch msg) -> Html.Html msg -> Maybe (Html.Html msg)
 apply patches html = Foldable.foldlM (flip applyOne) html patches
 
 applyOne :: Patch.Patch msg -> Html.Html msg -> Maybe (Html.Html msg)
-applyOne patch = case patch of
-  Patch.MkReplace path new -> modifyAt path (const $ Just new)
-  Patch.MkSetProperty path name value -> modifyAt path . onNode $ \node -> Just node {Html.attributes = Seq.filter (not . isProperty name) (Html.attributes node) |> Attribute.MkProperty name value}
-  Patch.MkRemoveProperty path name -> modifyAt path . onNode $ \node -> Just node {Html.attributes = Seq.filter (not . isProperty name) (Html.attributes node)}
-  Patch.MkAppend path new -> modifyAt path . onNode $ \node -> case Html.children node of
-    Html.MkUnkeyed items -> Just node {Html.children = Html.MkUnkeyed (items <> new)}
-    Html.MkKeyed _ -> Nothing
-  Patch.MkTruncate path n -> modifyAt path . onNode $ \node -> case Html.children node of
-    Html.MkUnkeyed items -> Just node {Html.children = Html.MkUnkeyed (Seq.take (Natural.toIntSaturating n) items)}
-    Html.MkKeyed _ -> Nothing
-  Patch.MkArrange path sources -> modifyAt path . onNode $ \node -> case Html.children node of
-    Html.MkKeyed items -> do
-      rebuilt <- traverse (\source -> case source of Patch.MkKept i -> Natural.toInt i >>= \n -> Seq.lookup n items; Patch.MkCreated h -> Just (Text.empty, h)) sources
-      Just node {Html.children = Html.MkKeyed rebuilt}
-    Html.MkUnkeyed _ -> Nothing
-  where
-    isProperty name attribute = case attribute of
-      Attribute.MkProperty other _ -> other == name
-      Attribute.MkOn _ _ -> False
-    onNode f html = case html of
-      Html.MkElement node -> fmap Html.MkElement $ f node
-      Html.MkText _ -> Nothing
+applyOne patch =
+  let isProperty name attribute = case attribute of
+        Attribute.MkProperty other _ -> other == name
+        Attribute.MkOn _ _ -> False
+      onNode f html = case html of
+        Html.MkElement node -> fmap Html.MkElement $ f node
+        Html.MkText _ -> Nothing
+   in case patch of
+        Patch.MkReplace path new -> modifyAt path (const $ Just new)
+        Patch.MkSetProperty path name value -> modifyAt path . onNode $ \node -> Just node {Html.attributes = Seq.filter (not . isProperty name) (Html.attributes node) |> Attribute.MkProperty name value}
+        Patch.MkRemoveProperty path name -> modifyAt path . onNode $ \node -> Just node {Html.attributes = Seq.filter (not . isProperty name) (Html.attributes node)}
+        Patch.MkAppend path new -> modifyAt path . onNode $ \node -> case Html.children node of
+          Html.MkUnkeyed items -> Just node {Html.children = Html.MkUnkeyed (items <> new)}
+          Html.MkKeyed _ -> Nothing
+        Patch.MkTruncate path n -> modifyAt path . onNode $ \node -> case Html.children node of
+          Html.MkUnkeyed items -> Just node {Html.children = Html.MkUnkeyed (Seq.take (Natural.toIntSaturating n) items)}
+          Html.MkKeyed _ -> Nothing
+        Patch.MkArrange path sources -> modifyAt path . onNode $ \node -> case Html.children node of
+          Html.MkKeyed items -> do
+            rebuilt <- traverse (\source -> case source of Patch.MkKept i -> Natural.toInt i >>= \n -> Seq.lookup n items; Patch.MkCreated h -> Just (Text.empty, h)) sources
+            Just node {Html.children = Html.MkKeyed rebuilt}
+          Html.MkUnkeyed _ -> Nothing
 
 modifyAt :: Seq.Seq Natural.Type.Natural -> (Html.Html msg -> Maybe (Html.Html msg)) -> Html.Html msg -> Maybe (Html.Html msg)
 modifyAt path f html = case Seq.viewl path of

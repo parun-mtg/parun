@@ -72,15 +72,14 @@ configured usage help parse = Exception.catches (parse >>= \c -> c <$ Monad.when
 -- standard error and a failed exit.
 refusals :: String -> [Exception.Handler a]
 refusals usage =
-  [ Exception.Handler $ \ShowHelp.MkShowHelp -> putStr usage >> Exit.exitSuccess,
-    Exception.Handler $ \e -> refuse (e :: MissingArgument.MissingArgument),
-    Exception.Handler $ \e -> refuse (e :: UnexpectedArgument.UnexpectedArgument),
-    Exception.Handler $ \e -> refuse (e :: UnknownOption.UnknownOption),
-    Exception.Handler $ \e -> refuse (e :: InvalidOption.InvalidOption)
-  ]
-  where
-    refuse :: (Exception.Exception e) => e -> IO a
-    refuse e = do
-      IO.hPutStrLn IO.stderr $ Exception.displayException e
-      IO.hPutStr IO.stderr usage
-      Exit.exitFailure
+  let refuse :: (Exception.Exception e) => e -> IO a
+      refuse e = do
+        IO.hPutStrLn IO.stderr $ Exception.displayException e
+        IO.hPutStr IO.stderr usage
+        Exit.exitFailure
+   in [ Exception.Handler $ \ShowHelp.MkShowHelp -> putStr usage >> Exit.exitSuccess,
+        Exception.Handler $ \e -> refuse (e :: MissingArgument.MissingArgument),
+        Exception.Handler $ \e -> refuse (e :: UnexpectedArgument.UnexpectedArgument),
+        Exception.Handler $ \e -> refuse (e :: UnknownOption.UnknownOption),
+        Exception.Handler $ \e -> refuse (e :: InvalidOption.InvalidOption)
+      ]

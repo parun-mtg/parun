@@ -160,13 +160,13 @@ gateDefinedSlots mode
 -- nothing, so a card reading that name without an optional clause is still
 -- caught by the dataflow lint.
 mayDefinedSlots :: Mode.Mode card ability -> Set.Set SlotName.SlotName
-mayDefinedSlots mode
-  | any (isOptional . Clause.optionality) (Mode.clauses mode) = Set.singleton Binding.mayPlayers
-  | otherwise = Set.empty
-  where
-    isOptional o = case o of
-      Optionality.Mandatory -> False
-      Optionality.Optional _ _ -> True
+mayDefinedSlots mode =
+  let isOptional o = case o of
+        Optionality.Mandatory -> False
+        Optionality.Optional _ _ -> True
+   in if any (isOptional . Clause.optionality) (Mode.clauses mode)
+        then Set.singleton Binding.mayPlayers
+        else Set.empty
 
 -- The same for CR 608.2d's either-or: the seats whose announced branch is being
 -- performed (Binding.facingPlayers, stamped by chosenBranch and, per CR 701.55d,
@@ -263,22 +263,22 @@ modesOf oid gs = case Game.lookupObject oid gs of
 -- | The mode at this index of what resolves as it reads now: a spell's through
 -- 'modesOf', an ability's off its own modal (Stack.resolveOneWith's reads).
 resolvingMode :: ObjectId.ObjectId -> ModeIndex.ModeIndex -> GameState.GameState -> Maybe (Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
-resolvingMode oid idx gs = case fmap Object.source (Game.lookupObject oid gs) of
-  Just (Source.OfAbility src) -> Modal.resolvingModeAt idx (ActivatedAbility.modal (ActivatedAbilitySource.ability src))
-  Just (Source.OfTrigger src) -> Modal.resolvingModeAt idx (TriggeredAbility.modal (TriggeredAbilitySource.ability src))
-  Just (Source.OfInherentTrigger src) -> Modal.resolvingModeAt idx (TriggeredAbility.modal (InherentTriggerSource.ability src))
-  Just (Source.OfCard _) -> spell
-  Just (Source.OfSpellCopy _) -> spell
-  Just (Source.OfCardCopy _) -> spell
-  Just (Source.OfMeld _) -> Nothing
-  Just (Source.OfMerge _) -> Nothing
-  Just (Source.OfToken _) -> Nothing
-  Just (Source.OfEmblem _) -> Nothing
-  Nothing -> Nothing
-  where
-    spell =
-      Maybe.listToMaybe
-        (fmap snd (filter (\(mi, _) -> ModeInstance.index mi == idx) (modesOf oid gs)))
+resolvingMode oid idx gs =
+  let spell =
+        Maybe.listToMaybe
+          (fmap snd (filter (\(mi, _) -> ModeInstance.index mi == idx) (modesOf oid gs)))
+   in case fmap Object.source (Game.lookupObject oid gs) of
+        Just (Source.OfAbility src) -> Modal.resolvingModeAt idx (ActivatedAbility.modal (ActivatedAbilitySource.ability src))
+        Just (Source.OfTrigger src) -> Modal.resolvingModeAt idx (TriggeredAbility.modal (TriggeredAbilitySource.ability src))
+        Just (Source.OfInherentTrigger src) -> Modal.resolvingModeAt idx (TriggeredAbility.modal (InherentTriggerSource.ability src))
+        Just (Source.OfCard _) -> spell
+        Just (Source.OfSpellCopy _) -> spell
+        Just (Source.OfCardCopy _) -> spell
+        Just (Source.OfMeld _) -> Nothing
+        Just (Source.OfMerge _) -> Nothing
+        Just (Source.OfToken _) -> Nothing
+        Just (Source.OfEmblem _) -> Nothing
+        Nothing -> Nothing
 
 -- CR 405.4: who controls a SPELL on the stack -- both CR 608.2b's legality
 -- perspective and the effects' execution, which must name the same player. The
@@ -763,66 +763,66 @@ applyCipher settle oid controller = do
 -- controller took ahead of it sends the spell somewhere else and CR 614.6 leaves
 -- the rider nothing to hang on.
 finishSpell :: Settle.Settle -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> PlayerId.PlayerId -> Game.Type.Game ()
-finishSpell settle oid face controller = do
-  bought <- State.gets (maybe False Object.boughtBack . Game.lookupObject oid)
-  Monad.when bought (State.modify' (snd . Replacement.installBuybackReturn oid controller))
-  -- CR 701.24a's shuffle is the Omen row's own rider, so rule 721.3d leaves
-  -- nothing to do after the move and its timestamp is not kept.
-  Monad.when (Card.isOmen face) (State.modify' (snd . Replacement.installOmenShuffle oid controller))
-  rebounds <- State.gets reboundApplies
-  reboundRow <- rowWhen rebounds Replacement.installReboundExile
-  adventureRow <- rowWhen (Card.isAdventure face) Replacement.installAdventureExile
-  landed <- Event.changeZoneResolvingReturning settle oid Zone.Graveyard
-  moved <- State.get
-  let took = maybe False (\ts -> Replacement.rowApplied oid ts moved)
-  Monad.forM_ landed $ \newId -> do
-    -- Rule 702.88a makes the delayed ability part of the SAME rewrite as the
-    -- exile, so it is armed only where that rewrite is what moved the card.
-    Monad.when (took reboundRow) $
-      State.modify' (\g -> Event.armDelayed DelayedKind.Ordinary Keyword.Engine.reboundUpkeep (Projection.delayedSnapshotOf newId g) newId (Game.acquisitionOf newId g) Nothing controller (Map.singleton Keyword.Engine.reboundSlot (Binding.toObject newId)) (Just TurnWindow.AnyTurn) Nothing g)
-    -- CR 716.3d's "for as long as that card remains exiled, that player may play
-    -- it", which is the same sentence as the exile it hangs off.
-    Monad.when (took adventureRow) . State.modify' $ \gs ->
-      gs
-        { GameState.objects =
-            Map.adjust (\o -> o {Object.playPermissions = Object.playPermissions o <> [permission newId]}) newId (GameState.objects gs)
-        }
-  where
-    -- Mint one of CR 608.2n's riders when its rule's own condition holds, keeping
-    -- the timestamp that identifies the row to Replacement.rowApplied.
-    rowWhen holds install = if holds then fmap Just (State.state (install oid controller)) else pure Nothing
-    -- CR 702.88a's two conditions. The keyword is read off the PROJECTION and
-    -- not off `face`, so a spell granted rebound by an ability-adding effect
-    -- rebounds and one stripped by an ability-removing effect does not (CR 613.1f);
-    -- rule 702.88c
-    -- makes a second instance redundant, which membership is. The zone is CR
-    -- 601.2a's, which Object.castFrom stored as the cast began -- Nothing for a
-    -- copy put on the stack rather than cast (CR 707.10), which rule 702.88a's
-    -- "was cast" excludes.
-    --
-    -- "YOUR hand" is the owner test beside it: CR 400.3 makes every hand its
-    -- owner's, so the spell came out of its controller's own hand exactly when the
-    -- card's owner is the player resolving it (CR 109.5). Sen Triplets' "you may
-    -- play lands and cast spells from that player's hand" is the board that tells
-    -- the two apart, and Parun.CastRestrictionSpec's "CR 702.88a a rebound spell
-    -- alice casts out of bob's hand is not exiled" is what proves it.
-    reboundApplies gs =
-      Keyword.Engine.hasRebound (Map.keysSet (Projection.keywordsOf oid gs))
-        && maybe False fromOwnHand (Game.lookupObject oid gs)
-    fromOwnHand obj = Object.castFrom obj == Just (CastOrigin.FromZone Zone.Hand) && Object.owner obj == controller
-    -- Never for CR 716.3d's duration, as long as the card stays exiled: what ends
-    -- it is CR 400.7 -- leaving exile mints a new incarnation, and newIncarnation clears
-    -- the field.
-    permission newId =
-      -- CR 716.3d says nothing about mana, in either sense: neither CR
-      -- 118.14's rider nor CR 118.9's alternative cost, so the Adventure half
-      -- is cast for its printed cost. Its "that player may play it" counts no
-      -- plays.
-      (ExilePlayPermission.defaultValue controller newId)
-        { -- This IS rule 716.3d's permission, and so the one its next sentence
-          -- excludes the Adventure half from.
-          ExilePlayPermission.origin = PlayPermissionOrigin.Adventure
-        }
+finishSpell settle oid face controller =
+  let -- Mint one of CR 608.2n's riders when its rule's own condition holds, keeping
+      -- the timestamp that identifies the row to Replacement.rowApplied.
+      rowWhen holds install = if holds then fmap Just (State.state (install oid controller)) else pure Nothing
+      -- CR 702.88a's two conditions. The keyword is read off the PROJECTION and
+      -- not off `face`, so a spell granted rebound by an ability-adding effect
+      -- rebounds and one stripped by an ability-removing effect does not (CR 613.1f);
+      -- rule 702.88c
+      -- makes a second instance redundant, which membership is. The zone is CR
+      -- 601.2a's, which Object.castFrom stored as the cast began -- Nothing for a
+      -- copy put on the stack rather than cast (CR 707.10), which rule 702.88a's
+      -- "was cast" excludes.
+      --
+      -- "YOUR hand" is the owner test beside it: CR 400.3 makes every hand its
+      -- owner's, so the spell came out of its controller's own hand exactly when the
+      -- card's owner is the player resolving it (CR 109.5). Sen Triplets' "you may
+      -- play lands and cast spells from that player's hand" is the board that tells
+      -- the two apart, and Parun.CastRestrictionSpec's "CR 702.88a a rebound spell
+      -- alice casts out of bob's hand is not exiled" is what proves it.
+      reboundApplies gs =
+        Keyword.Engine.hasRebound (Map.keysSet (Projection.keywordsOf oid gs))
+          && maybe False fromOwnHand (Game.lookupObject oid gs)
+      fromOwnHand obj = Object.castFrom obj == Just (CastOrigin.FromZone Zone.Hand) && Object.owner obj == controller
+      -- Never for CR 716.3d's duration, as long as the card stays exiled: what ends
+      -- it is CR 400.7 -- leaving exile mints a new incarnation, and newIncarnation clears
+      -- the field.
+      permission newId =
+        -- CR 716.3d says nothing about mana, in either sense: neither CR
+        -- 118.14's rider nor CR 118.9's alternative cost, so the Adventure half
+        -- is cast for its printed cost. Its "that player may play it" counts no
+        -- plays.
+        (ExilePlayPermission.defaultValue controller newId)
+          { -- This IS rule 716.3d's permission, and so the one its next sentence
+            -- excludes the Adventure half from.
+            ExilePlayPermission.origin = PlayPermissionOrigin.Adventure
+          }
+   in do
+        bought <- State.gets (maybe False Object.boughtBack . Game.lookupObject oid)
+        Monad.when bought (State.modify' (snd . Replacement.installBuybackReturn oid controller))
+        -- CR 701.24a's shuffle is the Omen row's own rider, so rule 721.3d leaves
+        -- nothing to do after the move and its timestamp is not kept.
+        Monad.when (Card.isOmen face) (State.modify' (snd . Replacement.installOmenShuffle oid controller))
+        rebounds <- State.gets reboundApplies
+        reboundRow <- rowWhen rebounds Replacement.installReboundExile
+        adventureRow <- rowWhen (Card.isAdventure face) Replacement.installAdventureExile
+        landed <- Event.changeZoneResolvingReturning settle oid Zone.Graveyard
+        moved <- State.get
+        let took = maybe False (\ts -> Replacement.rowApplied oid ts moved)
+        Monad.forM_ landed $ \newId -> do
+          -- Rule 702.88a makes the delayed ability part of the SAME rewrite as the
+          -- exile, so it is armed only where that rewrite is what moved the card.
+          Monad.when (took reboundRow) $
+            State.modify' (\g -> Event.armDelayed DelayedKind.Ordinary Keyword.Engine.reboundUpkeep (Projection.delayedSnapshotOf newId g) newId (Game.acquisitionOf newId g) Nothing controller (Map.singleton Keyword.Engine.reboundSlot (Binding.toObject newId)) (Just TurnWindow.AnyTurn) Nothing g)
+          -- CR 716.3d's "for as long as that card remains exiled, that player may play
+          -- it", which is the same sentence as the exile it hangs off.
+          Monad.when (took adventureRow) . State.modify' $ \gs ->
+            gs
+              { GameState.objects =
+                  Map.adjust (\o -> o {Object.playPermissions = Object.playPermissions o <> [permission newId]}) newId (GameState.objects gs)
+              }
 
 -- The no-subgame spell resolver (Stack's default path and every direct caller).
 resolveSpell :: ObjectId.ObjectId -> Game.Type.Game ()
@@ -1370,28 +1370,28 @@ orElseLimbs cIdx orElse = NonEmpty.sort (cIdx :| Set.toList (Set.delete cIdx (Or
 -- and a villainous pair is performed seat by seat (CR 701.55d), so neither is
 -- bracketed.
 foldActions :: (acc -> (ClauseIndex.ClauseIndex, Clause.Clause card ability) -> Game.Type.Game acc) -> acc -> [(ClauseIndex.ClauseIndex, Clause.Clause card ability)] -> Game.Type.Game acc
-foldActions step = go
-  where
-    go acc clauses = case clauses of
-      [] -> pure acc
-      (cIdx, clause) : _
-        | Just orElse <- Clause.orElse clause,
-          not (OrElse.villainous orElse),
-          let limbs = NonEmpty.toList (orElseLimbs cIdx orElse)
-              (action, rest) = List.splitAt (length limbs) clauses,
-          fmap fst action == limbs,
-          all (plain . snd) action -> do
-            acc2 <- Event.simultaneously (Event.together (Monad.foldM step acc action))
-            go acc2 rest
-      next : rest -> step acc next >>= (`go` rest)
-    plain limb =
-      Maybe.isNothing (Clause.ifTaken limb)
-        && Maybe.isNothing (Clause.condition limb)
-        && Maybe.isNothing (Clause.payGate limb)
-        && length (Clause.effects limb) == 1
-        && case Clause.optionality limb of
-          Optionality.Mandatory -> True
-          Optionality.Optional _ _ -> False
+foldActions step =
+  let go acc clauses = case clauses of
+        [] -> pure acc
+        (cIdx, clause) : _
+          | Just orElse <- Clause.orElse clause,
+            not (OrElse.villainous orElse),
+            let limbs = NonEmpty.toList (orElseLimbs cIdx orElse)
+                (action, rest) = List.splitAt (length limbs) clauses,
+            fmap fst action == limbs,
+            all (plain . snd) action -> do
+              acc2 <- Event.simultaneously (Event.together (Monad.foldM step acc action))
+              go acc2 rest
+        next : rest -> step acc next >>= (`go` rest)
+      plain limb =
+        Maybe.isNothing (Clause.ifTaken limb)
+          && Maybe.isNothing (Clause.condition limb)
+          && Maybe.isNothing (Clause.payGate limb)
+          && length (Clause.effects limb) == 1
+          && case Clause.optionality limb of
+            Optionality.Mandatory -> True
+            Optionality.Optional _ _ -> False
+   in go
 
 -- `foldActions`, its answer discarded.
 foldActions_ :: (acc -> (ClauseIndex.ClauseIndex, Clause.Clause card ability) -> Game.Type.Game acc) -> acc -> [(ClauseIndex.ClauseIndex, Clause.Clause card ability)] -> Game.Type.Game ()
@@ -1455,30 +1455,30 @@ facedVillainously picked cIdx clause = case Clause.orElse clause of
 -- read off the board the previous one left. Parun.ResolveSpec's "CR 701.55c The
 -- Valeyard: an opponent faces the choice twice" proves it.
 villainousPass :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OrElse.OrElse -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> (ClauseIndex.ClauseIndex -> Set.Set PlayerId.PlayerId -> acc -> Game.Type.Game acc) -> acc -> Game.Type.Game acc
-villainousPass resolving source controller idx legal orElse limbs performLimb acc0 = do
-  gs <- State.get
-  -- CR 101.4b: each seat is told the choices the seats before it made. No test
-  -- drives two seats through this pass, so the payload is unproven here.
-  fmap fst $
-    Monad.foldM
-      ( \seat chooser -> do
-          outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.FaceVillainousChoice Nothing chooser 1)
-          let times = maybe 0 (Natural.toIntSaturating . snd) (outcome >>= Replacement.asPerformed PlayerInstruction.FaceVillainousChoice)
-          Monad.foldM (\faced _ -> face chooser faced) seat (List.replicate times ())
-      )
-      (acc0, Seq.empty)
-      (Common.apnapDecidersOf (OrElse.chooser orElse) legal resolving source controller gs)
-  where
-    face chooser (acc, made) = do
-      gs1 <- State.get
-      -- No "neither": CR 701.55a's chooser performs one option or the other.
-      answered <- Game.choose (Prompt.ChooseClause (Decide.deciderFor chooser gs1) chooser resolving idx limbs False made)
-      let chosen = case answered of
-            Just branch | elem branch limbs -> branch
-            _ -> NonEmpty.head limbs
-      State.modify' (bindPlayersSlot resolving Binding.facingPlayers (Set.singleton chooser))
-      performed <- performLimb chosen (Set.singleton chooser) acc
-      pure (performed, made |> (chooser, Just chosen))
+villainousPass resolving source controller idx legal orElse limbs performLimb acc0 =
+  let face chooser (acc, made) = do
+        gs1 <- State.get
+        -- No "neither": CR 701.55a's chooser performs one option or the other.
+        answered <- Game.choose (Prompt.ChooseClause (Decide.deciderFor chooser gs1) chooser resolving idx limbs False made)
+        let chosen = case answered of
+              Just branch | elem branch limbs -> branch
+              _ -> NonEmpty.head limbs
+        State.modify' (bindPlayersSlot resolving Binding.facingPlayers (Set.singleton chooser))
+        performed <- performLimb chosen (Set.singleton chooser) acc
+        pure (performed, made |> (chooser, Just chosen))
+   in do
+        gs <- State.get
+        -- CR 101.4b: each seat is told the choices the seats before it made. No test
+        -- drives two seats through this pass, so the payload is unproven here.
+        fmap fst $
+          Monad.foldM
+            ( \seat chooser -> do
+                outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.FaceVillainousChoice Nothing chooser 1)
+                let times = maybe 0 (Natural.toIntSaturating . snd) (outcome >>= Replacement.asPerformed PlayerInstruction.FaceVillainousChoice)
+                Monad.foldM (\faced _ -> face chooser faced) seat (List.replicate times ())
+            )
+            (acc0, Seq.empty)
+            (Common.apnapDecidersOf (OrElse.chooser orElse) legal resolving source controller gs)
 
 -- CR 603.5 / 608.2d: does this clause's instruction list happen at all? A
 -- mandatory clause always does; an optional one is its controller's call, made
@@ -1817,17 +1817,17 @@ resolveAbility = resolveAbilityWith Common.noSubgame
 -- the snapshot carries. Parun.Engine.Quantity's InSlot arm, which looks the
 -- holder up by id rather than coming through here, falls back to the same map.
 liveBindings :: Object.Object -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Binding.Type.Binding
-liveBindings obj oid gs = case Game.lookupObject oid gs of
-  Just live -> Object.bindings live
-  Nothing -> Map.union (Map.findWithDefault Map.empty oid (GameState.detachedBindings gs)) departed
-  where
-    -- Snapshots.stackArchive ahead of the pre-fold snapshot, and only for the
-    -- object's OWN departure: a spell that moved ITSELF (CR 201.5, Chronomantic
-    -- Escape) went through the CR 400.7 funnel, which filed its bindings as of the
-    -- move, while `obj` is the reading resolution BEGAN with and cannot hold a
-    -- slot a clause defined since. Parun.Engine.Resolve.Slots.resolvingBindings is
-    -- the same preference for the readers that take no snapshot.
-    departed = maybe (Object.bindings obj) Object.bindings (Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs)))
+liveBindings obj oid gs =
+  let -- Snapshots.stackArchive ahead of the pre-fold snapshot, and only for the
+      -- object's OWN departure: a spell that moved ITSELF (CR 201.5, Chronomantic
+      -- Escape) went through the CR 400.7 funnel, which filed its bindings as of the
+      -- move, while `obj` is the reading resolution BEGAN with and cannot hold a
+      -- slot a clause defined since. Parun.Engine.Resolve.Slots.resolvingBindings is
+      -- the same preference for the readers that take no snapshot.
+      departed = maybe (Object.bindings obj) Object.bindings (Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs)))
+   in case Game.lookupObject oid gs of
+        Just live -> Object.bindings live
+        Nothing -> Map.union (Map.findWithDefault Map.empty oid (GameState.detachedBindings gs)) departed
 
 -- bindPlayerSlot's plural: bind SEVERAL players a resolution named into `slot` on
 -- `holder` -- CR 118.12a's per-player gate, CR 603.5's printed "may", and CR

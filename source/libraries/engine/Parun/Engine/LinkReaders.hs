@@ -39,14 +39,14 @@ readsOwnLinks gs source =
 -- | What `oid`, if an ability on the stack whose source is `source`, reads of
 -- its source's links: its own text and the delayed abilities it declared.
 stackedReads :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Monoid.Any
-stackedReads source gs oid = case fmap Object.source (Game.lookupObject oid gs) of
-  Just (Source.OfAbility a) | ActivatedAbilitySource.source a == source -> Mentions.activatedAbilityNames asking (const mempty) granted (ActivatedAbilitySource.ability a) <> foldMap triggered (ActivatedAbilitySource.delayed a)
-  Just (Source.OfTrigger t) | TriggeredAbilitySource.source t == source -> triggered (TriggeredAbilitySource.ability t) <> foldMap triggered (TriggeredAbilitySource.delayed t)
-  _ -> mempty
-  where
-    asking = Mentions.readsSourceLinks
-    granted = Mentions.grantedAbilityNames asking (const mempty)
-    triggered = Mentions.triggeredAbilityNames asking (const mempty) granted
+stackedReads source gs oid =
+  let asking = Mentions.readsSourceLinks
+      granted = Mentions.grantedAbilityNames asking (const mempty)
+      triggered = Mentions.triggeredAbilityNames asking (const mempty) granted
+   in case fmap Object.source (Game.lookupObject oid gs) of
+        Just (Source.OfAbility a) | ActivatedAbilitySource.source a == source -> Mentions.activatedAbilityNames asking (const mempty) granted (ActivatedAbilitySource.ability a) <> foldMap triggered (ActivatedAbilitySource.delayed a)
+        Just (Source.OfTrigger t) | TriggeredAbilitySource.source t == source -> triggered (TriggeredAbilitySource.ability t) <> foldMap triggered (TriggeredAbilitySource.delayed t)
+        _ -> mempty
 
 -- | CR 607.5: link `entrant` to the source `link` names, for
 -- Filter.EnteredWithSource. Adds to the permanent's links rather than

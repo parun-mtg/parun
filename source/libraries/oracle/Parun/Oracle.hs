@@ -103,13 +103,12 @@ renderable card = case (Card.layout card, Card.faces card) of
 -- which is not rendered yet says nothing; nor does a name no face has.
 says :: Card.Card -> CardName.CardName -> Text.Text -> Bool
 says card name text =
-  Maybe.isJust (render card) && any (any null . leftovers name text . faceAbilities) named
-  where
-    named = do
-      Just faces <- [renderable card]
-      face <- NonEmpty.toList faces
-      Monad.guard (Face.name face == name)
-      pure face
+  let named = do
+        Just faces <- [renderable card]
+        face <- NonEmpty.toList faces
+        Monad.guard (Face.name face == name)
+        pure face
+   in Maybe.isJust (render card) && any (any null . leftovers name text . faceAbilities) named
 
 -- | The text's pieces left over once each ability has taken the pieces of one
 -- of its wordings, one list per way they can. The face keeps no printed
@@ -117,9 +116,9 @@ says card name text =
 -- 'Normalise.normalise' sorts lines; a spell's wording is treated as one
 -- unit across paragraphs, so it takes pieces from several lines.
 leftovers :: CardName.CardName -> Text.Text -> [[Text.Text]] -> [[Text.Text]]
-leftovers name text = Monad.foldM taken (Normalise.normalise name (Normalise.withoutFlavorWords text))
-  where
-    taken pieces = Maybe.mapMaybe (without pieces . Normalise.normalise name)
+leftovers name text =
+  let taken pieces = Maybe.mapMaybe (without pieces . Normalise.normalise name)
+   in Monad.foldM taken (Normalise.normalise name (Normalise.withoutFlavorWords text))
 
 -- | The first sorted list less the second, or 'Nothing' when the second is
 -- not a sub-multiset of the first.
@@ -243,20 +242,20 @@ blockers pool =
 -- | The constructor names in a value 'show' wrote, its string literals
 -- skipped.
 constructors :: String -> Set.Set String
-constructors shown = case shown of
-  [] -> Set.empty
-  '"' : rest -> constructors (literal rest)
-  c : _
-    | Char.isUpper c -> let (name, rest) = span identifier shown in Set.insert name (constructors rest)
-    | identifier c -> constructors (dropWhile identifier shown)
-  _ : rest -> constructors rest
-  where
-    identifier c = Char.isAlphaNum c || c == '_' || c == '\''
-    literal s = case s of
-      [] -> []
-      '\\' : _ : rest -> literal rest
-      '"' : rest -> rest
-      _ : rest -> literal rest
+constructors shown =
+  let identifier c = Char.isAlphaNum c || c == '_' || c == '\''
+      literal s = case s of
+        [] -> []
+        '\\' : _ : rest -> literal rest
+        '"' : rest -> rest
+        _ : rest -> literal rest
+   in case shown of
+        [] -> Set.empty
+        '"' : rest -> constructors (literal rest)
+        c : _
+          | Char.isUpper c -> let (name, rest) = span identifier shown in Set.insert name (constructors rest)
+          | identifier c -> constructors (dropWhile identifier shown)
+        _ : rest -> constructors rest
 
 -- | CR 604.3 / 105.2: the line by which a card named `self` defines its
 -- colours: "is all colors" (Transguild Courier), or CR 607.2p's linked pair
@@ -327,17 +326,17 @@ triggered context creature t
 -- "if [condition]." or "unless [condition]." (Shoreline Looter's threshold),
 -- none among them when it does not.
 trailingWord :: Text.Text -> [Text.Text]
-trailingWord effect = case conditions of
-  [] -> [Text.empty]
-  _ -> concatMap Trigger.abilityWord conditions
-  where
-    conditions =
-      do
-        joint <- [Text.pack " if ", Text.pack " unless "]
-        let (before, condition) = Text.Extra.breakOnEnd joint effect
-        Monad.guard (not (Text.null before))
-        Just c <- [Text.stripSuffix (Text.pack ".") condition]
-        pure c
+trailingWord effect =
+  let conditions =
+        do
+          joint <- [Text.pack " if ", Text.pack " unless "]
+          let (before, condition) = Text.Extra.breakOnEnd joint effect
+          Monad.guard (not (Text.null before))
+          Just c <- [Text.stripSuffix (Text.pack ".") condition]
+          pure c
+   in case conditions of
+        [] -> [Text.empty]
+        _ -> concatMap Trigger.abilityWord conditions
 
 -- | An activated ability: "[Cost]: [Effect.]" (CR 602.1a), and after it the
 -- restrictions on activating it (CR 602.5), "Activate only as a sorcery." An
