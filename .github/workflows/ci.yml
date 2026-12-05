@@ -36,7 +36,7 @@ jobs:
       # A push to main is a commit the queue already tested; it only feeds the cache.
       - id: test
         if: github.event_name != 'push'
-        run: nix develop .#ci --command cabal run parun -- test --timeout=120s --json=test-results.json
+        run: nix develop .#ci --command cabal run parun -- test --timeout=30s --json=test-results.json
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7
