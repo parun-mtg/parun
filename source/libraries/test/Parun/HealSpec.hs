@@ -2,7 +2,7 @@
 {-# LANGUAGE RankNTypes #-}
 
 -- Covers: CR 701.69 HEAL -- Effect.Heal's arm in Parun.Engine.Resolve.Effect,
--- and Parun.Types.DestructionRewrite's Heal arm in Parun.Engine.Event.
+-- and Parun.Types.DestructionRewrite's Heal arm in Parun.Engine.Event.Core.
 --
 -- Synthetic Mending Light ({W} Instant, "Damage already dealt to target
 -- creature is healed.") is the fixture: the keyword action is its whole text,

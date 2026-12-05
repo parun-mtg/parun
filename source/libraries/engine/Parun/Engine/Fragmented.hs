@@ -518,7 +518,7 @@ lapIsRead there gs =
 -- id (Parun.Engine.Game.arrivalsOf, entryGroup,
 -- Parun.Engine.Count.revealedInPlace, revealedArriving,
 -- Parun.Engine.MoveDuration.departedIn), whose answers `digest` compares, or
--- that mints a new one (Parun.Engine.Event.forgetShown); and
+-- that mints a new one (Parun.Engine.Event.Reveal.forgetShown); and
 -- Parun.Engine.PlayerView's witnessed log, which no rule reads.
 -- Parun.Engine.Engine.beginTurnOf's fold of the casts, damage and attacks
 -- feeds readers classified here, and CR 732.2a's day and night, the rules'

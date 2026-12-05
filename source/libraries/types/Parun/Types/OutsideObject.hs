@@ -24,7 +24,7 @@ data OutsideObject = MkOutsideObject
     -- one thing about it CR 730.1b does not keep out. A status is not an effect
     -- or a definition -- and CR 708.2a gives a permanent with that status these
     -- values -- so it travels with the object the way ownership
-    -- does, and Parun.Engine.Event.eligible reads a face-down entry
+    -- does, and Parun.Engine.Event.Outside.eligible reads a face-down entry
     -- through Parun.Engine.Card.faceDownFace rather than through the printing.
     --
     -- Only `eligible` reads it. What CROSSES is the card, face up: CR 708.9 has

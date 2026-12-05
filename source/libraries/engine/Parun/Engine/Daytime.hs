@@ -34,7 +34,8 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.Projection as Projection

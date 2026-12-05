@@ -20,7 +20,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 data TurnUpRewrite ability effect
   = -- | CR 702.37b: "put a +1/+1 counter on it". The kind and the count ride the
     -- constructor, as EntryRewrite.WithCounters' do, and the counters are placed
-    -- through Parun.Engine.Event.putCounters -- CR 122.6's funnel -- so CR 614.16
+    -- through Parun.Engine.Event.Core.putCounters -- CR 122.6's funnel -- so CR 614.16
     -- applies and Doubling Season doubles a megamorph's counter.
     WithCounters WithCounters.WithCounters
   | -- | CR 303.4k: "you may attach it to a creature" (Gift of Doom), the one

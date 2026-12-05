@@ -13,7 +13,10 @@ import qualified Numeric.Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Library as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Turn as Turn

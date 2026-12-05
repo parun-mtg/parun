@@ -370,7 +370,7 @@ combinedFaces card = case Card.layout card of
 -- this seam answers with.
 --
 -- A copy freezes the UNFLIPPED reading of this seam, and the flipped one beside
--- it, because CR 707.2 does not copy status -- Parun.Engine.Event.copiedSnapshot.
+-- it, because CR 707.2 does not copy status -- Parun.Engine.Event.Copy.copiedSnapshot.
 --
 -- The FIRST alternative half, and CR 710.1b is why one is enough: the bottom half
 -- of the frame is one set of characteristics. docs/design.md section 2.11's rule
@@ -667,7 +667,7 @@ merge2 l r =
           -- spell, which is the cast that made this line matter. A record update kept
           -- the left half's silently until fuse landed, and CR 709.3b made that
           -- harmless: the half on the stack was the half whose clause was read
-          -- (Parun.Engine.Event.counterOne, through Game.faceOf).
+          -- (Parun.Engine.Event.Counterspell.counterOne, through Game.faceOf).
           --
           -- A DISJUNCTION and not `firstJust`, because this is a permission-shaped
           -- field with a default rather than a printed box: Counterable is what a face
@@ -871,7 +871,7 @@ castableFaces card = case Card.layout card of
   -- Effect.OfferCast carries CR 310.12b's rider and Parun.Engine.Resolve answers it
   -- with `backFace` below. CR 712.11a's wording reaches a back face with none on
   -- the stack: Parun.Types.EntryRiders carries it and
-  -- Parun.Engine.Event.changeZoneEntering applies it. CR 701.27j's ability causing
+  -- Parun.Engine.Event.Move.changeZoneEntering applies it. CR 701.27j's ability causing
   -- a double-faced spell already on the stack to enter transformed is a
   -- replacement effect, EntryRewrite.EntersTransformed. CR 701.28's convert
   -- OPCODE turns a permanent already on the battlefield over.
@@ -1138,7 +1138,7 @@ landFaces card =
 --
 -- A layout classification, like every other function here, and NOT a question
 -- about the effect doing the instructing: the rule turns on the face the card
--- would enter with, its front face by default (CR 712.11). Parun.Engine.Event.changeZoneEntering is the one door it gates,
+-- would enter with, its front face by default (CR 712.11). Parun.Engine.Event.Move.changeZoneEntering is the one door it gates,
 -- since that is the door an effect that puts an object onto the battlefield goes
 -- through. CR 712.9's land play deliberately does not: playing a land is a
 -- special action the player takes (CR 305.1), not an instruction to put a card
@@ -1348,7 +1348,7 @@ nextFace mName card =
 -- WHAT THE ANSWER IS FOR differs by layout, which is why it is worded as a half
 -- surviving rather than as the face the permanent shows. For a double-faced card
 -- CR 712.10 leaves the permanent showing it, and Object.face is where
--- Parun.Engine.Event.changeZoneAttaching writes it. For a Room, CR 709.5d spends
+-- Parun.Engine.Event.Core.changeZoneAttaching writes it. For a Room, CR 709.5d spends
 -- it on an unlocked DESIGNATION instead -- see the Room arm below, and
 -- hasSharedTypeLine, which is what that move reads to tell the two apart.
 --
@@ -1372,7 +1372,7 @@ enteringFace card shown = case Card.layout card of
   -- What the permanent does with it is where the two rules part. CR 712.10
   -- leaves a double-faced permanent SHOWING the face, which Object.face records;
   -- CR 709.5c's answer is a DESIGNATION, and a Room shows both halves at once
-  -- whichever doors are open. So Parun.Engine.Event.changeZoneAttaching spends
+  -- whichever doors are open. So Parun.Engine.Event.Core.changeZoneAttaching spends
   -- this answer on Object.unlockedHalves rather than on Object.face, gated by
   -- hasSharedTypeLine below -- see the `face` note in its mkObj.
   Layout.Room -> shown
@@ -1433,7 +1433,7 @@ enteringFace card shown = case Card.layout card of
 -- Only CR 202.3b's FIRST sentence, which is about the object itself. Its second
 -- -- a copy of that back face has mana value 0 -- is a question about copying
 -- that this function has no way to ask, so `showsBackFace` below answers the
--- classification and Parun.Engine.Event.becomeCopyAs spends it on the snapshot.
+-- classification and Parun.Engine.Event.Copy.becomeCopyAs spends it on the snapshot.
 manaCostFace :: Card.Card -> Face.Face Card.Card -> Face.Face Card.Card
 manaCostFace card live = case Card.layout card of
   Layout.Normal -> live
@@ -1478,7 +1478,7 @@ manaCostFace card live = case Card.layout card of
 -- that copy is itself a double-faced card), the mana value of the copy is 0."
 --
 -- The classification only. WHOSE mana value that makes 0 is a question about
--- copying, which is Parun.Engine.Event.becomeCopyAs -- the one place a copiable
+-- copying, which is Parun.Engine.Event.Copy.becomeCopyAs -- the one place a copiable
 -- snapshot is stamped -- and this answers about one card and the face it shows,
 -- the way every other function in this module does.
 --

@@ -27,7 +27,9 @@ import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Library as Event
+import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection

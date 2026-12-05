@@ -659,7 +659,7 @@ evasionBlockerAtoms needle value = case value of
 
 -- How many copies of `needle` sit in a wish's filter -- the payload of a
 -- "FromOutsideTheGame" arm, an effect's or a draw rewrite's -- the position
--- Parun.Engine.Event.eligible matches (Synthetic Wishful Djinn).
+-- Parun.Engine.Event.Outside.eligible matches (Synthetic Wishful Djinn).
 wishFilterAtoms :: Value.Value -> Value.Value -> Int
 wishFilterAtoms needle value = case value of
   Value.Object o ->
@@ -833,7 +833,7 @@ amountedAtoms key value = case value of
 -- Parun.Engine.Target.slotContext fills Filter.Context.slotAmount off the SLOT's
 -- own Quantity (Parun.Engine.CombatRestriction.amountFrame off a restriction's,
 -- Parun.Engine.PlayerEffect.amountFramed off a free-cast grant's, a cast
--- permission's or a cast ban's, Parun.Engine.Event.becomeCopyAs off an enter-as-copy offer's),
+-- permission's or a cast ban's, Parun.Engine.Event.Copy.becomeCopyAs off an enter-as-copy offer's),
 -- so the operand in a slot that names none -- or in a Count filter, a static
 -- ability's affected set, a search filter, a cost criterion -- is a silent False
 -- rather than a rejected card. This is where that is made loud.
@@ -1244,7 +1244,7 @@ afterChoice answers modal =
    in CardSpec.modalFilters modal {Modal.modes = Seq.fromList (Maybe.mapMaybe rest (Foldable.toList (Modal.modes modal)))}
 
 -- Whether a choice of this quality answers HasChosenColor: the field
--- Parun.Engine.Event.chooseQuality writes.
+-- Parun.Engine.Event.Choice.chooseQuality writes.
 writesColors :: ChosenQuality.ChosenQuality -> Bool
 writesColors quality = case quality of
   ChosenQuality.Colors _ _ -> True
@@ -5528,7 +5528,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (producedByOffends (S.combinedFace throne))) "Throne of Eldraine's chosen colour is accepted"
     Spec.assertBool s (producedByOffends doctored) "and the same ability spending only Treasures' mana is an offence"
   -- CR 608.2h: a face-down spell or exiled card that leaves its zone is filed
-  -- face up (Parun.Engine.Event.lastKnownFrom), so IsFaceDown asked of that
+  -- face up (Parun.Engine.Event.Leave.lastKnownFrom), so IsFaceDown asked of that
   -- record would be a silent False. Battlefield departures are filed right:
   -- Cryptic Pursuit's dies trigger asks it and is accepted.
   Spec.it s "CR 608.2h no card asks IsFaceDown of an object that left a zone other than the battlefield" $ do

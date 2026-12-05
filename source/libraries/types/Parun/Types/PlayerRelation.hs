@@ -53,7 +53,7 @@ data PlayerRelation
 -- | Does @candidate@ stand in this relation to @you@, the perspective? The one
 -- definition of what each arm MEANS, so a new arm is answered once rather than at
 -- every reader -- and the readers are spread across Parun.Engine.Filter,
--- Parun.Engine.Event, Parun.Engine.Count, Parun.Engine.Replacement,
+-- Parun.Engine.Event.Core, Parun.Engine.Count, Parun.Engine.Replacement,
 -- Parun.Engine.PlayerEffect and Parun.Engine.Resolve.
 --
 -- Sits beside the type for the reason Parun.Types.Recipient.objectOf does: it is a

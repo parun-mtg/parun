@@ -26,7 +26,9 @@ import qualified Parun.Engine.CombatRestriction as CombatRestriction
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee

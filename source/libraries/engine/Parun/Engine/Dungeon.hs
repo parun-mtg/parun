@@ -21,7 +21,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Card as Card
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.PlayerEffect as PlayerEffect

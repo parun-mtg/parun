@@ -174,7 +174,7 @@ questionOf gs prompt =
     (Driver.deciderOf prompt)
 
 -- | CR 734.1: the answer that takes back the spell being cast or the ability
--- being activated (Parun.Engine.Event.announcing), at a prompt of its own
+-- being activated (Parun.Engine.Event.Caused.announcing), at a prompt of its own
 -- announcement where one does: one the cast's (Parun.Engine.Cast) or
 -- activation's (Parun.Engine.Activate) own gate refuses, so CR 601.2e (602.2b)
 -- rewinds the announcement. For CR 601.2c's targets it is the object itself,

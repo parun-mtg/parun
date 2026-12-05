@@ -9,11 +9,11 @@
 --
 -- Also CR 712.11a's enter-transformed instruction, which reaches the same back
 -- face by a different road: Parun.Types.EntryRiders carries it and
--- Parun.Engine.Event.changeZoneEntering applies it. See enterTransformedSpec.
+-- Parun.Engine.Event.Move.changeZoneEntering applies it. See enterTransformedSpec.
 --
 -- Also CR 701.27f's "transforms into", the trigger condition a CARD names:
 -- Parun.Types.TriggerCondition's Transforms, Self subject, against the
--- GameEvent.Transformed that Parun.Engine.Event.recordTransformed writes. See
+-- GameEvent.Transformed that Parun.Engine.Event.Status.recordTransformed writes. See
 -- transformTriggerSpec, whose fixture is Blightreaper Thallid // Blightsower
 -- Thallid, the Gargoyle printing no text on its back face to trigger with.
 --
@@ -68,7 +68,10 @@ import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Move as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -514,7 +517,7 @@ precombatMainOf pid gs =
 -- double-faced card onto the battlefield transformed or converted, that card
 -- stays in its current zone."
 --
--- Both sentences, and Parun.Engine.Event.changeZoneEntering is where both live --
+-- Both sentences, and Parun.Engine.Event.Move.changeZoneEntering is where both live --
 -- the rider itself is Parun.Types.EntryRiders' `transformed`, which
 -- Parun.Engine.Resolve's MoveToZone arm hands to that door without reading.
 --

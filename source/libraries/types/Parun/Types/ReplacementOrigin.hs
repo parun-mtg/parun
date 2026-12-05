@@ -15,7 +15,7 @@ module Parun.Types.ReplacementOrigin where
 -- puts self-replacement effects outside that class.
 --
 -- Read by Parun.Engine.Replacement.bucketOf, which is CR 616.1a's step, and
--- Parun.Engine.Event.applyInertly, where a use goes unspent only on a shield.
+-- Parun.Engine.Event.Step.applyInertly, where a use goes unspent only on a shield.
 data ReplacementOrigin
   = SelfReplacement -- CR 614.15
   | Other -- CR 614.15's "other replacement effects"

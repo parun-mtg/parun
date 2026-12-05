@@ -186,7 +186,7 @@ data PlayerEffect
     DamageCantBeRedirected DamagePattern.DamagePattern
   | -- | CR 120.3 / 613.11 / Phyrexian Unlife: damage matching the pattern is dealt
     -- as though its source had the keyword, asked as the damage is dealt
-    -- (Parun.Engine.Event.resolveDamageBatch). Proved by the cr-120-3 scenarios.
+    -- (Parun.Engine.Event.Deal.resolveDamageBatch). Proved by the cr-120-3 scenarios.
     DamageAsThoughSourceHad DamagePattern.DamagePattern Keyword.Keyword
   | -- | CR 701.23 / 613.11 / Leonin Arbiter: this player can't search libraries.
     CantSearchLibraries CantSearchLibraries.CantSearchLibraries

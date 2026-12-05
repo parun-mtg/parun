@@ -9,7 +9,7 @@ import qualified Parun.Types.Recipient as Recipient
 
 -- | CR 615.13: one prevention effect, applied, having prevented `amounts` of
 -- damage across the recipients that damage was addressed to. What
--- Parun.Engine.Event.resolveDamageBatch answers alongside the surviving damage
+-- Parun.Engine.Event.Deal.resolveDamageBatch answers alongside the surviving damage
 -- events, and the whole of what Parun.Engine.Damage needs to record a CR 615.13
 -- trigger event.
 --

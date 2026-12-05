@@ -5,7 +5,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 
 -- | One entry in CR 608.2i's log of what happened this turn: the event, and the
 -- group it belongs to (CR 704.3 / CR 608.2f's "single event"), stamped by
--- Parun.Engine.Event.recordEvent.
+-- Parun.Engine.Event.Record.recordEvent.
 --
 -- A record rather than a pair, because the log is scanned by two watermarks at
 -- different cadences and every reader has to say which half it means.

@@ -2,12 +2,12 @@
 
 -- Covers: CR 101.2's COUNTER PROHIBITION on both axes -- the object axis
 -- (Parun.Types.CounterRestriction, the Bool Parun.Engine.CounterRestriction
--- answers, and the two places it is asked: Parun.Engine.Event.settleCounters, the
+-- answers, and the two places it is asked: Parun.Engine.Event.Counters.settleCounters, the
 -- door both of CR 122.6's roads share, and Parun.Engine.Resolve's
 -- Effect.MoveCounters arm for rule 122.5's third impossibility) and the player
 -- axis (Parun.Types.PlayerEffect's CantGetCounters, the Bool
 -- Parun.Engine.PlayerEffect.prohibitsCounters answers, asked at
--- Parun.Engine.Event.putPlayerCounters).
+-- Parun.Engine.Event.Propose.putPlayerCounters).
 --
 -- Two fixtures, chosen for the two ends of the scoping axis:
 --

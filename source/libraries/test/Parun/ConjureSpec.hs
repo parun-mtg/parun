@@ -47,7 +47,9 @@ import qualified Numeric.Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Action as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
@@ -187,7 +189,7 @@ spec s registry = Spec.describe s "Parun.Conjure" $ do
       (length inHand)
       1
   -- Conjure creates the card out of nothing, so nothing is SPENT -- the half
-  -- Parun.Engine.Event.bringIn adds over the shared mint, where CR
+  -- Parun.Engine.Event.Outside.bringIn adds over the shared mint, where CR
   -- 400.11b keeps a wish from finding the same copy twice. Two upkeeps, two
   -- distinct Ornithopters.
   Spec.it s "a second upkeep conjures a second Ornithopter" $ do

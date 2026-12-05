@@ -51,7 +51,7 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection

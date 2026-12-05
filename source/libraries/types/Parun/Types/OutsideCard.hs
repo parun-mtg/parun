@@ -17,7 +17,7 @@ import qualified Parun.Types.PrintingId as PrintingId
 -- about a stable "which is greater" ranking between the two constructors.
 data OutsideCard
   = -- | CR 103.2a's sideboard pool, named by its printing the way
-    -- Parun.Engine.Event.bringInto's existing prompt already does.
+    -- Parun.Engine.Event.Outside.bringInto's existing prompt already does.
     InPool PrintingId.PrintingId
   | -- | CR 730.4's main game, seen from inside a subgame as
     -- GameState.outsideObjects -- named by the id the card has out there, since

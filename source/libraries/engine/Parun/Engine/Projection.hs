@@ -2676,7 +2676,7 @@ liveAfterLayers setEffs oid gs =
 --
 -- For a record read after the gates are gone: the characteristics a seat is
 -- shown (Parun.Engine.PlayerView) and last known information (CR 608.2h,
--- Parun.Engine.Event.lastKnownFrom), which a departed object's sheet is
+-- Parun.Engine.Event.Leave.lastKnownFrom), which a departed object's sheet is
 -- built from.
 withRulesTextStrip :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withRulesTextStrip oid gs pc
@@ -7002,7 +7002,7 @@ stunOf oid gs =
 -- The other two events are turned up at their own funnels, where no other
 -- replacement effect reaches the event: CR 510.1's assignment
 -- (Parun.Engine.Damage.gatherCombatDamage) and CR 701.26a's tap
--- (Parun.Engine.Event.tap).
+-- (Parun.Engine.Event.Core.tap).
 turnUpOf :: ObjectId.ObjectId -> GameState.GameState -> [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 turnUpOf oid gs = case fmap Object.facing (Game.lookupObject oid gs) of
   Just (Facing.FaceDown state) -> concatMap row (Set.toList (FaceDownState.turnsUpBefore state))
@@ -7043,7 +7043,7 @@ stunCounters oid gs = case Game.lookupObject oid gs of
 --
 -- CR 310.9a's protector is NOT here, though it too is chosen as a battle enters:
 -- rule 310.9a names no ability and cites no rule 614. See
--- Parun.Engine.Event.designateProtector.
+-- Parun.Engine.Event.Entry.designateProtector.
 --
 -- Minted from the finished projection rather than stored on the card, so it is
 -- keyed on the PROJECTED card type and reads the PROJECTED loyalty, a copiable
@@ -7130,7 +7130,7 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
 -- what Parun.CopySpec's copiedAbilitySpec proves a disjunct at a time.
 --
 -- CR 731.2a's MERGE is inside that same copy-awareness and needs no route of its
--- own: Parun.Engine.Event.merge stamps the merged copiable record where a copy
+-- own: Parun.Engine.Event.Merge.merge stamps the merged copiable record where a copy
 -- effect stamps its snapshot (CR 613.2a puts the two in one sublayer), so all
 -- four readers see an under component's replacement effect. Parun.MutateSpec's
 -- Corpsejack Menace case is what proves it; before #3371 the merge WAS an

@@ -131,7 +131,7 @@ data GameEvent
     TookInitiative PlayerId.PlayerId
   | -- | CR 701.9a: a card was DISCARDED, by the discarding player, naming the
     -- incarnation the card became (CR 400.7). Emitted by
-    -- Parun.Engine.Event.discard, the one funnel every discard goes through, and
+    -- Parun.Engine.Event.Action.discard, the one funnel every discard goes through, and
     -- distinct from the Moved event the same discard records -- CR 701.9c leaves
     -- a redirected discard a discard all the same. The cause is a FIELD rather
     -- than a sibling constructor, CR 702.29a making a cycle one discard that CR
@@ -266,7 +266,7 @@ data GameEvent
     ChoiceRevealed SecretChoice.SecretChoice
   | -- | CR 608.2d: a player announced a choice made in the open.
     Announced Announced.Announced
-  | -- | CR 701.6a: a spell was COUNTERED. Emitted by Parun.Engine.Event.counter,
+  | -- | CR 701.6a: a spell was COUNTERED. Emitted by Parun.Engine.Event.Counterspell.counter,
     -- the one funnel every countering goes through, and distinct from the Moved
     -- event the same removal records: CR 608.2n sends a resolved spell to the
     -- same place. Emitted only where a countering actually happened, both of that
@@ -317,19 +317,19 @@ data GameEvent
     -- CountersRemoved below rather than the pair reversed.
     CountersPut CountersPlaced.CountersPlaced
   | -- | CR 122.1: one or more counters were put on a PLAYER, CountersPut's player
-    -- half. Recorded by Parun.Engine.Event.putPlayerCounters, for the player the
+    -- half. Recorded by Parun.Engine.Event.Propose.putPlayerCounters, for the player the
     -- placement named and not for each CR 810.10 sharer.
     PlayerCountersPut PlayerCountersPlaced.PlayerCountersPlaced
   | -- | Counters were REMOVED from an object -- CountersPut's mirror, shaped the
     -- same way because CR 310.12b's Siege ability asks whether the LAST counter
     -- came off. Recorded by three paths: CR 120.3h's and CR 120.3c's damage to a
     -- battle or a planeswalker, CR 704.5q's annihilation of paired counters, and
-    -- Parun.Engine.Event.removeCounters. CR 122.2's zone change is not among them
+    -- Parun.Engine.Event.Counters.removeCounters. CR 122.2's zone change is not among them
     -- -- those counters "simply cease to exist".
     CountersRemoved CounterChange.CounterChange
   | -- | CR 709.5c: a permanent was given an UNLOCKED DESIGNATION -- the
     -- permanent, who unlocked it (CR 709.5h's "a player unlocks"), and the half
-    -- by name. Emitted by Parun.Engine.Event.unlockHalves, and only where the
+    -- by name. Emitted by Parun.Engine.Event.Status.unlockHalves, and only where the
     -- permanent did not already have it. An event rather than a board read
     -- because CR 709.5h asks the question "regardless of whether it was given
     -- that designation while entering the battlefield or after".
@@ -346,7 +346,7 @@ data GameEvent
   | -- | CR 701.27a: a double-faced permanent TRANSFORMED. CR 701.27b makes that a
     -- different game action from TurnedFaceUp above and CR 712.15 keeps it the
     -- same object, so nothing else in this list carries it. Recorded through
-    -- Parun.Engine.Event.recordTransformed by CR 701.27a's opcode and CR
+    -- Parun.Engine.Event.Status.recordTransformed by CR 701.27a's opcode and CR
     -- 702.145c/f's day/night sweep, and only for a permanent that ACTUALLY turned
     -- -- never for daybound's "enters transformed" (CR 702.145b).
     --
@@ -392,7 +392,7 @@ data GameEvent
     -- cost (CR 508.1g). Mentored's two ids, enlister first.
     Enlisted Enlisted.Enlisted
   | -- | CR 701.21a: a permanent was SACRIFICED, and by whom. Emitted by
-    -- Parun.Engine.Event.sacrifice, the one funnel every sacrifice goes through,
+    -- Parun.Engine.Event.Action.sacrifice, the one funnel every sacrifice goes through,
     -- and distinct from the Moved event the same sacrifice records: CR 700.4
     -- makes a sacrifice a death, whose zone change a destruction writes too. CR
     -- 603.10a is why the record is written BEFORE the move, naming the pre-move
@@ -413,7 +413,7 @@ data GameEvent
     -- (CR 603.7), and both players because that condition asks about the player
     -- control left.
     --
-    -- SAMPLED into being by Parun.Engine.Event.sampleControl rather than emitted
+    -- SAMPLED into being by Parun.Engine.Event.Record.sampleControl rather than emitted
     -- by an action, control being derived in CR 613.1b's layer 2 with no
     -- resolution to announce the change. Battlefield-scoped, since that is where
     -- the sample is taken.
@@ -444,7 +444,7 @@ data GameEvent
   | -- | CR 701.3d: an Aura, Equipment or Fortification BECAME UNATTACHED from
     -- the object or player it was attached to. BecameAttached's mirror, emitted
     -- by every route rule 701.3d lists -- Parun.Types.BecameUnattached enumerates
-    -- them, and Parun.Engine.Event.unattach is the funnel.
+    -- them, and Parun.Engine.Event.Caused.unattach is the funnel.
     --
     -- Not emitted by Parun.Engine.Phasing, which is CR 702.26j, the same fence
     -- BecameAttached carries.
@@ -526,7 +526,7 @@ data GameEvent
     -- spells and abilities.
     Plotted ObjectId.ObjectId
   | -- | CR 701.26a: this permanent BECAME TAPPED. Appended by
-    -- Parun.Engine.Event.tap alone, the funnel every tapping route goes through,
+    -- Parun.Engine.Event.Core.tap alone, the funnel every tapping route goes through,
     -- and only for a permanent that was untapped -- that rule's second sentence.
     -- CR 603.2e is the other exclusion: a permanent that ENTERS tapped never
     -- transitioned. Carries who tapped it (Hylda of the Icy Crown's "whenever
@@ -536,7 +536,7 @@ data GameEvent
     -- ability's cost, recorded by Parun.Engine.Cast beside its BecameTapped.
     TappedToPay TappedToPay.TappedToPay
   | -- | CR 701.26b: this permanent BECAME UNTAPPED. Appended by
-    -- Parun.Engine.Event.untap and by CR 502.3's batch in
+    -- Parun.Engine.Event.Propose.untap and by CR 502.3's batch in
     -- Parun.Engine.Engine.untapAll, the two roads that untap, and only for a
     -- permanent that was tapped -- that rule's second sentence. CR 603.2e is the
     -- other exclusion: a permanent that ENTERS untapped never transitioned. The

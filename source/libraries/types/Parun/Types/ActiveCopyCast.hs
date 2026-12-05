@@ -18,7 +18,7 @@ data ActiveCopyCast = MkActiveCopyCast
     -- the copy bearing it.
     name :: CardName.CardName,
     -- | The holder, source, expiry and CR 118.14 rider, carried on the copy
-    -- Parun.Engine.Event.offerOutside stands in as an object while its holder
+    -- Parun.Engine.Event.Outside.offerOutside stands in as an object while its holder
     -- has priority, so the cast reads it as any held permission.
     permission :: ExilePlayPermission.ExilePlayPermission,
     -- | CR 707.10: the ability `recopy` copies, by the id it had on the stack.

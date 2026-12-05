@@ -22,7 +22,8 @@ import qualified Parun.Codec.Printing as Printing.Codec
 import qualified Parun.Codec.TurnRegisters as TurnRegisters.Codec
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Damage as Event
+import qualified Parun.Engine.Event.Leave as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Ring as Ring

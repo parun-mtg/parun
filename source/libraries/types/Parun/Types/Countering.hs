@@ -4,7 +4,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 701.6a: one act of COUNTERING a spell or ability. Recorded by
--- Parun.Engine.Event.counter, the one funnel every countering in the engine goes
+-- Parun.Engine.Event.Counterspell.counter, the one funnel every countering in the engine goes
 -- through.
 --
 -- A record rather than three positional fields on the GameEvent arms that carry
@@ -21,7 +21,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 data Countering = MkCountering
   { -- | CR 701.6a: the spell or ability that was countered, as it was on the
     -- stack. The id is already dead by the time any reader sees this: a
-    -- countered spell leaves the stack through Parun.Engine.Event.changeZone and
+    -- countered spell leaves the stack through Parun.Engine.Event.Core.changeZone and
     -- CR 400.7 mints a fresh incarnation in the graveyard, and a countered
     -- ability just leaves the stack (CR 701.6a). Carried anyway, because it
     -- is WHAT HAPPENED -- the event otherwise says only that somebody countered

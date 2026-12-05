@@ -30,7 +30,9 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Trigger as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game

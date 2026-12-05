@@ -7,7 +7,7 @@
 -- exactly as a one-faced card's does -- the mana ability and the targeted grant
 -- printed on Hanweir Battlements, reached through Parun.Engine.Cost.tapForMana
 -- and Parun.Engine.Activate.activateAbility. Then the melding ability itself --
--- Parun.Types.Effect's Meld opcode, Parun.Engine.Event.meld and the CR 608.2d
+-- Parun.Types.Effect's Meld opcode, Parun.Engine.Event.Meld.meld and the CR 608.2d
 -- choice its exile makes -- driven through the printed card.
 --
 -- Hanweir Battlements and Hanweir Garrison are the pair most cases use, and the
@@ -32,8 +32,10 @@ import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Binding as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection

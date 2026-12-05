@@ -59,7 +59,8 @@ import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Action as Event
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.PlayerView as PlayerView

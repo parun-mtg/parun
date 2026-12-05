@@ -51,7 +51,7 @@ import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 
 -- | CR 603.2: the pattern that fires a triggered ability. Only
--- Parun.Engine.Event may case on it for RULES purposes; Parun.Codec also cases on
+-- Parun.Engine.Event.Core may case on it for RULES purposes; Parun.Codec also cases on
 -- every constructor, but only as the JSON data boundary.
 --
 -- Two shapes recur. A Self- condition compares ids, so it reads none of the

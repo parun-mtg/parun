@@ -9,7 +9,7 @@
 -- Parun.Engine.Sba's CR 704.5i zero-loyalty state-based action, Parun.Engine.Target's
 -- CR 115.4 "any target" and CR 115.2 "player or planeswalker" pools -- the two
 -- pools that offer a planeswalker at all -- and Parun.Engine.Damage's CR 306.8 / CR 120.3c
--- loyalty removal -- which Parun.Engine.Event records as a GameEvent.CountersRemoved
+-- loyalty removal -- which Parun.Engine.Event.Core records as a GameEvent.CountersRemoved
 -- alongside Parun.Engine.Cost's.
 --
 -- CR 306.6 -- "Planeswalkers can be attacked" -- is covered elsewhere: it is
@@ -348,7 +348,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planeswalker" $ do
 
 -- CR 122's counter REMOVAL as an event a trigger can see, through the two
 -- removals a planeswalker performs: CR 606.4's loyalty cost (Parun.Engine.Cost,
--- routed through Parun.Engine.Event.removeCounters) and CR 120.3c / 306.8's damage
+-- routed through Parun.Engine.Event.Counters.removeCounters) and CR 120.3c / 306.8's damage
 -- (Parun.Engine.Damage, which diffs the boards instead, for the reason its own
 -- comment gives).
 --
@@ -366,7 +366,7 @@ countersRemovedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registr
 countersRemovedSpec s registry = Spec.describe s "CountersRemoved" $ do
   -- CR 510.2's simultaneity, which is the property the board diff in
   -- Parun.Engine.Damage exists to keep and the reason that site is not routed
-  -- through Parun.Engine.Event.removeCounters. Two 2/1 Goblin Pikers attacking one
+  -- through Parun.Engine.Event.Counters.removeCounters. Two 2/1 Goblin Pikers attacking one
   -- six-loyalty Chandra remove four counters BETWEEN them, in one batch: one
   -- record of four, so one trigger for four.
   --

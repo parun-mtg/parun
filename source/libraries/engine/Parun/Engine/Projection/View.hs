@@ -116,7 +116,7 @@ import qualified Parun.Types.Zone as Zone
 -- game around it, Parun.Engine.Replacement.matchesTokenLot, which asks about a
 -- token that is proposed and not yet minted (CR 111.3) through
 -- viewOfCardLapsed below, and the readers of a
--- card outside the game -- Parun.Engine.Event.eligible, referenceAdmits below,
+-- card outside the game -- Parun.Engine.Event.Outside.eligible, referenceAdmits below,
 -- Parun.Interpreter.legalCardName. A reader that holds
 -- an OBJECT takes viewOfObject instead, in whatever zone the object sits -- see
 -- #1911, which moved the last of them.
@@ -437,7 +437,7 @@ printedAbilitiesOf face =
 -- CR 108.1 / 400.11: does a card of the Oracle card reference, which no game
 -- holds, match the filter a conjure picks over it by
 -- (Parun.Types.ConjureCards.Reference)? Read off the printed card through
--- viewOfCard, Parun.Engine.Event.eligible's posture for a card outside the game.
+-- viewOfCard, Parun.Engine.Event.Outside.eligible's posture for a card outside the game.
 -- The amount is the bound an EnclosingAmount operand reads.
 --
 -- The one judgement both sides make: Parun.Interpreter.lookingUpCards narrows the
@@ -920,7 +920,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       --
       -- That conjunct is LOAD-BEARING, and the first exclusion does not stand in
       -- for it. A melded permanent is stamped Object.face = Nothing
-      -- (Parun.Engine.Event.meld) and Game.turnFaceOver refuses to turn it over (CR
+      -- (Parun.Engine.Event.Meld.meld) and Game.turnFaceOver refuses to turn it over (CR
       -- 713.1c), but neither is the only writer of that field: CR 616.1's entry
       -- loop runs over a melded permanent like any other entry, and
       -- Parun.Engine.Event's EntryRewrite.EntersTransformed arm writes Object.face
@@ -1120,7 +1120,7 @@ modesChosenOf oid pc controller gs = case Game.lookupObject oid gs of
 -- Not a recursion: a copy of a copy stored resolved values when it was stamped.
 --
 -- CR 731.2a's merge arrives on the SAME arm as a copy, and deliberately: the two
--- share layer 1a (CR 613.2a), Parun.Engine.Event.merge stamps the record
+-- share layer 1a (CR 613.2a), Parun.Engine.Event.Merge.merge stamps the record
 -- withMergedAbilities below builds, and whichever of them stamped LAST is what
 -- CR 613.7's timestamp order leaves. So no reader has to know that a merged
 -- permanent is one, and an earlier copy effect on the target cannot outrank the
@@ -1600,7 +1600,7 @@ applyCopyException this own snapshot exception = case exception of
 -- revert to when it turns face up.
 --
 -- ONE caller and one rule. CR 731.2a makes a merge a copiable effect that CR
--- 613.2a puts in layer 1a, so what Parun.Engine.Event.merge folds is what layer
+-- 613.2a puts in layer 1a, so what Parun.Engine.Event.Merge.merge folds is what layer
 -- 1a had left each side -- never what layer 1b afterwards did to the permanent.
 -- Read through `copiableCharacteristics` instead and a merge onto a face-down
 -- permanent freezes CR 708.2a's nameless 2/2 into the stamp, so the merged
@@ -1626,7 +1626,7 @@ copiableCharacteristicsFaceUp oid gs =
 -- FLIPPED -- "that component's alternative characteristics are used instead of
 -- its normal characteristics if the merged permanent is flipped". Equal to the
 -- face-up read for a side that is not a flip card, Game.resolveFaceFor's flipped
--- arm needing a Card.flippedFace to fire, so Parun.Engine.Event.merge asks it of
+-- arm needing a Card.flippedFace to fire, so Parun.Engine.Event.Merge.merge asks it of
 -- BOTH sides and the rule's "if a merged permanent contains a flip card" falls
 -- out rather than being tested.
 --
@@ -1748,7 +1748,7 @@ derivesFromCopiedHalves obj snapshot =
   (Maybe.isJust (PC.halves snapshot) && Object.zone obj == Zone.Battlefield)
     || Maybe.isJust (Game.copiedHalfOf obj)
 
--- CR 707.3's raw stamp: what Parun.Engine.Resolve and Parun.Engine.Event wrote to
+-- CR 707.3's raw stamp: what Parun.Engine.Resolve and Parun.Engine.Event.Core wrote to
 -- Binding.copyOf, or a conjured duplicate carries (Game.copyStampOf), before
 -- rule 709.5's question is asked of it. The projection's ONE read of that
 -- binding, and only copiableSnapshotOf and derivesFromCopiedHalves
@@ -2073,7 +2073,7 @@ copiableSpecialActionsOf carrier gs =
 -- is what makes the two rules it settles settle once:
 -- CR 707.2a, so a permanent that became a copy of Silent Arbiter limits attackers
 -- and its own printed face is never consulted, and CR 702.140e with CR 731.2a, so
--- a merged permanent answers with every component's -- Parun.Engine.Event.merge
+-- a merged permanent answers with every component's -- Parun.Engine.Event.Merge.merge
 -- having folded them into the snapshot at the merge's timestamp, which is why the
 -- components' printed faces are not walked here. A component that was itself a
 -- copy therefore contributes what it was a copy OF, which is what rule 731.2a's
@@ -2479,7 +2479,7 @@ baseCharacteristics printed oid gs = case printed of
               -- CR 607.2p: rules text, so copiable for enchant's reason.
               PC.definesChosenColor = any CharacteristicColors.chosen (Face.characteristicColors face),
               -- CR 707.3: a copy stamp's alternative reading, which
-              -- Parun.Engine.Event.copiedSnapshot stamps. A printed flip card's
+              -- Parun.Engine.Event.Copy.copiedSnapshot stamps. A printed flip card's
               -- alternative half is its card's, read at Game.resolveFaceFor.
               PC.flipped = Nothing
             }
@@ -2494,7 +2494,7 @@ baseCharacteristics printed oid gs = case printed of
 -- IN THE SEED, which is what makes CR 719.2a fall out with no work of its own:
 -- "the existence and values of these alternative characteristics are part of the
 -- object's copiable values", and a copy freezes exactly this record
--- (Parun.Engine.Event.copiedSnapshot over copiableCharacteristics). CR 719.3d's
+-- (Parun.Engine.Event.Copy.copiedSnapshot over copiableCharacteristics). CR 719.3d's
 -- copy of a prototyped PERMANENT -- a Clone, whose own Object.prototyped is
 -- False -- reads the frozen values for that reason. CR 719.3c's copy of the
 -- SPELL needs neither: Parun.Engine.Resolve.Effect builds it from the original
@@ -2504,14 +2504,14 @@ baseCharacteristics printed oid gs = case printed of
 --
 -- PC.prototyped is set here too, so a record taken of this object's values
 -- (an event snapshot, Count.viewOfSnapshot) says so. A copy's answer, the last
--- sentence of CR 719.3d, comes from Parun.Engine.Event.copiedReading, which also
+-- sentence of CR 719.3d, comes from Parun.Engine.Event.Copy.copiedReading, which also
 -- sets it from the copied object's own record. That is why a Clone already
 -- answers without this line, and why this line is a regression fence for
 -- snapshots alone.
 --
 -- CR 719.4 is not re-asked here. Object.prototyped is stamped only as the card
 -- is cast (Parun.Engine.Cast.stampPrototyped) and survives only the
--- stack-to-battlefield move (Parun.Engine.Event.changeZoneAttaching), so a
+-- stack-to-battlefield move (Parun.Engine.Event.Core.changeZoneAttaching), so a
 -- prototype card in every other zone answers False and keeps its printed
 -- characteristics, which is rule 719.4's sentence exactly.
 --
@@ -2546,7 +2546,7 @@ withPrototype oid gs face pc = case (maybe False Object.prototyped (Game.lookupO
 -- 702.140e's "all abilities of each card and token that represents it" folded in
 -- from the other side. `base` is the topmost side's record and `donor` the
 -- other's; which is which is CR 702.140c's over-or-under choice, made by
--- Parun.Engine.Event.merge, the one caller.
+-- Parun.Engine.Event.Merge.merge, the one caller.
 --
 -- OVER RECORDS rather than over printed faces, which is the whole of the fix for
 -- the defect this replaced, see #3371: each side contributes what LAYER 1a had
@@ -2581,10 +2581,10 @@ withPrototype oid gs face pc = case (maybe False Object.prototyped (Game.lookupO
 -- except a face-down component that stays face down under a face-up topmost
 -- one (CR 731.2e), which contributes its face-down characteristics: CR 708.2
 -- leaves a face-down object only those its rule lists, so its card's abilities
--- are no abilities of it (Parun.Engine.Event.merge).
+-- are no abilities of it (Parun.Engine.Event.Merge.merge).
 --
 -- CR 731.2h's flip component arrives here already read the way that rule asks
--- for, Parun.Engine.Event.merge folding a SECOND result out of both sides'
+-- for, Parun.Engine.Event.Merge.merge folding a SECOND result out of both sides'
 -- flipped records; this function is the same fold either way.
 withMergedAbilities :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withMergedAbilities donor base =
@@ -2748,7 +2748,7 @@ abilitiesFromCharacteristics peers pc oid gs =
    in filter granted (ungatedAbilitiesOf pc oid gs)
 
 -- CR 611.3a / 608.2h: the "as long as" clauses among the roster above that do
--- not hold -- what Parun.Engine.Event files in an object's LastKnown record as it
+-- not hold -- what Parun.Engine.Event.Core files in an object's LastKnown record as it
 -- ceases, since no board is left afterwards to ask them against
 -- (Count.lastKnownView). Keyed by the clause: the gate reads only the clause, the
 -- object and the board, so two abilities sharing a clause share its answer.

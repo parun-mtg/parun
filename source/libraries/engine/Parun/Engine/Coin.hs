@@ -10,10 +10,10 @@
 -- names (Karplusan Minotaur). One road is what keeps rule 705.3 from having to be
 -- written three times.
 --
--- The FLIP itself is Parun.Engine.Event.flipOneCoin, which reads the statements
+-- The FLIP itself is Parun.Engine.Event.Core.flipOneCoin, which reads the statements
 -- this module gathers and applies the face one of them states. It lives there
 -- rather than here because CR 614's loop does: a flip is a replaceable event
--- (Krark's Thumb), and Parun.Engine.Event imports this module.
+-- (Krark's Thumb), and Parun.Engine.Event.Core imports this module.
 --
 -- Rule 705.2's COMPARISON is not here: matching the call against the face
 -- belongs to the effect that asked for a call. This module answers only the two

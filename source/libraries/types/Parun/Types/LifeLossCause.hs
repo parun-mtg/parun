@@ -19,7 +19,7 @@ module Parun.Types.LifeLossCause where
 -- Read by Parun.Engine.Replacement.applies, and off the GameEvent.LifeLost it
 -- stamps (Parun.Types.LifeChange's cause) by Parun.Engine.Event.Match's
 -- LifeChanges arm, for Font of Agonies' "whenever you pay life". WRITTEN by
--- whichever caller reaches Parun.Engine.Event.resolveLifeLoss, and for the effect
+-- whichever caller reaches Parun.Engine.Event.Core.resolveLifeLoss, and for the effect
 -- road by Parun.Types.LifeLoss' own field.
 data LifeLossCause
   = -- | CR 120.3a: the life a damage event causes its player to lose, proposed by
@@ -33,7 +33,7 @@ data LifeLossCause
     -- rule 119.5 spelling that as the player losing "the necessary amount of
     -- life".
     ByEffect
-  | -- | CR 119.4: the life a PAYMENT costs its payer -- Parun.Engine.Event.payLife,
+  | -- | CR 119.4: the life a PAYMENT costs its payer -- Parun.Engine.Event.Core.payLife,
     -- reached from a cost component, from CR 107.4f's Phyrexian symbol and from
     -- CR 614.1c's pay-or-enter-tapped rewrite.
     --

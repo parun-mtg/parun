@@ -1452,7 +1452,7 @@ data Context = MkContext
     -- affected set (Parun.Types.AffectedUnless's), and
     -- Parun.Engine.PlayerEffect.amountFramed for a free-cast grant's spells
     -- (Parun.Types.FreeCast's) and a cast permission's criterion
-    -- (Parun.Types.CastFromZone's), and Parun.Engine.Event.becomeCopyAs for an
+    -- (Parun.Types.CastFromZone's), and Parun.Engine.Event.Copy.becomeCopyAs for an
     -- enter-as-copy offer's eligible filter (Parun.Types.AsCopy's). It is
     -- `const Nothing` at every other
     -- position, and Parun.FilterPositionLintSpec's lint is what keeps a card out of
@@ -1581,12 +1581,12 @@ data Context = MkContext
     -- two resolution callers hand over effectContext and its two standing
     -- callers a bare contextFor.
     --
-    -- Parun.Engine.Event.eligible is a further in-resolution caller and is
+    -- Parun.Engine.Event.Outside.eligible is a further in-resolution caller and is
     -- honest for a reason of its own rather than for the
     -- reason above: its candidates are cards outside the game, which CR 400.11c
     -- keeps every spell and ability from affecting, so no slot of the resolution
     -- can name one. Parun.Engine.Projection.View.viewOfCard fills no `identity` --
-    -- nothing mints an object until Parun.Engine.Event.bringInto does --
+    -- nothing mints an object until Parun.Engine.Event.Outside.bringInto does --
     -- so IsBound is False for every candidate there whatever this map holds. The
     -- other readers cannot reach it either: Shares Name Bound reads slotNames
     -- rather than this map and carries its own lint, ControllerRelatesToBound reads
@@ -2144,7 +2144,7 @@ data Context = MkContext
 -- that is, every match but a target slot's, CR 702.149a's trigger condition and
 -- CR 509.1b's blocking gate. The OfSource operand reaches a card only through
 -- Parun.Engine.Keyword's own minted abilities, Parun.Engine.Ring's emblem, a wish's
--- filter (Parun.Engine.Event.eligible fills the source there), a pairwise combat
+-- filter (Parun.Engine.Event.Outside.eligible fills the source there), a pairwise combat
 -- restriction and a triggered ability's own condition, and CR 702.39a's
 -- defending-player atom only through provoke; Parun.FilterPositionLintSpec's
 -- lints keep both out of every other position in card data, so no other
@@ -4315,7 +4315,7 @@ statesAQuality predicate = case predicate of
 -- toughness, mana value, colours or names, or a value it chose -- so that
 -- matching it under two different sources may admit different candidates?
 -- Parun.Engine.Replacement.readsSource's question for a draw-replacing wish (CR
--- 616.1), whose filter Parun.Engine.Event.eligible matches under
+-- 616.1), whose filter Parun.Engine.Event.Outside.eligible matches under
 -- Parun.Engine.Projection.sourceContext. The other source atoms read the
 -- candidate's identity, owner or host, which a card outside the game lacks.
 --

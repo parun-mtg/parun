@@ -13,7 +13,7 @@
 -- TWO places ask, for the reason Parun.Engine.ObjectRestriction's header gives
 -- about its own two: CR 101.2 makes the "can't" beat the "can", so a refused
 -- placement must neither be WRITTEN (CR 122.6's two roads: counters put on a
--- permanent already on the battlefield, Parun.Engine.Event.putCountersWithin,
+-- permanent already on the battlefield, Parun.Engine.Event.Core.putCountersWithin,
 -- and counters an object is given as it enters,
 -- Parun.Engine.Replacement.matchingEnteringCounters, with Event.settleCounters
 -- fencing both) nor be reached around by CR 122.5's move, whose third impossibility is "the second object

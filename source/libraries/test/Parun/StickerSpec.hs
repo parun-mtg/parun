@@ -4,7 +4,7 @@
 -- Covers CR 107.17's ticket counters, CR 103.2d's sheet draw
 -- (Parun.Engine.Setup), and CR 123's stickers: Parun.Engine.Sticker,
 -- Effect.PutSticker (Parun.Engine.Resolve.Effect), the CR 123.5 write-back in
--- Parun.Engine.Event, Filter.HasSticker and Filter.Stickered,
+-- Parun.Engine.Event.Core, Filter.HasSticker and Filter.Stickered,
 -- TriggerCondition.PlacesSticker, and the name, ability and P/T stickers'
 -- layers (Parun.Engine.Projection.stickerGathered).
 module Parun.StickerSpec where
@@ -30,7 +30,7 @@ import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as KeywordEngine

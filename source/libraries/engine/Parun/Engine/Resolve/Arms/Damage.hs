@@ -28,7 +28,15 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Decide as Decide
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Choice as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Damage as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Library as Event
+import qualified Parun.Engine.Event.Outside as Event
+import qualified Parun.Engine.Event.Propose as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -1777,7 +1785,7 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
 -- Bookie activates inside throwDice's window or Parun.Engine.Resolve.Effect's
 -- reflipWindow, through Scratch.rethrowRequested. The die is thrown again
 -- once the ability is done, by throwSettled's `rethrowOne`, as the activating
--- player's CR 706.1 roll; the coin by Parun.Engine.Event.settleCoins.
+-- player's CR 706.1 roll; the coin by Parun.Engine.Event.Flip.settleCoins.
 --
 -- A permanent that IS a die is "any die" too (Pippa, Duchess of Dice's
 -- rulings: a Die creature "can be rerolled at any time"). The controller
@@ -1907,7 +1915,7 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
 -- player WINS the flip, and then the call and the face are both ignored
 -- ("ignore the actual results of that flip and use the indicated results
 -- instead"). Its first clause -- the stated FACE -- is applied inside
--- Parun.Engine.Event.flipOneCoin, before the comparison here sees the face at
+-- Parun.Engine.Event.Core.flipOneCoin, before the comparison here sees the face at
 -- all, which is why a statement of heads alone still loses this flip against a
 -- call of tails.
 flipCoinArm :: (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> FlipCoin.FlipCoin -> Game.Type.Game ()

@@ -995,7 +995,7 @@ data Prompt r where
   -- card printing more than one (Parun.Engine.FaceDown.turnFaceUp); and CR
   -- 616.1\'s choice of which CR 702.35a madness ability exiled a discarded card,
   -- offered as the costs they settle to and unfiltered, since nothing is paid yet
-  -- (Parun.Engine.Event.madnessChoice). The candidates are filtered by
+  -- (Parun.Engine.Event.Caused.madnessChoice). The candidates are filtered by
   -- payability at the first four, and an answer outside them is rejected.
   -- Each carries the keyword ability that offered it, so two equal costs
   -- offered by different abilities are two answers (CR 601.2b, 702.152a).
@@ -1058,7 +1058,7 @@ data Prompt r where
   OrderManaActivations :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 616.1 / 101.4c: the order one player's permanents entering the
   -- battlefield in one event apply their as-enters replacements in, first named
-  -- first; asked by Parun.Engine.Event.orderEntries.
+  -- first; asked by Parun.Engine.Event.Record.orderEntries.
   OrderEntries :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 315.5a: which of the hands a player drew as the game began they keep,
   -- by index, the rest being shuffled into their library; asked by

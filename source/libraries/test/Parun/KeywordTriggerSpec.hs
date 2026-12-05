@@ -2,7 +2,7 @@
 {-# LANGUAGE RankNTypes #-}
 
 -- Parun.Engine.Keyword's triggered abilities -- the CR 702 keywords whose rule
--- text IS a trigger -- gathered by the same Parun.Engine.Event scan a printed
+-- text IS a trigger -- gathered by the same Parun.Engine.Event.Core scan a printed
 -- trigger goes through, plus the CR 508/509 combat declarations several of them
 -- ride on. The machinery is Parun.TriggerSpec.
 module Parun.KeywordTriggerSpec where
@@ -19,8 +19,9 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Event.Binding as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mint as Mint

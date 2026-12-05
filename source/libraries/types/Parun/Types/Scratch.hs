@@ -80,11 +80,11 @@ data Scratch = MkScratch
     -- entry choice. Empty at every priority window.
     enteringPending :: !(Map.Map ObjectId.ObjectId PlayerId.PlayerId),
     -- | CR 614.13a: the first object id minted in the outermost
-    -- Parun.Engine.Event.amongPending scope under way; a card in a graveyard
+    -- Parun.Engine.Event.Record.amongPending scope under way; a card in a graveyard
     -- at or past it changed zones during the batch's entry. Nothing at every
     -- priority window.
     enteringSince :: !(Maybe ObjectId.ObjectId),
-    -- | CR 616.1 / 608.2f: inside Parun.Engine.Event.enteringAtOnce, the token
+    -- | CR 616.1 / 608.2f: inside Parun.Engine.Event.Create.enteringAtOnce, the token
     -- lots each creation of the action has minted and not yet entered, in
     -- creation order. Nothing outside one, and at every priority window.
     deferredLots :: !(Maybe (Seq.Seq DeferredLot.DeferredLot)),
@@ -110,16 +110,16 @@ data Scratch = MkScratch
     -- putter's share. Empty outside an entry.
     copyExceptionCounters :: !(Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)),
     -- | CR 121.8: Nothing unless a spell is being cast or an ability activated
-    -- (Parun.Engine.Event.announcing); then the cards drawn since it began,
+    -- (Parun.Engine.Event.Caused.announcing); then the cards drawn since it began,
     -- each kept face down in its hand with no characteristics, keyed to the
     -- ordinal GameEvent.Drew stamped on its draw.
     keptFaceDown :: !(Maybe (Map.Map ObjectId.ObjectId Natural.Natural)),
     -- | CR 401.5: Nothing unless a spell is being cast or an ability activated
-    -- (Parun.Engine.Event.announcing); then each library's top card as it
+    -- (Parun.Engine.Event.Caused.announcing); then each library's top card as it
     -- began, the only one that stays shown until it ends (Game.shownTop).
     announcedTops :: !(Maybe (Map.Map PlayerId.PlayerId ObjectId.ObjectId)),
     -- | CR 401.5: Nothing unless a player is taking a special action
-    -- (Parun.Engine.Event.takingSpecialAction); then each library's top card
+    -- (Parun.Engine.Event.Caused.takingSpecialAction); then each library's top card
     -- as it began, the only one that stays shown until it ends
     -- (Game.shownTop). Apart from announcedTops, whose window a mana ability
     -- activated during the action opens and closes inside this one.
@@ -141,13 +141,13 @@ data Scratch = MkScratch
     -- (Parun.Engine.Resolve.Arms.Damage.rerollShownDie).
     rerolling :: !(Set.Set ObjectId.ObjectId),
     -- | CR 602.2: the activations under way, innermost first, as each will be
-    -- recorded once activated (Parun.Engine.Event.activating), which
+    -- recorded once activated (Parun.Engine.Event.Caused.activating), which
     -- Moved.whileActivating records. Empty outside one. A mana ability's is
     -- not pushed: LeavesTrigger.whileActivating names a CR 702 keyword, and
     -- none is a mana ability.
     activating :: ![AbilityWasActivated.AbilityWasActivated],
     -- | CR 601.2: the spells being cast, innermost first, each with its caster
-    -- (Parun.Engine.Event.casting), which PermanentWasSacrificed.whileCasting
+    -- (Parun.Engine.Event.Caused.casting), which PermanentWasSacrificed.whileCasting
     -- records. Empty outside a cast.
     casting :: ![(PlayerId.PlayerId, ObjectId.ObjectId)],
     -- | CR 607.5: the acquisition each source's abilities had as the effects a
@@ -160,7 +160,7 @@ data Scratch = MkScratch
     -- effects are running (Parun.Engine.Resolve.Effect's
     -- runDamageRewriteEffect), the cause of the event they substitute for
     -- (PendingReplacementEffect.replaced), which a life gain or loss they make
-    -- takes (Parun.Engine.Event.lifeCause). Empty outside such a drain.
+    -- takes (Parun.Engine.Event.Life.lifeCause). Empty outside such a drain.
     substituting :: !(Map.Map ObjectId.ObjectId Cause.Cause)
   }
   deriving (Eq, Ord, Show)

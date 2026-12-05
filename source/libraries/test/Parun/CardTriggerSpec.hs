@@ -28,7 +28,10 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Goad as Goad
 import qualified Parun.Engine.Plot as Plot
@@ -2212,12 +2215,12 @@ enormousEnergyBladeSpec s registry =
 --
 -- THREE legs, because rule 701.3d reaches the same event by three roads in this
 -- engine and each has its own emit site: the Equipment MOVING to another creature
--- (Parun.Engine.Event.attach), the host becoming an illegal one (CR 704.5n, the
+-- (Parun.Engine.Event.Core.attach), the host becoming an illegal one (CR 704.5n, the
 -- detach fold in Parun.Engine.Sba), and the Equipment LEAVING THE BATTLEFIELD (the
 -- zone-change funnel), which is also the leg CR 603.10c's look-back is for --
 -- there the bearer is in a graveyard by the time its own trigger is gathered.
 -- Deleting any one emit leaves the other two green. The fourth road, an unattach
--- instruction (Parun.Engine.Event.detach), is data/scenarios/unattach's Disarm
+-- instruction (Parun.Engine.Event.Caused.detach), is data/scenarios/unattach's Disarm
 -- scenario.
 graftedWargearSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graftedWargearSpec s registry =

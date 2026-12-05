@@ -22,7 +22,15 @@ import qualified Parun.Engine.CounterLimit as CounterLimit
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Dungeon as Dungeon
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Action as Event
+import qualified Parun.Engine.Event.Caused as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Counters as Event
+import qualified Parun.Engine.Event.Damage as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Leave as Event
+import qualified Parun.Engine.Event.Limit as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
@@ -210,7 +218,7 @@ zeroLoyalty gs pc oid =
 
 -- CR 704.5g/h: a creature destroyed by lethal marked damage or by a deathtouch
 -- source. A DESTRUCTION -- indestructible-gated (CR 702.12b) and regeneration-
--- interceptable (CR 701.19a via the Parun.Engine.Event destroy funnel). Excludes 704.5f
+-- interceptable (CR 701.19a via the Parun.Engine.Event.Core destroy funnel). Excludes 704.5f
 -- (that is zeroToughness), so toughness here is > 0.
 --
 -- The marked damage is measured by Projection.lethalDamageMeasure, so under
@@ -1125,7 +1133,7 @@ checkOnce instead boards = do
   State.modify' (\g -> g {GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.attachedTo = Nothing}))) (GameState.objects g) detaching})
   -- CR 702.103f: the two halves of "it becomes unattached and ceases to be
   -- bestowed", in one write for the reason the detach above is one -- neither is
-  -- a zone change, so neither funnels through Parun.Engine.Event. Clearing the
+  -- a zone change, so neither funnels through Parun.Engine.Event.Core. Clearing the
   -- designation is what ends CR 702.103b's three modifications: the projection
   -- mints them from this field (Projection.bestowGathered), so the permanent is a
   -- creature again on the very next projection, with no effect to expire.
@@ -1144,7 +1152,7 @@ checkOnce instead boards = do
   -- CR 704.5s / 715.4: the Saga's controller SACRIFICES it. Neither a
   -- put-into-graveyard nor a destruction, so it joins neither batch above -- CR
   -- 701.21a is its own game action, ungated by indestructible and offering
-  -- regeneration nothing, and it goes through Parun.Engine.Event.sacrificeInBatch,
+  -- regeneration nothing, and it goes through Parun.Engine.Event.Action.sacrificeInBatch,
   -- the one funnel for it.
   --
   -- ONE batch on the SAME pre-pass board as the two above, for CR 704.3's reason:

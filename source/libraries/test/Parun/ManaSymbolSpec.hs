@@ -1900,7 +1900,7 @@ bergSpentCount = length . bergSpent
 -- Quantity.AgainstSlot at Binding.castSpell, since it asks about the spell that
 -- triggered the ability and not about the Outrider. The effect is a floating
 -- CR 614.1c row naming that spell by the same slot, which finds the permanent
--- the spell becomes because Parun.Engine.Event.carryOver re-keys it as the
+-- the spell becomes because Parun.Engine.Event.Carry.carryOver re-keys it as the
 -- spell resolves (CR 614.1, 614.12, 608.3a).
 --
 -- FOUR boards, differing in nothing but which of the two lands paying the spell

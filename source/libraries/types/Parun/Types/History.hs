@@ -30,7 +30,7 @@ data History = MkHistory
     -- carries. Stored beside the log rather than read off it, because
     -- `events` is cleared at the turn handoff and this record must outlive
     -- it; a sequence rather than a set, because
-    -- Parun.Engine.Event.withinTriggerLimit COUNTS these records exactly as it
+    -- Parun.Engine.Event.Limit.withinTriggerLimit COUNTS these records exactly as it
     -- counts the log's (CR 113.2c).
     triggeredThisGame :: !(Seq.Seq AbilityTriggered.AbilityTriggered),
     -- | CR 702.192a: the names of the spells each player controlled that have

@@ -20,8 +20,8 @@ import qualified Numeric.Natural as Natural
 -- and nothing is stamped with a group chosen for its value. The Ord instance is
 -- that comparison and the Natural is only how a fresh one is minted.
 --
--- Allocated by Parun.Engine.Event.recordEvent, one per event, and FROZEN for the
--- duration of Parun.Engine.Event.simultaneously -- which is the bracket a rules
+-- Allocated by Parun.Engine.Event.Record.recordEvent, one per event, and FROZEN for the
+-- duration of Parun.Engine.Event.Record.simultaneously -- which is the bracket a rules
 -- site puts around a body the CR says is one event. Gaps in the sequence are
 -- expected and mean nothing: a bracket that recorded no events still spends its
 -- group.

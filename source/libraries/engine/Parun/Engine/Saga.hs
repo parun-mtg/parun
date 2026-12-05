@@ -69,7 +69,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- | CR 715.2b's threshold crossing: did a count going from `before` to `after`
 -- pass chapter `n`? "Was less than N and became at least N", verbatim.
 --
--- Shared with Parun.Engine.Event.matchesTrigger's CountersChange arm rather
+-- Shared with Parun.Engine.Event.Delayed.matchesTrigger's CountersChange arm rather
 -- than written twice, since the SBA below has to agree with the trigger matcher
 -- exactly: CR 704.5s exempts a Saga whose chapter ability has triggered, and a
 -- second copy of this comparison drifting from the first would sacrifice a Saga
@@ -114,7 +114,7 @@ readAheadRestricted pc gs oid =
 -- least N" of rule 715.2b becomes rule 702.155a's "exactly N", which is what makes
 -- a Saga entering on chapter II skip chapter I rather than firing both.
 --
--- ONE function for BOTH readers -- Parun.Engine.Event.matchesTrigger and
+-- ONE function for BOTH readers -- Parun.Engine.Event.Delayed.matchesTrigger and
 -- `awaitingChapter` below -- for the reason `crossed` gives about the pair: CR
 -- 704.5s exempts a Saga whose chapter ability has triggered, so a matcher that
 -- narrowed while the SBA did not would sacrifice a Saga entering on its final
@@ -278,7 +278,7 @@ advancing phase controllerOf pid pcs gs =
 -- and is not the source of the old one's chapter ability.
 --
 -- The unscanned events arrive as an ARGUMENT rather than being read off
--- TurnRegisters.scannedThrough here, because Parun.Engine.Event owns that watermark and
+-- TurnRegisters.scannedThrough here, because Parun.Engine.Event.Core owns that watermark and
 -- this module sits below it in the import graph. Parun.Engine.Sba, which has both,
 -- is what joins them.
 awaitingChapter :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [GameEvent.GameEvent] -> GameState.GameState -> ObjectId.ObjectId -> Bool
@@ -299,7 +299,7 @@ awaitingChapter pcs events gs oid =
         _ -> False
       -- Triggered but not yet placed: an unscanned CR 122.6 placement on this
       -- permanent that crossed one of its chapters. The same comparison
-      -- Parun.Engine.Event.matchesTrigger makes, through the same
+      -- Parun.Engine.Event.Delayed.matchesTrigger makes, through the same
       -- `chapterTriggers` -- so CR 702.155a narrows this exactly as it narrows
       -- the matcher: a chapter this Saga's read ahead stopped from triggering is
       -- owed no resolution, and must not exempt the Saga from CR 704.5s.

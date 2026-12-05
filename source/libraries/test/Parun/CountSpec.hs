@@ -21,7 +21,10 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Create as Event
+import qualified Parun.Engine.Event.Outside as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection

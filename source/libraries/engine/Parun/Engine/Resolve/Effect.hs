@@ -32,7 +32,15 @@ import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Dice as Dice
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Caused as Event
+import qualified Parun.Engine.Event.Copy as Event
+import qualified Parun.Engine.Event.Create as Event
+import qualified Parun.Engine.Event.Flip as Event
+import qualified Parun.Engine.Event.Mint as Event
+import qualified Parun.Engine.Event.Propose as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
+import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
@@ -936,7 +944,7 @@ recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condit
     Monad.void (runCarrying runSubgame source holder Map.empty (Map.singleton Binding.thisAbility (Set.singleton (Recipient.ToObject (ActiveCopyCast.ability row)))) [Effect.CopyStackObject copyIt])
 
 -- CR 614.1c: run the effects of every as-enters rewrite that has applied and not
--- run yet. Drains StoredEffects.pendingEntryEffects, which Parun.Engine.Event filled
+-- run yet. Drains StoredEffects.pendingEntryEffects, which Parun.Engine.Event.Core filled
 -- -- runPreventionRiders above in every structural respect and for the same
 -- reason. Emptied before the effects run.
 --
@@ -1001,7 +1009,7 @@ runEntryEffect runSubgame pending = do
 
 -- CR 614.1a: run the effects a replacement put in an event's place -- Kill-Suit
 -- Cultist's destruction, Lich's Mirror's reset, Forbidden Crypt's loss. Drains
--- StoredEffects.pendingReplacementEffects, which Parun.Engine.Event filled --
+-- StoredEffects.pendingReplacementEffects, which Parun.Engine.Event.Core filled --
 -- runPreventionRiders above in every structural respect and for the same reason.
 -- Emptied before the effects run, so an effect whose own damage is replaced
 -- appends to a fresh queue instead of being re-run here.
@@ -1161,7 +1169,7 @@ throwDice runSubgame controller sides named ignore perDie = do
       pure (readBack, throwers, results)
 
 -- | CR 706.1: a roll settled below Resolve, thrown through `throwSettled` and
--- recorded -- the CR 706 road Parun.Engine.Event.flipOneCoin and
+-- recorded -- the CR 706 road Parun.Engine.Event.Core.flipOneCoin and
 -- Parun.Engine.Planechase.roll cannot reach. Pokey, the Scallywagg's roll
 -- instead of a coin flip, and the planar die (CR 901.9). No modifier of the
 -- instruction's own: neither names one.
@@ -2096,7 +2104,7 @@ windowAbilities opened =
 
 -- | CR 705.1's coins, every one flipped and none yet read: the window Goblin
 -- Bookie's "reflip any coin" is activated in, answering the place of the coin
--- to be flipped again (Parun.Engine.Event.settleCoins does it), Nothing for
+-- to be flipped again (Parun.Engine.Event.Flip.settleCoins does it), Nothing for
 -- none. The flipper picks which standing activation is offered next,
 -- throwSettled's `offeringAll` without its static offers, since no printing
 -- offers a reflip but this window's; its payer then picks the coin it reaches

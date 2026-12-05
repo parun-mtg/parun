@@ -115,19 +115,19 @@ data ReplacementEffect card ability effect
     -- CR 708.11 is what makes the arm reachable at all: the ability belongs to a
     -- permanent that has no abilities while it is face down, so it "is applied
     -- while that permanent is being turned face up, not afterward" --
-    -- Parun.Engine.Event.performTurnFaceUp raises the event between the status write
+    -- Parun.Engine.Event.Core.performTurnFaceUp raises the event between the status write
     -- and the CR 708.7 record.
     TurnUpR (TurnUpR.TurnUpR ability effect)
   | -- | CR 701.3a: "As this Equipment becomes attached to a creature . . ."
     -- (Dinosaur Headdress). Its own arm because becoming attached is its own
     -- event class: a permanent that becomes attached neither enters nor turns
-    -- face up. Raised by Parun.Engine.Event.attach, after the move is written.
+    -- face up. Raised by Parun.Engine.Event.Core.attach, after the move is written.
     AttachR (AttachR.AttachR ability effect)
   | -- | CR 701.27i: "As [this permanent] transforms . . ." (Sephiroth,
     -- One-Winged Angel). Its own arm because transforming is its own event
     -- class: CR 701.27b parts it from turning face up, and a permanent that
     -- transforms neither enters nor becomes attached. Raised by
-    -- Parun.Engine.Event.transformed, after the face is written.
+    -- Parun.Engine.Event.Core.transformed, after the face is written.
     TransformR (TransformR.TransformR effect)
   | -- | CR 701.32b: "As you set this scheme in motion, choose an opponent"
     -- (Bow to My Command): the relation of the player the scheme's controller

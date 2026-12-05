@@ -34,8 +34,8 @@ data ConjureDestination
     --
     -- The only arm that is an ENTRY: the other four put the card into a zone
     -- and stop, where this one wants CR 616.1's entry loop and the CR 603.6a
-    -- trigger scan, so Parun.Engine.Event.conjureOntoBattlefield is a road of its
-    -- own rather than another argument to Parun.Engine.Event.conjure.
+    -- trigger scan, so Parun.Engine.Event.Create.conjureOntoBattlefield is a road of its
+    -- own rather than another argument to Parun.Engine.Event.Mint.conjure.
     --
     -- The 'Parun.Types.ConjureEntry.ConjureEntry' is what the sentence states
     -- about the arrival: CR 110.5b's status (Foundry Groundbreaker\'s "onto the

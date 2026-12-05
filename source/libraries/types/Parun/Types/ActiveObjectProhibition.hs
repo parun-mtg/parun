@@ -19,7 +19,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- carrier's rows, so no gate learns which road a prohibition took -- CR 702.26a
 -- at Parun.Engine.Phasing.phasingIn, CR 101.2 and 400.4a at
 -- Parun.Engine.EntryRestriction.prohibited, and CR 701.19c at
--- Parun.Engine.Event.resolveDestruction, which turns the destruction it proposes
+-- Parun.Engine.Event.Destruction.resolveDestruction, which turns the destruction it proposes
 -- into one that can't be regenerated.
 --
 -- OUTSIDE the layer system (CR 613.11): each modifies the rules rather than an

@@ -1,6 +1,6 @@
 -- What a trigger condition binds off the event it matched (CR 603.2, CR
 -- 603.10): the slot map a matched trigger carries onto the stack, read from the
--- event alone with no game state. Split out of Parun.Engine.Event for size; it
+-- event alone with no game state. Split out of Parun.Engine.Event.Core for size; it
 -- sits below Parun.Engine.Event.Match and Parun.Engine.Event.Trigger.
 module Parun.Engine.Event.Binding where
 

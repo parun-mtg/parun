@@ -45,7 +45,7 @@ import qualified Parun.Types.Condition as Condition
 -- A THIRD carrier joins them, and is neither: Parun.Types.ManaRider is CR 106.6's
 -- clause on the MANA that paid for the spell (Boseiju, Who Shelters All), which
 -- belongs to no object on the battlefield and to no card of the protected
--- spell's own. Parun.Engine.Event.counterOne asks all three.
+-- spell's own. Parun.Engine.Event.Counterspell.counterOne asks all three.
 --
 -- Prowling Serpopard prints one sentence of each and so declares both, which is
 -- the clearest demonstration that they are two carriers rather than one written

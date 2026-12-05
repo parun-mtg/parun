@@ -39,7 +39,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- entry loop that made it, so the next member of a batch cannot choose what an
 -- earlier one already spent (CR 614.13a). The first four cannot be left owing
 -- what they cannot pay; SacrificeToEnter's fixed count can, so its arm carries
--- CR 614.12b's forward check -- Parun.Engine.Event states it. CR 614.13a is a
+-- CR 614.12b's forward check -- Parun.Engine.Event.Core states it. CR 614.13a is a
 -- separate exclusion and does NOT fall out with it --
 -- Parun.Engine.Replacement.graveyardCandidates writes it.
 data EntryRewrite ability effect
@@ -137,7 +137,7 @@ data EntryRewrite ability effect
     -- Nullary where Bloodthirst carries a count: rule 702.44a's number and its
     -- counter kind are both read off the ENTERING object -- the colors of mana
     -- spent (CR 702.44b) and whether it is entering as a creature -- and the mint
-    -- is handed a keyword and a count, never a board. Parun.Engine.Event reads
+    -- is handed a keyword and a count, never a board. Parun.Engine.Event.Core reads
     -- both where the row applies.
     Sunburst
   | -- | CR 702.43a / 702.44c via CR 614.1c: Modular--Sunburst's entry, a +1/+1
@@ -152,7 +152,7 @@ data EntryRewrite ability effect
     -- Nullary but for the multiplier: rule 702.38a's offer is "cards from your
     -- hand that share a creature type with it", and the creature types are the
     -- ENTERING object's, read off its projection where the row applies
-    -- (Parun.Engine.Event) rather than baked into a Filter here --
+    -- (Parun.Engine.Event.Core) rather than baked into a Filter here --
     -- Filter.Shares CreatureType Bound names a resolution's slot, and an entry
     -- replacement has none.
     Amplify Natural.Natural
