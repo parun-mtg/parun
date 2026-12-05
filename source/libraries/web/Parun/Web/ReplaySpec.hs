@@ -234,6 +234,19 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       let invited = HistorySpec.game {History.seats = fmap (\seat -> seat {History.deckName = Nothing}) (History.seats HistorySpec.game)}
       Spec.assertEqWith s "invited" (tapping "Play again" (Replay.listing [invited])) Nothing
 
+  Spec.describe s "scrubber" $ do
+    Spec.it s "follows the thumb while it is dragged" $ do
+      let page = Replay.view Wording.unnamed frame {Replay.position = 1}
+          scrubber = Html.search (\html -> case html of Html.MkElement n -> Html.propertyOf (Text.pack "type") n == Just (Text.pack "range"); Html.MkText _ -> False) page
+          on event = scrubber >>= \path -> Html.handler (Text.pack event) path page
+      Spec.assertEqWith s "input" (on "input") (Just Replay.MkScrub)
+      Spec.assertEqWith s "change" (on "change") Nothing
+
+    Spec.it s "collapses the scrubs queued to the newest" $ do
+      Spec.assertEqWith s "newest" (Replay.scrubbedTo (fmap Text.pack ["3", "9", "12"])) (Just 12)
+      Spec.assertEqWith s "skips a non-position" (Replay.scrubbedTo (fmap Text.pack ["3", "x"])) (Just 3)
+      Spec.assertEqWith s "none" (Replay.scrubbedTo []) Nothing
+
   Spec.describe s "import" $ do
     let view listing = Replay.picker listing Nothing
         -- What this event sends from the control of this id.
