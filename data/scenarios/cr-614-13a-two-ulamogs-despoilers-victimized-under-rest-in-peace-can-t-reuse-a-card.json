@@ -111,9 +111,10 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseSacrifices",
+          "prompt": "OrderTimestamps",
           "with": [
-            "$bears"
+            0,
+            1
           ]
         }
       },
@@ -174,7 +175,7 @@
           "kind": {
             "type": "PlusOnePlusOne"
           },
-          "object": "$d1"
+          "object": "Ulamog's Despoiler"
         }
       },
       "player": "alice",
@@ -188,7 +189,7 @@
           "kind": {
             "type": "PlusOnePlusOne"
           },
-          "object": "$d2"
+          "object": "Ulamog's Despoiler#2"
         }
       },
       "player": "alice",
