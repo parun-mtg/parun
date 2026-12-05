@@ -75,11 +75,12 @@ common executable
       -with-rtsopts=-N
 
 -- Every module but the browser glue, in one library so that no layer waits for
--- another to finish building. Each layer is a directory under
--- source/libraries/, described in .hlint.yaml, whose rules keep it to its
--- imports. Every module says Safe, or Trustworthy in the trustworthy layer,
--- and -Wmissing-safe-haskell-mode fails one that says neither. Test modules
--- say -O0.
+-- another to finish building, and in one directory, since Cabal looks for every
+-- module in every source directory. Each layer is a set of namespaces,
+-- described in .hlint.yaml, whose rules keep it to its imports. Every module
+-- says Safe, or Trustworthy in the trustworthy layer, and
+-- -Wmissing-safe-haskell-mode fails one that says neither. Test modules say
+-- -O0.
 library
   import: warnings
   build-depends:
@@ -90,36 +91,8 @@ library
     text ^>=2.1.3,
     transformers ^>=0.6.1,
 
-  hs-source-dirs:
-    source/libraries/benchmark
-    source/libraries/codec
-    source/libraries/command-line
-    source/libraries/decimal
-    source/libraries/engine
-    source/libraries/entropy
-    source/libraries/exceptions
-    source/libraries/executable
-    source/libraries/extra
-    source/libraries/interpreter
-    source/libraries/json
-    source/libraries/json-codec
-    source/libraries/json-pointer
-    source/libraries/json-schema
-    source/libraries/mtgish
-    source/libraries/oracle
-    source/libraries/play
-    source/libraries/registry
-    source/libraries/scenario
-    source/libraries/slug
-    source/libraries/spec
-    source/libraries/test
-    source/libraries/trustworthy
-    source/libraries/types
-    source/libraries/uri
-    source/libraries/web
-    source/libraries/zepto
-
-  -- cabal-gild: discover source/libraries/benchmark source/libraries/codec source/libraries/command-line source/libraries/decimal source/libraries/engine source/libraries/entropy source/libraries/exceptions source/libraries/executable source/libraries/extra source/libraries/interpreter source/libraries/json source/libraries/json-codec source/libraries/json-pointer source/libraries/json-schema source/libraries/mtgish source/libraries/oracle source/libraries/play source/libraries/registry source/libraries/scenario source/libraries/slug source/libraries/spec source/libraries/test source/libraries/trustworthy source/libraries/types source/libraries/uri source/libraries/web source/libraries/zepto
+  hs-source-dirs: source/library
+  -- cabal-gild: discover source/library
   exposed-modules:
     Parun.AbilitySlotLintSpec
     Parun.ActivateSpec

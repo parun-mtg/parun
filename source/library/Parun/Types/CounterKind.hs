@@ -209,7 +209,7 @@ data CounterKind keyword
     --
     -- ONE arm for the whole open set, rather than a constructor per printing.
     -- The closed half never learns which name: no module under
-    -- @source/libraries/engine@ looks inside the payload, and every exhaustive
+    -- @source/library/Parun/Engine@ looks inside the payload, and every exhaustive
     -- case over this type answers the same thing for every name. That is the
     -- same posture Keyword above takes for CR 122.1b, and the reason this is a
     -- classification rather than card identity in the rules core.

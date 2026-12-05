@@ -123,7 +123,7 @@ citation. A sibling added anyway is an audit finding.
 
 - **When your change widens a capability**, grep for prose asserting the old
   limit --- what you widened, the zone or type it now reaches, and `only`,
-  `never`, `does not`, `no card` --- including `source/libraries/test/` and
+  `never`, `does not`, `no card` --- including the specs (`Parun.*Spec`) and
   files you did not edit.
 - **When you add a card**, grep the construct's type and constructor names
   for counting absolutes (`one`, `only`, `no card`, `the pool's`); a second

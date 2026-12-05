@@ -6611,7 +6611,7 @@ activatedAbilityFilters ability =
 -- `additionalHand`, `anteOnly` and `colorIndicator`.
 -- That is checkable rather than asserted: none of the
 -- types those fields reach imports Parun.Types.Filter, which
--- `grep -rl 'import qualified Parun.Types.Filter' source/libraries/types/` over
+-- `grep -rl 'import qualified Parun.Types.Filter' source/library/Parun/Types/` over
 -- each one's closure answers.
 --
 -- The import graph is a NECESSARY condition and not a sufficient one, and CR

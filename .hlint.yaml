@@ -80,8 +80,9 @@
   - name: [Control.Concurrent]
     within: [Parun.Test.Runner, Parun.Test.RunnerSpec]
 
-# Layers. Each layer is a directory under source/libraries/, and each rule
-# below names one layer's modules or one edge: the layers a layer may import.
+# Layers. Each layer is a set of namespaces under source/library/, and each
+# rule below names one layer's modules or one edge: the layers a layer may
+# import.
 # A layer imports only what its edges allow; a namespace a layer gains goes in
 # its list. "Parun.*Spec" is the test layer's, so the other layers' top-level
 # specs and Parun.Spec match it as importers too.

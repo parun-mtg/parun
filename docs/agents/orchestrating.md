@@ -266,7 +266,7 @@ Every unit issue but the finish ends with **Footer**.
 > claim: a card that needs a capability goes to a capability issue (file
 > one, or comment on the open one) and the PR says so. This unit is card
 > data, scenarios and renderer wording only: a card that needs a change under
-> `source/libraries/` outside `oracle/` is such a card, however small the
+> `source/` outside the oracle layer is such a card, however small the
 > change, and "fold it in" does not apply. A card leaves as a remainder only
 > if you tried writing it with today's DSL and it needs an engine change; the
 > PR names what you tried. Before filing, grep the pool for a card already

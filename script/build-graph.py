@@ -249,12 +249,14 @@ def closure(reverse, module):
 
 def most_edited(count):
     log = subprocess.run(
-        ["git", "log", "--since=3.months", "--name-only", "--format=", "--", "source/libraries/engine/"],
+        ["git", "log", "--since=3.months", "--name-only", "--format=", "--", "source/library/Parun/Engine/", "source/libraries/engine/"],
         cwd=ROOT,
         capture_output=True,
         text=True,
         check=True,
     ).stdout.split()
+    # Before the layers shared one directory, the engine's was its own.
+    log = [p.replace("source/libraries/engine/", "source/library/") for p in log]
     tally = collections.Counter(p for p in log if os.path.exists(os.path.join(ROOT, p)))
     return [(p, n) for p, n in tally.most_common(count)]
 

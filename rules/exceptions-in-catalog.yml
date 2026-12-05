@@ -6,4 +6,4 @@ rule:
   kind: instance
   regex: '\Ainstance\s+(\w+\.)*Exception\b'
 ignores:
-  - source/libraries/exceptions/**
+  - source/library/Parun/Exceptions/**
