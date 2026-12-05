@@ -1,0 +1,22 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Retreat to Hagra"}, {"card": "Grizzly Bears", "label": "gb"}, {"card": "Savannah Lions", "label": "sl"}], "hand": [{"card": "Swamp", "label": "s1"}, {"card": "Swamp", "label": "s2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "carol", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 700.2 / 603.2 / 611.2a Retreat to Hagra's landfall gives target creature +1/+0 and deathtouch until end of turn, or drains each opponent for 1",
+  "note": "Three seats: turn 1's drain takes 1 from each of bob and carol and alice gains 1. Turn 4's pump makes the Bears 3/2 with deathtouch.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"PlayLand": "$s1"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseModes", "with": [1]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "alice", "life": 21}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "bob", "life": 19}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "carol", "life": 19}}},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "do": {"PlayLand": "$s2"}},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseModes", "with": [0]}}},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "do": {"ChooseTargets": {"target": ["$gb"]}}},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$gb", "power": 3, "toughness": 2}}},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"count": 1, "keyword": {"type": "Deathtouch"}, "object": "$gb"}}},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"count": 0, "keyword": {"type": "Deathtouch"}, "object": "$sl"}}},
+    {"turn": 4, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "alice", "life": 21}}},
+    {"turn": 4, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": []}}
+  ]
+}

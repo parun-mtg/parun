@@ -1,0 +1,13 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Grizzly Bears", "label": "gb"}], "hand": [{"card": "Sandstone Bridge", "label": "sb"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 603.2 / 611.2a Sandstone Bridge gives target creature +1/+1 and vigilance until end of turn when it enters",
+  "note": "The Bears are 3/3 with vigilance for the turn and 2/2 without it on bob's turn.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"PlayLand": "$sb"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$gb", "power": 3, "toughness": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"count": 1, "keyword": {"type": "Vigilance"}, "object": "$gb"}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"PowerToughness": {"object": "$gb", "power": 2, "toughness": 2}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"Keywords": {"count": 0, "keyword": {"type": "Vigilance"}, "object": "$gb"}}}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "board": {"active": "carol", "step": "PrecombatMain", "seats": [{"name": "carol", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "alice", "battlefield": [{"card": "Drana's Emissary"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 503.1a / 603.2 Drana's Emissary makes each opponent lose 1 and its controller gain 1 at their upkeep",
+  "note": "Three seats: both opponents lose 1, so alice gains 1; nothing happens at bob's upkeep.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "check": {"Life": {"player": "alice", "life": 20}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "alice", "life": 21}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "bob", "life": 19}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "carol", "life": 19}}},
+    {"turn": 2, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": []}},
+    {"turn": 3, "step": "PrecombatMain", "player": "bob", "check": {"Life": {"player": "alice", "life": 21}}}
+  ]
+}

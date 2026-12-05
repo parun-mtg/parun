@@ -1,0 +1,20 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Retreat to Kazandu"}, {"card": "Grizzly Bears", "label": "gb"}], "hand": [{"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "hg"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 700.2 / 603.2 / 122.1 Retreat to Kazandu's landfall puts a +1/+1 counter on target creature or gains its controller 2 life",
+  "note": "Turn 1 puts the counter on bob's Hill Giant, a creature alice doesn't control; turn 3 gains 2 and adds no counter.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"PlayLand": "$f1"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseModes", "with": [0]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseTargets": {"target": ["$hg"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"count": 1, "kind": {"type": "PlusOnePlusOne"}, "object": "$hg"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "alice", "life": 20}}},
+    {"turn": 2, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": []}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "do": {"PlayLand": "$f2"}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseModes", "with": [1]}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "alice", "life": 22}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"count": 1, "kind": {"type": "PlusOnePlusOne"}, "object": "$hg"}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"count": 0, "kind": {"type": "PlusOnePlusOne"}, "object": "$gb"}}}
+  ]
+}

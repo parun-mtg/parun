@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Drana, Liberator of Malakir", "label": "dr", "ready": true}, {"card": "Grizzly Bears", "label": "gb", "ready": true}, {"card": "Savannah Lions", "label": "sl"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 510.4 / 603.2 / 122.1 Drana, Liberator of Malakir puts a +1/+1 counter on each attacking creature its controller controls when it deals combat damage to a player",
+  "note": "Drana's first-strike damage puts the counters on before the Bears deal regular damage, so bob takes 2 + 3; the Lions, not attacking, get none.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$dr", "$gb"]}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"PowerToughness": {"object": "$gb", "power": 3, "toughness": 3}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"PowerToughness": {"object": "$dr", "power": 3, "toughness": 4}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"PowerToughness": {"object": "$sl", "power": 2, "toughness": 1}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Life": {"player": "bob", "life": 15}}}
+  ]
+}
