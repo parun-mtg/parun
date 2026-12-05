@@ -1,0 +1,119 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Qarsi Deceiver",
+            "label": "qarsi",
+            "ready": true
+          },
+          {
+            "card": "Stratus Dancer",
+            "faceDown": "Manifested",
+            "label": "dancer",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island1",
+            "ready": true
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.40b / 701.40c Qarsi Deceiver's mana pays either procedure for a manifested morph card",
+  "note": "Qarsi and an Island are alice's only mana and manifested Stratus Dancer's mana cost and megamorph cost are both {1}{U}, so each procedure is offered only if Qarsi's mana may pay it; the manifest procedure turns the Dancer up with no counter.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "TurnFaceUp $dancer Morph",
+            "TurnFaceUp $dancer Manifest",
+            "ActivateManaAbility $qarsi",
+            "ActivateManaAbility $island1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "TurnFaceUp $dancer Manifest",
+          "mana": [
+            "$qarsi",
+            "$island1"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Stratus Dancer"
+          ],
+          "object": "$dancer"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "$dancer"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

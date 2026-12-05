@@ -1,0 +1,182 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Qarsi Deceiver",
+            "label": "qarsi",
+            "ready": true
+          },
+          {
+            "card": "Witness of the Ages",
+            "label": "witness",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island4",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island5",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island6",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Backslide",
+            "label": "backslide"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.37e Qarsi Deceiver's mana pays the morph cost of a creature Backslide turned face down",
+  "note": "Backslide turns face-up Witness of the Ages face down; Qarsi and four Islands are then alice's only mana, so TurnFaceUp is offered only if Qarsi's restricted mana may pay Witness's morph cost {5}, which CR 702.37e admits whatever turned the permanent face down.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$island1",
+            "$island2",
+            null
+          ],
+          "object": "$backslide"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [],
+          "object": "$witness"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "TurnFaceUp $witness",
+            "ActivateManaAbility $qarsi",
+            "ActivateManaAbility $island3",
+            "ActivateManaAbility $island4",
+            "ActivateManaAbility $island5",
+            "ActivateManaAbility $island6"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "TurnFaceUp $witness",
+          "mana": [
+            "$qarsi",
+            "$island3",
+            "$island4",
+            "$island5",
+            "$island6"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Witness of the Ages"
+          ],
+          "object": "$witness"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

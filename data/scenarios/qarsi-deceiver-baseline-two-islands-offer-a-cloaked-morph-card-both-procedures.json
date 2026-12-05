@@ -1,0 +1,78 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "island0",
+            "ready": true
+          },
+          {
+            "card": "Stratus Dancer",
+            "faceDown": "Cloaked",
+            "label": "dancer",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island1",
+            "ready": true
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.58c baseline: two Islands offer both procedures for a cloaked morph card",
+  "note": "Qarsi Deceiver's cloaked-morph scenario's board with an Island in Qarsi's place: both TurnFaceUp actions are offered, so the Cloak procedure's absence there is Qarsi's restriction.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "TurnFaceUp $dancer Morph",
+            "TurnFaceUp $dancer Cloak",
+            "ActivateManaAbility $island0",
+            "ActivateManaAbility $island1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
