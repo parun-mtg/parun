@@ -1,0 +1,88 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Qarsi Deceiver",
+            "label": "qarsi",
+            "ready": true
+          },
+          {
+            "card": "Bottle Gnomes",
+            "faceDown": "Cloaked",
+            "label": "gnomes",
+            "ready": true
+          },
+          {
+            "card": "Branch of Vitu-Ghazi",
+            "faceDown": "Disguised",
+            "label": "branch",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island2",
+            "ready": true
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.6 / 701.58b / 702.168d Qarsi Deceiver's mana pays neither a cloaked creature's mana cost nor a disguise cost",
+  "note": "Qarsi and two Islands are alice's only mana; cloaked Bottle Gnomes's {3} and Branch of Vitu-Ghazi's disguise cost {3} each need Qarsi's mana, which pays neither CR 701.58b's nor CR 702.168d's procedure, so neither TurnFaceUp is offered.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $qarsi",
+            "ActivateManaAbility $island1",
+            "ActivateManaAbility $island2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

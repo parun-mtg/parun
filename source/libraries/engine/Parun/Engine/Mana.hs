@@ -2208,12 +2208,14 @@ admitsUnder subject cost pid gs =
         PaymentSubject.Casting oid _ -> Just (ManaRestriction.casts, oid)
         PaymentSubject.Activating oid _ _ _ _ -> Just (ManaRestriction.activations, oid)
         PaymentSubject.Unlocking oid -> Just (ManaRestriction.unlocks, oid)
-        PaymentSubject.TurningFaceUp oid -> Just (ManaRestriction.turnsFaceUp, oid)
+        PaymentSubject.TurningFaceUp oid _ -> Just (ManaRestriction.turnsFaceUp, oid)
         PaymentSubject.Foretelling oid -> Just (ManaRestriction.foretells, oid)
-      -- CR 717.2c: the one half asked of the ABILITY rather than of an object --
-      -- its keyword stamp against the designator, no view needed.
-      byKeyword restriction = case subject of
+      -- The halves asked of the ACTION rather than of an object, no view
+      -- needed: CR 717.2c's keyword stamp against the designator, and CR
+      -- 708.7's turn-face-up procedure.
+      byAction restriction = case subject of
         PaymentSubject.Activating _ _ _ stamp _ -> any (\designator -> any (Keyword.Engine.designates designator) stamp) (ManaRestriction.keywordActivations restriction)
+        PaymentSubject.TurningFaceUp _ procedure -> Set.member procedure (ManaRestriction.turnUpProcedures restriction)
         _ -> False
       -- CR 601.2a before CR 601.2h: a cast's gate asks of the card the payment
       -- will ask of the spell, so a grant confined to the hand (Dream
@@ -2229,7 +2231,7 @@ admitsUnder subject cost pid gs =
    in \unit ->
         let admits restriction =
               let named =
-                    byKeyword restriction || (colorlessCost && ManaRestriction.paysColorlessCosts restriction) || case asked of
+                    byAction restriction || (colorlessCost && ManaRestriction.paysColorlessCosts restriction) || case asked of
                       Nothing -> False
                       Just (half, context, view) -> case half restriction of
                         Nothing -> False
@@ -2259,7 +2261,7 @@ narrowingOf subject = case subject of
   PaymentSubject.Casting _ narrowing -> narrowing
   PaymentSubject.ForNeither -> ManaNarrowing.none
   PaymentSubject.Unlocking _ -> ManaNarrowing.none
-  PaymentSubject.TurningFaceUp _ -> ManaNarrowing.none
+  PaymentSubject.TurningFaceUp _ _ -> ManaNarrowing.none
   PaymentSubject.Foretelling _ -> ManaNarrowing.none
 
 -- CR 601.2a before CR 601.2g: a source activated DURING this payment makes its

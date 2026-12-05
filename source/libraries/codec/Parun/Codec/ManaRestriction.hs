@@ -2,9 +2,11 @@
 
 module Parun.Codec.ManaRestriction where
 
+import qualified Data.Set as Set
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
+import qualified Parun.Codec.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -29,6 +31,7 @@ codec = Fields.object $ do
   keywordActivations <- Fields.defaulted "keywordActivations" Nothing (Common.maybe (KeywordDesignator.codec Keyword.codec)) ManaRestriction.keywordActivations
   unlocks <- Fields.defaulted "unlocks" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.unlocks
   turnsFaceUp <- Fields.defaulted "turnsFaceUp" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.turnsFaceUp
+  turnUpProcedures <- Fields.defaulted "turnUpProcedures" Set.empty (Common.set TurnUpProcedure.codec) ManaRestriction.turnUpProcedures
   foretells <- Fields.defaulted "foretells" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.foretells
   prohibits <- Fields.defaulted "prohibits" False Common.boolean ManaRestriction.prohibits
   paysGeneric <- Fields.defaulted "paysGeneric" True Common.boolean ManaRestriction.paysGeneric
@@ -40,6 +43,7 @@ codec = Fields.object $ do
         ManaRestriction.keywordActivations = keywordActivations,
         ManaRestriction.unlocks = unlocks,
         ManaRestriction.turnsFaceUp = turnsFaceUp,
+        ManaRestriction.turnUpProcedures = turnUpProcedures,
         ManaRestriction.foretells = foretells,
         ManaRestriction.prohibits = prohibits,
         ManaRestriction.paysGeneric = paysGeneric,

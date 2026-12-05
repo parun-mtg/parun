@@ -5,6 +5,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
 -- | WHAT a cost is being paid for, at the one grain CR 106.6's restrictions ask
 -- about: a spell being cast, an ability being activated, a permanent being
@@ -62,8 +63,9 @@ data PaymentSubject
   | -- | CR 116.2m \/ 709.5e: the PERMANENT whose locked half's unlock cost is
     -- being paid.
     Unlocking ObjectId.ObjectId
-  | -- | CR 116.2b: the PERMANENT being turned face up.
-    TurningFaceUp ObjectId.ObjectId
+  | -- | CR 116.2b: the PERMANENT being turned face up, and the procedure
+    -- (CR 708.7) turning it.
+    TurningFaceUp ObjectId.ObjectId TurnUpProcedure.TurnUpProcedure
   | -- | CR 116.2h \/ 702.143a: the CARD being foretold from its owner's hand.
     Foretelling ObjectId.ObjectId
   deriving (Eq, Ord, Show)

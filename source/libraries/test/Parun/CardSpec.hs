@@ -7844,7 +7844,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           other -> other
         doctor r = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap (restricted r) (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell face))}}
     Spec.assertBool s (not (tapForManaRestrictionsDiffer [face, face])) "Piracy is accepted twice over"
-    Spec.assertBool s (tapForManaRestrictionsDiffer [face, doctor (ManaRestriction.MkManaRestriction (Just (Filter.Type.HasCardType CardType.Artifact)) Nothing Nothing Nothing Nothing Nothing False True False)]) "Piracy beside a grant whose mana only casts artifact spells is rejected"
+    Spec.assertBool s (tapForManaRestrictionsDiffer [face, doctor (ManaRestriction.onlyCasts (Filter.Type.HasCardType CardType.Artifact))]) "Piracy beside a grant whose mana only casts artifact spells is rejected"
   -- Parun.Engine.Cost.tapForManaWith adds a clause's shares as one, so an
   -- addition whose colour is chosen is its clause's only one: the corpus half.
   Spec.it s "CR 608.2c an addition choosing its source's colour is its clause's only addition" $ do

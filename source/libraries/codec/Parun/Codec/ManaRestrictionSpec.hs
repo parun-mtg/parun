@@ -1,5 +1,6 @@
 module Parun.Codec.ManaRestrictionSpec where
 
+import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaRestriction as ManaRestriction
 import qualified Parun.JsonCodec.Common as Common
@@ -9,6 +10,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaRestriction as ManaRestriction
+import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
@@ -58,6 +60,18 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
       ManaRestriction.codec
       ManaRestriction.none {ManaRestriction.turnsFaceUp = Just (Filter.And [])}
       " {\"turnsFaceUp\":{\"type\":\"And\",\"value\":[]}} "
+  -- Qarsi Deceiver's "cast a face-down creature spell, pay a mana cost to turn
+  -- a manifested creature face up, or pay a morph cost": a cast key beside the
+  -- procedures CR 701.40b and CR 702.37e name.
+  Spec.it s "a cast and two turn-up procedures" $
+    Common.assertCodec
+      s
+      ManaRestriction.codec
+      ManaRestriction.none
+        { ManaRestriction.casts = Just Filter.IsFaceDown,
+          ManaRestriction.turnUpProcedures = Set.fromList [TurnUpProcedure.Morph, TurnUpProcedure.Manifest]
+        }
+      " {\"casts\":{\"type\":\"IsFaceDown\"},\"turnUpProcedures\":[\"Morph\",\"Manifest\"]} "
   -- Creeping Peeper's "spend this mana only to cast an enchantment spell, unlock
   -- a door, or turn a permanent face up": three kinds in one clause, which is
   -- what says unlocking and turning face up are two keys and not one.

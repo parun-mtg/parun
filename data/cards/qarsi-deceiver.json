@@ -29,7 +29,11 @@
                           "restriction": {
                             "casts": {
                               "type": "IsFaceDown"
-                            }
+                            },
+                            "turnUpProcedures": [
+                              "Morph",
+                              "Manifest"
+                            ]
                           }
                         }
                       }
