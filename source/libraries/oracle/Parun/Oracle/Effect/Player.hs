@@ -3,6 +3,7 @@
 module Parun.Oracle.Effect.Player where
 
 import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -221,7 +222,11 @@ dealDamage context d
           | s == t -> do
               (ref, total) <- Target.among context s
               n <- Target.amount total
-              [Predicate.MkPredicate (Just source) (Text.pack "deals " <> n <> Text.pack " damage divided as you choose among " <> Target.wording ref) [] (Target.mentions ref) Nothing False]
+              -- Free: a creature-or-planeswalker slot reads "creatures and/or
+              -- planeswalkers" (Dragonlord Atarka).
+              let plain = Target.wording ref
+              among <- ListUtils.nubOrd [plain, Text.Extra.replace ('c' :| "reatures and planeswalkers") (Text.pack "creatures and/or planeswalkers") plain]
+              [Predicate.MkPredicate (Just source) (Text.pack "deals " <> n <> Text.pack " damage divided as you choose among " <> among) [] (Target.mentions ref) Nothing False]
         parts -> do
           let shared = all (each . DamagePart.ref) parts
               groups
