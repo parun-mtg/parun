@@ -19,6 +19,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.RuleWaiver as RuleWaiver
+import qualified Parun.Types.Subtype as Subtype
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
@@ -27,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
     Common.assertCodec
       s
       RulePermission.codec
-      (RulePermission.MkRulePermission (Affected.Matching Filter.IsSource) Nothing RuleWaiver.Defender Nothing)
+      (RulePermission.MkRulePermission (Affected.Matching Filter.IsSource) Nothing RuleWaiver.Defender Nothing Nothing)
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}}} "
   Spec.it s "MkRulePermission with while" $
     Common.assertCodec
@@ -38,6 +39,7 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
           (Just (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (PlayerRef.Relative PlayerRelation.You)) Comparison.AtLeast (Quantity.Literal 1))))
           RuleWaiver.Defender
           Nothing
+          Nothing
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"comparison\":\"AtLeast\",\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
   -- Instill Energy (CR 302.6): "Enchanted creature".
@@ -45,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
     Common.assertCodec
       s
       RulePermission.codec
-      (RulePermission.MkRulePermission Affected.Attached Nothing RuleWaiver.AttackSickness Nothing)
+      (RulePermission.MkRulePermission Affected.Attached Nothing RuleWaiver.AttackSickness Nothing Nothing)
       " {\"affected\":{\"type\":\"Attached\"},\"waives\":\"AttackSickness\"} "
   -- Frenzied Saddlebrute (CR 508.1b): "can attack your opponents and
   -- planeswalkers your opponents control".
@@ -58,6 +60,14 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
           Nothing
           RuleWaiver.AttackSickness
           (Just (AimedAt.MkAimedAt (AimedPlayers.Scoped (PlayerScope.Related PlayerRelation.Opponent)) (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker]) Nothing))
+          Nothing
       )
       " {\"affected\":{\"type\":\"Attached\"},\"against\":{\"defenders\":{\"type\":\"Scoped\",\"value\":{\"type\":\"Opponent\"}},\"kinds\":[\"OfPlayer\",\"OfPlaneswalker\"]},\"waives\":\"AttackSickness\"} "
+  -- Dragon Hunter (CR 702.9b): "can block Dragons as though it had reach".
+  Spec.it s "MkRulePermission waiving flying's evasion for some attackers" $
+    Common.assertCodec
+      s
+      RulePermission.codec
+      (RulePermission.MkRulePermission (Affected.Matching Filter.IsSource) Nothing RuleWaiver.FlyingEvasion Nothing (Just (Filter.HasSubtype Subtype.Dragon)))
+      " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"attackers\":{\"type\":\"HasSubtype\",\"value\":\"Dragon\"},\"waives\":\"FlyingEvasion\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s RulePermission.codec

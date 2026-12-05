@@ -1,18 +1,21 @@
--- CR 702.3b / 302.6 / 514.2 / 613.11: the continuous effects that let a creature
--- attack past defender or summoning sickness, have its {T} and {Q} abilities
--- activated past summoning sickness, or keep its damage through cleanup. One of
--- the modules on the axis CR 613.11 reaches past the layer system, alongside
--- Parun.Engine.BlockPermission and Parun.Engine.CombatRestriction; none is a
--- layer.
+-- CR 702.3b / 302.6 / 514.2 / 702.9b / 613.11: the continuous effects that let
+-- a creature attack past defender or summoning sickness, block past flying, have
+-- its {T} and {Q} abilities activated past summoning sickness, or keep its
+-- damage through cleanup. One of the modules on the axis CR 613.11 reaches past
+-- the layer system, alongside Parun.Engine.BlockPermission and
+-- Parun.Engine.CombatRestriction; none is a layer.
 --
 -- The only reader of Parun.Types.RulePermission. Parun.Engine.Combat,
--- Parun.Engine.Cost and Parun.Engine.Damage ask for a map of waivers and never
--- learn which card produced one.
+-- Parun.Engine.Cost and Parun.Engine.Damage ask for a map of waivers, or a set
+-- of block pairs, and never learn which card produced one.
 module Parun.Engine.RulePermission where
 
+import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Condition as Condition
+import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
@@ -20,7 +23,9 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -36,7 +41,23 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver
 -- source, the same CR 612.1 word swap over its affected set, read against the
 -- FULL projection (CR 613.11).
 waivers :: [ObjectId.ObjectId] -> GameState.GameState -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) (Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)))
-waivers candidates gs =
+waivers candidates gs = Map.fromListWith (liftA2 Set.union) (fmap (\(candidate, waiver, reach, _) -> ((candidate, waiver), reach)) (granted candidates gs))
+
+-- CR 702.9b / 702.17b: which (blocker, attacker) pairs among `blockers` and
+-- `attackers` a permission in force lifts flying's evasion for (Dragon Hunter),
+-- its attackers filter matched in the blocker's context (CR 509.1a), as
+-- Parun.Engine.BlockCost matches its own.
+reachWaived :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
+reachWaived blockers attackers gs = Set.fromList $ do
+  (blocker, RuleWaiver.FlyingEvasion, _, wanted) <- granted blockers gs
+  attacker <- attackers
+  Monad.guard (Maybe.maybe True (Filter.matches (Projection.pairwiseContext gs blocker) (Projection.viewOfObject attacker gs)) wanted)
+  pure (blocker, attacker)
+
+-- Every (candidate, waiver, reach, attackers) row in force: `waivers`' walk,
+-- the attackers filter under the source's CR 612.1 word swap.
+granted :: [ObjectId.ObjectId] -> GameState.GameState -> [(ObjectId.ObjectId, RuleWaiver.RuleWaiver, Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)), Maybe (Filter.Type.Filter Keyword.Keyword))]
+granted candidates gs =
   let setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs
       -- One whole-board projection and one grant walk for the whole walk, both
@@ -59,7 +80,7 @@ waivers candidates gs =
       -- The "as long as" (CR 611.3a), BlockPermission's `granted`: asked once
       -- per permission, against the source, since CR 109.5 fixes the "you"
       -- inside it.
-      granted source changes permission = case RulePermission.while permission of
+      gated source changes permission = case RulePermission.while permission of
         Nothing -> True
         Just condition ->
           Condition.holds
@@ -83,7 +104,8 @@ waivers candidates gs =
            in Just (Set.fromList ((,) <$> players <*> Set.toList kinds))
       fromPermission source changes permission =
         let affected = RulePermission.affected permission
-         in if granted source changes permission
-              then (\candidate -> ((candidate, RulePermission.waives permission), reach source permission)) <$> filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates
+            attackers = (if null changes then id else Filter.rewrite changes) <$> RulePermission.attackers permission
+         in if gated source changes permission
+              then (\candidate -> (candidate, RulePermission.waives permission, reach source permission, attackers)) <$> filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates
               else []
-   in Map.fromListWith (liftA2 Set.union) (concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs)))
+   in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))

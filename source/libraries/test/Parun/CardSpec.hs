@@ -6335,6 +6335,7 @@ ruleAbilitiesFilters rules =
         <> concatMap (unframed . pure . TargetRestriction.aimers) (RuleAbilities.targetRestrictions rules)
         <> concatMap (unframed . affectedFilters . RulePermission.affected) (RuleAbilities.rulePermissions rules)
         <> concatMap (concatMap conditionFilters . Maybe.maybeToList . RulePermission.while) (RuleAbilities.rulePermissions rules)
+        <> concatMap (unframed . Maybe.maybeToList . RulePermission.attackers) (RuleAbilities.rulePermissions rules)
         <> concatMap (unframed . attachRestrictionFilters) (RuleAbilities.attachRestrictions rules)
         <> concatMap (unframed . affectedFilters . EntryRestriction.affected) (RuleAbilities.entryRestrictions rules)
         <> concatMap (unframed . affectedFilters . CounterRestriction.affected) (RuleAbilities.counterRestrictions rules)

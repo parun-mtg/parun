@@ -10,4 +10,6 @@ data RuleWaiver
     ActivationSickness
   | -- | CR 514.2: "damage isn't removed from this creature during cleanup steps".
     CleanupDamage
+  | -- | CR 702.9b / 702.17b: "can block ... as though it had reach".
+    FlyingEvasion
   deriving (Bounded, Enum, Eq, Ord, Show)
