@@ -3737,7 +3737,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.Unattach ref ->
           let named = Slots.objectRefObjects legal resolving controller source gs ref
            in not (null named) && all ((== Just Nothing) . fmap Object.attachedTo . flip Game.lookupObject gs) named
-        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _) -> choosesFromNothing ref
+        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _ _) -> choosesFromNothing ref
         -- CR 121.3's second sentence and CR 121.2b: a player an effect says can't
         -- draw can't choose an offered draw, nor one of more cards than a limit
         -- leaves. The drawers are the executing arm's own read.

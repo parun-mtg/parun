@@ -30,7 +30,8 @@ bare =
       MoveToZone.slot = Nothing,
       MoveToZone.origin = Nothing,
       MoveToZone.placement = LibraryPlacement.defaultValue,
-      MoveToZone.duration = Nothing
+      MoveToZone.duration = Nothing,
+      MoveToZone.shuffled = False
     }
 
 tapped :: EntryRiders.EntryRiders Quantity.Quantity Text.Text
@@ -59,11 +60,11 @@ spec s = Spec.describe s "Parun.Codec.MoveToZone" $ do
           MoveToZone.origin = Just Zone.Graveyard
         }
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Battlefield\",\"riders\":{\"tapped\":\"Tapped\"},\"origin\":\"Graveyard\"} "
-  -- All five optional keys at once, which no card in the corpus writes: the
-  -- longest form moveTail accepted was six elements and it had to reject a
-  -- repeat of any of them by hand. Griptide's Top rather than Bottom, since
-  -- Bottom is LibraryPosition's default and would elide the key.
-  Spec.it s "all five optional keys at once" $
+  -- Every optional key but the shuffle at once, which no card in the corpus
+  -- writes: the longest form moveTail accepted was six elements and it had to
+  -- reject a repeat of any of them by hand. Griptide's Top rather than Bottom,
+  -- since Bottom is LibraryPosition's default and would elide the key.
+  Spec.it s "every optional key but the shuffle at once" $
     Common.assertCodec
       s
       (MoveToZone.codec Common.text)
@@ -73,7 +74,15 @@ spec s = Spec.describe s "Parun.Codec.MoveToZone" $ do
           MoveToZone.slot = Just (SlotName.MkSlotName (Text.pack "moved")),
           MoveToZone.origin = Just Zone.Exile,
           MoveToZone.placement = LibraryPlacement.Stated LibraryPosition.Top,
-          MoveToZone.duration = Just (MoveDuration.UntilLeavesTheBattlefield Nothing)
+          MoveToZone.duration = Just (MoveDuration.UntilLeavesTheBattlefield Nothing),
+          MoveToZone.shuffled = False
         }
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Library\",\"riders\":{\"tapped\":\"Tapped\"},\"slot\":\"moved\",\"origin\":\"Exile\",\"placement\":{\"type\":\"Stated\",\"value\":\"Top\"},\"duration\":{\"type\":\"UntilLeavesTheBattlefield\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s (MoveToZone.codec Common.text)
+  -- Ghastly Conscription's manifest of a shuffled face-down pile.
+  Spec.it s "a shuffled pile" $
+    Common.assertCodec
+      s
+      (MoveToZone.codec Common.text)
+      bare {MoveToZone.zone = Zone.Battlefield, MoveToZone.shuffled = True}
+      " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Battlefield\",\"shuffled\":true} "

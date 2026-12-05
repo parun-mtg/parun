@@ -1462,7 +1462,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches a reserved event slot the condition never binds" $ do
     roaches <- S.printingOf s registry "Endless Cockroaches"
     let -- Endless Cockroaches' own payload: "return it to its owner's hand".
-        returnIt = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot Binding.became) Zone.Hand EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing)
+        returnIt = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot Binding.became) Zone.Hand EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing False)
         -- Rule 702.70a's shape, as a targetless read of "that player".
         thatPlayerDraws = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing)
     Spec.assertBool
@@ -2082,7 +2082,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         youDiscards = Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing))
         -- Endless Cockroaches' payload (CR 400.7e) and rule 702.70a's, the two
         -- event slots, neither of which an activation has an event to bind.
-        returnIt = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot Binding.became) Zone.Hand EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing)
+        returnIt = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot Binding.became) Zone.Hand EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing False)
         thatPlayerDraws = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing)
         -- CR 113.7's source slot, which every activation DOES bind.
         tapSelf = Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.triggerSource))
@@ -2159,7 +2159,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ownDeclared = CardSpec.modalActivated [CardSpec.lintMode [tap creature] [creature], CardSpec.lintMode [tap victim] [victim]]
         -- Mode 0 MINTS `exiled` at a MoveToZone's destination; mode 1 reads it.
         -- The two never resolve together, so mode 1's read is dangling.
-        exileIt = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot creature) Zone.Exile EntryRiders.defaultValue (Just exiled) Nothing LibraryPlacement.defaultValue Nothing)
+        exileIt = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot creature) Zone.Exile EntryRiders.defaultValue (Just exiled) Nothing LibraryPlacement.defaultValue Nothing False)
         crossMinted = CardSpec.modalActivated [CardSpec.lintMode [exileIt] [creature], CardSpec.lintMode [tap exiled] []]
         ownMinted = CardSpec.modalActivated [CardSpec.lintMode [exileIt, tap exiled] [creature], CardSpec.lintMode [tap victim] [victim]]
     Spec.assertBool s (activatedAbilityOffends crossDeclared) "a mode reading a slot only another mode declares is rejected"
@@ -2170,7 +2170,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- CR 400.7e's `became` is bound by the condition for the whole ability, so a
     -- SECOND mode reading it is accepted, and a mode reading it under a
     -- condition that never binds it is rejected however late the mode sits.
-    let returnBecame = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot Binding.became) Zone.Hand EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing)
+    let returnBecame = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot Binding.became) Zone.Hand EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing False)
         secondModeReads condition = modalTrigger condition [CardSpec.lintMode [] [], CardSpec.lintMode [returnBecame] []]
     Spec.assertBool
       s
@@ -2220,6 +2220,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Nothing
                 LibraryPlacement.defaultValue
                 Nothing
+                False
             )
         scoped = [CardSpec.lintMode [takeFrom (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))] [victim]]
         inSlot = [CardSpec.lintMode [takeFrom (ZoneScope.InSlot victim)] [victim]]

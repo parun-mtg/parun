@@ -109,5 +109,6 @@ move ref zone placement bound =
       MoveToZone.slot = bound,
       MoveToZone.origin = Nothing,
       MoveToZone.placement = placement,
-      MoveToZone.duration = Nothing
+      MoveToZone.duration = Nothing,
+      MoveToZone.shuffled = False
     }
