@@ -170,7 +170,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     picked <- case among of
       Nothing
         | null excluded -> Just <$> Game.choose (Prompt.ChooseSubtype (Decide.deciderFor chooser gs) chooser oid family Nothing)
-        | otherwise -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\subtype -> Subtype.Engine.inFamily family subtype && notElem subtype excluded) [minBound .. maxBound])
+        | otherwise -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\subtype -> Subtype.Engine.offered family Nothing subtype && notElem subtype excluded) [minBound .. maxBound])
       -- CR 612.1: a text change can leave the list naming one type twice, which is one option.
       Just listed -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (`notElem` excluded) (ListUtils.nubOrd (NonEmpty.toList listed)))
     Foldable.for_ picked $ \subtype -> State.modify' (Game.recordChoice Chosen.Subtype acquisition (Just . ChoiceOrdinal.chooseAt ordinal subtype) oid)

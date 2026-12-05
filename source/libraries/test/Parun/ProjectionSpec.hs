@@ -2700,6 +2700,19 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (not (Set.member Subtype.Type.Equipment subtypes)) "not an artifact type"
     Spec.assertBool s (not (Set.member Subtype.Type.Aura subtypes)) "not an enchantment type"
 
+  -- CR 205.3m is a list, and Clamfolk and Die are on no list: Avian Changeling
+  -- is not one, while Clam-I-Am keeps the Clamfolk it prints.
+  Spec.it s "CR 702.73a a changeling is no un-set creature type, and Clam-I-Am is still a Clamfolk" $ do
+    changeling <- S.printingOf s registry "Avian Changeling"
+    clam <- S.printingOf s registry "Clam-I-Am"
+    let (changelingId, withChangeling) = S.addPermanent changeling S.alice (Setup.emptyGame S.bothPlayers)
+        (clamId, gs) = S.addPermanent clam S.alice withChangeling
+        subtypes = Projection.subtypesOf changelingId gs
+    Spec.assertBool s (Set.member Subtype.Type.Elf subtypes) "an Elf"
+    Spec.assertBool s (not (Set.member Subtype.Type.Clamfolk subtypes)) "not a Clamfolk"
+    Spec.assertBool s (not (Set.member Subtype.Type.Die subtypes)) "not a Die"
+    Spec.assertBool s (Set.member Subtype.Type.Clamfolk (Projection.subtypesOf clamId gs)) "Clam-I-Am is a Clamfolk"
+
   -- THE GAMEPLAY PROOF, and the reader half: a lord has to SEE the type.
   -- Lord of Atlantis gives other Merfolk +1/+1 and islandwalk, and its affected
   -- set is a Filter.HasSubtype Merfolk read off the projection.

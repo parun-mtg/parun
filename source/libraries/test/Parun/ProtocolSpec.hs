@@ -338,6 +338,8 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 205.3m every creature type" (fmap Set.fromList (options creature)) (Right Engine.Subtype.everyCreatureType)
     Spec.assertEqWith s "CR 205.3j every planeswalker type" (fmap Set.fromList (options walker)) (Right (Set.fromList (filter Engine.Subtype.isPlaneswalkerType [minBound ..])))
     Spec.assertBool s (either (const False) (all (Scenario.withinOffer creature)) (options creature)) "every creature type within the offer"
+    Spec.assertBool s (not (any (Scenario.withinOffer creature) [Subtype.Clamfolk, Subtype.Die])) "CR 205.3m no un-set creature type within the offer"
+    Spec.assertBool s (not (any (Scenario.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) Set.empty)) [(TextWord.SubtypeWord Subtype.Elf, TextWord.SubtypeWord Subtype.Clamfolk), (TextWord.SubtypeWord Subtype.Die, TextWord.SubtypeWord Subtype.Elf)])) "CR 612.2 nor a word a creature-type swap may name"
     Spec.assertEqWith s "CR 614.12a only the creature types a card lists" (options listed) (Right [Subtype.Kithkin, Subtype.Treefolk])
     Spec.assertBool s (not (Scenario.withinOffer listed Subtype.Goblin)) "a creature type off the list is outside the offer"
     Spec.assertEqWith s "CR 612.2 a swap's families and forbidden words, beside its source and slot" (fmap (\key -> field key swap) ["source", "slot", "families", "forbidden"]) [Just (PromptOffer.object Protocol.namer o7), Just (R.Text (Text.pack "target")), Just (R.Array [R.Text (Text.pack "BasicLandType"), R.Text (Text.pack "Color")]), Just (Reply.encode (Reply.list Reply.textWord) Protocol.namer [TextWord.ColorWord Color.Black])]

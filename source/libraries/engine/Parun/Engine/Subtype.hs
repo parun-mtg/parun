@@ -100,9 +100,25 @@ inFamily family = case family of
   SubtypeFamily.PlaneswalkerType -> isPlaneswalkerType
 
 -- | CR 205.3: is this subtype one a Prompt.ChooseSubtype offers: the listed
--- ones where the card lists them (Eclipsed Realms), else all of the family.
+-- ones where the card lists them (Eclipsed Realms), else all of the family
+-- that some CR 205.3 list names.
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
-offered family = maybe (inFamily family) (flip elem)
+offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip elem)
+
+-- | Printed on an un-card, in no CR 205.3 list: Clamfolk (Clam-I-Am), Die
+-- (Pippa, Duchess of Dice's token) and Las Vegas (Mojave Desert). An object
+-- printed with one keeps it, but no enumeration of a family reaches it.
+printedOnly :: Set.Set Subtype.Subtype
+printedOnly = Set.fromList [Subtype.Clamfolk, Subtype.Die, Subtype.LasVegas]
+
+-- | CR 205.3: does some CR 205.3 list name this subtype.
+inRules :: Subtype.Subtype -> Bool
+inRules = (`Set.notMember` printedOnly)
+
+-- | CR 205.3: every subtype some CR 205.3 list names, what enumerating a
+-- family ranges over.
+everyInRules :: [Subtype.Subtype]
+everyInRules = filter inRules [minBound ..]
 
 -- | CR 205.3i
 isLandType :: Subtype.Subtype -> Bool
@@ -130,15 +146,16 @@ isLandType subtype = case subtype of
 isCreatureType :: Subtype.Subtype -> Bool
 isCreatureType = Maybe.isJust . Subtype.creatureTypeWord
 
--- | CR 205.3m's list as a SET -- what CR 702.73a's "every creature type" means.
+-- | CR 205.3m's list as a SET -- what CR 702.73a's "every creature type" means,
+-- so printedOnly's Clamfolk and Die are not in it.
 --
--- Sieved out of the Subtype enumeration through isCreatureType rather than
--- written out, so it cannot disagree with Parun.Types.Subtype.creatureTypeWord; a subtype
+-- Sieved out of everyInRules through isCreatureType rather than written out,
+-- so it cannot disagree with Parun.Types.Subtype.creatureTypeWord; a subtype
 -- added there joins this set in the same edit. That is the opposite call from
 -- Parun.Engine.Mana's five colours, and the reason is size: CR 105.1 names five,
 -- where CR 205.3m names hundreds and parun already holds the list once.
 everyCreatureType :: Set.Set Subtype.Subtype
-everyCreatureType = Set.fromList (filter isCreatureType [minBound ..])
+everyCreatureType = Set.fromList (filter isCreatureType everyInRules)
 
 -- | CR 205.3: the card types whose subtype list this subtype belongs to. CR
 -- 205.1a's removal clause is one caller -- a subtype stays with an object only
