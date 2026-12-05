@@ -24,6 +24,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -185,9 +186,13 @@ counterOne settle before destination counterer source controller oid = do
     -- condition reads the spell's announced X (CR 107.3a). Read off the
     -- projection, so a copy effect's values (CR 707.2) and a layer-6 wipe (CR
     -- 613.1f) both reach it; data/scenarios/transcantation proves the first.
-    Just _ -> case PC.counterability (Projection.project oid gs) of
+    -- Framed by the spell's own bindings, so its costs' slots answer
+    -- Quantity.WasBound, and by the board it became cast on (CR 601.2i) through
+    -- sourceContext: Dragonlord's Prerogative's "if you revealed a Dragon card or
+    -- controlled a Dragon as you cast this spell", which its scenarios prove.
+    Just spell -> case PC.counterability (Projection.project oid gs) of
       Counterability.CantBeCountered condition
-        | all (Condition.holds (Projection.fullView before) (Projection.sourceContext before (Projection.controllerOf oid before) oid) before oid) condition -> pure Nothing
+        | all (Condition.holds (Projection.fullView before) (Projection.framedByBindings before (Object.bindings spell) (Projection.sourceContext before (Projection.controllerOf oid before) oid)) before oid) condition -> pure Nothing
       _ -> do
         (zone, position) <- destination
         moved <- Core.changeZoneAttaching settle Nothing Set.empty oid zone position Nothing TapState.Untapped Map.empty (Just controller) Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
