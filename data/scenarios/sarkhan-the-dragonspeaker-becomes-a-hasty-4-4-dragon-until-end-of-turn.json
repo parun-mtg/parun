@@ -73,7 +73,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 205.1a, 306.5b, 611.2a, 613: Sarkhan, the Dragonspeaker's +1 makes him a legendary 4/4 red Dragon creature (no longer a planeswalker) with flying, indestructible and haste until end of turn, and he keeps his loyalty",
+  "description": "CR 205.1a, 606.4, 611.2a, 613: Sarkhan, the Dragonspeaker's +1 makes him a legendary 4/4 red Dragon creature (no longer a planeswalker) with flying, indestructible and haste until end of turn, and he keeps his loyalty",
   "note": "He attacks the turn he comes out thanks to haste (he is not placed ready) and reverts to a planeswalker at the next turn.",
   "timeline": [
     {

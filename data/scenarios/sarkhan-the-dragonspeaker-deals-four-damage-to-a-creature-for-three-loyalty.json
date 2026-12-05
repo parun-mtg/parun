@@ -82,7 +82,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 306.5b, 120.3a: Sarkhan, the Dragonspeaker's -3 deals 4 damage to target creature, here killing a 2/4 and leaving the other creature alone",
+  "description": "CR 606.4, 120.3e: Sarkhan, the Dragonspeaker's -3 deals 4 damage to target creature, here killing a 2/4 and leaving the other creature alone",
   "timeline": [
     {
       "do": {

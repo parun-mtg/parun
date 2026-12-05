@@ -48,7 +48,7 @@
   ],
   "step": "PrecombatMain"
  },
- "description": "CR 702.37e, 701.40b, 106.1: turning Rattleclaw Mystic face up for its morph cost {2} triggers its ability to add {G}{U}{R}",
+ "description": "CR 702.37e, 702.37e, 106.1: turning Rattleclaw Mystic face up for its morph cost {2} triggers its ability to add {G}{U}{R}",
  "timeline": [
   {
    "do": {
