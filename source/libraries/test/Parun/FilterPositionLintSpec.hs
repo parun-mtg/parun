@@ -9,6 +9,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -232,6 +233,7 @@ import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RulePermission as RulePermission
+import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
@@ -512,6 +514,31 @@ filteredWaivers value = case value of
         here = fmap Pair.value (filter (\p -> (String.unwrap (Pair.name p) == Text.pack "against") && hasKey "permanents" (Pair.value p)) pairs)
      in here <> concatMap (filteredWaivers . Pair.value) pairs
   Value.Array a -> concatMap filteredWaivers (Array.unwrap a)
+  Value.String _ -> []
+  Value.Null _ -> []
+  Value.Boolean _ -> []
+  Value.Number _ -> []
+
+-- Every rule permission in a card's encoding that writes an "attackers" filter
+-- while waiving a rule other than flying's evasion, the only one a block asks.
+misfiledAttackers :: Value.Value -> [Value.Value]
+misfiledAttackers value = case value of
+  Value.Object o ->
+    let pairs = Object.unwrap o
+        keyed k = fmap Pair.value . List.find (\p -> String.unwrap (Pair.name p) == Text.pack k)
+        flying v = case v of
+          Just (Value.String w) -> String.unwrap w == Text.pack "FlyingEvasion"
+          _ -> False
+        misfiled v = case v of
+          Value.Object inner -> Maybe.isJust (keyed "attackers" (Object.unwrap inner)) && not (flying (keyed "waives" (Object.unwrap inner)))
+          _ -> False
+        here = do
+          p <- pairs
+          Monad.guard (String.unwrap (Pair.name p) == Text.pack "rulePermissions")
+          Value.Array a <- [Pair.value p]
+          filter misfiled (Array.unwrap a)
+     in here <> concatMap (misfiledAttackers . Pair.value) pairs
+  Value.Array a -> concatMap misfiledAttackers (Array.unwrap a)
   Value.String _ -> []
   Value.Null _ -> []
   Value.Boolean _ -> []
@@ -4691,6 +4718,20 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         base = S.combinedFace saddlebrute
         planted = base {Face.rulePermissions = fmap narrow (Face.rulePermissions base)}
     Spec.assertEqWith s "a planted filter is seen" (length (found planted)) 1
+  -- Parun.Engine.RulePermission.reachWaived reads the attackers filter of a
+  -- RuleWaiver.FlyingEvasion waiver alone, so a card writing it on another
+  -- waiver would be silently wider.
+  Spec.it s "CR 509.1a no card writes an attackers filter on a waiver blocking does not ask" $ do
+    hunter <- S.printingOf s registry "Dragon Hunter"
+    let found = misfiledAttackers . CardSpec.encodeFace
+        offenders = fmap fst (filter (not . all (null . misfiledAttackers . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "no rule permission carries one" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: the Hunter's filter moved onto a defender waiver is seen.
+    let misfile permission = permission {RulePermission.waives = RuleWaiver.Defender}
+        base = S.combinedFace hunter
+        planted = base {Face.rulePermissions = fmap misfile (Face.rulePermissions base)}
+    Spec.assertEqWith s "the Hunter's own filter is accepted" (length (found base)) 0
+    Spec.assertEqWith s "a misfiled filter is seen" (length (found planted)) 1
   -- The sweep above passes VACUOUSLY for every card but Aura Graft, and Aura
   -- Graft only exercises the ACCEPTING direction, so the rejecting direction is
   -- proven here instead -- hand-built, never a card file, because a card that

@@ -649,7 +649,7 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         s
         encodeFace
         decodeFace
-        baseFace {Face.rulePermissions = [RulePermission.MkRulePermission Affected.Attached Nothing RuleWaiver.Defender Nothing]}
+        baseFace {Face.rulePermissions = [RulePermission.MkRulePermission Affected.Attached Nothing RuleWaiver.Defender Nothing Nothing]}
         (Common.withMembers baseFaceJson "\"rulePermissions\":[{\"affected\":{\"type\":\"Attached\"}}]")
     Spec.it s "attachRestrictions" $
       Common.assertJsonCodec

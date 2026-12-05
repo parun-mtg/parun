@@ -3745,8 +3745,8 @@ attachRestrictionChildren c (AttachRestriction.MkAttachRestriction affected atta
 -- | A rule permission's children. The rule it waives and what the attack may be
 -- aimed at are left as they are, CantAttackPlayer's defenders and kinds.
 rulePermissionChildren :: (Applicative f) => RuleChildren f -> RulePermission.RulePermission -> f RulePermission.RulePermission
-rulePermissionChildren c (RulePermission.MkRulePermission affected while waives against) =
-  RulePermission.MkRulePermission <$> ruleAffected c affected <*> traverse (ruleCondition c) while <*> pure waives <*> pure against
+rulePermissionChildren c (RulePermission.MkRulePermission affected while waives against attackers) =
+  RulePermission.MkRulePermission <$> ruleAffected c affected <*> traverse (ruleCondition c) while <*> pure waives <*> pure against <*> traverse (ruleFilter c) attackers
 
 -- | An attack requirement's children (CR 508.1d). The defender it names and
 -- its arity are left as they are.

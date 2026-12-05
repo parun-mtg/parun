@@ -826,6 +826,7 @@ barredAnnouncements candidates gs =
         RuleWaiver.Defender -> Projection.hasKeyword Keyword.Defender oid gs
         RuleWaiver.ActivationSickness -> False
         RuleWaiver.CleanupDamage -> False
+        RuleWaiver.FlyingEvasion -> False
       -- CR 801.3 / 809.3c under CR 805.10a: a defending player only a
       -- teammate of the creature's controller may attack.
       beyondController oid target = not (withinControllerReach oid gs target)
@@ -1559,7 +1560,7 @@ blockerCountsAllowedGiven most pcs declaration gs =
 -- blockDeclarationAllowed.
 pairAllowed :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 pairAllowed candidates attackers blocker attacker gs =
-  pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks candidates attackers gs) candidates attackers blocker attacker gs
+  pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks candidates attackers gs, RulePermission.reachWaived candidates attackers gs) candidates attackers blocker attacker gs
 
 -- pairAllowed against a pre-projected board: this is asked once per (blocker,
 -- attacker) PAIR, so each evasion read would otherwise be a fresh gather in a
@@ -1569,13 +1570,15 @@ pairAllowed candidates attackers blocker attacker gs =
 -- `barred` is CR 509.1b's PAIRWISE restrictions, stated on either side of the
 -- pair, decided for every pair by CombatRestriction.barredBlocks. An EMPTY
 -- set is a board stating no such restriction rather than a cache miss.
-pairAllowedGiven :: Snapshot.Snapshot -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) barred candidates attackers blocker attacker gs =
+-- `reaching` is the pairs a permission lets block as though the blocker had
+-- reach (CR 702.9b; RulePermission.reachWaived), on the same terms.
+pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred, reaching) candidates attackers blocker attacker gs =
   -- CR 509.1a: the blocker must be one this player could block with at all, and
   -- the attacker must actually be attacking.
   List.elem blocker candidates
     && List.elem attacker attackers
-    && evasionAllowsGiven pcs blocker attacker gs
+    && (evasionAllowsGiven pcs blocker attacker gs || Set.member (blocker, attacker) reaching)
     && fearAllowsGiven pcs blocker attacker gs
     && intimidateAllowsGiven pcs blocker attacker gs
     && shadowAllowsGiven pcs blocker attacker gs
@@ -1797,8 +1800,8 @@ blockCeiling pid gs = blockCeilingGiven (Snapshot.whole gs) pid gs
 
 blockCeilingGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
 blockCeilingGiven board pid gs =
-  let (candidates, attackers, barred, (limit, most, alone)) = blockScopeGiven board pid gs
-      able blocker attacker = pairAllowedGiven board barred candidates attackers blocker attacker gs
+  let (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid gs
+      able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
       arity = blockArityGiven candidates gs
       -- CR 509.1 / Camouflage: each pile's creature able to block the attacker
       -- the pile was assigned to does so, read as one requirement per pair
@@ -1855,8 +1858,8 @@ declarableBlockers :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.Obj
 declarableBlockers pid gs =
   let board = Snapshot.whole gs
       pcs = Snapshot.projected board
-      (candidates, attackers, barred, (limit, most, alone)) = blockScopeGiven board pid gs
-      able blocker attacker = pairAllowedGiven board barred candidates attackers blocker attacker gs
+      (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid gs
+      able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
       arity = blockArityGiven candidates gs
       (requirements, best) = blockCeilingGiven board pid gs
       obeyed = requirementsMet requirements best
@@ -1901,8 +1904,8 @@ legalBlockDeclaration pid declaration gs =
   let board = Snapshot.whole gs
       -- pairAllowedGiven refuses a pair whose attacker is not on `attackers`,
       -- which is CR 802.4a's restriction.
-      (candidates, attackers, barred, (limit, most, alone)) = blockScopeGiven board pid gs
-      able blocker attacker = pairAllowedGiven board barred candidates attackers blocker attacker gs
+      (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid gs
+      able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
       arity = blockArityGiven candidates gs
       (requirements, best) = blockCeilingGiven board pid gs
    in blockDeclarationAllowed limit most alone arity (Snapshot.projected board) able declaration gs
@@ -1914,12 +1917,12 @@ legalBlockDeclaration pid declaration gs =
 forbiddenBlocks :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> [(ObjectId.ObjectId, ObjectId.ObjectId)]
 forbiddenBlocks pid declaration gs =
   let board = Snapshot.whole gs
-      (candidates, attackers, barred, _) = blockScopeGiven board pid gs
-   in filter (\(blocker, attacker) -> not (pairAllowedGiven board barred candidates attackers blocker attacker gs)) (Set.toList (declaredPairs declaration))
+      (candidates, attackers, pairwise, _) = blockScopeGiven board pid gs
+   in filter (\(blocker, attacker) -> not (pairAllowedGiven board pairwise candidates attackers blocker attacker gs)) (Set.toList (declaredPairs declaration))
 
 -- CR 509.1 / 805.10d: what a block declaration by `pid`'s side is judged over --
 -- its candidate blockers, the attackers they may block, CR 509.1b's barred pairs
--- and its bounds, on the whole declaration and per attacker. One defending
+-- with CR 702.9b's waived ones, and its bounds, on the whole declaration and per attacker. One defending
 -- player's own under CR 802.4a / 802.4b, judged ignoring any creature
 -- attacking anyone else; under the shared team turns option the defending
 -- team's one combined block, whose creatures may block a creature attacking any
@@ -1931,7 +1934,7 @@ forbiddenBlocks pid declaration gs =
 -- per-attacker bound at the seat that attacker is attacking.
 -- One walk for the whole search: CR 509.1b's pairwise restrictions are decided
 -- once here and read by every pair the caller judges.
-blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), (CombatRestriction.Bounds, Map.Map ObjectId.ObjectId CombatRestriction.Bounds, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
+blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)), (CombatRestriction.Bounds, Map.Map ObjectId.ObjectId CombatRestriction.Bounds, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
 blockScopeGiven board pid gs =
   let side = sideOf pid gs
       attackers = concatMap (`attackersOn` gs) side
@@ -1955,7 +1958,8 @@ blockScopeGiven board pid gs =
       -- CR 506.5 read at each blocker's own seat, `limit`'s reading, with the
       -- company drawn from the whole side's block.
       alone = Map.unionsWith (<>) (fmap (\(p, theirs) -> CombatRestriction.cantBlockAlone (Just p) theirs candidates gs) seats)
-   in (candidates, attackers, barred, (limit, most, alone))
+      reaching = RulePermission.reachWaived candidates attackers gs
+   in (candidates, attackers, (barred, reaching), (limit, most, alone))
 
 -- CR 509.1a: how many attacking creatures each of `candidates` may be declared
 -- blocking -- the rule's one, plus whatever Parun.Engine.BlockPermission adds, and
@@ -3969,8 +3973,8 @@ pileDeclaration pid gs = case Combat.pileBlocks (TurnRegisters.combat (GameState
   Nothing -> Nothing
   Just _ ->
     let board = Snapshot.whole gs
-        (candidates, attackers, barred, _) = blockScopeGiven board pid gs
-        able blocker attacker = pairAllowedGiven board barred candidates attackers blocker attacker gs
+        (candidates, attackers, pairwise, _) = blockScopeGiven board pid gs
+        able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
      in Just (Map.filter (not . Set.null) (Map.fromList (fmap (\blocker -> (blocker, Set.fromList (filter (able blocker) attackers))) candidates)))
 
 -- CR 509.1a's record of WHICH creatures were declared as blockers this combat
