@@ -1,10 +1,9 @@
 -- CR 702.3b / 302.6 / 514.2 / 702.9b / 613.11: the continuous effects that let
 -- a creature attack past defender or summoning sickness, block past flying, have
 -- its {T} and {Q} abilities activated past summoning sickness, or keep its
--- damage through cleanup. One of
--- the modules on the axis CR 613.11 reaches past the layer system, alongside
--- Parun.Engine.BlockPermission and Parun.Engine.CombatRestriction; none is a
--- layer.
+-- damage through cleanup. One of the modules on the axis CR 613.11 reaches past
+-- the layer system, alongside Parun.Engine.BlockPermission and
+-- Parun.Engine.CombatRestriction; none is a layer.
 --
 -- The only reader of Parun.Types.RulePermission. Parun.Engine.Combat,
 -- Parun.Engine.Cost and Parun.Engine.Damage ask for a map of waivers, or a set

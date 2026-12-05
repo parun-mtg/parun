@@ -1922,11 +1922,11 @@ forbiddenBlocks pid declaration gs =
 
 -- CR 509.1 / 805.10d: what a block declaration by `pid`'s side is judged over --
 -- its candidate blockers, the attackers they may block, CR 509.1b's barred pairs
--- with CR 702.9b's waived ones, and its bounds, on the whole declaration and per attacker. One defending
--- player's own under CR 802.4a / 802.4b, judged ignoring any creature
--- attacking anyone else; under the shared team turns option the defending
--- team's one combined block, whose creatures may block a creature attacking any
--- of its players.
+-- with CR 702.9b's waived ones, and its bounds, on the whole declaration and
+-- per attacker. One defending player's own under CR 802.4a / 802.4b, judged
+-- ignoring any creature attacking anyone else; under the shared team turns
+-- option the defending team's one combined block, whose creatures may block a
+-- creature attacking any of its players.
 --
 -- Each player's bound is read at their own seat, the defending player CR 509.1a
 -- names, and the tightest among them binds the whole block; a pairwise gate is
