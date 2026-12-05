@@ -194,7 +194,7 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZonePair as ZonePair
 
 moveToZone :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MoveToZone.MoveToZone (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZone ref zone entry mSlot origin placement duration) =
+moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZone ref zone entry mSlot origin placement duration shuffled) =
   -- ONE object through CR 400.7's funnel, shared by the two arms below.
   let -- CR 400.7: the funnel mints a new incarnation in `zone`, owner-relative
       -- (CR 400.3). The riders (CR 110.5b), the library position (CR 401.2) and
@@ -450,7 +450,13 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- exiled.
           gathered <- gather ref
           gathering <- State.get
-          let targets = filter (\target -> all (\from -> Game.zoneOf target gathering == Just from) origin) gathered
+          let present = filter (\target -> all (\from -> Game.zoneOf target gathering == Just from) origin) gathered
+          -- CR 701.24a: a shuffled pile moves in the order Prompt.Shuffle
+          -- answers, the Cloak arm's channel, so the CR 400.7 incarnations
+          -- arrive in no order a player knows. One card is one order.
+          targets <- case present of
+            _ : _ : _ | shuffled -> Game.honourShuffle present <$> Game.ask (Prompt.Shuffle present)
+            _ -> pure present
           -- CR 608.2h: a depth's amount is read once, off the pre-move board.
           depthBoard <- State.get
           let depthOf quantity =
@@ -1912,6 +1918,7 @@ asYouCascade applyOneEffect runSubgame resolving source controller legal chosen 
               Nothing
               LibraryPlacement.defaultValue
               Nothing
+              False
           )
       )
 

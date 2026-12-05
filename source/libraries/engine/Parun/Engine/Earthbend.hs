@@ -148,7 +148,8 @@ returnAbility =
               MoveToZone.slot = Nothing,
               MoveToZone.origin = Nothing,
               MoveToZone.placement = LibraryPlacement.defaultValue,
-              MoveToZone.duration = Nothing
+              MoveToZone.duration = Nothing,
+              MoveToZone.shuffled = False
             }
       -- CR 701.66a: "when that land dies or is put into exile".
       condition =

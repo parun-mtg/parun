@@ -1462,6 +1462,7 @@ jailerExile slot =
         Nothing
         LibraryPlacement.defaultValue
         (Just MoveDuration.Type.UntilAnOpponentBecomesTheMonarch)
+        False
     )
 
 -- CR 603.5 / 608.2d: an OPTIONAL effect -- "you may" -- decided as the ability
