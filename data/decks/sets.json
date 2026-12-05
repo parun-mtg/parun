@@ -47,6 +47,10 @@
     "name": "Amonkhet",
     "releaseDate": "2017-04-28"
   },
+  "BFZ": {
+    "name": "Battle for Zendikar",
+    "releaseDate": "2015-10-02"
+  },
   "BIG": {
     "name": "The Big Score",
     "releaseDate": "2024-04-19"
