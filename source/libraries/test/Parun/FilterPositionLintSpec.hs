@@ -2550,6 +2550,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("The Apprentice's Folly", 2), -- its chapters' target slots, negated, at AnyPermanent
         ("Yenna, Redtooth Regent", 1), -- its ability's target slot, negated, at AnyPermanent excluding the candidate
         ("The End", 1), -- its search's filter, against its exiled target
+        ("Crumble to Dust", 1), -- its search's filter, against its exiled target
         ("Test of Talents", 1), -- its search's filter, against its countered target
         ("Invasive Surgery", 1), -- its search's filter, against its countered target
         ("Secret Salvage", 1), -- its search's filter, against its exiled target
