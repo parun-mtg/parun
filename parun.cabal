@@ -2739,6 +2739,7 @@ library play
     Parun.Play.Match.Flag
     Parun.Play.Match.FlagSpec
     Parun.Play.Meta
+    Parun.Play.Mulligan
     Parun.Play.Offer
     Parun.Play.Opponent
     Parun.Play.OpponentSpec
@@ -3010,6 +3011,7 @@ library test
     Parun.SaddleSpec
     Parun.SagaSpec
     Parun.ScenarioSpec
+    Parun.SearchMulliganSpec
     Parun.SearchSpec
     Parun.SeatingSpec
     Parun.SetupSpec

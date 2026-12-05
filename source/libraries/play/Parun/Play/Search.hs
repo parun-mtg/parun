@@ -40,6 +40,7 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Generator as Generator
+import qualified Parun.Play.Mulligan as Mulligan
 import qualified Parun.Play.Polarity as Polarity
 import qualified Parun.Registry as Registry
 import qualified Parun.Types.Action as Action
@@ -385,7 +386,8 @@ sample (MkPrior prior) memory viewer gs =
 -- | The search bot for its seat: each decision it searches, where it offers
 -- a choice ('searchable'), searched by the budget's 'SearchBudget.method'
 -- ('flat' or 'informationSet') over worlds dealt by 'worlds', at a
--- 'mistaken' decision the best below the best taken, where one is ('slipping'); every other
+-- 'mistaken' decision the best below the best taken, where one is ('slipping'); its own
+-- mulligan and the cards it bottoms by 'Mulligan.policy'; every other
 -- prompt answered by the random bot (Game.bot). It searches priority
 -- decisions ('options'), each action beside each 'Line' of answers to the
 -- CR 601.2b announcements, announced numbers of targets, choices of targets
@@ -467,6 +469,10 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
               hold aim Nothing
               best Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Blocked
         prompt | Just (_, answer) <- paymentAnswer prompt (Asked.game asked) -> pure answer
+        Prompt.DeclareMulligan decider pid _
+          | Decider.unwrap decider == pid -> fst (Mulligan.policy (Asked.game asked) 0 (Engine.Game.zoneMembers Zone.Hand pid (Asked.game asked))) <$ hold aim Nothing
+        Prompt.Bottom decider pid cards count
+          | Decider.unwrap decider == pid -> snd (Mulligan.policy (Asked.game asked) count cards) <$ hold aim Nothing
         Prompt.Concede _ -> random
         _ -> unaimed
 

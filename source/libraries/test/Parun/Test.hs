@@ -1164,6 +1164,7 @@ import qualified Parun.RoomSpec
 import qualified Parun.SaddleSpec
 import qualified Parun.SagaSpec
 import qualified Parun.ScenarioSpec
+import qualified Parun.SearchMulliganSpec
 import qualified Parun.SearchSpec
 import qualified Parun.SeatingSpec
 import qualified Parun.SetupSpec
@@ -2430,6 +2431,7 @@ spec s dataRoot reference corpus = do
   Parun.ScenarioSpec.referenceSpec dataRoot s
   Parun.ScenarioSpec.spec s registry
   Parun.SearchSpec.spec s registry
+  Parun.SearchMulliganSpec.spec s registry
   Parun.SearchSpec.poolSpec dataRoot s registry
   Parun.SeatingSpec.spec s registry
   Parun.SetupSpec.spec s registry
