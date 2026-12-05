@@ -640,6 +640,7 @@ abilityWord words' =
 -- this event opens. Free for alliance: printed (Raphael, Tough Turtle) or not
 -- (Corpse Knight). Free for survival: printed (Glimmer Seeker). Free for
 -- constellation: printed (Pious Wayfarer) or not (Goldenhide Ox's own entry).
+-- Free for rally: printed (Chasm Guide) or not (Turntimber Ranger).
 openingWord :: Text.Text -> [Text.Text]
 openingWord opens =
   (Monad.guard (opens == Text.pack "Whenever an enchantment you control enters") *> [Text.pack "Constellation \8212 "])
@@ -647,6 +648,7 @@ openingWord opens =
            Monad.guard (opens == Text.pack "Whenever another creature you control enters")
            [Text.pack "Alliance \8212 "]
        )
+    <> (Monad.guard (Text.isPrefixOf (Text.pack "Whenever ") opens && Text.isSuffixOf (Text.pack " or another Ally you control enters") opens) *> [Text.pack "Rally \8212 "])
     <> (Monad.guard (opens == Text.pack "At the beginning of your second main phase") *> [Text.pack "Survival \8212 "])
 
 -- | The ability word (CR 207.2c) Oracle text may print before a spell's, a
