@@ -2,7 +2,7 @@
 -- events, the look-back and batch scoping that decide where a source is read
 -- from, delayed triggers coming due, and the state triggers. Asks
 -- Parun.Engine.Event.Match per condition and Parun.Engine.Event.Binding per
--- match. Split out of Parun.Engine.Event for size; nothing here raises an
+-- match. Split out of Parun.Engine.Event.Core for size; nothing here raises an
 -- event, so it sits beside the loop rather than above it.
 module Parun.Engine.Event.Trigger where
 

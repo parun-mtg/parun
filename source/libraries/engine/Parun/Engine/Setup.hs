@@ -18,7 +18,12 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Companion as Companion
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Decide as Decide
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Leave as Event
+import qualified Parun.Engine.Event.Library as Event
+import qualified Parun.Engine.Event.Outside as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
 import qualified Parun.Engine.Mulligan as Mulligan
@@ -1443,7 +1448,7 @@ subgameStateFrom starter parent =
       -- effect or a definition, so CR 730.1b does not reach it: CR 708.2 makes
       -- the listed characteristics the object's own COPIABLE VALUES, which
       -- travel with the object the way CR 108.3's ownership does.
-      -- Parun.Engine.Event.eligible is what reads it, and
+      -- Parun.Engine.Event.Outside.eligible is what reads it, and
       -- Parun.OutsideTheGameSpec's "CR 708.2/730.4 a manifested main-game sorcery
       -- is offered to a subgame's wish as a creature and not as a sorcery" is
       -- the proof.

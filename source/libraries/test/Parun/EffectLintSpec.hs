@@ -2119,7 +2119,7 @@ isMeld card = case Card.Type.layout card of
 
 -- CR 713.2's pairs, as the files spell them: each meld card's counterpart is a
 -- meld card in the pool naming it back. A one-sided or misspelt counterpart
--- would leave Parun.Engine.Event.meldable refusing the real pair (CR 701.42b).
+-- would leave Parun.Engine.Event.Merge.meldable refusing the real pair (CR 701.42b).
 -- Answers each meld card's name whose counterpart does not name it back.
 unpairedMelds :: [Card.Type.Card] -> [CardName.CardName]
 unpairedMelds cards =
@@ -4403,7 +4403,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 709.5h names "a PARTICULAR half", and CR 709.5j says which halves there
   -- are: "Some cards refer to a 'door' of a Room permanent. A door is a half of
   -- that permanent." So the door a "when you unlock this door" trigger names has
-  -- to be one of its own card's faces -- Parun.Engine.Event.matchesTrigger
+  -- to be one of its own card's faces -- Parun.Engine.Event.Delayed.matchesTrigger
   -- compares the two names, and a condition naming anything else can never fire.
   --
   -- Held over the pool rather than by construction, for the reason the

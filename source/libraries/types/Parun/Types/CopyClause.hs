@@ -11,7 +11,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- Faces' "if this creature was embalmed, ..." (CR 707.9).
 --
 -- A condition is judged against the permanent as the copy effect would make it
--- with only the UNCONDITIONAL parts applied (Parun.Engine.Event.becomeCopyAs), its
+-- with only the UNCONDITIONAL parts applied (Parun.Engine.Event.Copy.becomeCopyAs), its
 -- source being that permanent and Parun.Engine.Binding.copiedObject naming the
 -- object copied (Undercover Operative's "if you control that creature").
 data CopyClause ability = MkCopyClause

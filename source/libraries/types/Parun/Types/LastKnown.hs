@@ -30,7 +30,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 608.2h: what an object WAS, filed under the id it had while it existed.
--- Written by the one zone-change funnel (Parun.Engine.Event.changeZoneAttaching)
+-- Written by the one zone-change funnel (Parun.Engine.Event.Core.changeZoneAttaching)
 -- as the object ceases, from the same pre-move state the GameEvent.Moved
 -- snapshot is taken against.
 --
@@ -111,7 +111,7 @@ data LastKnown = MkLastKnown
     copiable :: !ProjectedCharacteristics.ProjectedCharacteristics,
     -- | CR 707.8a: its other face's copiable values, which a token copying it
     -- after it has left shows once it turns. Nothing where
-    -- Parun.Engine.Event.liveCopiedToken finds none.
+    -- Parun.Engine.Event.Copy.liveCopiedToken finds none.
     turned :: !(Maybe ProjectedCharacteristics.ProjectedCharacteristics),
     -- | CR 707.8a: the face it showed, which a token copying it after it has
     -- left enters with up. Nothing for its front face, and where `turned` is.

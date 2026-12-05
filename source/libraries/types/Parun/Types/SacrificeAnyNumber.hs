@@ -22,7 +22,7 @@ data SacrificeAnyNumber = MkSacrificeAnyNumber
     -- after the choice is made, so it may name Parun.Engine.Binding.sacrificedCount
     -- and be the count itself -- Thromok the Insatiable's "devour X, where X is
     -- the number of creatures devoured this way", which Parun.ReplacementSpec's
-    -- "CR 702.82b sixteen +1/+1 counters" proves. Parun.Engine.Event multiplies by
+    -- "CR 702.82b sixteen +1/+1 counters" proves. Parun.Engine.Event.Core multiplies by
     -- the count, so 0 places nothing.
     each :: Quantity.Quantity,
     -- | Devour for the row Parun.Engine.Keyword mints for CR 702.82a / 702.82c,

@@ -17,7 +17,7 @@ import qualified Parun.Types.Keyword as Keyword
 -- printed phrase reaches: counters put on the object while it is on the
 -- battlefield, and counters an object is given as it enters. A PLACEMENT on
 -- either road consults this ahead of CR 616.1's loop (CR 614.17c), at
--- Parun.Engine.Event.putCountersWithin and
+-- Parun.Engine.Event.Core.putCountersWithin and
 -- Parun.Engine.Replacement.matchingEnteringCounters;
 -- CR 122.5's third impossibility is the second reader, in Parun.Engine.Resolve's
 -- Effect.MoveCounters arm.

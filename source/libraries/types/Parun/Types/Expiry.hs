@@ -30,7 +30,7 @@ data Expiry
   | -- | CR 611.2a: "lasts until the end of the game". No sweep ends it.
     Never
   | -- | Alchemy's "perpetually", stored: Never's lifetime, plus the identity
-    -- Parun.Engine.Event.perpetuate keys on to re-anchor across CR 400.7.
+    -- Parun.Engine.Event.Carry.perpetuate keys on to re-anchor across CR 400.7.
     Perpetual
   | -- | CR 611.2b: "for as long as ...". The PlayerId is CR 109.5's "you", baked
     -- in by Parun.Engine.Expiry.arm at the moment the effect is stored -- derived from

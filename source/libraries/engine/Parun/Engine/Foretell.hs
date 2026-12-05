@@ -26,7 +26,8 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Cost as Cost
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Move as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.PlayerEffect as PlayerEffect

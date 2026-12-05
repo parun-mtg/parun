@@ -56,7 +56,8 @@ import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Limit as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Stack as Stack

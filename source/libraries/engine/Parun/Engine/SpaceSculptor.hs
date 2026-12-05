@@ -104,7 +104,7 @@ settle = do
 -- anything there moves, the legend rule's posture. Each answer is stamped as it
 -- is given, so a player choosing later sees the sectors chosen before them,
 -- which is what choosing in turn is for. `record` is the CR 603.2 event funnel,
--- Parun.Engine.Event.recordEvent, passed in because that module calls `lapse`.
+-- Parun.Engine.Event.Record.recordEvent, passed in because that module calls `lapse`.
 --
 -- Reports whether anyone was asked: a creature no seat controls asks nobody, and
 -- reporting it would keep CR 704.3's loop from coming to rest.

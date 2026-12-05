@@ -44,8 +44,8 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Event.Binding as Event
+import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.Mana as Mana

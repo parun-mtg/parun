@@ -5,7 +5,7 @@ import qualified Parun.Types.Recipient as Recipient
 
 -- | CR 701.3a: one Aura, Equipment or Fortification BECOMING ATTACHED to an
 -- object or player -- "to take it from where it currently is and put it onto
--- that object or player". Recorded by Parun.Engine.Event.attach, the funnel every
+-- that object or player". Recorded by Parun.Engine.Event.Core.attach, the funnel every
 -- CR 701.3 attachment goes through, and by that module's zone-change path for CR
 -- 608.3c's resolving Aura spell and CR 303.4f's entry choice, which put a
 -- permanent onto the battlefield already attached rather than moving one that is

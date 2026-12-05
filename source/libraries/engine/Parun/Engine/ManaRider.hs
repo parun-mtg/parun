@@ -3,7 +3,7 @@
 -- that ASK a rider's question never learn its arms --
 -- Parun.Engine.PlayerEffect.cantBeCountered's arrangement, and for its reason.
 --
--- Below Parun.Engine.Event deliberately: Parun.Engine.Mana, the module that
+-- Below Parun.Engine.Event.Core deliberately: Parun.Engine.Mana, the module that
 -- STAMPS a rider onto a unit, imports Event, so the reader cannot live there.
 module Parun.Engine.ManaRider where
 
@@ -43,7 +43,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- 106.6a says such an effect "is created once for each mana produced", so the
 -- eager reading would mint one per unit at payment time; the lazy one answers
 -- the same at every moment anything can ask, because CR 701.6a's question is
--- only ever asked at Parun.Engine.Event.counterOne and CR 601.2h's payment
+-- only ever asked at Parun.Engine.Event.Counterspell.counterOne and CR 601.2h's payment
 -- writes the record before CR 601.2i makes the spell cast. That equivalence
 -- rests on this arm having no other observer, which is what tells it from
 -- `granted` below: a payload with an independently observable existence takes
@@ -76,8 +76,8 @@ uncounterable oid gs = case Game.lookupObject oid gs of
 --
 -- The effect names the paid-for object as CR 611.2c's fixed set of one and
 -- rides CR 400.7a onto the permanent that spell becomes
--- (Parun.Engine.Event.carryOver), or CR 702.140f onto the permanent a mutating
--- spell merges with (Parun.Engine.Event.referTo). That crossing is the whole of
+-- (Parun.Engine.Event.Carry.carryOver), or CR 702.140f onto the permanent a mutating
+-- spell merges with (Parun.Engine.Event.Carry.referTo). That crossing is the whole of
 -- what makes the grant observable: haste on a spell is nothing, and
 -- Parun.ManaSourceSpec's and Parun.MutateSpec's Generator Servant cases read the
 -- attack rather than the stored row.
@@ -103,7 +103,7 @@ granted oid spent gs =
         pure grant
       mint g = either (mintGrant g) (mintEntry g)
       -- CR 614.1d / 614.12: one floating EntryR row naming the spell, which
-      -- Parun.Engine.Event.reenter follows onto the permanent it becomes, as
+      -- Parun.Engine.Event.Carry.reenter follows onto the permanent it becomes, as
       -- Parun.Engine.Cast.installPermissionEntry's does. A spell that never
       -- enters (countered, or a mutating spell merging, CR 702.140c) leaves the
       -- row unread. No controller is mintGrant's unreachable case below.

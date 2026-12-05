@@ -41,7 +41,7 @@ import qualified Data.Text as Text
 import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Fragmented as Fragmented
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana

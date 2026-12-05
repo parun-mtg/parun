@@ -1,0 +1,279 @@
+-- The choices an object's controller makes as it enters, transforms or is set
+-- in motion (CR 614.1c, 614.12), and CR 607.2's announced word.
+module Parun.Engine.Event.Choice where
+
+import qualified Control.Monad as Monad
+import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Event.Record as Record
+import qualified Parun.Engine.Filter as Filter
+import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.NameWords as NameWords
+import qualified Parun.Engine.Players as Players
+import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Replacement as Replacement
+import qualified Parun.Engine.Subtype as Subtype.Engine
+import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.Announced as Announced
+import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
+import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChooseBetween as ChooseBetween
+import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorlessOption as ColorlessOption
+import qualified Parun.Types.ExileLink as ExileLink
+import qualified Parun.Types.Game as Game.Type
+import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.NumberFloor as NumberFloor
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Parity as Parity
+import qualified Parun.Types.PlayerChoice as PlayerChoice
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
+
+-- CR 614.1c / 701.27i / 701.32b: an "as [this permanent] enters" (Stuffy
+-- Doll), "as [this permanent] transforms" (Shinryu, Transcendent Rival) or "as
+-- you set this scheme in motion" (Bow to My Command) choice of a player in the
+-- relation, made by the object's controller and written to
+-- Object.chosenPlayers, NOT to the copiable snapshot -- see
+-- EntryRewrite.ChoosePlayer.
+choosePlayerAs :: ReplacementCandidate.ReplacementCandidate -> PlayerRelation.PlayerRelation -> ObjectId.ObjectId -> Game.Type.Game ()
+choosePlayerAs candidate relation oid = do
+  gs <- State.get
+  picked <- case Projection.controllerOf oid gs of
+    -- Unreachable, and defensive for ChoiceOf's reason: the object is on the
+    -- battlefield (an entering one is materialized before the entry loop
+    -- runs) or a face-up scheme, so controllerOf falls back to its owner.
+    -- Chooses NOBODY, as chooseQualityAs does -- and CR 101.3 already ignores
+    -- the share of a later instruction that names nobody.
+    Nothing -> pure Nothing
+    -- CR 801.5a's offer, asked through Players.chooseOne. Nobody left to
+    -- choose from is a board CR 104.2a has already ended the game on, and
+    -- chooses nobody, the posture designateProtector takes for a battle
+    -- with no legal protector.
+    Just controller -> Players.chooseOne controller oid Nothing (Players.offer controller gs relation)
+  Replacement.consume (ReplacementCandidate.identity candidate)
+  let withPick held = case Map.alter (const picked) PlayerChoice.ChosenPlayer (Maybe.fromMaybe Map.empty held) of
+        chosen | Map.null chosen -> Nothing
+        chosen -> Just chosen
+  State.modify' $ \g -> Game.recordChoice Chosen.Players (Game.acquisitionOf oid g) withPick oid g
+
+-- CR 614.1c / 607.2d: an "as this enters" (Painter's Servant) or "as this
+-- becomes attached" (Sanctuary Blade) choice, made by the object's controller
+-- and written under its acquisition now (Game.acquisitionOf).
+chooseQualityAs :: ReplacementCandidate.ReplacementCandidate -> ChosenQuality.ChosenQuality -> ObjectId.ObjectId -> Game.Type.Game ()
+chooseQualityAs candidate quality oid = do
+  gs <- State.get
+  -- Unreachable, and defensive: the object is on the battlefield (an entering
+  -- one is materialized before the loop runs), so controllerOf falls back to
+  -- its owner. Nothing is chosen rather than the engine choosing for nobody.
+  Foldable.for_ (Projection.controllerOf oid gs) $ \controller ->
+    announce controller oid =<< chooseQuality quality controller Nothing (Game.acquisitionOf oid gs) oid
+  Replacement.consume (ReplacementCandidate.identity candidate)
+
+-- CR 614.1c / 607.2d / 608.2d: `chooser` chooses `quality` for `oid`, written
+-- to it under `acquisition` and NOT to the copiable snapshot, replacing any
+-- earlier choice, which is what "the last chosen color" reads. Answers what
+-- was chosen, for the caller to `announce` or keep secret.
+--
+-- Colours go one prompt per colour, each offering the CR 105.1 colours not yet
+-- chosen ("two colors" are two different ones), so only a fifth is forced; a
+-- range ("the color or colors of your choice") first asks how many, as a
+-- Prompt.ChooseNumber, and a fixed count asks nothing. Where colorless is
+-- offered too (CR 105.2c, Angelic Intervention), a prompt not yet answered
+-- with it offers the six as Prompt.ChooseManaType's types (CR 106.1b names the
+-- same six), colorless written to Object.chosenColorless.
+--
+-- Unprinted: a colorless pick read other than through a granted protection or
+-- hexproof quality, which Keyword.withChoices bakes -- every other reader of
+-- the choice (Filter.Context.sourceChosenColors, Modification.ChosenColor, a
+-- mana ability's chosen colour) sees only Object.chosenColors.
+-- Parun.FilterPositionLintSpec's "CR 105.2c no card reads a choice offering
+-- colorless but as a granted protection or hexproof quality" keeps it out of
+-- card data.
+--
+-- A subtype family's
+-- members (CR 305.6, 205.3m, 205.3j) are always all legal and
+-- distinguishable, so there is no one-option case to elide; where the card
+-- lists the types (Eclipsed Realms) only those are offered, and an answer
+-- outside them is filtered rather than trusted. Every family
+-- writes Object.chosenSubtype: no printing makes two such choices, and CR
+-- 607.2d links each to the ability that reads it. A card type is any of CR 205.2a's,
+-- and every one is offered. A parity is written to
+-- Object.chosenNumber as 0 (even) or 1 (odd), whose parity it is; a word as
+-- its 1-based position among the card's, read by a Quantity.ChosenNumber
+-- condition (CR 614.12c); a letter as its position in the alphabet, all 26
+-- offered (CR 123.6d), read by NameStickerTest.BeginningWithChosenLetter.
+--
+-- An exiled card is one of the pile as the ability named `reader` reads it
+-- (CR 607.5, Game.linkedPile) that the Filter matches, and is marked on its
+-- link, the pile's other cards unmarked (Game.markChosenExile). Proved by
+-- data/scenarios/koh-the-face-stealer-has-the-triggered-ability-of-the-last-chosen-card.json.
+chooseQuality :: ChosenQuality.ChosenQuality -> PlayerId.PlayerId -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game [AnnouncedChoice.AnnouncedChoice]
+chooseQuality quality chooser reader acquisition oid = case quality of
+  ChosenQuality.Colors range offered -> do
+    let least = ChooseBetween.least range
+        most = ChooseBetween.most range
+    count <-
+      if least == most
+        then pure most
+        else do
+          gs <- State.get
+          answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least (Just most))
+          pure (max least (min most answer))
+    let pick (chosen, colorless) _ = do
+          let remaining = filter (`Set.notMember` chosen) [minBound .. maxBound :: Color.Color]
+          case (offered, colorless) of
+            (ColorlessOption.OrColorless, Nothing) -> do
+              picked <- Game.chooseAmong (\decider who -> Prompt.ChooseManaType decider who oid) chooser (ManaType.Colorless : fmap ManaType.Colored remaining)
+              pure $ case picked of
+                Just ManaType.Colorless -> (chosen, Just ())
+                Just (ManaType.Colored color) -> (Set.insert color chosen, colorless)
+                Nothing -> (chosen, colorless)
+            _ -> do
+              picked <- Game.chooseAmong (\decider who -> Prompt.ChooseColor decider who oid) chooser remaining
+              pure (maybe chosen (`Set.insert` chosen) picked, colorless)
+    (picked, colorless) <- Monad.foldM pick (Set.empty, Nothing) [1 .. count]
+    State.modify' (Game.recordChoice Chosen.Colors acquisition (const (Just picked)) oid . Game.recordChoice Chosen.Colorless acquisition (const colorless) oid)
+    pure
+      ( ( do
+            Monad.guard (not (Set.null picked))
+            [AnnouncedChoice.MkColors picked]
+        )
+          <> (Monad.guard (Maybe.isJust colorless) *> [AnnouncedChoice.MkColorless])
+      )
+  ChosenQuality.Subtype ordinal distinct family among -> do
+    gs <- State.get
+    let earlier = ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs)
+        -- docs/decisions.md, "Illusionary Terrain's two basic land types differ".
+        excluded = case distinct of
+          ChoiceDistinct.MayRepeat -> []
+          ChoiceDistinct.Distinct -> earlier
+    picked <- case among of
+      Nothing
+        | null excluded -> Just <$> Game.choose (Prompt.ChooseSubtype (Decide.deciderFor chooser gs) chooser oid family Nothing)
+        | otherwise -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\subtype -> Subtype.Engine.inFamily family subtype && notElem subtype excluded) [minBound .. maxBound])
+      -- CR 612.1: a text change can leave the list naming one type twice, which is one option.
+      Just listed -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (`notElem` excluded) (ListUtils.nubOrd (NonEmpty.toList listed)))
+    Foldable.for_ picked $ \subtype -> State.modify' (Game.recordChoice Chosen.Subtype acquisition (Just . ChoiceOrdinal.chooseAt ordinal subtype) oid)
+    pure (fmap AnnouncedChoice.MkSubtype (Maybe.maybeToList picked))
+  ChosenQuality.CardType except among -> do
+    let listed = maybe [minBound .. maxBound] NonEmpty.toList among
+    picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseCardType decider who oid offered) chooser (filter (`notElem` except) listed)
+    Foldable.for_ picked $ \cardType -> State.modify' (Game.recordChoice Chosen.CardType acquisition (const (Just cardType)) oid)
+    pure (fmap AnnouncedChoice.MkCardType (Maybe.maybeToList picked))
+  ChosenQuality.Number least most selection -> do
+    gs <- State.get
+    -- At random nobody chooses, each number from the least through
+    -- the most equally likely; one number leaves nothing to ask.
+    answer <- case (selection, most) of
+      (CardSelection.AtRandom, Just greatest)
+        | least < greatest -> Game.ask (Prompt.RandomNumber least greatest)
+        | otherwise -> pure least
+      -- Unprinted (ChosenQuality.Number): an unbounded random number, which
+      -- Parun.Codec.ChosenQuality refuses; asked as a choice here.
+      _ -> Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least most)
+    let written = max least (maybe id min most answer)
+    State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just written)) oid)
+    pure [AnnouncedChoice.MkNumber written]
+  ChosenQuality.Parity -> do
+    gs <- State.get
+    picked <- Game.choose (Prompt.ChooseParity (Decide.deciderFor chooser gs) chooser oid)
+    let written :: Natural.Type.Natural
+        written = case picked of
+          Parity.Even -> 0
+          Parity.Odd -> 1
+    State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just written)) oid)
+    pure [AnnouncedChoice.MkParity picked]
+  ChosenQuality.Word offered -> do
+    let numbered = zip [1 :: Natural.Type.Natural ..] (NonEmpty.toList offered)
+    picked <- Game.chooseAmong (\decider who anchors -> Prompt.ChooseWord decider who oid anchors) chooser (fmap snd numbered)
+    let position = picked >>= \word -> fst <$> List.find ((== word) . snd) numbered
+    Foldable.for_ position $ \n -> State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just n)) oid)
+    pure (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
+  ChosenQuality.Letter -> do
+    picked <- Game.chooseAmong (\decider who anchors -> Prompt.ChooseWord decider who oid anchors) chooser (fmap Text.singleton NameWords.alphabet)
+    let position = picked >>= Text.uncons >>= NameWords.letterPosition . fst
+    Foldable.for_ position $ \n -> State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just n)) oid)
+    pure (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
+  ChosenQuality.ExiledCard pile cards -> do
+    gs <- State.get
+    let context = Projection.sourceContext gs (Just chooser) oid
+        whole = Game.linkedPile (Just chooser) reader acquisition pile oid gs
+        candidates = filter (\card -> Filter.matches context (Projection.viewOfObject card gs) cards) whole
+    picked <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who oid) chooser candidates
+    Foldable.for_ picked $ \card -> State.modify' (Game.markChosenExile (Set.fromList whole) (Just card))
+    pure (fmap AnnouncedChoice.MkCard (Maybe.maybeToList picked))
+
+-- CR 101.4 / 607.2f: each player on `table` in APNAP order chooses one of
+-- `offered` for `oid`, its position written under its chooser and
+-- `acquisition` to Object.chosenNumberBy, replacing that player's last.
+-- `table` is the caller's Players.table, so a departed seat (CR 102.1) and
+-- one outside a Grand Melee plane's range (CR 801.10, 901.13) neither choose
+-- nor get a choice recorded. Distinct asks only the
+-- players who chose before, each offered every word but their last: Two Streams
+-- Facility's "each player who last chose green anchor chooses red waterfall,
+-- and vice versa", where the one word left is forced and so not asked
+-- (Game.chooseAmong). Each player's exclusion is read before anyone answers,
+-- the choices happening simultaneously (CR 101.4). Each word is announced
+-- (CR 608.2d).
+chooseWordEach :: [PlayerId.PlayerId] -> ChoiceDistinct.ChoiceDistinct -> NonEmpty.NonEmpty Text.Text -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
+chooseWordEach table distinct offered acquisition oid = do
+  gs <- State.get
+  let earlier = Maybe.fromMaybe Map.empty (Game.choiceWithLastKnown Chosen.NumberBy acquisition oid gs)
+      numbered = zip [1 :: Natural.Type.Natural ..] (NonEmpty.toList offered)
+      seated = filter (`elem` table) (Game.apnapOrder gs)
+      choosers = case distinct of
+        ChoiceDistinct.MayRepeat -> seated
+        ChoiceDistinct.Distinct -> filter (`Map.member` earlier) seated
+      open chooser = case distinct of
+        ChoiceDistinct.MayRepeat -> numbered
+        ChoiceDistinct.Distinct -> filter (\(n, _) -> Just n /= Map.lookup chooser earlier) numbered
+  Foldable.for_ choosers $ \chooser -> do
+    let offer = open chooser
+    picked <- Game.chooseAmong (\decider who anchors -> Prompt.ChooseWord decider who oid anchors) chooser (fmap snd offer)
+    let position = picked >>= \word -> fst <$> List.find ((== word) . snd) offer
+    Foldable.for_ position $ \n ->
+      State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)
+    announce chooser oid (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
+
+-- CR 608.2d: `chooser` announces each of `choices`, made for `oid`, to every
+-- player.
+announce :: PlayerId.PlayerId -> ObjectId.ObjectId -> [AnnouncedChoice.AnnouncedChoice] -> Game.Type.Game ()
+announce chooser oid choices = Foldable.for_ choices $ \choice ->
+  State.modify' (Record.recordEvent (GameEvent.Announced (Announced.MkAnnounced chooser oid choice)))
+
+-- CR 607.2d: the field chooseQuality writes `quality` to, put back on `oid` as
+-- `before` held it (Game.restoreChoice).
+restoreQuality :: ChosenQuality.ChosenQuality -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> GameState.GameState
+restoreQuality quality acquisition oid before = case quality of
+  ChosenQuality.Colors _ _ -> Game.restoreChoice Chosen.Colors acquisition oid before . Game.restoreChoice Chosen.Colorless acquisition oid before
+  ChosenQuality.Subtype {} -> Game.restoreChoice Chosen.Subtype acquisition oid before
+  ChosenQuality.CardType _ _ -> Game.restoreChoice Chosen.CardType acquisition oid before
+  ChosenQuality.Number {} -> Game.restoreChoice Chosen.Number acquisition oid before
+  ChosenQuality.Parity -> Game.restoreChoice Chosen.Number acquisition oid before
+  ChosenQuality.Word _ -> Game.restoreChoice Chosen.Number acquisition oid before . Game.restoreChoice Chosen.NumberBy acquisition oid before
+  ChosenQuality.Letter -> Game.restoreChoice Chosen.Number acquisition oid before
+  -- Every card `oid` exiled under the acquisition, whichever pile was offered.
+  ChosenQuality.ExiledCard _ _ -> \gs ->
+    let mine = Map.keysSet (Map.filter (\link -> ExileLink.source link == oid && ExileLink.acquisition link == acquisition) (GameState.exiledWith gs))
+        marked = Map.keysSet (Map.filter ExileLink.chosen (Map.restrictKeys (GameState.exiledWith before) mine))
+     in Game.markChosenExile mine (Set.lookupMin marked) gs

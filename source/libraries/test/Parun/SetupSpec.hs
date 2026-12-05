@@ -26,7 +26,8 @@ import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mulligan as Mulligan
 import qualified Parun.Engine.Phasing as Phasing
@@ -988,7 +989,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
 
   -- The other half of CR 730.4a, and the reason applyCrossings exists: the wish
   -- inside the subgame took a MAIN-GAME card, and the main game has to lose it.
-  -- Driven through Parun.Engine.Event.bringInFrom, the one writer of
+  -- Driven through Parun.Engine.Event.Outside.bringInFrom, the one writer of
   -- GameState.broughtIn, rather than through a hand-set field -- a hand-set one
   -- would prove applyCrossings reads a Seq and nothing about the road that
   -- fills it.

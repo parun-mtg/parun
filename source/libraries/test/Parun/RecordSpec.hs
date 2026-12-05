@@ -21,7 +21,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.CompanionSpec as CompanionSpec
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Extra.Natural as Natural

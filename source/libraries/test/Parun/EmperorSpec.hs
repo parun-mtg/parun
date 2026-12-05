@@ -19,7 +19,7 @@ import qualified Data.Maybe as Maybe
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Emperor as Emperor
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Registry as Registry

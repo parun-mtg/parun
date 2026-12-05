@@ -23,7 +23,7 @@ import qualified Parun.Types.SlotName as SlotName
 -- (PhaseRewrite.MaySkipFor, StoredEffects.pendingSkipEffects), and Sephiroth,
 -- One-Winged Angel's emblem (TransformRewrite.RunEffects, CR 701.27i).
 -- Parun.Types.PendingEntryEffect's twin one event class over, and queued for the
--- same reason: the module that applies a replacement (Parun.Engine.Event) is
+-- same reason: the module that applies a replacement (Parun.Engine.Event.Core) is
 -- below the module that can run a card's effects.
 --
 -- A program plus the environment it must resolve in, kept together because the

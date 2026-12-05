@@ -12,7 +12,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- turn that turns out to be -- and neither can the moment the ability is armed.
 --
 -- Never appears in card JSON: a card writes an Onset, and only
--- Parun.Engine.Event.armOnset makes one of these. It does have a runtime codec,
+-- Parun.Engine.Event.Delayed.armOnset makes one of these. It does have a runtime codec,
 -- whose one caller is a DelayedTrigger's, since a stored entry has to survive the
 -- trip.
 --
@@ -20,7 +20,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- ever narrows: AnyTurn stands still, an onset-gated entry goes
 -- NextTurnOf or OnExtraTurn -> OnTurn n -> gone or InCombatPhase -> gone, and
 -- either live window goes
--- Lapsed -> gone as CR 514.2 ends a stated duration. Parun.Engine.Event is
+-- Lapsed -> gone as CR 514.2 ends a stated duration. Parun.Engine.Event.Core is
 -- the only engine module that may case on this type, the standing
 -- Parun.Engine.Expiry has over Expiry, save Expiry.dropAtCleanup's lapse;
 -- Parun.Engine.Engine.beginTurn asks it for the transitions at the one moment
@@ -46,7 +46,7 @@ data TurnWindow
     -- arrives.
     NextTurnOf (Maybe PlayerId.PlayerId)
   | -- | The same onset once that turn has begun: the number
-    -- Parun.Engine.Event.settleOnsets read off TurnRegisters.turnNumber as it did, and
+    -- Parun.Engine.Event.Delayed.settleOnsets read off TurnRegisters.turnNumber as it did, and
     -- NO other turn.
     --
     -- Closed at both ends, which a lower bound cannot be. The printed phrase
@@ -75,7 +75,7 @@ data TurnWindow
   | -- | Onset.FromThatCombatPhase: this turn's combat phase with this many
     -- combat phases behind it in the schedule (Parun.Engine.Turn.addedCombatPhase),
     -- and no other. Dropped as that phase is skipped
-    -- (Parun.Engine.Event.reachCombatPhase), and as the next turn begins.
+    -- (Parun.Engine.Event.Delayed.reachCombatPhase), and as the next turn begins.
     InCombatPhase Natural.Natural
   | -- | CR 514.2: a stated duration ended in this event group, whose events it still sees.
     Lapsed EventGroup.EventGroup

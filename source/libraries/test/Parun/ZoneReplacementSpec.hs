@@ -12,7 +12,9 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Action as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Registry as Registry
@@ -69,7 +71,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
   --
   -- A discard rather than a bare zone move, because CR 701.9a's action is the
   -- harder road -- a discard whose move CR 614.6 sends elsewhere is still a
-  -- discard -- and Parun.Engine.Event.discard is the funnel every discard goes
+  -- discard -- and Parun.Engine.Event.Action.discard is the funnel every discard goes
   -- through. CR 701.9c is why the card's reveal is not cosmetic: a card discarded
   -- into a hidden zone unrevealed has all its characteristics considered
   -- undefined, and the row's `revealing` is the branch of that rule Nexus of
@@ -195,7 +197,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     Spec.assertEqWith s "CR 701.24f one shuffle, the Zombie moving first" (shuffles (destroying [zombieId, progenitusId])) 1
     Spec.assertEqWith s "and moving second" (shuffles (destroying [progenitusId, zombieId])) 1
   -- CR 701.20a: the same redirect shows the card. The same pair, since
-  -- Parun.Engine.Event.discard reveals nothing on its own -- CR 701.9c is what
+  -- Parun.Engine.Event.Action.discard reveals nothing on its own -- CR 701.9c is what
   -- the reveal buys, a card discarded into a hidden zone unrevealed having
   -- undefined characteristics.
   Spec.it s "CR 701.20a the redirect reveals the card it moves" $ do

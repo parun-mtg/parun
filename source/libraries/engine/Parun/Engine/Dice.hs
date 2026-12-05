@@ -1,7 +1,7 @@
 -- CR 706 past the roll itself: rule 706.6's ignored roll, and rule 706.2's
 -- modifiers that reach a roll from a source other than its own instruction.
 -- Rule 705's Parun.Engine.Coin one rule over, and the same division of labour --
--- the replaceable event itself is a funnel in Parun.Engine.Event
+-- the replaceable event itself is a funnel in Parun.Engine.Event.Core
 -- (proposeDiceRoll), because CR 614's loop lives there, and what is left of rule
 -- 706 lives here.
 module Parun.Engine.Dice where

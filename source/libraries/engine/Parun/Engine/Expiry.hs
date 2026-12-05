@@ -126,7 +126,7 @@ arm resolution targets controller source duration gs = case duration of
   Duration.UntilEndOfTurn -> Just Expiry.AtCleanup
   Duration.Indefinite -> Just Expiry.Never
   -- Alchemy's "perpetually": Never's lifetime under an arm a zone change can
-  -- find (Parun.Engine.Event.perpetuate).
+  -- find (Parun.Engine.Event.Carry.perpetuate).
   Duration.Perpetual -> Just Expiry.Perpetual
   -- CR 611.2a: ends as the seat's next turn begins, the seat sampled once
   -- through seatOf; a reference naming nobody stores nothing, as below.
@@ -363,7 +363,7 @@ perSeat duration = case duration of
 -- change? CR 400.7's default is no -- the object that arrives is a new object
 -- with no memory of the old one -- and Alchemy's "perpetually" is the one
 -- duration that says otherwise. The only reader is
--- Parun.Engine.Event.perpetuate, which cannot ask the question itself: this
+-- Parun.Engine.Event.Carry.perpetuate, which cannot ask the question itself: this
 -- module is the only one that may case on Parun.Types.Expiry.
 --
 -- Never answers False, which is the whole reason Perpetual is a separate arm:

@@ -15,7 +15,14 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Defender as Defender
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Counters as Event
+import qualified Parun.Engine.Event.Damage as Event
+import qualified Parun.Engine.Event.Deal as Event
+import qualified Parun.Engine.Event.Life as Event
+import qualified Parun.Engine.Event.Propose as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection

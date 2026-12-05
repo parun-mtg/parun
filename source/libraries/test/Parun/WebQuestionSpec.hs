@@ -28,7 +28,8 @@ import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.PlayerView as PlayerView

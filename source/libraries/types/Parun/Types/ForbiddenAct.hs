@@ -14,7 +14,7 @@ data ForbiddenAct
   = -- | CR 119.7 / Giant Cindermaw, Platinum Emperion.
     --
     -- A STATIC restriction rather than a replacement, which is why
-    -- Parun.Engine.Event.resolveLifeGain consults it AHEAD of the proposal;
+    -- Parun.Engine.Event.Propose.resolveLifeGain consults it AHEAD of the proposal;
     -- the scenario cr-119-7-bob-s-giant-cindermaw-stops-alice-gaining-anything
     -- proves it.
     GainLife

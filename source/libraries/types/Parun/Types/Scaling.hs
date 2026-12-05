@@ -35,7 +35,7 @@ data Scaling
     --
     -- Answers ZERO where the count is one, as Subtract above does -- a
     -- replacement removing the event rather than resizing it. Its callers already
-    -- guard on that: see Parun.Engine.Event.putCounters and putPlayerCounters.
+    -- guard on that: see Parun.Engine.Event.Core.putCounters and putPlayerCounters.
     Halve
   | -- | CR 614.1a's "instead" with a number, whatever the count was: Melira,
     -- the Living Cure's "instead you get one poison counter", Galvanic Blast's

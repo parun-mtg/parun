@@ -10,11 +10,11 @@
 -- Prohibition.EnterFrom row. Each caller asks a Bool about one entry and never
 -- learns which card produced it.
 --
--- FOUR places ask. Parun.Engine.Event.runEntry asks of the permanent as it
+-- FOUR places ask. Parun.Engine.Event.Core.runEntry asks of the permanent as it
 -- would exist on the battlefield (CR 614.17d), before and after CR 616.1's entry
 -- loop, for every entry but a meld's; Event.meld asks of the melded permanent
 -- the same way, before its entry loop, and rolls the meld back on a refusal.
--- Parun.Engine.Event.changeZoneAttaching is the funnel every battlefield MOVE
+-- Parun.Engine.Event.Core.changeZoneAttaching is the funnel every battlefield MOVE
 -- reaches -- a resolving permanent spell, a resolving Effect.MoveToZone, a land
 -- play, a search that puts a card onto the battlefield, CR 701.40a's manifest --
 -- so gating it there gates all of them at once, reading the card in the zone it
@@ -51,7 +51,7 @@ import qualified Parun.Types.Zone as Zone
 -- candidate, and each caller holds exactly one entry.
 --
 -- `origin` is passed in rather than read off the object, because the caller knows
--- which entry is being judged: Parun.Engine.Event.changeZoneAttaching asks after CR
+-- which entry is being judged: Parun.Engine.Event.Core.changeZoneAttaching asks after CR
 -- 616.1's replacement loop has settled the event (CR 614.6), where the object is
 -- still in the zone it is leaving, Event.runEntry about an object materialized on
 -- the battlefield but still entering from `origin` (Event.meld likewise), and

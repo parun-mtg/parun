@@ -593,7 +593,7 @@ expansionOf keyword = case keyword of
         -- instance works separately, so two amplifies are two separate reveals.
         --
         -- Rule 702.38a's "share a creature type with it" is left to the row's
-        -- application (Parun.Engine.Event): the types are the ENTERING object's, which
+        -- application (Parun.Engine.Event.Core): the types are the ENTERING object's, which
         -- nothing knowable from a keyword and a count can answer.
         KeywordExpansion.replacements = perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.Amplify n))]
       }
@@ -635,7 +635,7 @@ expansionOf keyword = case keyword of
         -- to the board: rule 702.44a's count is the colors of mana spent on the
         -- entering object (Parun.Engine.Projection.colorsSpentOf) and the kind turns
         -- on whether it is entering as a creature, neither of them knowable from a
-        -- keyword and a count. Parun.Engine.Event reads both where the row applies.
+        -- keyword and a count. Parun.Engine.Event.Core reads both where the row applies.
         --
         -- ONE ROW PER INSTANCE (CR 702.44d), riot's reason and riot's ordinal.
         KeywordExpansion.replacements = perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource EntryRewrite.Sunburst)]
@@ -697,7 +697,7 @@ expansionOf keyword = case keyword of
         --
         -- The payload rides across UNREAD, rule 702.54b's Nothing included: X is the
         -- board's rather than the card's, so it is read where the row applies
-        -- (Parun.Engine.Event) for the same reason the condition is not read here.
+        -- (Parun.Engine.Event.Core) for the same reason the condition is not read here.
         KeywordExpansion.replacements = perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.Bloodthirst n))]
       }
   Keyword.Haunt -> mempty {KeywordExpansion.triggered = perInstance [haunt]}
@@ -1020,7 +1020,7 @@ expansionOf keyword = case keyword of
         -- Bloodthirst's shape -- one row per instance, which CR 616.1 then orders.
         --
         -- The count rides across UNREAD: who is asked and what they answer is the
-        -- board's, read where the row applies (Parun.Engine.Event).
+        -- board's, read where the row applies (Parun.Engine.Event.Core).
         KeywordExpansion.replacements = perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.Tribute n))]
       }
   Keyword.Dethrone ->
@@ -1320,7 +1320,7 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = perInstance [ravenous],
         -- CR 702.156a's replacement half, CR 614.1c: Protean Hydra's printed row,
         -- minted. The count is Quantity.InSlot Binding.variableX, which
-        -- Parun.Engine.Event.placeEntryCounters substitutes CR 107.3m's announced X
+        -- Parun.Engine.Event.Counters.placeEntryCounters substitutes CR 107.3m's announced X
         -- into as the row applies. The
         -- triggered half's comment says why the count replicates.
         KeywordExpansion.replacements = perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.WithCounters (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.InSlot Binding.variableX))))]
@@ -2909,7 +2909,7 @@ station =
 -- counts through Quantity.ObjectCounters have to land on one Object.counters key.
 --
 -- TWO RULES MINT IT: CR 702.184a's station and CR 702.44a's sunburst, whose
--- noncreature half Parun.Engine.Event places through this same name.
+-- noncreature half Parun.Engine.Event.Core places through this same name.
 -- data/cards/lumen-class-frigate.json writes this same string.
 chargeCounter :: CounterName.CounterName
 chargeCounter = CounterName.UnsafeMkCounterName (Text.pack "charge")
@@ -3324,7 +3324,7 @@ warpCosts keywords =
 -- CR 702.35a: every cost this card may be cast for under its madness ability, in
 -- ascending Set order. mayhemCosts' shape above, read by
 -- `handReplacementsOf`, which mints rule 702.35a's discard replacement while
--- the card is in a hand, and by Parun.Engine.Event.discardReturning, which
+-- the card is in a hand, and by Parun.Engine.Event.Core.discardReturning, which
 -- records the one applied for the triggered half (`madnessCast`).
 --
 -- A LIST for flashbackCosts' reason: rule 702.35 states no limit on how many
@@ -4469,7 +4469,7 @@ castFromGraveyardExile =
 -- ONE ROW however many madness abilities, unlike riot's per-instance rows:
 -- every madness row makes the same redirect, so the CR 616.1 loop has nothing
 -- to tell them apart by. WHICH one applied is asked once the row has, by
--- Parun.Engine.Event.discardReturning (`madnessChoice`).
+-- Parun.Engine.Event.Core.discardReturning (`madnessChoice`).
 handReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 handReplacementsOf keywords = Monad.guard (not (null (madnessCosts keywords))) *> [madnessDiscardExile]
 
@@ -6887,7 +6887,7 @@ offspring cost = paidTokenCopies (Keyword.Offspring cost) (Quantity.Literal 1) [
 -- "The chosen player" is PlayerRef.ChosenPlayerOfBound over CR 113.7a's source
 -- slot, which reads this instance's promise off the permanent's
 -- Object.chosenPlayers. Rule 702.174a's cost wrote that field on the SPELL and
--- CR 400.7d carries it to the permanent (Parun.Engine.Event.changeZoneAttaching),
+-- CR 400.7d carries it to the permanent (Parun.Engine.Event.Core.changeZoneAttaching),
 -- which is why the seat survives a move that clears the spell's bindings.
 --
 -- One per instance, `ordinal` naming it, both in the intervening "if" and in the
@@ -7875,7 +7875,7 @@ revealedForMiracle revealed =
 -- abilities to the one revealed for (`revealedForMiracle`).
 --
 -- Rule 702.94a's miracle is the only one any of them reaches today, and CR 113.6k
--- is what decides that -- Parun.Engine.Event filters this list by
+-- is what decides that -- Parun.Engine.Event.Core filters this list by
 -- `functionsIn`, so a drawn Doomed Traveler's dies trigger is offered from no
 -- hand.
 handTriggeredAbilitiesOf :: Set.Set Keyword.Keyword -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]

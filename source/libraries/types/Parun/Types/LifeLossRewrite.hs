@@ -60,7 +60,7 @@ data LifeLossRewrite
     -- the amount that would have been lost, which the proposed event already
     -- carries, and the seat is the one the event named.
     --
-    -- The substituted gain goes through Parun.Engine.Event.resolveLifeGain, CR
+    -- The substituted gain goes through Parun.Engine.Event.Propose.resolveLifeGain, CR
     -- 614.1's funnel for the gain class, so a Parun.Types.LifeGainR row resizes it
     -- -- Parun.Types.DrawRewrite's GainLife arm for its reason.
     GainInstead

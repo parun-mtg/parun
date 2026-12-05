@@ -10,7 +10,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 --
 -- Duration's mirror image, and printed data for the same reason: a card can say
 -- "on your next turn", but it cannot name the turn that turns out to be, so
--- Parun.Engine.Event.armOnset turns this into the stored Parun.Types.TurnWindow
+-- Parun.Engine.Event.Delayed.armOnset turns this into the stored Parun.Types.TurnWindow
 -- (DelayedTrigger.window) that the game fills in as the turns arrive.
 --
 -- Immediately is the default and by far the common case: Tidal Wave and Full
@@ -40,9 +40,9 @@ data Onset
     -- next turn whoever's it is.
     --
     -- BOTH HALVES of "next turn" are stored, and neither as a number read at
-    -- arming: Parun.Engine.Event.armOnset reads the player and turns this into
+    -- arming: Parun.Engine.Event.Delayed.armOnset reads the player and turns this into
     -- TurnWindow.NextTurnOf, which names the boundary rather than the turn, and
-    -- Parun.Engine.Event.settleOnsets replaces it with the turn number that
+    -- Parun.Engine.Event.Delayed.settleOnsets replaces it with the turn number that
     -- boundary turns out to be.
     --
     -- For "your" the delayed ability's own TriggerCondition.StepBegins carries
@@ -55,11 +55,11 @@ data Onset
   | -- | CR 500.7: "that turn", the extra turn the same resolution just created for
     -- the entry's controller (Final Fortune). Not FromNextTurnOf: the most
     -- recently created turn is taken first, so a second extra turn created later
-    -- would become "your next turn". Parun.Engine.Event.armOnset names the turn by
+    -- would become "your next turn". Parun.Engine.Event.Delayed.armOnset names the turn by
     -- its ExtraTurn.createdAt.
     FromThatExtraTurn
   | -- | CR 500.8: "that combat", the combat phase the same resolution just
-    -- added after this anchor (World at War). Parun.Engine.Event.armOnset names
+    -- added after this anchor (World at War). Parun.Engine.Event.Delayed.armOnset names
     -- it as Parun.Engine.Turn.addedCombatPhase does.
     FromThatCombatPhase PhaseAnchor.PhaseAnchor
   deriving (Eq, Ord, Show)

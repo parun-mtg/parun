@@ -2,7 +2,7 @@
 -- this event, given the game it happened in. Pure over the condition and the
 -- event; the scan that asks it for every trigger source is
 -- Parun.Engine.Event.Trigger, and the funnel that raises the events is
--- Parun.Engine.Event. Split out of Parun.Engine.Event for size; nothing here
+-- Parun.Engine.Event.Core. Split out of Parun.Engine.Event.Core for size; nothing here
 -- reaches the loop.
 module Parun.Engine.Event.Match where
 

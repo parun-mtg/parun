@@ -2,7 +2,7 @@
 
 -- Covers: CR 101.2 / CR 400.4a's ENTRY PROHIBITION -- Parun.Types.EntryRestriction,
 -- the Bool Parun.Engine.EntryRestriction answers, and the two places it is asked
--- (Parun.Engine.Event.changeZoneAttaching, the funnel every battlefield MOVE
+-- (Parun.Engine.Event.Core.changeZoneAttaching, the funnel every battlefield MOVE
 -- reaches, and Event.createTokens, which CR 111.5 gives its own gate because a
 -- token takes no move). Also CR 608.3e, whose refused permanent spell goes to its
 -- owner's graveyard rather than staying where it was, and CR 701.40f, whose "that

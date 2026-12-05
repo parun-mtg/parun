@@ -208,7 +208,7 @@ spec s registry = Spec.describe s "Omen" $ do
     Spec.assertEqWith s "CR 616.1e: alice was asked here as well" asked [S.alice]
   -- CR 701.24a is the other half of rule 721.3d's "shuffles": the move alone
   -- would put the card back in a known position. Counted through the prompt,
-  -- since Parun.Engine.Event.shuffleLibrary raises exactly one Prompt.Shuffle per
+  -- since Parun.Engine.Event.Library.shuffleLibrary raises exactly one Prompt.Shuffle per
   -- library it randomizes and a deterministic answerer makes the ORDER
   -- unobservable.
   --

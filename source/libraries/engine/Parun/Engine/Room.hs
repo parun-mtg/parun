@@ -8,7 +8,7 @@
 -- one exists. CR 709.5's subtraction lives at Parun.Engine.Game.resolveFaceFor,
 -- which every characteristic read reaches through Game.faceOf, so they all get it
 -- for free; CR 709.5d's entering designation lives
--- at Parun.Engine.Event.changeZoneAttaching, inside the move; CR 709.5h's trigger
+-- at Parun.Engine.Event.Core.changeZoneAttaching, inside the move; CR 709.5h's trigger
 -- is an ordinary Parun.Types.TriggerCondition matched against a
 -- Parun.Types.GameEvent. What is left is an action a player takes, and an action
 -- needs a place to be offered from and performed in. Parun.Engine.FaceDown is the
@@ -27,7 +27,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cost as Cost
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection.View as Projection

@@ -32,7 +32,9 @@ import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -1740,7 +1742,7 @@ blueOfferTo pid = PaidExpiry.MkPaidExpiry pid blueCost S.noSource
 -- it overrides: CR 400.7 makes the object that arrives from a zone change a new
 -- object with no memory of the old one, so every other stored effect is left
 -- naming an id nothing answers to. Expiry.Perpetual is the mark
--- Parun.Engine.Event.perpetuate looks for, and the reason it is not Expiry.Never
+-- Parun.Engine.Event.Carry.perpetuate looks for, and the reason it is not Expiry.Never
 -- is IDENTITY rather than lifetime -- whenPaidSpec's reason above.
 perpetualSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 perpetualSpec s registry = Spec.describe s "Perpetual" $ do
@@ -1761,7 +1763,7 @@ perpetualSpec s registry = Spec.describe s "Perpetual" $ do
   -- The whole card at gameplay level. Pearl Collector's {2}{W} grants lifelink
   -- perpetually; the sibling Sorcerer carries the SAME layer-6 grant under
   -- Expiry.Never. The two effects differ in their expiry and in their source, and
-  -- the source cannot be what discriminates: Parun.Engine.Event.perpetuate reads
+  -- the source cannot be what discriminates: Parun.Engine.Event.Carry.perpetuate reads
   -- the expiry and the affected set, and nothing else. Both
   -- creatures make the same round trip, and lifelink is unobservable in a
   -- graveyard -- CR 702.15b pays off damage a source deals -- so the board reads

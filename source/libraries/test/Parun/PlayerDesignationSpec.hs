@@ -13,7 +13,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec

@@ -4,7 +4,7 @@
 -- Covers Parun.Engine.FaceDown, Parun.Engine.Card.faceDownFace, the
 -- Effect.TurnFaceDown arm of Parun.Engine.Resolve, and the face-down arms
 -- threaded through Parun.Engine.Game.faceOf, Parun.Engine.Cast,
--- Parun.Engine.Cost.costsFor, Parun.Engine.Event.changeZoneFaceDown and
+-- Parun.Engine.Cost.costsFor, Parun.Engine.Event.Move.changeZoneFaceDown and
 -- Parun.Engine.Stack -- rule 708 as far as morph reaches it, plus CR 708.3's
 -- other producer, the EntryRiders.faceDown rider Event.changeZoneEntering reads.
 -- Also Parun.Engine.Attach.turnUpHosts, since CR 303.4k's attachment choice is
@@ -150,7 +150,8 @@ import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Move as Event
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.FaceDown as FaceDown
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game

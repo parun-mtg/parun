@@ -34,7 +34,17 @@ import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Caused as Event
+import qualified Parun.Engine.Event.Choice as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Library as Event
+import qualified Parun.Engine.Event.Life as Event
+import qualified Parun.Engine.Event.Mint as Event
+import qualified Parun.Engine.Event.Outside as Event
+import qualified Parun.Engine.Event.Propose as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
+import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Forage as Forage
@@ -1081,7 +1091,7 @@ turnPermanentsOver legal chosen resolving controller source ref = do
 -- Parun.Engine.Daytime's CR 702.145c/f sweep, and Game.turnsTo is the act's own
 -- half of this question. What this adds is the gates that belong to an
 -- INSTRUCTION rather than to the act: CR 701.27g's already-turned check, and
--- Parun.Engine.Event.restrictsTransform -- CR 702.145b/e's "can't transform
+-- Parun.Engine.Event.Status.restrictsTransform -- CR 702.145b/e's "can't transform
 -- except due to its daybound/nightbound ability", which the sweep is exempt
 -- from, and CR 101.2's printed prohibition, which the sweep asks too.
 --
@@ -2707,7 +2717,7 @@ onStackKind resolving gs = if Game.zoneOf resolving gs == Just Zone.Stack then G
 -- EntryRewrite.ExileFromGraveyard arm files as the entry replacement applies --
 -- inside this window, since the permanent enters as a spell resolves, and the
 -- card belongs to the entering permanent rather than to that spell (Living
--- Lore). It keeps CR 607.2b's link the same way, which Parun.Engine.Event files
+-- Lore). It keeps CR 607.2b's link the same way, which Parun.Engine.Event.Core files
 -- at the move itself: a card this window saw arrive because somebody else's
 -- replacement effect redirected it there was not put in exile by an instruction
 -- in the resolving ability, so 607.2a does not claim it and this diff must not
@@ -3785,12 +3795,12 @@ effectIsImpossible asked resolving source controller legal gs effect = case effe
   Effect.BindPlayers {} -> False
   Effect.BindLeaders {} -> False
   -- CR 701.26a: "only untapped permanents can be tapped", and CR 101.2's
-  -- can't-become-tapped (Event.tapPermitted), both of which Parun.Engine.Event.tap
+  -- can't-become-tapped (Event.tapPermitted), both of which Parun.Engine.Event.Core.tap
   -- enforces, so a sweep none of whose permanents may be tapped taps nothing. The
   -- scenario ood-sphere-s-goaded-creature-is-not-offered-twiddle-s-impossible-tap
   -- proves the second.
   Effect.Tap (Tap.MkTap ref _ _) -> noneNamed (\oid -> isIn TapState.Untapped oid && Event.tapPermitted TapCause.OtherTap oid gs) ref
-  -- CR 701.26b, tap's mirror and Parun.Engine.Event.untap's own guard.
+  -- CR 701.26b, tap's mirror and Parun.Engine.Event.Propose.untap's own guard.
   Effect.Untap ref -> noneNamed (isIn TapState.Tapped) ref
   Effect.Detain {} -> False
   Effect.Goad {} -> False

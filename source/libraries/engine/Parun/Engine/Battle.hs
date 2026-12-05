@@ -238,7 +238,7 @@ needsProtector teams pc controller playing attacked designated = case designated
 -- answer by putting the battle into its owner's graveyard (CR 704.5x, CR 704.5y).
 --
 -- The one place the question is asked, shared by CR 310.9a's as-enters
--- designation (Parun.Engine.Event.designateProtector, which is not a replacement
+-- designation (Parun.Engine.Event.Entry.designateProtector, which is not a replacement
 -- effect -- see that function) and CR 704.5x/704.5y's
 -- state-based re-choice (Parun.Engine.Sba). Sharing it is what keeps the candidate
 -- rule in one place: a re-choice must offer exactly what the entry choice offered.
@@ -370,7 +370,7 @@ defenseOn oid gs = case Game.lookupObject oid gs of
 -- defeat ability is not among them.
 --
 -- The pending sources arrive as an ARGUMENT, awaitingChapter's reason widened:
--- Parun.Engine.Event owns both the watermark and the CR 603 matcher, and this
+-- Parun.Engine.Event.Core owns both the watermark and the CR 603 matcher, and this
 -- module sits below it. Parun.Engine.Sba hands in Event.triggeredSources.
 awaitingAbility :: Set.Set ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Bool
 awaitingAbility pending gs oid =

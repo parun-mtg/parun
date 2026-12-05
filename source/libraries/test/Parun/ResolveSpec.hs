@@ -27,7 +27,9 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Propose as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ManaAbility as ManaAbility

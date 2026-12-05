@@ -5,7 +5,7 @@ import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.ObjectId as ObjectId
 
 -- | CR 616.1 / 608.2f: one lot of tokens a creation minted inside
--- Parun.Engine.Event.enteringAtOnce, waiting to enter with the action's other
+-- Parun.Engine.Event.Create.enteringAtOnce, waiting to enter with the action's other
 -- creations, and the CR 508.4 / 509.4 riders putting it into combat once it
 -- has.
 data DeferredLot = MkDeferredLot

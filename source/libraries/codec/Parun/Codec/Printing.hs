@@ -49,7 +49,7 @@ codec = Fields.object $ do
 -- covers both the printings no registry could hold and a name it answers
 -- differently for. Two producers make the arm necessary rather than defensive:
 -- Parun.Engine.Ring.theRingEmblem builds The Ring's emblem as a function of the
--- temptation count, and Parun.Engine.Event.resolveTokens hands back a card that
+-- temptation count, and Parun.Engine.Event.Create.resolveTokens hands back a card that
 -- has been through applyReplacements. Neither is in @data\/cards@.
 --
 -- The equality check is what makes @Named@ safe: a resolver answering with a

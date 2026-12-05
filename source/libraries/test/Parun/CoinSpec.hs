@@ -3,7 +3,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 
 -- Covers: CR 705 FLIPPING A COIN -- Parun.Types.FlipCoin (both of its tallies),
--- Parun.Types.CoinReading, Parun.Engine.Coin, Parun.Engine.Event.flipOneCoin and
+-- Parun.Types.CoinReading, Parun.Engine.Coin, Parun.Engine.Event.Core.flipOneCoin and
 -- the CR 614.1a replacement over it (Parun.Types.InstructionR, Krark's Thumb),
 -- Parun.Types.StatedFlip, Effect.FlipCoin's arm in Parun.Engine.Resolve, and the
 -- Parun.Types.Prompt / Parun.Types.Response pairs the call and the flip are
@@ -17,7 +17,7 @@
 -- NOT rule 705.2's first sentence as an ENTRY REPLACEMENT (Molten Sentry), which
 -- is proved in Parun.ReplacementSpec beside the rest of the CR 614.1c family. It
 -- appears here twice: in the CR 705.3 group, because rule 705.3 is the one rule
--- both roads have to obey and Parun.Engine.Event.flipOneCoin is the one road they
+-- both roads have to obey and Parun.Engine.Event.Core.flipOneCoin is the one road they
 -- share, and
 -- as an EFFECT in the face-reading group below (Odds), which is the same
 -- sentence on the other road.

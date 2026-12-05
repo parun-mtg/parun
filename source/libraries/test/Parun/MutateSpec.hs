@@ -4,7 +4,7 @@
 -- Covers CR 702.140's mutate and CR 731's merged permanents: Parun.Types.Keyword's
 -- Mutate arm, the target slot and cost Parun.Engine.Keyword mints from it,
 -- Parun.Engine.Cast's CR 601.2b stamp and CR 601.2c target, Parun.Engine.Stack's
--- CR 702.140b/702.140c fork, Parun.Engine.Event.merge, Parun.Types.Source's
+-- CR 702.140b/702.140c fork, Parun.Engine.Event.Merge.merge, Parun.Types.Source's
 -- OfMerge arm and the projection read Parun.Engine.Projection.View's
 -- withMergedAbilities adds for CR 702.140e. CR 731.2d's token components come
 -- through Parun.Types.MergeComponent, whose arms are what a merged permanent's
@@ -66,7 +66,8 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup

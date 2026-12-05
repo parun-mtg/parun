@@ -36,7 +36,7 @@ data SpellWasCast = MkSpellWasCast
     --
     -- Nothing when the cast was proposed for a card no longer findable at that
     -- point, which is Parun.Engine.Cast's own `castFrom`, and for a CR 707.13
-    -- copy or a card (Parun.Engine.Event.offerOutside) cast from outside the
+    -- copy or a card (Parun.Engine.Event.Outside.offerOutside) cast from outside the
     -- game (CR 400.11), which was in no zone.
     zone :: Maybe Zone.Zone,
     -- | CR 601.2b: the keyword whose cost the spell was cast for, copied off

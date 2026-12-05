@@ -6,7 +6,7 @@
 -- classifications and are covered here through them: Parun.Engine.Stack puts CR
 -- 712.10's face onto a resolving permanent, Parun.Engine.Action and
 -- Parun.Engine.Engine offer and carry out CR 712.9's land play, and
--- Parun.Engine.Event.changeZoneEntering is where CR 712.11b turns a card away.
+-- Parun.Engine.Event.Move.changeZoneEntering is where CR 712.11b turns a card away.
 --
 -- TWO printed cards, because one card cannot reach both halves of the rule.
 --
@@ -36,7 +36,7 @@ import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection

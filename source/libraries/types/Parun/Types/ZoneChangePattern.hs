@@ -12,7 +12,7 @@ import qualified Parun.Types.Zone as Zone
 -- graveyard from anywhere. `whenDestination` is compared against the event's
 -- CURRENT destination, so a redirect NAMING a destination cannot re-fire on its
 -- own output even before CR 614.5 is consulted. A `Nothing` pattern has no such
--- self-limit and rests on CR 614.5 alone: Parun.Engine.Event.loop drops a
+-- self-limit and rests on CR 614.5 alone: Parun.Engine.Event.Core.loop drops a
 -- candidate whose identity is already in the applied set, so flashback's exile
 -- gets its one opportunity and the fold still terminates.
 --

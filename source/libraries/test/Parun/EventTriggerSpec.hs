@@ -19,8 +19,11 @@ import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Action as Event
+import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Match as Match
+import qualified Parun.Engine.Event.Propose as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
@@ -516,7 +519,7 @@ auntieOolSpec s registry =
 -- The printed rider "This ability triggers only once each turn"
 -- (Parun.Types.TriggerLimit), on top of CR 601.2i's cast trigger event.
 -- No comprehensive rule states the clause; CR 702.179d is where the rulebook
--- prints it verbatim, and Parun.Engine.Event.withinTriggerLimit is what spends it.
+-- prints it verbatim, and Parun.Engine.Event.Limit.withinTriggerLimit is what spends it.
 --
 -- Whispering Wizard, {3}{U} Creature -- Human Wizard 3/2: "Whenever you cast a
 -- noncreature spell, create a 1/1 white Spirit creature token with flying. This
@@ -644,7 +647,7 @@ whisperingWizardSpec s registry =
 -- rather than once per turn (Parun.Types.TriggerLimit's OncePerGame). No
 -- comprehensive rule states it either; it is the per-turn clause of
 -- `whisperingWizardSpec` above with the window widened, and
--- Parun.Engine.Event.withinTriggerLimit spends both.
+-- Parun.Engine.Event.Limit.withinTriggerLimit spends both.
 --
 -- Acrobatic Cheerleader, {1}{W} Creature -- Human Survivor 2/2: "Survival -- At
 -- the beginning of your second main phase, if this creature is tapped, put a
@@ -1018,11 +1021,11 @@ brinebornCutthroatSpec s registry =
 --
 -- BOTH ROADS that untap are driven: CR 502.3's turn-based batch in
 -- Parun.Engine.Engine.untapAll, which writes its own events so the step stays
--- simultaneous, and Parun.Engine.Event.untap, the one-at-a-time funnel an
+-- simultaneous, and Parun.Engine.Event.Propose.untap, the one-at-a-time funnel an
 -- Effect.Untap and CR 107.6's untap symbol share. Nothing in data/cards/ pairs a
 -- "becomes untapped" trigger with an untap effect on one board, so the second
 -- road is driven through its funnel directly, the way the cycling case above
--- drives Parun.Engine.Event.discard.
+-- drives Parun.Engine.Event.Action.discard.
 --
 -- alice's Goblin Piker is the second permanent on every board but the entry
 -- one: it makes the untap step a BATCH rather than a single permanent, so the
@@ -1076,7 +1079,7 @@ oreskosSunGuideSpec s registry =
           Spec.assertEqWith s "alice's life is untouched" (S.lifeOf S.alice (resolveOne placed)) (Just 20)
           Spec.assertEqWith s "and nothing reached the stack" (length (TurnRegisters.stack (GameState.turn placed))) 0
           Spec.assertEqWith s "though the Guide is on the battlefield and upright" (S.countOnBattlefieldByName (S.printingName guide) S.alice entered) 1
-        -- The OTHER road, one permanent at a time: Parun.Engine.Event.untap is
+        -- The OTHER road, one permanent at a time: Parun.Engine.Event.Propose.untap is
         -- what an Effect.Untap and CR 107.6's untap symbol both call, and it
         -- writes the same event. The Piker is untapped through the same funnel
         -- on the same board and fires nothing.
@@ -1092,7 +1095,7 @@ oreskosSunGuideSpec s registry =
 
 -- CR 113.2c: two instances of one ability function independently, so each
 -- spends its own "This ability triggers only once each turn"
--- (Parun.Engine.Event.withinTriggerLimit). Well Rested, {1}{G} Enchantment --
+-- (Parun.Engine.Event.Limit.withinTriggerLimit). Well Rested, {1}{G} Enchantment --
 -- Aura: "Enchant creature / Enchanted creature has 'Whenever this creature
 -- becomes untapped, put two +1/+1 counters on it, then you gain 2 life and draw
 -- a card. This ability triggers only once each turn.'" Nothing omitted.

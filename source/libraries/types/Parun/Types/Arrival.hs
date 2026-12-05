@@ -7,7 +7,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 401.4 / 404.3: one move into a library or a graveyard during an
 -- Event.arrivingTogether scope, held for its owner to arrange as the scope
--- ends (Parun.Engine.Event.arrangeArrivals).
+-- ends (Parun.Engine.Event.Record.arrangeArrivals).
 data Arrival = MkArrival
   { -- | The pile's owner (CR 400.3), who arranges it.
     owner :: PlayerId.PlayerId,

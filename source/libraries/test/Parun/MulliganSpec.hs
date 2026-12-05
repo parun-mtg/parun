@@ -15,7 +15,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mulligan as Mulligan
 import qualified Parun.Engine.Replay as Replay
@@ -135,7 +135,7 @@ recordAlwaysMulligan p = case p of
 -- Alice's library in an explicit, non-uniform order of 20 pairwise-DISTINCT
 -- printings, so an individual library card can be told apart by its printed
 -- Card identity even after a CR 400.7 zone-change reincarnation:
--- Event.changeZone (Parun.Engine.Event) mints every moved card a FRESH ObjectId --
+-- Event.changeZone (Parun.Engine.Event.Core) mints every moved card a FRESH ObjectId --
 -- mkObj there only resets zone/tapped/damage/sickness/bindings/counters/
 -- timestamp -- so a card's pre-move id is never equal to its post-move id,
 -- which is why an order test can't compare ObjectIds across the move. Source

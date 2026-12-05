@@ -66,7 +66,7 @@ data EntryRestriction = MkEntryRestriction
     -- the full set.
     --
     -- Whether the set holds Zone.Battlefield is also what decides whether a
-    -- restriction reaches CR 111.5's token, since Parun.Engine.Event.createTokens
+    -- restriction reaches CR 111.5's token, since Parun.Engine.Event.Create.createTokens
     -- asks about a token already minted onto the battlefield: a restriction that
     -- names zones names off-battlefield ones, and only a zone-unscoped one carries
     -- the full set.

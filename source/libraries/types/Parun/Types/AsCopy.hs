@@ -54,7 +54,7 @@ data AsCopy ability effect = MkAsCopy
     --
     -- Not a CopyException: CR 707.2 excludes status from the copiable values, so
     -- this may not be written into the snapshot. It goes onto the object through
-    -- Parun.Engine.Event.enterTapState, the same write EntryRewrite.EntersTapState
+    -- Parun.Engine.Event.Status.enterTapState, the same write EntryRewrite.EntersTapState
     -- makes.
     tapped :: Bool,
     -- | CR 707.9g / 603.11: the triggered ability linked to this replacement,
@@ -65,7 +65,7 @@ data AsCopy ability effect = MkAsCopy
     -- Effects rather than a printed triggered ability, because the copy
     -- overwrites the permanent's abilities (CR 707.2) and the ability is not
     -- one it has afterwards: it rides the replacement, and
-    -- Parun.Engine.Event.becomeCopyAs arms it as a reflexive entry only where a
+    -- Parun.Engine.Event.Copy.becomeCopyAs arms it as a reflexive entry only where a
     -- copy was made.
     whenYouDo :: Seq.Seq effect,
     -- | CR 707.5's domain: the battlefield for "any creature on the

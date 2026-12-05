@@ -15,7 +15,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- name a PLAYER instead -- "if you would put", "if an opponent would put" -- and
 -- rule 715.3c has a player put that lore counter, so they do reach it.
 --
--- Carried into Parun.Engine.Event.putCounters rather than derived there, because
+-- Carried into Parun.Engine.Event.Core.putCounters rather than derived there, because
 -- nothing about a proposed placement says where it came from -- the object, the
 -- kind and the count are identical either way. Every constructor names the putter:
 -- CR 122.6a states who that is for the as-it-enters case ("if the effect doesn't
@@ -25,7 +25,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- different players whenever one player puts a counter on another's permanent, so
 -- only the caller knows which is which.
 --
--- Read by Parun.Engine.Replacement.matchesPutter; Parun.Engine.Event.putCounters
+-- Read by Parun.Engine.Replacement.matchesPutter; Parun.Engine.Event.Core.putCounters
 -- records its `putter` on GameEvent.CountersPut.
 data CounterCause
   = -- | A resolving spell or ability's effect (CR 609.1), or another replacement

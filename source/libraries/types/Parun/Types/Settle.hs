@@ -27,7 +27,7 @@ data Settle = MkSettle
     -- Scallywagg's instead of a coin flip (CR 614.6), the planar die (CR 901.9)
     -- -- answering the kept results. Nothing where no thrower reaches, which
     -- keeps Pokey's substitution out of the offer
-    -- (Parun.Engine.Event.flipOneCoin).
+    -- (Parun.Engine.Event.Core.flipOneCoin).
     throwRecorded :: Maybe (Throw.Throw -> Game.Game [Natural.Natural]),
     -- | CR 705.1: the window Goblin Bookie's reflip is activated in, over
     -- every coin the flipper just flipped and the places of those told apart;

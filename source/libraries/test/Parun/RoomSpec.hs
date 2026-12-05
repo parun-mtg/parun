@@ -6,7 +6,7 @@
 -- castable halves, CR 709.5's roomFace subtraction, CR 709.5d's entering
 -- designation), plus the modules those classifications reach --
 -- Parun.Engine.Game.faceOf substitutes the subtracted view,
--- Parun.Engine.Event.changeZoneAttaching writes the entering designation and
+-- Parun.Engine.Event.Core.changeZoneAttaching writes the entering designation and
 -- records CR 709.5h's event, Parun.Engine.Room offers and carries out CR
 -- 116.2m/709.5e's special action, and Parun.Engine.Action/Parun.Engine.Engine put
 -- it on the menu, and Parun.Engine.Resolve's SetHalfLocked arm carries out CR
@@ -67,7 +67,8 @@ import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Move as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
@@ -697,7 +698,7 @@ spec s registry = Spec.describe s "Room" $ do
   -- and is returned comes back with its doors shut unless a half was cast again.
   --
   -- Asserted on Object.newIncarnation directly rather than through a bounce,
-  -- because Parun.Engine.Event.changeZoneAttaching writes the field on every move
+  -- because Parun.Engine.Event.Core.changeZoneAttaching writes the field on every move
   -- as well (CR 709.5d) and would mask the forgetting on the funnel path. The
   -- three hand-written movers that call newIncarnation and not the funnel --
   -- Setup's CR 728.2 restart and CR 730.5 funnel-back, and Departure's CR 800.4a

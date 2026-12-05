@@ -11,7 +11,7 @@
 -- opcode over Parun.Engine.Attach (CR 701.3) and Parun.Engine.Sba's three attachment
 -- state-based actions (CR 704.5m, 704.5n, 704.5p). Resolution is not the only door
 -- onto the battlefield: CR 303.4f's Aura entering from anywhere else has its host
--- chosen inside Parun.Engine.Event.changeZoneAttaching, which is replenishSpec's,
+-- chosen inside Parun.Engine.Event.Core.changeZoneAttaching, which is replenishSpec's,
 -- and a search whose destination NAMES the host seeds that same funnel instead,
 -- which data/scenarios/aura's Sovereigns of Lost Alara scenario proves.
 -- Rule 701.3's OTHER caller, CR 303.4k's attachment as an Aura is turned face up,
@@ -43,7 +43,9 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.EndEffect as EndEffect
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable as Interchangeable
@@ -797,7 +799,7 @@ enchantPlayerSpec s registry = Spec.describe s "EnchantPlayer" $ do
 --
 -- The pool's first producer of an Aura entering the battlefield by any means other
 -- than resolving as an Aura spell, so the first card to reach CR 303.4f's host
--- choice in Parun.Engine.Event.changeZoneAttaching. Its effect is Rise of the Dark
+-- choice in Parun.Engine.Event.Core.changeZoneAttaching. Its effect is Rise of the Dark
 -- Realms' shape one card type over.
 replenishSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 replenishSpec s registry =

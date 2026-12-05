@@ -4,7 +4,7 @@
 -- event; nothing here performs one.
 --
 -- The other half -- CR 616.1's loop itself and `apply`, which carries out the
--- chosen rewrite -- lives in Parun.Engine.Event, next to the CR 400.7 zone-change
+-- chosen rewrite -- lives in Parun.Engine.Event.Core, next to the CR 400.7 zone-change
 -- funnel. That is not a preference: the two are mutually recursive by the rules.
 -- A zone change raises its event through the loop, because CR 614.1's replacement
 -- effects "watch for a particular event that would happen" and a zone change is
@@ -13,12 +13,12 @@
 -- 701.21a sacrifice. One module has to hold both ends of that cycle, and it is
 -- the performing one.
 --
--- So this module must NOT import Parun.Engine.Event, and the classification it
+-- So this module must NOT import Parun.Engine.Event.Core, and the classification it
 -- exports is what Event calls down into. That is also why the entry copy-target
 -- legal set lives here rather than in Parun.Engine.Target -- Target imports
--- Parun.Engine.Sba, which imports Parun.Engine.Event.
+-- Parun.Engine.Sba, which imports Parun.Engine.Event.Core.
 --
--- Casing on ProposedEvent and ReplacementEffect is shared with Parun.Engine.Event
+-- Casing on ProposedEvent and ReplacementEffect is shared with Parun.Engine.Event.Core
 -- and nowhere else, beside Parun.Engine.Resolve (Effect) and
 -- Parun.Engine.Projection (Modification). Parun.Codec also cases on
 -- ReplacementEffect, but only as the JSON data boundary, never to decide game
@@ -1133,12 +1133,12 @@ matchesPrinted viewOf gs event candidate =
             && maybe True (\required -> fmap snd road == Just required) (TurnUpR.paying turnUpR)
         -- The TurnUpR arm's reading one event class over: the Filter is matched
         -- against the live projection of the permanent becoming attached, which
-        -- Parun.Engine.Event.attach has already moved, and every producer writes
+        -- Parun.Engine.Event.Core.attach has already moved, and every producer writes
         -- Filter.IsSource ("as THIS Equipment becomes attached").
         (ReplacementEffect.AttachR attachR, ProposedEvent.WouldBecomeAttached oid) ->
           matchesFiltered viewOf gs candidate (AttachR.matching attachR) oid
         -- The AttachR arm's reading one event class over, against the face
-        -- Parun.Engine.Event.transformed has already turned up (CR 701.27i).
+        -- Parun.Engine.Event.Core.transformed has already turned up (CR 701.27i).
         (ReplacementEffect.TransformR transformR, ProposedEvent.WouldTransform oid) ->
           matchesFiltered viewOf gs candidate (TransformR.matching transformR) oid
         -- CR 701.32b: the row watches its own scheme, UntapR's self-scope below.
@@ -1549,7 +1549,7 @@ admitsEntry gs oid rewrite = case rewrite of
   -- RULE 702.54b'S X FORM STATES NO CONDITION -- "this permanent enters with X
   -- +1/+1 counters on it, where X is the total damage your opponents have been
   -- dealt this turn" -- so Nothing admits the entry whatever the log holds, and X
-  -- is read where the row applies (Parun.Engine.Event). Petrified Wood-Kin with no
+  -- is read where the row applies (Parun.Engine.Event.Core). Petrified Wood-Kin with no
   -- damage dealt enters with zero counters because X is zero, not because the row
   -- was refused.
   --
@@ -1621,7 +1621,7 @@ admitsEntry gs oid rewrite = case rewrite of
   -- The layout half is Card.backFace, which is Nothing for the cards CR
   -- 712.1 does not count as double-faced, a meld card among them (CR 713.1,
   -- 713.1c) -- the same question CR 712.11a asks one
-  -- rule over (Parun.Engine.Event.changeZoneEntering). It is asked at all because
+  -- rule over (Parun.Engine.Event.Move.changeZoneEntering). It is asked at all because
   -- daybound can be GRANTED: nothing stops a static ability from putting it on a
   -- permanent with no second face, and the rule's condition is what says nothing
   -- happens then.
@@ -1809,7 +1809,7 @@ matchesController gs candidate rel oid = relationHolds gs candidate rel (Project
 -- Nothing from that reader means the object is gone AND nothing was filed, which
 -- falls back to the live blank view rather than to False -- today's behaviour,
 -- kept because `And []` above must still admit everything when the view is
--- unavailable. No board separates the two: Parun.Engine.Event files a record for
+-- unavailable. No board separates the two: Parun.Engine.Event.Core files a record for
 -- every object that leaves a zone, and Parun.Engine.Departure for every object of
 -- a departing player.
 --
@@ -1981,7 +1981,7 @@ matchesZoneOwner gs candidate rel oid = relationHolds gs candidate rel (fmap Obj
 -- leaves IsSource vacuously False.
 --
 -- sacrificeCandidates below is the one caller that narrows a whole battlefield
--- with it, and Parun.Engine.Cost, Parun.Engine.Event and Parun.Engine.Resolve's
+-- with it, and Parun.Engine.Cost, Parun.Engine.Event.Core and Parun.Engine.Resolve's
 -- edict all reach it through that -- so there is no duplicate matcher to keep in
 -- step (#111).
 --
@@ -2014,7 +2014,7 @@ permanentContext gs you slots source =
 --
 -- Here rather than in Parun.Engine.Cost, which was where it lived while paying a
 -- cost was the only way to sacrifice anything: CR 614.1c's as-enters sacrifice
--- (EntryRewrite.SacrificeAnyNumber) asks the same question from Parun.Engine.Event,
+-- (EntryRewrite.SacrificeAnyNumber) asks the same question from Parun.Engine.Event.Core,
 -- which is BELOW Cost. One home keeps CR 701.21a's "a permanent they control"
 -- answered once.
 --
@@ -2116,7 +2116,7 @@ graveyardCandidates pid scope filter_ gs =
 -- visible to this one, including CR 616.1b's own change to who would control it.
 --
 -- CR 608.2h never fires on the zone-change side, and that is why the plain
--- projection is right for a creature that "would die": Parun.Engine.Event runs
+-- projection is right for a creature that "would die": Parun.Engine.Event.Core runs
 -- this loop BEFORE the move, so the dying creature is still on the battlefield in
 -- `gs` and is read as it last existed there rather than as the card it becomes in
 -- the graveyard (CR 400.7). For a CR 608.2f batch `gs` is the pre-batch board
@@ -2561,7 +2561,7 @@ readsApplier re = case re of
   -- `admitsEntry` asks reads the ENTERING object's controller rather than the
   -- applier, so two bloodthirst rows on one permanent are admitted together and
   -- place the same counters in either order. Rule 702.54b's X is the same answer
-  -- for the same reason: Parun.Engine.Event reads its sum off that controller's
+  -- for the same reason: Parun.Engine.Event.Core reads its sum off that controller's
   -- opponents, and two X rows on one permanent read one number.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.Bloodthirst _)) -> False
   -- CR 702.104a: the choosers are the ENTERING object's controller and the opponent
@@ -2822,7 +2822,7 @@ instructionRewriteReadsApplier rewrite = case rewrite of
 
 -- CR 614.6: does applying this effect replace a coin flip with a die roll or a
 -- roll with a flip (Pokey, the Scallywagg), so the funnel that proposed one has
--- to carry out the other? Parun.Engine.Event.flipOneCoin keeps such a row out of
+-- to carry out the other? Parun.Engine.Event.Core.flipOneCoin keeps such a row out of
 -- the offer on a road that cannot. A CLASSIFICATION of the row, one arm per
 -- constructor and no wildcard, readsApplier's discipline.
 substitutesAction :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
@@ -3780,7 +3780,7 @@ legalCopyTargets context batch filter_ among self gs =
 
 -- CR 603.11 / 707.9g: the triggered ability linked to a replacement ("When
 -- you do, ..."): a CR 707.5 entry replacement's, armed by
--- Parun.Engine.Event.becomeCopyAs where a copy was made.
+-- Parun.Engine.Event.Copy.becomeCopyAs where a copy was made.
 -- TriggerCondition.Reflexive, enlist's posture for its own linked ability
 -- (Parun.Engine.Keyword.enlistReflexive): the entry's existence is the "you
 -- do", and it fires at the next gather (CR 603.3). Nothing for a row that links
@@ -3793,7 +3793,7 @@ linkedTrigger whenYouDo
 -- CR 614.1c / 701.20a: the cards a player may reveal from their hand to satisfy
 -- an "as this enters, you may reveal a [matching] card from your hand" ability
 -- (Rustic Clachan). Beside legalCopyTargets for its reason: an entry rewrite's
--- offer is classification, and this module is what Parun.Engine.Event calls down
+-- offer is classification, and this module is what Parun.Engine.Event.Core calls down
 -- into for it.
 --
 -- Matched through each card's own CR 613 projection, the reading Effect.Search's
@@ -3849,7 +3849,7 @@ controlledOnEntry pid filter_ gs =
 -- Rule 702.38a's "you can't reveal this card or any other cards that are
 -- entering the battlefield at the same time" needs nothing written: this engine
 -- materializes every member of the batch on the battlefield before the entry
--- loop runs (Parun.Engine.Event.runEntry), so no card entering beside this one is
+-- loop runs (Parun.Engine.Event.Core.runEntry), so no card entering beside this one is
 -- in a hand for the walk below to find.
 amplifiableFromHand :: PlayerId.PlayerId -> Set.Set Subtype.Subtype -> GameState.GameState -> [ObjectId.ObjectId]
 amplifiableFromHand pid types gs =
@@ -4180,7 +4180,7 @@ prevents rewrite = case rewrite of
 -- have will take place"), where CR 615.7's stored amount is an "existing damage
 -- prevention shield" and is explicitly not reduced.
 --
--- Must agree arm for arm with Parun.Engine.Event.applyInertly, which is where the
+-- Must agree arm for arm with Parun.Engine.Event.Step.applyInertly, which is where the
 -- spending actually happens; True here without a corresponding action there would
 -- contest a resource nothing consumes.
 --
@@ -4325,7 +4325,7 @@ liveDestination gs oid
 -- a description, so an Aura that changes what it enchants redirects somewhere
 -- else from then on.
 --
--- None is CR 614.9's "the effect does nothing", which Parun.Engine.Event.apply
+-- None is CR 614.9's "the effect does nothing", which Parun.Engine.Event.Core.apply
 -- turns into the event handed back unchanged -- the same answer a baked
 -- destination that left the battlefield gets, and for the same sentence.
 -- SEVERAL is that answer too, and no card in the pool reaches it: the pool's one
@@ -4359,7 +4359,7 @@ printedDestination gs candidate filter_ =
 -- loop already carries -- and what changes is only that the event survives
 -- undiminished and the shield is not spent ("existing damage prevention shields
 -- won't be reduced by damage that can't be prevented"). The application's
--- ADDITIONAL effect still happens, in Parun.Engine.Event.applyInertly.
+-- ADDITIONAL effect still happens, in Parun.Engine.Event.Step.applyInertly.
 --
 -- Asked per EVENT, because that is what the rule's own subject is and what the
 -- printed clauses narrow: Spider-Punk's sentence admits every event, and
@@ -4460,7 +4460,7 @@ redirectable viewOf gs de = not (any (\(src, pat) -> matchesDamagePattern viewOf
 -- The REWRITE comes back rather than a Bool, because CR 615.12's middle clause --
 -- "any additional effects they have will take place" -- makes the inert
 -- application's remaining obligation a question about which prevention this is.
--- Parun.Engine.Event.applyInertly is where that is answered, per constructor, so
+-- Parun.Engine.Event.Step.applyInertly is where that is answered, per constructor, so
 -- the classification stays here and the doing stays there.
 --
 -- The two halves above, asked together, and asked HERE so that the loop reads

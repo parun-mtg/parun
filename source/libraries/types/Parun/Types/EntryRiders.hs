@@ -72,7 +72,7 @@ import qualified Parun.Types.TapState as TapState
 -- states: "If a spell or ability puts a double-faced card onto the battlefield
 -- 'transformed' or 'converted', it enters the battlefield with its BACK face
 -- up." The effect names no face -- which face that is falls out of the card's
--- layout (Parun.Engine.Card.backFace), and Parun.Engine.Event.changeZoneEntering
+-- layout (Parun.Engine.Card.backFace), and Parun.Engine.Event.Move.changeZoneEntering
 -- is where the rule is applied. That is also what keeps this rider clear of CR
 -- 712.8b's choice of face when casting a modal double-faced card: a choice is
 -- offered to the player as a list of castable faces, while this is an
@@ -91,7 +91,7 @@ import qualified Parun.Types.TapState as TapState
 -- The same rider one opcode over is incubate's "create an Incubator token that
 -- enters the battlefield with N +1/+1 counters on it" (CR 701.53a).
 -- A rider and not an Effect.PutCounters afterwards, because the permanent must
--- never exist on the battlefield without them. So Parun.Engine.Event places them
+-- never exist on the battlefield without them. So Parun.Engine.Event.Core places them
 -- INSIDE whichever door the object arrives by: inside the CR 400.7 funnel for a
 -- move, before its entry loop and before the Moved event, and for a batch of
 -- created tokens after all of them are minted but before any entry loop, so CR
@@ -189,7 +189,7 @@ import qualified Parun.Types.TapState as TapState
 -- writes Object.exiledFaceDown, which is about who may look. Their zones are
 -- disjoint, so no move reads both.
 --
--- Applied by Parun.Engine.Event.changeZoneEntering, which is also where the
+-- Applied by Parun.Engine.Event.Move.changeZoneEntering, which is also where the
 -- battlefield gate lives -- a card stating it on a move anywhere else says
 -- something no rule reads, which Parun.CardSpec lints.
 --

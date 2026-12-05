@@ -23,7 +23,8 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Copy as Event
+import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.Game as Game.Type
@@ -72,7 +73,7 @@ populate settle pid resolving = do
   gs <- State.get
   chosen <- Game.chooseAmong (\decider asked pool -> Prompt.ChoosePermanent decider asked resolving pool Seq.empty Nothing) pid (candidates pid gs)
   Monad.forM_ chosen $ \token -> do
-    -- Against the LIVE state and not `gs`, Parun.Engine.Event.bringInto's care:
+    -- Against the LIVE state and not `gs`, Parun.Engine.Event.Outside.bringInto's care:
     -- the choice above wrote the answer into the transcript, and minting off
     -- the state from before the prompt would drop that.
     minting <- State.get

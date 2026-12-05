@@ -8,7 +8,7 @@ import qualified Parun.Types.Recipient as Recipient
 -- [from that object or player]", which covers an unattach instruction
 -- (Effect.Unattach), the attachment moving elsewhere, the attachment leaving the
 -- battlefield, the host leaving its zone and the host player leaving the game.
--- Recorded by Parun.Engine.Event.unattach, the funnel every route goes through.
+-- Recorded by Parun.Engine.Event.Caused.unattach, the funnel every route goes through.
 --
 -- Not recorded by Parun.Engine.Phasing, which is CR 702.26j: a permanent phasing
 -- out keeps its Object.attachedTo, and the rule states outright that becoming
