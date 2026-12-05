@@ -1,0 +1,13 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Memnite", "label": "mm"}, {"card": "Sultai Runemark", "label": "rm", "attached": "mm"}], "hand": [{"card": "Storm Crow", "label": "en"}], "manaPool": "UU", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Storm Crow", "label": "bp"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 303.4 / 611.3a / 613.4c / 613.1f Sultai Runemark's enchanted creature gets +2/+2 and has deathtouch as long as its controller controls a green or blue permanent",
+  "note": "Memnite is colourless and the Aura's own colour does not qualify; bob's Storm Crow does not count. Once alice's Storm Crow resolves, the enchanted Memnite has deathtouch.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$mm", "power": 3, "toughness": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$mm", "keyword": {"type": "Deathtouch"}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$en"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$mm", "keyword": {"type": "Deathtouch"}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$mm", "power": 3, "toughness": 3}}}
+  ]
+}

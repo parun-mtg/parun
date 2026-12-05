@@ -1,0 +1,11 @@
+{
+  "board": {"active": "alice", "step": "BeginningOfCombat", "seats": [{"name": "alice", "battlefield": [{"card": "Mardu Strike Leader", "label": "sl", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 508.1 / 603.2 / 111.1 Mardu Strike Leader creates a 2/1 black Warrior creature token whenever it attacks",
+  "note": "One attack makes one 2/1 black Warrior token.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$sl"]}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Warrior Token", "count": 1}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"PowerToughness": {"object": "Warrior Token", "power": 2, "toughness": 1}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"View": {"of": "Colors", "object": "Warrior Token", "is": ["Black"]}}}
+  ]
+}
