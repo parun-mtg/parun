@@ -2612,6 +2612,7 @@ reservedSlots =
       Binding.copiedObject,
       Binding.tappedForTotalPower,
       Binding.revealedCard,
+      Binding.revealedThisWay,
       Binding.definingCard,
       Binding.beheldObject,
       Binding.collectedEvidence,

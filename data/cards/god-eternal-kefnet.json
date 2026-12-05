@@ -85,7 +85,7 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "thatRevealedCard"
+                            "value": "thatCardRevealedThisWay"
                           }
                         }
                       }

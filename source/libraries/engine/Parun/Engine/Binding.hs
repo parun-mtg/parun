@@ -880,16 +880,24 @@ tappedForTotalPower = SlotName.MkSlotName (Text.pack "thatTappedForTotalPower")
 -- where only Quantity.WasBound reads it: Orator of Ojutai's "if you revealed a
 -- Dragon card".
 --
--- Also bound by Parun.Engine.Event.Binding.eventBindings for CR 607.2h's "that
--- card" -- the card a TriggerCondition.RevealedThisWay trigger's linked static
--- revealed (God-Eternal Kefnet). That card CAN leave the hand before the trigger
--- resolves, and Parun.Engine.Resolve.Common.castableCopy then reads its last
--- known information (CR 608.2h).
---
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as the slots above.
 revealedCard :: SlotName.SlotName
 revealedCard = SlotName.MkSlotName (Text.pack "thatRevealedCard")
+
+-- CR 607.2h: the reserved slot under which Parun.Engine.Event.Binding.eventBindings
+-- binds "that card" -- the card a TriggerCondition.RevealedThisWay trigger's
+-- linked static revealed (God-Eternal Kefnet). Not revealedCard, which the
+-- permanent's cast-time record carries onto every ability it triggers (CR
+-- 400.7d): a permanent cast for a reveal that becomes a Kefnet copy keeps both.
+-- That card CAN leave the hand before the trigger resolves, and
+-- Parun.Engine.Resolve.Common.castableCopy then reads its last known
+-- information (CR 608.2h).
+--
+-- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no card's
+-- targetSlots may name it" sweep as the slots above.
+revealedThisWay :: SlotName.SlotName
+revealedThisWay = SlotName.MkSlotName (Text.pack "thatCardRevealedThisWay")
 
 -- CR 701.4a: the reserved slot under which the objects a CostComponent.Behold
 -- payment beheld are bound -- what CR 701.4b's "if a [quality] was beheld" asks
