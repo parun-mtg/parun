@@ -241,6 +241,7 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.ReselectAttack as ReselectAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
@@ -1303,7 +1304,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage Duration.UntilEndOfTurn Nothing (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "you")))) Nothing Nothing DamageDirection.DealtTo Nothing (Filter.And []) Seq.empty))
+      (Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage Duration.UntilEndOfTurn Nothing (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "you")))) Nothing Nothing DamageDirection.DealtTo Nothing (Filter.And []) Seq.empty RiderObligation.Mandatory))
       " {\"type\":\"PreventAllDamage\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"you\"}}} "
   -- The same shield with both defaulted keys written: CR 510.2's kind
   -- (Inkshield's "all COMBAT damage") and CR 615.5's rider (Brace for Impact's
@@ -1324,7 +1325,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               PreventAllDamage.chosenSource = Nothing,
               PreventAllDamage.whatSource = Filter.And [],
               PreventAllDamage.riders =
-                Seq.singleton (Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.InSlot (SlotName.MkSlotName (Text.pack "thatMuch"))) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing Nothing Nothing))
+                Seq.singleton (Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.InSlot (SlotName.MkSlotName (Text.pack "thatMuch"))) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing Nothing Nothing)),
+              PreventAllDamage.riderObligation = RiderObligation.Mandatory
             }
       )
       " {\"type\":\"PreventAllDamage\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"riders\":[{\"type\":\"PutCounters\",\"value\":{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"quantity\":{\"type\":\"InSlot\",\"value\":\"thatMuch\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}}]}} "

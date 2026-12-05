@@ -822,6 +822,7 @@ import qualified Parun.Codec.RevealWindowSpec
 import qualified Parun.Codec.RevealedSpec
 import qualified Parun.Codec.RevealedThisWaySpec
 import qualified Parun.Codec.RiderClauseSpec
+import qualified Parun.Codec.RiderObligationSpec
 import qualified Parun.Codec.RollDieSpec
 import qualified Parun.Codec.RollEndSpec
 import qualified Parun.Codec.RollExtremeSpec
@@ -2067,6 +2068,7 @@ spec s dataRoot reference corpus = do
   Parun.Codec.RevealedThisWaySpec.spec s
   Parun.Codec.CombatDamageObligationSpec.spec s
   Parun.Codec.RevealObligationSpec.spec s
+  Parun.Codec.RiderObligationSpec.spec s
   Parun.Codec.RevealedSpec.spec s
   Parun.Codec.RevealSpec.spec s
   Parun.Codec.RevealWindowSpec.spec s

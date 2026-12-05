@@ -15,6 +15,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PreventionRider as PreventionRider
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.Timestamp as Timestamp
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -32,7 +33,8 @@ spec s = Spec.describe s "Parun.Codec.ActiveLaterPayment" $ do
                 PreventionRider.targets = Map.empty,
                 PreventionRider.controller = PlayerId.MkPlayerId 1,
                 PreventionRider.source = ObjectId.MkObjectId 9,
-                PreventionRider.kind = Nothing
+                PreventionRider.kind = Nothing,
+                PreventionRider.obligation = RiderObligation.Mandatory
               },
           ActiveLaterPayment.createdAt = Timestamp.MkTimestamp 7,
           ActiveLaterPayment.expiry = Expiry.AtCleanup

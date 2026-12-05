@@ -47,6 +47,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Loyalty as Loyalty
+import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
@@ -101,6 +102,7 @@ import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
+import qualified Parun.Types.Feasibility as Feasibility
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -152,6 +154,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -875,13 +878,28 @@ runPreventionRiders runSubgame = do
 -- `resolving` and `source` are both the rider's own source (CR 113.7). Every slot
 -- the rider names is treated as a LEGAL target, CR 608.2b having been applied
 -- when the installing spell resolved. Run as runRider says.
+--
+-- An optional rider (PreventionRider.obligation) asks its controller before
+-- each run (CR 608.2d), unless its instructions cannot be carried out at all
+-- (Common.clauseIsImpossible), which leaves nothing to choose. The scenario
+-- channel-harm-prevents-damage-from-sources-you-do-not-control-and-redirects-it
+-- proves both answers.
 runPreventionRider :: Game.Type.Game Result.Result -> Prevention.Prevention -> Game.Type.Game ()
 runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider prevention) $ \rider ->
   Foldable.for_ (Map.toAscList (Prevention.amounts prevention)) $ \(damager, share) -> do
     was <- State.gets (Scratch.ambientAmounts . GameState.scratch)
     State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = Map.insert Binding.eventAmount (sum share) was}})
     let targets = Map.insert Binding.preventedDamageSource (Set.singleton (Recipient.ToObject damager)) (PreventionRider.targets rider)
-    runRider runSubgame targets rider
+        src = PreventionRider.source rider
+        controller = PreventionRider.controller rider
+    runs <- case PreventionRider.obligation rider of
+      RiderObligation.Mandatory -> pure True
+      RiderObligation.Optional -> do
+        gs <- State.get
+        if Common.clauseIsImpossible Feasibility.AsOption src src controller targets gs (Mint.mandatory (PreventionRider.effects rider))
+          then pure False
+          else (== OptionalDecision.Exercises) <$> Game.choose (Prompt.ChoosePreventionRider (Decide.deciderFor controller gs) controller src damager (sum share))
+    Monad.when runs (runRider runSubgame targets rider)
     State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = was}})
 
 -- CR 116.2c: what a paid Parun.Engine.LaterPayment row runs, in the environment

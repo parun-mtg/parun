@@ -84,12 +84,28 @@
           {
             "card": "Mountain",
             "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          },
+          {
+            "card": "Mountain",
+            "label": "m3"
           }
         ],
         "hand": [
           {
             "card": "Lightning Bolt",
             "label": "bbolt"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "bbolt2"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "bbolt3"
           }
         ],
         "library": [
@@ -123,7 +139,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 615.1, 615.5, 120.3: Channel Harm prevents all damage opponents' sources would deal to its controller and their permanents this turn and deals that much to target creature, while damage from the controller's own sources goes through",
+  "description": "CR 615.1, 615.5, 608.2d, 120.3: Channel Harm prevents all damage opponents' sources would deal to its controller and their permanents this turn and, at its controller's choice each time, deals that much to target creature, asking nothing once that creature is gone, while damage from the controller's own sources goes through",
   "timeline": [
     {
       "do": {
@@ -210,9 +226,137 @@
       "do": {
         "Cast": {
           "mana": [
-            "$m1"
+            "$m1",
+            null
           ],
           "object": "$bbolt",
+          "targets": [
+            "$alice"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePreventionRider",
+          "with": "Declines"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m2",
+            null
+          ],
+          "object": "$bbolt2",
+          "targets": [
+            "$alice"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePreventionRider",
+          "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m3"
+          ],
+          "object": "$bbolt3",
           "targets": [
             "$alice"
           ]
@@ -239,19 +383,6 @@
         "Life": {
           "life": 20,
           "player": "alice"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Hill Giant",
-          "count": 1,
-          "player": "bob",
-          "zone": "Graveyard"
         }
       },
       "player": "alice",

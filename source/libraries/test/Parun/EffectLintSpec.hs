@@ -1187,7 +1187,7 @@ shieldNamingNothingOffends effect = case effect of
   -- IS one, but only beside DealtTo: that branch installs the source-only
   -- shield's lone row, where the by-direction branch folds over the ids the ref
   -- named and has nothing to fold.
-  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref whatRecipient whoRecipient direction chosenSource _ _) ->
+  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref whatRecipient whoRecipient direction chosenSource _ _ _) ->
     Maybe.isNothing ref && case direction of
       DamageDirection.DealtBy -> True
       DamageDirection.DealtTo -> Maybe.isNothing whatRecipient && Maybe.isNothing whoRecipient && Maybe.isNothing chosenSource
@@ -1219,7 +1219,7 @@ isPreventionShield effect = case effect of
 -- than isPreventionShield.
 isByDirectionShield :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 isByDirectionShield effect = case effect of
-  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ direction _ _ _) -> direction == DamageDirection.DealtBy
+  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ direction _ _ _ _) -> direction == DamageDirection.DealtBy
   _ -> False
 
 -- Every PlayerRef a CLAUSE of this face holds: CR 118.12a's payer and CR 603.5's
@@ -1839,7 +1839,7 @@ effectObjectRefs effect =
         Effect.SkipPhase {} -> []
         Effect.LaterPayment {} -> []
         Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ ref _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
-        Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
+        Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref _ _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
         Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ ref _ _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
         Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ _ srcRef _ _ destRef _ _ _) -> read_ (Maybe.maybeToList srcRef <> [destRef])
         -- A READ and not an ask: CR 708.2's turning-over takes no choice of its own, and
