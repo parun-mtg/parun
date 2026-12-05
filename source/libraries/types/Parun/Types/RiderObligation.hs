@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RiderObligation where
 
 -- | CR 615.5: whether a prevention's additional effect is instructed (Brace for
