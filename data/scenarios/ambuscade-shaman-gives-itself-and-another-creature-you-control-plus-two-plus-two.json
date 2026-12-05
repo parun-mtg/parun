@@ -1,0 +1,249 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ambuscade Shaman",
+            "label": "sham"
+          },
+          {
+            "card": "Forest",
+            "label": "f1"
+          },
+          {
+            "card": "Forest",
+            "label": "f2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "alib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib7"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib8"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib9"
+          },
+          {
+            "card": "Wastes",
+            "label": "alib10"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "theirs"
+          },
+          {
+            "card": "Plains",
+            "label": "bp1"
+          },
+          {
+            "card": "Plains",
+            "label": "bp2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Raise the Alarm",
+            "label": "alarm"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "blib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib7"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib8"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib9"
+          },
+          {
+            "card": "Wastes",
+            "label": "blib10"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.6a: Ambuscade Shaman gives +2/+2 until end of turn to itself or another creature you control that enters",
+  "note": "The Bears alice casts gets the bonus; the one bob has put onto the battlefield does not.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$f1",
+            "$f2"
+          ],
+          "object": "$bears"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Grizzly Bears",
+          "power": 4,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$theirs",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$sham",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$bp1",
+            "$bp2"
+          ],
+          "object": "$alarm"
+        }
+      },
+      "player": "bob",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Soldier Token",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "bob",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Soldier Token",
+          "count": 2,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "bob",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    }
+  ]
+}
