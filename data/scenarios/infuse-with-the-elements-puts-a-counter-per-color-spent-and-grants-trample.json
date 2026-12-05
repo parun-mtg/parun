@@ -76,7 +76,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.34a / 122.1: Infuse with the Elements puts a +1/+1 counter per color of mana spent on target creature and gives trample",
+  "description": "CR 207.2c / 122.1: Infuse with the Elements puts a +1/+1 counter per color of mana spent on target creature and gives trample",
   "note": "Paying G, U, W and R spends four colors: Grizzly Bears becomes 6/6 with trample.",
   "timeline": [
     {

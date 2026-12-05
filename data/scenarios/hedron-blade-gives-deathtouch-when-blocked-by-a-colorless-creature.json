@@ -81,7 +81,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 509.1: Hedron Blade gives the equipped creature deathtouch when it becomes blocked by one or more colorless creatures",
+  "description": "CR 509.3c: Hedron Blade gives the equipped creature deathtouch when it becomes blocked by one or more colorless creatures",
   "note": "Equipped Grizzly Bears (3/3 with the Blade) deals 3 to a colorless 1/4 Kozilek's Sentinel, which dies only to deathtouch.",
   "timeline": [
     {

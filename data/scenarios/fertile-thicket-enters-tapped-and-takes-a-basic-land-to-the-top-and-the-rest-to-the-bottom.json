@@ -76,7 +76,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.20a / 701.24: Fertile Thicket's enters trigger may look at the top five cards, then put a revealed basic land on top and the rest on the bottom",
+  "description": "CR 701.20a / 401.4: Fertile Thicket's enters trigger may look at the top five cards, then put a revealed basic land on top and the rest on the bottom",
   "note": "Divination then draws two: after taking the Mountain the draws are the Mountain and the sixth card (the Hill Giant); declining leaves Grizzly Bears and the next card on top.",
   "timeline": [
     {
