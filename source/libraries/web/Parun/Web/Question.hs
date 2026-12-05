@@ -283,13 +283,29 @@ automatic setting request = case Text.unpack (Question.kind question) of
 -- nothing picked for any other.
 initial :: Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural)
 initial request = case (Text.unpack (Question.kind question), damageOf request) of
-  ("AssignCombatDamage", Just (lethal, total)) ->
-    let lastIndex = length lethal - 1
-        go _ [] = []
-        go remaining ((g, threshold) : rest) =
-          let given = if g == lastIndex then remaining else min threshold remaining
-           in (Int.toNaturalSaturating g, given) : go (Natural.minusSaturating remaining given) rest
-     in Set.fromList (go total (zip [0 :: Int ..] (fmap snd lethal)))
+  ("AssignCombatDamage", Just (lethal, total))
+    -- A trampler's, or an offer sending no hint: lethal to each in turn, the rest to the last.
+    | any ((> 0) . snd) lethal || all (== 0) hint ->
+        let lastIndex = length lethal - 1
+            go _ [] = []
+            go remaining ((g, threshold) : rest) =
+              let given = if g == lastIndex then remaining else min threshold remaining
+               in (Int.toNaturalSaturating g, given) : go (Natural.minusSaturating remaining given) rest
+         in Set.fromList (go total (zip [0 :: Int ..] (fmap snd lethal)))
+    -- No trample (CR 510.1c-d): lethal to as many recipients as the damage kills, the cheapest first
+    -- and offer order breaking ties, then what is left to the first not killed, else the last.
+    | otherwise ->
+        let cheapest = List.sortOn snd (zip [0 :: Int ..] hint)
+            kill remaining killed [] = (remaining, killed)
+            kill remaining killed ((g, cost) : rest)
+              | cost <= remaining = kill (remaining - cost) (Map.insert g cost killed) rest
+              | otherwise = (remaining, killed)
+            (left, killedAt) = kill total Map.empty cheapest
+            survivors = filter (`Map.notMember` killedAt) (zipWith const [0 ..] hint)
+            extra = case survivors of
+              g : _ -> g
+              [] -> length hint - 1
+         in Set.fromList (fmap (\g -> (Int.toNaturalSaturating g, Map.findWithDefault 0 g killedAt + (if g == extra then left else 0))) [0 .. length hint - 1])
   -- One to each target, the rest to the first (option n is n + 1).
   ("ChooseDivision", _)
     | Just targets <- Protocol.field "targets" offer >>= Protocol.arrayOf,
@@ -312,6 +328,12 @@ initial request = case (Text.unpack (Question.kind question), damageOf request) 
   where
     question = Request.question request
     offer = Question.offer question
+    -- Each recipient's lethal damage from the source, 0 where absent.
+    hint = case damageOf request of
+      Just (lethal, _) ->
+        let hinted = Maybe.fromMaybe [] (Protocol.field "hint" offer >>= Protocol.arrayOf >>= mapM Protocol.entryOf)
+         in fmap (\(r, _) -> Maybe.fromMaybe 0 (lookup r hinted)) lethal
+      Nothing -> []
 
 -- | A damage assignment's recipients with their lethal damage, and its total.
 damageOf :: Request.Request -> Maybe ([(R.Reply, Natural.Type.Natural)], Natural.Type.Natural)

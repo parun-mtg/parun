@@ -527,8 +527,10 @@ data Prompt r where
   -- blocking side, CR 510.1d), the second how much of each threshold the
   -- step's attacking creatures announced so far already pay (CR 702.19b-c,
   -- 702.2c; Damage.paidBy), a recipient paid nothing absent.
-  -- Damage.wellFormedAssignment and Damage.tiersCleared validate.
-  AssignCombatDamage :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map Recipient.Recipient Natural.Natural -> Map.Map Recipient.Recipient Natural.Natural -> Natural.Natural -> Prompt (Map.Map Recipient.Recipient Natural.Natural)
+  -- Damage.wellFormedAssignment and Damage.tiersCleared validate. The third
+  -- Map is a hint for a client pre-fill: each recipient's lethal damage from
+  -- this source (0 for a player), read by no validation.
+  AssignCombatDamage :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map Recipient.Recipient Natural.Natural -> Map.Map Recipient.Recipient Natural.Natural -> Map.Map Recipient.Recipient Natural.Natural -> Natural.Natural -> Prompt (Map.Map Recipient.Recipient Natural.Natural)
   -- | CR 510.1b-c: whether the creature the ObjectId names assigns all its
   -- combat damage as the option allows rather than as those rules say. Asked
   -- just before it assigns, wherever the option changes where its damage goes.

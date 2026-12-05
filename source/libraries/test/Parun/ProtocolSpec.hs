@@ -290,7 +290,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     let o7 = ObjectId.MkObjectId 7
         lethal = Map.fromList [(Recipient.ToCreature (ObjectId.MkObjectId 9), 2), (Recipient.ToCreature (ObjectId.MkObjectId 11), 3 :: Natural.Natural)]
         paid = Map.singleton (Recipient.ToCreature (ObjectId.MkObjectId 11)) (1 :: Natural.Natural)
-        prompt = Prompt.AssignCombatDamage (Decider.MkDecider S.alice) S.alice o7 lethal paid 5
+        prompt = Prompt.AssignCombatDamage (Decider.MkDecider S.alice) S.alice o7 lethal paid Map.empty 5
         offer = PromptOffer.offerOf Protocol.namer (Setup.emptyGame S.bothPlayers) prompt
     Spec.assertEqWith s "lethal" (fmap (Protocol.decodeAnswer prompt) (field "lethal" offer)) (Just (Right lethal))
     Spec.assertEqWith s "CR 702.19b: what other creatures already assign" (fmap (Protocol.decodeAnswer prompt) (field "paid" offer)) (Just (Right paid))

@@ -327,7 +327,7 @@ pinnedAssignments ::
   Prompt.Prompt r ->
   State.State [Map.Map Recipient.Recipient Natural.Natural] r
 pinnedAssignments recorded base answers p = case p of
-  Prompt.AssignCombatDamage _ _ source thresholds paid _ -> do
+  Prompt.AssignCombatDamage _ _ source thresholds paid _ _ -> do
     State.modify' (\seen -> seen <> [recorded thresholds paid])
     pure (Maybe.fromMaybe Map.empty (List.lookup source answers))
   _ -> pure (base p)

@@ -203,7 +203,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   -- damage clears beside what the step's attacking creatures announced so far;
   -- the bot answers each prompt alone, so it never leans on a later
   -- announcement.
-  Prompt.AssignCombatDamage _ _ _ thresholds paid power ->
+  Prompt.AssignCombatDamage _ _ _ thresholds paid _ power ->
     pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (\division -> Damage.tiersCleared thresholds (Map.unionWith (+) paid division) Set.empty division) (divisions (Map.keys thresholds) power))
   Prompt.Search _ _ cards most -> atMost most cards
   -- CR 601.2d / 115.7f: every division the prompt allows.

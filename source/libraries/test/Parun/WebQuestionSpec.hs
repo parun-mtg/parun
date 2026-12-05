@@ -1302,6 +1302,15 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let shown = PlayerView.viewFor S.alice gs
     Spec.assertBool s (maybe False (Text.isSuffixOf (Text.pack "blocking with it: choose the attacker it blocks") . Card.summary shown (Card.MkCue ["focused"] () Nothing)) (Wording.recalled shown blocker)) "the focused blocker's tile"
 
+  Spec.it s "CR 510.1c-d combat damage without trample is pre-filled to kill as many recipients as it can" $ do
+    let offer lethals hints total = R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "lethal", R.Array (fmap (\(n, t) -> R.Array [R.Text (Text.pack ("$" <> show n)), R.Number t]) (zip [1 :: Int ..] lethals))), (Text.pack "paid", R.Array []), (Text.pack "hint", R.Array (fmap (\(n, t) -> R.Array [R.Text (Text.pack ("$" <> show n)), R.Number t]) (zip [1 :: Int ..] hints))), (Text.pack "total", R.Number total)]
+        filled lethals hints total = Question.Web.initial (asking (Text.pack "AssignCombatDamage") (offer lethals hints total))
+    Spec.assertEqWith s "3 power over toughness 1 and 2" (filled [0, 0] [1, 2] 3) (Set.fromList [(0, 1), (1, 2)])
+    Spec.assertEqWith s "3 power over 2/2 and 4/4: the rest on the 4/4" (filled [0, 0] [2, 4] 3) (Set.fromList [(0, 2), (1, 1)])
+    Spec.assertEqWith s "deathtouch over three" (filled [0, 0, 0] [1, 1, 1] 3) (Set.fromList [(0, 1), (1, 1), (2, 1)])
+    Spec.assertEqWith s "the cheapest first, though offered last" (filled [0, 0] [4, 2] 3) (Set.fromList [(0, 1), (1, 2)])
+    Spec.assertEqWith s "a trampler's is unchanged" (filled [2, 3, 0] [2, 3, 0] 7) (Set.fromList [(0, 2), (1, 3), (2, 2)])
+
   Spec.it s "CR 603.3b triggered abilities are ordered by tapping each in turn, answered by Done" $ do
     let request = asking (Text.pack "OrderTriggers") (R.Array [R.Object [(Text.pack "source", R.Text (Text.pack "$1"))], R.Object [(Text.pack "source", R.Text (Text.pack "$2"))], R.Object [(Text.pack "source", R.Text (Text.pack "$3"))]])
     Spec.assertEqWith s "first" (Question.Web.step Wording.unnamed request Set.empty (Question.Web.MkToggle 0 1) Text.empty) (Question.Web.MkPicking (Set.singleton (0, 1)))
