@@ -14,6 +14,7 @@ import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified Parun.Browser as Browser
 import qualified Parun.Browser.Hotseat as Hotseat
+import qualified Parun.Exceptions.Abandoned as Abandoned
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -42,7 +43,7 @@ import qualified Parun.Web.Seat as Seat
 play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Link.Channel IO -> Int -> IO Bool -> Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
 play page lookUp levelRef channel link rejoin called seat seen leave = do
   seatRef <- IORef.newIORef . Seat.newSeat called seat seen =<< IORef.readIORef levelRef
-  Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Hotseat.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
+  Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
     -- The seat the host last said decides, until the guest's own is asked.
     decidingRef <- IORef.newIORef Nothing
     let -- A concession is the host's to take the seat out with, at once

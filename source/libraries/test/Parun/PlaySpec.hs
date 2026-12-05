@@ -33,6 +33,8 @@ import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
+import qualified Parun.Exceptions.Conceded as Conceded
+import qualified Parun.Exceptions.Leaving as Leaving
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Command.Config as Config
@@ -576,7 +578,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
           Nothing -> pure (Just (Right (R.Text (Text.pack "Play"))))
           Just shown -> do
             IORef.writeIORef shownRef (Just shown)
-            Exception.Extra.throw (Command.MkConceded (Question.seat (Request.question request)))
+            Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap (Question.seat (Request.question request))))
     (report, reported) <- capturing
     (_, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     reports <- reported
@@ -611,7 +613,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
           Just _ -> do
             let seat = Question.seat (Request.question request)
             IORef.writeIORef askedRef (Just seat)
-            Exception.Extra.throw (Command.MkConceded (other seat))
+            Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap (other seat)))
     (report, _) <- capturing
     (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     asked <- IORef.readIORef askedRef
@@ -650,7 +652,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
                   Web.Question.atPriority request,
                   turn > 1 -> do
                     IORef.writeIORef leftRef (Just turn)
-                    Exception.Extra.throw (Command.MkLeaving S.bob)
+                    Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap S.bob))
               _ -> pure (Just (Right (RemoteSeatSpec.answer request)))
     (report, _) <- capturing
     (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain decks seed
@@ -691,7 +693,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     (report, _) <- capturing
     (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) options Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     let exchange :: (Stack.HasCallStack) => Request.Request -> IO a
-        exchange request = Exception.Extra.throw (Command.MkConceded (Question.seat (Request.question request)))
+        exchange request = Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap (Question.seat (Request.question request))))
     branched <- Command.branch exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none {PlayOptions.goldfish = Set.singleton 1} Search.known reference recorded 0 seed
     Spec.assertEqWith s "the game stops" (fmap fst branched) (Left (Text.pack "conceded"))
 

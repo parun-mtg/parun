@@ -21,7 +21,10 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Browser as Browser
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
+import qualified Parun.Exceptions.Abandoned as Abandoned
+import qualified Parun.Exceptions.Conceded as Conceded
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Exceptions.Leaving as Leaving
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Interpreter as Interpreter
@@ -70,12 +73,6 @@ data Leave
     MkAbandon
   deriving (Eq, Show)
 
--- | Unwinds a game given up from the home screen.
-data Abandoned = MkAbandonedGame
-  deriving (Show)
-
-instance Exception.Exception Abandoned
-
 -- | Where a game starts.
 data Start
   = -- | Dealt from these decks, each a label and its list's text, seat 0's
@@ -102,10 +99,10 @@ data Start
 -- (Lobby.botAt), every seat a person plays given `clock`'s minutes, if
 -- timed, a seat out of time losing (Web.Clock.timed), as does a seat
 -- conceding where that decides the game (Web.Question.decisive), which ends
--- it at once (Command.MkConceded), and a seat out of time at its priority,
+-- it at once (Conceded.MkConceded), and a seat out of time at its priority,
 -- or conceding at any seat's, in a game of three or more or a subgame (CR
 -- 730.1a) dealt here, which leaves it at once, the rest playing on
--- (Command.MkLeaving), else at its next concession question, the page live
+-- (Leaving.MkLeaving), else at its next concession question, the page live
 -- while a remote seat decides (awaiting) or the engine works (breathing); leaving
 -- for the home screen through `leave`. The game picks up after the replies in
 -- `stored`, each made again (Protocol.resumed) and each bot's given back
@@ -135,7 +132,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
         MkBranched scenario _ -> Natural.length (Scenario.seatsOf scenario)
       options = (Lobby.playOptions bots count host (people <> goldfish)) {PlayOptions.goldfish = Set.map ((+ 1) . PlayerId.unwrap) goldfish}
   seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Set.insert host (Map.keysSet (Map.filter (== Link.MkYours) locals)), Seat.handed = Link.MkHandedOver `elem` locals, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) running}) . Seat.newSeat called host Ending.unseen =<< IORef.readIORef levelRef
-  keepingLevel levelRef seatRef . Exception.handle (\MkAbandonedGame -> pure (Right Ending.MkAbandoned)) $ do
+  keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right Ending.MkAbandoned)) $ do
     -- The game's format, and how it is played from there: its outcome and
     -- the scenario a game dealt here replays as.
     ready <- case start of
@@ -184,7 +181,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
             keep reply = banks >>= kept reply
             -- A seat conceding where that decides the game ends it at once.
             concedeAs :: PlayerId.PlayerId -> IO a
-            concedeAs seat = IORef.writeIORef concededRef (Just seat) >> Exception.Extra.throw (Command.MkConceded seat)
+            concedeAs seat = IORef.writeIORef concededRef (Just seat) >> Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap seat))
             -- A game dealt here asks a seat leaving at a priority its
             -- concession question again (Command.rewinding), and each
             -- asked after it, the replies kept since, its own among them,
@@ -200,7 +197,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
               leaves seat
               (run, _) <- IORef.readIORef runRef
               Monad.replicateM_ (length (filter (`Set.notMember` goldfish) (dropWhile (/= seat) run))) retract
-              Exception.Extra.throw (Command.MkLeaving seat)
+              Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap seat))
             -- A seat conceding while `request` is pending leaves at once
             -- where that decides the game or the game rewinds at a
             -- priority, else not (False).
@@ -413,7 +410,7 @@ exchange lookUp page seatRef leave concede request = do
           left <- leave (Request.view pending)
           case left of
             MkResume -> asking pending picked reading focus typed
-            MkAbandon -> Exception.Extra.throw MkAbandonedGame
+            MkAbandon -> Exception.Extra.throw Abandoned.MkAbandonedGame
         Screen.MkQuestion e -> case Web.Question.step (Seat.names state) pending picked e value of
           Web.Question.MkReplied answered -> do
             Monad.when (e == Web.Question.MkAuto) . IORef.modifyIORef' seatRef $ \s -> s {Seat.paying = Map.insert asked pending (Seat.paying s)}
@@ -510,7 +507,7 @@ heedTaps lookUp seatRef leave concede events = do
     Seat.MkConcedes seat -> Monad.void (concede seat)
     Seat.MkGoesHome -> do
       left <- leave (Seat.current after >>= Request.view)
-      Monad.when (left == MkAbandon) (Exception.Extra.throw MkAbandonedGame)
+      Monad.when (left == MkAbandon) (Exception.Extra.throw Abandoned.MkAbandonedGame)
 
 -- | While the engine works, at every prompt and at each step of a search
 -- bot's search (Search.search's breathe), the page given a turn once it is
