@@ -4231,6 +4231,17 @@ details.log[open] + .log-recent {
   border-bottom: 1px solid var(--line);
 }
 
+.held-types {
+  display: inline;
+  margin-left: 0.3em;
+}
+
+.held-types > summary {
+  display: inline;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+
 .oracle {
   display: flex;
   flex-direction: column;

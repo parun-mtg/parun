@@ -36,6 +36,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
+import qualified Parun.Engine.Subtype as Engine.Subtype
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
@@ -1649,6 +1650,27 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         Spec.assertEqWith s "the tile" (Card.typeLine o) (Text.pack "Elf Druid")
         Spec.assertEqWith s "the sheet" (Card.fullType o) (Text.pack "Creature \8212 Elf Druid")
       other -> Spec.assertFailure s ("expected the Clone beside the Elves, got " <> show (length other))
+
+  Spec.it s "CR 702.73a a changeling's type line spells out five subtypes at most, the rest behind a count" $ do
+    changeling <- S.printingOf s registry "Avian Changeling"
+    let (oid, board) = S.addPermanent changeling S.alice (Setup.emptyGame S.bothPlayers)
+        view = PlayerView.viewFor S.alice board
+        every = Set.size Engine.Subtype.everyCreatureType
+        withSubtypes f o = o {ObjectView.characteristics = fmap (\c -> c {ProjectedCharacteristics.subtypes = f (ProjectedCharacteristics.subtypes c)}) (ObjectView.characteristics o)}
+        sheetOf o = Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid [] True) [] ())
+        held n = Text.pack ("<details class=\"held-types\"><summary>+" <> show n <> " more</summary>")
+    case filter ((== oid) . ObjectView.object) (PlayerView.Type.battlefield view) of
+      [o] -> do
+        Spec.assertEqWith s "the tile leads with the printed subtype" (take 1 (Text.words (Card.typeLine o))) [Text.pack "Shapeshifter"]
+        Spec.assertEqWith s "the tile counts the rest" (drop 4 (Text.words (Card.typeLine o))) [Text.pack ("+" <> show (every - 4)), Text.pack "more"]
+        Spec.assertEqWith s "the sheet spells out four" (Text.words (Card.fullType o)) (Text.words (Text.pack "Creature \8212") <> take 4 (Text.words (Card.typeLine o)))
+        Spec.assertBool s (held (every - 4) `Text.isInfixOf` sheetOf o) ("the sheet discloses the rest: " <> Text.unpack (sheetOf o))
+        let lost = withSubtypes (Set.delete Subtype.Advisor) o
+        Spec.assertEqWith s "one lost type still counts the rest" (drop 4 (Text.words (Card.typeLine lost))) [Text.pack ("+" <> show (every - 5)), Text.pack "more"]
+        let five = withSubtypes (const (Set.fromList [Subtype.Shapeshifter, Subtype.Elf, Subtype.Druid, Subtype.Ally, Subtype.Wizard])) o
+        Spec.assertEqWith s "five are spelled out whole" (Text.words (Card.typeLine five)) (fmap Text.pack ["Shapeshifter", "Ally", "Druid", "Elf", "Wizard"])
+        Spec.assertBool s (not (Text.isInfixOf (Text.pack "held-types") (sheetOf five))) "and the sheet holds none back"
+      other -> Spec.assertFailure s ("expected the Avian Changeling, got " <> show (length other))
 
   Spec.it s "CR 205.4d a legendary tile wears a crown, and Shore Leave Planet's nonlegendary copy of one does not" $ do
     -- Entry 5 follows the copy ability's resolution.

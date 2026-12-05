@@ -432,15 +432,32 @@ typeLine o = case ObjectView.ability o of
     Nothing -> Text.pack "Face down"
     Just c ->
       let subtypes = subtypeWords c
+          (shown, held) = shownSubtypes c
           types = fmap Oracle.Filter.cardTypeWord (Set.toList (ProjectedCharacteristics.cardTypes c))
           named = Set.map CardName.unwrap (ProjectedCharacteristics.names c)
        in -- A basic land's subtype is its name, so its card types say more;
           -- an object with no types is an emblem (CR 114.3).
-          if null subtypes && null types then Text.pack "Emblem" else if null subtypes || Set.member (Text.unwords subtypes) named then Text.unwords types else Text.unwords subtypes
+          if null subtypes && null types then Text.pack "Emblem" else if null subtypes || Set.member (Text.unwords subtypes) named then Text.unwords types else Text.unwords (shown <> heldCount held)
 
 -- | The subtypes `c` gives the object, in printed order (Subtype.inPrintedOrder).
 subtypeWords :: ProjectedCharacteristics.ProjectedCharacteristics -> [Text.Text]
 subtypeWords c = fmap Subtype.subtypeWord (Subtype.inPrintedOrder c)
+
+-- | The most subtypes a type line spells out.
+subtypeLimit :: Int
+subtypeLimit = 5
+
+-- | The subtypes a type line spells out, and those it holds back past
+-- subtypeLimit, which a changeling's every creature type (CR 702.73a) runs
+-- to: a count on the tile, a disclosure on the sheet.
+shownSubtypes :: ProjectedCharacteristics.ProjectedCharacteristics -> ([Text.Text], [Text.Text])
+shownSubtypes c =
+  let subtypes = subtypeWords c
+   in if length subtypes > subtypeLimit then splitAt (subtypeLimit - 1) subtypes else (subtypes, [])
+
+-- | How many subtypes a type line holds back, as its last word.
+heldCount :: [Text.Text] -> [Text.Text]
+heldCount held = Monad.guard (not (null held)) *> [Text.pack ("+" <> show (length held) <> " more")]
 
 -- | Damage marked and counters, each a small badge.
 badges :: ObjectView.ObjectView -> [Html.Html msg]
@@ -684,7 +701,7 @@ sheet naming texts view o reading actions close =
              $ [ Element.el "header" [] [] $
                    [Element.el "h2" [] [] [Element.text (Wording.nameOf view o)]]
                      <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
-                 Element.el "p" ["type-line"] [] [Element.text (fullType o)]
+                 Element.el "div" ["type-line"] [] ([Element.text (fullType o)] <> heldBack o)
                ]
                <> fmap (Element.el "p" ["status"] [] . Mana.rich) (status naming texts view o)
                <> ( do
@@ -709,7 +726,8 @@ sheet naming texts view o reading actions close =
                <> (Monad.guard (pinned reading) *> [Element.button ["close"] close [Element.string "Close"]])
          ]
 
--- | The full type line: supertypes, card types, a dash, then subtypes.
+-- | The full type line: supertypes, card types, a dash, then the subtypes
+-- it spells out (shownSubtypes).
 fullType :: ObjectView.ObjectView -> Text.Text
 fullType o = case (ObjectView.ability o, ObjectView.characteristics o) of
   (Just _, _) -> Text.pack "Ability on the stack"
@@ -717,9 +735,19 @@ fullType o = case (ObjectView.ability o, ObjectView.characteristics o) of
   (Nothing, Just c) ->
     let supertypes = fmap Oracle.Filter.supertypeWord (Set.toList (ProjectedCharacteristics.supertypes c))
         types = fmap Oracle.Filter.cardTypeWord (Set.toList (ProjectedCharacteristics.cardTypes c))
-        subtypes = subtypeWords c
+        subtypes = fst (shownSubtypes c)
      in -- An object with no types is an emblem (CR 114.3).
         if null (supertypes <> types <> subtypes) then Text.pack "Emblem" else Text.unwords (supertypes <> types <> if null subtypes then [] else Text.pack "\8212" : subtypes)
+
+-- | The subtypes the full type line holds back (shownSubtypes), behind a
+-- disclosure counting them.
+heldBack :: ObjectView.ObjectView -> [Html.Html msg]
+heldBack o = do
+  Monad.guard (Maybe.isNothing (ObjectView.ability o))
+  c <- Maybe.maybeToList (ObjectView.characteristics o)
+  let held = snd (shownSubtypes c)
+  Monad.guard (not (null held))
+  [Element.el "details" ["held-types"] [] [Element.el "summary" [] [] [Element.text (Text.unwords (heldCount held))], Element.text (Text.unwords held)]]
 
 -- | What the tile cannot fit: tapped, its designations and choices spelled
 -- out, what it is attached to, its links (linked), what an ability says and what it targets, and
