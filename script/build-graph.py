@@ -70,7 +70,10 @@ def modules(stanzas):
                         module = "Main:" + name
                     with open(path) as handle:
                         text = handle.read()
+                    aliases = dict(re.findall(r"^import\s+qualified\s+([\w.]+)\s+as\s+([\w.]+)", text, re.M))
                     found[module] = {
+                        "text": text,
+                        "aliases": aliases,
                         "component": name,
                         "path": os.path.relpath(path, ROOT),
                         "imports": set(IMPORT.findall(text)),
@@ -150,6 +153,78 @@ def critical_path(stanzas, mods, seconds):
     return order, comp_start, comp_finish, list(reversed(chain))
 
 
+def names_used(mods, importer, imported):
+    """The distinct names importer reaches through its qualified alias of imported."""
+    alias = mods[importer]["aliases"].get(imported)
+    if alias is None:
+        return None
+    return set(re.findall(r"(?<![\w.])" + re.escape(alias) + r"\.([a-z_][\w']*|[A-Z][\w']*)(?![\w'.])", mods[importer]["text"]))
+
+
+def without_edge(mods, importer, imported):
+    copy = dict(mods)
+    copy[importer] = dict(mods[importer], imports=mods[importer]["imports"] - {imported})
+    return copy
+
+
+def simulate(stanzas, mods, seconds, cores):
+    """Compile-only makespan on CORES, scheduling the ready module with the
+    longest remaining path first, under the same component barriers."""
+    deps = {}
+    for module, info in mods.items():
+        component = info["component"]
+        home = set(info["imports"])
+        for dep in stanzas[component]["deps"]:
+            home.add(("done", dep))
+        deps[module] = home
+    members = collections.defaultdict(set)
+    for module, info in mods.items():
+        members[info["component"]].add(module)
+    for component in stanzas:
+        deps[("done", component)] = set(members[component])
+    users = collections.defaultdict(set)
+    for node, needed in deps.items():
+        for need in needed:
+            users[need].add(node)
+    cost = {node: (seconds.get(node, 0.0) if isinstance(node, str) else 0.0) for node in deps}
+    rank = {}
+
+    def bottom(node):
+        if node not in rank:
+            rank[node] = cost[node] + max((bottom(u) for u in users[node]), default=0.0)
+        return rank[node]
+
+    for node in deps:
+        bottom(node)
+    waiting = {node: len(needed) for node, needed in deps.items()}
+    ready = [node for node, n in waiting.items() if n == 0]
+    running = []  # (finish, node)
+    now = 0.0
+    import heapq
+
+    def finish(node):
+        for user in users[node]:
+            waiting[user] -= 1
+            if waiting[user] == 0:
+                ready.append(user)
+
+    while ready or running:
+        # Barrier nodes cost nothing; settle them at once.
+        settled = [n for n in ready if not isinstance(n, str)]
+        if settled:
+            for node in settled:
+                ready.remove(node)
+                finish(node)
+            continue
+        ready.sort(key=lambda n: rank[n])
+        while ready and len(running) < cores:
+            node = ready.pop()
+            heapq.heappush(running, (now + cost[node], node))
+        now, node = heapq.heappop(running)
+        finish(node)
+    return now
+
+
 def importers(mods):
     reverse = collections.defaultdict(set)
     for module, info in mods.items():
@@ -212,6 +287,31 @@ def main():
     for module in chain:
         info = mods[module]
         print(f"{seconds.get(module, 0.0):7.1f}s {info['lines']:6} lines  {info['component']:12} {module}")
+    print()
+
+    print("## Cutting one import edge of the critical path (critical path after the cut, names used across it)")
+    for importer, imported in zip(chain[1:], chain):
+        if imported not in mods[importer]["imports"]:
+            continue
+        _, _, cut, _ = critical_path(stanzas, without_edge(mods, importer, imported), seconds)
+        names = names_used(mods, importer, imported)
+        shown = "?" if names is None else f"{len(names):3} {' '.join(sorted(names)[:6])}"
+        print(f"{max(cut.values()):7.1f}s  {importer} -> {imported}: {shown}")
+    print()
+
+    print("## Simulated compile-only makespan by cores")
+    for cores in (1, 2, 4, 8, 64):
+        print(f"{cores:3} cores {simulate(stanzas, mods, seconds, cores):7.1f}s")
+    print()
+
+    print("## Critical-path modules by the saving if each took no time (makespan at 4 cores, then the critical path)")
+    base = simulate(stanzas, mods, seconds, 4)
+    gains = []
+    for module in chain:
+        free = dict(seconds, **{module: 0.0})
+        gains.append((base - simulate(stanzas, mods, free, 4), max(critical_path(stanzas, mods, free)[2].values()), module))
+    for gain, cut, module in sorted(gains, reverse=True)[:25]:
+        print(f"{gain:6.1f}s {cut:7.1f}s  {module}")
     print()
 
     print(f"## Slowest {args.top} modules (time, lines, direct importers, transitive importers)")
