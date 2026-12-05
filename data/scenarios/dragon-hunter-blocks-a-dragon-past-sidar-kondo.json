@@ -1,0 +1,99 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Sidar Kondo of Jamuraa",
+            "label": "sidar"
+          },
+          {
+            "card": "Dragon Whelp",
+            "label": "whelp",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Dragon Hunter",
+            "label": "hunter"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 609.4, 702.9b: Dragon Hunter blocking a Dragon as though it had reach also reads as having reach for Sidar Kondo of Jamuraa's restriction, which still bars it from a power-2 non-Dragon",
+  "note": "Both attackers have power 2, inside Sidar Kondo's restriction. The Hunter is refused as the Bears' blocker and accepted as the flying Whelp's; the Bears' 2 unblocked damage is bob's whole loss.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$whelp",
+          "$bears"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Block": {
+          "$hunter": [
+            "$bears"
+          ]
+        }
+      },
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$hunter": [
+            "$whelp"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Blockers": {
+          "attacker": "$whelp",
+          "blockers": [
+            "$hunter"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

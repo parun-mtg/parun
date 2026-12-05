@@ -519,26 +519,28 @@ filteredWaivers value = case value of
   Value.Boolean _ -> []
   Value.Number _ -> []
 
--- Every rule permission in a card's encoding that writes an "attackers" filter
--- while waiving a rule other than flying's evasion, the only one a block asks.
-misfiledAttackers :: Value.Value -> [Value.Value]
-misfiledAttackers value = case value of
+-- Every rule permission in a card's encoding that writes the `field` key while
+-- waiving a rule outside `readers`, the waivers whose reader asks it. An
+-- absent "waives" is the codec's default, Defender.
+misfiledWaiverField :: String -> [String] -> Value.Value -> [Value.Value]
+misfiledWaiverField field readers value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         keyed k = fmap Pair.value . List.find (\p -> String.unwrap (Pair.name p) == Text.pack k)
-        flying v = case v of
-          Just (Value.String w) -> String.unwrap w == Text.pack "FlyingEvasion"
+        reading v = case v of
+          Just (Value.String w) -> String.unwrap w `elem` fmap Text.pack readers
+          Nothing -> "Defender" `elem` readers
           _ -> False
         misfiled v = case v of
-          Value.Object inner -> Maybe.isJust (keyed "attackers" (Object.unwrap inner)) && not (flying (keyed "waives" (Object.unwrap inner)))
+          Value.Object inner -> Maybe.isJust (keyed field (Object.unwrap inner)) && not (reading (keyed "waives" (Object.unwrap inner)))
           _ -> False
         here = do
           p <- pairs
           Monad.guard (String.unwrap (Pair.name p) == Text.pack "rulePermissions")
           Value.Array a <- [Pair.value p]
           filter misfiled (Array.unwrap a)
-     in here <> concatMap (misfiledAttackers . Pair.value) pairs
-  Value.Array a -> concatMap misfiledAttackers (Array.unwrap a)
+     in here <> concatMap (misfiledWaiverField field readers . Pair.value) pairs
+  Value.Array a -> concatMap (misfiledWaiverField field readers) (Array.unwrap a)
   Value.String _ -> []
   Value.Null _ -> []
   Value.Boolean _ -> []
@@ -4724,7 +4726,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- waiver would be silently wider.
   Spec.it s "CR 509.1a no card writes an attackers filter on a waiver blocking does not ask" $ do
     hunter <- S.printingOf s registry "Dragon Hunter"
-    let found = misfiledAttackers . CardSpec.encodeFace
+    let misfiledAttackers = misfiledWaiverField "attackers" ["FlyingEvasion"]
+        found = misfiledAttackers . CardSpec.encodeFace
         offenders = fmap fst (filter (not . all (null . misfiledAttackers . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "no rule permission carries one" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the Hunter's filter moved onto a defender waiver is seen.
@@ -4733,6 +4736,22 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted = base {Face.rulePermissions = fmap misfile (Face.rulePermissions base)}
     Spec.assertEqWith s "the Hunter's own filter is accepted" (length (found base)) 0
     Spec.assertEqWith s "a misfiled filter is seen" (length (found planted)) 1
+  -- Parun.Engine.Combat reads the against of a waiver an attack asks alone;
+  -- Parun.Engine.RulePermission.reachWaived, Parun.Engine.Cost and
+  -- Parun.Engine.Damage ignore it, so a card writing it on another waiver would
+  -- be silently wider.
+  Spec.it s "CR 508.1b no card writes an against on a waiver attacking does not ask" $ do
+    saddlebrute <- S.printingOf s registry "Frenzied Saddlebrute"
+    let misfiledAgainst = misfiledWaiverField "against" ["Defender", "AttackSickness"]
+        found = misfiledAgainst . CardSpec.encodeFace
+        offenders = fmap fst (filter (not . all (null . misfiledAgainst . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "no rule permission carries one" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: the Saddlebrute's reach moved onto a flying waiver is seen.
+    let misfile permission = permission {RulePermission.waives = RuleWaiver.FlyingEvasion}
+        base = S.combinedFace saddlebrute
+        planted = base {Face.rulePermissions = fmap misfile (Face.rulePermissions base)}
+    Spec.assertEqWith s "the Saddlebrute's own reach is accepted" (length (found base)) 0
+    Spec.assertEqWith s "a misfiled reach is seen" (length (found planted)) 1
   -- The sweep above passes VACUOUSLY for every card but Aura Graft, and Aura
   -- Graft only exercises the ACCEPTING direction, so the rejecting direction is
   -- proven here instead -- hand-built, never a card file, because a card that

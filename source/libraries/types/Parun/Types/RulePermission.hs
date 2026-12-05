@@ -38,7 +38,9 @@ data RulePermission = MkRulePermission
     -- | CR 508.1b: what an attack it lets may be announced at, read against
     -- the source's controller (CR 109.5); Nothing is anything. Frenzied
     -- Saddlebrute's "can attack your opponents and planeswalkers your opponents
-    -- control".
+    -- control". Parun.FilterPositionLintSpec's "CR 508.1b no card writes an
+    -- against on a waiver attacking does not ask" keeps it off every other
+    -- waiver.
     against :: Maybe AimedAt.AimedAt,
     -- | CR 509.1a: which attackers a block it lets may be declared against,
     -- matched in the blocker's context; Nothing is any. Dragon Hunter's
