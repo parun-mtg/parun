@@ -520,7 +520,8 @@ filteredWaivers value = case value of
   Value.Number _ -> []
 
 -- Every rule permission in a card's encoding that writes the `field` key while
--- waiving a rule outside `readers`, the waivers whose reader asks it.
+-- waiving a rule outside `readers`, the waivers whose reader asks it. An
+-- absent "waives" is the codec's default, Defender.
 misfiledWaiverField :: String -> [String] -> Value.Value -> [Value.Value]
 misfiledWaiverField field readers value = case value of
   Value.Object o ->
@@ -528,6 +529,7 @@ misfiledWaiverField field readers value = case value of
         keyed k = fmap Pair.value . List.find (\p -> String.unwrap (Pair.name p) == Text.pack k)
         reading v = case v of
           Just (Value.String w) -> String.unwrap w `elem` fmap Text.pack readers
+          Nothing -> "Defender" `elem` readers
           _ -> False
         misfiled v = case v of
           Value.Object inner -> Maybe.isJust (keyed field (Object.unwrap inner)) && not (reading (keyed "waives" (Object.unwrap inner)))
