@@ -28,6 +28,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as ProjectionView
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Saga as Saga
+import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
@@ -267,7 +268,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
           (AttackedSubject.Related relation kinds, attacked) ->
             Set.member (Game.attackTargetKind attacked) kinds
               && maybe False (PlayerRelation.holds (Game.teams gs) relation you) (Defender.playerOf Projection.viewWithLastKnownAnywhere attacked gs)
-          (AttackedSubject.NamedBySource which, AttackTarget.OfPlayer attacked) -> Set.member attacked (Game.sourcePlayersOf which bearer gs)
+          (AttackedSubject.NamedBySource which, AttackTarget.OfPlayer attacked) -> Set.member attacked (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which bearer gs)
           (AttackedSubject.Source, AttackTarget.OfPlaneswalker attacked) -> attacked == bearer
           (AttackedSubject.Source, AttackTarget.OfBattle attacked) -> attacked == bearer
           _ -> False
@@ -2186,7 +2187,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 TriggerFrequency.FirstTimeEachTurn -> maybe True (== t) (firstTargetingOf bearerContext atEvent gs you c (BecameTarget.targeted t))
               && case (Recipient.playerOf (BecameTarget.targeted t), Recipient.objectOf (BecameTarget.targeted t)) of
                 (Just player, _) -> case BecomesTargetedTrigger.subject c of
-                  TargetedSubject.NamedBySource which -> Set.member player (Game.sourcePlayersOf which bearer gs)
+                  TargetedSubject.NamedBySource which -> Set.member player (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which bearer gs)
                   subject -> maybe False (\relation -> PlayerRelation.holds (Game.teams gs) relation you player) (TargetedSubject.playerOf subject)
                 (Nothing, Nothing) -> False
                 (Nothing, Just oid) -> case TargetedSubject.permanentOf (BecomesTargetedTrigger.subject c) of
