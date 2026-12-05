@@ -372,6 +372,11 @@ representatives pcs gs candidates =
 --     trigger (CR 608.2h), which namedByAnother and namedByStored already
 --     cover. GameState.departedCards holds cards that have left the game (CR
 --     800.4a), read only by the ownership report and CR 730.5's return.
+--   * Snapshots.boardAsCast is keyed by permanents (CR 400.7d), but is read
+--     only for the source of an ability reading Quantity.AsCast
+--     (Projection.withCastBoard), and the one battlefield reader is a
+--     triggered ability (Orator of Ojutai) whose source binding names that
+--     permanent, so namedByAnother already separates it.
 --   * GameState.damagePreventedBy is read only for the source of the ability
 --     resolving, a spell already gone from the stack, never for a candidate.
 --   * TurnRegisters.drawsThisTurn names cards, and is read here through the same two

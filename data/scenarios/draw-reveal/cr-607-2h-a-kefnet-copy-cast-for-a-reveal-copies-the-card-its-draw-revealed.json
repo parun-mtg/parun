@@ -1,0 +1,47 @@
+{
+  "description": "CR 607.2h A God-Eternal Kefnet copy cast for a reveal copies the card its draw revealed, not the one its cost revealed",
+  "note": "alice casts Silvergill Adept revealing a second Adept, then Mirrorform makes it a copy of bob's Kefnet. On her next draw she reveals Divination; the trigger copies Divination, not the Adept her cost revealed (CR 400.7d), and the copy draws the Plains and the Swamp for {U}.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Island", "label": "i1" },
+          { "card": "Island", "label": "i2" },
+          { "card": "Island", "label": "i3" },
+          { "card": "Island", "label": "i4" },
+          { "card": "Island", "label": "i5" },
+          { "card": "Island", "label": "i6" },
+          { "card": "Island", "label": "i7" },
+          { "card": "Island", "label": "i8" }
+        ],
+        "hand": [{ "card": "Silvergill Adept", "label": "adept" }, { "card": "Silvergill Adept", "label": "shown" }, { "card": "Mirrorform", "label": "form" }],
+        "library": [{ "card": "Forest" }, { "card": "Divination" }, { "card": "Plains" }, { "card": "Swamp" }, { "card": "Hill Giant" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{ "card": "God-Eternal Kefnet", "label": "kefnet" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$adept", "cost": [{ "type": "Generic", "value": 1 }, { "type": "OfType", "value": { "type": "Colored", "value": "Blue" } }], "mana": ["$i1", "$i2", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$form", "mana": ["$i3", "$i4", "$i5", "$i6", "$i7", "$i8"], "targets": ["$kefnet"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "God-Eternal Kefnet", "count": 1 } } },
+    { "turn": 2, "step": "DrawStep", "player": "bob", "do": { "Answer": { "prompt": "OfferedExtra", "with": "Declines" } } },
+    { "turn": 2, "step": "DeclareAttackers", "player": "bob", "do": { "Attack": [] } },
+    { "turn": 3, "step": "DrawStep", "player": "alice", "do": { "Answer": { "prompt": "OfferedExtra", "with": "Exercises" } } },
+    { "turn": 3, "step": "DrawStep", "player": "alice", "do": { "Answer": { "prompt": "OfferedCast", "with": "Exercises" } } },
+    { "turn": 3, "step": "DrawStep", "player": "alice", "do": { "Answer": { "prompt": "ChooseManaSource", "with": "$i1" } } },
+    { "turn": 3, "step": "DrawStep", "player": "alice", "do": { "Answer": { "prompt": "ChooseExtraManaSource", "with": null } } },
+    { "turn": 3, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Library", "is": ["Hill Giant"] } } },
+    { "turn": 3, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Hand", "card": "Divination", "count": 1 } } },
+    { "turn": 3, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Hand", "card": "Silvergill Adept", "count": 1 } } }
+  ]
+}
