@@ -1,0 +1,13 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Grizzly Bears", "label": "gb"}, {"card": "Memnite", "label": "mm"}], "hand": [{"card": "Incremental Growth", "label": "ig"}], "manaPool": "GGGGG", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "hg"}, {"card": "Ornithopter", "label": "or"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 115.3 / 122.1 Incremental Growth puts one, two and three +1/+1 counters on three different target creatures",
+  "note": "A fourth creature makes each slot a real choice, and the untargeted Ornithopter gets none.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$ig", "targetsBySlot": {"target1": ["$hg"], "target2": ["$mm"], "target3": ["$gb"]}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$hg", "kind": {"type": "PlusOnePlusOne"}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$mm", "kind": {"type": "PlusOnePlusOne"}, "count": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$gb", "kind": {"type": "PlusOnePlusOne"}, "count": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$or", "kind": {"type": "PlusOnePlusOne"}, "count": 0}}}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Embodiment of Spring", "label": "es", "ready": true}], "manaPool": "GG", "library": [{"card": "Hill Giant", "label": "hg"}, {"card": "Forest", "label": "fo"}, {"card": "Flooded Strand", "label": "fs"}]}, {"name": "bob", "library": [{"card": "Ornithopter"}, {"card": "Ornithopter"}, {"card": "Ornithopter"}, {"card": "Ornithopter"}, {"card": "Ornithopter"}, {"card": "Ornithopter"}]}]},
+  "description": "CR 602.2 / 701.23a Embodiment of Spring sacrifices itself to put a basic land card from its controller's library onto the battlefield tapped",
+  "note": "The search refuses the nonbasic Flooded Strand and takes the Forest, which enters tapped.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$es", "ability": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Answer": {"prompt": "Search", "with": ["$fs"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "Search", "with": ["$fo"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "Shuffle", "with": ["$hg", "$fs"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Forest", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "Forest", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Embodiment of Spring", "count": 1}}}
+  ]
+}
