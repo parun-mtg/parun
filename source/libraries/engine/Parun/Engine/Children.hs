@@ -1250,7 +1250,7 @@ effectChildren c effect = case effect of
           <*> traverse (onEffect c) riders
       )
   Effect.LaterPayment (LaterPayment.MkLaterPayment duration cost effects) -> fmap Effect.LaterPayment (LaterPayment.MkLaterPayment <$> onDuration c duration <*> onCost c cost <*> traverse (onEffect c) effects)
-  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction chosenSource whatSource riders) ->
+  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction chosenSource whatSource riders riderObligation) ->
     fmap
       Effect.PreventAllDamage
       ( PreventAllDamage.MkPreventAllDamage
@@ -1263,6 +1263,7 @@ effectChildren c effect = case effect of
           <*> traverse (onFilter c) chosenSource
           <*> onFilter c whatSource
           <*> traverse (onEffect c) riders
+          <*> pure riderObligation
       )
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance duration kind ref whatRecipient whoRecipient direction chosenSource whatSource riders outcome) ->
     fmap
@@ -3496,13 +3497,14 @@ preventionChildren c (Prevention.MkPrevention by amounts rider) =
 
 -- | A prevention rider's children: what it runs, in its environment (CR 608.2c).
 preventionRiderChildren :: (Applicative f) => StoredChildren f -> PreventionRider.PreventionRider -> f PreventionRider.PreventionRider
-preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets controller source kind) =
+preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets controller source kind obligation) =
   PreventionRider.MkPreventionRider
     <$> traverse (storedEffect c) effects
     <*> traverseSlots c (traverseSet (storedRecipient c)) targets
     <*> pure controller
     <*> storedObject c source
     <*> pure kind
+    <*> pure obligation
 
 -- | A pending entry effect's children: the entering object and what it runs.
 pendingEntryEffectChildren :: (Applicative f) => StoredChildren f -> PendingEntryEffect.PendingEntryEffect -> f PendingEntryEffect.PendingEntryEffect

@@ -1051,6 +1051,12 @@ data Prompt r where
   -- many times it has run, so two asks of one loop differ. Answers as
   -- Response.ChoseRepeat.
   ChooseRepeat :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
+  -- | CR 615.5 / 608.2d: whether a shield's optional additional effect, whose
+  -- source the first ObjectId names, runs for the damage it prevented from the
+  -- source the second names, the Natural being that amount. Elided where
+  -- Parun.Engine.Resolve.Common.clauseIsImpossible leaves nothing to choose.
+  -- Answers as Response.ChosePreventionRider.
+  ChoosePreventionRider :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
   -- | CR 613.7m: the relative order of the timestamps one player's objects
   -- receive at one moment, first named stamped earlier; asked by
   -- Parun.Engine.Restamp.order, per group in APNAP order, for two or more not

@@ -8,11 +8,13 @@ import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.Recipient as Recipient
+import qualified Parun.Codec.RiderObligation as RiderObligation
 import qualified Parun.Codec.StackObjectKind as StackObjectKind
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.PreventionRider as PreventionRider
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.SlotName as SlotName
 
 -- | The snapshotted target map is keyed by a slot name, which is a Text newtype,
@@ -25,11 +27,13 @@ codec = Fields.object $ do
   controller <- Fields.required "controller" PlayerId.codec PreventionRider.controller
   source <- Fields.required "source" ObjectId.codec PreventionRider.source
   kind <- Fields.defaulted "kind" Nothing (Common.maybe StackObjectKind.codec) PreventionRider.kind
+  obligation <- Fields.defaulted "obligation" RiderObligation.Mandatory RiderObligation.codec PreventionRider.obligation
   pure
     PreventionRider.MkPreventionRider
       { PreventionRider.effects = effects,
         PreventionRider.targets = targets,
         PreventionRider.controller = controller,
         PreventionRider.source = source,
-        PreventionRider.kind = kind
+        PreventionRider.kind = kind,
+        PreventionRider.obligation = obligation
       }

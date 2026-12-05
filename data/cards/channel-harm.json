@@ -28,6 +28,7 @@
                       "duration": {
                         "type": "UntilEndOfTurn"
                       },
+                      "riderObligation": "Optional",
                       "riders": [
                         {
                           "type": "DealDamage",

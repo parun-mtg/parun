@@ -28,6 +28,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.Timestamp as Timestamp
@@ -117,7 +118,8 @@ spec s = Spec.describe s "Parun.Codec.ActiveReplacement" $ do
                   PreventionRider.targets = Map.empty,
                   PreventionRider.controller = PlayerId.MkPlayerId 5,
                   PreventionRider.source = ObjectId.MkObjectId 4,
-                  PreventionRider.kind = Nothing
+                  PreventionRider.kind = Nothing,
+                  PreventionRider.obligation = RiderObligation.Mandatory
                 },
           ActiveReplacement.slots =
             Map.singleton

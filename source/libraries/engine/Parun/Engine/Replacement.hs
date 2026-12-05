@@ -175,6 +175,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.ReplacementProvenance as ReplacementProvenance
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Types.Scaling as Scaling
@@ -542,7 +543,8 @@ printedRider src you re = case re of
               PreventionRider.targets = Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject src)),
               PreventionRider.controller = controller,
               PreventionRider.source = src,
-              PreventionRider.kind = Nothing
+              PreventionRider.kind = Nothing,
+              PreventionRider.obligation = RiderObligation.Mandatory
             }
   _ -> Nothing
 
