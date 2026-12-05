@@ -18,6 +18,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.ActivationProhibition as ActivationProhibition
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
@@ -1424,7 +1425,7 @@ exclusions declared slot =
         Filter.Type.Not (Filter.Type.IsBound name) | Set.member name declared -> Just name
         _ -> Nothing
       (named, rest) = List.partition (Maybe.isJust . excluded) conjuncts
-   in if all (Set.disjoint declared . Filter.boundSlots) rest then Just (Set.fromList (Maybe.mapMaybe excluded named)) else Nothing
+   in if all (Set.disjoint declared . BoundSlots.boundSlots) rest then Just (Set.fromList (Maybe.mapMaybe excluded named)) else Nothing
 
 -- CR 601.2c: the slots whose members the joint check tells apart one by one --
 -- a slot whose pool names one poolSplits did not split (`split`), whose filter
@@ -1436,7 +1437,7 @@ apartSlots split slots =
   let declared = Map.keysSet slots
       unsplit = Set.difference declared split
       named slot = Set.intersection unsplit (foldMap Set.singleton (scopeSlot (TargetSlot.pool slot)))
-      filterReads slot = Set.intersection declared (foldMap Filter.boundSlots (TargetSlot.filter slot))
+      filterReads slot = Set.intersection declared (foldMap BoundSlots.boundSlots (TargetSlot.filter slot))
       gauge slot = fmap fst (membersGauge declared slots slot)
       apart name slot =
         let byPool = named slot
@@ -1770,7 +1771,7 @@ legalSetsGiven kind reader pools perspective unannounced seed source slots gs =
             -- a wide board, the values few.
             readsOtherwise =
               maybe False (`Set.member` siblings) (scopeSlot (TargetSlot.pool slot))
-                || not (Set.disjoint siblings (foldMap Filter.boundSlots (TargetSlot.filter slot)))
+                || not (Set.disjoint siblings (foldMap BoundSlots.boundSlots (TargetSlot.filter slot)))
             boundValue = boundValueUnder reader perspective unannounced source gs slot
             representatives bindingsList =
               if readsOtherwise
@@ -1847,10 +1848,10 @@ membersGauge declared slots slot = case TargetSlot.amount slot of
         gaugeSlot <- Map.lookup gauge slots
         Monad.guard
           ( boundSiblings declared slot == Set.singleton gauge
-              && Set.disjoint declared (Filter.boundSlots (Count.Type.filter count))
+              && Set.disjoint declared (BoundSlots.boundSlots (Count.Type.filter count))
               && Set.disjoint declared (foldMap QuantitySlot.allSlots (Maybe.maybeToList (SlotCount.quantity (TargetSlot.count slot)) <> Maybe.maybeToList (TargetSlot.divided slot)))
               && not (dependsOnSlot (TargetSlot.pool slot))
-              && Set.disjoint declared (foldMap Filter.boundSlots (TargetSlot.filter slot))
+              && Set.disjoint declared (foldMap BoundSlots.boundSlots (TargetSlot.filter slot))
               && not (jointlyJudged declared gaugeSlot)
           )
         pure (gauge, gaugeSlot)
@@ -1925,7 +1926,7 @@ boundSiblings declared slot =
 siblingReads :: Set.Set SlotName.SlotName -> TargetSlot.TargetSlot -> Set.Set SlotName.SlotName
 siblingReads declared slot =
   Set.union
-    (Set.intersection declared (foldMap Filter.boundSlots (TargetSlot.filter slot)))
+    (Set.intersection declared (foldMap BoundSlots.boundSlots (TargetSlot.filter slot)))
     (boundSiblings declared slot)
 
 -- Must this slot's answer be judged against what its SIBLING slots were answered
@@ -1944,7 +1945,7 @@ siblingReads declared slot =
 -- Six!'s "with different names" (togetherRefused), and its `total`, Fire Lord
 -- Sozin's "with total mana value X or less" (totalRefused).
 --
--- Filter.boundSlots is the read half, the same set Parun.Engine.Resolve's dataflow
+-- BoundSlots.boundSlots is the read half, the same set Parun.Engine.Resolve's dataflow
 -- lint folds over a mode's slots, so an atom that function does not report is one
 -- this gate does not fire for -- which is the pairing that comment insists on.
 --
@@ -1967,7 +1968,7 @@ siblingReads declared slot =
 jointlyJudged :: Set.Set SlotName.SlotName -> TargetSlot.TargetSlot -> Bool
 jointlyJudged declared slot =
   dependsOnSlot (TargetSlot.pool slot)
-    || not (Set.disjoint declared (foldMap Filter.boundSlots (TargetSlot.filter slot)))
+    || not (Set.disjoint declared (foldMap BoundSlots.boundSlots (TargetSlot.filter slot)))
     -- The third read of a sibling slot, beside the pool's and the filter's: CR
     -- 202.3's computed bound. legalSetsGiven's second pass answers such a slot
     -- against the UNION of what the named slot could take, which for a bound is a

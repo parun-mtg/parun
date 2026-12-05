@@ -41,6 +41,7 @@ import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Face as Face.Codec
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Children as Children
@@ -1810,7 +1811,7 @@ armedReads card mode =
             modal = TriggeredAbility.modal delayed
             declared = Modal.allTargetSlots modal
             own = Set.unions [Event.eventBindingSlots condition, Map.keysSet declared, foldMap perPlayerSlots declared, Resolve.definedSlots (Foldable.toList (Modal.allEffects modal))]
-        pure (Set.union (Set.fromList (triggerConditionSlots condition)) (Set.difference (foldMap (Filter.boundSlots . snd) (triggeredAbilityFilters delayed)) own))
+        pure (Set.union (Set.fromList (triggerConditionSlots condition)) (Set.difference (foldMap (BoundSlots.boundSlots . snd) (triggeredAbilityFilters delayed)) own))
     )
 
 -- What performing a hand action binds, and the whole of it:
@@ -1899,7 +1900,7 @@ entersTargetFilterReadsX face =
         TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _) <- [TriggeredAbility.condition ability]
         slot <- Map.elems (Modal.allTargetSlots (TriggeredAbility.modal ability))
         f <- Maybe.maybeToList (TargetSlot.filter slot)
-        pure (Set.member Binding.variableX (Filter.boundSlots f))
+        pure (Set.member Binding.variableX (BoundSlots.boundSlots f))
     )
 
 -- CR 700.2: does this mode count read the announced X?
@@ -4592,7 +4593,7 @@ triggerConditionSlots =
           Children.triggerNested = Const.Const . triggerConditionSlots
         }
 
--- Every SlotName a Filter reads SINGLY: Parun.Engine.Filter.singularSlots, the
+-- Every SlotName a Filter reads SINGLY: Parun.Engine.BoundSlots.singularSlots, the
 -- classification the engine's arity lint reads too. Parun.Engine.Count answers
 -- IsControllerOfBound through Parun.Engine.Filter.slotOneObject, which declines
 -- a slot naming several objects rather than picking one of them, so the atom
@@ -4608,7 +4609,7 @@ triggerConditionSlots =
 -- the argument for that, and every reader reaches this walk through
 -- framedSlotsReadSingly beside it (#2741).
 filterSlotsReadSingly :: Filter.Type.Filter Keyword.Keyword -> [SlotName.SlotName]
-filterSlotsReadSingly = Set.toList . Filter.singularSlots
+filterSlotsReadSingly = Set.toList . BoundSlots.singularSlots
 
 -- Every Count a player effect holds: the Quantities it carries.
 playerEffectCounts :: PlayerEffect.PlayerEffect -> [Count.Type.Count Quantity.Type.Quantity]
@@ -7151,7 +7152,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "CR 608.2f every such loop states it" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against printed Auras restated rather than card
   -- files, as the hand-action lint below does it. Filter.IsBound is the atom, since
-  -- Filter.boundSlots is one of the three folds targetSlotSlots joins.
+  -- BoundSlots.boundSlots is one of the three folds targetSlotSlots joins.
   Spec.it s "the lint itself catches an enchant slot naming a slot" $ do
     pacifism <- S.printingOf s registry "Pacifism"
     let face = S.combinedFace pacifism
@@ -8114,7 +8115,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
      in Spec.assertEqWith
           s
           "the pool's slot is read"
-          (Filter.boundSlots (Filter.Type.Shares (Trait.CardType Nothing) (Anchor.AnyObject (AnchorPool.BoundAt ghost) SelfInclusion.IncludesCandidate (Filter.Type.And []))))
+          (BoundSlots.boundSlots (Filter.Type.Shares (Trait.CardType Nothing) (Anchor.AnyObject (AnchorPool.BoundAt ghost) SelfInclusion.IncludesCandidate (Filter.Type.And []))))
           (Set.singleton ghost)
   -- CR 608.2h: a stored cost change's `perEach` is fixed as it is stored
   -- (Mutated Cultist's tallies), so what it counts with is read like any other
@@ -8261,7 +8262,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Quantity holds: Punishment's "with mana value X". The spell's own
         -- filters only: an activated ability's X is its own cost's (Citanul
         -- Flute), the CR 602.2b lint below.
-        filterReadsX c = any (Set.member Binding.variableX . Filter.boundSlots . snd) (modalFilters (Face.spell c))
+        filterReadsX c = any (Set.member Binding.variableX . BoundSlots.boundSlots . snd) (modalFilters (Face.spell c))
         -- CR 601.2f's reader: the spell's own reduction counting the X its
         -- additional cost announced (Torgaar, Famine Incarnate's "for each
         -- creature sacrificed this way").

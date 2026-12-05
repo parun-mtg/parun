@@ -2233,6 +2233,7 @@ library
     Parun.Engine.BlockCost
     Parun.Engine.BlockPermission
     Parun.Engine.BlockRequirement
+    Parun.Engine.BoundSlots
     Parun.Engine.Card
     Parun.Engine.Cast
     Parun.Engine.Children
