@@ -455,6 +455,15 @@ combatReplaySpec s =
         -- CR 614.1c: a transcript that runs short spends no life.
         Spec.it s "defaultAnswer declines the life payment" $
           Spec.assertEqWith s "declines" (Replay.defaultAnswer (Prompt.ChoosePayLifeOnEntry decider S.alice oid 3)) OptionalDecision.Declines
+        -- CR 614.1c / 406.4: ChoosePayLifeOnEntry's sibling, rejected both
+        -- ways for its reason.
+        Spec.it s "ChoosePutExiledOnEntry records and replays an OptionalDecision, and rejects the life payment" $ do
+          let p = Prompt.ChoosePutExiledOnEntry decider S.alice oid 2
+          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+            Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
+          Spec.assertEqWith s "a life payment is not an answer to it" (Replay.decode p (Response.ChosePayLifeOnEntry OptionalDecision.Exercises)) Nothing
+          Spec.assertEqWith s "nor is it an answer to a life payment" (Replay.decode (Prompt.ChoosePayLifeOnEntry decider S.alice oid 3) (Response.ChosePutExiledOnEntry OptionalDecision.Exercises)) Nothing
+          Spec.assertEqWith s "declines" (Replay.defaultAnswer p) OptionalDecision.Declines
         -- CR 303.4k: another OptionalDecision-valued prompt, and the first
         -- that is NOT an as-enters one -- Gift of Doom's "as this Aura is turned
         -- face up, you may attach it to a creature". The three above are rejected

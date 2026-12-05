@@ -64,6 +64,7 @@ import qualified Parun.Engine.Event.Reveal as Reveal
 import qualified Parun.Engine.Event.Status as Status
 import qualified Parun.Engine.Event.Step as Step
 import qualified Parun.Engine.Event.Trigger as Trigger
+import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -80,6 +81,7 @@ import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
 import qualified Parun.Engine.Subtype as Subtype.Engine
+import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Integer as Integer
@@ -149,6 +151,7 @@ import qualified Parun.Types.EntryRefusal as EntryRefusal
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileLink as ExileLink
+import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
@@ -2306,6 +2309,31 @@ apply settle batch applied batchPrevented candidate event =
               case answer of
                 Just returned | List.elem returned candidates -> changeZone settle returned Zone.Hand >> bought
                 _ -> declined
+            -- CR 406.4 with CR 614.1c: offered only where enough cards are in
+            -- exile -- below the count, declining is the only legal answer, so
+            -- nothing is asked -- and then picked through Target.pickPiled, the
+            -- resolution-time choice's, so a face-down card is chosen by pile
+            -- and drawn at random. Every card is picked before any moves, so
+            -- one card can't pay twice where a replacement exiles it again; the
+            -- counters are bought by the picks, not the arrivals, per Ulamog's
+            -- Despoiler's rulings. Where the candidates are exactly the count
+            -- and the controller may look at each, the picks are forced and
+            -- nothing is asked. data/scenarios/*ulamogs-despoiler-* prove it.
+            EntryPrice.PutExiledIntoGraveyard (ExiledToGraveyard.MkExiledToGraveyard count filter_) -> do
+              let candidates = Replacement.exiledOnEntry controller filter_ gs
+              answer <-
+                if Natural.length candidates < count
+                  then pure OptionalDecision.Declines
+                  else Game.choose (Prompt.ChoosePutExiledOnEntry (Decide.deciderFor controller gs) controller oid count)
+              case answer of
+                OptionalDecision.Declines -> declined
+                OptionalDecision.Exercises -> do
+                  chosen <-
+                    if Natural.length candidates == count && all (\card -> Exile.mayChoose (Just controller) card gs) candidates
+                      then pure candidates
+                      else Target.pickPiled oid controller Seq.empty count candidates
+                  _ <- changeZonesTogether settle (fmap (\card -> (card, Zone.Graveyard)) chosen)
+                  if Natural.length chosen == count then bought else declined
         pure (Just event)
       -- CR 614.1c / 119.4: "As this enters, pay any amount of life" (Phyrexian
       -- Processor), at most the cap where one is printed (Nameless Race), the

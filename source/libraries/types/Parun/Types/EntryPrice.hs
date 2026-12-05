@@ -1,6 +1,7 @@
 module Parun.Types.EntryPrice where
 
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -17,4 +18,7 @@ data EntryPrice
   | -- | CR 614.13a: return a matching permanent you control to its owner's hand
     -- (Rescuer Sphinx).
     ReturnToHand (Filter.Filter Keyword.Keyword)
+  | -- | CR 406.4: put matching cards from exile into their owners' graveyards
+    -- (Ulamog's Despoiler).
+    PutExiledIntoGraveyard ExiledToGraveyard.ExiledToGraveyard
   deriving (Eq, Ord, Show)

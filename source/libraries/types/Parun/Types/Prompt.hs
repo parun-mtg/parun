@@ -730,6 +730,10 @@ data Prompt r where
   -- so it enters untapped; not asked below N life, a zero amount excepted (CR
   -- 119.4b).
   ChoosePayLifeOnEntry :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
+  -- | CR 614.1c with CR 406.4: whether N cards are put from exile into their
+  -- owners' graveyards as the permanent enters, the cards then picked through
+  -- ChoosePile; not asked with fewer than N to choose from.
+  ChoosePutExiledOnEntry :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
   -- | CR 614.1c with CR 701.20a / 701.4a / 614.13a: which matching hand card is
   -- revealed, or permanent beheld or returned to hand, as the permanent enters
   -- to pay Parun.Types.EntryPrice's price, Nothing declining; raised at one
@@ -899,7 +903,8 @@ data Prompt r where
   -- alike. The object is the effect's source, or the one the choice is for
   -- (Effect.ChooseGroup's `about`). Answers as Response.ChosePile. The Seq is
   -- ChooseAnyNumber's. Also CR 406.4: which exiled card, or which face-down pile
-  -- to draw one out of, pays a CostComponent.PutExiledIntoGraveyard, a card the
+  -- to draw one out of, pays a CostComponent.PutExiledIntoGraveyard or is
+  -- picked at resolution or for an EntryPrice.PutExiledIntoGraveyard, a card the
   -- payer may name being a pile of one.
   ChoosePile :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (Set.Set ObjectId.ObjectId) -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Prompt (Set.Set ObjectId.ObjectId)
   -- | CR 608.2d: which one of the matching permanents a resolving effect acts

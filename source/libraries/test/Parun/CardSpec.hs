@@ -304,6 +304,7 @@ import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
+import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.ExploitTrigger as ExploitTrigger
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
@@ -4834,14 +4835,15 @@ copyExceptionFilters exception = case exception of
   -- grantedStaticAbilities, which keep its Framing (copyGrants).
   CopyException.GainAbility _ -> []
 
--- CR 614.1c's price for an untapped entry: a reveal's, a behold's or a
--- return's criterion.
+-- CR 614.1c's price for an untapped entry: a reveal's, a behold's, a
+-- return's or an exiled card's criterion.
 entryPriceFilters :: EntryPrice.EntryPrice -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 entryPriceFilters price = case price of
   EntryPrice.PayLife _ -> []
   EntryPrice.Reveal f -> unframed [f]
   EntryPrice.Behold f -> unframed [f]
   EntryPrice.ReturnToHand f -> unframed [f]
+  EntryPrice.PutExiledIntoGraveyard exiled -> unframed [ExiledToGraveyard.filter exiled]
 
 -- CR 208.2b's entry option. The P/T pair narrows nothing; the keywords reach a
 -- Filter apiece, copyExceptionFilters' road one rule over.

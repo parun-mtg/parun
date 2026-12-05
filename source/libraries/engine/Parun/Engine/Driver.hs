@@ -208,6 +208,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseUnleash _ pid _ -> Just pid
   Prompt.ChooseTribute _ pid _ _ -> Just pid
   Prompt.ChoosePayLifeOnEntry _ pid _ _ -> Just pid
+  Prompt.ChoosePutExiledOnEntry _ pid _ _ -> Just pid
   Prompt.ChooseRevealOnEntry _ pid _ _ -> Just pid
   Prompt.ChooseColor _ pid _ _ -> Just pid
   Prompt.ChooseDesignation _ pid _ _ -> Just pid
@@ -417,6 +418,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseCombatDamageOption decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseSubstitute decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChoosePayLifeOnEntry decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChoosePutExiledOnEntry decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseRevealOnEntry decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseEnlist decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseEncode decider _ _ _ -> Just (Decider.unwrap decider)
