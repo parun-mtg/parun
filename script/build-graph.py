@@ -10,8 +10,9 @@ so no module's phases overlap another's. The graph comes from the source
 tree's import lines, restricted to home modules, plus the component edges of
 parun.cabal. The critical-path model treats a component as a barrier: no module
 of it starts before every component it depends on has finished, which is how
-cabal schedules them. It ignores linking and registration, so it is a lower
-bound on a build with unlimited cores.
+cabal schedules them, and before every module it imports has. It ignores
+linking and registration, so it is a lower bound on a build with unlimited
+cores.
 """
 
 import argparse
@@ -112,7 +113,8 @@ def critical_path(stanzas, mods, seconds):
         if component in seen:
             return
         seen.add(component)
-        for dep in sorted(stanzas[component]["deps"]):
+        reached = {mods[i]["component"] for m in mods.values() if m["component"] == component for i in m["imports"]}
+        for dep in sorted((stanzas[component]["deps"] | reached) - {component}):
             if dep in stanzas:
                 visit(dep)
         order.append(component)
@@ -134,10 +136,12 @@ def critical_path(stanzas, mods, seconds):
         def done(module):
             if module in finish:
                 return finish[module]
-            preds = [p for p in mods[module]["imports"] if mods[p]["component"] == component]
+            preds = mods[module]["imports"]
             best = max(preds, key=done, default=None)
-            begin = done(best) if best else start
-            via[module] = best if best else (comp_last.get(entry) if entry else None)
+            if best and done(best) >= start:
+                begin, via[module] = done(best), best
+            else:
+                begin, via[module] = start, comp_last.get(entry) if entry else None
             finish[module] = begin + seconds.get(module, 0.0)
             return finish[module]
 
