@@ -53,6 +53,29 @@ outside both intervals. Games are also far too long for these decks: 21 to
 32 turns on average. Both are filed as #9472. Only the first matchup has
 enough games to say anything; the rest needs a full run.
 
+## Standard deck pool
+
+`data/decks/standard/<yyyy-mm>/` holds one frozen Standard snapshot for
+measuring bot changes (#11035): main decks only, from the top 8 of one
+tournament, so the lists survived the same field. A snapshot is replaced on
+purpose, never kept current; rotated cards stay in the pool, so an old one
+keeps playing.
+
+`2026-11/` is the MTGO Standard Challenge 16 of 2026-11-29 (37 players):
+
+| Deck | Finish | Style |
+| --- | --- | --- |
+| `red-deck-wins` | 1st | aggro |
+| `mono-green-landfall` | 2nd | ramp |
+| `azorius-momo` | 3rd–4th | tempo, flicker engine |
+| `azorius-control` | 3rd–4th | control |
+| `dimir-control` | 5th–8th | creature-heavy control, the midrange slot |
+
+Pairings are drawn per batch from the ten, as `precon`'s are, rather than
+fixed as `pauper`'s are: no two decks stand for the format.
+
+SMOKE
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)
