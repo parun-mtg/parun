@@ -2088,7 +2088,9 @@ graveyardCandidates pid scope filter_ gs =
   zoneCandidatesOnEntry Zone.Graveyard pid (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just pid) (Just pid) gs scope)) filter_ gs
 
 -- CR 406.4 / 614.1c: graveyardCandidates' read of every player's exile, the
--- cards an EntryPrice.PutExiledIntoGraveyard may put into a graveyard.
+-- cards an EntryPrice.PutExiledIntoGraveyard may put into a graveyard. The
+-- cr-614-13a two-Despoilers scenario proves a card re-exiled in the batch is
+-- refused.
 exiledOnEntry :: PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 exiledOnEntry pid filter_ gs = zoneCandidatesOnEntry Zone.Exile pid (Game.apnapOrder gs) filter_ gs
 
