@@ -53,6 +53,64 @@ outside both intervals. Games are also far too long for these decks: 21 to
 32 turns on average. Both are filed as #9472. Only the first matchup has
 enough games to say anything; the rest needs a full run.
 
+## Standard deck pool
+
+`data/decks/standard/<yyyy-mm>/` holds one frozen Standard snapshot for
+measuring bot changes (#11035): main decks only, from the top 8 of one
+tournament, so the lists survived the same field. A snapshot is replaced on
+purpose, never kept current; rotated cards stay in the pool, so an old one
+keeps playing.
+
+`2026-11/` is the MTGO Standard Challenge 16 of 2026-11-29 (37 players):
+
+| Deck | Finish | Style |
+| --- | --- | --- |
+| `red-deck-wins` | 1st | aggro |
+| `mono-green-landfall` | 2nd | ramp |
+| `azorius-momo` | 3rd–4th | tempo, flicker engine |
+| `azorius-control` | 3rd–4th | control |
+| `dimir-control` | 5th–8th | creature-heavy control, the midrange slot |
+
+Pairings are drawn per batch from the ten, as `precon`'s are, rather than
+fixed as `pauper`'s are: no two decks stand for the format.
+
+### Smoke run, 2026-12-05
+
+Every pairing, both seats searching at the default budget, on an optimized
+build, four at once on a shared host. Seed
+`1103500000000000000000000000000000000000000000000000000000000000`; seat 1
+plays first in odd games. Four games a pairing, short of that where
+Azorius Momo met a control deck: those games took 25 to 50 minutes each.
+Each pairing played both seats first. No game stopped or failed.
+
+| Seat 1 | Seat 2 | Wins | Won on the play | Turns |
+| --- | --- | --- | --- | --- |
+| `azorius-control` | `azorius-momo` | 1–1 | 0 of 2 | 29.0 |
+| `azorius-control` | `dimir-control` | 3–1 | 1 of 4 | 23.8 |
+| `azorius-control` | `mono-green-landfall` | 2–2 | 0 of 4 | 18.0 |
+| `azorius-control` | `red-deck-wins` | 0–4 | 2 of 4 | 13.5 |
+| `azorius-momo` | `dimir-control` | 2–1 | 3 of 3 | 22.3 |
+| `azorius-momo` | `mono-green-landfall` | 1–3 | 1 of 4 | 13.2 |
+| `azorius-momo` | `red-deck-wins` | 1–3 | 3 of 4 | 10.2 |
+| `dimir-control` | `mono-green-landfall` | 1–3 | 1 of 4 | 13.2 |
+| `dimir-control` | `red-deck-wins` | 0–4 | 2 of 4 | 11.2 |
+| `mono-green-landfall` | `red-deck-wins` | 3–1 | 3 of 4 | 13.2 |
+
+| Deck | Won |
+| --- | --- |
+| `red-deck-wins` | 12 of 16 |
+| `mono-green-landfall` | 11 of 16 |
+| `azorius-control` | 6 of 14 |
+| `azorius-momo` | 5 of 13 |
+| `dimir-control` | 3 of 15 |
+
+The seat on the play won 16 of 37. The proactive decks beat the reactive ones;
+the search bot still answering some control prompts at random (#11034) may
+explain part of it. Red Deck Wins swept both control decks, so those two
+pairings measure little until the bot plays control better; a draw over the
+ten pairings should weigh against them, or leave them out, once a full run
+confirms it.
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)
