@@ -45,7 +45,6 @@ import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Status as Event
-import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Forage as Forage
@@ -779,7 +778,7 @@ chosenPermanents purpose legal resolving controller source choice = do
     -- draws and how many; Parun.EffectLintSpec's "no random permanent pick
     -- names a chooser or an up-to count" keeps it out of card data.
     CardSelection.AtRandom -> (,) Nothing <$> Game.drawDistinct Prompt.RandomObject (maybe (List.genericLength candidates) amount (HowMany.quantity count)) candidates
-    -- CR 406.4: a face-down exiled candidate is offered by pile (onePiled);
+    -- CR 406.4: a face-down exiled candidate is offered by pile (Target.onePiled);
     -- the scenario "CR 406.4 Blight Herder names bob's face-down pile twice"
     -- proves it.
     CardSelection.ByChoice ->
@@ -789,39 +788,12 @@ chosenPermanents purpose legal resolving controller source choice = do
         controller
         legal
         chooser
-        (onePiled source earlier (\decider who pool -> Prompt.ChoosePermanent decider who source pool earlier Nothing))
+        (Target.onePiled source earlier (\decider who pool -> Prompt.ChoosePermanent decider who source pool earlier Nothing))
         (\decider who pool ceiling_ -> Prompt.ChooseAnyNumber decider who source purpose pool ceiling_ earlier)
         amount
         count
         admits
         candidates
-
--- One pick of `available` by `who`, Game.pickCounted's one ask. Where a
--- candidate is a face-down exiled card `who` may not look at, CR 406.4: each
--- candidate they may look at is offered by itself and each face-down pile as
--- the pile (Prompt.ChoosePile), a card then drawn out of it at random
--- (Prompt.RandomObject). Otherwise `byName`, through Game.chooseAmong. Both
--- elide at one option.
---
--- The pile offered, and drawn from, is its cards the instruction admits
--- (docs/decisions.md, "A resolution-time draw out of a face-down pile"), so the
--- draw always names a pick.
---
--- Unprinted: an "up to" choice over face-down exiled cards is asked by name
--- through pickCounted's `several`; MTGJSON's AtomicCards (2026-12-05) has no
--- card choosing "up to" N cards from exile but face-up ones (Ashiok, Nightmare
--- Muse). Face-down is board state, so no lint can fence it.
-onePiled :: ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> (Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt.Prompt ObjectId.ObjectId) -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game (Maybe ObjectId.ObjectId)
-onePiled source earlier byName who available = do
-  gs <- State.get
-  let hidden candidate = not (Exile.mayChoose (Just who) candidate gs) && Maybe.isJust (Exile.pileOf candidate gs)
-      pool = Set.fromList available
-      offer = ListUtils.nubOrd (fmap (\candidate -> Set.intersection pool (Target.pileOption (Just who) candidate gs)) available)
-  if any hidden available
-    then do
-      picked <- Game.chooseAmong (\decider asked offered -> Prompt.ChoosePile decider asked source offered earlier) who offer
-      Monad.join <$> traverse (Game.drawAmong Prompt.RandomObject . Set.toAscList) picked
-    else Game.chooseAmong byName who available
 
 -- CR 608.2d: may a candidate join the picks so far under a TotalCap? Each is
 -- weighed against its own projection, a negative weight counting as it is (CR
@@ -967,13 +939,13 @@ askingObjects offered forKind resolving source controller legal chosen ref = cas
   -- drawn from it. The pool's InSlot reads `legal`, so a target CR 608.2b made
   -- illegal is not among them. Zack Fair's "an Equipment that was attached to
   -- Zack Fair" is the controller's pick instead (CR 608.2d), unasked at one,
-  -- and a pool holding a face-down exiled card is offered by pile (onePiled):
+  -- and a pool holding a face-down exiled card is offered by pile (Target.onePiled):
   -- the scenario "CR 406.4 Mind Raker names bob's face-down pile" proves it.
   ObjectRef.OneAmong selection inner -> do
     pool <- askingObjects offered Nothing resolving source controller legal chosen inner
     Maybe.maybeToList <$> case selection of
       CardSelection.AtRandom -> Game.drawAmong Prompt.RandomObject pool
-      CardSelection.ByChoice -> onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
+      CardSelection.ByChoice -> Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
   -- Tovolar's "any number of Human Werewolves you control", read off a board CR
   -- 702.145c has already turned him over on.
   ObjectRef.ChosenPermanents choice -> snd <$> chosenPermanents AnyNumberOf.Permanents legal resolving controller source choice

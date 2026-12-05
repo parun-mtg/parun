@@ -161,6 +161,7 @@ import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileHaunting as ExileHaunting
+import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter.Type
@@ -1906,6 +1907,7 @@ entryRewriteReads rewrite = case rewrite of
           EntryPrice.Reveal filter_ -> ([filter_], waived)
           EntryPrice.Behold filter_ -> ([filter_], waived)
           EntryPrice.ReturnToHand filter_ -> ([filter_], waived)
+          EntryPrice.PutExiledIntoGraveyard exiled -> ([ExiledToGraveyard.filter exiled], waived)
   -- The cap, a Quantity read at the entry as the WithCounters arm's is.
   EntryRewrite.PayAnyLife cap -> ([], Foldable.toList cap)
   EntryRewrite.EntersTransformed -> ([], [])

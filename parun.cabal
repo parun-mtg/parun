@@ -979,6 +979,8 @@ library codec
     Parun.Codec.ExileCardsTotallingSpec
     Parun.Codec.ExiledPile
     Parun.Codec.ExiledPileSpec
+    Parun.Codec.ExiledToGraveyard
+    Parun.Codec.ExiledToGraveyardSpec
     Parun.Codec.ExileFromGraveyard
     Parun.Codec.ExileFromGraveyardSpec
     Parun.Codec.ExileHaunting
@@ -3606,6 +3608,7 @@ library types
     Parun.Types.ExchangeZones
     Parun.Types.ExileCardsTotalling
     Parun.Types.ExiledPile
+    Parun.Types.ExiledToGraveyard
     Parun.Types.ExileFromGraveyard
     Parun.Types.ExileHaunting
     Parun.Types.ExileLink

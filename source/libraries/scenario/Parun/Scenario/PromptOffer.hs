@@ -447,6 +447,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseExert _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
   Prompt.ChooseExplore _ _ source card -> choosing namer prompt "options" (Just source) [("card", object namer card)] yesOrNo
   Prompt.ChoosePayLifeOnEntry _ _ source life -> choosing namer prompt "options" (Just source) [("life", natural life)] yesOrNo
+  Prompt.ChoosePutExiledOnEntry _ _ source count -> choosing namer prompt "options" (Just source) [("count", natural count)] yesOrNo
   Prompt.ChooseRedirect _ _ source card -> choosing namer prompt "options" (Just source) [("card", object namer card)] yesOrNo
   -- How many times the body has run.
   Prompt.ChooseRepeat _ _ source times -> choosing namer prompt "options" (Just source) [("times", natural times)] yesOrNo

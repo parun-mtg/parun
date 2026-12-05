@@ -558,6 +558,11 @@ data Response
     -- ChoseRiot is distinct from ChoseOptional: a transcript that answered one
     -- as-enters "may" must not silently answer a different one.
     ChosePayLifeOnEntry OptionalDecision.OptionalDecision
+  | -- | CR 614.1c / 406.4: whether a permanent's controller put the exiled cards
+    -- its "as this enters, you may put" ability asked for into their owners'
+    -- graveyards (Exercises) or not (Declines). Distinct from
+    -- ChosePayLifeOnEntry for its reason.
+    ChosePutExiledOnEntry OptionalDecision.OptionalDecision
   | -- | CR 614.1c / 701.20a: the card a permanent's controller revealed from
     -- their hand to keep it from entering tapped (Nothing = declined, and it
     -- entered tapped). Distinct from ChoseCopyTarget, which is the other

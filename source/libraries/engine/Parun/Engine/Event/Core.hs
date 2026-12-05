@@ -80,6 +80,7 @@ import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
 import qualified Parun.Engine.Subtype as Subtype.Engine
+import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Integer as Integer
@@ -149,6 +150,7 @@ import qualified Parun.Types.EntryRefusal as EntryRefusal
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileLink as ExileLink
+import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
@@ -2306,6 +2308,36 @@ apply settle batch applied batchPrevented candidate event =
               case answer of
                 Just returned | List.elem returned candidates -> changeZone settle returned Zone.Hand >> bought
                 _ -> declined
+            -- CR 406.4 with CR 614.1c: offered only where enough cards are in
+            -- exile -- below the count, declining is the only legal answer, so
+            -- nothing is asked -- and then picked through Game.pickCounted with
+            -- Target.onePiled, the resolution-time choice's, so a face-down card
+            -- is chosen by pile and drawn at random, and exactly the count is
+            -- taken unasked. Every card is picked before any moves, so one card
+            -- can't pay twice where a replacement exiles it again; the counters
+            -- are bought by the picks, not the arrivals, per Ulamog's
+            -- Despoiler's rulings. data/scenarios/*ulamogs-despoiler-* prove it.
+            EntryPrice.PutExiledIntoGraveyard (ExiledToGraveyard.MkExiledToGraveyard count filter_) -> do
+              let candidates = Replacement.exiledOnEntry controller filter_ gs
+              answer <-
+                if Natural.length candidates < count
+                  then pure OptionalDecision.Declines
+                  else Game.choose (Prompt.ChoosePutExiledOnEntry (Decide.deciderFor controller gs) controller oid count)
+              case answer of
+                OptionalDecision.Declines -> declined
+                OptionalDecision.Exercises -> do
+                  (_, chosen) <-
+                    Game.pickCounted
+                      True
+                      (pure (Just controller))
+                      (Target.onePiled oid Seq.empty (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing))
+                      (\decider who pool ceiling_ -> Prompt.ChooseAnyNumber decider who oid AnyNumberOf.Permanents pool ceiling_ Seq.empty)
+                      (const count)
+                      (HowMany.Exactly (Quantity.Type.Literal (toInteger count)))
+                      Nothing
+                      candidates
+                  _ <- changeZonesTogether settle (fmap (\card -> (card, Zone.Graveyard)) chosen)
+                  if Natural.length chosen == count then bought else declined
         pure (Just event)
       -- CR 614.1c / 119.4: "As this enters, pay any amount of life" (Phyrexian
       -- Processor), at most the cap where one is printed (Nameless Race), the

@@ -3804,6 +3804,6 @@ Entries are ordered by the first rule each cites.
   announcement; at resolution nothing reverses, so the player would accept an
   instruction that then does nothing, and Blight Herder would move one card
   where two could go.
-- **Site**: `Parun.Engine.Resolve.Common.onePiled`; the scenario
+- **Site**: `Parun.Engine.Target.onePiled`; the scenario
   `cr-406-4-mind-raker-draws-only-the-opponent-s-card-out-of-a-pile-shared-by-two-owners`.
 - **Issue**: #11048.

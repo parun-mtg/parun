@@ -163,6 +163,7 @@ kindOf prompt = Text.pack $ case prompt of
   Prompt.ChooseCombatDamageOption {} -> "ChooseCombatDamageOption"
   Prompt.ChooseSubstitute {} -> "ChooseSubstitute"
   Prompt.ChoosePayLifeOnEntry {} -> "ChoosePayLifeOnEntry"
+  Prompt.ChoosePutExiledOnEntry {} -> "ChoosePutExiledOnEntry"
   Prompt.ChooseRevealOnEntry {} -> "ChooseRevealOnEntry"
   Prompt.ChooseEnlist {} -> "ChooseEnlist"
   Prompt.ChooseEncode {} -> "ChooseEncode"

@@ -217,6 +217,7 @@ encode p answer = case p of
   Prompt.ChooseCombatDamageOption {} -> Response.ChoseCombatDamageOption answer
   Prompt.ChooseSubstitute {} -> Response.ChoseSubstitute answer
   Prompt.ChoosePayLifeOnEntry {} -> Response.ChosePayLifeOnEntry answer
+  Prompt.ChoosePutExiledOnEntry {} -> Response.ChosePutExiledOnEntry answer
   Prompt.ChooseRevealOnEntry {} -> Response.ChoseRevealOnEntry answer
   Prompt.ChooseEnlist {} -> Response.ChoseEnlist answer
   Prompt.ChooseEncode {} -> Response.ChoseEncode answer
@@ -615,6 +616,9 @@ decode p response = case p of
     _ -> Nothing
   Prompt.ChoosePayLifeOnEntry {} -> case response of
     Response.ChosePayLifeOnEntry d -> Just d
+    _ -> Nothing
+  Prompt.ChoosePutExiledOnEntry {} -> case response of
+    Response.ChosePutExiledOnEntry d -> Just d
     _ -> Nothing
   Prompt.ChooseRevealOnEntry {} -> case response of
     Response.ChoseRevealOnEntry m -> Just m
@@ -1258,6 +1262,9 @@ defaultAnswer p = case p of
   -- enters tapped" -- and it is the half that spends nothing, so a transcript
   -- that ran out cannot drain a life total a real game never spent.
   Prompt.ChoosePayLifeOnEntry {} -> OptionalDecision.Declines
+  -- CR 614.1c: declining, for ChoosePayLifeOnEntry's reason above -- the half
+  -- that moves no card.
+  Prompt.ChoosePutExiledOnEntry {} -> OptionalDecision.Declines
   -- CR 614.1c: declining, for ChoosePayLifeOnEntry's reason above -- it is the
   -- branch the card states as its default, and the half that shows nobody a card.
   Prompt.ChooseRevealOnEntry {} -> Nothing

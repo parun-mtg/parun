@@ -263,6 +263,7 @@ import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileHaunting as ExileHaunting
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
+import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ExploitTrigger as ExploitTrigger
 import qualified Parun.Types.Face as Face
@@ -2709,6 +2710,7 @@ entryPriceChildren c price = case price of
   EntryPrice.Reveal filter_ -> EntryPrice.Reveal <$> replacementFilter c filter_
   EntryPrice.Behold filter_ -> EntryPrice.Behold <$> replacementFilter c filter_
   EntryPrice.ReturnToHand filter_ -> EntryPrice.ReturnToHand <$> replacementFilter c filter_
+  EntryPrice.PutExiledIntoGraveyard (ExiledToGraveyard.MkExiledToGraveyard count filter_) -> EntryPrice.PutExiledIntoGraveyard . ExiledToGraveyard.MkExiledToGraveyard count <$> replacementFilter c filter_
 
 -- | What a damage replacement or prevention does (CR 614.1a, 615.1a).
 damageRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> DamageRewrite.DamageRewrite effect -> f (DamageRewrite.DamageRewrite effect)

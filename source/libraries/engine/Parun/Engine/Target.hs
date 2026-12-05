@@ -4,6 +4,7 @@ import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -47,6 +48,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.Dividing as Dividing
@@ -2560,6 +2562,34 @@ pileOption :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameStat
 pileOption perspective candidate gs
   | Exile.mayChoose perspective candidate gs = Set.singleton candidate
   | otherwise = maybe (Set.singleton candidate) (\pile -> Set.fromList (pileMembers perspective pile gs)) (Exile.pileOf candidate gs)
+
+-- One pick of `available` by `who`, Game.pickCounted's one ask. Where a
+-- candidate is a face-down exiled card `who` may not look at, CR 406.4: each
+-- candidate they may look at is offered by itself and each face-down pile as
+-- the pile (Prompt.ChoosePile), a card then drawn out of it at random
+-- (Prompt.RandomObject). Otherwise `byName`, through Game.chooseAmong. Both
+-- elide at one option. Parun.Engine.Resolve.Common's resolution-time choices
+-- and Parun.Engine.Event.Core's EntryPrice.PutExiledIntoGraveyard ask it.
+--
+-- The pile offered, and drawn from, is its cards the instruction admits
+-- (docs/decisions.md, "A resolution-time draw out of a face-down pile"), so the
+-- draw always names a pick.
+--
+-- Unprinted: an "up to" choice over face-down exiled cards is asked by name
+-- through pickCounted's `several`; MTGJSON's AtomicCards (2026-12-05) has no
+-- card choosing "up to" N cards from exile but face-up ones (Ashiok, Nightmare
+-- Muse). Face-down is board state, so no lint can fence it.
+onePiled :: ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> (Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt.Prompt ObjectId.ObjectId) -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game (Maybe ObjectId.ObjectId)
+onePiled source earlier byName who available = do
+  gs <- State.get
+  let hidden candidate = not (Exile.mayChoose (Just who) candidate gs) && Maybe.isJust (Exile.pileOf candidate gs)
+      pool = Set.fromList available
+      offer = ListUtils.nubOrd (fmap (\candidate -> Set.intersection pool (pileOption (Just who) candidate gs)) available)
+  if any hidden available
+    then do
+      picked <- Game.chooseAmong (\decider asked offered -> Prompt.ChoosePile decider asked source offered earlier) who offer
+      Monad.join <$> traverse (Game.drawAmong Prompt.RandomObject . Set.toAscList) picked
+    else Game.chooseAmong byName who available
 
 -- CR 601.2c: is this answer a legal filling of these slots? Each slot answered
 -- with a number of targets its count allows, nothing named that was not offered,
