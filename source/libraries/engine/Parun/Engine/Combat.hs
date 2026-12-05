@@ -1560,7 +1560,8 @@ blockerCountsAllowedGiven most pcs declaration gs =
 -- blockDeclarationAllowed.
 pairAllowed :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 pairAllowed candidates attackers blocker attacker gs =
-  pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks candidates attackers gs, RulePermission.reachWaived candidates attackers gs) candidates attackers blocker attacker gs
+  let reaching = RulePermission.reachWaived candidates attackers gs
+   in pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching) candidates attackers blocker attacker gs
 
 -- pairAllowed against a pre-projected board: this is asked once per (blocker,
 -- attacker) PAIR, so each evasion read would otherwise be a fresh gather in a
@@ -1571,7 +1572,8 @@ pairAllowed candidates attackers blocker attacker gs =
 -- pair, decided for every pair by CombatRestriction.barredBlocks. An EMPTY
 -- set is a board stating no such restriction rather than a cache miss.
 -- `reaching` is the pairs a permission lets block as though the blocker had
--- reach (CR 702.9b; RulePermission.reachWaived), on the same terms.
+-- reach (CR 702.9b; RulePermission.reachWaived), on the same terms; `barred`
+-- already reads such a pair's blocker with reach (CR 609.4).
 pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred, reaching) candidates attackers blocker attacker gs =
   -- CR 509.1a: the blocker must be one this player could block with at all, and
@@ -1951,7 +1953,7 @@ blockScopeGiven board pid gs =
                 Monad.guard (not (Set.member attacker (Map.findWithDefault Set.empty blocker piles)))
                 pure (blocker, attacker)
             )
-      barred = Set.union unpiled (CombatRestriction.barredBlocks (concatMap snd seats) attackers gs)
+      barred = Set.union unpiled (CombatRestriction.barredBlocks reaching candidates attackers gs)
       limit = foldMap (\p -> CombatRestriction.blockLimit (Just p) gs) side
       most = Map.unionsWith (<>) (fmap (\p -> CombatRestriction.blockedLimits (Just p) (attackersOn p gs) gs) side)
       candidates = concatMap snd seats

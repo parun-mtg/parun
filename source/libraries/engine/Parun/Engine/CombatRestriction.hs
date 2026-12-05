@@ -81,6 +81,7 @@ import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Prohibition as Prohibition
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -1181,8 +1182,8 @@ subjectOf cr = case cr of
 -- The power is read off the full projection (CR 613), as skulk's is in
 -- Parun.Engine.Combat.skulkAllowsGiven, and read at the moment the declaration is
 -- checked -- CR 509.1b's second paragraph is what says nothing re-checks it after.
-cantBeBlockedBy :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
-cantBeBlockedBy defending blockers attackers gs =
+cantBeBlockedBy :: Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
+cantBeBlockedBy reaching defending blockers attackers gs =
   let -- One whole-board projection and one grant walk for the whole walk, both
       -- unforced until some permanent actually reaches `named`.
       pcs = Projection.projectAll gs
@@ -1217,7 +1218,7 @@ cantBeBlockedBy defending blockers attackers gs =
                       Filter.carrierStickers = Game.stickersOn attacker gs
                     }
                 PairwiseFrame.Source -> stating
-              matched attacker blocker = Filter.matches (context attacker) (Projection.viewOfObject blocker gs) wanted
+              matched attacker blocker = Filter.matches (context attacker) (blockerView reaching blocker attacker gs) wanted
               barred attacker = fmap (\blocker -> (blocker, attacker)) (filter (matched attacker) blockers)
               -- CR 116.2d, `restrictedIn`'s filter on this arm's subject: the
               -- ATTACKERS are what the sentence restricts, so it is their
@@ -1240,12 +1241,29 @@ cantBeBlockedBy defending blockers attackers gs =
 -- differ once a teammate's creature blocks under the shared team turns option
 -- (CR 805.10d), or once a block is switched. Parun.CombatSpec's
 -- DefendingPlayerOfBlockGate group is the proof.
-barredBlocks :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
-barredBlocks blockers attackers gs =
+--
+-- `reaching` is the pairs a permission lets block as though the blocker had
+-- reach (Parun.Engine.RulePermission.reachWaived): CR 609.4 reads the blocker
+-- with reach for that pair's restrictions too. data/scenarios's
+-- dragon-hunter-blocks-a-dragon-past-sidar-kondo is the proof.
+barredBlocks :: Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
+barredBlocks reaching blockers attackers gs =
   let seatOf attacker = Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere attacker gs
       bySeat = Map.fromListWith (flip (<>)) (fmap (\attacker -> (seatOf attacker, [attacker])) attackers)
-      atSeat (seat, theirs) = Set.union (cantBeBlockedBy seat blockers theirs gs) (cantBlockCreatures seat blockers theirs gs)
-   in Set.unions (storedEvasions blockers attackers gs : fmap atSeat (Map.toList bySeat))
+      atSeat (seat, theirs) = Set.union (cantBeBlockedBy reaching seat blockers theirs gs) (cantBlockCreatures reaching seat blockers theirs gs)
+   in Set.unions (storedEvasions reaching blockers attackers gs : fmap atSeat (Map.toList bySeat))
+
+-- CR 609.4: the blocker's view, with reach for a pair in `reaching`.
+blockerView :: Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Filter.View
+blockerView reaching blocker attacker gs =
+  let view = Projection.viewOfObject blocker gs
+   in if Set.member (blocker, attacker) reaching
+        then view {Filter.keywords = withReach (Filter.keywords view)}
+        else view
+
+-- CR 609.4: a keyword map as though it had reach.
+withReach :: Map.Map Keyword.Type.Keyword Natural.Natural -> Map.Map Keyword.Type.Keyword Natural.Natural
+withReach = Map.insertWith max Keyword.Type.Reach 1
 
 -- CR 509.1b / 611.2c: every (blocker, attacker) pair a stored,
 -- resolution-generated "can't be blocked" forbids -- Veiling Oddity's
@@ -1266,11 +1284,11 @@ barredBlocks blockers attackers gs =
 -- by creatures in the same sector" compares each blocker with the attacker it
 -- would block. Parun.SpaceSculptorSpec's "CR 702.158e Space Beleren's +1 lets a
 -- creature be blocked only from its own sector" is the proof.
-storedEvasions :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
-storedEvasions blockers attackers gs =
+storedEvasions :: Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
+storedEvasions reaching blockers attackers gs =
   let evading active =
         let context = Projection.sourceContext gs (Just (ActiveEvasion.controller active)) (ActiveEvasion.source active)
-            barredFrom attacker = filter (\blocker -> Filter.matches (Projection.pairwiseContext gs attacker) (Projection.viewOfObject blocker gs) (ActiveEvasion.blockers active)) blockers
+            barredFrom attacker = filter (\blocker -> Filter.matches (Projection.pairwiseContext gs attacker) (blockerView reaching blocker attacker gs) (ActiveEvasion.blockers active)) blockers
          in do
               attacker <- filter (\oid -> Filter.matches context (Projection.viewOfObject oid gs) (ActiveEvasion.affected active)) attackers
               blocker <- barredFrom attacker
@@ -1286,11 +1304,15 @@ storedEvasions blockers attackers gs =
 -- Ironclaw Curse's "the enchanted creature's toughness" compare against the
 -- blocker. Both read off the projection (CR 613), at the moment the
 -- declaration is checked.
-cantBlockCreatures :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
-cantBlockCreatures defending blockers attackers gs =
+cantBlockCreatures :: Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
+cantBlockCreatures reaching defending blockers attackers gs =
   let pcs = Projection.projectAll gs
       grants = Projection.controlGrants gs
       named source affected creature = Projection.affectsOn pcs grants source creature affected gs
+      -- CR 609.4: `named` with the blocker projected with reach, `blockerView`'s
+      -- reading for the affected set (Sidar Kondo of Jamuraa's "without flying
+      -- or reach").
+      namedReaching source affected creature = Projection.affectsOn (Map.adjust (\pc -> pc {PC.keywords = withReach (PC.keywords pc)}) creature pcs) grants source creature affected gs
       fromRestriction (source, changes, restriction) = case blocksNot restriction of
         Nothing -> []
         Just (affected, criterion) ->
@@ -1298,11 +1320,17 @@ cantBlockCreatures defending blockers attackers gs =
               wanted = if null changes then criterion else Filter.rewrite changes criterion
               context = Projection.pairwiseContext gs
               matched blocker attacker = Filter.matches (context blocker) (Projection.viewOfObject attacker gs) wanted
-              barred blocker = fmap (\attacker -> (blocker, attacker)) (filter (matched blocker) attackers)
+              -- Asked once per blocker each way, lazily: a board with no
+              -- permission in force never projects a blocker with reach.
+              barred blocker =
+                let plain = named source subject blocker
+                    lent = namedReaching source subject blocker
+                    applies attacker = if Set.member (blocker, attacker) reaching then lent else plain
+                 in fmap (\attacker -> (blocker, attacker)) (filter (\attacker -> applies attacker && matched blocker attacker) attackers)
               -- CR 116.2d, `cantBeBlockedBy`'s filter with the BLOCKERS as the
               -- subject; a regression fence for its reason.
               unignored blocker = not (IgnoredAbility.ignoredForSubject blocker source (RuleAbilities.Engine.nameOf restriction) gs)
-           in concatMap barred (filter (\blocker -> named source subject blocker && unignored blocker) blockers)
+           in concatMap barred (filter unignored blockers)
    in Set.fromList (concatMap fromRestriction (inForce defending gs))
 
 -- CR 508.1c through CR 802.3a: which (creature, player, kind) rows an effect in

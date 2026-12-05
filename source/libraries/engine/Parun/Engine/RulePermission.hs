@@ -46,7 +46,12 @@ waivers candidates gs = Map.fromListWith (liftA2 Set.union) (fmap (\(candidate, 
 -- CR 702.9b / 702.17b: which (blocker, attacker) pairs among `blockers` and
 -- `attackers` a permission in force lifts flying's evasion for (Dragon Hunter),
 -- its attackers filter matched in the blocker's context (CR 509.1a), as
--- Parun.Engine.BlockCost matches its own.
+-- Parun.Engine.BlockCost matches its own. CombatRestriction.barredBlocks reads
+-- each pair's blocker with reach too (CR 609.4).
+--
+-- Unprinted: an against on this waiver would need a reach keyed by the
+-- attacker's defending player; Parun.FilterPositionLintSpec's "CR 508.1b no
+-- card writes an against on a waiver attacking does not ask" keeps it out.
 reachWaived :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
 reachWaived blockers attackers gs = Set.fromList $ do
   (blocker, RuleWaiver.FlyingEvasion, _, wanted) <- granted blockers gs
