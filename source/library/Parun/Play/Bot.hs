@@ -488,7 +488,7 @@ weighted options = do
 
 -- | How many ways to choose k of n.
 choose :: Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural
-choose n k = product [n - k + 1 .. n] `div` product [1 .. k]
+choose n k = div (product [n - k + 1 .. n]) (product [1 .. k])
 
 -- | How many partitions a set of n items has.
 bell :: Natural.Type.Natural -> Natural.Type.Natural

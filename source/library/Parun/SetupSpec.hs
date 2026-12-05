@@ -810,12 +810,12 @@ sparing oid p = case p of
 -- The printings representing `oid` on `gs`, which for a melded permanent is CR
 -- 701.42a's two cards and for anything else is nothing.
 componentsOn :: Maybe ObjectId.ObjectId -> GameState.GameState -> [PrintingId.PrintingId]
-componentsOn oid gs = foldMap (fmap Game.printingOfComponent . Foldable.toList . Game.componentsOf . Object.source) (oid >>= (`Game.lookupObject` gs))
+componentsOn oid gs = foldMap (fmap Game.printingOfComponent . Foldable.toList . Game.componentsOf . Object.source) (oid >>= (\x -> Game.lookupObject x gs))
 
 -- What each of `oids` is made of on `gs`, for an assertion that a component card
 -- came back as an ordinary card object of its own.
 sourcesOf :: [ObjectId.ObjectId] -> GameState.GameState -> [Source.Source]
-sourcesOf oids gs = Maybe.mapMaybe (fmap Object.source . (`Game.lookupObject` gs)) oids
+sourcesOf oids gs = Maybe.mapMaybe (fmap Object.source . (\x -> Game.lookupObject x gs)) oids
 
 subgameSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
@@ -841,7 +841,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         -- enter the subgame, not who goes first.
         sub = Setup.subgameStateFrom S.alice g2
     Spec.assertEqWith s "the subgame pool holds exactly the 2 library cards" (Map.size (GameState.objects sub)) 2
-    Spec.assertEqWith s "every subgame object is one of the 2 library cards" (all (`elem` toLib) (Map.keys (GameState.objects sub))) True
+    Spec.assertEqWith s "every subgame object is one of the 2 library cards" (all (\x -> elem x toLib) (Map.keys (GameState.objects sub))) True
     Spec.assertEqWith s "the subgame battlefield is empty (nothing but the library entered)" (Set.null (GameState.battlefield sub)) True
     Spec.assertEqWith s "the subgame nextObjectId is inherited from the parent" (Bookkeeping.nextObjectId (GameState.bookkeeping sub)) (Bookkeeping.nextObjectId (GameState.bookkeeping g2))
     Spec.assertEqWith s "the subgame is a fresh game at turn 1" (TurnRegisters.turnNumber (GameState.turn sub)) 1
@@ -953,7 +953,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         (_, seated) = Engine.runGamePure S.identityAnswer sub0 (Setup.startGameFromCards S.performer Set.empty)
         departedSub = dirtyPool (S.departs Departure.Type.Lost S.bob seated)
         after = Setup.funnelBack departedSub parent
-        libraryObjects pid = Maybe.mapMaybe (`Game.lookupObject` after) (Game.zoneMembers Zone.Library pid after)
+        libraryObjects pid = Maybe.mapMaybe (\x -> Game.lookupObject x after) (Game.zoneMembers Zone.Library pid after)
         everyone = concatMap libraryObjects [S.alice, S.bob, S.carol]
     -- The discriminators: both pools genuinely carry state going in, and both
     -- genuinely deliver cards to a library.
@@ -1259,7 +1259,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         after = Setup.funnelBack departedSub (Setup.applyCrossings departedSub parent)
     Spec.assertEqWith s "the subgame really did mint him a copy" (Maybe.isJust minted) True
     Spec.assertEqWith s "the subgame really was multiplayer, so CR 800.4a's removal fired" (Departure.continuesAfterDeparture departedSub) True
-    Spec.assertEqWith s "CR 800.4a: the subgame's copy left with him" (fmap (any (`Map.member` GameState.objects departedSub)) minted) (Just False)
+    Spec.assertEqWith s "CR 800.4a: the subgame's copy left with him" (fmap (any (\x -> Map.member x (GameState.objects departedSub))) minted) (Just False)
     Spec.assertEqWith s "CR 730.4a: the main game's copy left when the subgame took it" (Map.member bobsId (GameState.objects after)) False
     Spec.assertEqWith s "so bob owns nothing in the main game afterwards" (Map.keys (Map.filter (\o -> Object.owner o == S.bob) (GameState.objects after))) []
     Spec.assertEqWith s "and his pool, which no wish reached, is still empty" (fmap Player.outsideTheGame (Map.lookup S.bob (GameState.players after))) (Just Map.empty)
@@ -1555,7 +1555,7 @@ pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
         handNames = cardNames (Game.zoneMembers Zone.Hand S.alice after) after
     Spec.assertEqWith s "alice is offered both as the subgame starts, and the resolving Shahrazad" (offersOf asked) [OfferedExile 1 S.alice ["Lightning Bolt", "Shahrazad", "Shock"] 0 2]
     Spec.assertEqWith s "taken, both are exiled in the subgame, linked by the name" (linkedAt 1 asked) (Just [("Lightning Bolt", "Arcane Savant"), ("Shock", "Arcane Savant")])
-    Spec.assertEqWith s "CR 730.5 after the subgame, both are in her main-game library" (filter (`elem` ["Lightning Bolt", "Shock"]) (List.sort libraryNames)) ["Lightning Bolt", "Shock"]
+    Spec.assertEqWith s "CR 730.5 after the subgame, both are in her main-game library" (filter (\x -> elem x ["Lightning Bolt", "Shock"]) (List.sort libraryNames)) ["Lightning Bolt", "Shock"]
     Spec.assertEqWith s "CR 730.4a the Shock left her main-game hand" (filter (== "Shock") handNames) []
     Spec.assertEqWith s "CR 400.11b the Bolt stays out of her sideboard" (poolNames S.alice after) [("Mountain", 1)]
     Spec.assertEqWith s "and the main game has nothing exiled before it" (GameState.exiledBeforeGame after) Map.empty

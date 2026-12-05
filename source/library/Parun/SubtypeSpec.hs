@@ -78,8 +78,7 @@ families =
 -- Subtype.Engine.printedOnly.
 inFamily :: [CardType.CardType] -> Subtype.Subtype -> Bool
 inFamily cardTypes subtype =
-  Set.fromList cardTypes `Set.isSubsetOf` Subtype.Engine.correlatedCardTypes subtype
-    && Subtype.Engine.inRules subtype
+  Set.isSubsetOf (Set.fromList cardTypes) (Subtype.Engine.correlatedCardTypes subtype) && Subtype.Engine.inRules subtype
 
 enumerate :: (Bounded a, Enum a) => [a]
 enumerate = [minBound .. maxBound]

@@ -123,7 +123,7 @@ settleCoins reflip flipper settled called stated = do
   let calls = concatMap (\(call, faces) -> fmap (const call) faces) landed
       reflipping faces = do
         let coins = zip calls (NonEmpty.toList faces)
-            places = fmap fst (filter (\(place, coin) -> coin `notElem` List.genericTake place coins) (zip [0 :: Natural.Type.Natural ..] coins))
+            places = fmap fst (filter (\(place, coin) -> notElem coin (List.genericTake place coins)) (zip [0 :: Natural.Type.Natural ..] coins))
         again <- reflip flipper faces places
         case again of
           Nothing -> pure (NonEmpty.toList faces)

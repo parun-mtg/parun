@@ -598,7 +598,7 @@ newGame perform matchup = do
   Monad.forM_ (NonEmpty.toList matchup) $ \(pid, _) -> do
     Event.shuffleLibrary pid
     -- CR 718.2 / 901.3 / 904.3 / 103.3a.
-    Monad.forM_ ownDecks (`Game.shuffleSideDeck` pid)
+    Monad.forM_ ownDecks (\x -> Game.shuffleSideDeck x pid)
   -- CR 901.15a / 103.3a: the communal planar deck, once every seat's cards are
   -- in it.
   Monad.when communal $ do
@@ -897,7 +897,7 @@ startGameFromCards perform exemptions = do
   -- CR 901.15c: the rebuild regrouped the planar cards by owner.
   State.modify' Planechase.gather
   -- CR 103.3a / 730.2a.
-  Monad.forM_ owners (\pid -> Monad.forM_ [minBound .. maxBound] (`Game.shuffleSideDeck` pid))
+  Monad.forM_ owners (\pid -> Monad.forM_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
   -- CR 103.1c after CR 728.1a's determination: a conspiracy stays in the
   -- command zone through a restart (CR 315.3), so it claims again.
   claimStartingPlayer
@@ -1043,7 +1043,7 @@ claimStartingPlayer = do
   -- CR 315.6: a conspiracy's controller is its owner, so the owner-indexed
   -- command zone is the controller's. The face the card shows (Game.faceOf),
   -- so a face-down conspiracy claims nothing (CR 315.5, 315.5b).
-  let claims pid = any (maybe False Face.claimsStartingPlayer . (`Game.faceOf` gs)) (Game.zoneMembers Zone.Command pid gs)
+  let claims pid = any (maybe False Face.claimsStartingPlayer . (\x -> Game.faceOf x gs)) (Game.zoneMembers Zone.Command pid gs)
   starter <- Game.drawAmong Prompt.RandomFirstPlayer (filter claims (Game.stillPlayingInOrder gs))
   Monad.forM_ starter $ \pid ->
     State.modify'
@@ -1113,7 +1113,7 @@ randomTeamFirst = do
           && not (GameSettings.twoHeadedGiant settings)
           && not (GameSettings.alternatingTeams settings)
           && Map.null (Emperors.unwrap (GameSettings.emperors settings))
-          && not (any (`Archenemy.isArchenemy` gs) order)
+          && not (any (\x -> Archenemy.isArchenemy x gs) order)
   Monad.when teamVsTeam $ do
     drawn <- Game.drawAmong Prompt.RandomFirstPlayer (teamStarters (GameSettings.teams settings) order)
     Monad.forM_ drawn $ \starter ->
@@ -1139,9 +1139,9 @@ teamStarters teams order =
   let opening = Map.fromListWith (\_ earlier -> earlier) (fmap (\(seat, team) -> (team, seat)) (Seating.openings teams order))
       starterOf team open =
         let run = Game.rotateTo open (filter ((== Just team) . Teams.teamOf teams) order)
-         in Maybe.listToMaybe (drop (length run `div` 2) run)
+         in Maybe.listToMaybe (drop (div (length run) 2) run)
       starters = Map.elems (Map.mapMaybeWithKey starterOf opening)
-   in filter (`elem` starters) order
+   in filter (\x -> elem x starters) order
 
 -- CR 103.4 / CR 728.1 / CR 730.2: put every player back to a new game's
 -- starting state for the two paths that rebuild a game in place (restart and
@@ -1313,7 +1313,7 @@ restartGame perform exempt starter = do
             -- CR 902.4: the modifier is read off `gs`, the board the restart
             -- starts from, where CR 313.2 has kept every vanguard card since the
             -- game began -- and startGameFromCards leaves it there.
-            GameState.players = resetPlayers (MatchScope.settings (GameState.match gs)) (length order) (`lifeModifierOf` gs) (GameState.players gs),
+            GameState.players = resetPlayers (MatchScope.settings (GameState.match gs)) (length order) (\x -> lifeModifierOf x gs) (GameState.players gs),
             -- CR 728.4: the game the caller was running has been replaced.
             -- Engine.priorityLoop and Engine.runStep read this and unwind to
             -- the rebuilt turn 1 rather than granting priority.
@@ -1499,7 +1499,7 @@ subgameStateFrom starter parent =
           -- holds every vanguard card at this point -- `cmdIds` below is what
           -- moves them into the subgame, and it is computed from the same board.
           -- CR 103.4e likewise: the archenemy's scheme deck is the one moving in.
-          GameState.players = resetPlayers (MatchScope.settings (GameState.match parent)) (length order) (`lifeModifierOf` parent) (GameState.players parent),
+          GameState.players = resetPlayers (MatchScope.settings (GameState.match parent)) (length order) (\x -> lifeModifierOf x parent) (GameState.players parent),
           GameState.outsideObjects = outside,
           -- CR 730.2c, above. startGameFromCards keeps them here rather than
           -- funnelling them into a library, which is CR 903.6 for the subgame.
@@ -1731,7 +1731,7 @@ funnelBack finalSub parent =
               (_, identity) <- Ante.cardsOf obj
               pure (identity, Object.owner obj)
           )
-      ownerLeftWith obj = Object.identity obj >>= (`Map.lookup` departedOwners)
+      ownerLeftWith obj = Object.identity obj >>= (\x -> Map.lookup x departedOwners)
       leftWithNewOwner oid = Maybe.isJust (Map.lookup oid (GameState.objects parent) >>= ownerLeftWith)
       departedIds = Set.filter (\oid -> removedByDeparture oid || leftWithNewOwner oid) movedIds
       fromParent ids = fmap (\obj -> maybe obj (\owner -> obj {Object.owner = owner}) (ownerLeftWith obj)) (Map.restrictKeys (GameState.objects parent) ids)

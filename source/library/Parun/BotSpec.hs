@@ -424,7 +424,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "any number" (spread MoveSpread.AnyNumber) (moving (const True))
     Spec.assertEqWith s "one or more" (spread MoveSpread.AtLeastOne) (moving (/= (0, 0)))
     Spec.assertEqWith s "exactly" (spread MoveSpread.Exactly) (moving (== (2, 1)))
-    Spec.assertEqWith s "one kind" (spread (MoveSpread.OneKind 2)) (moving (`elem` [(2, 0), (0, 1)]))
+    Spec.assertEqWith s "one kind" (spread (MoveSpread.OneKind 2)) (moving (\x -> elem x [(2, 0), (0, 1)]))
     Spec.assertEqWith s "up to one" (spread MoveSpread.UpToOne) (moving (\(plus, shield) -> plus + shield <= 1))
 
   Spec.it s "guesses either way" $ do

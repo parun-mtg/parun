@@ -2287,7 +2287,7 @@ collecting srcId picks victim p = case p of
   Prompt.ChooseExilesTotalling _ _ _ _ valued _ _ _ -> do
     let candidates = fmap fst valued
     State.modify' (\(taken, offers) -> (taken, offers <> [candidates]))
-    pure (Set.fromList (filter (`List.elem` picks) candidates))
+    pure (Set.fromList (filter (\x -> List.elem x picks) candidates))
   Prompt.ChooseTargets _ _ _ sets -> pure (fmap (Set.filter (== Recipient.ToCreature victim) . snd) sets)
   _ -> pure (S.identityAnswer p)
 
@@ -5114,7 +5114,7 @@ poolSize pid gs = case Game.poolOf pid gs of
 -- goes to `rest`.
 keepingOrNot :: OptionalDecision.OptionalDecision -> [ObjectId.ObjectId] -> (forall a. Prompt.Prompt a -> a) -> Prompt.Prompt r -> State.State Int r
 keepingOrNot decision wanted rest p = case p of
-  Prompt.ChooseManaSource _ _ _ candidates _ -> pure (List.find (`elem` NonEmpty.toList candidates) wanted)
+  Prompt.ChooseManaSource _ _ _ candidates _ -> pure (List.find (\x -> elem x (NonEmpty.toList candidates)) wanted)
   Prompt.ReverseManaAbilities _ player _ | player == S.alice -> do
     State.modify' (+ 1)
     pure decision
@@ -5212,7 +5212,7 @@ convokeBoard piker spider card reds greens =
 convoking :: ManaCost.ManaCost -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 convoking wanted tapped p = case p of
   Prompt.ChooseCost _ _ _ candidates _ _ -> Cost.firstOffered (filter ((== Just wanted) . Cost.Type.mana . CandidateCost.cost) candidates)
-  Prompt.ChooseTaps _ _ _ _ candidates _ -> Set.fromList (filter (`elem` tapped) candidates)
+  Prompt.ChooseTaps _ _ _ _ candidates _ -> Set.fromList (filter (\x -> elem x tapped) candidates)
   _ -> S.identityAnswer p
 
 -- Siege Wurm {5}{G}{G} Creature -- Wurm 5/5: "Convoke. Trample."
@@ -5311,7 +5311,7 @@ convokeWindowSpec s registry = Spec.describe s "Siege Wurm" $ do
           Prompt.ChooseCost _ _ _ candidates _ _ -> do
             note "substitution"
             pure (Cost.firstOffered (filter ((== Just residual) . Cost.Type.mana . CandidateCost.cost) candidates))
-          Prompt.ChooseTaps _ _ _ _ candidates n -> pure (Set.fromList (filter (`elem` (if n == 1 then [spiderId] else pikerIds)) candidates))
+          Prompt.ChooseTaps _ _ _ _ candidates n -> pure (Set.fromList (filter (\x -> elem x (if n == 1 then [spiderId] else pikerIds)) candidates))
           _ -> pure (S.identityAnswer p)
         ((_, after), asked) = State.runState (Engine.runGame answer gs (S.cast S.alice spell)) []
     -- THE ORDER. Both decisions are made -- the list holds both tags -- and the
@@ -5342,7 +5342,7 @@ manaPaymentWithdrawalSpec s registry = Spec.describe s "Mana payment withdrawal"
       recording preferred p = case p of
         Prompt.ChooseManaSource _ _ _ candidates withdrawn -> do
           State.modify' (<> [withdrawn])
-          pure (List.find (`elem` NonEmpty.toList candidates) preferred)
+          pure (List.find (\x -> elem x (NonEmpty.toList candidates)) preferred)
         Prompt.ChooseExtraManaSource {} -> pure Nothing
         _ -> pure (S.identityAnswer p)
   -- Izzet Signet {2} Artifact: "{1}, {T}: Add {U}{R}." Its own {1} is a nested
@@ -5434,15 +5434,15 @@ veneratedLoxodonSpec s registry = Spec.describe s "Venerated Loxodon" $ do
           Prompt.ChooseCost _ _ _ candidates _ _ -> Cost.firstOffered (filter ((\c -> Cost.Type.mana c == Just (ManaCost.MkManaCost []) && tapCounts c == [1, 2, 2]) . CandidateCost.cost) candidates)
           Prompt.ChooseTaps _ _ _ _ candidates n
             | n == 1 -> Set.fromList (filter (== guardId) candidates)
-            | any (`elem` pikerIds) candidates -> Set.fromList (filter (`elem` pikerIds) candidates)
-            | otherwise -> Set.fromList (filter (`elem` [statuaryId, assemblerId]) candidates)
+            | any (\x -> elem x pikerIds) candidates -> Set.fromList (filter (\x -> elem x pikerIds) candidates)
+            | otherwise -> Set.fromList (filter (\x -> elem x [statuaryId, assemblerId]) candidates)
           _ -> S.identityAnswer p
         cast = S.runPure answer gs (S.cast S.alice spell)
         entered = S.runPure answer cast (Stack.resolveTop >> Engine.settleForPriority)
         grown = S.runPure answer entered Stack.resolveTop
         counters oid g = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid g)
     Spec.assertEqWith s "CR 702.51c the Foundry Assembler tapped for improvise grew no counter" (counters assemblerId grown) (Just 0)
-    Spec.assertEqWith s "the two Goblin Pikers tapped for convoke each grew one" (fmap (`counters` grown) pikerIds) (replicate 2 (Just 1))
+    Spec.assertEqWith s "the two Goblin Pikers tapped for convoke each grew one" (fmap (\x -> counters x grown) pikerIds) (replicate 2 (Just 1))
     Spec.assertBool s (isTapped assemblerId grown && isTapped statuaryId grown) "the Assembler and the Statuary were tapped to pay for it"
 
 -- alice controls `islands` Islands, her graveyard holds `fuel` Goblin Pikers,
@@ -5944,7 +5944,7 @@ waterbendersRestorationSpec s registry = Spec.describe s "Waterbender's Restorat
         (pikers, crawlspaces) = List.splitAt 3 tappable
         answer :: Prompt.Prompt r -> r
         answer p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, candidates) -> Set.filter (`elem` fmap Recipient.ToCreature (take 2 pikers)) candidates) sets
+          Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, candidates) -> Set.filter (\x -> elem x (fmap Recipient.ToCreature (take 2 pikers))) candidates) sets
           _ -> waterbendingX 2 (ManaCost.MkManaCost [blue, blue]) (take 2 crawlspaces) p
         resolved = S.runPure answer (S.runPure answer gs (S.cast S.alice spell)) Stack.resolveTop
     Spec.assertEqWith s "CR 601.2c X = 2: two of alice's three Pikers were exiled" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Goblin Piker")) S.alice resolved, length (Game.zoneMembers Zone.Exile S.alice resolved)) (1, 2)
@@ -5996,7 +5996,7 @@ kataraSeekingRevengeSpec s registry = Spec.describe s "Katara, Seeking Revenge" 
     Spec.assertEqWith s "unpaid: she drew and discarded it" (S.handSize S.alice (resolved False)) 0
     Spec.assertEqWith s "CR 701.67a paid, six permanents are tapped -- two for the waterbend cost and all four Islands" (S.tappedCount S.alice (resolved True)) 6
     -- The graveyard's Water Whip is a Lesson; unpaid, the discarded Island is not.
-    Spec.assertEqWith s "and she is 4/4 off the Water Whip in alice's graveyard" (fmap (`S.powerToughnessOf` resolved True) (katara (resolved True))) [Just (4, 4)]
+    Spec.assertEqWith s "and she is 4/4 off the Water Whip in alice's graveyard" (fmap (\x -> S.powerToughnessOf x (resolved True)) (katara (resolved True))) [Just (4, 4)]
 
 -- Hama, the Bloodbender {2}{U/B}{U/B}{U/B} Legendary Creature -- Human Warlock
 -- 3/3 (data/cards/hama-the-bloodbender.json): "When Hama enters, target
@@ -6305,7 +6305,7 @@ assistSpec s registry = Spec.describe s "Charging Binox" $ do
 assisting :: Maybe PlayerId.PlayerId -> Natural.Natural -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 assisting helper amount forestId plainsIds p =
   let wanted who = if who == S.bob then plainsIds else [forestId]
-      pick who candidates = List.find (`elem` wanted who) (NonEmpty.toList candidates)
+      pick who candidates = List.find (\x -> elem x (wanted who)) (NonEmpty.toList candidates)
    in case p of
         Prompt.ChooseAssistant _ _ _ candidates -> case helper of
           Just who | elem who (NonEmpty.toList candidates) -> Just who
@@ -6505,7 +6505,7 @@ reversingSome wanted decide p =
           State.put (queue, asked <> [NonEmpty.toList sources])
           pure (decide (length asked) (NonEmpty.head sources))
         Prompt.ChooseManaYield _ _ _ candidates -> pure (Maybe.fromMaybe (NonEmpty.head candidates) (List.find ((==) wanted . fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates)))
-        Prompt.AnnounceHybridHalf _ _ _ _ offers -> pure (Maybe.fromMaybe (NonEmpty.head offers) (List.find (`elem` wanted) (NonEmpty.toList offers)))
+        Prompt.AnnounceHybridHalf _ _ _ _ offers -> pure (Maybe.fromMaybe (NonEmpty.head offers) (List.find (\x -> elem x wanted) (NonEmpty.toList offers)))
         _ -> pure (S.identityAnswer p)
 
 redType :: ManaType.ManaType

@@ -47,5 +47,5 @@ codec = Fields.objectWith zonesArePrinted $ do
 
 zonesArePrinted :: PlayerStaticAbility.PlayerStaticAbility -> Either Text.Text PlayerStaticAbility.PlayerStaticAbility
 zonesArePrinted ability
-  | all (`elem` [Zone.Type.Battlefield, Zone.Type.Command]) (PlayerStaticAbility.functionsFrom ability) = Right ability
+  | all (\x -> elem x [Zone.Type.Battlefield, Zone.Type.Command]) (PlayerStaticAbility.functionsFrom ability) = Right ability
   | otherwise = Left (Text.pack "PlayerStaticAbility: a functionsFrom zone other than Battlefield or Command is unprinted and not supported")

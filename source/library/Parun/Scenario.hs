@@ -357,7 +357,7 @@ markEvery = 16
 -- kept in its span of markEvery entries already.
 marked :: Natural.Type.Natural -> Paused -> Map.Map Natural.Type.Natural Paused -> Map.Map Natural.Type.Natural Paused
 marked taken paused marks =
-  let from = taken - taken `mod` markEvery
+  let from = taken - mod taken markEvery
    in case Map.lookupGE from marks of
         Just (k, _) | k < from + markEvery -> marks
         _ -> Map.insert taken paused marks
@@ -447,9 +447,9 @@ fresh registry kept stop scenario =
             budget = case Scenario.start scenario of
               Start.FromBoard _ -> stepBudget
               Start.FromDecks {} -> replayBudget
-            resumed = maybe (Map.lookupMax steps) (`Map.lookupLE` steps) stop
+            resumed = maybe (Map.lookupMax steps) (\x -> Map.lookupLE x steps) stop
             -- The first multiple of markEvery at or after the step start resumed at.
-            boundary = let from = maybe 0 fst resumed in from + (markEvery - from `mod` markEvery) `mod` markEvery
+            boundary = let from = maybe 0 fst resumed in from + mod (markEvery - mod from markEvery) markEvery
             pausing = if keepingSteps kept then fmap (min boundary) stop else stop
             keepStep gs = State.modify' $ \rehearsal -> rehearsal {stepsKept = if keepingSteps kept then Map.insert (entriesTaken rehearsal) (gs, rehearsal {stepsKept = Map.empty}) (stepsKept rehearsal) else stepsKept rehearsal, stepsDriven = stepsDriven rehearsal + 1}
             onward driven = Driver.drive [] scripted (budget - driven) (\gs -> keepStep gs >> finished gs)
@@ -755,8 +755,8 @@ turnsBegunBy gs active turn =
       position = Maybe.fromMaybe 0 (indexOf active)
       -- The turns, counting back from `turn`, that fall to the taker at `index`.
       count index =
-        let back = (position + rotation - index) `mod` rotation
-         in if back < turn then (turn - 1 - back) `div` rotation + 1 else 0
+        let back = mod (position + rotation - index) rotation
+         in if back < turn then div (turn - 1 - back) rotation + 1 else 0
    in Map.fromList
         ( do
             p <- order
@@ -1468,127 +1468,127 @@ legalAnswer gs prompt chosen = case prompt of
 -- engine judges whole; the groups below say which.
 withinOffer :: Prompt.Type.Prompt r -> r -> Bool
 withinOffer prompt chosen = case prompt of
-  Prompt.Type.RandomCard names -> chosen `elem` names
-  Prompt.Type.ChooseConjuredCard _ _ names -> chosen `elem` names
-  Prompt.Type.RandomPlayer players -> chosen `elem` players
-  Prompt.Type.RandomTarget targets -> chosen `elem` targets
-  Prompt.Type.RandomClause clauses -> chosen `elem` clauses
-  Prompt.Type.ChooseOpponent _ _ _ _ players -> chosen `elem` players
-  Prompt.Type.ChoosePlayer _ _ _ players -> chosen `elem` players
+  Prompt.Type.RandomCard names -> elem chosen names
+  Prompt.Type.ChooseConjuredCard _ _ names -> elem chosen names
+  Prompt.Type.RandomPlayer players -> elem chosen players
+  Prompt.Type.RandomTarget targets -> elem chosen targets
+  Prompt.Type.RandomClause clauses -> elem chosen clauses
+  Prompt.Type.ChooseOpponent _ _ _ _ players -> elem chosen players
+  Prompt.Type.ChoosePlayer _ _ _ players -> elem chosen players
   Prompt.Type.ChooseProliferate _ _ objects players ->
-    all (`elem` objects) (fst chosen) && all (`elem` players) (snd chosen)
-  Prompt.Type.ChooseCardInGraveyard _ _ _ cards _ -> chosen `elem` cards
-  Prompt.Type.ChooseCardFromAmong _ _ _ cards -> chosen `elem` cards
-  Prompt.Type.Search _ _ cards _ -> all (`elem` cards) chosen
-  Prompt.Type.CastWhileSearching _ _ offers -> all (`elem` offers) chosen
-  Prompt.Type.ChooseTimeTravel _ _ _ objects -> all (`elem` objects) (Map.keys chosen)
-  Prompt.Type.ChooseSacrifices _ _ _ objects _ _ -> all (`elem` objects) chosen
-  Prompt.Type.ChooseOfferedCastSpell _ _ offers -> chosen `elem` offers
+    all (\y -> elem y objects) (fst chosen) && all (\y -> elem y players) (snd chosen)
+  Prompt.Type.ChooseCardInGraveyard _ _ _ cards _ -> elem chosen cards
+  Prompt.Type.ChooseCardFromAmong _ _ _ cards -> elem chosen cards
+  Prompt.Type.Search _ _ cards _ -> all (\y -> elem y cards) chosen
+  Prompt.Type.CastWhileSearching _ _ offers -> all (\y -> elem y offers) chosen
+  Prompt.Type.ChooseTimeTravel _ _ _ objects -> all (\y -> elem y objects) (Map.keys chosen)
+  Prompt.Type.ChooseSacrifices _ _ _ objects _ _ -> all (\y -> elem y objects) chosen
+  Prompt.Type.ChooseOfferedCastSpell _ _ offers -> elem chosen offers
   Prompt.Type.RollDie sides -> 1 <= chosen && chosen <= sides
   Prompt.Type.RandomNumber low high -> low <= chosen && chosen <= high
   Prompt.Type.ChooseMixedCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
   Prompt.Type.ChoosePlayerCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
   Prompt.Type.ChooseWordSwap _ _ _ _ families forbidden -> Engine.TextWord.swappable families forbidden chosen
-  Prompt.Type.RandomFirstPlayer players -> chosen `elem` players
-  Prompt.Type.RandomObject objects -> chosen `elem` objects
-  Prompt.Type.RandomStickerSheet slots -> chosen `elem` slots
+  Prompt.Type.RandomFirstPlayer players -> elem chosen players
+  Prompt.Type.RandomObject objects -> elem chosen objects
+  Prompt.Type.RandomStickerSheet slots -> elem chosen slots
   Prompt.Type.ChooseDieResult _ _ _ results -> toInteger chosen < toInteger (length results)
-  Prompt.Type.ChooseCoinResult _ _ faces -> chosen `elem` faces
-  Prompt.Type.ChooseDiscard _ _ cards _ _ -> all (`elem` cards) chosen
-  Prompt.Type.ChooseScry _ _ cards -> all (`elem` cards) (uncurry (<>) chosen)
-  Prompt.Type.ChooseSurveil _ _ cards -> all (`elem` cards) (uncurry (<>) chosen)
-  Prompt.Type.ChooseFateseal _ _ _ cards -> all (`elem` cards) (uncurry (<>) chosen)
-  Prompt.Type.ChooseDefender _ _ players -> chosen `elem` players
-  Prompt.Type.ChooseRingBearer _ _ objects -> chosen `elem` objects
-  Prompt.Type.ChooseBolster _ _ _ objects -> chosen `elem` objects
-  Prompt.Type.ChooseAmass _ _ _ objects -> chosen `elem` objects
-  Prompt.Type.ChooseBlight _ _ _ objects -> chosen `elem` objects
-  Prompt.Type.ChooseBehold _ _ _ objects -> chosen `elem` objects
-  Prompt.Type.ChooseVote _ _ _ choices abstain -> maybe abstain (`elem` choices) chosen
+  Prompt.Type.ChooseCoinResult _ _ faces -> elem chosen faces
+  Prompt.Type.ChooseDiscard _ _ cards _ _ -> all (\y -> elem y cards) chosen
+  Prompt.Type.ChooseScry _ _ cards -> all (\y -> elem y cards) (uncurry (<>) chosen)
+  Prompt.Type.ChooseSurveil _ _ cards -> all (\y -> elem y cards) (uncurry (<>) chosen)
+  Prompt.Type.ChooseFateseal _ _ _ cards -> all (\y -> elem y cards) (uncurry (<>) chosen)
+  Prompt.Type.ChooseDefender _ _ players -> elem chosen players
+  Prompt.Type.ChooseRingBearer _ _ objects -> elem chosen objects
+  Prompt.Type.ChooseBolster _ _ _ objects -> elem chosen objects
+  Prompt.Type.ChooseAmass _ _ _ objects -> elem chosen objects
+  Prompt.Type.ChooseBlight _ _ _ objects -> elem chosen objects
+  Prompt.Type.ChooseBehold _ _ _ objects -> elem chosen objects
+  Prompt.Type.ChooseVote _ _ _ choices abstain -> maybe abstain (\y -> elem y choices) chosen
   Prompt.Type.ChooseCounterKind _ _ for kinds -> case for of
-    CounterKindFor.AnotherOnPlayer _ -> chosen `elem` kinds
-    CounterKindFor.MovedBetween _ _ -> chosen `elem` kinds
-    CounterKindFor.EnteringWith _ -> chosen `elem` kinds
-    CounterKindFor.AnotherOn _ -> chosen `elem` kinds
-    CounterKindFor.PlacedOn _ -> chosen `elem` kinds
-  Prompt.Type.ChooseMovedCounterOrNone _ _ _ _ kinds -> all (`elem` kinds) chosen
-  Prompt.Type.ChooseDamageSource _ _ _ objects -> chosen `elem` objects
-  Prompt.Type.ChooseCardInHand _ _ _ cards -> chosen `elem` cards
-  Prompt.Type.ChooseAnyNumber _ _ _ _ objects _ _ -> all (`elem` objects) chosen
-  Prompt.Type.ChooseDungeon _ _ dungeons -> chosen `elem` dungeons
-  Prompt.Type.ChooseSticker _ _ _ offered -> chosen `elem` offered
-  Prompt.Type.ChooseStickerOrNone _ _ _ offered -> all (`elem` offered) chosen
-  Prompt.Type.ChooseNamePosition _ _ _ positions -> chosen `elem` positions
-  Prompt.Type.ChooseTurnMarker _ _ markers -> chosen `elem` markers
-  Prompt.Type.ChooseCompanion _ _ companions -> all (`elem` companions) chosen
-  Prompt.Type.ChooseRoom _ _ _ rooms -> chosen `elem` rooms
-  Prompt.Type.ChooseHalf _ _ _ names -> chosen `elem` names
-  Prompt.Type.ChooseWord _ _ _ offered -> chosen `elem` offered
-  Prompt.Type.ChooseLegend _ _ objects -> chosen `elem` objects
-  Prompt.Type.ChooseAttackTarget _ _ _ targets -> chosen `elem` targets
-  Prompt.Type.ChooseEnlist _ _ _ objects -> all (`elem` objects) chosen
-  Prompt.Type.ChooseEncode _ _ _ objects -> all (`elem` objects) chosen
-  Prompt.Type.ChooseRerolledDie _ _ _ objects -> all (`elem` objects) chosen
-  Prompt.Type.ChooseSearchZones _ _ places -> all (`Set.member` places) chosen
+    CounterKindFor.AnotherOnPlayer _ -> elem chosen kinds
+    CounterKindFor.MovedBetween _ _ -> elem chosen kinds
+    CounterKindFor.EnteringWith _ -> elem chosen kinds
+    CounterKindFor.AnotherOn _ -> elem chosen kinds
+    CounterKindFor.PlacedOn _ -> elem chosen kinds
+  Prompt.Type.ChooseMovedCounterOrNone _ _ _ _ kinds -> all (\y -> elem y kinds) chosen
+  Prompt.Type.ChooseDamageSource _ _ _ objects -> elem chosen objects
+  Prompt.Type.ChooseCardInHand _ _ _ cards -> elem chosen cards
+  Prompt.Type.ChooseAnyNumber _ _ _ _ objects _ _ -> all (\y -> elem y objects) chosen
+  Prompt.Type.ChooseDungeon _ _ dungeons -> elem chosen dungeons
+  Prompt.Type.ChooseSticker _ _ _ offered -> elem chosen offered
+  Prompt.Type.ChooseStickerOrNone _ _ _ offered -> all (\y -> elem y offered) chosen
+  Prompt.Type.ChooseNamePosition _ _ _ positions -> elem chosen positions
+  Prompt.Type.ChooseTurnMarker _ _ markers -> elem chosen markers
+  Prompt.Type.ChooseCompanion _ _ companions -> all (\y -> elem y companions) chosen
+  Prompt.Type.ChooseRoom _ _ _ rooms -> elem chosen rooms
+  Prompt.Type.ChooseHalf _ _ _ names -> elem chosen names
+  Prompt.Type.ChooseWord _ _ _ offered -> elem chosen offered
+  Prompt.Type.ChooseLegend _ _ objects -> elem chosen objects
+  Prompt.Type.ChooseAttackTarget _ _ _ targets -> elem chosen targets
+  Prompt.Type.ChooseEnlist _ _ _ objects -> all (\y -> elem y objects) chosen
+  Prompt.Type.ChooseEncode _ _ _ objects -> all (\y -> elem y objects) chosen
+  Prompt.Type.ChooseRerolledDie _ _ _ objects -> all (\y -> elem y objects) chosen
+  Prompt.Type.ChooseSearchZones _ _ places -> all (\y -> Set.member y places) chosen
   Prompt.Type.ChooseX _ _ _ _ least greatest -> case chosen of
     XDecision.Announces x -> least <= x && x <= greatest
     XDecision.Withdraws -> True
-  Prompt.Type.ChooseLearn _ _ _ modes -> all (`elem` modes) chosen
-  Prompt.Type.ChooseSplice _ _ _ offers -> all (`elem` fmap fst offers) chosen
-  Prompt.Type.ChooseAssistant _ _ _ players -> all (`elem` players) chosen
-  Prompt.Type.ChooseRevealOnEntry _ _ _ cards -> all (`elem` cards) chosen
-  Prompt.Type.ChooseManaType _ _ _ types -> chosen `elem` types
-  Prompt.Type.ChooseCardType _ _ _ types -> chosen `elem` types
-  Prompt.Type.ChooseColor _ _ _ colors -> chosen `elem` colors
-  Prompt.Type.ChooseDesignation _ _ _ sectors -> chosen `elem` sectors
-  Prompt.Type.ChooseProtector _ _ _ players -> chosen `elem` players
-  Prompt.Type.ChooseActivePlayer _ _ players -> chosen `elem` players
-  Prompt.Type.ChooseExilesFromGraveyard _ _ _ cards _ -> all (`elem` cards) chosen
-  Prompt.Type.ChooseMaterials _ _ _ objects _ _ -> all (`elem` objects) chosen
-  Prompt.Type.ChooseExilesTotalling _ _ _ _ cards _ _ _ -> all (`elem` fmap fst cards) chosen
-  Prompt.Type.ChoosePermanent _ _ _ objects _ _ -> chosen `elem` objects
-  Prompt.Type.ChooseTapsForTotalPower _ _ _ objects _ -> all (`elem` fmap fst objects) chosen
-  Prompt.Type.ChooseTaps _ _ _ _ objects _ -> all (`elem` objects) chosen
-  Prompt.Type.ChooseReturns _ _ _ objects _ -> all (`elem` objects) chosen
-  Prompt.Type.ChooseExiles _ _ _ objects _ -> all (`elem` objects) chosen
-  Prompt.Type.ChooseCounterRemoval _ _ _ objects -> chosen `elem` objects
+  Prompt.Type.ChooseLearn _ _ _ modes -> all (\y -> elem y modes) chosen
+  Prompt.Type.ChooseSplice _ _ _ offers -> all (\y -> elem y (fmap fst offers)) chosen
+  Prompt.Type.ChooseAssistant _ _ _ players -> all (\y -> elem y players) chosen
+  Prompt.Type.ChooseRevealOnEntry _ _ _ cards -> all (\y -> elem y cards) chosen
+  Prompt.Type.ChooseManaType _ _ _ types -> elem chosen types
+  Prompt.Type.ChooseCardType _ _ _ types -> elem chosen types
+  Prompt.Type.ChooseColor _ _ _ colors -> elem chosen colors
+  Prompt.Type.ChooseDesignation _ _ _ sectors -> elem chosen sectors
+  Prompt.Type.ChooseProtector _ _ _ players -> elem chosen players
+  Prompt.Type.ChooseActivePlayer _ _ players -> elem chosen players
+  Prompt.Type.ChooseExilesFromGraveyard _ _ _ cards _ -> all (\y -> elem y cards) chosen
+  Prompt.Type.ChooseMaterials _ _ _ objects _ _ -> all (\y -> elem y objects) chosen
+  Prompt.Type.ChooseExilesTotalling _ _ _ _ cards _ _ _ -> all (\y -> elem y (fmap fst cards)) chosen
+  Prompt.Type.ChoosePermanent _ _ _ objects _ _ -> elem chosen objects
+  Prompt.Type.ChooseTapsForTotalPower _ _ _ objects _ -> all (\y -> elem y (fmap fst objects)) chosen
+  Prompt.Type.ChooseTaps _ _ _ _ objects _ -> all (\y -> elem y objects) chosen
+  Prompt.Type.ChooseReturns _ _ _ objects _ -> all (\y -> elem y objects) chosen
+  Prompt.Type.ChooseExiles _ _ _ objects _ -> all (\y -> elem y objects) chosen
+  Prompt.Type.ChooseCounterRemoval _ _ _ objects -> elem chosen objects
   Prompt.Type.ChooseCounterRemovalAmong _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
   Prompt.Type.ChooseCounterRemovalAtLeast _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
   Prompt.Type.ChooseCounterRemovalUpTo _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
-  Prompt.Type.ChooseDistribution _ _ _ _ candidates -> all (`elem` candidates) (Map.keys chosen)
+  Prompt.Type.ChooseDistribution _ _ _ _ candidates -> all (\y -> elem y candidates) (Map.keys chosen)
   Prompt.Type.ChooseDivision _ _ _ dividing targets -> Target.divides dividing targets chosen
-  Prompt.Type.ChooseAttachment _ _ _ objects -> chosen `elem` objects
-  Prompt.Type.ChoosePlayPermission _ _ _ permissions -> chosen `elem` permissions
-  Prompt.Type.ChooseHeldPermission _ _ _ permissions -> chosen `elem` permissions
-  Prompt.Type.ChooseClause _ _ _ _ clauses neither _ -> maybe neither (`elem` clauses) chosen
-  Prompt.Type.ChooseModes _ _ _ modes _ -> all (`Set.member` modes) chosen
-  Prompt.Type.ChooseManaToSpend _ _ units -> chosen `elem` units
-  Prompt.Type.ChooseManaSpentOnX _ _ _ shares -> chosen `elem` shares
-  Prompt.Type.AnnouncePhyrexianPayment _ _ _ _ payments -> chosen `elem` payments
-  Prompt.Type.AnnounceHybridPayment _ _ _ _ payments -> chosen `elem` payments
-  Prompt.Type.AnnounceHybridHalf _ _ _ _ types -> chosen `elem` types
-  Prompt.Type.ChooseHybridHalf _ _ _ _ symbols -> chosen `elem` symbols
-  Prompt.Type.ChooseReducedCost _ _ _ costs -> chosen `elem` costs
-  Prompt.Type.Bottom _ _ cards _ -> all (`elem` cards) chosen
-  Prompt.Type.MulliganAction _ _ actions -> all (`elem` actions) chosen
-  Prompt.Type.OpeningHandAction _ _ actions -> all (`elem` actions) chosen
-  Prompt.Type.ChooseCost _ _ _ costs _ _ -> chosen `elem` costs
-  Prompt.Type.ChooseManaSource _ _ _ candidates _ -> all (`elem` candidates) chosen
-  Prompt.Type.ChooseExtraManaSource _ _ candidates -> all (`elem` candidates) chosen
-  Prompt.Type.ChooseCopyTarget _ _ _ objects -> all (`elem` objects) chosen
-  Prompt.Type.ChooseManaYield _ _ _ options -> chosen `elem` options
-  Prompt.Type.ChooseLoopMembers _ _ _ howMany members -> all (`elem` members) chosen && (howMany /= LoopMembers.One || length chosen == 1)
-  Prompt.Type.ChoosePile _ _ _ piles _ -> chosen `elem` piles
-  Prompt.Type.ChooseFromOutsideTheGame _ _ cards least most -> all (`elem` fmap fst cards) chosen && least <= List.genericLength chosen && List.genericLength chosen <= most
-  Prompt.Type.DeclareAttackers _ _ attackers -> all (`elem` attackers) chosen
-  Prompt.Type.DeclareBands _ _ attackers -> all (all (`elem` attackers)) chosen
-  Prompt.Type.DividePiles _ _ creatures _ -> all (all (`elem` creatures)) chosen
-  Prompt.Type.DeclareBlockers _ _ blockers attackers -> all (`elem` fmap fst blockers) (Map.keys chosen) && all (all (`elem` attackers)) chosen
+  Prompt.Type.ChooseAttachment _ _ _ objects -> elem chosen objects
+  Prompt.Type.ChoosePlayPermission _ _ _ permissions -> elem chosen permissions
+  Prompt.Type.ChooseHeldPermission _ _ _ permissions -> elem chosen permissions
+  Prompt.Type.ChooseClause _ _ _ _ clauses neither _ -> maybe neither (\y -> elem y clauses) chosen
+  Prompt.Type.ChooseModes _ _ _ modes _ -> all (\y -> Set.member y modes) chosen
+  Prompt.Type.ChooseManaToSpend _ _ units -> elem chosen units
+  Prompt.Type.ChooseManaSpentOnX _ _ _ shares -> elem chosen shares
+  Prompt.Type.AnnouncePhyrexianPayment _ _ _ _ payments -> elem chosen payments
+  Prompt.Type.AnnounceHybridPayment _ _ _ _ payments -> elem chosen payments
+  Prompt.Type.AnnounceHybridHalf _ _ _ _ types -> elem chosen types
+  Prompt.Type.ChooseHybridHalf _ _ _ _ symbols -> elem chosen symbols
+  Prompt.Type.ChooseReducedCost _ _ _ costs -> elem chosen costs
+  Prompt.Type.Bottom _ _ cards _ -> all (\y -> elem y cards) chosen
+  Prompt.Type.MulliganAction _ _ actions -> all (\y -> elem y actions) chosen
+  Prompt.Type.OpeningHandAction _ _ actions -> all (\y -> elem y actions) chosen
+  Prompt.Type.ChooseCost _ _ _ costs _ _ -> elem chosen costs
+  Prompt.Type.ChooseManaSource _ _ _ candidates _ -> all (\y -> elem y candidates) chosen
+  Prompt.Type.ChooseExtraManaSource _ _ candidates -> all (\y -> elem y candidates) chosen
+  Prompt.Type.ChooseCopyTarget _ _ _ objects -> all (\y -> elem y objects) chosen
+  Prompt.Type.ChooseManaYield _ _ _ options -> elem chosen options
+  Prompt.Type.ChooseLoopMembers _ _ _ howMany members -> all (\y -> elem y members) chosen && (howMany /= LoopMembers.One || length chosen == 1)
+  Prompt.Type.ChoosePile _ _ _ piles _ -> elem chosen piles
+  Prompt.Type.ChooseFromOutsideTheGame _ _ cards least most -> all (\y -> elem y (fmap fst cards)) chosen && least <= List.genericLength chosen && List.genericLength chosen <= most
+  Prompt.Type.DeclareAttackers _ _ attackers -> all (\y -> elem y attackers) chosen
+  Prompt.Type.DeclareBands _ _ attackers -> all (all (\y -> elem y attackers)) chosen
+  Prompt.Type.DividePiles _ _ creatures _ -> all (all (\y -> elem y creatures)) chosen
+  Prompt.Type.DeclareBlockers _ _ blockers attackers -> all (\y -> elem y (fmap fst blockers)) (Map.keys chosen) && all (all (\y -> elem y attackers)) chosen
   Prompt.Type.ChooseTargets _ _ _ offered -> Map.isSubmapOfBy (\picked (_, legal) -> Set.isSubsetOf picked legal) chosen offered
-  Prompt.Type.AnnounceTargets _ _ _ offered -> all (`Map.member` offered) (Map.keys chosen)
+  Prompt.Type.AnnounceTargets _ _ _ offered -> all (\y -> Map.member y offered) (Map.keys chosen)
   Prompt.Type.AssignCombatDamage _ _ _ offered _ _ power -> Damage.wellFormedAssignment offered power chosen
-  Prompt.Type.ChooseRedistribution _ _ totals -> all (`elem` fmap fst totals) (Map.keys chosen <> Map.elems chosen)
-  Prompt.Type.ChooseDistributedMovedCounters _ _ _ _ _ candidates -> all (`elem` candidates) (Map.keys chosen)
+  Prompt.Type.ChooseRedistribution _ _ totals -> all (\y -> elem y (fmap fst totals)) (Map.keys chosen <> Map.elems chosen)
+  Prompt.Type.ChooseDistributedMovedCounters _ _ _ _ _ candidates -> all (\y -> elem y candidates) (Map.keys chosen)
   Prompt.Type.ChooseMovedCounters _ _ _ _ available -> Map.isSubmapOfBy (<=) chosen available
   Prompt.Type.ChooseMovedCountersAtLeastOne _ _ _ _ available -> Map.isSubmapOfBy (<=) chosen available
   Prompt.Type.ChooseStoredRerolls _ _ _ stored -> Map.isSubmapOfBy (<=) chosen stored
@@ -1758,7 +1758,7 @@ made gs = do
   case previous of
     Just (key, verb, before) | not (happened verb before gs) -> failWith (Failure.MkUnmadeMove key verb)
     _ -> pure ()
-  case NonEmpty.nonEmpty (foldMap (`Ledger.discrepancies` gs) earlier) of
+  case NonEmpty.nonEmpty (foldMap (\x -> Ledger.discrepancies x gs) earlier) of
     Just found -> failWith (Failure.MkUnloggedChanges nesting (TurnRegisters.turnNumber (GameState.turn gs)) (TurnRegisters.phase (GameState.turn gs)) found)
     Nothing -> pure ()
 
@@ -2117,7 +2117,7 @@ observe gs asked check = case check of
         pure (Just (if null described then Text.pack "nothing attacking" else Text.intercalate (Text.pack ", ") described))
   Check.Blockers (BlockersAre.MkBlockersAre ref expected) -> do
     oid <- resolveObject ref gs
-    wanted <- traverse (fmap Set.fromList . mapM (`resolveObject` gs) . Set.toList) expected
+    wanted <- traverse (fmap Set.fromList . mapM (\x -> resolveObject x gs) . Set.toList) expected
     let actual = Map.lookup oid (Combat.Type.blockers (TurnRegisters.combat (GameState.turn gs)))
     if actual == wanted
       then pure Nothing
@@ -2271,7 +2271,7 @@ namedObjects existence name gs =
 existing :: Existence.Existence -> GameState.GameState -> [ObjectId.ObjectId]
 existing existence gs = case existence of
   Existence.Live -> Map.keys (GameState.objects gs)
-  Existence.Departed -> filter (`Map.notMember` GameState.objects gs) (Map.keys (Snapshots.lastKnown (GameState.snapshots gs)))
+  Existence.Departed -> filter (\x -> Map.notMember x (GameState.objects gs)) (Map.keys (Snapshots.lastKnown (GameState.snapshots gs)))
 
 labelOf :: PlayerId.PlayerId -> Run Label.Label
 labelOf pid = State.gets (flip seatLabel pid . Staged.seats . staged)
@@ -2368,7 +2368,7 @@ resolveEither ref gs = do
 -- the first entry not yet taken whose source it is, and every entry is taken.
 orderTriggers :: GameState.GameState -> When.When -> Move.Move -> [Text.Text] -> [TriggerEntry.TriggerEntry] -> [Maybe Reference.Reference] -> Run [Natural.Type.Natural]
 orderTriggers gs key verb offers entries named = do
-  wanted <- mapM (traverse (`resolveObject` gs)) named
+  wanted <- mapM (traverse (\x -> resolveObject x gs)) named
   let sourceOf entry = case TriggerEntry.source entry of
         TriggerSource.OfObject oid -> Just oid
         TriggerSource.Sourceless -> Nothing
@@ -2441,7 +2441,7 @@ knownSlots gs key verb asking chosen = case Game.lookupObject asking gs of
       Just controller <- Projection.controllerOf asking gs ->
         let printed = Modal.allTargetSlots (TriggeredAbility.modal (TriggeredAbilitySource.ability source))
             slots = Map.keysSet (Target.announcedSlots controller (TriggeredAbilitySource.source source) gs printed)
-         in case Set.lookupMin (Map.keysSet chosen `Set.difference` slots) of
+         in case Set.lookupMin (Set.difference (Map.keysSet chosen) slots) of
               Just unknown -> failWith (Failure.MkUnknownSlot key verb (SlotName.unwrap unknown) (fmap SlotName.unwrap (Set.toList slots)))
               Nothing -> pure ()
   _ -> pure ()
@@ -2466,7 +2466,7 @@ announceSlots key verb offered chosen
   -- A superset: a fixed-count slot beside the announced ones is named by the
   -- entry but announced by nobody (Capricious Efreet's "target ... you
   -- control"); the ChooseTargets that follows holds the entry to every key.
-  | Map.keysSet offered `Set.isSubsetOf` Map.keysSet chosen = announceCounts key verb offered chosen
+  | Set.isSubsetOf (Map.keysSet offered) (Map.keysSet chosen) = announceCounts key verb offered chosen
   | otherwise = failWith (Failure.MkActionNotOffered key verb (fmap SlotName.unwrap (Map.keys offered)))
 
 -- | Whether an announcement leaves no ChooseTargets to follow: every slot
@@ -2478,7 +2478,7 @@ forcedAnnouncement gs key verb offered chosen counts =
   let refused :: Run b
       refused = failWith (Failure.MkActionNotOffered key verb (fmap SlotName.unwrap (Map.keys offered)))
       takes slot (_, candidates) = let n = Map.findWithDefault 0 slot counts in n == 0 || n == Natural.length candidates
-      forced = and (Map.mapWithKey takes offered) && Map.keysSet (Map.filter (not . Seq.null) chosen) `Set.isSubsetOf` Map.keysSet offered
+      forced = and (Map.mapWithKey takes offered) && Set.isSubsetOf (Map.keysSet (Map.filter (not . Seq.null) chosen)) (Map.keysSet offered)
       check slot (_, candidates) = do
         let refs = Foldable.toList (Map.findWithDefault Seq.empty slot chosen)
         resolved <- mapM (\ref -> resolveRecipient gs ref candidates refused) refs
@@ -2613,7 +2613,7 @@ renderView gs asked viewIs =
       named :: Run Label.Label -> Run ReplyType.Reply
       named = fmap (ReplyType.Text . Label.unwrap)
       needPlayer = maybe (failWith (Failure.MkCheckFailed Nothing (Check.View viewIs) (Text.pack "this view needs a player") Seq.empty)) resolvePlayer (ViewIs.player viewIs)
-      needObject = maybe (failWith (Failure.MkCheckFailed Nothing (Check.View viewIs) (Text.pack "this view needs an object") Seq.empty)) (`resolveObject` gs) (ViewIs.object viewIs)
+      needObject = maybe (failWith (Failure.MkCheckFailed Nothing (Check.View viewIs) (Text.pack "this view needs an object") Seq.empty)) (\x -> resolveObject x gs) (ViewIs.object viewIs)
    in case ViewIs.view viewIs of
         View.Stack -> texts (describeAll gs (TurnRegisters.stack (GameState.turn gs)))
         View.Step -> pure (ReplyType.Text (Text.pack (Codec.Phase.flatName (TurnRegisters.phase (GameState.turn gs)))))

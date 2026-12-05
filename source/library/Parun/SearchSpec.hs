@@ -151,7 +151,7 @@ spec s registry =
           let theirs oid = fmap Object.owner (Engine.Game.lookupObject oid gs) == Just S.bob && not (null (printingsOf gs [oid]))
           oid <- maybe (Spec.assertFailure s "the opponent has a card on the battlefield") pure (List.find theirs (Set.toList (GameState.battlefield gs)))
           let bounced = S.runPure S.identityAnswer gs (Event.changeZone Settle.none oid Zone.Hand)
-              returned = filter (`notElem` handIds gs S.bob) (handIds bounced S.bob)
+              returned = filter (\x -> notElem x (handIds gs S.bob)) (handIds bounced S.bob)
               memory = Search.remember viewer bounced (Search.remember viewer gs Search.blank)
               from remembered n = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.sample Search.known remembered viewer bounced) (S.seeded n))
           remembering <- traverse (from memory) [1 .. 8 :: Word.Word32]
@@ -671,7 +671,7 @@ aiming s registry spell related = do
   mountain <- S.printingOf s registry "Mountain"
   forest <- S.printingOf s registry "Forest"
   let deck = Deck.fromCards (Map.fromList [(bear, 16), (cast, 4), (mountain, 4), (forest, 8)])
-      side gs recipient = Foldable.asum [Recipient.playerOf recipient, (`Projection.View.controllerOf` gs) =<< Recipient.objectOf recipient]
+      side gs recipient = Foldable.asum [Recipient.playerOf recipient, (\x -> Projection.View.controllerOf x gs) =<< Recipient.objectOf recipient]
       both gs chooser legal = any (\r -> side gs r == Just chooser) legal && any (maybe False (/= chooser) . side gs) legal
       named gs oid = Set.member (CardName.MkCardName (Text.pack spell)) (ProjectedCharacteristics.names (Projection.project oid gs))
   (gs, (chooser, asked :: Asked.Asked GameState.GameState (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)))) <- capturingIn s (deck :| [deck]) 3 ("targets for " <> spell <> " on both sides") $ \asked -> case Asked.prompt asked of
@@ -730,7 +730,7 @@ fewerBears s registry seed taken kept =
         bear <- S.printingOf s registry "Grizzly Bears"
         let played :: (Stack.HasCallStack) => Game.Play m a -> Word.Word32 -> m a
             played act n = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT act (S.seeded n))
-            heldBears world = toRational (length (filter (== bear) (printingsOf world (filter (`elem` handIds gs S.bob) (Search.unseen Search.blank viewer gs S.bob)))))
+            heldBears world = toRational (length (filter (== bear) (printingsOf world (filter (\x -> elem x (handIds gs S.bob)) (Search.unseen Search.blank viewer gs S.bob)))))
             mean weighed = sum (fmap (\(w, world) -> w * heldBears world) weighed) / sum (fmap fst weighed)
         candidates <- traverse (played (Search.sample Search.known Search.blank viewer gs)) [1 .. 32]
         unweighed <- traverse (\(world, n) -> fmap (\w -> (w, world)) (played (Search.plausibility Search.known Search.blank viewer [] gs world) n)) (zip candidates [1 ..])
@@ -780,7 +780,7 @@ afterPlay s registry seed taken =
           _ -> Answerer.unwrap (Game.bot lifted) asked
    in do
         decks <- fmap snd <$> BotSpec.bears s registry
-        (_, (_, found)) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [Search.watching (\f -> State.modify' (\(plays, found) -> let kept = f plays in kept `seq` (kept, found)))] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded seed) Map.empty Nothing (Command.seated 1 decks)) ([], Nothing)
+        (_, (_, found)) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [Search.watching (\f -> State.modify' (\(plays, found) -> let kept = f plays in seq kept (kept, found)))] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded seed) Map.empty Nothing (Command.seated 1 decks)) ([], Nothing)
         maybe (Spec.assertFailure s "no decision after an informative play") pure found
 
 -- Seat 1's first priority decision from turn 3 on, in a game of the bears
@@ -802,7 +802,7 @@ recalling s registry =
           _ -> Answerer.unwrap (Game.bot lifted) asked
    in do
         decks <- fmap snd <$> BotSpec.bears s registry
-        (_, (_, taken)) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [Search.remembering (\f -> State.modify' (\(memories, taken) -> let kept = f memories in kept `seq` (kept, taken)))] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded 5) Map.empty Nothing (Command.seated 1 decks)) (Map.empty, Nothing)
+        (_, (_, taken)) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [Search.remembering (\f -> State.modify' (\(memories, taken) -> let kept = f memories in seq kept (kept, taken)))] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded 5) Map.empty Nothing (Command.seated 1 decks)) (Map.empty, Nothing)
         maybe (Spec.assertFailure s "no decision from turn 3 on") pure taken
 
 -- Whether seat 2 has played a land this turn, so none in their hand is
@@ -1025,7 +1025,7 @@ alicesTurn s budget gs seed =
       tapped g =
         length
           (filter (\oid -> (Projection.View.controllerOf oid g == Just S.alice) && Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid g)) && (fmap Object.tapped (Engine.Game.lookupObject oid g) == Just TapState.Tapped)) (Set.toList (GameState.battlefield g)))
-      militia g = any (Set.member (CardName.MkCardName (Text.pack "Volunteer Militia")) . ProjectedCharacteristics.names . (`Projection.project` g)) (Set.toList (GameState.battlefield g))
+      militia g = any (Set.member (CardName.MkCardName (Text.pack "Volunteer Militia")) . ProjectedCharacteristics.names . (\x -> Projection.project x g)) (Set.toList (GameState.battlefield g))
       go :: Int -> Int -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play m (Maybe (Bool, Int))
       go left most program = case program of
         Program.Then asked k
@@ -1235,7 +1235,7 @@ printingsOf gs oids = do
 
 -- The cards behind objects.
 sources :: GameState.GameState -> [ObjectId.ObjectId] -> [Source.Source]
-sources gs = foldMap (foldMap (pure . Object.source) . (`Engine.Game.lookupObject` gs))
+sources gs = foldMap (foldMap (pure . Object.source) . (\x -> Engine.Game.lookupObject x gs))
 
 -- A player's hand, the card behind each object in order.
 handOf :: GameState.GameState -> PlayerId.PlayerId -> [Source.Source]

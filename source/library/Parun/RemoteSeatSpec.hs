@@ -262,7 +262,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
       (fmap (\(seat, kind, _) -> (seat, kind)) (filter (\(seat, _, _) -> seat == S.carol) after))
       [(S.carol, "Concede")]
     Spec.assertEqWith s "Player 1's priority is asked again, in the turn Player 3 left in" (take 1 actions) (fmap ((,) S.alice) (Maybe.maybeToList left))
-    Spec.assertBool s (S.bob `elem` fmap fst actions) "Player 2 plays on"
+    Spec.assertBool s (elem S.bob (fmap fst actions)) "Player 2 plays on"
 
   Spec.it s "CR 104.3a / 730.1a in a Shahrazad subgame of a game of two, the seat without priority conceding leaves the subgame at once, losing it, and the main game resumes with both seats" $ do
     printings <- traverse (S.printingOf s registry) ["Plains", "Mountain", "Shahrazad"]
@@ -400,10 +400,10 @@ wholeGame s matchup guests = do
     _ -> Spec.assertBool s False ("finished: " <> show (fmap fst outcome))
   let host = do
         (pid, _) <- NonEmpty.toList matchup
-        Monad.guard (pid `notElem` guests)
+        Monad.guard (notElem pid guests)
         pure pid
       askedOf which = Map.findWithDefault [] which (asked wire)
-  Spec.assertBool s (not (null (askedOf hostPage)) && all ((`elem` host) . fst) (askedOf hostPage)) "the host's page answers only its own seat"
+  Spec.assertBool s (not (null (askedOf hostPage)) && all ((\x -> elem x host) . fst) (askedOf hostPage)) "the host's page answers only its own seat"
   Monad.forM_ guests $ \g -> do
     Spec.assertBool s (not (null (askedOf (Just g))) && all ((== g) . fst) (askedOf (Just g))) ("guest " <> show g <> "'s page answers only its own seat")
     Spec.assertEqWith s ("guest " <> show g <> " is sent only its own seat's view") (ListUtils.nubOrd (Maybe.mapMaybe snd (askedOf (Just g)))) [g]

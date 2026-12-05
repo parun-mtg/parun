@@ -761,7 +761,7 @@ ninjutsuSpec s registry = Spec.describe s "Ninjutsu" $ do
             resolved = S.runPure aim jaceGone Stack.resolveTop
             arrived = arrivedOnBattlefield jaceGone resolved
             attackers = Combat.Type.attackers (TurnRegisters.combat (GameState.turn resolved))
-        Spec.assertEqWith s "CR 508.4e the Ninja entered but is not an attacking creature" (fmap (`Map.lookup` attackers) arrived) [Nothing]
+        Spec.assertEqWith s "CR 508.4e the Ninja entered but is not an attacking creature" (fmap (\x -> Map.lookup x attackers) arrived) [Nothing]
         Spec.assertEqWith s "setup: Kira still attacks bob, blocked, and the Piker went home" (Map.lookup kiraId attackers, Combat.isBlocked kiraId resolved, S.onBattlefield pikerId resolved) (Just (AttackTarget.OfPlayer S.bob), True, False)
         Spec.assertEqWith s "setup: the Piker was declared at Jace" (Map.lookup pikerId (Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs)))) (Just (AttackTarget.OfPlaneswalker jaceId))
       _ -> Spec.assertFailure s "expected exactly one ninjutsu ability"
@@ -805,7 +805,7 @@ ninjutsuSpec s registry = Spec.describe s "Ninjutsu" $ do
     Spec.assertBool s (not (offered openId attacked)) "CR 509.1h in the declare attackers step the Piker is not yet unblocked, so ninjutsu is not offered"
     Spec.assertBool s (offered openId (withBlockersDeclared attacked)) "with blockers declared and none for it, the Piker is unblocked and ninjutsu is offered"
     Spec.assertBool s (not (offered walledId blocked)) "with the Wall declared blocking it, the Piker is blocked and ninjutsu is not offered"
-    Spec.assertEqWith s "setup: the Piker attacked and the Wall blocked it" (fmap (`Combat.isBlocked` blocked) walledPikers) [True]
+    Spec.assertEqWith s "setup: the Piker attacked and the Wall blocked it" (fmap (\x -> Combat.isBlocked x blocked) walledPikers) [True]
 
   -- The ability rule 702.49a MEANS: the printed {1}{U} plus the rule's return
   -- component. LAST in the group deliberately: it is a shape assertion, so any
@@ -2482,7 +2482,7 @@ tidalWarriorBoard forest island tidalWarrior magicalHack =
 -- Warrior after its spell resolved. Its id is NOT the spell's: CR 400.7 minted a
 -- new one, which is the whole point of the CR 400.7a case below.
 soleCreatureOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
-soleCreatureOf pid gs = case filter (`Projection.isCreatureOf` gs) (Game.zoneMembers Zone.Battlefield pid gs) of
+soleCreatureOf pid gs = case filter (\x -> Projection.isCreatureOf x gs) (Game.zoneMembers Zone.Battlefield pid gs) of
   [only] -> Just only
   _ -> Nothing
 
@@ -3136,7 +3136,7 @@ ownManaCostBoard s registry granterName cardName = do
 -- The tokens on the battlefield named `name`, read off the projection: they are
 -- copies (CR 707.2), so the printed card a token carries is not what they are.
 tokensNamed :: String -> GameState.GameState -> [ObjectId.ObjectId]
-tokensNamed name gs = filter (Set.member (CardName.MkCardName (Text.pack name)) . PC.names . (`Projection.project` gs)) (S.tokensOf gs)
+tokensNamed name gs = filter (Set.member (CardName.MkCardName (Text.pack name)) . PC.names . (\x -> Projection.project x gs)) (S.tokensOf gs)
 
 -- Activate `oid`'s one ability with `answer` and resolve it; a roster of any
 -- other size leaves the state unchanged, which every assertion below then fails.
@@ -4772,8 +4772,8 @@ locusSpec s registry =
         locusIds = filter (\o -> Set.member (CardName.MkCardName (Text.pack "Locus of Enlightenment")) (Projection.namesOf o withMountains)) (Game.zoneMembers Zone.Battlefield S.alice withMountains)
         offered printing g = do
           A.Activate o a <- Action.legalActions S.alice g
-          Monad.guard (o `elem` locusIds)
-          Monad.guard (ActivatedAbility.modal a `elem` modalsOf printing)
+          Monad.guard (elem o locusIds)
+          Monad.guard (elem (ActivatedAbility.modal a) (modalsOf printing))
           pure (o, a)
         activate g = case offered brothers g of
           (o, a) : _ -> S.runPure (aimAt S.bob) g (Activate.activateAbility S.alice o a >> Stack.resolveTop)
@@ -4820,7 +4820,7 @@ silencedSentinelSpec s registry = Spec.describe s "Synthetic Silenced Sentinel (
     (_, after) <- S.runScriptOrFail s (S.turn 1 [silencing, attacking]) built S.combatGame
     Spec.assertEqWith s "CR 613.1f the trigger is gone, so alice gains no life" (S.lifeOf S.alice after) (Just 20)
     Spec.assertEqWith s "and the Plains paid for the removal, the attack tapping the Sentinel" (S.tappedCount S.alice after) 2
-    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (`Projection.abilitiesOf` after)) (sentinelsOf after)) [1]
+    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (\x -> Projection.abilitiesOf x after)) (sentinelsOf after)) [1]
 
 -- CR 613.1f / 604.2: Synthetic Muted Captain's "{W}: Until end of turn, this
 -- creature loses "Other creatures you control get +1/+0."" names its own STATIC
@@ -4840,7 +4840,7 @@ mutedCaptainSpec s registry = Spec.describe s "Synthetic Muted Captain (CR 613.1
       muting = S.on S.beginningOfCombat S.alice (S.activateAction captain Choices.none {Choices.manaSources = Seq.singleton (Just (S.aliasRef "mana"))})
       noAttack = S.on S.declareAttackers S.alice (S.attack [])
       named name gs = filter (\o -> Set.member (CardName.MkCardName (Text.pack name)) (Projection.namesOf o gs)) (Game.zoneMembers Zone.Battlefield S.alice gs)
-      powers name gs = fmap (`Projection.powerOf` gs) (named name gs)
+      powers name gs = fmap (\x -> Projection.powerOf x gs) (named name gs)
   Spec.it s "CR 604.2 without the {W} the Piker gets +1/+0" $ do
     built <- S.buildBoardOrFail s registry board
     (_, after) <- S.runScriptOrFail s (S.turn 1 [noAttack]) built S.combatGame
@@ -4850,7 +4850,7 @@ mutedCaptainSpec s registry = Spec.describe s "Synthetic Muted Captain (CR 613.1
     (_, after) <- S.runScriptOrFail s (S.turn 1 [muting, noAttack]) built S.combatGame
     Spec.assertEqWith s "CR 613.1f the named static ability is gone, so the Piker loses +1/+0" (powers "Goblin Piker" after) [Just 2]
     Spec.assertEqWith s "and the Plains paid for the removal" (S.tappedCount S.alice after) 1
-    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (`Projection.abilitiesOf` after)) (named "Synthetic Muted Captain" after)) [1]
+    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (\x -> Projection.abilitiesOf x after)) (named "Synthetic Muted Captain" after)) [1]
 
 -- CR 613.1f / 509.1b: Synthetic Grounded Sentry's "{W}: Until end of turn, this
 -- creature loses 'This creature can't block.'" names its own RULE ability, so
@@ -4878,7 +4878,7 @@ groundedSentrySpec s registry = Spec.describe s "Synthetic Grounded Sentry (CR 6
     built <- S.buildBoardOrFail s registry board
     (_, after) <- S.runScriptOrFail s (S.turn 1 [freeing, attacking, blocking]) built S.combatGame
     Spec.assertEqWith s "CR 613.1f the Sentry blocked, so bob took no damage" (S.lifeOf S.bob after) (Just 20)
-    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (`Projection.abilitiesOf` after)) (sentriesOf after)) [1]
+    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (\x -> Projection.abilitiesOf x after)) (sentriesOf after)) [1]
 
 -- CR 613.1f / 604.2: Synthetic Hushed Warden's "{W}: Until end of turn, this
 -- creature loses 'Your opponents can't gain life.'" names its own PLAYER ability.
@@ -4906,7 +4906,7 @@ hushedWardenSpec s registry = Spec.describe s "Synthetic Hushed Warden (CR 613.1
     built <- S.buildBoardOrFail s registry board
     (_, after) <- S.runScriptOrFail s (S.turn 1 [unhushing, attacking, noBlock]) built S.combatGame
     Spec.assertEqWith s "CR 613.1f the named player ability is gone, so bob gains 1 life" (S.lifeOf S.bob after) (Just 21)
-    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (`Projection.abilitiesOf` after)) (wardensOf after)) [1]
+    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (\x -> Projection.abilitiesOf x after)) (wardensOf after)) [1]
 
 -- CR 613.1f / 613.7: Synthetic Tethering Charm GRANTS "This creature can't
 -- block." and its "{W}: Until end of turn, enchanted creature loses 'This
@@ -5008,8 +5008,8 @@ locusLicidSpec s registry =
         locusIn g = filter (\o -> Set.member (CardName.MkCardName (Text.pack "Locus of Enlightenment")) (Projection.namesOf o g)) (Game.zoneMembers Zone.Battlefield S.alice g)
         offered g = do
           A.Activate o a <- Action.legalActions S.alice g
-          Monad.guard (o `elem` locusIn g)
-          Monad.guard (ActivatedAbility.modal a `elem` licidModals)
+          Monad.guard (elem o (locusIn g))
+          Monad.guard (elem (ActivatedAbility.modal a) licidModals)
           pure (o, a)
         untapLocus g = g {GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.tapped = TapState.Untapped}))) (GameState.objects g) (locusIn g)}
         animate g = case offered g of
@@ -5022,7 +5022,7 @@ locusLicidSpec s registry =
     let licidsOn g = do
           o <- locusIn g
           a <- Projection.abilitiesOf o g
-          Monad.guard (ActivatedAbility.modal a `elem` licidModals)
+          Monad.guard (elem (ActivatedAbility.modal a) licidModals)
           pure a
         resolved = S.runPure (aimAtOffered giantId) once Stack.resolveTop
     Spec.assertEqWith s "CR 613.7e / 613.9 the attached Locus's later grant gives back the ability the Licid's resolution removed" (length (licidsOn resolved)) 2
@@ -5088,8 +5088,8 @@ craftGrantZoneSpec s registry = Spec.describe s "CR 113.6 an as-long-as grant of
         locusIds = filter (\o -> Set.member (CardName.MkCardName (Text.pack "Locus of Enlightenment")) (Projection.namesOf o paid)) (Game.zoneMembers Zone.Battlefield S.alice paid)
         offered modals = do
           A.Activate o a <- Action.legalActions S.alice paid
-          Monad.guard (o `elem` locusIds)
-          Monad.guard (ActivatedAbility.modal a `elem` modals)
+          Monad.guard (elem o locusIds)
+          Monad.guard (elem (ActivatedAbility.modal a) modals)
           pure o
     Spec.assertEqWith s "CR 604.2 the Ogre on the battlefield has regenerate with alice's Demon" (length ogreModals) 1
     Spec.assertEqWith s "CR 113.6 / 702.167c the Locus is not offered the exiled Ogre's regenerate" (offered ogreModals) []

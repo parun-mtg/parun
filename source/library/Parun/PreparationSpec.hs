@@ -126,7 +126,7 @@ jumpAt victim p = case p of
 -- spell target, then its copy's CR 707.10c re-aim.
 aimedAmong :: [Recipient.Recipient] -> Prompt.Prompt r -> r
 aimedAmong recipients p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (`elem` recipients) . snd) sets
+  Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (\x -> elem x recipients) . snd) sets
   _ -> S.identityAnswer p
 
 -- alice's Aviator and a Goblin Piker against bob, with one Island to pay the

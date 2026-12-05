@@ -267,8 +267,8 @@ event context creature c =
             [Filter.Type.Or gs] -> do
               ps <- traverse (\g -> Filter.phrase g (Target.keyword context)) gs
               let described' q = not (null (Filter.adjectives q) && null (Filter.qualifiers q))
-              if not (any (null . Filter.nouns) ps) && any described' ps then Filter.disjunction Filter.Plain (fmap (`Filter.merge` spell) ps) else fmap (`Filter.merge` spell) (Filter.phrase (Filter.Type.Or gs) (Target.keyword context))
-            _ -> fmap (`Filter.merge` spell) (Filter.phrase (Filter.Type.And rest) (Target.keyword context))
+              if not (any (null . Filter.nouns) ps) && any described' ps then Filter.disjunction Filter.Plain (fmap (\y -> Filter.merge y spell) ps) else fmap (\y -> Filter.merge y spell) (Filter.phrase (Filter.Type.Or gs) (Target.keyword context))
+            _ -> fmap (\y -> Filter.merge y spell) (Filter.phrase (Filter.Type.And rest) (Target.keyword context))
           plain <- Filter.describe Filter.Singular Target.permanent p
           -- Free for a disjunction of colours: "a spell that's white, blue, black,
           -- or red" (Quirion Dryad).
@@ -322,7 +322,7 @@ noncreature f =
   let types = do
         Filter.Type.HasCardType t <- topConjuncts f
         pure t
-   in not (null types) && CardType.Creature `notElem` types
+   in not (null types) && notElem CardType.Creature types
 
 -- | A filter's conjuncts: an @And@'s members, or the filter itself.
 topConjuncts :: Filter.Type.Filter keyword -> [Filter.Type.Filter keyword]
@@ -339,7 +339,7 @@ eitherKind f =
           let types = do
                 Filter.Type.HasCardType t <- gs
                 pure t
-           in length types == length gs && any (`notElem` [CardType.Creature, CardType.Planeswalker]) types
+           in length types == length gs && any (\x -> notElem x [CardType.Creature, CardType.Planeswalker]) types
         _ -> False
    in any choice (topConjuncts f)
 
@@ -421,7 +421,7 @@ recurring = ["Whenever", "When"]
 -- Assault Robot's "another Villain and/or artifact you control").
 andOr :: String -> [String]
 andOr s =
-  s : (Monad.guard (" or " `List.isInfixOf` s) *> [Text.unpack (Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") (Text.pack s))])
+  s : (Monad.guard (List.isInfixOf " or " s) *> [Text.unpack (Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") (Text.pack s))])
 
 described :: Target.Context -> Filter.Type.Filter Keyword.Keyword -> [(String, String)]
 described context f = do
@@ -661,7 +661,7 @@ openingWord opens =
 effectWord :: Text.Text -> [Text.Text]
 effectWord effect =
   (Monad.guard (Text.isInfixOf (Text.pack "the number of permanent cards in your graveyard") effect) *> [Text.pack "Fathomless descent \8212 "])
-    <> (Monad.guard (any (`Text.isInfixOf` effect) [Text.pack "creature card in your graveyard", Text.pack "creature cards in your graveyard"]) *> [Text.pack "Undergrowth \8212 "])
+    <> (Monad.guard (any (\x -> Text.isInfixOf x effect) [Text.pack "creature card in your graveyard", Text.pack "creature cards in your graveyard"]) *> [Text.pack "Undergrowth \8212 "])
 
 -- | Whether the condition is the source's own status ("this creature is
 -- attacking"), as 'counted' reads it, after which the source is "it".

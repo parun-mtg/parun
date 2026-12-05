@@ -2386,8 +2386,8 @@ angelicArbiterSpec s registry =
     Spec.it s "CR 508.1c an opponent who cast a spell this turn can't attack with creatures" $ do
       (_, _, bobPiker, afterCast) <- board castOne S.beginningOfCombat
       (_, _, quietPiker, quiet) <- board (const []) S.beginningOfCombat
-      Spec.assertBool s (bobPiker `notElem` Combat.legalAttackers S.bob afterCast) "bob, who cast a spell, can't attack with his Piker"
-      Spec.assertBool s (quietPiker `elem` Combat.legalAttackers S.bob quiet) "and can on the same board had he cast nothing"
+      Spec.assertBool s (notElem bobPiker (Combat.legalAttackers S.bob afterCast)) "bob, who cast a spell, can't attack with his Piker"
+      Spec.assertBool s (elem quietPiker (Combat.legalAttackers S.bob quiet)) "and can on the same board had he cast nothing"
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do

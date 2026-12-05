@@ -213,7 +213,7 @@ poolOf :: IO (Either Text.Text LegalityTable.LegalityTable) -> Maybe Format.Form
 poolOf table format cards = do
   standing <- case Format.pool =<< format of
     Nothing -> pure (Right (const True))
-    Just key -> fmap (fmap (\t card -> Legality.poolStanding t key card `elem` [Just (Just Legality.Type.Legal), Just (Just Legality.Type.Restricted)])) table
+    Just key -> fmap (fmap (\t card -> elem (Legality.poolStanding t key card) [Just (Just Legality.Type.Legal), Just (Just Legality.Type.Restricted)])) table
   let library card = not (Card.synthetic card) && not (Engine.Game.isNontraditional card) && all (Set.notMember CardType.Conspiracy . TypeLine.types . Face.typeLine) (Card.faces card)
       candidate legal = either (const Nothing) (\card -> if library card && legal card then Just (Printing.ofCard card) else Nothing)
   pure (either (Left . pure) (\legal -> Right (Seq.fromList (fmap (candidate legal) cards))) standing)
@@ -225,7 +225,7 @@ play send options prior registry settings decks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (PlayOptions.seed options)
   (outcome, recorded) <- game (TextIO.hPutStrLn IO.stderr) (Text.pack "parun play") send (pure Nothing) (const (pure ())) [] (pure ()) options prior registry settings decks seed
-  Monad.forM_ (PlayOptions.save options) (`save` recorded)
+  Monad.forM_ (PlayOptions.save options) (\x -> save x recorded)
   case outcome of
     Right (result, _) -> (if PlayOptions.json options then TextIO.hPutStrLn IO.stderr else TextIO.putStrLn) (Wording.result Wording.unnamed Nothing result)
     Left reason -> TextIO.hPutStrLn IO.stderr (Text.pack "Stopped: " <> reason <> Text.pack ".")
@@ -276,7 +276,7 @@ game report client send stored kept watchers breathe options prior registry sett
             asked <- IORef.readIORef pending
             Monad.forM_ asked $ \(gs, depth) -> IORef.modifyIORef' entries (|> Record.conceding (labels count) gs depth pid)
             pure (Left (Text.pack "conceded"))
-      outcome <- Game.run (rewinding leavingIO) reference settings (PlayOptions.limits options) observers seats generator orders (fmap idOf picked) matchup `Exception.catches` [Exception.Handler interrupted, Exception.Handler conceded]
+      outcome <- Exception.catches (Game.run (rewinding leavingIO) reference settings (PlayOptions.limits options) observers seats generator orders (fmap idOf picked) matchup) [Exception.Handler interrupted, Exception.Handler conceded]
       timeline <- IORef.readIORef entries
       pure (outcome, record matchup timeline)
 
@@ -297,7 +297,7 @@ branch send stored kept watchers breathe options prior registry scenario at seed
       onward = Answerer.MkAnswerer (Driver.ask observers (Game.consulting reference seats))
       stop = min (Natural.length (Scenario.timeline scenario)) at
       conceded (Conceded.MkConceded _) = pure (Left (Text.pack "conceded"))
-  outcome <- Game.playing (Generator.fromKey seed) (Scenario.Runner.branch (Game.reference reference) stop onward scenario) `Exception.catch` conceded
+  outcome <- Exception.catch (Game.playing (Generator.fromKey seed) (Scenario.Runner.branch (Game.reference reference) stop onward scenario)) conceded
   pure $ case outcome of
     Left reason -> Left reason
     Right (Left failure) -> Left (Text.pack "the scenario failed before the position: " <> Scenario.Runner.render failure)

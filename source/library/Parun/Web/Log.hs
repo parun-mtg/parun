@@ -70,7 +70,7 @@ unseen naming seen view =
                      Monad.guard (n <= before)
                      [MkTurn turn (PlayerView.active view)]
                  )
-              <> told naming view (List.genericDrop (n `less` before) played)
+              <> told naming view (List.genericDrop (less n before) played)
           missed = case Map.lookup mark seen of
             Just (t, n)
               | t == turn -> from n

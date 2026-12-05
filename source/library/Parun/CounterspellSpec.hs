@@ -247,7 +247,7 @@ standstillSpec s registry =
             exchange = S.cast S.bob boilId >> Engine.priorityLoop
             ((_, after), transcript) = Replay.record S.identityAnswer gs exchange
         Spec.assertBool s (Set.member standstillId (GameState.battlefield gs)) "setup: Standstill is on alice's battlefield"
-        Spec.assertEqWith s "setup: nobody is holding cards" (fmap (`S.handSize` gs) [S.alice, S.bob, S.carol]) [0, 1, 0]
+        Spec.assertEqWith s "setup: nobody is holding cards" (fmap (\x -> S.handSize x gs) [S.alice, S.bob, S.carol]) [0, 1, 0]
         -- THE assertion. A board check cannot tell "paid without asking" from "asked
         -- and answered yes"; this transcript can, and under an interpreter that
         -- declines every offer it also rules out an accidental payment.
@@ -256,7 +256,7 @@ standstillSpec s registry =
         Spec.assertEqWith s "CR 701.21a: into its owner's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
         -- Both of bob's opponents, and not bob: the third seat is what separates
         -- "that player's opponents" from "you".
-        Spec.assertEqWith s "so each of bob's opponents drew three, and bob drew none" (fmap (`S.handSize` after) [S.alice, S.bob, S.carol]) [3, 0, 3]
+        Spec.assertEqWith s "so each of bob's opponents drew three, and bob drew none" (fmap (\x -> S.handSize x after) [S.alice, S.bob, S.carol]) [3, 0, 3]
     )
 
 -- The names of the cards in one player's copy of a zone, in that zone's order.
@@ -816,7 +816,7 @@ floodMawChain s registry swap = do
       promising :: Prompt.Prompt r -> r
       promising p = case p of
         Prompt.ChooseKicker {} -> KickerDecision.Pays 1
-        Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter (`elem` [Recipient.ToCreature ringId, Recipient.ToObject ringId]) . snd) sets
+        Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter (\x -> elem x [Recipient.ToCreature ringId, Recipient.ToObject ringId]) . snd) sets
         _ -> S.identityAnswer p
       onStack = S.runPure promising g3 (S.cast S.alice mawId)
       spellId = case TurnRegisters.stack (GameState.turn onStack) of
@@ -1283,12 +1283,12 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   -- The control first, so the pair cannot pass on a chain that minted nothing.
   Spec.it s "CR 702.174f an unevolved promised Into the Flood Maw gives bob a tapped Fish Token" $ do
     (tokens, after) <- floodMawChain s registry Nothing
-    Spec.assertEqWith s "one token, bob's" (fmap (`Projection.controllerOf` after) tokens) [Just S.bob]
+    Spec.assertEqWith s "one token, bob's" (fmap (\x -> Projection.controllerOf x after) tokens) [Just S.bob]
     mapM_ (\oid -> Spec.assertEqWith s "Creature -- Fish" (Projection.subtypesOf oid after) (Set.singleton Subtype.Fish)) tokens
     mapM_ (\oid -> Spec.assertEqWith s "named Fish Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Fish Token")))) tokens
   Spec.it s "CR 612.2a an Evolution swapping Fish for Elf on a promised Into the Flood Maw gives bob a tapped 1/1 blue Elf Token" $ do
     (tokens, after) <- floodMawChain s registry (Just (Subtype.Fish, Subtype.Elf))
-    Spec.assertEqWith s "one token, bob's" (fmap (`Projection.controllerOf` after) tokens) [Just S.bob]
+    Spec.assertEqWith s "one token, bob's" (fmap (\x -> Projection.controllerOf x after) tokens) [Just S.bob]
     mapM_ (\oid -> Spec.assertEqWith s "Creature -- Elf" (Projection.subtypesOf oid after) (Set.singleton Subtype.Elf)) tokens
     mapM_ (\oid -> Spec.assertEqWith s "named Elf Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Elf Token")))) tokens
     mapM_ (\oid -> Spec.assertEqWith s "tapped" (fmap Object.tapped (Game.lookupObject oid after)) (Just TapState.Tapped)) tokens
@@ -1789,7 +1789,7 @@ weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $
     Spec.assertEqWith s "no damage was ever dealt" (fmap DamageEvent.amount (Maybe.mapMaybe Event.damageOf (S.eventsOf after))) []
     -- The number itself, pinned against the two wrong answers: Nothing, and the
     -- source permanent's 4.
-    case filter (`Game.isAbility` placed) (TurnRegisters.stack (GameState.turn placed)) of
+    case filter (\x -> Game.isAbility x placed) (TurnRegisters.stack (GameState.turn placed)) of
       [abilityId] -> do
         Spec.assertEqWith s "CR 202.3a: the ability on the stack has mana value 0" (PC.manaValue (Projection.project abilityId placed)) (Just 0)
         Spec.assertEqWith s "and not its source's, which Aether Flash's {2}{R}{R} makes 4" (PC.manaValue (Projection.project flashId placed)) (Just 4)
@@ -1817,7 +1817,7 @@ weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $
         (flashId, gs) = S.addHandCard aetherFlash S.alice withWeigh
         onStack = S.runPure S.identityAnswer gs (S.cast S.alice flashId)
         attempted = S.runPure S.identityAnswer onStack (S.cast S.bob weighId)
-    Spec.assertEqWith s "the Aether Flash spell is on the stack" (fmap (`Game.isAbility` onStack) (TurnRegisters.stack (GameState.turn onStack))) [False]
+    Spec.assertEqWith s "the Aether Flash spell is on the stack" (fmap (\x -> Game.isAbility x onStack) (TurnRegisters.stack (GameState.turn onStack))) [False]
     -- The spell object, not the hand card `flashId` names: CR 601.2a moves the
     -- card to the stack, which is a new object.
     Spec.assertEqWith s "CR 202.3: its mana value is 4, over the bound in any case" (fmap (\oid -> PC.manaValue (Projection.project oid onStack)) (TurnRegisters.stack (GameState.turn onStack))) [Just 4]

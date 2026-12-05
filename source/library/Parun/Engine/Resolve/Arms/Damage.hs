@@ -253,7 +253,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         -- (CR 120.10). Each dealer's is counted against its own bar, and
         -- Parun.Codec.DealDamage refuses several dealers beside a tally.
         let dealtBy dealt = filter ((== dealt) . DamageEvent.source) settled
-        pure (filter ((`elem` fmap fst dealers) . DamageEvent.source) settled, sum (fmap (\(dealt, _) -> Damage.excessDealt gs dealt (fmap DamageEvent.target events) (dealtBy dealt)) dealers))
+        pure (filter ((\x -> elem x (fmap fst dealers)) . DamageEvent.source) settled, sum (fmap (\(dealt, _) -> Damage.excessDealt gs dealt (fmap DamageEvent.target events) (dealtBy dealt)) dealers))
   -- Syphon Soul's "the damage dealt this way": the SETTLED total, after CR
   -- 615's prevention had its say, so a shielded player contributes only what
   -- got through. Bound even at 0, LoseLife's tally's posture.
@@ -391,7 +391,7 @@ pairFighters :: PlayerId.PlayerId -> [(ObjectId.ObjectId, Integer)] -> [(ObjectI
 pairFighters controller firsts seconds =
   let pairEach subjects pool = fmap (reverse . fst) (Monad.foldM (pickFor pool) ([], Set.empty) subjects)
       pickFor pool (made, taken) subject = do
-        let remaining = filter ((`Set.notMember` taken) . fst) pool
+        let remaining = filter ((\x -> Set.notMember x taken) . fst) pool
             picks = if Set.null taken then Seq.empty else Seq.singleton (controller, taken)
         answer <- Game.chooseAmong (\decider who offered -> Prompt.ChoosePermanent decider who (fst subject) offered picks Nothing) controller (fmap fst remaining)
         pure $ case answer >>= \oid -> List.find ((== oid) . fst) remaining of
@@ -1100,7 +1100,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                     -- do. Keyed on the answer narrowed to the offer, so the
                     -- recursion terminates.
                     ask rejected = do
-                      given <- ListUtils.nubOrd . filter (`List.elem` matches) <$> Game.choose (Prompt.Search decider searcher matches capHere)
+                      given <- ListUtils.nubOrd . filter (\x -> List.elem x matches) <$> Game.choose (Prompt.Search decider searcher matches capHere)
                       if admissible given || Set.member given rejected then pure given else ask (Set.insert given rejected)
                 -- Search.selection: at random, the searcher says HOW MANY
                 -- of the matches to find and chance says which, as
@@ -1226,7 +1226,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
           host <- State.gets subjectOf
           let stillThere gs oid = any (\zone -> List.elem oid (Game.zoneMembers zone owner gs)) (Set.toList chosenZones)
           (fromZones, handArrivals) <- fmap Foldable.fold . Monad.forM found $ \oid -> do
-            present <- State.gets (`stillThere` oid)
+            present <- State.gets (\x -> stillThere x oid)
             moved <- case (present, exiler) of
               (False, _) -> pure []
               (True, Nothing) -> Common.putFound settle resolving before searcher host destination entering oid
@@ -1549,7 +1549,7 @@ choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePer
   let note g = Game.recordChoice Chosen.Objects (Game.readingAcquisition resolving source g source) (const (if null picked then Nothing else Just (Set.fromList picked))) source g
   Monad.when linked (State.modify' note)
   Monad.forM_ rest $ \restSlot -> do
-    let others = filter (`notElem` picked) candidates
+    let others = filter (\x -> notElem x picked) candidates
     Monad.unless (null others) (State.modify' (Common.bindObjectsSlot resolving restSlot (Seq.fromList others)))
 
 -- CR 702.158d: "choose one of the three sector designations, then perform
@@ -1678,7 +1678,7 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
       -- playerRefPlayers cuts to the controller's range, in APNAP order (CR
       -- 101.4).
       named' = Slots.playerRefPlayers legal resolving source controller before (RollDie.roller rollDie)
-      rollers = filter (`elem` named') (Game.apnapOrder before)
+      rollers = filter (\x -> elem x named') (Game.apnapOrder before)
       rollOne roller = do
         (results, throwers, thrown) <- throwDice runSubgame roller sides named (RollDie.ignore rollDie) perDie
         Monad.unless (null thrown) (Common.recordRoll roller throwers thrown)
@@ -1742,7 +1742,7 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
       -- cr-706-1-the-players-tied-for-the-lowest-roll-reroll-until-one-is-lowest--bystander
       -- proves. Returns the renewed table and the lowest contenders.
       breakTies contenders current =
-        let standing = filter (\(roller, _) -> roller `elem` contenders) (usedBy current)
+        let standing = filter (\(roller, _) -> elem roller contenders) (usedBy current)
             lowest = case fmap minimum (NonEmpty.nonEmpty (fmap snd standing)) of
               Just low -> fmap fst (filter (\(_, n) -> n == low) standing)
               Nothing -> []
@@ -1809,7 +1809,7 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
 rethrow :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 rethrow throwDice runSubgame resolving controller = do
   gs <- State.get
-  let dice = filter (`Set.notMember` Scratch.rerolling (GameState.scratch gs)) (Game.diceOnBattlefield gs)
+  let dice = filter (\x -> Set.notMember x (Scratch.rerolling (GameState.scratch gs))) (Game.diceOnBattlefield gs)
   if Maybe.isJust (Scratch.throwing (GameState.scratch gs))
     then do
       picked <- Game.mayChooseAmong (\decider who offered -> Prompt.ChooseRerolledDie decider who resolving offered) controller dice
@@ -2029,7 +2029,7 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
               )
           bindSide slot members = Monad.unless (null members) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList members)))
       bindSide (FlipCoin.slot flipCoin) (sided True)
-      Foldable.for_ (FlipCoin.misses flipCoin) (`bindSide` sided False)
+      Foldable.for_ (FlipCoin.misses flipCoin) (\x -> bindSide x (sided False))
 
 controlPlayerNext :: PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ControlPlayerNext.ControlPlayerNext -> Game.Type.Game ()
 controlPlayerNext controller legal next =

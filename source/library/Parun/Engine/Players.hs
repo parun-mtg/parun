@@ -106,7 +106,7 @@ resolution controllerRead ownerRead acquisitionRead slots reach controller gs =
           ownerOf = ownerRead,
           acquisitionOf = acquisitionRead,
           roster = reached,
-          reaches = (`elem` reached)
+          reaches = \x -> elem x reached
         }
 
 -- | CR 102.1 / 801.5a / 801.10 / 801.11: the players still in the game that the
@@ -202,13 +202,13 @@ namedUncut given gs ref =
       holderOf holder = case holder of
         Holder.Controller -> controllerOf given
         Holder.Owner -> ownerOf given
-        Holder.Caster -> (`Game.casterOf` gs)
+        Holder.Caster -> (\x -> Game.casterOf x gs)
         -- CR 310.9e, or CR 608.2h's record of a departed battle.
         Holder.Protector -> \oid -> Monad.join (Game.liveOrLastKnown Object.protector LastKnown.protector oid gs)
       -- CR 303.4b: the object a slot names, or what it is attached to.
       hopped hop = case hop of
         Hop.Itself -> Just
-        Hop.Host -> (`Game.hostWithLastKnown` gs)
+        Hop.Host -> (\x -> Game.hostWithLastKnown x gs)
    in case ref of
         PlayerRef.Relative relation -> related' relation
         -- Every player minus every player the slot names (CR 104.2c's winning
@@ -219,12 +219,12 @@ namedUncut given gs ref =
         -- Subgame Tithe case proves it.
         PlayerRef.EachPlayerExcept name -> do
           excluded <- excluding name
-          fmap (filter (`notElem` excluded)) (related' PlayerRelation.AnyPlayer)
+          fmap (filter (\x -> notElem x excluded)) (related' PlayerRelation.AnyPlayer)
         -- CR 702.116a's "each opponent other than defending player": the arm
         -- above narrowed by CR 102.2 / 102.3.
         PlayerRef.EachOpponentExcept name -> do
           excluded <- excluding name
-          fmap (filter (`notElem` excluded)) (related' PlayerRelation.Opponent)
+          fmap (filter (\x -> notElem x excluded)) (related' PlayerRelation.Opponent)
         -- ONE player or none: declining a slot that names several (CR 601.2c
         -- lets one hold them) is the answer Binding.onlyOne gives every other
         -- such reader. A slot's target is in range already (CR 801.4).
@@ -284,7 +284,7 @@ namedUncut given gs ref =
         -- read live off Combat.attackers. Unanswered while it attacks a
         -- planeswalker or battle, or nothing (Capricopian's ruling).
         PlayerRef.AttackedByBound Nothing slot ->
-          fmap pure (slotObject given slot >>= (`Map.lookup` Combat.attackers (TurnRegisters.combat (GameState.turn gs))) >>= attackedPlayer)
+          fmap pure (slotObject given slot >>= (\x -> Map.lookup x (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) >>= attackedPlayer)
         -- CR 508.1a / 508.1b: every player the turn's declarations sent the
         -- object at, in any combat phase (CR 500.8), deduplicated; an attack on
         -- a planeswalker or battle names nobody. Declarations only,
@@ -339,13 +339,13 @@ namedUncut given gs ref =
             _ -> Nothing
           let sentAt = Map.keys (Map.filter (== AttackTarget.OfPlayer attacked) (Combat.attackers (TurnRegisters.combat (GameState.turn gs))))
               attackers = Maybe.mapMaybe (controllerOf given) sentAt
-          fmap (filter (`elem` attackers)) (related' relation)
+          fmap (filter (\x -> elem x attackers)) (related' relation)
         -- The leaders on a measure, compared among the 'roster' players in the
         -- superlative's relation alone: CR 801.11 gives a spell or ability no
         -- information from outside its controller's range.
         PlayerRef.Superlative leading -> fmap (\compared -> superlative (controllerOf given) compared gs leading) (related' (Superlative.among leading))
         -- CR 102.1 / 802.2: read off the turn, PlayerScope.InRole's answer.
-        PlayerRef.InRole role -> Just (filter (`elem` Turn.roleHolders role gs) (roster given))
+        PlayerRef.InRole role -> Just (filter (\x -> elem x (Turn.roleHolders role gs)) (roster given))
         -- Every part's players in turn, a player two parts name named twice, so
         -- Resolve.Arms.Zones.gainLife can sum the gains (Angel of Destiny's
         -- ruling). Unanswered only where no part answers.
@@ -399,8 +399,8 @@ activatorPermits controllerOf' activator usual oid pid gs =
             slotObject = \slot -> if slot == Binding.triggerSource then Just oid else Nothing,
             slotObjects = \slot -> if slot == Binding.triggerSource then Just [oid] else Nothing,
             controllerOf = controllerOf',
-            ownerOf = fmap Object.owner . (`Game.lookupObject` gs),
-            acquisitionOf = (`Game.acquisitionOf` gs),
+            ownerOf = fmap Object.owner . (\x -> Game.lookupObject x gs),
+            acquisitionOf = \x -> Game.acquisitionOf x gs,
             roster = Game.stillPlaying gs,
             reaches = const True
           }

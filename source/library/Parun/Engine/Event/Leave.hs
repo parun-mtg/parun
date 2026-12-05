@@ -221,7 +221,7 @@ lastKnownFrom gs oid obj =
         -- forced as deep as the strict fields force the rest: a thunk under its
         -- Just would retain this board.
         (TokenCopy.values copied)
-        ((\pc -> pc `seq` Just pc) =<< TokenCopy.turned copied)
+        ((\pc -> seq pc (Just pc)) =<< TokenCopy.turned copied)
         (TokenCopy.face copied)
         -- CR 303.4b / 301.5a with the arrow turned round, taken while the answer
         -- still exists (CR 603.10a).

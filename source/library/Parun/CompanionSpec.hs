@@ -553,7 +553,7 @@ specialAction s registry = Spec.describe s "CR 116.2g the special action" $ do
         after = S.runPure S.identityAnswer offered (Companion.take S.manaPerformer S.alice)
         again = S.runPure S.identityAnswer after (Companion.take S.manaPerformer S.alice)
         named oid gs = fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack "Zirda, the Dawnwaker"))
-        inHand gs = filter (`named` gs) (Game.zoneMembers Zone.Hand S.alice gs)
+        inHand gs = filter (\x -> named x gs) (Game.zoneMembers Zone.Hand S.alice gs)
         poolOf gs = Map.findWithDefault 0 zirdaId (maybe Map.empty Player.outsideTheGame (Map.lookup S.alice (GameState.players gs)))
     Spec.assertEqWith s "CR 116.2g: the companion is in alice's HAND" (length (inHand after)) 1
     Spec.assertEqWith s "CR 702.139c: and one copy is out of the pool, so it is in the game for good" (poolOf after) 1

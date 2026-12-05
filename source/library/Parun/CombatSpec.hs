@@ -2180,7 +2180,7 @@ renewBoard rakshasa swamp piker =
 renewing :: Natural.Natural -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 renewing x oids p = case p of
   Prompt.ChooseX {} -> XDecision.Announces x
-  Prompt.ChooseTargets _ _ _ sets -> fmap (\(count, legal) -> Set.take (Natural.toIntSaturating count) (Set.filter (maybe False (`elem` oids) . Recipient.objectOf) legal)) sets
+  Prompt.ChooseTargets _ _ _ sets -> fmap (\(count, legal) -> Set.take (Natural.toIntSaturating count) (Set.filter (maybe False (\y -> elem y oids) . Recipient.objectOf) legal)) sets
   _ -> S.identityAnswer p
 
 -- S.combatBoardOf's own board shape, taken over a board a test built for itself:
@@ -2505,5 +2505,5 @@ camouflageDivisionOrderSpec s registry =
     Spec.assertEqWith
       s
       "bob and carol divide, in APNAP order, before bob's piles are drawn"
-      (filter (\kind -> List.any (`Text.isPrefixOf` kind) [Text.pack "DividePiles", Text.pack "RandomObject", Text.pack "DeclareBlockers"]) asked)
+      (filter (\kind -> List.any (\x -> Text.isPrefixOf x kind) [Text.pack "DividePiles", Text.pack "RandomObject", Text.pack "DeclareBlockers"]) asked)
       [Text.pack ("DividePiles " <> show S.bob), Text.pack ("DividePiles " <> show S.carol), Text.pack "RandomObject"]

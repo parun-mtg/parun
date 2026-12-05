@@ -754,7 +754,7 @@ emblemStateTriggerSpec s registry =
           (emblems, gs) <- emblemBoard False
           let placed = settle gs
               after = S.runPure S.identityAnswer placed Stack.resolveTop
-          Spec.assertEqWith s "bob and carol lost 3, alice nothing" (fmap (`S.lifeOf` after) [S.alice, S.bob, S.carol]) [Just 20, Just 17, Just 17]
+          Spec.assertEqWith s "bob and carol lost 3, alice nothing" (fmap (\x -> S.lifeOf x after) [S.alice, S.bob, S.carol]) [Just 20, Just 17, Just 17]
           Spec.assertEqWith s "one emblem" (length emblems) 1
         -- CR 603.8: armed again only once THIS instance leaves the stack.
         Spec.it s "CR 603.8 a second settle pass leaves one instance on the stack" $ do
@@ -1891,7 +1891,7 @@ representativeEvents cond =
         TriggerCondition.Leaves t -> case NonEmpty.nonEmpty (fmap (noTable . moved Zone.Battlefield . OwnedZone.zone) (Set.toList (LeavesTrigger.destinations t))) of
           Just events -> events
           Nothing ->
-            noTable (leftTheGameFrom Zone.Battlefield) :| fmap (noTable . moved Zone.Battlefield) (filter (\zone -> zone `notElem` Set.map OwnedZone.zone (LeavesTrigger.excluded t)) [Zone.Graveyard, Zone.Exile, Zone.Hand])
+            noTable (leftTheGameFrom Zone.Battlefield) :| fmap (noTable . moved Zone.Battlefield) (filter (\zone -> notElem zone (Set.map OwnedZone.zone (LeavesTrigger.excluded t))) [Zone.Graveyard, Zone.Exile, Zone.Hand])
         -- The zone read on the DEPARTURE side instead: every destination the
         -- trigger admits has the same floor, so one event out of the zone it
         -- names says as much as a list would. With none named, a move reaching

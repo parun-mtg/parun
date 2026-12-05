@@ -136,7 +136,7 @@ viaCodec codec =
 object :: Shape ObjectId.ObjectId
 object =
   MkShape
-    (decode reference >=> (`NeedObject` Done))
+    (decode reference >=> (\x -> NeedObject x Done))
     (\namer -> encode reference namer . nameObject namer)
 
 player :: Shape PlayerId.PlayerId

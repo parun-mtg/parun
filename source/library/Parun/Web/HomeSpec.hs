@@ -47,7 +47,7 @@ spec s = Spec.describe s "Parun.Web.Home" $ do
 
     Spec.it s "leads from its tiles to a game, the builder and the replays" $ do
       Spec.assertEqWith s "a game" (tapping "New game" Home.new) (Just (Home.MkChoose (Home.MkNewGame Nothing)))
-      Spec.assertEqWith s "no choice of opponent up front" (fmap (`has` Home.new) ["Play a bot", "Play a friend"]) [False, False]
+      Spec.assertEqWith s "no choice of opponent up front" (fmap (\x -> has x Home.new) ["Play a bot", "Play a friend"]) [False, False]
       Spec.assertEqWith s "build" (tapping "Build a deck" Home.new) (Just (Home.MkChoose Home.MkBuildDeck))
       Spec.assertEqWith s "replays" (tapping "Replays" Home.new) (Just (Home.MkChoose Home.MkReplays))
 

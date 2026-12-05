@@ -75,7 +75,7 @@ colorOrder cs =
   let wheel = List.sort cs
       turns = fmap (\i -> drop i wheel <> take i wheel) [0 .. length wheel - 1]
       span' turn = case (turn, reverse turn) of
-        (first : _, final : _) -> (fromEnum final - fromEnum first) `mod` 5
+        (first : _, final : _) -> mod (fromEnum final - fromEnum first) 5
         _ -> 0
    in case filter ((== minimum (fmap span' turns)) . span') turns of
         [turn] -> Just turn

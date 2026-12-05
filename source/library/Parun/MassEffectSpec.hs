@@ -1622,7 +1622,7 @@ windsOfChangeSpec s registry = Spec.describe s "Winds of Change" $ do
           let (withCard, spell) = S.handOne psyche (S.landsFor mountain S.alice 3 S.threePlayerGame)
               armed = List.foldl' (\g _ -> snd (S.addPermanent ornithopter S.alice g)) withCard [1 :: Int .. artifacts]
            in castNamed "Molten Psyche" spell (board forest piker armed)
-        lives gs = fmap (`S.lifeOf` gs) [S.alice, S.bob, S.carol]
+        lives gs = fmap (\x -> S.lifeOf x gs) [S.alice, S.bob, S.carol]
     Spec.assertEqWith s "three artifacts: bob takes 3 and carol 1" (lives (run 3)) (fmap Just [20, 17, 19])
     Spec.assertEqWith s "two artifacts: no one is dealt damage" (lives (run 2)) (fmap Just [20, 20, 20])
     Spec.assertEqWith s "each player drew their own count" (sizes Zone.Hand (run 3)) [2, 3, 1]

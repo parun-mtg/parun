@@ -413,5 +413,5 @@ aimingAll :: Set.Set ObjectId.ObjectId -> Prompt.Prompt r -> r
 aimingAll chosen p = case p of
   Prompt.AnnounceTargets _ _ _ offers -> Natural.length chosen <$ offers
   Prompt.ChooseTargets _ _ _ asked ->
-    fmap (\(_, offered) -> Set.filter (maybe False (`Set.member` chosen) . Recipient.objectOf) offered) asked
+    fmap (\(_, offered) -> Set.filter (maybe False (\x -> Set.member x chosen) . Recipient.objectOf) offered) asked
   _ -> S.identityAnswer p

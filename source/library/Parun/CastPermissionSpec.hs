@@ -920,7 +920,7 @@ futureSightSpec s registry =
 -- over.
 castAnyOf :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 castAnyOf wanted p = case p of
-  Prompt.ChooseAction _ _ actions -> case filter (\a -> any (`S.isCastOf` a) wanted) actions of
+  Prompt.ChooseAction _ _ actions -> case filter (\a -> any (\x -> S.isCastOf x a) wanted) actions of
     h : _ -> h
     [] -> Action.Type.Pass
   _ -> S.identityAnswer p

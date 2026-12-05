@@ -898,7 +898,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- CR 700.2e: the slots as castProposed reads them, baked to the mode
         -- chooser it stamped before pricing anything. A REGRESSION FENCE:
         -- Fatal Lore's cost reads no target, so nothing it prices reaches here.
-        face = maybe printedFace (`chosenBy` printedFace) (Game.lookupObject oid gs >>= Map.lookup Binding.modeChooser . Binding.playerSlots . Object.bindings)
+        face = maybe printedFace (\y -> chosenBy y printedFace) (Game.lookupObject oid gs >>= Map.lookup Binding.modeChooser . Binding.playerSlots . Object.bindings)
         -- CR 601.2c's alternative targets: the slots the cost being priced
         -- chooses. Once CR 601.2a's move is made, the board carries every
         -- announcement the price includes (stampCastUsing, stampPaidCosts), so
@@ -1305,7 +1305,7 @@ spliceOffer pid sid pools gs cid = do
   let modal = Face.spell face
       fillable = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) Map.empty sid Map.empty modal gs
       every = List.genericTake (Modal.modeCount modal) (fmap ModeIndex.MkModeIndex [0 ..])
-  Monad.guard (all (`Set.member` fillable) every)
+  Monad.guard (all (\x -> Set.member x fillable) every)
   pure (cid, Splice.cost splicing)
 
 -- CR 702.27a's designation, written onto the spell's own stack incarnation: "if
@@ -3435,7 +3435,7 @@ playedAsCopy offered pid oid = do
         then pure Nothing
         else do
           picked <- Game.drawAmong Prompt.RandomCard (fmap fst candidates)
-          pure (Just (picked >>= (`lookup` candidates)))
+          pure (Just (picked >>= (\x -> lookup x candidates)))
     _ -> pure Nothing
 
 -- CR 305.1 / 707.2 / 108.1: the cards of the Oracle reference `pid` may play
@@ -3481,7 +3481,7 @@ learnPlayAsCopyCards :: PlayerId.PlayerId -> Game.Type.Game ()
 learnPlayAsCopyCards pid = do
   gs <- State.get
   let effects = PlayerEffect.applying pid gs
-      unasked = Set.filter (`Map.notMember` Bookkeeping.referenceCards (GameState.bookkeeping gs)) (Set.fromList (concatMap (\oid -> playAsCopyFilters effects pid oid gs) (Game.zoneMembers Zone.Hand pid gs)))
+      unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (concatMap (\oid -> playAsCopyFilters effects pid oid gs) (Game.zoneMembers Zone.Hand pid gs)))
   Monad.forM_ unasked $ \predicate -> do
     names <- Game.ask (Prompt.ReferenceCards predicate Nothing)
     found <- traverse (\name -> fmap (fmap ((,) name)) (Event.admittedReferenceCard predicate Nothing name)) (ListUtils.nubOrd names)
@@ -3549,10 +3549,10 @@ playLandAs settle offered asCopy pid oid mName = do
     -- CR 601.3: a land played under the card's own exile permission spends
     -- its budget, as a cast does.
     Monad.when (Maybe.isNothing permission) (spendPlayBudget pid (Maybe.fromMaybe oid (Seq.lookup 0 moved)) (ownPlayPermission [Zone.Exile] offered pid oid held))
-    State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = concatMap riders (filter (`Set.member` GameState.battlefield g) (Foldable.toList moved)) <> StoredEffects.continuousEffects (GameState.stored g)}})
+    State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = concatMap riders (filter (\x -> Set.member x (GameState.battlefield g)) (Foldable.toList moved)) <> StoredEffects.continuousEffects (GameState.stored g)}})
     -- CR 305.1 / 400.7i: the card was played, under its pre-move id and the
     -- permanent's.
-    State.modify' (\g -> g {GameState.cardsPlayed = foldr (`Map.insert` pid) (GameState.cardsPlayed g) (oid <| moved)})
+    State.modify' (\g -> g {GameState.cardsPlayed = foldr (\x -> Map.insert x pid) (GameState.cardsPlayed g) (oid <| moved)})
     -- CR 400.7i, followIntoSpell's land half: the rest of the effect that
     -- allowed this play names the permanent rather than the card, so Fires of
     -- Mount Doom's "when you play a card this way" finds it.
@@ -3579,7 +3579,7 @@ playLandAs settle offered asCopy pid oid mName = do
 -- data/cards/ offering a cast of a card a budgeted grant covers.
 ownPlayPermission :: [Zone.Zone] -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe ExilePlayPermission.ExilePlayPermission
 ownPlayPermission zones offered pid oid gs
-  | offered || maybe True (`notElem` zones) (Game.zoneOf oid gs) || not (permitsPlayUnderPermission pid oid gs) = Nothing
+  | offered || maybe True (\x -> notElem x zones) (Game.zoneOf oid gs) || not (permitsPlayUnderPermission pid oid gs) = Nothing
   | otherwise = Maybe.listToMaybe (Expiry.openPermissions pid oid gs)
 
 -- CR 601.3: the permissions `oid` holds that a play of it by `pid` could be
@@ -3669,7 +3669,7 @@ spendPlayBudget pid played permission = Monad.forM_ (permission >>= ExilePlayPer
     PlayAllowance.Plays n -> pure (if n <= 1 then Nothing else Just (PlayAllowance.Plays (n - 1)))
     PlayAllowance.EachCardTypeBut spent -> do
       spending <- Game.chooseAmong (\decider asked -> Prompt.ChooseCardType decider asked played) pid (Set.toList (Set.difference types spent))
-      let after = maybe spent (`Set.insert` spent) spending
+      let after = maybe spent (\x -> Set.insert x spent) spending
       pure (if after == Set.fromList [minBound .. maxBound] then Nothing else Just (PlayAllowance.EachCardTypeBut after))
   let spend held
         | fmap PlayBudget.granted (ExilePlayPermission.budget held) /= Just (PlayBudget.granted budget) = Just held
@@ -3698,7 +3698,7 @@ spendPlayBudget pid played permission = Monad.forM_ (permission >>= ExilePlayPer
 installLandEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Game.Type.Game (Maybe Timestamp.Timestamp)
 installLandEntry pid oid gs = case Game.lookupObject oid gs of
   Just obj
-    | Object.zone obj `elem` [Zone.Exile, Zone.Graveyard],
+    | elem (Object.zone obj) [Zone.Exile, Zone.Graveyard],
       permission : _ <- filter (verbPlaysLand . ExilePlayPermission.verb) (Expiry.openPermissions pid oid gs),
       ExilePlayPermission.landEnters permission == TapState.Tapped -> do
         let src = ExilePlayPermission.source permission
@@ -4268,7 +4268,7 @@ zoneScopeSlotName scope = case scope of
 -- point at a slot no clause's effects mention by name.
 closeTargetSlotNames :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Set.Set SlotName.SlotName -> Set.Set SlotName.SlotName
 closeTargetSlotNames declared have =
-  let siblings = Set.unions (Maybe.mapMaybe (fmap targetSlotSiblingNames . (`Map.lookup` declared)) (Set.toList have))
+  let siblings = Set.unions (Maybe.mapMaybe (fmap targetSlotSiblingNames . (\x -> Map.lookup x declared)) (Set.toList have))
       have' = Set.union have (Set.intersection siblings (Map.keysSet declared))
    in if have' == have then have else closeTargetSlotNames declared have'
 
@@ -4654,7 +4654,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- CR 702.47b: "you can't splice any one card onto the same spell more than
       -- once". An answer naming a card twice, or one not offered, rejects the
       -- cast below rather than being repaired.
-      let spliceCosts = Maybe.mapMaybe (`lookup` spliceOffers) spliced
+      let spliceCosts = Maybe.mapMaybe (\y -> lookup y spliceOffers) spliced
           spliceValid = Set.size (Set.fromList spliced) == length spliced && length spliceCosts == length spliced
       -- CR 702.33a's and CR 702.175a's additional costs are payable ONCE per
       -- instance (Keyword.paymentLimit), where rule 702.33c's multikicker and
@@ -4869,7 +4869,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                         Target.announcedSlots pid sid bestowedGs $
                           Map.union
                             (Card.modesTargetSlotsGiven (Projection.enchantOf sid bestowedGs) (maybe False Object.mutating (Game.lookupObject sid bestowedGs)) chosenModes faceForTargets)
-                            (maybe Map.empty (`Game.splicedTargetSlots` bestowedGs) (Game.lookupObject sid bestowedGs))
+                            (maybe Map.empty (\y -> Game.splicedTargetSlots y bestowedGs) (Game.lookupObject sid bestowedGs))
                   -- CR 101.1: the ceiling this card's own words put on the value
                   -- about to be announced -- "X can't be greater than the
                   -- greatest toughness among creatures you control". Read HERE
@@ -5346,7 +5346,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- the convoke record is.
                               spentNow <- State.gets (maybe 0 (Natural.length . Mana.Type.unwrap . Object.manaSpent) . Game.lookupObject sid)
                               Monad.when (spentNow > 0) $ do
-                                priorTotal <- State.gets (`Game.manaExpendedThisTurn` pid)
+                                priorTotal <- State.gets (\y -> Game.manaExpendedThisTurn y pid)
                                 State.modify' (Event.recordEvent (GameEvent.Expended Expended.MkExpended {Expended.player = pid, Expended.before = priorTotal, Expended.after = priorTotal + spentNow}))
                               -- CR 601.2i: the spell has been cast. Emitted AFTER the
                               -- last step that can fail, so a rejected announcement

@@ -129,7 +129,7 @@ rowsOf contents =
   let parsed line = case Text.Extra.splitOn (pure '\t') line of
         key : turn : winner : counts -> do
           turnNumber <- Read.readMaybe (Text.unpack turn)
-          seat <- Monad.mfilter (`elem` seats) (Read.readMaybe (Text.unpack winner))
+          seat <- Monad.mfilter (\x -> elem x seats) (Read.readMaybe (Text.unpack winner))
           numbers <- traverse (Read.readMaybe . Text.unpack) counts
           Monad.guard (length numbers == width * length seats)
           features <- Monad.zipWithM (\n chunk -> (,) (Command.idOf n) <$> featuresFrom chunk) seats (chunked numbers)

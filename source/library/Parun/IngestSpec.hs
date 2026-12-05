@@ -96,7 +96,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
             Monad.guard (Maybe.isJust (Registry.referenceCard entry))
             face <- NonEmpty.toList (Card.faces card)
             Monad.guard (Maybe.isNothing (Face.oracleText face))
-            Monad.guard (CardType.Dungeon `Set.notMember` TypeLine.types (Face.typeLine face))
+            Monad.guard (Set.notMember CardType.Dungeon (TypeLine.types (Face.typeLine face)))
             pure (Text.unpack (CardName.unwrap (Face.name face)))
     Spec.assertEq s missing []
 
@@ -127,7 +127,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
         Spec.assertEq s (length tags) (length Keyword.standalone + length unprinted)
         Monad.forM_ tags $ \tag -> case Codec.decode Codec.Keyword.codec (Common.nullary tag) of
           Left reason -> Spec.assertFailure s (tag <> ": " <> Text.unpack reason)
-          Right k -> Spec.assertBool s (k `elem` Keyword.standalone || k `elem` unprinted) (tag <> ": not in Parun.Oracle.Keyword.standalone")
+          Right k -> Spec.assertBool s (elem k Keyword.standalone || elem k unprinted) (tag <> ": not in Parun.Oracle.Keyword.standalone")
 
   -- The witness that the payload tables are complete over the pool: every
   -- keyword a pool card carries that prints as one line of a name and a
@@ -156,7 +156,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
           pure (k, Text.toLower p)
         payloaded :: Text.Text -> Bool
         payloaded line = case Text.Extra.breakOnEnd (Text.pack " ") line of
-          (name, payload) -> Text.all (\c -> Char.isLetter c || c `elem` " -") name && not (Text.null payload) && Text.all (\c -> Char.isAlphaNum c || c `elem` "{}/\8212") payload && Text.any (\c -> Char.isDigit c || c == '{') payload
+          (name, payload) -> Text.all (\c -> Char.isLetter c || elem c " -") name && not (Text.null payload) && Text.all (\c -> Char.isAlphaNum c || elem c "{}/\8212") payload && Text.any (\c -> Char.isDigit c || c == '{') payload
     Spec.assertBool s (length lines' > 50) "too few payload keywords in the pool"
     Spec.assertEq
       s
@@ -253,7 +253,7 @@ tagOf =
   let capitalise w = case w of
         c : rest -> Char.toUpper c : rest
         [] -> []
-   in concatMap (filter Char.isAlpha . capitalise . Text.unpack) . Text.split (`elem` " -")
+   in concatMap (filter Char.isAlpha . capitalise . Text.unpack) . Text.split (\x -> elem x " -")
 
 -- Every tag of the Keyword union whose arm requires nothing but the tag.
 bareTags :: Define.Document -> Either Text.Text [String]

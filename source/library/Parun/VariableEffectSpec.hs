@@ -1261,7 +1261,7 @@ soulfireEruptionSpec s registry =
 soulfireOrdering :: [Recipient.Recipient] -> [Natural.Natural] -> Prompt.Prompt r -> r
 soulfireOrdering wanted order p = case p of
   Prompt.AnnounceTargets {} -> announcingCount 2 p
-  Prompt.ChooseTargets _ _ _ sets -> S.preferring (`elem` wanted) sets
+  Prompt.ChooseTargets _ _ _ sets -> S.preferring (\x -> elem x wanted) sets
   Prompt.OrderForEach {} -> order
   _ -> S.identityAnswer p
 

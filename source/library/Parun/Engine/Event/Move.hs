@@ -118,7 +118,7 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       -- CR 400.4a / 304.4 / 307.4: an instant or sorcery card entering face up
       -- stays where it was -- Flicker of Fate returning the card under Magar's
       -- 3/3 (rulings, 2022-10-07).
-      instantOrSorcery face = any (`Set.member` TypeLine.types (Face.typeLine face)) [CardType.Instant, CardType.Sorcery]
+      instantOrSorcery face = any (\x -> Set.member x (TypeLine.types (Face.typeLine face))) [CardType.Instant, CardType.Sorcery]
       refused =
         onto
           && ( (faceUpEntry && maybe False Card.staysWhenPutOntoBattlefield mCard) -- CR 712.11b
@@ -168,7 +168,7 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
     else do
       entered <- Core.changeZoneAttaching settle asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under2 shown facing (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders))
       Monad.forM_ noted $ \printingId ->
-        State.modify' $ \g -> g {GameState.notedCards = foldr (`Map.insert` printingId) (GameState.notedCards g) entered}
+        State.modify' $ \g -> g {GameState.notedCards = foldr (\x -> Map.insert x printingId) (GameState.notedCards g) entered}
       pure entered
 
 -- changeZoneReturning for a move that carries ONE NAMED HALF of the card into
@@ -297,7 +297,7 @@ castFromOutside caster oid requestedDest shown facing = do
           -- brought in, so it is spent; a `standInCopies` copy spends the one
           -- cast its row allows.
           let spend g = maybe g (\card -> Outside.spendOutside (Object.owner obj) card g) (Map.lookup oid (GameState.outsideFinds g))
-              spendRow g = maybe g (`Outside.dropCopyCast` g) (Map.lookup oid (GameState.copyStandIns g))
+              spendRow g = maybe g (\x -> Outside.dropCopyCast x g) (Map.lookup oid (GameState.copyStandIns g))
           State.modify' $ \g ->
             (spendRow (spend g))
               { GameState.objects = Map.delete oid (GameState.objects g),

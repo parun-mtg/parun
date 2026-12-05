@@ -92,7 +92,7 @@ meldable victims gs = do
           _ -> Nothing
   cards <- traverse printingOf (first :| rest)
   let names = fmap (fst . snd) cards
-  Monad.guard (all ((`elem` names) . snd . snd) cards)
+  Monad.guard (all ((\x -> elem x names) . snd . snd) cards)
   Just (owner, origin, fmap fst cards)
 
 -- CR 731.2 / 702.140c: merge this spell with this permanent -- "place that
@@ -316,7 +316,7 @@ merge sid target side = do
         State.modify' (Carry.referTo sid target)
         -- CR 601.2i: the spell became no permanent (Carry.forgetCastBoard).
         State.modify' (Carry.forgetCastBoard fst sid)
-        State.modify' (`Leave.forgetObject` sid)
+        State.modify' (\x -> Leave.forgetObject x sid)
         joining <- State.state (Game.restampPlacements (Seq.sortOn StickerPlacement.timestamp (Object.stickers spell)))
         State.modify'
           ( \g ->

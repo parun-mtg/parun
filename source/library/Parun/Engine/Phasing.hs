@@ -209,7 +209,7 @@ phaseOutSet fallback ending phasesIn hosts gs =
       -- phases out indirectly" is the case that proves it, Clever Concealment
       -- naming a creature and its own Equipment in one announcement.
       status oid
-        | maybe False (`Set.member` leaving) (Game.hostOf oid gs) = PhasedOut.Indirectly (heldBy fallback oid gs)
+        | maybe False (\x -> Set.member x leaving) (Game.hostOf oid gs) = PhasedOut.Indirectly (heldBy fallback oid gs)
         -- CR 702.26a schedules the return by who controlled the permanent when it
         -- phased out, which is not necessarily who asked: Reality Ripple aimed at
         -- an opponent's creature phases it back in at THAT player's untap step.
@@ -268,7 +268,7 @@ closeOver :: Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState
 closeOver candidates hosts gs =
   let riders =
         Set.filter
-          (\oid -> maybe False (`Set.member` hosts) (Game.hostOf oid gs))
+          (\oid -> maybe False (\x -> Set.member x hosts) (Game.hostOf oid gs))
           (Set.difference candidates hosts)
    in if Set.null riders then hosts else closeOver candidates (Set.union hosts riders) gs
 
@@ -517,7 +517,7 @@ hostRemains oid gs = case Game.lookupObject oid gs >>= Object.attachedTo of
   Just recipient -> case Recipient.playerOf recipient of
     -- "or that player is still in the game" -- the roster Game.stillPlaying
     -- answers, which CR 800.4 empties as players leave.
-    Just pid -> pid `elem` Game.stillPlaying gs
+    Just pid -> elem pid (Game.stillPlaying gs)
     Nothing ->
       maybe
         False
@@ -537,7 +537,7 @@ isPhasedOut oid gs = Map.member oid (GameState.phasedOut gs)
 -- The scenarios tetravus-phased-out-in-response-makes-no-tokens and
 -- fishing-pole-phased-out-in-response-keeps-its-bait prove it.
 existing :: GameState.GameState -> Set.Set Recipient.Recipient -> Set.Set Recipient.Recipient
-existing gs = Set.filter (maybe True (not . (`isPhasedOut` gs)) . Recipient.objectOf)
+existing gs = Set.filter (maybe True (not . (\x -> isPhasedOut x gs)) . Recipient.objectOf)
 
 -- | The whole CR 702.26b row: who controlled the permanent when it phased out,
 -- and which of rule 702.26's two schedules it is on. Nothing if it is not phased

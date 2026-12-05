@@ -266,7 +266,7 @@ addedCommanders :: Set.Set DraftBooster.DraftBooster -> CardPool -> Deck.Deck ->
 addedCommanders boosters held deck =
   let designated = poolOf (Deck.fromCards (Deck.commander deck))
       added name from = do
-        Monad.guard (any (`Set.member` boosters) from)
+        Monad.guard (any (\x -> Set.member x boosters) from)
         let written = CardName.MkCardName (Text.pack name)
         Just count <- [Map.lookup written designated]
         pure (written, min 2 count)
@@ -368,7 +368,7 @@ inIdentity brawl deck
                   pure (subtype, count)
               )
           chosen = if brawl && Set.null identity then fmap fst (Maybe.listToMaybe (List.sortOn (Ord.Down . snd) (Map.toList basics))) else Nothing
-          exempt printing = basicLand (Printing.card printing) && any (`Set.member` landTypes printing) chosen
+          exempt printing = basicLand (Printing.card printing) && any (\x -> Set.member x (landTypes printing)) chosen
           widened = do
             printing <- Map.keys (Deck.commander deck)
             CommanderDeckRule.AnyColorIdentity matching <- Set.toList (Face.commanderDeckRules (Card.frontFace (Printing.card printing)))
@@ -617,7 +617,7 @@ named dataRoot name = do
   found <- shipped dataRoot name
   case found of
     Left problem -> pure (Left problem)
-    Right format -> fmap (fmap (`checkerOf` format)) (loadTable (tablePath dataRoot))
+    Right format -> fmap (fmap (\x -> checkerOf x format)) (loadTable (tablePath dataRoot))
 
 -- | 'named' against a legality table already loaded.
 namedIn :: DataRoot.DataRoot -> LegalityTable.LegalityTable -> Text.Text -> IO (Either Text.Text Checker)

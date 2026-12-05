@@ -363,7 +363,7 @@ equipmentSpec s registry = Spec.describe s "Equipment" $ do
     Spec.assertEqWith s "while the trigger waits, the enchanted Piker is not alike with the bystander" (alike enchanted bystander, alike bystander enchanted) (False, False)
     Spec.assertEqWith s "control leg: two Pikers the Aura never touched are alike" (alike bystander untouched) True
     Spec.assertEqWith s "CR 608.2h the departed Aura's view names the host it had" (fmap (fmap (Recipient.objectOf <=< Filter.attachedTo) . Projection.viewWithLastKnownAnywhere destroyed) auras) [Just (Just enchanted)]
-    Spec.assertEqWith s "setup: one Aura, gone, its trigger waiting, the Piker untapped" (length auras, any (`Set.member` GameState.battlefield destroyed) auras, length (TurnRegisters.stack (GameState.turn destroyed)), tappedOf enchanted destroyed) (1, False, 1, Just TapState.Untapped)
+    Spec.assertEqWith s "setup: one Aura, gone, its trigger waiting, the Piker untapped" (length auras, any (\x -> Set.member x (GameState.battlefield destroyed)) auras, length (TurnRegisters.stack (GameState.turn destroyed)), tappedOf enchanted destroyed) (1, False, 1, Just TapState.Untapped)
   -- CR 301.5c's RESTRICTION, the arm the case above is the exception to. One
   -- board, one move, and the only difference is a Humility on the battlefield:
   -- CR 613.1f strips the Battery's reconfigure (it is a creature while
@@ -964,7 +964,7 @@ replenishSpec s registry =
                     auraId = Maybe.listToMaybe (fmap fst (filter (\(_, printing) -> Printing.card printing == Printing.card unholy) (zip buriedIds buried)))
                     -- By CARD: CR 400.7 minted a fresh id at the battlefield.
                     masterNew = List.find (\oid -> Game.cardOf oid after == Just (Printing.card master)) (Set.toList (GameState.battlefield after))
-                 in ( fmap (`S.powerToughnessOf` after) masterNew,
+                 in ( fmap (\y -> S.powerToughnessOf y after) masterNew,
                       fmap (\oid -> fmap Object.zone (Game.lookupObject oid after)) auraId,
                       copiesOn unholy after,
                       hostsChosen responses
@@ -1097,7 +1097,7 @@ crimeSpec s registry =
         Spec.it s "CR 303.4f bob's Archnemesis enters under alice enchanting bob, her opponent" $ do
           (_, _, returned, after) <- archnemesisBoard False
           Spec.assertEqWith s "Archnemesis enchants bob" (fmap (\oid -> Game.lookupObject oid after >>= Object.attachedTo) returned) [Just (Recipient.ToPlayer S.bob)]
-          Spec.assertEqWith s "and alice controls it" (fmap (`Projection.controllerOf` after) returned) [Just S.alice]
+          Spec.assertEqWith s "and alice controls it" (fmap (\x -> Projection.controllerOf x after) returned) [Just S.alice]
         -- The ObjectId is the discriminator, for replenishSpec's CR 303.4g reason:
         -- "remains in its current zone" and "entered and was buried" are the same
         -- zone, and only a move mints a new id (CR 400.7).
@@ -2131,7 +2131,7 @@ bestowSpec s registry = Spec.describe s "Bestow" $ do
           Prompt.CastWhileSearching _ _ options -> Maybe.listToMaybe options
           _ -> payingPrinted host p
         castThere gs = S.runPure searchCasting gs (Cast.castWhileSearching Nothing S.manaPerformer S.alice)
-        typesOnStack gs = fmap (`Projection.cardTypesOf` gs) (topOfStack gs)
+        typesOnStack gs = fmap (\x -> Projection.cardTypesOf x gs) (topOfStack gs)
     Spec.assertEqWith
       s
       "CR 702.103d: under Aether Storm the Rollicker is cast from the library as an Aura spell"
@@ -2761,7 +2761,7 @@ animateDeadSpec s registry = Spec.describe s "Animate Dead" $ do
       "the Piker is back under alice's control, Animate Dead on it, at 1 power"
       (fmap (\creature -> (Projection.controllerOf creature returned, enchantedBy creature, Projection.powerOf creature returned)) creatures)
       [(Just S.alice, [Just animateName], Just 1)]
-    let gone = S.settleSba (step (Foldable.traverse_ (\oid -> Event.changeZone Settle.none oid Zone.Graveyard) (concatMap (`attachedTo` returned) creatures)) returned)
+    let gone = S.settleSba (step (Foldable.traverse_ (\oid -> Event.changeZone Settle.none oid Zone.Graveyard) (concatMap (\x -> attachedTo x returned) creatures)) returned)
         sacrificed = S.settleSba (step Stack.resolveTop (step (Engine.placePendingTriggers []) gone))
     Spec.assertEqWith
       s
@@ -2983,7 +2983,7 @@ groupAttachCardsSpec s registry =
               (_, entered) = S.entersWithTrigger thorin S.alice (S.attach split carrier g5)
               run gear =
                 let wanted name oid
-                      | name == slot "equipment" = maybe False (`elem` gear) oid
+                      | name == slot "equipment" = maybe False (\x -> elem x gear) oid
                       | name == slot "creature" = oid == Just hitter
                       | otherwise = oid == Just victim
                     answer :: Prompt.Prompt r -> r
@@ -3120,7 +3120,7 @@ auraSwapSpec s registry =
           (pikerId, wolvesId, wingsId, pacifismId, _, gs) <- auraSwapBoard s registry S.alice
           case run (answer pacifismId wolvesId) wingsId gs of
             Just (after, responses) -> do
-              Spec.assertEqWith s "Pacifism enchants the Piker, the creature the Wings enchanted" (fmap (`hostOf` after) (namedOnBattlefield "Pacifism" after)) [Just pikerId]
+              Spec.assertEqWith s "Pacifism enchants the Piker, the creature the Wings enchanted" (fmap (\x -> hostOf x after) (namedOnBattlefield "Pacifism" after)) [Just pikerId]
               Spec.assertEqWith s "the Wings are in alice's hand beside Wild Growth" (List.sort (handNames S.alice after)) (sorted ["Arcanum Wings", "Wild Growth"])
               Spec.assertEqWith s "CR 303.4f asked nobody for a host" (hostPrompts responses) 0
               Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying pikerId after)) "and the Piker has lost flying"
@@ -3205,7 +3205,7 @@ auraSwapSpec s registry =
           case textChanged of
             Just (pikerId, (pacifismId, growthId), _, offers, after) -> do
               Spec.assertEqWith s "the swap offered the two Auras" (fmap List.sort offers) [[pacifismId, growthId]]
-              Spec.assertEqWith s "Pacifism enchants the Piker" (fmap (`hostOf` after) (namedOnBattlefield "Pacifism" after)) [Just pikerId]
+              Spec.assertEqWith s "Pacifism enchants the Piker" (fmap (\x -> hostOf x after) (namedOnBattlefield "Pacifism" after)) [Just pikerId]
             Nothing -> Spec.assertFailure s "the Wings have not exactly one ability"
 
 -- auraSwapSpec's text-change board. Synthetic Enchanted Evolution ({U}

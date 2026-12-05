@@ -862,7 +862,7 @@ thatTurnSpec s registry = Spec.describe s "ThatExtraTurn" $ do
     let resolved = castAndResolve fortune gs
         atExtra = runTurns 1 resolved
         afterExtra = runTurns 1 atExtra
-    Spec.assertBool s (S.alice `elem` Game.stillPlaying atExtra) "alice survives the turn she cast it in"
+    Spec.assertBool s (elem S.alice (Game.stillPlaying atExtra)) "alice survives the turn she cast it in"
     Spec.assertEqWith s "the extra turn is turn 2, and alice's" (TurnRegisters.turnNumber (GameState.turn atExtra), TurnRegisters.activePlayer (GameState.turn atExtra)) (2, S.alice)
     Spec.assertEqWith s "alice lost during it" (Game.stillPlaying afterExtra) [S.bob]
     Spec.assertEqWith s "at its end step" (TurnRegisters.phase (GameState.turn afterExtra)) (Phase.Ending EndingStep.EndStep)
@@ -877,7 +877,7 @@ thatTurnSpec s registry = Spec.describe s "ThatExtraTurn" $ do
         atFortuneTurn = runTurns 1 atWarpTurn
         afterFortuneTurn = runTurns 1 atFortuneTurn
     Spec.assertEqWith s "Time Warp's turn is turn 2, and alice's" (TurnRegisters.turnNumber (GameState.turn atWarpTurn), TurnRegisters.activePlayer (GameState.turn atWarpTurn)) (2, S.alice)
-    Spec.assertBool s (S.alice `elem` Game.stillPlaying atFortuneTurn) "alice survives Time Warp's turn, end step and all"
+    Spec.assertBool s (elem S.alice (Game.stillPlaying atFortuneTurn)) "alice survives Time Warp's turn, end step and all"
     Spec.assertEqWith s "Final Fortune's is turn 3, and alice's" (TurnRegisters.turnNumber (GameState.turn atFortuneTurn), TurnRegisters.activePlayer (GameState.turn atFortuneTurn)) (3, S.alice)
     Spec.assertEqWith s "and alice loses at its end step" (Game.stillPlaying afterFortuneTurn) [S.bob]
 

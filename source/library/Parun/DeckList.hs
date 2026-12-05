@@ -171,7 +171,7 @@ nearest :: [CardName.CardName] -> CardName.CardName -> Maybe CardName.CardName
 nearest names name =
   let key = Text.toLower . CardName.unwrap
       typed = key name
-      most = max 1 (Text.length typed `div` 4)
+      most = max 1 (div (Text.length typed) 4)
       scored = do
         candidate <- names
         let k = key candidate
@@ -314,7 +314,7 @@ assemble results =
       gather want =
         Map.fromListWith
           (+)
-          (fmap (\(_, printing, count) -> (printing, count)) (filter (\(section, _, _) -> section `elem` want) found))
+          (fmap (\(_, printing, count) -> (printing, count)) (filter (\(section, _, _) -> elem section want) found))
       once want = Map.keysSet (gather [want])
       sideDecks = Map.filter (not . Map.null) (Map.fromList (fmap (\sideDeck -> (sideDeck, gather [Supplementary sideDeck])) [minBound .. maxBound]))
    in MkListed
@@ -670,7 +670,7 @@ resolve registry number name =
   let halves = halvesOf name
       carriesEvery card =
         let faces = Set.fromList (fmap (Registry.slugFor . Face.name) (NonEmpty.toList (Card.faces card)))
-         in length halves == 1 || all ((`Set.member` faces) . Registry.slugFor) halves
+         in length halves == 1 || all ((\x -> Set.member x faces) . Registry.slugFor) halves
    in do
         whole <- if length halves > 1 then Registry.fetchCard registry name else pure (Right Nothing)
         case whole of

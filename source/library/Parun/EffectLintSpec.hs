@@ -1993,7 +1993,7 @@ inertChoosers effect =
   do
     (allowed, ref) <- effectObjectRefs effect
     Just question <- [questionOf ref]
-    Monad.guard (question `notElem` allowed)
+    Monad.guard (notElem question allowed)
     pure ref
 
 -- An ObjectRef.AllOf written anywhere but a move's ref, a play grant's, a
@@ -2243,7 +2243,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let lost c = do
           Modification.LoseEnchant slot <- CardSpec.grantedModifications c
           pure slot
-        live c = filter (`notElem` lost c) (CardSpec.enchantSlots c)
+        live c = filter (\y -> notElem y (lost c)) (CardSpec.enchantSlots c)
         offends c = not (null (live c)) && Maybe.isNothing (Card.poolMeet (fmap TargetSlot.pool (live c)))
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no card's enchant pools fail to nest, since the fold then admits nothing" (fmap (S.nameOf . Printing.card) offenders) []
@@ -3391,10 +3391,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             | specified riders ->
                 let entering = if EntryRiders.transformed riders then Maybe.fromMaybe face (Card.backFace card) else face
                  in not
-                      ( ref `elem` [ObjectRef.InSlot Binding.became, ObjectRef.InSlot Binding.triggerSource]
-                          && elem Subtype.Type.Aura (TypeLine.subtypes (Face.typeLine entering))
-                      )
-                      && ref `notElem` fmap ObjectRef.InSlot (auraLoopSlots face)
+                      (elem ref [ObjectRef.InSlot Binding.became, ObjectRef.InSlot Binding.triggerSource] && elem Subtype.Type.Aura (TypeLine.subtypes (Face.typeLine entering)))
+                      && notElem ref (fmap ObjectRef.InSlot (auraLoopSlots face))
           _ -> False
         -- Or for a loop member drawn only from Auras that were attached to a
         -- host: Cass, Hand of Vengeance's "Aura cards that were attached to
@@ -3678,7 +3676,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (any (any instructionRowOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
     -- Guards against a vacuous sweep: these cards printing an InstructionR are
     -- all swept.
-    Spec.assertEqWith s "the pool's instruction rows include these" (filter (`notElem` fmap (S.nameOf . Printing.card) (filter rowsOf ps)) (fmap (CardName.MkCardName . Text.pack) ["Bruvac the Grandiloquent", "Eligeth, Crossroads Augur", "Kenessos, Priest of Thassa", "Krark's Thumb", "Leader, Super-Genius", "Pokey, the Scallywagg", "Quantum Riddler", "Retriever Phoenix", "Steamflogger Boss", "Tekuthal, Inquiry Dominus", "The Valeyard", "Twinning Staff", "Twists and Turns"])) []
+    Spec.assertEqWith s "the pool's instruction rows include these" (filter (\y -> notElem y (fmap (S.nameOf . Printing.card) (filter rowsOf ps))) (fmap (CardName.MkCardName . Text.pack) ["Bruvac the Grandiloquent", "Eligeth, Crossroads Augur", "Kenessos, Priest of Thassa", "Krark's Thumb", "Leader, Super-Genius", "Pokey, the Scallywagg", "Quantum Riddler", "Retriever Phoenix", "Steamflogger Boss", "Tekuthal, Inquiry Dominus", "The Valeyard", "Twinning Staff", "Twists and Turns"])) []
     Spec.assertEqWith s "every instruction row is one its funnel carries out" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, against Eligeth's and Krark's Thumb's real rows with
   -- one field changed, never a card file -- Eon Hub's posture below.
@@ -3750,7 +3748,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         skippers = fmap fst (filter (any (any (Maybe.isJust . turnSkip) . CardSpec.surveyedAuthoredEffects) . snd) pool)
     -- Guards against a vacuous sweep: Meditate's spell and Eater of Days'
     -- trigger are the turn skips the pool prints.
-    Spec.assertEqWith s "the sweep sees both turn skips" (filter (`notElem` fmap (S.nameOf . Printing.card) skippers) (fmap (CardName.MkCardName . Text.pack) ["Meditate", "Eater of Days"])) []
+    Spec.assertEqWith s "the sweep sees both turn skips" (filter (\y -> notElem y (fmap (S.nameOf . Printing.card) skippers)) (fmap (CardName.MkCardName . Text.pack) ["Meditate", "Eater of Days"])) []
     Spec.assertEqWith s "a turn skip is spent" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, against Meditate's own skip made Unlimited and Eon
   -- Hub's static skip made a whole turn's.
@@ -4388,7 +4386,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             (Nothing, []) -> []
         unprinted face = face {Face.oracleText = fmap (Text.strip . Normalise.withoutReminders) (Face.oracleText face)}
         offenders = fmap (\(alternative, _) -> Face.name alternative) (filter (\(alternative, real) -> unprinted alternative /= unprinted real) shared)
-    Spec.assertBool s (any (`Map.member` owned) (Map.keys held)) "the pool has an alternative face named for a card"
+    Spec.assertBool s (any (\y -> Map.member y owned) (Map.keys held)) "the pool has an alternative face named for a card"
     Spec.assertBool s (any ((> 1) . length) (Map.elems (Map.withoutKeys held (Map.keysSet owned)))) "and one two cards share"
     Spec.assertEqWith s "every such face restates its card" offenders []
   -- CR 710.1a with CR 710.1b: a flip card's frame has a top half and a bottom
@@ -4432,7 +4430,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "an unlock trigger names one of its own card's faces" $ do
     ps <- S.allPrintings s corpus
     let doors c = Maybe.mapMaybe (\cond -> case TriggeredAbility.condition cond of TriggerCondition.SelfHalfUnlocked n -> Just n; _ -> Nothing) (Face.triggeredAbilities c)
-        offends card = any (any (`notElem` fmap Face.name (NonEmpty.toList (Card.Type.faces card))) . doors) (Card.Type.faces card)
+        offends card = any (any (\y -> notElem y (fmap Face.name (NonEmpty.toList (Card.Type.faces card)))) . doors) (Card.Type.faces card)
         offenders = filter (offends . Printing.card) ps
     Spec.assertBool
       s

@@ -137,7 +137,7 @@ armEncode arm x = fmap (Common.tagged (tag arm)) (projectValue arm x)
 tagged :: (Typeable.Typeable a) => (a -> String) -> [Arm a] -> Codec.Codec a
 tagged tagOf arms =
   taggedWith
-    (\x -> Maybe.fromMaybe (Value.object []) (List.find ((== tagOf x) . tag) arms >>= (`armEncode` x)))
+    (\x -> Maybe.fromMaybe (Value.object []) (List.find ((== tagOf x) . tag) arms >>= (\y -> armEncode y x)))
     arms
 
 -- | 'tagged' for a union that WRAPS a type rather than being that type's own
@@ -159,7 +159,7 @@ tagged tagOf arms =
 -- check; a union WRAPPING a type is the shape any future exception takes.
 anonymous :: (Typeable.Typeable a) => [Arm a] -> Codec.Codec a
 anonymous arms =
-  (taggedWith (\x -> Maybe.fromMaybe (Value.object []) (Foldable.asum (fmap (`armEncode` x) arms))) arms)
+  (taggedWith (\x -> Maybe.fromMaybe (Value.object []) (Foldable.asum (fmap (\y -> armEncode y x) arms))) arms)
     { Codec.schema = fmap Schema.oneOf (traverse armSchema arms)
     }
 

@@ -84,7 +84,7 @@ eligible gs pid =
     -- CR 800.4j: a departed holder's marker stays at their seat until their
     -- turn ends (CR 807.4c).
     || Game.wasInRangeOf pid (TurnRegisters.activePlayer (GameState.turn gs)) gs
-    || any (\controller -> Game.inRangeOf pid controller gs) (Maybe.mapMaybe (`View.controllerOf` gs) (TurnRegisters.stack (GameState.turn gs)))
+    || any (\controller -> Game.inRangeOf pid controller gs) (Maybe.mapMaybe (\x -> View.controllerOf x gs) (TurnRegisters.stack (GameState.turn gs)))
 
 -- Every other seat, departed ones included, nearest `pid`'s left first.
 seatsLeftOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
@@ -94,7 +94,7 @@ seatsLeftOf pid gs =
 
 -- The still-playing players to `pid`'s left, nearest first, `pid` excluded.
 leftOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
-leftOf pid gs = filter (`List.elem` Game.stillPlaying gs) (seatsLeftOf pid gs)
+leftOf pid gs = filter (\x -> List.elem x (Game.stillPlaying gs)) (seatsLeftOf pid gs)
 
 -- The still-playing players to `pid`'s right, nearest first, `pid` excluded.
 rightOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
@@ -150,7 +150,7 @@ remove marker gs
 -- | The departed seats immediately to `pid`'s right, nearest first, up to the
 -- first player still in the game.
 departedRightOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
-departedRightOf pid gs = takeWhile (`List.notElem` Game.stillPlaying gs) (reverse (seatsLeftOf pid gs))
+departedRightOf pid gs = takeWhile (\x -> List.notElem x (Game.stillPlaying gs)) (reverse (seatsLeftOf pid gs))
 
 -- The marker nearest `pid`'s right, `pid`'s own seat looked at last.
 nearestRightOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe TurnMarker.TurnMarker
@@ -169,7 +169,7 @@ departed :: [PlayerId.PlayerId] -> GameState.GameState -> GameState.GameState
 departed pids gs
   | not (GameSettings.grandMelee (MatchScope.settings (GameState.match gs))) || null (GameState.turnMarkers gs) = gs
   | otherwise =
-      let candidates = List.sort (fmap TurnMarker.number (Maybe.mapMaybe (`nearestRightOf` gs) pids))
+      let candidates = List.sort (fmap TurnMarker.number (Maybe.mapMaybe (\x -> nearestRightOf x gs) pids))
           leaving m = List.elem (TurnMarker.holder m) pids && not (TurnMarker.underWay m)
           moved = List.foldl' (flip passLeft) gs (filter leaving (GameState.turnMarkers gs))
        in case candidates of
@@ -183,7 +183,7 @@ departed pids gs
 cost :: [PlayerId.PlayerId] -> GameState.GameState -> Natural.Type.Natural
 cost pids gs =
   let counted = Natural.minusSaturating (Natural.length (GameState.turnMarkers gs)) (sum (fmap TurnMarker.removals (GameState.turnMarkers gs)))
-   in Natural.minusSaturating counted (markersFor (Natural.length (filter (`List.notElem` pids) (Game.stillPlaying gs))))
+   in Natural.minusSaturating counted (markersFor (Natural.length (filter (\x -> List.notElem x pids) (Game.stillPlaying gs))))
 
 -- | CR 901.14b: the marker numbered `n` stops carrying planar control.
 lapse :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState

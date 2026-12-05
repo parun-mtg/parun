@@ -945,7 +945,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   -- so an offer made to her would show as a third draw.
   Spec.it s "CR 118.12a Development makes a token only for the offer no opponent took" $ do
     (gs, spellId) <- developmentBoard s registry
-    let takes pid cIdx = pid == S.alice || (pid, cIdx) `elem` [(S.carol, ClauseIndex.MkClauseIndex 0), (S.bob, ClauseIndex.MkClauseIndex 2)]
+    let takes pid cIdx = pid == S.alice || elem (pid, cIdx) [(S.carol, ClauseIndex.MkClauseIndex 0), (S.bob, ClauseIndex.MkClauseIndex 2)]
         answer :: Prompt.Prompt r -> r
         answer p = case p of
           Prompt.ChooseOptional _ pid _ _ cIdx _ -> if takes pid cIdx then OptionalDecision.Exercises else OptionalDecision.Declines
@@ -2004,7 +2004,7 @@ discoveryBoard s registry held = do
 discoveryAnswer :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 discoveryAnswer pinned p = case p of
   Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-  Prompt.ChooseDiscard _ _ ids n _ -> List.genericTake n (filter (`elem` pinned) ids <> filter (`notElem` pinned) ids)
+  Prompt.ChooseDiscard _ _ ids n _ -> List.genericTake n (filter (\x -> elem x pinned) ids <> filter (\x -> notElem x pinned) ids)
   _ -> S.identityAnswer p
 
 -- The board the two Giant Opportunity cases share, differing in exactly one
@@ -2025,7 +2025,7 @@ opportunityBoard s registry eggs = do
 opportunityAnswer :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 opportunityAnswer pinned p = case p of
   Prompt.ChooseClause _ _ _ _ live _ _ -> Just (if elem (ClauseIndex.MkClauseIndex 0) live then ClauseIndex.MkClauseIndex 0 else NonEmpty.head live)
-  Prompt.ChooseSacrifices _ _ _ offered n _ -> Set.fromList (List.genericTake n (filter (`elem` pinned) offered <> filter (`notElem` pinned) offered))
+  Prompt.ChooseSacrifices _ _ _ offered n _ -> Set.fromList (List.genericTake n (filter (\x -> elem x pinned) offered <> filter (\x -> notElem x pinned) offered))
   _ -> S.identityAnswer p
 
 -- The CR 608.2d announcements a transcript holds.
@@ -2109,10 +2109,10 @@ splitReliquary s registry = do
     _ -> Spec.assertFailure s "Synthetic Split Reliquary should declare three activated abilities"
 
 handNames :: (Stack.HasCallStack) => GameState.GameState -> [CardName.CardName]
-handNames gs = fmap (`S.soleFaceName` gs) (Game.zoneMembers Zone.Hand S.alice gs)
+handNames gs = fmap (\x -> S.soleFaceName x gs) (Game.zoneMembers Zone.Hand S.alice gs)
 
 exileNames :: (Stack.HasCallStack) => GameState.GameState -> [CardName.CardName]
-exileNames gs = fmap (`S.soleFaceName` gs) (Game.zoneMembers Zone.Exile S.alice gs)
+exileNames gs = fmap (\x -> S.soleFaceName x gs) (Game.zoneMembers Zone.Exile S.alice gs)
 
 findNothing :: Prompt.Prompt r -> r
 findNothing p = case p of
@@ -2502,7 +2502,7 @@ rhysticSpec s registry =
           (_, onStack) <- tutorBoard
           let ((_, after), transcript) = Replay.record (paysFor Nothing) onStack Stack.resolveTop
           Spec.assertEqWith s "CR 118.12a: the Piker left alice's library" (Game.zoneMembers Zone.Library S.alice after) []
-          Spec.assertEqWith s "into her hand" (fmap (`S.soleFaceName` after) (Game.zoneMembers Zone.Hand S.alice after)) [CardName.MkCardName (Text.pack "Goblin Piker")]
+          Spec.assertEqWith s "into her hand" (fmap (\x -> S.soleFaceName x after) (Game.zoneMembers Zone.Hand S.alice after)) [CardName.MkCardName (Text.pack "Goblin Piker")]
           Spec.assertEqWith s "CR 701.23e: \"put that card into your hand\" reveals nothing" (S.revealsOf after) []
           Spec.assertEqWith s "all three declined" (payResponses transcript) (replicate 3 (Response.ChoseToPay PaymentDecision.Declines))
 
@@ -2560,7 +2560,7 @@ perforatingSpec s registry =
       toldOf asked = do
         earlier <- asked
         pure (fmap (fmap (\a -> case a of PayerAnswer.Paid cost objects -> Just (sacrifices cost, objects); PayerAnswer.Declined -> Nothing)) earlier)
-      lives gs = fmap (`S.lifeOf` gs) [S.bob, S.carol]
+      lives gs = fmap (\x -> S.lifeOf x gs) [S.bob, S.carol]
    in Spec.describe s "CR 101.4b a later payer of a choice of costs" $ do
         -- A pair differing only in bob's option.
         Spec.it s "CR 101.4b a later opponent is told which option an earlier one paid with" $ do
@@ -2626,8 +2626,8 @@ maulerSpec s registry =
         Prompt.ChooseToPay (Decider.MkDecider d) player _ _ _ _ | d == player -> pure (if player == S.alice then PaymentDecision.Declines else PaymentDecision.Pays)
         Prompt.ChooseSacrifices (Decider.MkDecider d) player _ candidates _ earlier | d == player && player == S.carol -> do
           State.modify' (<> [Foldable.toList earlier])
-          let taken = foldMap (Set.map (`S.soleFaceName` onStack) . snd) earlier
-          pure (Set.fromList (take 1 (filter ((`Set.member` taken) . (`S.soleFaceName` onStack)) candidates <> candidates)))
+          let taken = foldMap (Set.map (\x -> S.soleFaceName x onStack) . snd) earlier
+          pure (Set.fromList (take 1 (filter ((\x -> Set.member x taken) . (\x -> S.soleFaceName x onStack)) candidates <> candidates)))
         _ -> pure (S.identityAnswer p)
       resolveWith onStack = State.runState (Engine.runGame (copying onStack) onStack Stack.resolveTop) []
    in Spec.describe s "CR 101.4b a later payer's own payment prompts" $ do
@@ -2743,7 +2743,7 @@ tariffSpec s registry =
             pure PaymentDecision.Declines
           _ -> pure (S.identityAnswer p)
         ((_, after), asked) = State.runState (Engine.runGame logging onStack Stack.resolveTop) []
-        standing = List.sort (filter (`elem` [lionA, lionB, bearA, bearB, elf]) (Game.zoneMembers Zone.Battlefield S.alice after <> Game.zoneMembers Zone.Battlefield S.bob after))
+        standing = List.sort (filter (\x -> elem x [lionA, lionB, bearA, bearB, elf]) (Game.zoneMembers Zone.Battlefield S.alice after <> Game.zoneMembers Zone.Battlefield S.bob after))
     Spec.assertEqWith s "CR 701.21a the picked Lion and Bears were sacrificed, and the rest stand" standing (List.sort [lionA, bearA, elf])
     Spec.assertEqWith
       s

@@ -52,7 +52,7 @@ spec s =
             Spec.assertEqWith s "listed" (Join.yourName named) (Just (Name.MkListed (Text.pack "Maya")))
             Spec.assertEqWith s "typed" (Join.yourName (Join.update Join.MkName (Text.pack "Jo") named)) (Just (Name.MkTyped (Text.pack "Jo")))
             Spec.assertEqWith s "labelled" (Link.placeLabels seats) (fmap Text.pack ["Zoe", "You", "Player 3"])
-            Spec.assertBool s (all ((`Text.isInfixOf` shown) . Text.pack) ["<span class=\"slot-title\">Zoe</span>", "<span class=\"slot-title\">You</span>", "id=\"join-name\"", "<datalist id=\"seat-names\">"]) "shown"
+            Spec.assertBool s (all ((\x -> Text.isInfixOf x shown) . Text.pack) ["<span class=\"slot-title\">Zoe</span>", "<span class=\"slot-title\">You</span>", "id=\"join-name\"", "<datalist id=\"seat-names\">"]) "shown"
           Spec.it s "tells the host your name again only where its lobby, new or played on, shows your seat with another" $ do
             let seated who = [place "Player 1" (Just True) False, (place "You" (Just False) False) {Link.who = who}]
                 screen named stage' who = (Join.new stage') {Join.yourName = Name.chosen (Text.pack named), Join.places = seated who}
@@ -64,7 +64,7 @@ spec s =
         Spec.describe s "view" $ do
           Spec.it s "shows the decks as the lobby does: shelves, filters, tiles with their colours" $ do
             let shown = Html.toText (Join.view decked {Join.browser = (Join.browser decked) {DeckBrowser.shelf = DeckBrowser.MkSaved}})
-            Spec.assertBool s (all ((`Text.isInfixOf` shown) . Text.pack) ["class=\"shelves\"", "class=\"colour-toggles\"", "class=\"deck-grid\"", "class=\"pips\""]) "the lobby's browser"
+            Spec.assertBool s (all ((\x -> Text.isInfixOf x shown) . Text.pack) ["class=\"shelves\"", "class=\"colour-toggles\"", "class=\"deck-grid\"", "class=\"pips\""]) "the lobby's browser"
           Spec.it s "keeps Make my reply code off until a deck is chosen" $ do
             let replyButton screen = filter (\b -> Html.content b == Text.pack "Make my reply code") (Html.elements (Text.pack "button") (Join.view screen))
                 disabled b = Text.isInfixOf (Text.pack "disabled") (Html.toText b)
@@ -78,7 +78,7 @@ spec s =
               "Make my reply code on"
               (fmap (Text.isInfixOf (Text.pack "disabled") . Html.toText) (filter (\b -> Html.content b == Text.pack "Make my reply code") (Html.elements (Text.pack "button") (Join.view underWay))))
               [False]
-            Spec.assertBool s (not (any ((`Text.isInfixOf` shown) . Text.pack) ["Choose your deck", "class=\"deck-grid\"", "Your deck"])) "no deck picker"
+            Spec.assertBool s (not (any ((\x -> Text.isInfixOf x shown) . Text.pack) ["Choose your deck", "class=\"deck-grid\"", "Your deck"])) "no deck picker"
             Spec.assertBool s (Join.canReply underWay) "the reply code made"
           Spec.it s "asks no deck of a game whose decks are fixed, its reply code to make at once" $ do
             let seated = decked {Join.stage = Route.MkSeated}
@@ -89,7 +89,7 @@ spec s =
               "Make my reply code on"
               (fmap (Text.isInfixOf (Text.pack "disabled") . Html.toText) (filter (\b -> Html.content b == Text.pack "Make my reply code") (Html.elements (Text.pack "button") (Join.view seated))))
               [False]
-            Spec.assertEqWith s "no deck picker" (fmap ((`Text.isInfixOf` shown) . Text.pack) ["Choose your deck", "class=\"deck-grid\"", "Your deck", "each seat's deck set"]) [False, False, False, True]
+            Spec.assertEqWith s "no deck picker" (fmap ((\x -> Text.isInfixOf x shown) . Text.pack) ["Choose your deck", "class=\"deck-grid\"", "Your deck", "each seat's deck set"]) [False, False, False, True]
             Spec.assertEqWith
               s
               "Ready on, the deck the host holds"
@@ -117,4 +117,4 @@ spec s =
             Spec.assertBool s (not (Text.isInfixOf (Text.pack "told-options") (Html.toText (Join.view connected)))) "no options sent, none shown"
           Spec.it s "gives the reply code a Copy button naming its box" $ do
             let shown = Html.toText (Join.view (Join.new Route.MkGathering) {Join.reply = Just (Text.pack "reply-code")})
-            Spec.assertBool s (all ((`Text.isInfixOf` shown) . Text.pack) ["reply-code", "id=\"join-reply\"", "data-copy=\"join-reply\""]) "the code and its button"
+            Spec.assertBool s (all ((\x -> Text.isInfixOf x shown) . Text.pack) ["reply-code", "id=\"join-reply\"", "data-copy=\"join-reply\""]) "the code and its button"

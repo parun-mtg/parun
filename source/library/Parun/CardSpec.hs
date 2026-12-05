@@ -2411,7 +2411,7 @@ cardJointUnsplittable =
   let gatesIn = Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses
       clauseGates = concatMap gatesIn . Modal.modes
       chosen mode = any (Maybe.isJust . Clause.orElse) (Mode.clauses mode) && any joint (gatesIn mode)
-      loopGates modal = filter (`notElem` clauseGates modal) (payGatesOf modal)
+      loopGates modal = filter (\y -> notElem y (clauseGates modal)) (payGatesOf modal)
       joint gate = PayGate.grouping gate == PayerGrouping.Jointly
       refused gate = case CostChoice.unwrap (PayGate.cost gate) of
         option :| [] -> Maybe.isNothing (Resolve.Common.jointComponent option)
@@ -6730,7 +6730,7 @@ oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout 
 investigateMisflagged :: Face.Face Card.Type.Card -> Bool
 investigateMisflagged face =
   let paragraphs = Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))
-      says line = any (`elem` fmap Text.pack ["investigate", "investigates"]) (Text.split (not . Char.isAlpha) (Text.toLower line))
+      says line = any (\x -> elem x (fmap Text.pack ["investigate", "investigates"])) (Text.split (not . Char.isAlpha) (Text.toLower line))
       flagged = fmap (concatMap (Maybe.mapMaybe flaggedClue . effectWithNested)) (investigateUnits face)
       flaggedClue effect = case effect of
         Effect.Create c | Create.investigate c -> Just (Create.card c)
@@ -8495,7 +8495,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- an X its cost does not print is naming nothing.
   Spec.it s "CR 107.3f every triggered ability's resolution-time {X} is chosen, or inherited" $ do
     ps <- S.allPrintings s corpus
-    let inheritsX ability = TriggeredAbility.condition ability `elem` [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue]
+    let inheritsX ability = elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue]
         triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
         unchosen ability = not (inheritsX ability) && any declaresVariable (announcedGateCostsOf (TriggeredAbility.modal ability))
         idle gate = Maybe.isJust (PayGate.x gate) && not (any declaresVariable (gateCosts gate))
@@ -8528,7 +8528,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- cost (Aurelia's Vindicator's "up to X other target creatures").
   Spec.it s "CR 603.3d only an enters-the-battlefield or turned-face-up triggered ability's target count reads an announced X" $ do
     ps <- S.allPrintings s corpus
-    let inheritsX ability = TriggeredAbility.condition ability `elem` [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue]
+    let inheritsX ability = elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue]
         triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
         countsByX :: [Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
         countsByX = any (any (countReadsX . TargetSlot.count) . Modal.allTargetSlots)

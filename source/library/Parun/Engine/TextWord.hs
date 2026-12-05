@@ -63,7 +63,7 @@ firstSwap families forbidden = Maybe.listToMaybe (swaps families forbidden)
 -- | Every `swappable` pair, in TextWord's order.
 swaps :: Set.Set WordFamily.WordFamily -> Set.Set TextWord.TextWord -> [(TextWord.TextWord, TextWord.TextWord)]
 swaps families forbidden =
-  let offered = filter (\word -> any (`choosable` word) families) everyWord
+  let offered = filter (\word -> any (\x -> choosable x word) families) everyWord
    in filter
         (swappable families forbidden)
         ( do

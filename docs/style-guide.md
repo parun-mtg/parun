@@ -81,8 +81,7 @@ neither tool can state, or cannot state in full. Code compiles under
   per line.
 - Avoid unnecessary eta reduction; write the lambda unless the point-free form
   shows the shape better (`foldr (+) 0` is fine, `((. f) . compare .)` is not).
-- Prefer functions to operators, and never backticks: `elem x xs`, not ``x
-  `elem` xs``.
+- Prefer functions to operators.
 - Avoid multi-layered nesting of `case`: pull one value out at a time.
 - Avoid duplicate guards: `y | p y -> a | q y -> b`, not two `y | ...` arms.
 - `g $ f x` over `g (f x)`.

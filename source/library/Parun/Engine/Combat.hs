@@ -222,8 +222,8 @@ attackableOpponents = gathered attackableBy
 gathered :: (PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]) -> GameState.GameState -> [PlayerId.PlayerId]
 gathered perSeat gs =
   let active = TurnRegisters.activePlayer (GameState.turn gs)
-      reach = concatMap (`perSeat` gs) (sideOf active gs)
-   in filter (`List.elem` reach) (Game.turnOrderFrom active gs)
+      reach = concatMap (\x -> perSeat x gs) (sideOf active gs)
+   in filter (\x -> List.elem x reach) (Game.turnOrderFrom active gs)
 
 -- attackableOpponents for one attacking player, `pid`.
 attackableBy :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
@@ -277,7 +277,7 @@ opponentsInRangeOf pid gs =
 -- one seat's list, so every target passes otherwise.
 withinReach :: PlayerId.PlayerId -> GameState.GameState -> AttackTarget.AttackTarget -> Bool
 withinReach pid gs target
-  | GameSettings.sharedTeamTurns (MatchScope.settings (GameState.match gs)) = all (`List.elem` attackableBy pid gs) (targetDefender target gs)
+  | GameSettings.sharedTeamTurns (MatchScope.settings (GameState.match gs)) = all (\x -> List.elem x (attackableBy pid gs)) (targetDefender target gs)
   | otherwise = True
 
 -- withinReach for the controller of the creature `oid`: CR 801.3 / 508.7e's
@@ -321,7 +321,7 @@ attackablePlaneswalkers :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId
 attackablePlaneswalkers defender gs =
   let attacking = Turn.activePlayers gs
       protectedByAttacker oid =
-        maybe False (`List.elem` attacking) (Battle.protectorOf oid gs)
+        maybe False (\x -> List.elem x attacking) (Battle.protectorOf oid gs)
           && Battle.isBattle (Projection.project oid gs)
    in filter (\oid -> Projection.isPlaneswalkerOf oid gs && not (protectedByAttacker oid)) (Projection.controls defender gs)
 
@@ -583,7 +583,7 @@ legalAttackers pid gs =
 aloneAllows :: Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Bool
 aloneAllows alone declaration =
   all
-    (\announcement -> all (CombatRestriction.companyHolds (`Map.member` declaration)) (Map.findWithDefault [] announcement alone))
+    (\announcement -> all (CombatRestriction.companyHolds (\x -> Map.member x declaration)) (Map.findWithDefault [] announcement alone))
     (Map.toList declaration)
 
 -- CR 508.1c / CR 506.5 through CR 508.5a: every announcement whose creature
@@ -650,7 +650,7 @@ declaredAt seats declaration gs = length (filter (\target -> countsAt seats targ
 
 -- Whether an announcement at `target` counts against a bound over `seats`.
 countsAt :: Set.Set PlayerId.PlayerId -> AttackTarget.AttackTarget -> GameState.GameState -> Bool
-countsAt seats target gs = Maybe.maybe False (`Set.member` seats) (targetDefender target gs)
+countsAt seats target gs = Maybe.maybe False (\x -> Set.member x seats) (targetDefender target gs)
 
 -- CR 802.3a: how many of a declaration's creatures are attacking `key` -- the
 -- count a scoped bound is judged against. Crawlspace; Tomik, Orzhov Lawmage.
@@ -797,7 +797,7 @@ barredAnnouncements candidates gs =
               pure (oid, d)
           )
           gs
-      unattackableAt target = Maybe.maybe False (`Set.member` unattackable) (permanentOf target)
+      unattackableAt target = Maybe.maybe False (\x -> Set.member x unattackable) (permanentOf target)
       -- CR 508.1c: an announcement naming a permanent a stored restriction
       -- bars by a filter (Jace, Multiverse Architect's "Jaces you control").
       aimedPermanents =
@@ -1013,7 +1013,7 @@ ceilingUnder freely required limits alone barred candidates gs =
         announcement <- Map.toList pinned
         Monad.guard (hard announcement)
         company <- needs announcement
-        Monad.guard (CombatRestriction.companyLacking (`Map.member` pinned) company)
+        Monad.guard (CombatRestriction.companyLacking (\x -> Map.member x pinned) company)
         pure company
       accompany pinned = case unmet pinned of
         [] -> [pinned]
@@ -1034,7 +1034,7 @@ ceilingUnder freely required limits alone barred candidates gs =
       refusedBy pinned = Set.unions (fmap CombatRestriction.companyRefused (concatMap needs (Map.toList pinned)))
       scanRest pinned = filter (\entry -> Map.notMember (fst entry) pinned && Set.notMember (fst entry) (refusedBy pinned)) softEligible
       scoreOf pinned
-        | any (`Map.member` pinned) (Set.toList (refusedBy pinned)) = Nothing
+        | any (\x -> Map.member x pinned) (Set.toList (refusedBy pinned)) = Nothing
         | otherwise = fmap (obeyedBy pinned +) (ceilingOver (pinnedEntries pinned) (scanRest pinned))
       -- The empty system always scores: it pins nothing, and `sized` admits the
       -- empty declaration, which disobeys no restriction (CR 508.1c only ever
@@ -1239,7 +1239,7 @@ flowBySize classOf counts roomAt creatures =
 declarableTargets :: GameState.GameState -> [AttackTarget.AttackTarget]
 declarableTargets gs =
   let playing = Game.stillPlaying gs
-   in concatMap (\defender -> NonEmpty.toList (attackTargets defender gs)) (filter (`List.elem` playing) (Defender.defendingPlayers gs))
+   in concatMap (\defender -> NonEmpty.toList (attackTargets defender gs)) (filter (\x -> List.elem x playing) (Defender.defendingPlayers gs))
 
 -- How many of `required` this declaration obeys (CR 508.1d): a requirement
 -- instance is obeyed exactly when the declaration attacks with its creature AND
@@ -1940,7 +1940,7 @@ forbiddenBlocks pid declaration gs =
 blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)), (CombatRestriction.Bounds, Map.Map ObjectId.ObjectId CombatRestriction.Bounds, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
 blockScopeGiven board pid gs =
   let side = sideOf pid gs
-      attackers = concatMap (`attackersOn` gs) side
+      attackers = concatMap (\x -> attackersOn x gs) side
       seats = fmap (\p -> (p, legalBlockersGiven board p gs)) side
       -- CR 509.1 / Camouflage: a creature blocks only an attacker one of its
       -- piles was assigned to (Combat.pileBlocks).
@@ -2544,7 +2544,7 @@ designateDefenders = do
     -- 801.2 keeps the rest out), the ones no creature may attack included --
     -- filed apart from the rest, and even when nobody can be attacked at all.
     -- Parun.Engine.Defender.designatedPlayers reads them.
-    let barred = filter (`List.notElem` attackable) (opponentsInRange gs)
+    let barred = filter (\x -> List.notElem x attackable) (opponentsInRange gs)
     Monad.when (GameSettings.attackOption settings == Just AttackOption.MultiplePlayers && not (GameSettings.sharedTeamTurns settings)) $
       State.modify'
         ( \g ->
@@ -2642,7 +2642,7 @@ declareAttackers perform pid = do
 -- candidate test, so the two agree without sharing this filter.
 attackCandidates :: PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget))
 attackCandidates pid gs =
-  let legal = concatMap (`legalAttackers` gs) (sideOf pid gs)
+  let legal = concatMap (\x -> legalAttackers x gs) (sideOf pid gs)
       barred = barredAnnouncements legal gs
    in (filter (\oid -> any (attackTargetAllowed barred oid) (declarableTargets gs)) legal, barred)
 
@@ -2762,7 +2762,7 @@ couldAttack pid gs =
                        Nothing -> False
                        Just witness ->
                          affordable witness
-                           || let fresh = filter (`notElem` forced) (Map.toList witness)
+                           || let fresh = filter (\x -> notElem x forced) (Map.toList witness)
                                in any (\(n, announcement) -> payableFrom (forced <> take n fresh) (Set.insert announcement forbidden)) (zip [0 ..] fresh)
                  )
       payableAt oid target = payableFrom [(oid, target)] Set.empty
@@ -2814,7 +2814,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
       -- `candidates` stays the scope the ceiling and the check judge over, the
       -- same answer, since a legal declaration holds only declarable creatures.
       declarable = couldAttack pid gs
-      offerable = filter (`Set.member` declarable) candidates
+      offerable = filter (\x -> Set.member x declarable) candidates
       -- CR 508.1b's announcements this creature may actually make.
       announceableFor oid = filter (attackTargetAllowed barred oid) (declarableTargets gs)
   -- CR 508.1b / CR 802.3's candidates -- every defending player's own seat,
@@ -3279,8 +3279,8 @@ legalBand recorded band gs =
       withBanding = filter (\oid -> Projection.hasKeyword Keyword.Banding oid gs) members
       withOther = any (\holder -> any (\quality -> all (ofQuality quality holder gs) members) (bandsWithOtherOf holder gs)) members
    in Set.size band >= 2
-        && all (`Map.member` recorded) members
-        && length (ListUtils.nubOrd (Maybe.mapMaybe (`Map.lookup` recorded) members)) == 1
+        && all (\x -> Map.member x recorded) members
+        && length (ListUtils.nubOrd (Maybe.mapMaybe (\x -> Map.lookup x recorded) members)) == 1
         && (length members - length withBanding <= 1 || withOther)
 
 -- CR 508.1e: whether any band can be announced among these attackers -- a
@@ -3348,7 +3348,7 @@ bandmatesOf oid c =
 -- CR 702.22h: a block declaration with each blocker's attackers widened to
 -- their bands -- blocking one member blocks every member still attacking.
 withBands :: Combat.Combat -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)
-withBands c = fmap (\attackers -> Set.union attackers (Set.unions (fmap (`bandmatesOf` c) (Set.toList attackers))))
+withBands c = fmap (\attackers -> Set.union attackers (Set.unions (fmap (\x -> bandmatesOf x c) (Set.toList attackers))))
 
 -- CR 508.1k / 509.1g: whether a creature chosen under `who` still joins combat
 -- once its declaration's costs are paid: on the battlefield and still controlled
@@ -3398,7 +3398,7 @@ payTolls perform handed before held charged =
                 earlier
                 payer
                 charges
-                >>= maybe (pure False) (`go` rest)
+                >>= maybe (pure False) (\x -> go x rest)
    in do
         gs <- State.get
         -- CR 118.3: only a payer who CAN pay the whole toll is asked; one who can't
@@ -3858,7 +3858,7 @@ declareBlockers perform = do
       -- nothing to ask. CR 802.2 makes this ordinary at three or more seats:
       -- every opponent defends, and only the ones a creature was aimed at have
       -- an attacker on them.
-      case concatMap (`attackersOn` start) (sideOf pid start) of
+      case concatMap (\x -> attackersOn x start) (sideOf pid start) of
         [] -> pure ()
         theirs -> attemptBlockDeclaration perform pid (Map.lookup pid asked) theirs Set.empty
     State.modify' (setPileBlocks Nothing)
@@ -3909,7 +3909,7 @@ pileBlocksFor :: [PlayerId.PlayerId] -> Game.Type.Game (Map.Map PlayerId.PlayerI
 pileBlocksFor declarers = do
   start <- State.get
   let piled = filter (\pid -> Maybe.isJust (PlayerEffect.declarationRow PlayerEffect.Type.BlocksFromPiles pid start)) declarers
-  divided <- Monad.forM (concatMap (`sideOf` start) piled) $ \p -> do
+  divided <- Monad.forM (concatMap (\x -> sideOf x start) piled) $ \p -> do
     let attacking = attackersOn p start
     chooser <- pileChooser p
     piles <- dividePiles chooser p attacking

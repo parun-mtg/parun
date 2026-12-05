@@ -80,7 +80,7 @@ phenomenonOwnerOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
 -- phenomenon's ability is its copier's while the phenomenon's owner plays"
 -- proves the owner gate.
 isOrphanedPhenomenonAbility :: ObjectId.ObjectId -> GameState.GameState -> Bool
-isOrphanedPhenomenonAbility oid gs = maybe False (`List.notElem` Game.stillPlaying gs) (phenomenonOwnerOf oid gs)
+isOrphanedPhenomenonAbility oid gs = maybe False (\x -> List.notElem x (Game.stillPlaying gs)) (phenomenonOwnerOf oid gs)
 
 -- | CR 311.5 / 312.4 / 901.6: the planar controller, normally the active
 -- player, or under the shared team turns option the active team's primary
@@ -108,7 +108,7 @@ heirOf seat gs =
   let playing = Game.stillPlaying gs
       order = Turn.turnOrder gs
       after = drop 1 (List.dropWhile (/= seat) order) <> order
-   in if List.elem seat playing then seat else Maybe.fromMaybe seat (List.find (`List.elem` playing) after)
+   in if List.elem seat playing then seat else Maybe.fromMaybe seat (List.find (\x -> List.elem x playing) after)
 
 -- | CR 901.6 / 901.14a: whose planar control a Grand Melee turn marker
 -- carries: its holder's, the active player of its turn, or while the marker
@@ -128,7 +128,7 @@ isGrandMelee gs = GameSettings.grandMelee (MatchScope.settings (GameState.match 
 -- Grand Melee each turn marker's ('markerController').
 planarControllers :: GameState.GameState -> [PlayerId.PlayerId]
 planarControllers gs
-  | isGrandMelee gs = Maybe.mapMaybe (`markerController` gs) (GameState.turnMarkers gs)
+  | isGrandMelee gs = Maybe.mapMaybe (\x -> markerController x gs) (GameState.turnMarkers gs)
   | otherwise = [planarController gs]
 
 -- | CR 901.6 / 901.14a: the controller of this face-up plane or phenomenon
@@ -138,7 +138,7 @@ planarControllers gs
 -- Nothing for a card whose marker carries no planar control.
 planarControllerOf :: Object.Object -> GameState.GameState -> Maybe PlayerId.PlayerId
 planarControllerOf obj gs
-  | isGrandMelee gs = Object.planarMarker obj >>= \n -> List.find ((== n) . TurnMarker.number) (GameState.turnMarkers gs) >>= (`markerController` gs)
+  | isGrandMelee gs = Object.planarMarker obj >>= \n -> List.find ((== n) . TurnMarker.number) (GameState.turnMarkers gs) >>= (\x -> markerController x gs)
   | otherwise = Just (planarController gs)
 
 -- | CR 109.4 for a command-zone object: its planar controller controls a

@@ -16,7 +16,7 @@ sectors = Designation.AlphaSector :| [Designation.BetaSector, Designation.GammaS
 
 -- | CR 702.158b: is this designation a sector?
 isSector :: Designation.Designation -> Bool
-isSector designation = designation `elem` sectors
+isSector designation = elem designation sectors
 
 -- | The Unstable FAQ's three sprockets, in order: the CRANK! counter moves from
 -- each to the next, and from the third back to the first.
@@ -25,7 +25,7 @@ sprockets = Designation.Sprocket1 :| [Designation.Sprocket2, Designation.Sprocke
 
 -- | Is this designation one of the sprockets?
 isSprocket :: Designation.Designation -> Bool
-isSprocket designation = designation `elem` sprockets
+isSprocket designation = elem designation sprockets
 
 -- | The sprocket after this one, the third wrapping to the first.
 nextSprocket :: Designation.Designation -> Designation.Designation

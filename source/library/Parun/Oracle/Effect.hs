@@ -422,7 +422,7 @@ perColor context c =
               pure (s, m)
         Monad.guard (length moves == Seq.length (Clause.effects c))
         (s, m) <- take 1 moves
-        slots <- Maybe.maybeToList (traverse ((`Map.lookup` Target.slots context) . fst) moves)
+        slots <- Maybe.maybeToList (traverse ((\x -> Map.lookup x (Target.slots context)) . fst) moves)
         first <- take 1 slots
         bases <- Maybe.maybeToList (traverse colorless (zip [minBound ..] slots))
         base <- take 1 bases
@@ -523,11 +523,11 @@ paid context mayYou g predicates
               unless' = do
                 text <-
                   [instruction <> Text.pack " unless " <> payment', Text.pack "unless " <> payment' <> Text.pack ", " <> instruction]
-                    <> (Monad.guard (Target.wording who `Text.isPrefixOf` instruction || Target.wording who `Text.isSuffixOf` instruction) *> [instruction <> Text.pack " unless they " <> second <> each'])
+                    <> (Monad.guard (Text.isPrefixOf (Target.wording who) instruction || Text.isSuffixOf (Target.wording who) instruction) *> [instruction <> Text.pack " unless they " <> second <> each'])
                     -- A payment closing on the source the instruction already
                     -- named calls it "it" (Magmatic Sprinter).
                     <> do
-                      Monad.guard (Target.self context `Text.isInfixOf` instruction)
+                      Monad.guard (Text.isInfixOf (Target.self context) instruction)
                       Just stem <- [Text.stripSuffix (Target.self context) pays]
                       pure (instruction <> Text.pack " unless " <> Target.wording who <> Text.pack " " <> stem <> Text.pack "it" <> each')
                 Monad.guard (not mayYou)
@@ -639,7 +639,7 @@ returnOf :: Target.Context -> Effect.Effect card Continuous.Ability -> Maybe [Ob
 returnOf context e =
   let targeted ref = case ref of
         ObjectRef.InSlot s -> case Map.lookup s (Target.slots context) of
-          Just slot -> TargetSlot.pool slot `elem` [Pool.Creatures, Pool.Permanents]
+          Just slot -> elem (TargetSlot.pool slot) [Pool.Creatures, Pool.Permanents]
           Nothing -> False
         _ -> False
    in case e of
@@ -723,7 +723,7 @@ modified context m more = do
       narrower = case ModifyTarget.ref m of
         ObjectRef.EachMatching f ->
           let within r = case r of
-                ObjectRef.EachMatching g -> g /= f && all (`elem` (Filter.Type.HasCardType CardType.Creature : conjuncts f)) (conjuncts g)
+                ObjectRef.EachMatching g -> g /= f && all (\x -> elem x (Filter.Type.HasCardType CardType.Creature : conjuncts f)) (conjuncts g)
                 _ -> False
            in pumping && any within (Target.pumped context)
         _ -> False
@@ -739,7 +739,7 @@ modified context m more = do
       among = case ModifyTarget.ref m of
         ObjectRef.EachMatching f ->
           let within r = case r of
-                ObjectRef.EachMatching g -> all (`elem` conjuncts f) (conjuncts g)
+                ObjectRef.EachMatching g -> all (\x -> elem x (conjuncts f)) (conjuncts g)
                 _ -> False
            in any within (Target.earlier context)
         ref@(ObjectRef.InSlot _) -> elem ref (Target.earlier context)
@@ -798,7 +798,7 @@ joined context predicates = case predicates of
       : do
         Monad.guard (not (Predicate.implied p))
         (vx, e) <- equalToX (Predicate.verb p)
-        Monad.guard (Text.pack " X damage to " `Text.isInfixOf` vx || Text.pack " X life" `Text.isSuffixOf` vx)
+        Monad.guard (Text.isInfixOf (Text.pack " X damage to ") vx || Text.isSuffixOf (Text.pack " X life") vx)
         pure (Prose.sentence (clauseText p {Predicate.verb = vx} <> Text.pack ", where X is " <> e) <> trailing p, allMentions p)
   -- Free: one subject's series, or one of imperatives (Pore Over the Pages's
   -- "Draw three cards, untap up to two lands, then discard a card."), whose

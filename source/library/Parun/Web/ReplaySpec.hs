@@ -73,7 +73,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertEqWith s "the turn before" (tooltip "Previous turn" 4) (Text.pack "To the start of the turn before ([)")
       Spec.assertEqWith s "the first turn" (tooltip "Previous turn" 1) (Text.pack "To the start of the first turn ([)")
       Spec.assertEqWith s "no later turn" (tooltip "Next turn" 5) (Text.pack "To the end: no turn begins after this one (])")
-      Spec.assertBool s (not (Text.any (`elem` "\x23EE\x23EA\x25C0\x25B6\x23E9\x23ED") (Html.toText (page 3)))) "no media glyphs, which some browsers draw as emoji"
+      Spec.assertBool s (not (Text.any (\y -> elem y "\x23EE\x23EA\x25C0\x25B6\x23E9\x23ED") (Html.toText (page 3)))) "no media glyphs, which some browsers draw as emoji"
 
     Spec.it s "says where the run stands, and why it stopped short" $ do
       let page = Html.toText . Replay.view Wording.unnamed $ frame {Replay.position = 1, Replay.failure = Just (Text.pack "the entry was never reached")}

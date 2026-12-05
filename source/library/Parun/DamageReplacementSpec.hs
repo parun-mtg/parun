@@ -1631,7 +1631,7 @@ selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ 
 preferTarget :: [Recipient.Recipient] -> Prompt.Prompt r -> r
 preferTarget wanted p = case p of
   Prompt.ChooseTargets _ _ _ sets ->
-    fmap (\(_, legal) -> maybe Set.empty Set.singleton (List.find (`Set.member` legal) wanted)) sets
+    fmap (\(_, legal) -> maybe Set.empty Set.singleton (List.find (\x -> Set.member x legal) wanted)) sets
   _ -> S.identityAnswer p
 
 -- CR 616.1's choice between the two prevention effects one shielded Phyrexian
@@ -1837,7 +1837,7 @@ deflectingPalmSpec s registry = Spec.describe s "Deflecting Palm (CR 615.8 / 615
         firstBatch = fst (strikeAndSettleWith (nameDamageSource spider) shielded [hit evangel 2, hit spider 7])
         after = fst (strikeAndSettleWith (nameDamageSource spider) firstBatch [hit spider 4])
     Spec.assertEqWith s "setup: the shield names carol's Spider" (shieldedSource shielded) (Just spider)
-    Spec.assertEqWith s "setup: every seat starts at 20" (fmap (`S.lifeOf` g3) [S.alice, S.bob, S.carol]) [Just 20, Just 20, Just 20]
+    Spec.assertEqWith s "setup: every seat starts at 20" (fmap (\x -> S.lifeOf x g3) [S.alice, S.bob, S.carol]) [Just 20, Just 20, Just 20]
     -- The gameplay assertions, ahead of every proxy.
     Spec.assertEqWith s "CR 615.5 the 7 is already back at carol when the batch settles, before anyone has priority" (S.lifeOf S.carol firstBatch) (Just 13)
     Spec.assertEqWith s "CR 615.8 the Spider's whole first 7 was prevented, bob's 2 got through, and the Spider's next 4 was dealt normally" (S.lifeOf S.alice after) (Just 14)
@@ -2288,7 +2288,7 @@ harmsWaySpec s registry = Spec.describe s "Harm's Way (CR 614.9, CR 615.7, CR 60
       "the creature's 3 is one event, and the moved 2 and its residue the other two"
       (zip (amounts aliceFirst) (targets aliceFirst))
       [(3, Recipient.ToCreature mine), (1, Recipient.ToPlayer S.alice), (2, Recipient.ToPlayer S.bob)]
-    Spec.assertEqWith s "either way bob takes exactly the 2" (fmap (`S.lifeOf` creatureFirst) [S.bob] <> fmap (`S.lifeOf` aliceFirst) [S.bob]) [Just 18, Just 18]
+    Spec.assertEqWith s "either way bob takes exactly the 2" (fmap (\x -> S.lifeOf x creatureFirst) [S.bob] <> fmap (\x -> S.lifeOf x aliceFirst) [S.bob]) [Just 18, Just 18]
     Spec.assertBool s (PreventionSpec.wasAskedToAllocateDamage (PreventionSpec.answersFor (orderedBy [Recipient.ToPlayer S.alice]) redirected (Damage.applyDamage Settle.none batch))) "alice was asked how to divide the 2"
   -- The BASELINE: the same board, the spell never cast.
   Spec.it s "CR 614.9 no redirect, no move: alice takes the whole 5" $ do

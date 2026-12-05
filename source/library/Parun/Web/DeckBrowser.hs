@@ -369,7 +369,7 @@ setsOf browser =
 -- | The formats the decks on the shelf shown name, and the one chosen, by
 -- name.
 formatsOf :: DeckBrowser -> [Text.Text]
-formatsOf browser = Set.toList (Set.fromList (Maybe.maybeToList (formatFilter browser) <> Maybe.mapMaybe (`Map.lookup` formats browser) (shelved (decks browser) browser)))
+formatsOf browser = Set.toList (Set.fromList (Maybe.maybeToList (formatFilter browser) <> Maybe.mapMaybe (\x -> Map.lookup x (formats browser)) (shelved (decks browser) browser)))
 
 -- | A card of a deck's list, as a deck's detail previews it.
 data Line = MkLine

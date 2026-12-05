@@ -180,7 +180,7 @@ seshiroAgainstChampion bears seshiro champion =
 ofChosenType :: Subtype.Subtype -> GameState.GameState -> ([ObjectId.ObjectId], Int)
 ofChosenType chosen gs =
   let mine = Game.zoneMembers Zone.Hand S.alice gs <> Game.zoneMembers Zone.Library S.alice gs
-   in (filter (Set.member chosen . (`Projection.subtypesOf` gs)) mine, length mine)
+   in (filter (Set.member chosen . (\x -> Projection.subtypesOf x gs)) mine, length mine)
 
 -- The Elf tokens `pid` controls.
 elfTokens :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
@@ -419,7 +419,7 @@ spec s registry = Spec.describe s "Vanguard" $ do
           Prompt.ChooseSubtype {} -> Subtype.Wizard
           _ -> keepAnswer p
         begun = S.opening 1 1 answer ((S.alice, deckOf bears (Just seshiro)) :| [(S.bob, deckOf bears Nothing)])
-        wizards pid zone = filter (Set.member Subtype.Wizard . (`Projection.subtypesOf` begun)) (Game.zoneMembers zone pid begun)
+        wizards pid zone = filter (Set.member Subtype.Wizard . (\x -> Projection.subtypesOf x begun)) (Game.zoneMembers zone pid begun)
     Spec.assertEqWith s "every card in alice's hand is a Wizard" (length (wizards S.alice Zone.Hand)) (handSize begun)
     Spec.assertEqWith s "and every card in her library" (wizards S.alice Zone.Library) (Game.zoneMembers Zone.Library S.alice begun)
     Spec.assertEqWith s "and none of bob's" (wizards S.bob Zone.Hand <> wizards S.bob Zone.Library) []

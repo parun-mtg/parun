@@ -905,7 +905,7 @@ spec s registry =
       let after = run (mulliganUpTo 1) (libraryGame mountain 20)
           handIds = Set.fromList (Game.zoneMembers Zone.Hand S.alice after)
           bottom1 = libBottom 1 S.alice after
-      Spec.assertEqWith s "the bottomed card is not in hand" (filter (`Set.member` handIds) bottom1) []
+      Spec.assertEqWith s "the bottomed card is not in hand" (filter (\x -> Set.member x handIds) bottom1) []
     Spec.it s "CR 103.5: the chosen bottom ORDER is honored, not just the set" $ do
       -- alice's deck (top to bottom) is 20 distinct printings, index 0 drawn
       -- first. Opening hand takes indices 0..6; round 1 (taken 0->1) returns

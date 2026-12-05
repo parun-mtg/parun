@@ -350,8 +350,8 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                 Maybe.isNothing (EntryRiders.faceDown riders),
                 isAura || isEquipment = do
                   let offered = Attach.entryHostsFor mover target now
-                  admitted <- admits (filter (maybe True (`Set.notMember` sofar) . Recipient.objectOf) offered)
-                  let hosts = filter (`Set.member` admitted) offered
+                  admitted <- admits (filter (maybe True (\x -> Set.notMember x sofar) . Recipient.objectOf) offered)
+                  let hosts = filter (\x -> Set.member x admitted) offered
                   chosenOne <- pick selection chooser hosts
                   pure $ case chosenOne >>= \h -> Attach.entryAttachmentFor mover target h now of
                     Just attachment -> Just (Just attachment)
@@ -601,7 +601,7 @@ exchangeZones settle resolving source controller legal (ExchangeZones.MkExchange
   before <- State.get
   let (one, other) = ZonePair.zones pair
       named = Slots.playerRefPlayers legal resolving source controller before player
-      exchanging = filter (`elem` named) (Game.apnapOrder before)
+      exchanging = filter (\x -> elem x named) (Game.apnapOrder before)
       moves =
         concatMap
           (\pid -> fmap (\oid -> (oid, other)) (Game.zoneMembers one pid before) <> fmap (\oid -> (oid, one)) (Game.zoneMembers other pid before))
@@ -725,7 +725,7 @@ shuffleIntoLibrary settle resolving source controller legal (ShuffleIntoLibrary.
   Common.bindObjects resolving mSlot (concatMap (Foldable.toList . Seq.take 1) arrivals)
   -- APNAP (CR 608.2f), which is what makes the ORDER of the Prompt.Shuffle calls
   -- a fact about the rules rather than about PlayerId's Ord.
-  Monad.forM_ (filter (`Set.member` owners) (Game.apnapOrder gs)) Event.shuffleLibrary
+  Monad.forM_ (filter (\x -> Set.member x owners) (Game.apnapOrder gs)) Event.shuffleLibrary
 
 -- CR 108.3 / 407.3: the one named player becomes the owner of each named
 -- object -- Darkpact's "You own target card in the ante". No zone change and
@@ -749,11 +749,11 @@ exchangeOwnership :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId
 exchangeOwnership resolving source controller legal (ExchangeOwnership.MkExchangeOwnership one other) = do
   gs <- State.get
   let named ref = ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs ref)
-      ownersOf = ListUtils.nubOrd . Maybe.mapMaybe (fmap Object.owner . (`Game.lookupObject` gs))
+      ownersOf = ListUtils.nubOrd . Maybe.mapMaybe (fmap Object.owner . (\x -> Game.lookupObject x gs))
       side ref = let oids = named ref in (oids, ownersOf oids)
   case (side one, side other) of
     ((as@(_ : _), [ownerA]), (bs@(_ : _), [ownerB]))
-      | all (`notElem` bs) as ->
+      | all (\x -> notElem x bs) as ->
           State.put (List.foldl' (\g oid -> Game.setOwner oid ownerA g) (List.foldl' (\g oid -> Game.setOwner oid ownerB g) gs as) bs)
     _ -> pure ()
 
@@ -803,7 +803,7 @@ shuffle :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Ma
 shuffle resolving source controller legal ref = do
   gs <- State.get
   let named = Set.fromList (Slots.playerRefPlayers legal resolving source controller gs ref)
-  Monad.forM_ (filter (`Set.member` named) (Game.apnapOrder gs)) Event.shuffleLibrary
+  Monad.forM_ (filter (\x -> Set.member x named) (Game.apnapOrder gs)) Event.shuffleLibrary
 
 offerCastArm :: (Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
 offerCastArm offerCast runSubgame resolving source controller legal chosen (OfferCast.MkOfferCast ref caster optionality verb offer repetition copied controlWhileResolving slot) = do
@@ -873,7 +873,7 @@ offerNamedCopy offerOutsideCopy gatePaid resolving source controller legal (Offe
         | otherwise = do
             gs <- State.get
             let spent = Map.findWithDefault Set.empty source (GameState.namedCopyChoices gs)
-            picked <- Common.chooseNameAmong controller source Seq.empty (NonEmpty.filter (`Set.notMember` spent) listed)
+            picked <- Common.chooseNameAmong controller source Seq.empty (NonEmpty.filter (\x -> Set.notMember x spent) listed)
             case picked of
               Nothing -> pure []
               Just name -> do
@@ -1110,11 +1110,11 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
       | null swept -> pure []
       | otherwise -> do
           answer <- Game.choose (Prompt.ChooseLoopMembers (Decide.deciderFor controller gs0) controller resolving membership swept)
-          pure (filter (`Set.member` answer) swept)
+          pure (filter (\x -> Set.member x answer) swept)
     LoopMembers.One -> case swept of
       _ : _ : _ -> do
         answer <- Game.choose (Prompt.ChooseLoopMembers (Decide.deciderFor controller gs0) controller resolving membership swept)
-        pure $ case filter (`Set.member` answer) swept of
+        pure $ case filter (\x -> Set.member x answer) swept of
           [one] -> [one]
           _ -> take 1 swept
       _ -> pure swept
@@ -1426,7 +1426,7 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
   gs0 <- State.get
   -- An illegal slot (CR 608.2b) or a reference naming nobody discovers nothing.
   let named = Slots.playerRefPlayers legal resolving source controller gs0 ref
-  Monad.forM_ (filter (`List.elem` named) (Game.apnapOrder gs0)) $ \discoverer -> do
+  Monad.forM_ (filter (\x -> List.elem x named) (Game.apnapOrder gs0)) $ \discoverer -> do
     gs1 <- State.get
     let viewOf = Slots.effectViewOf resolving source legal gs1
         context = Slots.effectContext gs1 resolving controller source legal (Slots.slotBindings resolving gs1)
@@ -1491,7 +1491,7 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
         let refused = case previous of
               Just (began, RepeatPicks.MkRepeatPicks picked earlier)
                 | began == here ->
-                    case List.find (`Map.member` picked) (Game.apnapOrder before) of
+                    case List.find (\x -> Map.member x picked) (Game.apnapOrder before) of
                       Just first -> Map.insertWith Set.union first (Map.findWithDefault Set.empty first picked) earlier
                       Nothing -> earlier
               _ -> Map.empty
@@ -1539,7 +1539,7 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
               Monad.guard (n > 0)
               pure (pid, n)
           )
-      drawers = filter (`Map.member` instructed) (Game.apnapOrder gs)
+      drawers = filter (\x -> Map.member x instructed) (Game.apnapOrder gs)
   -- CR 121.2d: the active team's drawers in the order that team likes.
   let tallies = TurnRegisters.drawsThisTurn . GameState.turn
   before <- State.gets tallies
@@ -1715,7 +1715,7 @@ reveal resolving source controller legal chosen (Reveal.MkReveal ref mSlot revea
       shower oid = case (stated, ref, Game.lookupObject oid gs) of
         (pid : _, _, _) -> pid
         (_, ObjectRef.ChosenCardFromAmong {}, _) -> controller
-        (_, _, Just obj) | Object.zone obj `elem` [Zone.Hand, Zone.Library] -> Object.owner obj
+        (_, _, Just obj) | elem (Object.zone obj) [Zone.Hand, Zone.Library] -> Object.owner obj
         _ -> controller
   Monad.mapM_ (\oid -> Event.revealResolving resolving (shower oid) oid) named
   bindShown named
@@ -1793,7 +1793,7 @@ arrangeInLibrary resolving source controller legal chosen (ArrangeInLibrary.MkAr
   gs <- State.get
   -- CR 400.3 makes every library its owner's, so the owner is the seat whose
   -- library is rewritten; a side deck's is the seat holding it.
-  let piles = ListUtils.nubOrd (Maybe.mapMaybe (`Common.pileOf` gs) named)
+  let piles = ListUtils.nubOrd (Maybe.mapMaybe (\x -> Common.pileOf x gs) named)
   -- APNAP (CR 101.4) for a reference that could name two seats' cards at once;
   -- each pile is rewritten before the next is asked.
   Monad.forM_ arrangers $ \arranger ->
@@ -2291,13 +2291,13 @@ setLifeTotal settle resolving source controller legal (PlayerQuantity.MkPlayerQu
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       named = Slots.playerRefPlayers legal resolving source controller gs ref
-      sharers pid = filter (`elem` named) (Game.lifeSharers pid gs)
+      sharers pid = filter (\x -> elem x named) (Game.lifeSharers pid gs)
       pickFor (done, kept) pid
-        | any (`elem` done) (sharers pid) = pure (done, kept)
+        | any (\x -> elem x done) (sharers pid) = pure (done, kept)
         | otherwise = do
-            picked <- Game.chooseAmong (\decider asked -> Prompt.ChoosePlayer decider asked source) (Game.primaryOf gs pid) (filter (`elem` sharers pid) (Game.apnapOrder gs))
+            picked <- Game.chooseAmong (\decider asked -> Prompt.ChoosePlayer decider asked source) (Game.primaryOf gs pid) (filter (\x -> elem x (sharers pid)) (Game.apnapOrder gs))
             pure (sharers pid <> done, kept <> Maybe.maybeToList picked)
-  recipients <- fmap snd (Monad.foldM pickFor ([], []) (filter (`elem` named) (Game.apnapOrder gs)))
+  recipients <- fmap snd (Monad.foldM pickFor ([], []) (filter (\x -> elem x named) (Game.apnapOrder gs)))
   -- CR 608.2f's bracket, the GainLife arm's: one instruction setting several
   -- players' totals is one event, however the per-seat deltas fall out.
   Event.simultaneously . Monad.forM_ recipients $ \pid ->
@@ -2345,7 +2345,7 @@ winGame :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Ma
 winGame resolving source controller legal ref = do
   gs <- State.get
   let limited winner = Maybe.isJust (RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) winner)
-      winners = filter (\pid -> pid `elem` Game.stillPlaying gs && (limited pid || not (PlayerEffect.precludes GameOutcome.Win pid gs))) (Slots.playerRefPlayers legal resolving source controller gs ref)
+      winners = filter (\pid -> elem pid (Game.stillPlaying gs) && (limited pid || not (PlayerEffect.precludes GameOutcome.Win pid gs))) (Slots.playerRefPlayers legal resolving source controller gs ref)
       losers =
         Set.fromList
           ( do
@@ -2354,7 +2354,7 @@ winGame resolving source controller legal ref = do
               Monad.guard (not (limited winner && PlayerEffect.precludes GameOutcome.Lose pid gs))
               pure pid
           )
-  Departure.leaveGameTogether (all limited winners) Departure.Type.Lost (filter (`Set.member` losers) (Game.apnapOrder gs))
+  Departure.leaveGameTogether (all limited winners) Departure.Type.Lost (filter (\x -> Set.member x losers) (Game.apnapOrder gs))
 
 -- CR 104.4c with CR 801.15: the game is a draw for the controller and each
 -- player within their range, who leave it; everyone else plays on. Under an
@@ -2364,7 +2364,7 @@ drawGame :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 drawGame source controller = do
   gs <- State.get
   let drawn = Players.table (Plane.rangePerspective source controller gs) gs
-  Departure.leaveGameTogether True Departure.Type.Drew (filter (`elem` drawn) (Game.apnapOrder gs))
+  Departure.leaveGameTogether True Departure.Type.Drew (filter (\x -> elem x drawn) (Game.apnapOrder gs))
 
 -- CR 119.7 / 119.8: redistribute life totals, each new total being CR 119.5's
 -- gain or loss of the necessary amount. The roster is CR 102.1's players IN the
@@ -2631,7 +2631,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       cast ask = do
         let logged voter = do
               picked <- ask voter
-              let ballot = fmap (Ballot.MkBallot voter) (picked >>= traverse (`Projection.objectSnapshot` gs))
+              let ballot = fmap (Ballot.MkBallot voter) (picked >>= traverse (\x -> Projection.objectSnapshot x gs))
               Monad.forM_ ballot (Common.logBallot secret)
               pure ((voter, picked), ballot)
         ballots <- fmap concat (Monad.forM voters (ballotsOf logged))
@@ -2669,7 +2669,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
     -- battlefield sweep can.
     VoteChoices.Words voteWords -> do
       let offered = fmap BallotChoice.ForWord (NonEmpty.toList voteWords)
-      ballots <- cast (`ballotAmong` offered)
+      ballots <- cast (\x -> ballotAmong x offered)
       -- The aspect rule 701.38a's vote determines here is a NUMBER per word,
       -- bound on the SOURCE as Effect.FlipCoin's tallies are, for the clause
       -- rule 701.38b connects to that word to read as Quantity.InSlot.

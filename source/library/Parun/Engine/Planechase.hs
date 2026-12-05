@@ -113,7 +113,7 @@ isPlanechase gs = not (Map.null (Game.sideDecksOf SideDeck.Planar gs))
 
 -- | CR 901.4: the face-up plane and phenomenon cards.
 faceUp :: GameState.GameState -> [ObjectId.ObjectId]
-faceUp gs = filter (`Plane.isPlanarCard` gs) (Set.toAscList (GameState.command gs))
+faceUp gs = filter (\x -> Plane.isPlanarCard x gs) (Set.toAscList (GameState.command gs))
 
 -- | CR 701.31a: may this player planeswalk? Only in a Planechase game, and only
 -- a planar controller (Plane.planarControllers). So the planeswalking ability
@@ -141,7 +141,7 @@ markerOf pid gs =
 -- | CR 901.6: the controller of this face-up plane or phenomenon card on `gs`
 -- (Plane.planarControllerOf).
 controllerOfFaceUp :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
-controllerOfFaceUp oid gs = Game.lookupObject oid gs >>= (`Plane.planarControllerOf` gs)
+controllerOfFaceUp oid gs = Game.lookupObject oid gs >>= (\x -> Plane.planarControllerOf x gs)
 
 -- | CR 701.31b: put each face-up plane and phenomenon card on the bottom of its
 -- owner's planar deck, then turn the top card of this player's planar deck
@@ -253,7 +253,7 @@ playersLeft before pids = do
       left = filter owned (faceUp before)
       isPlane oid = maybe False (not . Plane.isPhenomenonFace) (Game.faceOf oid before)
       ceases = GrandMelee.cost pids before > 0
-      departing = maybe False (`List.elem` pids)
+      departing = maybe False (\x -> List.elem x pids)
       lapsing = fmap TurnMarker.number (filter (\m -> ceases && departing (Plane.markerController m before)) (GameState.turnMarkers before))
       unheld gs n = maybe False (\m -> List.notElem (TurnMarker.holder m) (Game.stillPlaying gs)) (GrandMelee.markerNumbered n gs)
   -- CR 901.14b: "first ceases to be a planar controller". A marker already
@@ -287,12 +287,12 @@ markerlessToBottom :: Game.Type.Game ()
 markerlessToBottom = do
   gs <- State.get
   let numbers = fmap TurnMarker.number (GameState.turnMarkers gs)
-      gone oid = maybe False (maybe True (`List.notElem` numbers) . Object.planarMarker) (Game.lookupObject oid gs)
+      gone oid = maybe False (maybe True (\x -> List.notElem x numbers) . Object.planarMarker) (Game.lookupObject oid gs)
   Monad.when (Plane.isGrandMelee gs) (bottomAll (filter gone (faceUp gs)))
 
 -- CR 901.10a: every planeswalking ability on the stack ceases to exist.
 ceasePlaneswalking :: GameState.GameState -> GameState.GameState
-ceasePlaneswalking gs = List.foldl' (flip Game.cease) gs (filter (`isPlaneswalkingAbility` gs) (Game.allStacks gs))
+ceasePlaneswalking gs = List.foldl' (flip Game.cease) gs (filter (\x -> isPlaneswalkingAbility x gs) (Game.allStacks gs))
 
 -- | CR 901.8: is this object a planeswalking ability? Read as CR 901.8's own
 -- inherent ability, which is the rule's and not a card's.
@@ -387,7 +387,7 @@ turnUp marker pid card = do
 bottomAll :: [ObjectId.ObjectId] -> Game.Type.Game ()
 bottomAll away = do
   gs <- State.get
-  let owners = ListUtils.nubOrd (Maybe.mapMaybe (fmap Object.owner . (`Game.lookupObject` gs)) away)
+  let owners = ListUtils.nubOrd (Maybe.mapMaybe (fmap Object.owner . (\x -> Game.lookupObject x gs)) away)
       ownedBy pid = filter (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) away
   Monad.forM_ owners $ \owner -> do
     let batch = ownedBy owner

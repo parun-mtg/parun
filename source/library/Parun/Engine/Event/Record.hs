@@ -164,7 +164,7 @@ sampleControl = do
   -- 514.2 sweep changed hands at the same moment, so the batch is one event group.
   -- CR 603.10d: the batch looks back to the board the previous sample read.
   Monad.unless (null changes) . simultaneously $
-    State.modify' (\g -> List.foldl' (flip recordEvent) (maybe g (`fileBoardBefore` g) (Snapshots.boardAtControlSample (GameState.snapshots gs))) changes)
+    State.modify' (\g -> List.foldl' (flip recordEvent) (maybe g (\x -> fileBoardBefore x g) (Snapshots.boardAtControlSample (GameState.snapshots gs))) changes)
   pure (not (null changes))
 
 -- `recordEvent`, filing `sample` as CR 603.10's board rather than sampling the
@@ -209,7 +209,7 @@ recordEventOver sample event gs =
 involveActedOn :: GameEvent.GameEvent -> GameState.GameState -> GameState.GameState
 involveActedOn event gs
   | GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs)) == RangeOfInfluence.unlimited = gs
-  | otherwise = foldr Game.involve gs (Maybe.mapMaybe (`Projection.controllerWithLastKnown` gs) (fst (Trigger.participants event)))
+  | otherwise = foldr Game.involve gs (Maybe.mapMaybe (\x -> Projection.controllerWithLastKnown x gs) (fst (Trigger.participants event)))
 
 -- CR 704.3 / CR 608.2f: run `body` as ONE event, so every event it records
 -- shares an EventGroup and CR 603.10a's look-back can tell "at the same time"
@@ -345,7 +345,7 @@ noteArrival owner end cards gs =
 arrangedAlready :: Seq.Seq ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 arrangedAlready cards gs =
   let named = Set.fromList (Foldable.toList cards)
-      keep arrival = Arrival.end arrival /= ArrivalEnd.OntoGraveyard || not (any (`Set.member` named) (Arrival.cards arrival))
+      keep arrival = Arrival.end arrival /= ArrivalEnd.OntoGraveyard || not (any (\x -> Set.member x named) (Arrival.cards arrival))
    in gs {GameState.scratch = (GameState.scratch gs) {Scratch.arrivals = fmap (Seq.filter keep) (Scratch.arrivals (GameState.scratch gs))}}
 
 -- CR 613.7m over CR 608.2f's action: run `body` so that everything it puts onto
@@ -461,7 +461,7 @@ orderEntries under members = do
           )
       runs team =
         observable
-          (fmap (\(oid, s) -> (s, oid)) (filter (\(_, s) -> s `elem` team) carrying))
+          (fmap (\(oid, s) -> (s, oid)) (filter (\(_, s) -> elem s team) carrying))
   queue <- inActiveTeamOrder (const runs) seats (\seat sofar -> (sofar <>) <$> ask seat) []
   pure (snd (List.mapAccumL place queue members))
 

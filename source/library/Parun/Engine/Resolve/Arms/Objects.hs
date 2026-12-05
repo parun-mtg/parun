@@ -452,7 +452,7 @@ conjure settle resolving source controller legal payload =
             pickReference predicate amount names = do
               found <- pickName names >>= Event.admittedReferenceCard predicate amount
               g <- State.get
-              pure (fmap (\card -> (card, Nothing)) (found >>= (`Game.cardOfPrinting` g)))
+              pure (fmap (\card -> (card, Nothing)) (found >>= (\x -> Game.cardOfPrinting x g)))
             referencePickers from count = do
               let amount = referenceAmount from
                   predicate = FromReference.filter from
@@ -491,7 +491,7 @@ conjure settle resolving source controller legal payload =
           Just n
             | n > 0 -> case destination of
                 ConjureDestination.Hand -> intoZone Zone.Hand (const (pure ())) n
-                ConjureDestination.Library depth -> intoZone Zone.Library (\oid -> Monad.mapM_ (`sink` oid) depth) n
+                ConjureDestination.Library depth -> intoZone Zone.Library (\oid -> Monad.mapM_ (\x -> sink x oid) depth) n
                 ConjureDestination.Graveyard -> intoZone Zone.Graveyard (const (pure ())) n
                 ConjureDestination.Exile -> intoZone Zone.Exile (const (pure ())) n
                 -- CR 110.2a: the conjurer is who the permanent enters under, which
@@ -1120,8 +1120,8 @@ changeTargets :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> 
 changeTargets resolving source controller legal (ChangeTargets.MkChangeTargets ref count onto) = do
   gs <- State.get
   let named = flip fmap onto $ \recipients -> case recipients of
-        RecipientRef.Players who -> any (`elem` Slots.playerRefPlayers legal resolving source controller gs who) . Recipient.playerOf
-        RecipientRef.Permanents objects -> any (`elem` Slots.objectRefObjects legal resolving controller source gs objects) . Recipient.objectOf
+        RecipientRef.Players who -> any (\x -> elem x (Slots.playerRefPlayers legal resolving source controller gs who)) . Recipient.playerOf
+        RecipientRef.Permanents objects -> any (\x -> elem x (Slots.objectRefObjects legal resolving controller source gs objects)) . Recipient.objectOf
   Common.retargetEach (Common.changeTargetsFor count named source controller) legal resolving controller source ref
 
 -- CR 107.3a: each named object still on the stack takes its new X; one that
@@ -1187,7 +1187,7 @@ armDelayedTrigger resolving source controller legal arm@(ArmDelayedTrigger.MkArm
           handedDown recipients binding = binding {Binding.Type.targets = if Set.null recipients then Nothing else Just recipients}
           captured =
             Map.delete Binding.announcedTargets . Map.filter (/= Binding.Type.empty) $
-              Map.union (Map.intersectionWith handedDown legal bound) (Map.union bound (Map.map (`handedDown` Binding.Type.empty) legal))
+              Map.union (Map.intersectionWith handedDown legal bound) (Map.union bound (Map.map (\x -> handedDown x Binding.Type.empty) legal))
        in -- CR 603.7a's other end: the BOUNDARY, not a turn number, for one
           -- printed "on your next turn". Which turn that names is settled as
           -- that turn begins (Event.settleOnsets). CR 603.7b's stated duration:

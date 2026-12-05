@@ -641,7 +641,7 @@ scrySpec s registry = Spec.describe s "Scry" $ do
     Spec.assertEqWith
       s
       "CR 701.22d: each seat scried"
-      (filter (`elem` fmap (GameEvent.PlayerActed . PlayerActed.MkPlayerActed PlayerAction.Scry) seats) (S.eventsOf after))
+      (filter (\x -> elem x (fmap (GameEvent.PlayerActed . PlayerActed.MkPlayerActed PlayerAction.Scry) seats)) (S.eventsOf after))
       (fmap (GameEvent.PlayerActed . PlayerActed.MkPlayerActed PlayerAction.Scry) seats)
     Spec.assertEqWith s "CR 603.6a: the enters trigger, and nothing else, was on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 1
 
@@ -1314,7 +1314,7 @@ playerSacrificesSpec s registry = Spec.describe s "PlayerSacrifices" $ do
         (hisPiker, g2) = S.addPermanent piker S.bob g1
         (hisRats, gs) = S.addPermanent rats S.bob g2
         after = S.runPure (namesInstead hers) gs (Resolve.applyEffect src src S.alice (Map.singleton slotTarget (Set.singleton (Recipient.ToPlayer S.bob))) (Map.singleton slotTarget (Set.singleton (Recipient.ToPlayer S.bob))) (Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (PlayerRef.EachInSlot slotTarget) Nothing creatureFilter (Quantity.Literal 1) Nothing)))
-        bobsLeft = length (filter (`S.onBattlefield` after) [hisPiker, hisRats])
+        bobsLeft = length (filter (\x -> S.onBattlefield x after) [hisPiker, hisRats])
     Spec.assertBool s (S.onBattlefield hers after) "alice's creature is untouched"
     -- The edict still takes exactly one: an answer the engine refuses does not
     -- become an answer of "none". CR 609.3 caps it at what bob controls, and

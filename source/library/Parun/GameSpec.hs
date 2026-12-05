@@ -231,11 +231,11 @@ actionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registr
 actionSpec s registry = Spec.describe s "Action" $ do
   Spec.it s "a land in hand is playable in a main phase" $ do
     mountain <- S.printingOf s registry "Mountain"
-    Spec.assertBool s (A.Play (ObjectId.MkObjectId 0) Nothing `elem` Action.legalActions S.alice (S.oneMountainState mountain Phase.PrecombatMain)) "play"
+    Spec.assertBool s (elem (A.Play (ObjectId.MkObjectId 0) Nothing) (Action.legalActions S.alice (S.oneMountainState mountain Phase.PrecombatMain))) "play"
 
   Spec.it s "passing is always legal" $ do
     mountain <- S.printingOf s registry "Mountain"
-    Spec.assertBool s (A.Pass `elem` Action.legalActions S.alice (S.oneMountainState mountain Phase.PrecombatMain)) "pass"
+    Spec.assertBool s (elem A.Pass (Action.legalActions S.alice (S.oneMountainState mountain Phase.PrecombatMain))) "pass"
 
   -- The DEFAULT window, which CR 702.8a lifts for the card the keyword is on and
   -- for no other -- a Mountain prints no flash, so this is the case the flash
@@ -254,7 +254,7 @@ actionSpec s registry = Spec.describe s "Action" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let base = S.oneMountainState mountain Phase.PrecombatMain
         (_, withSpell) = S.spellOnStack piker S.alice base
-    Spec.assertBool s (A.Play (ObjectId.MkObjectId 0) Nothing `elem` Action.legalActions S.alice base) "playable while the stack is empty"
+    Spec.assertBool s (elem (A.Play (ObjectId.MkObjectId 0) Nothing) (Action.legalActions S.alice base)) "playable while the stack is empty"
     Spec.assertEqWith s "only pass while a spell is on it" (Action.legalActions S.alice withSpell) [A.Pass]
 
   -- CR 305.2b: with the normal allowance of one already spent, no further play

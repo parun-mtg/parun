@@ -358,7 +358,7 @@ rewriteDamagePattern pairs =
 -- constructor -- a ChangeText's forbidden-word set, an amass's creature type.
 swapTextWordIn :: Set.Set WordFamily.WordFamily -> [(TextWord.TextWord, TextWord.TextWord)] -> TextWord.TextWord -> TextWord.TextWord
 swapTextWordIn families pairs word =
-  let step s (from, to) = if s == from && any (`TextWord.Engine.inFamily` from) families then to else s
+  let step s (from, to) = if s == from && any (\x -> TextWord.Engine.inFamily x from) families then to else s
    in List.foldl' step word pairs
 
 -- An amass's subtype word (CR 612.2a); empower Jace prints none.

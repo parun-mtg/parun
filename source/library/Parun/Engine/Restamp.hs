@@ -165,7 +165,7 @@ reassign start ordered gs =
       dealt = snd (List.foldl' (\(seen, acc) ts -> if Set.member ts seen then (seen, acc) else (Set.insert ts seen, acc <> [ts])) (Set.empty, []) (concatMap blockOf ordered))
       mapping = Map.fromList (zip dealt (List.sort dealt))
       remap ts = Map.findWithDefault ts ts mapping
-      member = (`elem` ordered)
+      member x = elem x ordered
       -- CR 613.7k: a sticker's stamp is dealt out with its object's block, so
       -- it stays right after the object's. A regression fence: no test reorders
       -- a stickered entrant.
@@ -183,6 +183,6 @@ reassign start ordered gs =
 orderTurning :: [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 orderTurning oids = do
   gs <- State.get
-  let (stamped, unstamped) = List.partition (`Game.takesTurnStamp` gs) oids
+  let (stamped, unstamped) = List.partition (\x -> Game.takesTurnStamp x gs) oids
   ordered <- order stamped
   pure (ordered <> unstamped)

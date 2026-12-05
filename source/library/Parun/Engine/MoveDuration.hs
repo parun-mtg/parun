@@ -102,7 +102,7 @@ watchedObject watched source legal = case watched of
 -- the stack.
 hasHappened :: MoveDuration.Type.MoveDuration -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> GameState.GameState -> Bool
 hasHappened duration resolving source legal controller gs = case duration of
-  MoveDuration.Type.UntilLeavesTheBattlefield watched -> maybe True (`hasLeftTheBattlefield` gs) (watchedObject watched source legal)
+  MoveDuration.Type.UntilLeavesTheBattlefield watched -> maybe True (\x -> hasLeftTheBattlefield x gs) (watchedObject watched source legal)
   MoveDuration.Type.UntilAnOpponentBecomesTheMonarch -> case Map.lookup resolving (TurnRegisters.stackedIn (GameState.turn gs)) of
     Nothing -> False
     Just since ->
@@ -251,7 +251,7 @@ departedIn :: ObjectId.ObjectId -> GameState.GameState -> Maybe EventGroup.Event
 departedIn src gs =
   Foldable.foldl'
     ( \found logged -> case (found, LoggedEvent.event logged) of
-        (Nothing, GameEvent.Moved m) | src `elem` Moved.departures m -> Just (LoggedEvent.group logged)
+        (Nothing, GameEvent.Moved m) | elem src (Moved.departures m) -> Just (LoggedEvent.group logged)
         (Nothing, GameEvent.LeftTheGame l) | LeftTheGame.object l == src -> Just (LoggedEvent.group logged)
         _ -> found
     )

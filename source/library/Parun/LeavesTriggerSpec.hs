@@ -237,7 +237,7 @@ permanentReturnedToHandSpec s registry =
         Spec.it s "CR 603.6c an Island returned to hand leaves Justice a 2/2" $ do
           island <- S.printingOf s registry "Island"
           (justiceId, pikerIds, board) <- justiceBoard (S.landsInPlay island 1) [S.alice]
-          let lands = Set.toList (Set.filter (Set.member CardType.Land . (`Projection.cardTypesOf` board)) (GameState.battlefield board))
+          let lands = Set.toList (Set.filter (Set.member CardType.Land . (\x -> Projection.cardTypesOf x board)) (GameState.battlefield board))
           case (lands, pikerIds) of
             ([landId], [pikerId]) -> do
               Spec.assertEqWith s "the Island leaves Justice a 2/2" (sizeOf justiceId (moveTo landId Zone.Hand board)) (Just 2, Just 2)
@@ -691,7 +691,7 @@ dutifulKnowledgeSeekerSpec s registry =
               (_, after) = settleAfter (Event.changeZone Settle.none tokenId Zone.Library) merged
           Spec.assertEqWith s "CR 731.3 the Cubwarden card entered a library, so the printed 2/2 is a 3/3" (Projection.powerOf seekerId after, Projection.toughnessOf seekerId after) (Just 3, Just 3)
           Spec.assertBool s (Game.isToken tokenId merged) "CR 731.2d the merged permanent was a token"
-          Spec.assertEqWith s "and the Cubwarden is in alice's library" (fmap S.nameOf (Maybe.mapMaybe (`Game.cardOf` after) (Game.zoneMembers Zone.Library S.alice after))) [S.printingName cubwarden]
+          Spec.assertEqWith s "and the Cubwarden is in alice's library" (fmap S.nameOf (Maybe.mapMaybe (\x -> Game.cardOf x after) (Game.zoneMembers Zone.Library S.alice after))) [S.printingName cubwarden]
         -- CR 603.10a's "an object that all players can see" leaving a HIDDEN
         -- zone. Caustic Exhale {B} Instant, "As an additional cost to cast this
         -- spell, behold a Dragon or pay {1}. Target creature gets -3/-3 until
@@ -796,7 +796,7 @@ dutifulKnowledgeSeekerSpec s registry =
               resolved = S.runPure aiming (S.runPure aiming ready (S.cast S.alice spellId)) Stack.resolveTop
               (_, after) = settleAfter (pure ()) resolved
           Spec.assertEqWith s "CR 603.10a the look-back made two Spirit tokens" (length (S.tokensOf after)) 2
-          Spec.assertEqWith s "and the Goblin Piker is in alice's library" (fmap S.nameOf (Maybe.mapMaybe (`Game.cardOf` after) (Game.zoneMembers Zone.Library S.alice after))) [S.printingName piker]
+          Spec.assertEqWith s "and the Goblin Piker is in alice's library" (fmap S.nameOf (Maybe.mapMaybe (\x -> Game.cardOf x after) (Game.zoneMembers Zone.Library S.alice after))) [S.printingName piker]
         -- CR 400.2's exception to a public zone: a card some rule lets be face
         -- down. Synthetic Recall the Banished {1}{U} Instant, "Shuffle target
         -- creature and each card you own in exile into their owners' libraries."
@@ -838,7 +838,7 @@ dutifulKnowledgeSeekerSpec s registry =
                     _ -> S.identityAnswer p
                   resolved = S.runPure aiming (S.runPure aiming staged (S.cast S.alice spellId)) Stack.resolveTop
                   (_, after) = settleAfter (pure ()) resolved
-                  libraryNames = fmap S.nameOf (Maybe.mapMaybe (`Game.cardOf` after) (Game.zoneMembers Zone.Library S.alice after))
+                  libraryNames = fmap S.nameOf (Maybe.mapMaybe (\x -> Game.cardOf x after) (Game.zoneMembers Zone.Library S.alice after))
               pure (fmap (\ravenId -> Visibility.sees S.bob ravenId staged) (Set.toList (GameState.exile staged)), after, libraryNames, S.printingName raven)
         Spec.it s "CR 603.10a a Wan Shi Tong token shuffled away looks back at a face-up exiled card shuffled beside it" $ do
           (seen, after, libraryNames, raven) <- recallBoard False
@@ -944,11 +944,11 @@ handArrivalSpec s registry =
               (_, g3) = S.addPermanent piker S.alice g2
               (_, gs) = S.addLibraryCard giant S.alice g3
               (_, after) = settleAfter (Event.drawCard Settle.none S.alice) gs
-              drawnPT = fmap (`S.powerToughnessOf` after) (named (S.printingName giant) after)
+              drawnPT = fmap (\x -> S.powerToughnessOf x after) (named (S.printingName giant) after)
           Spec.assertEqWith s "the Hill Giant in hand is a 6/3" drawnPT [Just (6, 3)]
           -- Perpetual: X was fixed as the ability resolved.
           let (_, lost) = settleAfter (Event.changeZone Settle.none tenderId Zone.Graveyard) after
-          Spec.assertEqWith s "and stays a 6/3 after a color leaves" (fmap (`S.powerToughnessOf` lost) (named (S.printingName giant) lost)) [Just (6, 3)]
+          Spec.assertEqWith s "and stays a 6/3 after a color leaves" (fmap (\x -> S.powerToughnessOf x lost) (named (S.printingName giant) lost)) [Just (6, 3)]
         Spec.it s "Veteran Ghoulcaller conjures a duplicate of the card returned from alice's graveyard" $ do
           ghoulcaller <- S.printingOf s registry "Veteran Ghoulcaller"
           giant <- S.printingOf s registry "Hill Giant"
@@ -1590,10 +1590,10 @@ promiseOfTomorrowReturnSpec s registry =
         List.sort (Maybe.mapMaybe (\oid -> if Projection.controllerOf oid gs == Just pid then nameOf oid gs else Nothing) (Set.toList (GameState.battlefield gs)))
       -- Everything in exile by name, whoever owns it -- CR 400.1 makes exile one
       -- shared zone, and the Sentry there is bob's card.
-      exiledNames gs = List.sort (Maybe.mapMaybe (`nameOf` gs) (Set.toList (GameState.exile gs)))
+      exiledNames gs = List.sort (Maybe.mapMaybe (\x -> nameOf x gs) (Set.toList (GameState.exile gs)))
       -- Both graveyards, since CR 400.1 makes the graveyard a per-player zone and
       -- the Sentry is bob's card.
-      namesInGraveyards gs = List.sort (concatMap (\pid -> Maybe.mapMaybe (`nameOf` gs) (Game.zoneMembers Zone.Graveyard pid gs)) (NonEmpty.toList S.bothPlayers))
+      namesInGraveyards gs = List.sort (concatMap (\pid -> Maybe.mapMaybe (\x -> nameOf x gs) (Game.zoneMembers Zone.Graveyard pid gs)) (NonEmpty.toList S.bothPlayers))
       named = CardName.MkCardName . Text.pack
    in Spec.describe s "CR 607.2a Promise of Tomorrow returns the cards it exiled" $ do
         Spec.it s "CR 700.4 whole card: the linked cards come back under alice, the unlinked one stays in exile" $ do
@@ -1607,7 +1607,7 @@ promiseOfTomorrowReturnSpec s registry =
           let (placed, after) = endStepOf exiled
           Spec.assertEqWith s "CR 603.4: the ability triggered" (length (TurnRegisters.stack (GameState.turn placed))) 1
           Spec.assertBool s (not (S.onBattlefield promiseId after)) "CR 701.21a: the enchantment sacrificed itself"
-          Spec.assertEqWith s "and it is in alice's graveyard" (fmap Face.name (Maybe.mapMaybe (`Game.faceOf` after) (Game.zoneMembers Zone.Graveyard S.alice after))) [named "Promise of Tomorrow"]
+          Spec.assertEqWith s "and it is in alice's graveyard" (fmap Face.name (Maybe.mapMaybe (\x -> Game.faceOf x after) (Game.zoneMembers Zone.Graveyard S.alice after))) [named "Promise of Tomorrow"]
           -- The three separations, as one tuple so a failure says which.
           Spec.assertEqWith
             s
@@ -2498,7 +2498,7 @@ strippedTriggerSpec s registry =
           let (fountainId, gs) = S.addPermanent radiantFountain S.alice (Setup.emptyGame S.bothPlayers)
               after = entering fountainId gs
           Spec.assertEqWith s "20 + 2" (S.lifeOf S.alice after) (Just 22)
-          Spec.assertBool s (ManaType.Colorless `elem` Mana.manaTypesOf fountainId after) "and it taps for colorless"
+          Spec.assertBool s (elem ManaType.Colorless (Mana.manaTypesOf fountainId after)) "and it taps for colorless"
 
 -- CR 603.10's FIRST sentence for a BYSTANDER: "objects that exist immediately
 -- after an event are checked to see if the event matched any trigger
@@ -2658,8 +2658,8 @@ bystanderZoneSpec s registry =
         Spec.it s "CR 113.6m the same holds when the bystander dies to a graveyard" $ do
           (squeeId, blossomId, after, sources) <- board (Event.destroy Settle.none Regenerability.Regenerable)
           Spec.assertEqWith s "Squee really left the battlefield" (Game.lookupObject squeeId after) Nothing
-          Spec.assertBool s (TriggerSource.OfObject squeeId `notElem` sources) "the battlefield incarnation triggered nothing"
-          Spec.assertBool s (TriggerSource.OfObject blossomId `elem` sources) "and the control still did"
+          Spec.assertBool s (notElem (TriggerSource.OfObject squeeId) sources) "the battlefield incarnation triggered nothing"
+          Spec.assertBool s (elem (TriggerSource.OfObject blossomId) sources) "and the control still did"
 
 -- CR 400.7e's slot read from the OTHER direction of a zone change: an entry.
 -- "Abilities that trigger when an object moves from one zone to another ... can
@@ -2929,7 +2929,7 @@ screamsFromWithinSpec s registry =
             "CR 603.10a the Aura's death trigger is still on the stack"
             (fmap (\oid -> fmap Object.source (Game.lookupObject oid after)) (TurnRegisters.stack (GameState.turn after)))
             (fmap (\ab -> Just (Source.OfTrigger TriggeredAbilitySource.MkTriggeredAbilitySource {TriggeredAbilitySource.source = aura, TriggeredAbilitySource.ability = ab, TriggeredAbilitySource.createdAt = Nothing, TriggeredAbilitySource.delayed = Map.empty, TriggeredAbilitySource.acquisition = Acquisition.Own})) (Face.triggeredAbilities (S.combinedFace screams)))
-          Spec.assertEqWith s "and both really left the battlefield in one batch" (fmap (`Game.lookupObject` after) [enchanted, aura]) [Nothing, Nothing]
+          Spec.assertEqWith s "and both really left the battlefield in one batch" (fmap (\x -> Game.lookupObject x after) [enchanted, aura]) [Nothing, Nothing]
         -- CR 400.7f's second sentence, and the unit's own proving leg: the Aura
         -- reached the graveyard "as a result of being put there as a state-based
         -- action for not being attached to a permanent", at a LATER SBA pass than
@@ -3155,7 +3155,7 @@ skullclampSpec s registry =
               after = resolve placed
           Spec.assertEqWith s "CR 603.10a alice drew two cards" (S.handSize S.alice after) 2
           Spec.assertEqWith s "the host's record still names the Equipment" (fmap LastKnown.attached (Map.lookup host (Snapshots.lastKnown (GameState.snapshots after)))) (Just (Set.singleton equipment))
-          Spec.assertEqWith s "and both really left the battlefield in one batch" (fmap (`Game.lookupObject` after) [host, equipment]) [Nothing, Nothing]
+          Spec.assertEqWith s "and both really left the battlefield in one batch" (fmap (\x -> Game.lookupObject x after) [host, equipment]) [Nothing, Nothing]
         -- Skullclamp's own board, with no removal in it: CR 613.4c's layer 7c
         -- makes the equipped 2/1 Piker a 3/0 and CR 704.5f buries it, which is
         -- the same look-back reached through the card's static half.

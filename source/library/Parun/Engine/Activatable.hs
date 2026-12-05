@@ -327,7 +327,7 @@ activatorOfGiven grants oid gs = case Game.lookupObject oid gs of
 mayActivateGiven :: [Projection.ControlGrant] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 mayActivateGiven grants pid srcId ability gs = case activatorOfGiven grants srcId gs of
   Nothing -> False
-  Just usual -> Players.activatorPermits (`Projection.controllerOf` gs) (ActivatedAbility.activator ability) usual srcId pid gs && elem pid (Game.stillPlaying gs)
+  Just usual -> Players.activatorPermits (\x -> Projection.controllerOf x gs) (ActivatedAbility.activator ability) usual srcId pid gs && elem pid (Game.stillPlaying gs)
 
 -- The objects whose activated abilities `pid` may be offered, which is the
 -- candidate half of CR 602.2 as mayActivateGiven above is the permission half:
@@ -428,7 +428,7 @@ loyaltyOk pid srcId ability gs =
                    pure n
                )
            grace = Natural.toIntSaturating times - 1 + additional
-        in (Turn.sorcerySpeedWindow pid gs || LoyaltyClause.Window `elem` grants)
+        in (Turn.sorcerySpeedWindow pid gs || elem LoyaltyClause.Window grants)
              && (not (loyaltyActivatedThisTurn srcId gs) || graceUsed pid srcId gs < grace)
 
 -- CR 602.5: ActivationRestriction.riderOk over the grants reaching this

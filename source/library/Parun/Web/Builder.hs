@@ -115,7 +115,7 @@ type Snapshot = ([Map.Map CardName.CardName Natural.Natural], Map.Map (DeckList.
 
 -- | The deck as a save keeps it.
 snapshot :: Builder -> Snapshot
-snapshot builder = (fmap (`zoneOf` builder) zones, chosen builder, format builder, pool builder)
+snapshot builder = (fmap (\x -> zoneOf x builder) zones, chosen builder, format builder, pool builder)
 
 -- | The sections the builder edits.
 zones :: [DeckList.Section]
@@ -388,7 +388,7 @@ dirty builder = snapshot builder /= baseline builder
 -- may not be used (DeckBrowser.nameProblems); none for a deck with no cards.
 saveTarget :: Seq.Seq Text.Text -> Builder -> Either [Text.Text] Text.Text
 saveTarget decks builder
-  | all (Map.null . (`zoneOf` builder)) zones, not (pooledSide builder && not (null (unused builder))) = Left [Text.pack "Add some cards before saving."]
+  | all (Map.null . (\x -> zoneOf x builder)) zones, not (pooledSide builder && not (null (unused builder))) = Left [Text.pack "Add some cards before saving."]
   | otherwise = case savedAs builder of
       Just name -> Right name
       Nothing -> case DeckBrowser.nameProblems decks (saveName builder) of
@@ -581,7 +581,7 @@ view builder =
         DeckList.Supplementary SideDeck.Planar -> "in planar deck"
         _ -> "in deck"
       -- Draft notes and sticker sheets are not cards, so their lines count none.
-      countsCards part = part `notElem` [DeckList.DraftNotes, DeckList.Stickers]
+      countsCards part = notElem part [DeckList.DraftNotes, DeckList.Stickers]
       keptNote = Monad.guard (not (null (kept builder))) *> [Element.el "p" ["kept"] [] [Element.string "Also kept: ", Element.text (Text.intercalate (Text.pack ", ") (fmap (\(part, n) -> DeckList.heading part <> (if countsCards part then Text.pack " \x00b7 " <> Text.pack (show n) else Text.empty)) (kept builder)))]]
       reading' = do
         card <- reading builder
@@ -640,7 +640,7 @@ view builder =
                   "select"
                   ["format", "deck-menu"]
                   [Element.attr "id" (Text.pack "builder-format"), Element.on "change" MkFormat]
-                  (option (format builder) (Text.empty, Text.pack "Casual (no format)") : fmap (\f -> option (format builder) (f, DeckBrowser.formatTitle f)) (formats builder <> (Monad.guard (not (Text.null (format builder)) && (format builder `notElem` formats builder)) *> [format builder]))),
+                  (option (format builder) (Text.empty, Text.pack "Casual (no format)") : fmap (\f -> option (format builder) (f, DeckBrowser.formatTitle f)) (formats builder <> (Monad.guard (not (Text.null (format builder)) && notElem (format builder) (formats builder)) *> [format builder]))),
                 Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "builder-pool")] [Element.string "Card pool"],
                 Element.el "select" ["pool", "deck-menu"] [Element.attr "id" (Text.pack "builder-pool"), Element.on "change" MkPoolChoice] $
                   [option poolValue (Text.empty, Text.pack "Every card")]
@@ -737,7 +737,7 @@ open savedName offered text builder =
         let line = Text.strip raw
          in case (DeckList.sectionNamed line, DeckList.formatNamed line) of
               (Just section, _)
-                | section `elem` zones -> (Just section, fmt, counts, after, picked, others, unreadable)
+                | elem section zones -> (Just section, fmt, counts, after, picked, others, unreadable)
                 | otherwise -> (Nothing, fmt, counts, after, picked, raw : others, unreadable)
               -- The first header naming a format names it, as Parun.DeckList
               -- reads it.
@@ -917,7 +917,7 @@ limitOf builder section card
 
 -- | Whether a card is a basic land, by the index, else by name.
 isBasic :: Builder -> CardName.CardName -> Bool
-isBasic builder card = maybe (card `elem` basics) CardIndex.basic (Map.lookup (canonical builder card) (byName builder))
+isBasic builder card = maybe (elem card basics) CardIndex.basic (Map.lookup (canonical builder card) (byName builder))
 
 -- | The cards a list's lines name, whatever section they are in, headers,
 -- a format and a name skipped.

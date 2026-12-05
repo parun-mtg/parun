@@ -77,7 +77,7 @@ lapse gs = if lapses gs then strip gs else gs
 
 -- Whether `lapse` acts on this board.
 lapses :: GameState.GameState -> Bool
-lapses gs = any (maybe False inASector . (`Game.lookupObject` gs)) (permanents gs) && not (sustained gs)
+lapses gs = any (maybe False inASector . (\x -> Game.lookupObject x gs)) (permanents gs) && not (sustained gs)
 
 -- Every sector off every permanent.
 strip :: GameState.GameState -> GameState.GameState
@@ -120,7 +120,7 @@ assign record pcs gs =
       grants = Projection.controlGrants gs
       controllerOf oid = Projection.controllerOfGiven grants oid gs
       sculpting = Set.fromList (Maybe.mapMaybe controllerOf sculptors)
-      (others, sculptorControllers) = List.partition (`Set.notMember` sculpting) (Game.apnapOrder gs)
+      (others, sculptorControllers) = List.partition (\x -> Set.notMember x sculpting) (Game.apnapOrder gs)
       order = others <> sculptorControllers
       theirs pid = filter (\oid -> controllerOf oid == Just pid) waiting
       stamp oid sector g =

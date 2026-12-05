@@ -240,7 +240,7 @@ chosenColorSpec s registry = Spec.describe s "Chosen color" $ do
     clone <- S.printingOf s registry "Clone"
     let blue = piper {Printing.chosenColor = Just Color.Blue}
         built = S.runPure S.identityAnswer (commanderBoard mountain blue 5) (Setup.createDeck S.bob (Deck.fromCards (Map.singleton blue 1)))
-        colorsIn zone gs = fmap (`Projection.colorsOf` gs) (namedIn piper zone gs)
+        colorsIn zone gs = fmap (\x -> Projection.colorsOf x gs) (namedIn piper zone gs)
         cast = List.foldl' (\g oid -> S.runPure S.identityAnswer g (S.cast S.alice oid)) built (namedIn piper Zone.Command built)
         resolved = S.runPure S.identityAnswer cast Stack.resolveTop
         (_, cloning) = S.spellOnStack clone S.bob resolved
@@ -253,7 +253,7 @@ chosenColorSpec s registry = Spec.describe s "Chosen color" $ do
     Spec.assertEqWith s "in the command zone" (colorsIn Zone.Command built) [Set.singleton Color.Blue]
     Spec.assertEqWith s "a blue spell" (colorsIn Zone.Stack cast) [Set.singleton Color.Blue]
     Spec.assertEqWith s "a blue permanent" (colorsIn Zone.Battlefield resolved) [Set.singleton Color.Blue]
-    Spec.assertEqWith s "CR 607.5a its Clone copies the ability but not the choice" (fmap (`Projection.colorsOf` cloned) clones, fmap (`Projection.namesOf` cloned) clones) ([Set.empty], [Set.singleton (S.printingName piper)])
+    Spec.assertEqWith s "CR 607.5a its Clone copies the ability but not the choice" (fmap (\x -> Projection.colorsOf x cloned) clones, fmap (\x -> Projection.namesOf x cloned) clones) ([Set.empty], [Set.singleton (S.printingName piper)])
     Spec.assertEqWith s "blue in her graveyard" (colorsIn Zone.Graveyard binned) [Set.singleton Color.Blue]
     Spec.assertEqWith s "bob's undesignated Piper is colorless" (colorsIn Zone.Library binned) [Set.empty]
     Spec.assertEqWith s "CR 903.4b her commanders' colour identity is blue" (Commander.commanderColorIdentity S.alice binned) (Just (Set.singleton Color.Blue))
@@ -308,7 +308,7 @@ designationSpec s registry = Spec.describe s "Designation" $ do
             thopter = List.find (\oid -> fmap S.nameOf (Game.cardOf oid withThopter) == Just (S.printingName ornithopter)) (Set.toList (GameState.battlefield withThopter))
         Spec.assertEqWith s "CR 903.9a the second Cid stays in her graveyard, offered nothing, beside the commander still in the command zone" (length (cidsIn (Game.zoneMembers Zone.Graveyard S.alice secondDead) secondDead), length (inCommandZone secondDead)) (1, 1)
         Spec.assertEqWith s "the designated Cid is offered the return and takes it" (length (inCommandZoneNamed cid commanderDead), length (cidsIn (Game.zoneMembers Zone.Graveyard S.alice commanderDead) commanderDead)) (1, 1)
-        Spec.assertEqWith s "Cid's anthem: Ornithopter gets +2/+2 for the Artificer she controls and the one in her graveyard" (thopter >>= (`S.powerToughnessOf` commanderInPlay')) (Just (2, 4))
+        Spec.assertEqWith s "Cid's anthem: Ornithopter gets +2/+2 for the Artificer she controls and the one in her graveyard" (thopter >>= (\x -> S.powerToughnessOf x commanderInPlay')) (Just (2, 4))
         Spec.assertEqWith s "setup: the library Cid is no commander, the command-zone one is" (Commander.isCommander second built, Commander.isCommander commander built) (False, True)
       _ -> Spec.assertFailure s "expected one Cid in the library and one in the command zone"
   -- CR 903.3 against the engine's own choices: the commander Cid and a second
@@ -325,7 +325,7 @@ designationSpec s registry = Spec.describe s "Designation" $ do
         cids = named built (Game.zoneMembers Zone.Library S.alice built <> inCommandZone built)
         inPlay = List.foldl' (\g oid -> S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Graveyard)) built cids
         alike = Interchangeable.objects (Projection.projectAll inPlay) inPlay
-    case List.partition (`Commander.isCommander` inPlay) (named inPlay (Game.zoneMembers Zone.Graveyard S.alice inPlay)) of
+    case List.partition (\x -> Commander.isCommander x inPlay) (named inPlay (Game.zoneMembers Zone.Graveyard S.alice inPlay)) of
       ([commander], [first, second]) -> do
         Spec.assertEqWith s "CR 903.3 the commander is not alike with another Cid" (alike commander first, alike first commander) (False, False)
         Spec.assertEqWith s "control leg: two Cids that are not the commander are alike" (alike first second) True
@@ -1279,7 +1279,7 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
     -- of playSubgame that rule 730.2c names, and it has to leave the subgame
     -- state self-consistent -- the object in the pool AND in the zone set.
     Spec.assertEqWith s "the moved-in state already has it in the subgame command zone" (inCommandZone moved) (inCommandZone parent)
-    Spec.assertEqWith s "and the object came with it" (fmap (`Map.member` GameState.objects moved) (inCommandZone parent)) [True]
+    Spec.assertEqWith s "and the object came with it" (fmap (\x -> Map.member x (GameState.objects moved)) (inCommandZone parent)) [True]
     Spec.assertEqWith s "the subgame's command zone holds one card too" (length (inCommandZone sub)) 1
     Spec.assertEqWith s "the subgame knows it as alice's commander" (fmap (\oid -> Commander.isCommander oid sub) (inCommandZone sub)) [True]
     Spec.assertEqWith s "and it sits in the subgame's command zone, not a library" (fmap (\oid -> fmap Object.zone (Game.lookupObject oid sub)) (inCommandZone sub)) [Just Zone.Command]
@@ -1419,7 +1419,7 @@ restartSpec s registry = Spec.describe s "Restart" $ do
 commanderPrintingsOf :: GameState.GameState -> Player.Player -> [Printing.Printing]
 commanderPrintingsOf gs pl =
   Maybe.mapMaybe
-    (`Game.printingOf` gs)
+    (\x -> Game.printingOf x gs)
     ( Set.toAscList
         ( Set.fromList
             ( do
@@ -1480,7 +1480,7 @@ departureSpec s registry = Spec.describe s "Departure" $ do
         left = S.runPure S.identityAnswer rippled (Departure.leaveGame Departure.Type.Conceded S.alice)
         accepted = S.runPure bobReturns left Engine.settleForPriority
         declined = S.runPure S.identityAnswer left Engine.settleForPriority
-    Spec.assertEqWith s "setup: alice controls the risen Jedit" (fmap (`Projection.controllerOf` risen) (Maybe.listToMaybe (jedits risen))) (Just (Just S.alice))
+    Spec.assertEqWith s "setup: alice controls the risen Jedit" (fmap (\x -> Projection.controllerOf x risen) (Maybe.listToMaybe (jedits risen))) (Just (Just S.alice))
     Spec.assertEqWith s "setup: carol's Ripple phased it out" (fmap (\oid -> Map.member oid (GameState.phasedOut rippled)) (Maybe.listToMaybe (jedits rippled))) (Just True)
     Spec.assertEqWith s "setup: alice leaving exiles it" (zoneOfJedit left) (Just Zone.Exile)
     Spec.assertEqWith s "bob is offered the command zone and takes it" (zoneOfJedit accepted) (Just Zone.Command)

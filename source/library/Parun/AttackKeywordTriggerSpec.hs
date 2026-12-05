@@ -110,7 +110,7 @@ frenzySpec s registry =
       plan who attackers p = case p of
         Prompt.ChooseDefender {} -> who
         Prompt.ChooseAttackTarget {} -> S.attackTo who p
-        Prompt.DeclareAttackers _ _ ids -> filter (`elem` attackers) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
         _ -> S.aggressiveAnswer p
       -- The same, with CR 509.1's declaration switched off. The blocked and
       -- unblocked legs below differ in this and nothing else.
@@ -295,7 +295,7 @@ mentorSpec s registry =
       -- that is about WHICH creature has to say both itself.
       plan :: [ObjectId.ObjectId] -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       plan attackers target p = case p of
-        Prompt.DeclareAttackers _ _ ids -> filter (`elem` attackers) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
         Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature target))) sets
         _ -> S.aggressiveAnswer p
       atDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
@@ -401,7 +401,7 @@ mentorsTriggerSpec s registry =
         pure (S.combatBoardOf ours [])
       plan :: [ObjectId.ObjectId] -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       plan attackers target p = case p of
-        Prompt.DeclareAttackers _ _ ids -> filter (`elem` attackers) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
         Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature target))) sets
         _ -> S.aggressiveAnswer p
       atDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState

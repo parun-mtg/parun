@@ -1706,7 +1706,7 @@ subsetsOf n (x : xs) = fmap (x :) (subsetsOf (n - 1) xs) <> subsetsOf n xs
 jointlyPayable :: Set.Set ObjectId.ObjectId -> [(Natural.Type.Natural, [ObjectId.ObjectId])] -> Bool
 jointlyPayable _ [] = True
 jointlyPayable used ((n, pool) : rest) =
-  any (\chosen -> jointlyPayable (used <> Set.fromList chosen) rest) (subsetsOf n (filter (`Set.notMember` used) pool))
+  any (\chosen -> jointlyPayable (used <> Set.fromList chosen) rest) (subsetsOf n (filter (\x -> Set.notMember x used) pool))
 
 matchesPutter :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterSubject.CounterSubject -> CounterCause.CounterCause -> Bool
 matchesPutter gs candidate subject cause = case (subject, cause) of
@@ -1758,11 +1758,11 @@ matchesPutter gs candidate subject cause = case (subject, cause) of
 relationHolds :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ControllerRelation.ControllerRelation -> Maybe PlayerId.PlayerId -> Bool
 relationHolds gs candidate rel theirs = case rel of
   ControllerRelation.Related relation -> PlayerRelation.holdsFor (Game.teams gs) relation (ReplacementCandidate.controller candidate) theirs
-  ControllerRelation.NamedBySource which -> any (`Set.member` SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which (ReplacementCandidate.source candidate) gs) theirs
+  ControllerRelation.NamedBySource which -> any (\x -> Set.member x (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which (ReplacementCandidate.source candidate) gs)) theirs
   -- An InSlot the install never baked names nobody: a printed row has no
   -- resolution whose slots it could read.
   ControllerRelation.InSlot _ -> False
-  ControllerRelation.Among players -> maybe False (`Set.member` players) theirs
+  ControllerRelation.Among players -> maybe False (\x -> Set.member x players) theirs
   -- Unprinted: a pattern watching the player to someone's left, which
   -- Parun.EffectLintSpec's engineOnlyOffends rejects.
   ControllerRelation.LeftOf _ -> False
@@ -2271,7 +2271,7 @@ scale gs candidate s n = case s of
   Scaling.Subtract m -> Natural.minusSaturating n m
   -- CR 107.1a: "half that many . . . rounded down", which `div` on Natural
   -- already is. One is what makes this answer zero, as Subtract above does.
-  Scaling.Halve -> n `div` 2
+  Scaling.Halve -> div n 2
   -- CR 614.1a's "instead" with a number, floored as AddMore's total is.
   Scaling.Exactly quantity -> Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
 
@@ -4300,7 +4300,7 @@ recipientInRange gs you recipient = case (Recipient.objectOf recipient, Recipien
 -- range is no destination either, so that portion does nothing.
 redirectDestination :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Recipient.Recipient -> Maybe Recipient.Recipient
 redirectDestination gs candidate dest = Monad.mfilter (withinRangeOf gs (reachOf gs candidate)) $ case Recipient.objectOf dest of
-  Nothing -> Monad.mfilter (maybe True (`elem` Game.stillPlaying gs) . Recipient.playerOf) (Just dest)
+  Nothing -> Monad.mfilter (maybe True (\x -> elem x (Game.stillPlaying gs)) . Recipient.playerOf) (Just dest)
   Just oid -> liveDestination gs oid
 
 -- CR 801.13a / 801.18: whose range of influence bounds this replacement's
@@ -4413,7 +4413,7 @@ dealtAsThough gs de =
 -- carried. Shared by the two questions of that shape so they cannot disagree
 -- about what "you" and IsSource mean.
 patternContext :: GameState.GameState -> Maybe ObjectId.ObjectId -> Filter.Context
-patternContext gs src = maybe id (`Projection.framedBy` gs) src (Filter.contextIn gs (src >>= \oid -> Projection.controllerOf oid gs) src)
+patternContext gs src = maybe id (\x -> Projection.framedBy x gs) src (Filter.contextIn gs (src >>= \oid -> Projection.controllerOf oid gs) src)
 
 -- CR 614.9: is this rewrite a REDIRECTION -- "dealt instead to another permanent
 -- or player"? The classification `redirectable` below is gated on, in the genre

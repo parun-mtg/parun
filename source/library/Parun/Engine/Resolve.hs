@@ -464,7 +464,7 @@ resolveSpellWith runSubgame oid = do
                             (answers2, ran2) <- villainousPass oid oid effectController idx legalNowForMay orElse limbs performLimb (answers, ran)
                             pure (answers2, Map.insert (NonEmpty.head limbs) (False, Map.empty) picked, ran2)
                           _ -> do
-                            (announced, committed, picked2) <- if gated then chosenBranch oid oid effectController idx cIdx legalNowForMay eligible (`lookup` indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
+                            (announced, committed, picked2) <- if gated then chosenBranch oid oid effectController idx cIdx legalNowForMay eligible (\x -> lookup x indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
                             let branch = maybe True (not . Set.null) announced
                                 attempt seats prior (answersIn, ranIn) = do
                                   -- CR 118.12: the "may" and the cost paid on resolution, in
@@ -732,8 +732,8 @@ applyCipher settle oid controller = do
       -- CR 702.99b: the link is filed only where the card reached exile; a
       -- replacement that sent it elsewhere leaves nothing encoded.
       State.modify' $ \g ->
-        let arrived = filter (`Set.member` GameState.exile g) (Foldable.toList landed)
-         in g {GameState.encoded = foldr (`Map.insert` chosen) (GameState.encoded g) arrived}
+        let arrived = filter (\x -> Set.member x (GameState.exile g)) (Foldable.toList landed)
+         in g {GameState.encoded = foldr (\x -> Map.insert x chosen) (GameState.encoded g) arrived}
       pure (not (null landed))
 
 -- CR 608.2n / 702.27a / 702.88a / 716.3d / 721.3d: where the spell goes as the
@@ -993,7 +993,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                             (answers2, ran2) <- villainousPass stackId srcId effectController idx legalNowForMay orElse limbs performLimb (answers, ran)
                             pure (answers2, Map.insert (NonEmpty.head limbs) (False, Map.empty) picked, ran2)
                           _ -> do
-                            (announced, committed, picked2) <- if gated then chosenBranch stackId srcId effectController idx cIdx legalNowForMay eligible (`lookup` indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
+                            (announced, committed, picked2) <- if gated then chosenBranch stackId srcId effectController idx cIdx legalNowForMay eligible (\x -> lookup x indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
                             let branch = maybe True (not . Set.null) announced
                                 attempt seats prior (answersIn, ranIn) = do
                                   -- CR 118.12: the "may" and the cost paid on resolution, in
@@ -1103,9 +1103,9 @@ recordAbilityFinished controller obj = case Object.source obj of
 ifTakenHolds :: Set.Set ClauseIndex.ClauseIndex -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 ifTakenHolds ran clause = case Clause.ifTaken clause of
   Nothing -> True
-  Just (IfTaken.AnyTaken names) -> any (`Set.member` ran) names
-  Just (IfTaken.NoneTaken names) -> not (any (`Set.member` ran) names)
-  Just (IfTaken.Couldnt names) -> not (all (`Set.member` ran) names)
+  Just (IfTaken.AnyTaken names) -> any (\x -> Set.member x ran) names
+  Just (IfTaken.NoneTaken names) -> not (any (\x -> Set.member x ran) names)
+  Just (IfTaken.Couldnt names) -> not (all (\x -> Set.member x ran) names)
 
 -- The clauses an IfTaken names, whichever way it reads them.
 namedByIfTaken :: IfTaken.IfTaken -> [ClauseIndex.ClauseIndex]
@@ -1384,7 +1384,7 @@ foldActions step =
             all (plain . snd) action -> do
               acc2 <- Event.simultaneously (Event.together (Monad.foldM step acc action))
               go acc2 rest
-        next : rest -> step acc next >>= (`go` rest)
+        next : rest -> step acc next >>= (\x -> go x rest)
       plain limb =
         Maybe.isNothing (Clause.ifTaken limb)
           && Maybe.isNothing (Clause.condition limb)

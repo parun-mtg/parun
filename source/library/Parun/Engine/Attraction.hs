@@ -64,7 +64,7 @@ enterTop settle kind pid = do
     top : _ -> do
       entered <- Event.changeZoneEntering settle top Zone.Battlefield LibraryPosition.defaultValue riders (Just pid)
       after <- State.get
-      pure (filter (`Set.member` GameState.battlefield after) (Foldable.toList entered))
+      pure (filter (\x -> Set.member x (GameState.battlefield after)) (Foldable.toList entered))
 
 -- CR 701.51b states no riders, nor does the FAQ's assemble: the card enters
 -- untapped, face up and with no counters.

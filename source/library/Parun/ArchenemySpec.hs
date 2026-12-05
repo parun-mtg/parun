@@ -78,7 +78,7 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
     let plain = Deck.fromCards (Map.singleton forest 20)
         schemer = plain {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.singleton look 2)}
         started bobs = S.runPure lastDrawn (Setup.emptyGame S.threePlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, plain) :| [(S.bob, bobs), (S.carol, schemer)]))
-        sides gs = (fmap (`Game.opponentsOf` gs) [S.alice, S.bob, S.carol], Turn.sharesTurn gs S.alice S.bob)
+        sides gs = (fmap (\x -> Game.opponentsOf x gs) [S.alice, S.bob, S.carol], Turn.sharesTurn gs S.alice S.bob)
     Spec.assertEqWith s "CR 904.6 carol takes the first turn, the cyclic order kept" (TurnRegisters.activePlayer (GameState.turn (started plain)), GameState.seating (started plain)) (S.carol, [S.carol, S.alice, S.bob])
     Spec.assertEqWith s "CR 500.7 it is carol's first turn of the game and nobody else's" (GameState.turnsBegun (started plain)) (Map.singleton TurnKind.AnyTurn (Map.singleton S.carol 1))
     Spec.assertEqWith s "CR 904.2 alice and bob are teammates sharing turns, each carol's opponent" (sides (started plain)) ([[S.carol], [S.carol], [S.alice, S.bob]], True)
@@ -130,7 +130,7 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
         afterNext = throughTurn (throughTurn afterExtra)
     Spec.assertEqWith s "during the extra turn nothing was set in motion, so alice has no Dragon" (creaturesOf S.alice afterExtra) []
     Spec.assertEqWith s "and Look Skyward and Despair is still on top" (names (Archenemy.deckOf S.alice afterExtra) afterExtra) ["Look Skyward and Despair", "All in Good Time"]
-    Spec.assertEqWith s "on alice's next turn it is set in motion and makes its 5/5 Dragon" (fmap (`S.powerToughnessOf` afterNext) (creaturesOf S.alice afterNext)) [Just (5, 5)]
+    Spec.assertEqWith s "on alice's next turn it is set in motion and makes its 5/5 Dragon" (fmap (\x -> S.powerToughnessOf x afterNext) (creaturesOf S.alice afterNext)) [Just (5, 5)]
     Spec.assertEqWith s "the extra turn is turn 2 and alice's, and the last read follows alice's turn 4" (fmap (\g -> (TurnRegisters.turnNumber (GameState.turn g), TurnRegisters.activePlayer (GameState.turn g))) [atExtra, afterNext]) [(2, S.alice), (5, S.bob)]
 
   -- CR 103.5 / 121.1 / 500.7 through Setup.newGame: the opening hands' draws
@@ -210,7 +210,7 @@ names :: [ObjectId.ObjectId] -> GameState.GameState -> [String]
 names oids gs = Maybe.mapMaybe (\oid -> fmap (Text.unpack . CardName.unwrap . Face.name) (Game.faceOf oid gs)) oids
 
 creaturesOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-creaturesOf pid gs = filter (`Projection.isCreatureOf` gs) (Projection.controls pid gs)
+creaturesOf pid gs = filter (\x -> Projection.isCreatureOf x gs) (Projection.controls pid gs)
 
 -- Every Prompt.RandomFirstPlayer answered with its last candidate; everything
 -- else is S.identityAnswer's.

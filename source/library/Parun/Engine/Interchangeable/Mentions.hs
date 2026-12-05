@@ -397,7 +397,7 @@ affectedNames asking =
   Const.getConst
     . Children.affectedChildren
       Children.MkAffectedChildren
-        { Children.affectedObjects = \objects -> Const.Const (names asking (`elem` objects)),
+        { Children.affectedObjects = \objects -> Const.Const (names asking (\x -> elem x objects)),
           Children.affectedFilter = Const.Const . filterNames asking,
           Children.affectedDuration = Const.Const . durationNames asking,
           Children.affectedOrdinal = \(TurnOrdinal.MkTurnOrdinal scope _) -> Const.Const (turnScopeNames asking scope <> history asking HistoryRead.Casts)
@@ -958,7 +958,7 @@ modificationNames asking onAbility =
           Children.modificationAbility = Const.Const . onAbility,
           Children.modificationFilter = Const.Const . filterNames asking,
           Children.modificationRestriction = Const.Const . activationRestrictionNames asking,
-          Children.modificationAbilityName = \name -> Const.Const (names asking (`Binding.Engine.isAcquiredFrom` name)),
+          Children.modificationAbilityName = \name -> Const.Const (names asking (\x -> Binding.Engine.isAcquiredFrom x name)),
           Children.modificationQuantity = Const.Const . quantityNames asking,
           Children.modificationPlayer = Const.Const . playerRefNames asking,
           Children.modificationLandSubtype = pure,

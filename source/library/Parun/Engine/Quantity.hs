@@ -851,7 +851,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.ChosenNumber -> fmap toInteger (Filter.sourceChosenNumber context)
         -- CR 607.2e: the source's note, Nothing where none was noted (CR
         -- 607.5a), which a comparison reads as False.
-        Quantity.NotedLifeTotal -> case Filter.source context >>= (`Map.lookup` GameState.notes gs) of
+        Quantity.NotedLifeTotal -> case Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs)) of
           Just (Noted.NotedLifeTotal life) -> Just life
           _ -> Nothing
         -- CR 702.191a's amount, the arm above's read one field over and a COUNT
@@ -965,7 +965,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to) -> do
           recipients <- traverse historyPlayersOf to
           let judged = context {Filter.evaluated = mOid, Filter.evaluatedView = mView}
-              dealtTo ev = all (\pids -> any (`elem` pids) (Recipient.playerOf (DamageEvent.target ev))) recipients
+              dealtTo ev = all (\pids -> any (\x -> elem x pids) (Recipient.playerOf (DamageEvent.target ev))) recipients
               admits ev = all (== DamageEvent.kind ev) kind && all (Filter.matches judged (Filter.dealtByView ev)) by && dealtTo ev
           fmap (toInteger . Game.damageDealtThisTurn direction admits gs) (Foldable.asum [mOid, mView >>= Filter.identity])
         -- CR 508.3b: how many of that player's opponents they declared attacked this
@@ -1070,7 +1070,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- An EMPTY log answers 0 rather than Nothing, as Tallied's does.
         -- What is unanswered is only the reference.
         Quantity.LifeChanged tally -> case historyPlayersOf (LifeTally.player tally) of
-          Just pids -> Just (toInteger (Game.lifeChangedAmong (LifeTally.direction tally) (Game.turnLog (LifeTally.turn tally) (Filter.perspective context) gs) (`elem` pids)))
+          Just pids -> Just (toInteger (Game.lifeChangedAmong (LifeTally.direction tally) (Game.turnLog (LifeTally.turn tally) (Filter.perspective context) gs) (\x -> elem x pids)))
           Nothing -> Nothing
         -- CR 120.1 / 608.2i: how many of the players this reference names were dealt
         -- damage during the turn the tally names. LifeChanged's arm in footing -- a
@@ -1508,7 +1508,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.BlockersBeyond skipped ->
           fmap
             ( \oid ->
-                let blocking = Set.filter (`Set.member` GameState.battlefield gs) (Map.findWithDefault Set.empty oid (Combat.blockers (TurnRegisters.combat (GameState.turn gs))))
+                let blocking = Set.filter (\x -> Set.member x (GameState.battlefield gs)) (Map.findWithDefault Set.empty oid (Combat.blockers (TurnRegisters.combat (GameState.turn gs))))
                  in max 0 (toInteger (Set.size blocking) - toInteger skipped)
             )
             mOid
@@ -2124,7 +2124,7 @@ variablesOf = toInteger . length . filter (== ManaSymbol.Variable) . ManaCost.un
 devotionOf :: Count.ViewOf -> Set.Set Color.Color -> PlayerId.PlayerId -> GameState.GameState -> Integer
 devotionOf viewOf colors pid gs =
   let controlled = filter (\view -> Filter.controller view == Just pid) (Maybe.mapMaybe viewOf (Set.toList (GameState.battlefield gs)))
-      counts symbol = any (`Set.member` colors) (ManaSymbolText.symbolColors symbol)
+      counts symbol = any (\x -> Set.member x colors) (ManaSymbolText.symbolColors symbol)
       symbols = concatMap (filter counts . foldMap ManaCost.unwrap . Filter.manaCost) controlled
    in toInteger (length symbols) + toInteger (sum (fmap Filter.devotionBonus controlled))
 
@@ -2278,4 +2278,4 @@ passesNameStickerTest chosen test word = case test of
   NameStickerTest.AnyNameSticker -> True
   NameStickerTest.WithLetterCount (LetterCount.MkLetterCount comparison n) ->
     Filter.compares comparison (toInteger (NameWords.letterTotal word)) (toInteger n)
-  NameStickerTest.BeginningWithChosenLetter -> maybe False (`NameWords.beginsWithLetterAt` word) chosen
+  NameStickerTest.BeginningWithChosenLetter -> maybe False (\x -> NameWords.beginsWithLetterAt x word) chosen

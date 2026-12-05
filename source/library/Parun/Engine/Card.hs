@@ -1576,7 +1576,7 @@ isDoubleFaced card = case Card.layout card of
 -- itself.
 singleFacedAt :: Maybe CardName.CardName -> Card.Card -> Card.Card
 singleFacedAt shown card
-  | isDoubleFaced card = card {Card.layout = Layout.Normal, Card.faces = NonEmpty.singleton (Maybe.fromMaybe (frontFace card) (shown >>= (`faceNamed` card)))}
+  | isDoubleFaced card = card {Card.layout = Layout.Normal, Card.faces = NonEmpty.singleton (Maybe.fromMaybe (frontFace card) (shown >>= (\x -> faceNamed x card)))}
   | otherwise = card
 
 -- CR 712.13 / 713.7: can a permanent this card represents never be turned face
@@ -1658,7 +1658,7 @@ unlockedFaces unlocked card = fmap snd (filter fst (NonEmpty.toList (withOpennes
 withOpenness :: Set.Set RoomHalf.RoomHalf -> Card.Card -> NonEmpty.NonEmpty (Bool, Face.Face Card.Card)
 withOpenness unlocked card =
   NonEmpty.zipWith
-    (\position face -> (maybe False (`Set.member` unlocked) position, face))
+    (\position face -> (maybe False (\x -> Set.member x unlocked) position, face))
     (NonEmpty.prependList (fmap Just [minBound .. maxBound]) (NonEmpty.repeat Nothing))
     (Card.faces card)
 

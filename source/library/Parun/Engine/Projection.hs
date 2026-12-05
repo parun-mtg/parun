@@ -280,7 +280,7 @@ layer m = case m of
 
 -- | CR 113.11: is `keyword` one an object barred from these can't have?
 barred :: Set.Set (KeywordDesignator.KeywordDesignator Keyword.Type.Keyword) -> Keyword.Type.Keyword -> Bool
-barred designators keyword = any (`Keyword.designates` keyword) designators
+barred designators keyword = any (\x -> Keyword.designates x keyword) designators
 
 -- | CR 113.11: the objects among `oids` a continuous effect a resolving spell
 -- or ability creates applies this part to. A keyword grant skips each object
@@ -1747,7 +1747,7 @@ framedByCommanders gs context =
   context
     { Filter.commanderCreatureTypes =
         foldMap
-          (\pid -> foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes . (`viewOfObject` gs)) (Commander.commandersOf pid gs))
+          (\pid -> foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes . (\x -> viewOfObject x gs)) (Commander.commandersOf pid gs))
           (Filter.perspective context)
     }
 
@@ -3512,7 +3512,7 @@ mayStateZone stating obj = case Object.facing obj of
   Facing.FaceDown _ -> True
   -- The printing read only where some printing states the zone, so the
   -- common empty set costs no printing lookup (#9687).
-  Facing.FaceUp -> (not (Set.null stating) && maybe False (`Set.member` stating) (Game.printingIdOfSource (Object.source obj))) || Maybe.isJust (Game.copyStampOf obj)
+  Facing.FaceUp -> (not (Set.null stating) && maybe False (\x -> Set.member x stating) (Game.printingIdOfSource (Object.source obj))) || Maybe.isJust (Game.copyStampOf obj)
 
 -- The printings any of whose faces answers `states`: mayStateZone's set.
 -- Game.printingIdOfSource names the printing Game.cardOfSource reads, so a
@@ -3701,7 +3701,7 @@ frozenStaticParts src gs =
         let lyr = gLowest c
             partial = projectUpTo lyr cands oid gs
             decided = decisionsUpTo lyr cands oid gs
-         in case gEffect c >>= (`Map.lookup` decided) of
+         in case gEffect c >>= (\x -> Map.lookup x decided) of
               Just answer -> answer
               Nothing -> affectsWith grants (viewUpToGiven grants lyr cands gs) (gSource c) oid (gAffected c) partial gs
       -- One entry per ability rather than per part: the parts of an ability
@@ -3774,7 +3774,7 @@ namedAbilityRemoval gs =
    in -- Almost every board has no ability-removing effect, and then no projection
       -- is spent on the question.
       \name ->
-        if wiped || maybe False (`Set.member` named) name
+        if wiped || maybe False (\x -> Set.member x named) name
           then abilitiesRemovedBy name applied gated gs
           else const False
 
@@ -3833,7 +3833,7 @@ namedAbilityRemovalAfter gs =
               pure n
           )
    in \name ->
-        if wiped || maybe False (`Set.member` named) name
+        if wiped || maybe False (\x -> Set.member x named) name
           then \ts -> abilitiesRemovedBy name (\c -> gTimestamp c > ts && applied c) gated gs
           else \_ _ -> False
 
@@ -4039,7 +4039,7 @@ abilitiesRemovedBy name keep cands gs oid =
       removesAt (lyr, cs) =
         let partial = projectUpTo lyr cands oid gs
             decided = decisionsUpTo lyr cands oid gs
-            removes c = case gEffect c >>= (`Map.lookup` decided) of
+            removes c = case gEffect c >>= (\x -> Map.lookup x decided) of
               Just answer -> answer
               Nothing -> affectsWith grants (viewUpToGiven grants lyr cands gs) (gSource c) oid (gAffected c) partial gs
          in any removes cs
@@ -4125,7 +4125,7 @@ removerWaits cands gs =
               pure k
           )
       reaches keep (src, _) = abilitiesRemovedBy Nothing keep cands gs src
-      started c = maybe True (`Set.notMember` deciding) (gEffect c)
+      started c = maybe True (\x -> Set.notMember x deciding) (gEffect c)
       pending = Set.filter (not . reaches started) deciding
       deps = Map.fromSet (\k -> Set.filter (\k' -> k' /= k && reaches ((== Just k') . gEffect) k) pending) pending
       depsIn alive k = Set.intersection alive (Map.findWithDefault Set.empty k deps)
@@ -4157,11 +4157,11 @@ removerWaits cands gs =
 layerSixGate :: [Gathered] -> GameState.GameState -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool, (ObjectId.ObjectId, Natural.Type.Natural) -> Bool)
 layerSixGate ungated gs =
   let waits = removerWaits ungated gs
-   in (\name keep -> abilitiesRemovedBy name (\c -> keep c && notWaited waits c) ungated gs, (`Set.member` waits))
+   in (\name keep -> abilitiesRemovedBy name (\c -> keep c && notWaited waits c) ungated gs, \x -> Set.member x waits)
 
 -- Is this part not one of a removal that waited (removerWaits)?
 notWaited :: Set.Set (ObjectId.ObjectId, Natural.Type.Natural) -> Gathered -> Bool
-notWaited waits = maybe True (`Set.notMember` waits) . gEffect
+notWaited waits = maybe True (\x -> Set.notMember x waits) . gEffect
 
 -- One static ability's parts, ready to fold: CR 613.6's unit. (src, n) is the
 -- key every part carries, so projectWith can tell that a layer-4 part and a
@@ -4547,7 +4547,7 @@ bestowedView oid gs =
       -- The object's own timestamp stands in for the grant's: no bestow part
       -- grants a player ability, the one arm that reads it.
       stamp = maybe (Timestamp.MkTimestamp 0) Object.timestamp (Game.lookupObject oid gs)
-      bestowed = List.foldl' (flip (applyModification (`View.copiableCharacteristics` gs) (fullView gs) oid stamp gs oid unitTypes (Affected.TheseObjects (Set.singleton oid)))) pc Keyword.bestowModifications
+      bestowed = List.foldl' (flip (applyModification (\x -> View.copiableCharacteristics x gs) (fullView gs) oid stamp gs oid unitTypes (Affected.TheseObjects (Set.singleton oid)))) pc Keyword.bestowModifications
    in View.viewOfCharacteristics (fullView gs) oid bestowed (View.controllerOf oid gs) (View.countersOf oid gs) gs
 
 -- CR 701.60c / 613.1f: a SUSPECTED permanent has menace, emitted as a layer-6
@@ -6217,7 +6217,7 @@ projectDecidingFrom finish seedOf admits cands =
                   -- case is the proof.
                   definingReach =
                     if definingMovable
-                      then Set.filter (Maybe.isJust . PC.characteristicPT . (`View.copiableCharacteristics` gs)) (Set.difference (Map.keysSet (GameState.objects gs)) (GameState.battlefield gs))
+                      then Set.filter (Maybe.isJust . PC.characteristicPT . (\z -> View.copiableCharacteristics z gs)) (Set.difference (Map.keysSet (GameState.objects gs)) (GameState.battlefield gs))
                       else Set.empty
                   otherBoards = Map.fromSet snapshot (Set.delete oid reachable)
                   -- CR 613.8b: an effect that depends on another waits for it, and
@@ -7481,7 +7481,7 @@ keywordGrantInForce p = grantInForce (grantsKeywordWhere p)
 -- grantor disjuncts, for any modification.
 grantInForce :: (Rewrite.Modification -> Bool) -> GameState.GameState -> Bool
 grantInForce writes gs =
-  any (any (any writes . StaticAbility.modifications) . (`View.staticAbilitiesOf` gs)) (Set.toList (GameState.battlefield gs))
+  any (any (any writes . StaticAbility.modifications) . (\x -> View.staticAbilitiesOf x gs)) (Set.toList (GameState.battlefield gs))
     || storedWrites writes gs
     || elsewhereGrants writes gs
     || stickerWrites writes gs
@@ -7786,7 +7786,7 @@ grantsPlayerAbility = grantsAbilityWhere (\g -> case g of GrantedAbility.Player 
 -- reason: who a static ability reaches is not known without that projection.
 grantsPlayerAbilityAnywhere :: GameState.GameState -> Bool
 grantsPlayerAbilityAnywhere gs =
-  any (any (any grantsPlayerAbility . StaticAbility.modifications) . (`View.staticAbilitiesOf` gs)) (Set.toList (GameState.battlefield gs))
+  any (any (any grantsPlayerAbility . StaticAbility.modifications) . (\x -> View.staticAbilitiesOf x gs)) (Set.toList (GameState.battlefield gs))
     || storedWrites grantsPlayerAbility gs
     || elsewhereGrants grantsPlayerAbility gs
 
@@ -7801,7 +7801,7 @@ grantsRuleAbility = grantsAbilityWhere (\g -> case g of GrantedAbility.Rules _ -
 -- ProjectedCharacteristics.grantedRuleAbilities.
 grantsRuleAbilityAnywhere :: GameState.GameState -> Bool
 grantsRuleAbilityAnywhere gs =
-  any (any (any grantsRuleAbility . StaticAbility.modifications) . (`View.staticAbilitiesOf` gs)) (Set.toList (GameState.battlefield gs))
+  any (any (any grantsRuleAbility . StaticAbility.modifications) . (\x -> View.staticAbilitiesOf x gs)) (Set.toList (GameState.battlefield gs))
     || storedWrites grantsRuleAbility gs
     || elsewhereGrants grantsRuleAbility gs
 

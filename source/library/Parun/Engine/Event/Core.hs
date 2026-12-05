@@ -448,7 +448,7 @@ turnFaceUpByEffect pid oid = do
 turnFaceUpByStatus :: ObjectId.ObjectId -> Game.Type.Game ()
 turnFaceUpByStatus oid = do
   gs <- State.get
-  Monad.forM_ (Projection.controllerOf oid gs) (`turnFaceUpByEffect` oid)
+  Monad.forM_ (Projection.controllerOf oid gs) (\x -> turnFaceUpByEffect x oid)
 
 -- CR 701.26a: turn one permanent sideways from an upright position, and record
 -- that it did. The single funnel every route that taps goes through --
@@ -1748,7 +1748,7 @@ apply settle batch applied batchPrevented candidate event =
                   gs2 {GameState.exiledWith = foldr (\arrival -> Map.insert arrival ExileLink.MkExileLink {ExileLink.source = oid, ExileLink.ability = Just Binding.entryExileLink, ExileLink.acquisition = Game.acquisitionOf oid gs2, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty}) (GameState.exiledWith gs2) (foldMap Foldable.toList arrivals)}
                 -- "For each creature card exiled this way": the cards that reached
                 -- exile, one choice of kind each.
-                exiled <- State.gets (\gs2 -> filter (`Set.member` GameState.exile gs2) (foldMap Foldable.toList arrivals))
+                exiled <- State.gets (\gs2 -> filter (\x -> Set.member x (GameState.exile gs2)) (foldMap Foldable.toList arrivals))
                 Monad.forM_ (NonEmpty.nonEmpty kinds) $ \offeredKinds ->
                   Monad.forM_ exiled $ \_ -> do
                     gs2 <- State.get
@@ -1758,7 +1758,7 @@ apply settle batch applied batchPrevented candidate event =
                         else do
                           answer <- Game.choose (Prompt.ChooseCounterKind (Decide.deciderFor controller gs2) controller (CounterKindFor.EnteringWith oid) offeredKinds)
                           -- FILTERED, NOT TRUSTED (#222).
-                          pure (if answer `elem` offeredKinds then answer else NonEmpty.head offeredKinds)
+                          pure (if elem answer offeredKinds then answer else NonEmpty.head offeredKinds)
                     Counters.addEnteringCounters Nothing oid kind (amount each)
                 pure (Just event)
       -- CR 614.1c with CR 301.5e: "as this Equipment enters, choose a creature
@@ -3156,7 +3156,7 @@ apply settle batch applied batchPrevented candidate event =
             -- replacement on the payment moved away is not chased.
             after <- State.get
             Monad.forM_ revealed $ \oid ->
-              Monad.when (oid `elem` Game.zoneMembers Zone.Library pid after) (changeZone settle oid Zone.Graveyard)
+              Monad.when (elem oid (Game.zoneMembers Zone.Library pid after)) (changeZone settle oid Zone.Graveyard)
             pure Nothing
       -- CR 614.6 / 104.3e: Forbidden Crypt's "return a card from your graveyard
       -- to your hand instead. If you can't, you lose the game." The draw never
@@ -3191,7 +3191,7 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.amount = Nothing
                 }
             queue g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) |> loss}}
-        Monad.unless (any (`elem` Game.zoneMembers Zone.Hand pid after) arrived) (State.modify' queue)
+        Monad.unless (any (\x -> elem x (Game.zoneMembers Zone.Hand pid after)) arrived) (State.modify' queue)
         pure Nothing
       -- CR 614.1a / 701.20a: Abundance's "you may instead choose land or
       -- nonland and reveal cards from the top of your library until you reveal
@@ -3272,7 +3272,7 @@ apply settle batch applied batchPrevented candidate event =
           [only] -> pure (Just only)
           _ -> do
             answer <- Game.choose (Prompt.ChooseDiscard (Decide.deciderFor pid gs) pid held 1 Seq.empty)
-            pure (Maybe.listToMaybe (filter (`elem` held) answer <> held))
+            pure (Maybe.listToMaybe (filter (\x -> elem x held) answer <> held))
         discarded <- asEffect (maybe (pure Seq.empty) (discardReturning settle DiscardCause.ByEffect Nothing pid) picked)
         if null discarded
           then asEffect (Monad.void (millFrom settle pid 1))
@@ -3769,7 +3769,7 @@ apply settle batch applied batchPrevented candidate event =
           queued = StoredEffects.pendingSkipEffects (GameState.stored gs)
           involved = foldMap (Set.singleton . PendingReplacementEffect.controller . PendingSkipEffect.pending) queued
           fromActive = let (before, after) = List.break (== TurnRegisters.activePlayer (GameState.turn gs)) (Turn.turnOrder gs) in after <> before
-          breaker = List.find (`Set.member` involved) fromActive
+          breaker = List.find (\x -> Set.member x involved) fromActive
           floating = Set.fromList (fmap ActiveReplacement.timestamp (StoredEffects.replacements (GameState.stored gs)))
           position = (GameState.extraTurns gs, GameState.turnMarkers gs, floating)
           repeats = any (\q -> PendingReplacementEffect.source (PendingSkipEffect.pending q) == ReplacementCandidate.source candidate && (PendingSkipEffect.extraTurns q, PendingSkipEffect.turnMarkers q, PendingSkipEffect.replacements q) == position) queued
@@ -4449,7 +4449,7 @@ changeZonesTogether settle batch = Record.simultaneously . Record.together $ do
   -- Lich's Mirror's ruling, asked of the whole batch before any of it moves.
   kept <- Entry.contestedKept (fmap fst batch)
   before <- State.get
-  let moves = filter ((`Set.notMember` kept) . fst) batch
+  let moves = filter ((\x -> Set.notMember x kept) . fst) batch
       entering = do
         (oid, Zone.Battlefield) <- moves
         pure oid
@@ -5259,7 +5259,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                     -- restriction is the Aura's own enchant ability, so there is
                     -- no resolution whose slots the filter could name -- and
                     -- CanHostSubject, the whole filter here, names none.
-                    hosts = filter (not . maybe False (`Set.member` batch) . Recipient.objectOf) (Attach.entryHostsFor chooser oid showing)
+                    hosts = filter (not . maybe False (\x -> Set.member x batch) . Recipient.objectOf) (Attach.entryHostsFor chooser oid showing)
                 chosen <- Attach.chooseEntryHost chooser oid hosts
                 -- THE TAG the Aura's own enchant slot produced, never a hand-built
                 -- ToObject: Sba.stillLegalEnchant compares the (pool, tag) pair, so

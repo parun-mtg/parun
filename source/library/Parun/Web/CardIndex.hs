@@ -92,7 +92,7 @@ entryOf c =
       said = foldMap (foldMap Text.lines . Face.oracleText) faces
       kindsOf = foldMap (TypeLine.types . Face.typeLine) faces
       outside = [CardType.Conspiracy, CardType.Dungeon, CardType.Scheme, CardType.Vanguard]
-   in if Card.synthetic c || any (`Set.member` kindsOf) outside
+   in if Card.synthetic c || any (\x -> Set.member x kindsOf) outside
         then Nothing
         else
           Just

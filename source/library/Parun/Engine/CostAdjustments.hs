@@ -230,7 +230,7 @@ applyAdjustments adjustments cost =
             --
             -- Unprinted: a generic reduction beside a confinement, which comes
             -- off the generic component as ever.
-            admitted manaType = maybe True (`ManaFilter.matchesType` manaType) (AppliedReduction.reducesOnly reduction)
+            admitted manaType = maybe True (\x -> ManaFilter.matchesType x manaType) (AppliedReduction.reducesOnly reduction)
             (survivors, unspent) = cancel (filter admitted (Maybe.mapMaybe reducingManaTypeOf reducingSymbols)) typed
             -- Point 3: the typed reduction the cost had nothing to give to comes
             -- off the GENERIC component instead, one generic mana per stranded

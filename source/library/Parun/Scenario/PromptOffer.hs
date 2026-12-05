@@ -334,7 +334,7 @@ offerOf namer gs prompt = case prompt of
   -- CR 601.2h: each pool unit whole, as the answer names it.
   Prompt.ChooseManaToSpend _ _ units -> Reply.encode (Reply.list (Reply.viaCodec Codec.ManaUnit.codec)) namer (NonEmpty.toList units)
   -- CR 701.23a: the searcher looks at the cards searched, so each is named.
-  Prompt.Search _ _ cards count -> fields [("from", objects namer cards), ("names", R.Array (fmap (R.Text . snapshotName . (`Projection.project` gs)) cards)), ("count", natural count)]
+  Prompt.Search _ _ cards count -> fields [("from", objects namer cards), ("names", R.Array (fmap (R.Text . snapshotName . (\x -> Projection.project x gs)) cards)), ("count", natural count)]
   Prompt.ChooseConjuredCard _ _ names -> choosing namer prompt "options" Nothing [] (NonEmpty.toList names)
   -- CR 807.5b: the turn markers, by number, whose stacks the seat holds priority for.
   Prompt.ChooseTurnMarker _ _ markers -> choosing namer prompt "options" Nothing [] (NonEmpty.toList markers)
@@ -667,7 +667,7 @@ outsideName gs card = case card of
 -- | Cards a seat looks at and splits into two piles: what else it is told,
 -- each card under @"from"@ top first, and under @"names"@ each card's name.
 looked :: Reply.Namer -> GameState.GameState -> [(String, R.Reply)] -> [ObjectId.ObjectId] -> R.Reply
-looked namer gs told cards = fields (told <> [("from", objects namer cards), ("names", R.Array (fmap (R.Text . snapshotName . (`Projection.project` gs)) cards))])
+looked namer gs told cards = fields (told <> [("from", objects namer cards), ("names", R.Array (fmap (R.Text . snapshotName . (\x -> Projection.project x gs)) cards))])
 
 -- | A prompt answered by a set of what it lists: its source, what else the
 -- seat is told, the least and most it may pick where the rules bound them, and

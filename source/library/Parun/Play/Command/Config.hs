@@ -107,7 +107,7 @@ seatNamed s = CommandLine.orInvalid ("not a seat: " <> s) (Monad.mfilter (>= 1) 
 unplayed :: PlayOptions.PlayOptions -> Natural.Natural -> Maybe Natural.Natural
 unplayed o count
   | PlayOptions.json o = Nothing
-  | otherwise = List.find (`Map.notMember` PlayOptions.bots o) [1 .. count]
+  | otherwise = List.find (\x -> Map.notMember x (PlayOptions.bots o)) [1 .. count]
 
 -- | `parun play` as tab completion sees it.
 command :: Command.Command

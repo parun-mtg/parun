@@ -58,7 +58,7 @@ selfReferences name text =
         title : _ : rest | Just (_, final) <- List.unsnoc rest -> Text.unwords [title, final]
         _ -> Text.empty
       regnal = case List.unsnoc (Text.words short) of
-        Just (rest@(_ : _ : _), numeral) | Text.all (`elem` "ivxlc") numeral -> Text.unwords rest
+        Just (rest@(_ : _ : _), numeral) | Text.all (\x -> elem x "ivxlc") numeral -> Text.unwords rest
         _ -> Text.empty
       nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme"]
       named = List.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text ([full, short, titled, regnal, epithet " the ", epithet " of "] <> nouns)
@@ -112,8 +112,8 @@ withoutFlavorWords =
       dash = Text.pack " \8212 "
       flavorWord punctuation heading =
         maybe False (Char.isAlphaNum . fst) (Text.uncons heading)
-          && not (Text.any (`elem` punctuation) (withoutThousandsSeparators heading))
-          && not (Text.all (`elem` "IVX") heading)
+          && not (Text.any (\x -> elem x punctuation) (withoutThousandsSeparators heading))
+          && not (Text.all (\x -> elem x "IVX") heading)
           && Set.notMember (key heading) abilityWords
       withoutThousandsSeparators heading =
         let cs = Text.unpack heading

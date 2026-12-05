@@ -242,7 +242,7 @@ printingOf object gs = case Object.source object of
 posterior :: NonEmpty.NonEmpty (Natural.Type.Natural, Deck.Deck) -> Map.Map Printing.Printing Natural.Type.Natural -> NonEmpty.NonEmpty (Rational, Deck.Deck)
 posterior meta shown =
   let choose :: Natural.Type.Natural -> Natural.Type.Natural -> Rational
-      choose n k = if k > n then 0 else toRational (product [n - k + 1 .. n] `div` product [1 .. k])
+      choose n k = if k > n then 0 else toRational (div (product [n - k + 1 .. n]) (product [1 .. k]))
       likelihood deck =
         let ways = choose (sum (Deck.cards deck)) (sum shown)
          in if ways == 0 then 0 else product (fmap (\(printing, k) -> choose (Map.findWithDefault 0 printing (Deck.cards deck)) k) (Map.toList shown)) / ways
@@ -262,12 +262,12 @@ hidden viewer gs owner =
 -- | The 'hidden' objects of `owner`'s that `viewer` does not remember, which
 -- a world deals anew.
 unseen :: Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
-unseen memory viewer gs owner = filter (`Map.notMember` remembered memory) (hidden viewer gs owner)
+unseen memory viewer gs owner = filter (\x -> Map.notMember x (remembered memory)) (hidden viewer gs owner)
 
 -- | The 'hidden' objects of `owner`'s that `viewer` remembers, which keep
 -- what they hold in every world.
 pinned :: Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
-pinned memory viewer gs owner = filter (`Map.member` remembered memory) (hidden viewer gs owner)
+pinned memory viewer gs owner = filter (\x -> Map.member x (remembered memory)) (hidden viewer gs owner)
 
 -- | What a viewer remembers of the cards it has seen, as of the first
 -- `logged` entries of the game's whole log ('logOf').
@@ -548,7 +548,7 @@ unkept = MkAim {held = pure Nothing, hold = const (pure ())}
 -- | `pid`'s aiming kept among every seat's, read by `kept` and changed through
 -- `keep`.
 keptBy :: (Monad m) => m (Map.Map PlayerId.PlayerId Aiming) -> ((Map.Map PlayerId.PlayerId Aiming -> Map.Map PlayerId.PlayerId Aiming) -> m ()) -> PlayerId.PlayerId -> Aim m
-keptBy kept keep pid = MkAim {held = Game.underneath (fmap (Map.lookup pid) kept), hold = Game.underneath . keep . (`Map.alter` pid) . const}
+keptBy kept keep pid = MkAim {held = Game.underneath (fmap (Map.lookup pid) kept), hold = Game.underneath . keep . (\x -> Map.alter x pid) . const}
 
 -- | `pid`'s priority action searched: beside each 'Line' it leads to in
 -- `world` ('deepest'), where there are two or more, else alone.
@@ -605,7 +605,7 @@ linesAfter through forcing pid action world =
               Just (decider, chooser, MkLined offers _) <- lined prompt,
               chooser == pid && Decider.unwrap decider == pid,
               _ : _ <- offers ->
-                let after = fmap (`Natural.minusSaturating` 1) left
+                let after = fmap (\x -> Natural.minusSaturating x 1) left
                  in if after == Just 0
                       then fmap (\(step, _) -> reverse (step : taken)) offers
                       else foldMap (\(step, answer) -> go acted [] after (step : taken) (k answer)) offers
@@ -819,7 +819,7 @@ data Edge = MkEdge PlayerId.PlayerId Move [Maybe Printing.Printing]
 -- | The edge `viewer` sees of `mover`'s `move` in `gs`.
 edgeOf :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> Move -> Edge
 edgeOf viewer gs mover move =
-  let hide oid = case Engine.Game.lookupObject oid gs >>= (`printingOf` gs) of
+  let hide oid = case Engine.Game.lookupObject oid gs >>= (\x -> printingOf x gs) of
         Just printing | Visibility.sees viewer oid gs /= Visibility.Type.Visible -> ([Just printing], unseenSlot)
         _ -> ([Nothing], oid)
    in case move of
@@ -839,21 +839,21 @@ unseenSlot = ObjectId.MkObjectId 0
 objectsIn :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> Action.Action -> f Action.Action
 objectsIn f action = case action of
   Action.Pass -> pure action
-  Action.Play oid face -> (`Action.Play` face) <$> f oid
+  Action.Play oid face -> (\x -> Action.Play x face) <$> f oid
   Action.Cast oid face facing -> (\o -> Action.Cast o face facing) <$> f oid
-  Action.Activate oid ability -> (`Action.Activate` ability) <$> f oid
+  Action.Activate oid ability -> (\x -> Action.Activate x ability) <$> f oid
   Action.ActivateManaAbility oid -> Action.ActivateManaAbility <$> f oid
-  Action.TurnFaceUp oid procedure -> (`Action.TurnFaceUp` procedure) <$> f oid
+  Action.TurnFaceUp oid procedure -> (\x -> Action.TurnFaceUp x procedure) <$> f oid
   Action.TurnConspiracyFaceUp oid -> Action.TurnConspiracyFaceUp <$> f oid
-  Action.Unlock oid door -> (`Action.Unlock` door) <$> f oid
+  Action.Unlock oid door -> (\x -> Action.Unlock x door) <$> f oid
   Action.DiscardFromHand oid -> Action.DiscardFromHand <$> f oid
-  Action.Ignore oid ability -> (`Action.Ignore` ability) <$> f oid
-  Action.Plot oid cost -> (`Action.Plot` cost) <$> f oid
+  Action.Ignore oid ability -> (\x -> Action.Ignore x ability) <$> f oid
+  Action.Plot oid cost -> (\x -> Action.Plot x cost) <$> f oid
   Action.Foretell oid -> Action.Foretell <$> f oid
   Action.Suspend oid -> Action.Suspend <$> f oid
   Action.PutCompanionIntoHand -> pure action
   Action.EndEffect paid ended -> Action.EndEffect <$> f paid <*> f ended
-  Action.MakeLaterPayment oid stamp -> (`Action.MakeLaterPayment` stamp) <$> f oid
+  Action.MakeLaterPayment oid stamp -> (\x -> Action.MakeLaterPayment x stamp) <$> f oid
   Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid
   Action.PayLifeForMana {} -> pure action
   Action.RollPlanarDie -> pure action
@@ -897,7 +897,7 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
       go :: Natural.Type.Natural -> Maybe Node -> [([Edge], Edge)] -> [Pick] -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState) -> Game.Play m ([([Edge], Edge)], PlayerId.PlayerId -> Integer)
       go left at path picks program =
         breathe >> case program of
-          Program.Return (result, _) -> pure (reverse path, (`score` result))
+          Program.Return (result, _) -> pure (reverse path, \x -> score x result)
           Program.Then asked k
             | left == 0 || TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) > final -> pure (reverse path, \pid -> cut weights pid (Asked.game asked))
             | Just (MkNode branches) <- at,
@@ -1041,7 +1041,7 @@ watching keep =
       Observer.after = \asked answer -> case Asked.prompt asked of
         Prompt.ChooseAction decider pid _
           | not (null (options [answer])) && restartable asked decider pid ->
-              Game.underneath (keep (\plays -> let kept = filter (not . stale (Asked.game asked)) plays <> [(pid, Asked.game asked, answer)] in length kept `seq` kept))
+              Game.underneath (keep (\plays -> let kept = filter (not . stale (Asked.game asked)) plays <> [(pid, Asked.game asked, answer)] in seq (length kept) kept))
         _ -> pure ()
     }
 
@@ -1052,7 +1052,7 @@ stale :: GameState.GameState -> Watched -> Bool
 stale gs (pid, past, _) =
   let handIn g = Map.findWithDefault mempty pid (GameState.hand g)
       turnOf g = TurnRegisters.turnNumber (GameState.turn g)
-   in turnOf past + 1 < turnOf gs || not (any (`elem` handIn gs) (handIn past))
+   in turnOf past + 1 < turnOf gs || not (any (\x -> elem x (handIn gs)) (handIn past))
 
 -- | How `viewer`, remembering `memory`, deals each playout's world from
 -- `gs`: with no `SearchBudget.candidates`, a fresh 'sample' each; otherwise
@@ -1094,10 +1094,10 @@ plausibility prior memory viewer plays gs world =
     $ \(pid, past, action) -> do
       let hiddenNow = Set.fromList (unseen memory viewer gs pid)
           hiddenThen = unseen memory viewer past pid
-          shared = filter (`Set.member` hiddenNow) hiddenThen
-          named = filter (`elem` hiddenThen) (fst (objectsIn (\oid -> ([oid], oid)) action))
+          shared = filter (\x -> Set.member x hiddenNow) hiddenThen
+          named = filter (\x -> elem x hiddenThen) (fst (objectsIn (\oid -> ([oid], oid)) action))
           heldThen = Map.findWithDefault mempty pid (GameState.hand past)
-      if not (any (`elem` heldThen) shared)
+      if not (any (\x -> elem x heldThen) shared)
         then pure 1
         else do
           redealt <- sample prior memory viewer past

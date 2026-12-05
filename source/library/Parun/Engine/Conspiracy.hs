@@ -101,7 +101,7 @@ agendaNames keywords
 -- zone is the controller's; the timing is any time they have priority, which
 -- Parun.Engine.Action.legalActions being asked only of the priority holder is.
 turnable :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-turnable pid gs = filter (`isFaceDownConspiracy` gs) (Game.zoneMembers Zone.Command pid gs)
+turnable pid gs = filter (\x -> isFaceDownConspiracy x gs) (Game.zoneMembers Zone.Command pid gs)
 
 -- | CR 702.106c: turn a face-down conspiracy this player controls face up,
 -- revealing its chosen name. No cost and no stack (CR 116.2j). Not CR 116.2b's
@@ -111,4 +111,4 @@ turnable pid gs = filter (`isFaceDownConspiracy` gs) (Game.zoneMembers Zone.Comm
 turnFaceUp :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 turnFaceUp pid oid = do
   gs <- State.get
-  Monad.when (oid `elem` turnable pid gs) (State.modify' (Game.turnFacing Facing.FaceUp oid))
+  Monad.when (elem oid (turnable pid gs)) (State.modify' (Game.turnFacing Facing.FaceUp oid))

@@ -304,11 +304,11 @@ spec s registry = Spec.describe s "Parun.Engine.Planeswalker" $ do
         after = useAbility plusTwo jace jaceId board
         offered = Action.legalActions S.alice after
     Spec.assertEqWith s "the +2 resolved" (S.counterOf CounterKind.Loyalty jaceId after) 5
-    Spec.assertBool s (all (`notElem` offered) (activation jaceId plusTwo jace)) "the +2 is not offered again"
-    Spec.assertBool s (all (`notElem` offered) (activation jaceId minusOne jace)) "and neither is the -1"
+    Spec.assertBool s (all (\x -> notElem x offered) (activation jaceId plusTwo jace)) "the +2 is not offered again"
+    Spec.assertBool s (all (\x -> notElem x offered) (activation jaceId minusOne jace)) "and neither is the -1"
     Spec.assertBool
       s
-      (all (`elem` Action.legalActions S.alice (alicesNextTurn after)) (activation jaceId plusTwo jace))
+      (all (\x -> elem x (Action.legalActions S.alice (alicesNextTurn after))) (activation jaceId plusTwo jace))
       "but the limit expires with the turn"
 
   -- The other half of the same rule, and the reason the two placements are
@@ -435,7 +435,7 @@ variableLoyaltySpec s registry = Spec.describe s "VariableLoyalty" $ do
     nissa <- S.printingOf s registry "Nissa, Steward of Elements"
     let (atSix, six) = nissaCastFor forest island nissa [] 6
         (atFive, five) = nissaCastFor forest island nissa [] 5
-        offers oid gs i = not (null (activation oid i nissa)) && all (`elem` Action.legalActions S.alice gs) (activation oid i nissa)
+        offers oid gs i = not (null (activation oid i nissa)) && all (\x -> elem x (Action.legalActions S.alice gs)) (activation oid i nissa)
     Spec.assertEqWith s "X=6 is six loyalty" (S.counterOf CounterKind.Loyalty atSix six) 6
     Spec.assertBool s (offers atSix six minusSix) "the -6 is offered at 6"
     Spec.assertBool s (not (offers atFive five minusSix)) "and NOT at 5"

@@ -75,7 +75,7 @@ spec s registry = Spec.describe s "Recruit" $ do
     -- THE gameplay reading, and first: the token rule 701.70a prints is on the
     -- battlefield, and it is a 1/1.
     Spec.assertEqWith s "CR 701.70a one Human Soldier token was created" (length (soldiersOf after)) 1
-    Spec.assertEqWith s "CR 701.70a and it is a 1/1" (fmap (`S.powerToughnessOf` after) (List.take 1 (soldiersOf after))) [Just (1, 1)]
+    Spec.assertEqWith s "CR 701.70a and it is a 1/1" (fmap (\x -> S.powerToughnessOf x after) (List.take 1 (soldiersOf after))) [Just (1, 1)]
     Spec.assertEqWith s "the Hill Giant was the card discarded" (graveyardNames after) ["Hill Giant"]
     Spec.assertEqWith s "and alice drew the Forest first" (handNames after) ["Forest", "Mountain"]
   -- The paired case, differing in ONE thing: the same board, the same trigger,

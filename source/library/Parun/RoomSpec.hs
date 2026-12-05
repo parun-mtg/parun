@@ -228,7 +228,7 @@ boltName = CardName.MkCardName (Text.pack "Lightning Bolt")
 -- which is how a Room is found when roomPermanent above cannot help: that helper
 -- knows Roaring Furnace's two doors by name.
 namedOnBattlefield :: CardName.CardName -> GameState.GameState -> [ObjectId.ObjectId]
-namedOnBattlefield name gs = filter (Projection.hasName name `flip` gs) (Set.toList (GameState.battlefield gs))
+namedOnBattlefield name gs = filter (flip (Projection.hasName name) gs) (Set.toList (GameState.battlefield gs))
 
 -- Cast Lightning Bolt at BOB and resolve it -- three noncombat damage from a
 -- source alice controls, which is the event CR 707.2a's copied replacement
@@ -972,7 +972,7 @@ spec s registry = Spec.describe s "Room" $ do
             -- doors are shut, so it shows neither name.
             Spec.assertEqWith s "the copy shows neither door" (Projection.namesOf copyId resolved) Set.empty
             let recopied = copyOf copyId resolved copyEnchantment
-            Spec.assertEqWith s "CR 707.2: Copy Enchantment's copy of that copy has changeling too" (fmap (`changeling` recopied) (newPermanent resolved recopied)) [True]
+            Spec.assertEqWith s "CR 707.2: Copy Enchantment's copy of that copy has changeling too" (fmap (\x -> changeling x recopied) (newPermanent resolved recopied)) [True]
           other -> Spec.assertFailure s ("expected one new permanent, got " <> show (length other))
       other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (length other))
   -- CR 709.5b over a STORED copy effect: Mirrorweave's "each other creature

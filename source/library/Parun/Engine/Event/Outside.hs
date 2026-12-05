@@ -202,12 +202,12 @@ commanderAdmits pid card gs
             OutsideCard.InPool printingId -> [printingId]
             OutsideCard.InAnotherGame outerId -> fmap OutsideObject.printing (Maybe.maybeToList (Map.lookup outerId (GameState.outsideObjects gs)))
           candidate = foldMap printedNames printingIds
-          candidateIdentity = foldMap (maybe Set.empty Commander.colorIdentity . (`Game.printingOf` gs)) printingIds
+          candidateIdentity = foldMap (maybe Set.empty Commander.colorIdentity . (\x -> Game.printingOf x gs)) printingIds
           commanderIdentity = Foldable.fold (Commander.commanderColorIdentity pid gs)
           deck = maybe Map.empty Player.startingDeck (Map.lookup pid (GameState.players gs))
           inDeck = foldMap printedNames (Map.keys (Map.filter (> 0) deck))
           ownedCard oid obj = Object.owner obj == pid && Game.isCardObject oid gs && Maybe.isJust (Game.zoneOf oid gs)
-          owned = foldMap (`Projection.namesOf` gs) (Map.keys (Map.filterWithKey ownedCard (GameState.objects gs)))
+          owned = foldMap (\x -> Projection.namesOf x gs) (Map.keys (Map.filterWithKey ownedCard (GameState.objects gs)))
        in Set.disjoint candidate (inDeck <> owned) && Set.isSubsetOf candidateIdentity commanderIdentity
 
 -- CR 400.11c: put cards this player owns from outside the game matching the

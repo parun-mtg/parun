@@ -530,8 +530,8 @@ misfiledWaiverField field readers value = case value of
     let pairs = Object.unwrap o
         keyed k = fmap Pair.value . List.find (\p -> String.unwrap (Pair.name p) == Text.pack k)
         reading v = case v of
-          Just (Value.String w) -> String.unwrap w `elem` fmap Text.pack readers
-          Nothing -> "Defender" `elem` readers
+          Just (Value.String w) -> elem (String.unwrap w) (fmap Text.pack readers)
+          Nothing -> elem "Defender" readers
           _ -> False
         misfiled v = case v of
           Value.Object inner -> Maybe.isJust (keyed field (Object.unwrap inner)) && not (reading (keyed "waives" (Object.unwrap inner)))
@@ -573,7 +573,7 @@ colorlessOffends :: Value.Value -> Bool
 colorlessOffends value =
   let chosenColor = atomJson Filter.Type.HasChosenColor
       reader v = case v of
-        Value.String x -> Text.pack "ChosenColor" `Text.isInfixOf` String.unwrap x
+        Value.String x -> Text.isInfixOf (Text.pack "ChosenColor") (String.unwrap x)
         _ -> False
       named k o = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) (Object.unwrap o))
       baked v = case v of
@@ -773,8 +773,7 @@ manaValueComparisons wanted value = case value of
         operandTags = concatMap (fmap String.unwrap . tagOf) (named "operand")
         ownManaValue = case named "operand" of
           [Value.Object x] ->
-            Text.pack "Own" `elem` operandTags
-              && any (isManaValue . Pair.value) (filter (\p -> String.unwrap (Pair.name p) == Text.pack "value") (Object.unwrap x))
+            elem (Text.pack "Own") operandTags && any (isManaValue . Pair.value) (filter (\p -> String.unwrap (Pair.name p) == Text.pack "value") (Object.unwrap x))
           _ -> False
         measured = any isManaValue (named "measure") || ownManaValue
         here = if measured && any wanted operandTags then 1 else 0 :: Int
@@ -823,7 +822,7 @@ amountedSlotAtoms value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         keyed k = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
-        tagged names = any (\v -> case v of Value.String t -> String.unwrap t `elem` fmap Text.pack names; _ -> False) (keyed "type")
+        tagged names = any (\v -> case v of Value.String t -> elem (String.unwrap t) (fmap Text.pack names); _ -> False) (keyed "type")
         referenceAtoms = sum (fmap (amountedAtoms "filter") (if tagged ["Reference", "AtRandom"] then keyed "value" else []))
         restrictionAtoms = sum (fmap (amountedAtoms "affected") (if tagged ["CantAttack", "CantBlock"] then keyed "value" else []))
         freeCastAtoms = sum (fmap (amountedAtoms "spells") (if tagged ["PayRatherThanManaCost"] then keyed "value" else []))
@@ -2114,7 +2113,7 @@ timesPaidOffends surveyed =
         Monad.guard (Keyword.Engine.designates (KeywordDesignator.Printed family) keyword)
         pure (designator (KeywordDesignator.Printed family))
       isPrinted = not . null . taggedValues (Text.pack "Printed")
-   in any (`notElem` printed) (timesPaidKeywords encoded) || any (`notElem` linked) (filter isPrinted (timesPaidDesignators encoded))
+   in any (\x -> notElem x printed) (timesPaidKeywords encoded) || any (\x -> notElem x linked) (filter isPrinted (timesPaidDesignators encoded))
 
 -- Three things a TriggerCondition.AnyOf may not contain, checked at every depth so
 -- that a nested one cannot smuggle any in.
@@ -2174,7 +2173,7 @@ assertAuthors s registry pool label counts authors = do
   Spec.assertEqWith
     s
     "and they are the pool's only ones: unlisted authors"
-    (fmap (\(p, _) -> filed p) (filter (\(p, faces) -> (uncurry (+) (facesCount faces) > 0) && (filed p `Set.notMember` listed)) pool))
+    (fmap (\(p, _) -> filed p) (filter (\(p, faces) -> (uncurry (+) (facesCount faces) > 0) && Set.notMember (filed p) listed) pool))
     []
   Spec.assertEqWith s "and they are the pool's only ones" (sum (fmap (uncurry (+) . facesCount . snd) pool)) (sum (fmap snd authors))
 
@@ -2215,8 +2214,8 @@ untaggedTagOffends :: CardSpec.Surveyed -> Bool
 untaggedTagOffends face =
   let stampedSubtypes = fmap (Codec.encode Subtype.Codec.codec) (Set.toList Mana.taggedSubtypes)
       stampedCardTypes = fmap (Codec.encode CardType.Codec.codec) (Set.toList Mana.taggedCardTypes)
-   in any (`notElem` stampedSubtypes) (productionTagPayloads "Subtype" face)
-        || any (`notElem` stampedCardTypes) (productionTagPayloads "CardType" face)
+   in any (\x -> notElem x stampedSubtypes) (productionTagPayloads "Subtype" face)
+        || any (\x -> notElem x stampedCardTypes) (productionTagPayloads "CardType" face)
 
 -- How many Filter.IsFaceDown atoms an encoding asks of an object that may have
 -- left a zone other than the battlefield, read off its CR 608.2h record
@@ -4513,7 +4512,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     calendar <- S.printingOf s registry "The Millennium Calendar"
     let untaps = batchedUntaps . CardSpec.encodeFace
         allowed = untaps (S.combinedFace calendar)
-        offenders = fmap fst (filter (not . all (all (`elem` allowed) . batchedUntaps . CardSpec.surveyedEncoding) . snd) pool)
+        offenders = fmap fst (filter (not . all (all (\y -> elem y allowed) . batchedUntaps . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "the Calendar writes the one allowed shape" (length allowed) 1
     Spec.assertEqWith s "every batched untap trigger is the Calendar's" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the Calendar's trigger with its untap-step gate dropped is seen.
@@ -4521,7 +4520,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           TriggerCondition.BecomesTapState watched -> ta {TriggeredAbility.condition = TriggerCondition.BecomesTapState watched {BecomesTapState.while = Nothing}}
           _ -> ta
         planted = (S.combinedFace calendar) {Face.triggeredAbilities = fmap ungate (Face.triggeredAbilities (S.combinedFace calendar))}
-    Spec.assertEqWith s "a planted ungated trigger is seen" (fmap (`elem` allowed) (untaps planted)) [False]
+    Spec.assertEqWith s "a planted ungated trigger is seen" (fmap (\y -> elem y allowed) (untaps planted)) [False]
   -- Parun.Types.PermanentIsDealtDamage's wholeBatch reads under OneOrMore
   -- only: "one or more creatures are dealt damage" (Magmatic Galleon) has no
   -- per-source printing.

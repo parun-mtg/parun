@@ -126,7 +126,7 @@ openSpec s registry = Spec.describe s "Open an Attraction" $ do
     let (gs, shuffles) = started swamp [carsA cars, carsF cars]
         deck = Attraction.deckOf S.alice gs
     -- Dealt 202a then 202f; the shuffle's reversed answer is what stands.
-    Spec.assertEqWith s "CR 103.3a: the shuffle's order is the deck's" (fmap (`Game.lightsOf` gs) deck) [Set.fromList [4, 5, 6], Set.fromList [2, 3, 6]]
+    Spec.assertEqWith s "CR 103.3a: the shuffle's order is the deck's" (fmap (\x -> Game.lightsOf x gs) deck) [Set.fromList [4, 5, 6], Set.fromList [2, 3, 6]]
     Spec.assertEqWith s "asked once, over exactly the deck" (filter ((== Set.fromList deck) . Set.fromList) shuffles) [reverse deck]
     Spec.assertEqWith s "and three shuffles in all: two libraries and the one deck" (length shuffles) 3
   Spec.it s "CR 718.2 the Attraction deck is in the command zone, not the library or the starting deck" $ do
@@ -225,7 +225,7 @@ visitSpec s registry = Spec.describe s "Roll to visit" $ do
         let (gs, mine, _, firstId) = visitBoard piker first
             (_, both) = S.addPermanent second S.alice gs
             rolled = fst (rolling [2] mine both (Engine.runTurnBasedActions Phase.PrecombatMain >> Engine.settleForPriority))
-            visited = Maybe.mapMaybe (`Game.abilitySourceOf` rolled) (TurnRegisters.stack (GameState.turn rolled))
+            visited = Maybe.mapMaybe (\x -> Game.abilitySourceOf x rolled) (TurnRegisters.stack (GameState.turn rolled))
         -- THE GAMEPLAY ASSERTION: 202a lights 2 and 202f does not.
         Spec.assertEqWith s "a 2 visits the first alone" visited [firstId]
         Spec.assertEqWith s "lit as printed" (fmap Printing.lights brought) [Set.fromList [2, 3, 6], Set.fromList [4, 5, 6]]
@@ -243,8 +243,8 @@ junkyardSpec s registry = Spec.describe s "The junkyard" $ do
         creature = S.runPure S.identityAnswer gs (Event.changeZone Settle.none mine Zone.Graveyard)
         faceUp = Set.toList (GameState.command binned)
     Spec.assertEqWith s "CR 718.6: not in the graveyard" (Game.zoneMembers Zone.Graveyard S.alice binned) []
-    Spec.assertEqWith s "CR 718.6a: face up in the command zone, still lit" (fmap (`Game.lightsOf` binned) faceUp) [Set.fromList [2, 3, 6]]
-    Spec.assertEqWith s "owned by alice" (fmap (fmap Object.owner . (`Game.lookupObject` binned)) faceUp) [Just S.alice]
+    Spec.assertEqWith s "CR 718.6a: face up in the command zone, still lit" (fmap (\x -> Game.lightsOf x binned) faceUp) [Set.fromList [2, 3, 6]]
+    Spec.assertEqWith s "owned by alice" (fmap (fmap Object.owner . (\x -> Game.lookupObject x binned)) faceUp) [Just S.alice]
     Spec.assertEqWith s "CR 718.6: exile is not redirected" (length (Game.zoneMembers Zone.Exile S.alice exiled)) 1
     Spec.assertEqWith s "and a creature card still dies" (length (Game.zoneMembers Zone.Graveyard S.alice creature)) 1
   Spec.it s "CR 718.6 an Attraction bound for its owner's hand goes to the command zone" $ do
@@ -270,7 +270,7 @@ newGameSpec s registry = Spec.describe s "A new game" $ do
     let (board, _, _, _) = visitBoard piker (carsA cars)
         gs = withAttractions S.alice [carsF cars] board
         restarted = S.runPure S.identityAnswer gs (Setup.restartGame (Resolve.performHandAction Resolve.noSubgame) Set.empty S.alice)
-        lights = Set.fromList (fmap (`Game.lightsOf` restarted) (Attraction.deckOf S.alice restarted))
+        lights = Set.fromList (fmap (\x -> Game.lightsOf x restarted) (Attraction.deckOf S.alice restarted))
     Spec.assertEqWith s "both Bumper Cars are in alice's Attraction deck" lights (Set.fromList [Set.fromList [2, 3, 6], Set.fromList [4, 5, 6]])
     Spec.assertEqWith s "and neither is on the battlefield" (S.countOnBattlefieldByName bumperCars S.alice restarted) 0
     Spec.assertEqWith s "the Piker went to the library, the Attraction did not" (length (Game.zoneMembers Zone.Library S.alice restarted) + length (Game.zoneMembers Zone.Hand S.alice restarted)) 1
@@ -281,9 +281,9 @@ newGameSpec s registry = Spec.describe s "A new game" $ do
         parent = withAttractions S.alice [carsF cars] board
         sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards (Resolve.performHandAction Resolve.noSubgame) Set.empty)
         back = Setup.funnelBack sub parent
-    Spec.assertEqWith s "CR 730.2a: the deck is in the subgame" (fmap (`Game.lightsOf` sub) (Attraction.deckOf S.alice sub)) [Set.fromList [4, 5, 6]]
+    Spec.assertEqWith s "CR 730.2a: the deck is in the subgame" (fmap (\x -> Game.lightsOf x sub) (Attraction.deckOf S.alice sub)) [Set.fromList [4, 5, 6]]
     Spec.assertBool s (Maybe.isNothing (Game.lookupObject faceUp sub)) "and the face-up one stayed behind"
-    Spec.assertEqWith s "CR 730.5a: the deck is back" (fmap (`Game.lightsOf` back) (Attraction.deckOf S.alice back)) [Set.fromList [4, 5, 6]]
+    Spec.assertEqWith s "CR 730.5a: the deck is back" (fmap (\x -> Game.lightsOf x back) (Attraction.deckOf S.alice back)) [Set.fromList [4, 5, 6]]
     Spec.assertEqWith s "not in the library" (filter (\oid -> Game.lightsOf oid back /= Set.empty) (Game.zoneMembers Zone.Library S.alice back)) []
     Spec.assertEqWith s "and the face-up one never moved" (Game.zoneOf faceUp back) (Just Zone.Battlefield)
 
@@ -297,7 +297,7 @@ namedOn wanted gs = filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just 
 -- The Most Dangerous Gamer's power on this board, the +1/+1 counters its
 -- "whenever you open an Attraction" puts on it included.
 gamerPower :: GameState.GameState -> [Maybe Integer]
-gamerPower gs = fmap (`Projection.powerOf` gs) (namedOn gamerName gs)
+gamerPower gs = fmap (\x -> Projection.powerOf x gs) (namedOn gamerName gs)
 
 -- A floating "an Attraction that would enter the battlefield is exiled instead",
 -- seeded straight onto the board: a replaced entry for CR 701.51c's second

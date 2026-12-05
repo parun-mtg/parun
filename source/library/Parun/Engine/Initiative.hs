@@ -134,7 +134,7 @@ reassignOnDeparture leaving = do
   held <- State.gets GameState.initiative
   Monad.when (held == Just leaving) $ do
     playing <- State.gets Game.stillPlaying
-    taker <- Game.heirOnDeparture (`List.elem` playing)
+    taker <- Game.heirOnDeparture (\x -> List.elem x playing)
     State.modify' $ \gs -> case taker of
       Nothing -> gs {GameState.initiative = Nothing}
       Just pid -> takeInitiative pid gs

@@ -212,7 +212,7 @@ stackedText view source stacked =
           let minted = Engine.Keyword.expansionOf k
           Monad.guard (length (KeywordExpansion.fromHand minted <> KeywordExpansion.fromGraveyard minted <> KeywordExpansion.onBattlefield minted 1) == 1)
           Oracle.Keyword.printed name k
-      creature = any (isA CardType.Creature) (source >>= (`Map.lookup` objects view))
+      creature = any (isA CardType.Creature) (source >>= (\x -> Map.lookup x (objects view)))
    in Maybe.listToMaybe $ case stacked of
         StackedAbility.Activated activated -> Oracle.activated context activated <> keyworded activated
         StackedAbility.Triggered triggered -> Oracle.triggered context creature triggered
@@ -257,7 +257,7 @@ details naming lookUp view o =
       counted (kind, n) = Text.pack (show n <> " ") <> counterName kind
    in do
         looked <- traverse lookUp (Set.toList names)
-        let faces = concatMap (filter ((`Set.member` names) . Face.name) . Foldable.toList . Card.faces) (ListUtils.nubOrd (Maybe.catMaybes looked))
+        let faces = concatMap (filter ((\x -> Set.member x names) . Face.name) . Foldable.toList . Card.faces) (ListUtils.nubOrd (Maybe.catMaybes looked))
             oracle f =
               (Monad.guard (length faces > 1) *> [CardName.unwrap (Face.name f) <> Text.pack ":"])
                 <> foldMap Text.lines (Face.oracleText f)
@@ -404,7 +404,7 @@ choosable naming view oid =
 -- the stack, else its owner (CR 108.4a).
 seatOf :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId
 seatOf view oid = case located view oid of
-  Just (z, o) | z `elem` [Zone.Battlefield, Zone.Stack] -> ObjectView.controller o
+  Just (z, o) | elem z [Zone.Battlefield, Zone.Stack] -> ObjectView.controller o
   Just (_, o) -> Just (ObjectView.owner o)
   Nothing -> Nothing
 
@@ -468,7 +468,7 @@ secondPerson word
   | word == Text.pack "has" = Text.pack "have"
   | word == Text.pack "is" = Text.pack "are"
   | Just stem <- Text.stripSuffix (Text.pack "ies") word = stem <> Text.pack "y"
-  | Just stem <- Text.stripSuffix (Text.pack "es") word, any ((`Text.isSuffixOf` stem) . Text.pack) ["ch", "sh", "ss", "x"] = stem
+  | Just stem <- Text.stripSuffix (Text.pack "es") word, any ((\z -> Text.isSuffixOf z stem) . Text.pack) ["ch", "sh", "ss", "x"] = stem
   | otherwise = Maybe.fromMaybe word (Text.stripSuffix (Text.pack "s") word)
 
 -- | The seat's own, to the sentence's reader: "your", else "their".
@@ -688,7 +688,7 @@ event naming reader view logged =
               zoneOf = ownedZone naming reader owner
               from = ZoneChange.from (Moved.change m)
               to = ZoneChange.to (Moved.change m)
-           in if any (`Set.member` told view) (Moved.arrivals m)
+           in if any (\y -> Set.member y (told view)) (Moved.arrivals m)
                 -- CR 601.2a: a spell's move to the stack begins its cast, which the
                 -- SpellCast entry tells once the cast is complete.
                 || to == Zone.Stack
@@ -774,10 +774,10 @@ event naming reader view logged =
         GameEvent.ChoiceRevealed c -> said [acts naming reader (SecretChoice.player c) "reveals the chosen", Subtype.subtypeWord (SecretChoice.subtype c)]
         GameEvent.Announced a -> said [acts naming reader (Announced.player a) "chooses", announcement (Announced.choice a), Text.pack "for", name (Announced.object a)]
         GameEvent.AbilityCountered c -> said [name (Countering.countered c), Text.pack "is countered"]
-        GameEvent.CountersPut c -> said [acts naming reader (CountersPlaced.putter c) "puts", counters (CountersPlaced.after c `less` CountersPlaced.before c) (CountersPlaced.kind c), Text.pack "on", name (CountersPlaced.object c)]
-        GameEvent.PlayerCountersPut c -> said [acts naming reader (PlayerCountersPlaced.putter c) "puts", count (PlayerCountersPlaced.after c `less` PlayerCountersPlaced.before c) (Char.toLower <$> show (PlayerCountersPlaced.kind c) <> " counter"), Text.pack "on", if PlayerCountersPlaced.player c == PlayerCountersPlaced.putter c && reader == Just (PlayerCountersPlaced.putter c) then Text.pack "yourself" else objective naming reader (PlayerCountersPlaced.player c)]
+        GameEvent.CountersPut c -> said [acts naming reader (CountersPlaced.putter c) "puts", counters (less (CountersPlaced.after c) (CountersPlaced.before c)) (CountersPlaced.kind c), Text.pack "on", name (CountersPlaced.object c)]
+        GameEvent.PlayerCountersPut c -> said [acts naming reader (PlayerCountersPlaced.putter c) "puts", count (less (PlayerCountersPlaced.after c) (PlayerCountersPlaced.before c)) (Char.toLower <$> show (PlayerCountersPlaced.kind c) <> " counter"), Text.pack "on", if PlayerCountersPlaced.player c == PlayerCountersPlaced.putter c && reader == Just (PlayerCountersPlaced.putter c) then Text.pack "yourself" else objective naming reader (PlayerCountersPlaced.player c)]
         GameEvent.CountersRemoved c ->
-          let n = CounterChange.before c `less` CounterChange.after c
+          let n = less (CounterChange.before c) (CounterChange.after c)
            in said [counters n (CounterChange.kind c), Text.pack (if n == 1 then "is removed from" else "are removed from"), name (CounterChange.object c)]
         GameEvent.HalfUnlocked h -> said [acts naming reader (HalfUnlocked.actor h) "unlocks", CardName.unwrap (HalfUnlocked.name h)]
         GameEvent.TurnedFaceUp t -> said [name (TurnedFaceUp.object t), Text.pack "is turned face up"]

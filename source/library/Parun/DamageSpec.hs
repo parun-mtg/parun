@@ -965,7 +965,7 @@ saunaName = CardName.MkCardName (Text.pack "Steaming Sauna")
 -- covers the end-to-end route and asserts against this same field.
 unlockDoors :: Set.Set CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 unlockDoors doors oid gs =
-  let positions = maybe Set.empty (\card -> Set.fromList (Maybe.mapMaybe (`Card.halfPositionOf` card) (Set.toList doors))) (Game.halvesOf oid gs)
+  let positions = maybe Set.empty (\card -> Set.fromList (Maybe.mapMaybe (\x -> Card.halfPositionOf x card) (Set.toList doors))) (Game.halvesOf oid gs)
    in gs {GameState.objects = Map.adjust (\o -> o {Object.unlockedHalves = positions}) oid (GameState.objects gs)}
 
 -- Keeps the first candidate CR 704.5j offers, recording each offer.
@@ -1127,7 +1127,7 @@ legendRuleSpec s registry =
                 board = if attached then S.attachTo k (Recipient.ToObject host) g2 else g2
                 (_, staged) = S.spellOnStack leyline S.alice board
                 ((_, after), asked) = State.runState (Engine.runGame recordingLegend staged (Stack.resolveTop >> Engine.settleForPriority)) []
-             in (length (filter (`inPlay` after) [host, b]), asked, Set.fromList [host, b])
+             in (length (filter (\x -> inPlay x after) [host, b]), asked, Set.fromList [host, b])
           (equipped, offered, pair) = run piker True
           (unequipped, _, _) = run piker False
           (legendary, _, _) = run jedit True
@@ -2580,7 +2580,7 @@ dealtDamageThisTurnSpec s registry =
           -- The preconditions the two assertions above rest on, after them so
           -- neither can absorb a mutation of the atom.
           Spec.assertEqWith s "the ping alone had put bob at 19" (S.lifeOf S.bob board) (Just 19)
-          Spec.assertEqWith s "and neither untouched seat lost any life" (fmap (`S.lifeOf` resolved) [S.alice, S.carol]) [Just 20, Just 20]
+          Spec.assertEqWith s "and neither untouched seat lost any life" (fmap (\x -> S.lifeOf x resolved) [S.alice, S.carol]) [Just 20, Just 20]
           Spec.assertEqWith s "CR 121.1: the second clause drew alice a card" (S.handSize S.alice resolved) 1
           Spec.assertBool s (Set.member sorcererId (GameState.battlefield board)) "and the undamaged Sorcerer is standing to be offered"
         _ -> Spec.assertFailure s "Prodigal Sorcerer should print an activated ability, and Needle Drop a 'target' slot"
@@ -2619,7 +2619,7 @@ dealtDamageToThisTurnSpec s registry =
               pinged = S.runPure (aimedAtPlayer S.bob) atHag (pingBy elsewhere)
               settled = S.runPure S.identityAnswer pinged Engine.settleForPriority
               resolved = S.runPure S.identityAnswer settled Stack.resolveTop
-          Spec.assertEqWith s "CR 613.4b: both Sorcerers that pinged the Hag are now 0/2" (fmap (`S.powerToughnessOf` resolved) [first, second]) [Just (0, 2), Just (0, 2)]
+          Spec.assertEqWith s "CR 613.4b: both Sorcerers that pinged the Hag are now 0/2" (fmap (\x -> S.powerToughnessOf x resolved) [first, second]) [Just (0, 2), Just (0, 2)]
           Spec.assertEqWith s "and the one that pinged bob instead is still 1/1" (S.powerToughnessOf elsewhere resolved) (Just (1, 1))
           -- The premises, after the assertions above so neither can absorb a
           -- mutation of the atom.
@@ -2668,10 +2668,10 @@ dealtDamageToThisTurnSpec s registry =
           Spec.assertEqWith
             s
             "CR 120.1 / 701.8a: the Sorcerer that pinged alice is destroyed, the other two stand"
-            (fmap (`inPlay` resolved) [atAlice, atCarol, atGiant])
+            (fmap (\x -> inPlay x resolved) [atAlice, atCarol, atGiant])
             [False, True, True]
           -- The premises, after the assertion above.
-          Spec.assertEqWith s "each ping landed where it was aimed" (fmap (`S.lifeOf` ready) [S.alice, S.carol]) [Just 19, Just 19]
+          Spec.assertEqWith s "each ping landed where it was aimed" (fmap (\x -> S.lifeOf x ready) [S.alice, S.carol]) [Just 19, Just 19]
           Spec.assertEqWith s "CR 120.3e: including the one on the Giant" (S.damageOf giant ready) (Just 1)
           Spec.assertBool s (inPlay giant resolved) "and Retaliate leaves the Giant, which dealt no damage, alone"
         _ -> Spec.assertFailure s "Prodigal Sorcerer should print an activated ability"

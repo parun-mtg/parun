@@ -101,7 +101,7 @@ countIn zone wanted gs =
 -- paid, so the answer is the cloaked card or nothing at all.
 arrival :: GameState.GameState -> GameState.GameState -> Maybe ObjectId.ObjectId
 arrival before after =
-  List.find (`notElem` Game.zoneMembers Zone.Battlefield S.alice before) (Game.zoneMembers Zone.Battlefield S.alice after)
+  List.find (\x -> notElem x (Game.zoneMembers Zone.Battlefield S.alice before)) (Game.zoneMembers Zone.Battlefield S.alice after)
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Cloak" $ do

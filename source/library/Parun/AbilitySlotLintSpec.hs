@@ -592,7 +592,7 @@ manaYieldSlotOffends :: ActivatedAbility.ActivatedAbility Card.Type.Card (Grante
 manaYieldSlotOffends ability =
   let readOf addition = QuantitySlot.slots (ManaAddition.count addition) <> Map.keysSet (Resolve.productionSlots (ManaAddition.production addition))
       yieldReads = foldMap readOf (Maybe.mapMaybe ManaAbility.manaProduced (Modal.allEffects (ActivatedAbility.modal ability)))
-   in ManaAbility.isManaAbility ability && not (Set.null (Set.intersection yieldReads manaPaymentSlots `Set.difference` Mana.pricedCostSlots (ActivatedAbility.cost ability)))
+   in ManaAbility.isManaAbility ability && not (Set.null (Set.difference (Set.intersection yieldReads manaPaymentSlots) (Mana.pricedCostSlots (ActivatedAbility.cost ability))))
 
 -- The slots Parun.Engine.Cost.payComponent's arms bind.
 manaPaymentSlots :: Set.Set SlotName.SlotName
@@ -637,9 +637,9 @@ manaEffectSlotOffends ability =
       unyielded clause = clause {Clause.effects = Seq.filter (Maybe.isNothing . ManaAbility.manaProduced) (Clause.effects clause)}
       otherReads mode =
         let stripped = mode {Mode.clauses = fmap unyielded (Mode.clauses mode)}
-         in Map.keysSet (Resolve.modeSlots stripped) `Set.difference` Resolve.definedSlots (Foldable.toList (Mode.allEffects stripped))
+         in Set.difference (Map.keysSet (Resolve.modeSlots stripped)) (Resolve.definedSlots (Foldable.toList (Mode.allEffects stripped)))
       everyRead = foldMap otherReads (Foldable.toList (Modal.modes modal) <> [Modal.sharedMode modal])
-   in ManaAbility.isManaAbility ability && not (Set.null (Set.intersection everyRead (manaPaymentSlots `Set.difference` manaPaymentAmountSlots)))
+   in ManaAbility.isManaAbility ability && not (Set.null (Set.intersection everyRead (Set.difference manaPaymentSlots manaPaymentAmountSlots)))
 
 -- CR 603.7 / 109.5: does this card arm a delayed ability "on your next turn"
 -- whose condition is not scoped to its controller's turn?
@@ -935,7 +935,7 @@ chosenSubtypeCardOffends face =
       printed = Seq.fromList (fmap ModeIndex.MkModeIndex [0 .. Modal.modeCount spell - 1])
       entwined = Monad.guard (not (null (Keyword.Engine.entwineCosts (Map.keysSet (Face.keywords face))))) *> [printed]
       together = Modal.selections (Set.fromList (Foldable.toList printed)) (Modal.selection spell) <> entwined
-      counted picked = sum (fmap count (Maybe.mapMaybe (`Modal.modeAtIndex` spell) (Foldable.toList picked)))
+      counted picked = sum (fmap count (Maybe.mapMaybe (\x -> Modal.modeAtIndex x spell) (Foldable.toList picked)))
       abilities = drop 1 (CardSpec.faceModals face) <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
    in any ((> 1) . counted) together || any (any ((> 0) . count) . Modal.modes) abilities
 
@@ -1442,7 +1442,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- whose spell cost declares X may read it there (Pin Collection);
         -- CR 107.3i's cast trigger likewise (Genesis Hydra).
         enteredX face ability =
-          if TriggeredAbility.condition ability `elem` [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.SpellCast SpellCast.self] && any CardSpec.declaresVariable (CardSpec.spellCostsOf face)
+          if elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.SpellCast SpellCast.self] && any CardSpec.declaresVariable (CardSpec.spellCostsOf face)
             then Set.singleton Binding.variableX
             else Set.empty
         -- Per face over withMinted, so a minted face inherits only what its OWN

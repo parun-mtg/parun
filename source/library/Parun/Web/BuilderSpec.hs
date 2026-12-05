@@ -67,12 +67,12 @@ spec s =
         Spec.describe s "view" $ do
           Spec.it s "names each colour filter by its colour, and every button" $ do
             let names = fmap Html.spoken (Html.elements (Text.pack "button") (Builder.view fresh))
-            Spec.assertEqWith s "colours" (filter (`elem` fmap (Text.pack . show) [minBound .. maxBound :: Color.Color]) names) (fmap Text.pack ["White", "Blue", "Black", "Red", "Green"])
+            Spec.assertEqWith s "colours" (filter (\x -> elem x (fmap (Text.pack . show) [minBound .. maxBound :: Color.Color])) names) (fmap Text.pack ["White", "Blue", "Black", "Red", "Green"])
             Spec.assertEqWith s "unnamed" (filter (Text.null . Text.strip) names) []
 
           Spec.it s "draws its colour filters and menus as the decks screen does" $ do
             let shown = page fresh
-            Spec.assertBool s (all (`Text.isInfixOf` shown) [Text.pack "class=\"colour-toggles\"", Text.pack "class=\"mana-value deck-menu\"", Text.pack "class=\"format deck-menu\""]) "restyled"
+            Spec.assertBool s (all (\x -> Text.isInfixOf x shown) [Text.pack "class=\"colour-toggles\"", Text.pack "class=\"mana-value deck-menu\"", Text.pack "class=\"format deck-menu\""]) "restyled"
 
         Spec.describe s "checked" $ do
           Spec.it s "holds the check's problems and the cards they name" $ do
@@ -90,7 +90,7 @@ spec s =
           Spec.it s "offers each format by its name, and the format chosen though no other is built for it" $ do
             let opened = Builder.open Nothing Text.empty (Text.pack "Format: commanderdraft\n1 Island\n") (Builder.new [Text.pack "commander", Text.pack "oldschool"])
                 shown = Html.toText (Builder.view opened)
-            Spec.assertEq s (fmap (`Text.isInfixOf` shown) [Text.pack "<option value=\"oldschool\">Old School</option>", Text.pack "<option value=\"commanderdraft\" selected=\"\">Commander Draft</option>"]) [True, True]
+            Spec.assertEq s (fmap (\x -> Text.isInfixOf x shown) [Text.pack "<option value=\"oldschool\">Old School</option>", Text.pack "<option value=\"commanderdraft\" selected=\"\">Commander Draft</option>"]) [True, True]
 
           Spec.it s "writes the format header, then the main deck by name" $ do
             let built = (tap (Builder.MkAdd DeckList.Main bolt) . tap (Builder.MkAdd DeckList.Main mountain) . tap (Builder.MkAdd DeckList.Main bolt)) constructed
@@ -164,7 +164,7 @@ spec s =
                 opened = tap Builder.MkToggleFilters narrowed
             Spec.assertEqWith s "folded" (Text.isInfixOf (Text.pack "class=\"filters\"") (page indexed), tapped "Filters" indexed) (True, Just Builder.MkToggleFilters)
             Spec.assertEqWith s "counted" (tapped "Filters \x00b7 2" narrowed) (Just Builder.MkToggleFilters)
-            Spec.assertEqWith s "open" (fmap (`Text.isInfixOf` page opened) [Text.pack "class=\"filters open\"", Text.pack "aria-expanded=\"true\""]) [True, True]
+            Spec.assertEqWith s "open" (fmap (\x -> Text.isInfixOf x (page opened)) [Text.pack "class=\"filters open\"", Text.pack "aria-expanded=\"true\""]) [True, True]
             Spec.assertEqWith s "closed" (Builder.filtersOpen (tap Builder.MkToggleFilters opened)) False
 
           Spec.it s "holds the deck's count and latest cards in a narrow screen's summary" $ do
@@ -178,7 +178,7 @@ spec s =
             let shown = Builder.view indexed
                 switched = tap Builder.MkToggleDeck indexed
             Spec.assertEqWith s "offered" (Html.labelled (Text.pack "button") (Text.pack "See deck") shown >>= \path -> Html.handler (Text.pack "click") path shown) (Just Builder.MkToggleDeck)
-            Spec.assertEqWith s "shown" (fmap (`Text.isInfixOf` page switched) [Text.pack "class=\"builder-body deck-shown\"", Text.pack "Back to cards"]) [True, True]
+            Spec.assertEqWith s "shown" (fmap (\x -> Text.isInfixOf x (page switched)) [Text.pack "class=\"builder-body deck-shown\"", Text.pack "Back to cards"]) [True, True]
 
           Spec.it s "shows the rules text of the card being read" $ do
             Spec.assertBool s (Text.isInfixOf (Text.pack "deals 3 damage") (page (Builder.update (Builder.MkRead bolt) Text.empty indexed))) "rules"
@@ -317,7 +317,7 @@ spec s =
 
           Spec.it s "offers every card, each set, and pasting a pool" $ do
             let shown = page indexed {Builder.sets = [(Text.pack "m10", Text.pack "Magic 2010")]}
-            Spec.assertBool s (all (`Text.isInfixOf` shown) [Text.pack "<option value=\"\" selected=\"\">Every card</option>", Text.pack "<option value=\"set:m10\">Magic 2010</option>", Text.pack "<option value=\"paste\">Paste a pool"]) "options"
+            Spec.assertBool s (all (\x -> Text.isInfixOf x shown) [Text.pack "<option value=\"\" selected=\"\">Every card</option>", Text.pack "<option value=\"set:m10\">Magic 2010</option>", Text.pack "<option value=\"paste\">Paste a pool"]) "options"
 
           Spec.it s "uses the pool pasted into its panel" $ do
             let shown = Builder.view (Builder.update Builder.MkPoolChoice (Text.pack "paste") indexed)
@@ -422,7 +422,7 @@ spec s =
             let once = tap (Builder.MkAdd Builder.planar (named "Akoum")) (tap (Builder.MkTarget Builder.planar) planechase)
                 shown = Builder.view once
             Spec.assertEq s (Builder.zoneOf Builder.planar (tap (Builder.MkAdd Builder.planar (named "Akoum")) once)) (Map.singleton (named "Akoum") 1)
-            Spec.assertEq s (fmap (Text.isInfixOf (Text.pack "disabled") . Html.toText) (Html.labelled (Text.pack "button") (Text.pack "Add Akoum") shown >>= (`Html.at` shown))) (Just True)
+            Spec.assertEq s (fmap (Text.isInfixOf (Text.pack "disabled") . Html.toText) (Html.labelled (Text.pack "button") (Text.pack "Add Akoum") shown >>= (\x -> Html.at x shown))) (Just True)
 
           Spec.it s "CR 901.3 searches a planar deck's cards for it, and only for it" $ do
             let offered builder = filter (\card' -> Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack ("Add " <> card')) (Builder.view builder))) ["Akoum", "Chaotic Aether", "Lightning Bolt", "Mountain"]

@@ -38,7 +38,7 @@ options descriptions arguments = do
 positionals :: (Stack.HasCallStack, Catch.MonadThrow m) => [String] -> Maybe Natural.Natural -> [String] -> m ()
 positionals required most given = do
   mapM_ (Exception.Extra.throw . MissingArgument.MkMissingArgument) . take 1 $ List.genericDrop (List.genericLength given :: Natural.Natural) required
-  mapM_ (Exception.Extra.throw . UnexpectedArgument.MkUnexpectedArgument) . take 1 $ foldMap (`List.genericDrop` given) most
+  mapM_ (Exception.Extra.throw . UnexpectedArgument.MkUnexpectedArgument) . take 1 $ foldMap (\x -> List.genericDrop x given) most
 
 -- | `--data DIR`, the directory a command reads parun's data from, the same
 -- on every command that reads it.

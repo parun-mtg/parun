@@ -51,7 +51,7 @@ spec s registry =
       -- Emperor.setUp's game, Nothing where it refuses the seating.
       emperorGame ts es = Emperor.setUp (teamsOf ts) (emperorsOf es) (game (Natural.length ts) GameSettings.plain)
       -- The teams and emperors at a range of 1 apiece.
-      withRanges ts es = withEmperors ts es `withRange` RangeOfInfluence.MkRangeOfInfluence (Map.fromList (fmap (\i -> (seat i, 1)) [0 .. Natural.length ts - 1]))
+      withRanges ts es = withRange (withEmperors ts es) (RangeOfInfluence.MkRangeOfInfluence (Map.fromList (fmap (\i -> (seat i, 1)) [0 .. Natural.length ts - 1])))
       withRange gs ranges = gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.rangeOfInfluence = ranges}}}
       -- The teams and emperors alone, with no range of influence.
       withEmperors ts es = game (Natural.length ts) GameSettings.plain {GameSettings.teams = teamsOf ts, GameSettings.emperors = emperorsOf es}

@@ -129,7 +129,7 @@ settleThreads named earlier threads = do
     Just order -> pure (Just order)
     Nothing
       | Damage.teamOrderMatters gs0 threads (Turn.activePlayers gs0) ->
-          Just <$> Record.inActiveTeamOrder (\now team -> Damage.teamOrderMatters now threads team) (filter (`elem` Game.stillPlaying gs0) (Game.apnapOrder gs0)) (\pid order -> pure (order <> [pid])) []
+          Just <$> Record.inActiveTeamOrder (\now team -> Damage.teamOrderMatters now threads team) (filter (\x -> elem x (Game.stillPlaying gs0)) (Game.apnapOrder gs0)) (\pid order -> pure (order <> [pid])) []
       | otherwise -> pure Nothing
   gs <- State.get
   let order = Maybe.fromMaybe (Game.apnapOrder gs) chosen

@@ -750,11 +750,11 @@ playersFor viewOf context gs =
       { Players.perspective = Filter.perspective context,
         Players.bound = Maybe.isJust (Filter.source context),
         Players.slotPlayers = slotPlayers context gs,
-        Players.slotObject = (`Filter.slotOneObject` context),
+        Players.slotObject = \x -> Filter.slotOneObject x context,
         Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot (Filter.slotObjects context)),
         Players.controllerOf = viewOf >=> Filter.controller,
         Players.ownerOf = viewOf >=> Filter.owner,
-        Players.acquisitionOf = (`Game.acquisitionOf` gs),
+        Players.acquisitionOf = \x -> Game.acquisitionOf x gs,
         Players.roster = Players.table (Filter.perspective context) gs,
         Players.reaches = const True
       }
@@ -786,11 +786,11 @@ historyPlayersFor viewOf context gs =
           { Players.perspective = Filter.perspective context,
             Players.bound = Maybe.isJust (Filter.source context),
             Players.slotPlayers = slotPlayers context gs,
-            Players.slotObject = (`Filter.slotOneObject` context),
+            Players.slotObject = \x -> Filter.slotOneObject x context,
             Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot (Filter.slotObjects context)),
             Players.controllerOf = viewOf >=> Filter.controller,
             Players.ownerOf = viewOf >=> Filter.owner,
-            Players.acquisitionOf = (`Game.acquisitionOf` gs),
+            Players.acquisitionOf = \x -> Game.acquisitionOf x gs,
             Players.roster = filter (\pid -> all (\you -> Game.wasInRangeOf you pid gs) reach) (GameState.seating gs),
             Players.reaches = const True
           }
@@ -2132,7 +2132,7 @@ snapshotRoster deploy zone home lapsed snapshot =
 -- CR 611.3a: is this ability granted, given the "as long as" clauses a sample
 -- recorded as lapsed? An ability with no clause always is.
 grantHeld :: Set.Set Condition.Condition -> ActivatedAbility.ActivatedAbility card ability -> Bool
-grantHeld lapsed = maybe True (`Set.notMember` lapsed) . ActivatedAbility.condition
+grantHeld lapsed = maybe True (\x -> Set.notMember x lapsed) . ActivatedAbility.condition
 
 -- CR 113.1a / 113.3: does a projection have any ability at all, given the
 -- kinds of activated ability its builder measured (CR 305.6's intrinsic one
@@ -2170,8 +2170,8 @@ characteristicsHaveAbility activated pc =
                   || not (null (PC.alternativeCosts pc))
                   || not (null (PC.additionalCosts pc))
                   || not (null (PC.additionalCostChoices pc))
-                  || any (`Set.member` PC.cardTypes pc) [CardType.Planeswalker, CardType.Battle]
-                  || (any (`Set.member` PC.cardTypes pc) [CardType.Instant, CardType.Sorcery] && not (null (Modal.modes (PC.spell pc))))
+                  || any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Planeswalker, CardType.Battle]
+                  || (any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Instant, CardType.Sorcery] && not (null (Modal.modes (PC.spell pc))))
               )
        )
 

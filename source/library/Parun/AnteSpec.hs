@@ -149,7 +149,7 @@ spec s registry = Spec.describe s "Ante" $ do
         drawingLast p = case p of
           Prompt.RandomObject candidates -> NonEmpty.last candidates
           _ -> S.identityAnswer p
-        printingsIn zone gs = fmap (`Game.printingOfObject` gs) (Game.zoneMembers zone S.alice gs)
+        printingsIn zone gs = fmap (\x -> Game.printingOfObject x gs) (Game.zoneMembers zone S.alice gs)
         after = S.runPure drawingLast before (Setup.anteFromLibraries [S.alice])
     case reverse (printingsIn Zone.Library before) of
       drawn : kept -> do
@@ -364,7 +364,7 @@ spec s registry = Spec.describe s "Ante" $ do
           arrived <- Event.changeZoneReturning Settle.none start Zone.Graveyard
           Monad.forM_ arrived (\gy -> Event.changeZone Settle.none gy Zone.Exile)
         after = S.runPure S.identityAnswer g1 twice
-        zoneNow gs = fmap Object.zone (Maybe.mapMaybe (`Game.lookupObject` gs) (Game.currentIncarnations start gs))
+        zoneNow gs = fmap Object.zone (Maybe.mapMaybe (\x -> Game.lookupObject x gs) (Game.currentIncarnations start gs))
     Spec.assertEqWith s "CR 400.7 it is followed into exile" (zoneNow after) [Zone.Exile]
     Spec.assertEqWith s "CR 800.4a and lost once it has left the game" (Game.currentIncarnations start (S.departs Departure.Type.Conceded S.alice after)) []
   -- CR 108.3: every card a game begins with is one card through every move,

@@ -338,7 +338,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- CR 107.3c: no card to define X leaves it undefined, and an answer
           -- outside the offer is rejected. A fence: Activatable's gate and the
           -- offer keep both out of reach, so no test observes it.
-          undefinedX = Cost.undefinedX pid srcId ability gs || maybe False (\offered -> maybe True (`notElem` offered) mDefining) definingCandidates
+          undefinedX = Cost.undefinedX pid srcId ability gs || maybe False (\offered -> maybe True (\y -> notElem y offered) mDefining) definingCandidates
       -- A withdrawal (CR 734.1) rewinds the activation at the gate below.
       xAnswer <-
         if Cost.hasVariable printedCost

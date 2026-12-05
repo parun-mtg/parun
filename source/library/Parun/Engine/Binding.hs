@@ -635,7 +635,7 @@ asWritten name = case name of
 -- data/scenarios/myr-welder-ignores-what-its-acquired-warden-exiled.json is
 -- the proof.
 nameAsRead :: Maybe AbilityName.AbilityName -> AbilityName.AbilityName -> AbilityName.AbilityName
-nameAsRead reader name = maybe name (`qualified` name) (pairOf reader)
+nameAsRead reader name = maybe name (\x -> qualified x name) (pairOf reader)
 
 -- | CR 603.7 / 613.1f: the delayed abilities a name stated inside the ability
 -- `reader` can mean, out of those its source declares. A reader acquired from

@@ -343,7 +343,7 @@ renumber :: Map.Map Natural.Natural Int -> Map.Map Natural.Natural Int -> String
 renumber ids stamps rendered =
   let number ranks after =
         let (digits, more) = span Char.isDigit after
-            written = case Read.readMaybe digits >>= (`Map.lookup` ranks) of
+            written = case Read.readMaybe digits >>= (\x -> Map.lookup x ranks) of
               Just rank -> show rank
               Nothing -> '?' : digits
          in written <> renumber ids stamps more
@@ -751,8 +751,8 @@ forbidden here gs pid loopTrail =
           firstSeen = minimum occurrences
           acted (_, _, action, _) = action /= Action.Pass
           involved = Set.fromList (fmap (\(_, who, _, _) -> who) (filter acted (Foldable.toList (Seq.drop firstSeen choices))))
-          named = List.find (`Set.member` involved) (Game.turnOrderFrom (TurnRegisters.activePlayer (GameState.turn gs)) gs)
-          made = fmap (\(there, _, action, completed) -> (there, action, completed)) (filter (\(_, who, _, _) -> who == pid) (Maybe.mapMaybe (`Seq.lookup` choices) occurrences))
+          named = List.find (\x -> Set.member x involved) (Game.turnOrderFrom (TurnRegisters.activePlayer (GameState.turn gs)) gs)
+          made = fmap (\(there, _, action, completed) -> (there, action, completed)) (filter (\(_, who, _, _) -> who == pid) (Maybe.mapMaybe (\x -> Seq.lookup x choices) occurrences))
           taken =
             Set.fromList
               (fmap (\(there, action, _) -> choiceKey there action) (filter (\(_, action, _) -> choiceless action) made))

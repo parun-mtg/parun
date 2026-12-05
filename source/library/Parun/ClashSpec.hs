@@ -90,7 +90,7 @@ spec s registry = Spec.describe s "Clash" $ do
     plains <- S.printingOf s registry "Plains"
     let (spell, before) = board swamp teeth giant bolt plains
         revealedTops = topOf S.alice before <> topOf S.bob before
-        isRevealedName g oid = fmap S.nameOf (Game.cardOf oid g) `elem` [Just (S.printingName giant), Just (S.printingName bolt)]
+        isRevealedName g oid = elem (fmap S.nameOf (Game.cardOf oid g)) [Just (S.printingName giant), Just (S.printingName bolt)]
         -- At each prompt that matters, carol's view of every library card named
         -- like a revealed one, and those cards' ids.
         watching :: Asked.Asked GameState.GameState r -> State.State [(String, [ObjectId.ObjectId], [Visibility.Type.Visibility])] r
@@ -112,7 +112,7 @@ spec s registry = Spec.describe s "Clash" $ do
     -- card, and still sees bob's, which stayed where it was.
     Spec.assertEqWith s "CR 701.20d at carol's discard prompt she sees bob's kept card and not alice's bottomed one" (fmap snd discarded) (Just [Visibility.Type.Obscured, Visibility.Type.Visible])
     -- Alice's card is a new object (CR 701.20d); bob's is the object it was.
-    Spec.assertEqWith s "CR 701.20d only the bottomed card is a new object" (fmap (filter (`elem` revealedTops) . fst) discarded) (Just (topOf S.bob before))
+    Spec.assertEqWith s "CR 701.20d only the bottomed card is a new object" (fmap (filter (\x -> elem x revealedTops) . fst) discarded) (Just (topOf S.bob before))
     -- The control, off the same run: before the cards moved, carol saw both.
     Spec.assertEqWith s "CR 701.20a at alice's clash prompt carol sees both revealed cards" (lookup "clash" (fmap (\(label, _, views) -> (label, views)) seen)) (Just [Visibility.Type.Visible, Visibility.Type.Visible])
     Spec.assertEqWith s "CR 701.30d carol discarded two" (length (Game.zoneMembers Zone.Graveyard S.carol after)) 2

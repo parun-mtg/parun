@@ -114,7 +114,7 @@ phraseJoining joining f named = case f of
       Just (initNames, lastName) <- List.unsnoc (fmap (cardType Singular) types),
       all isSupertypeFilter rest -> do
         parts <- traverse (\g -> phraseJoining joining g named) rest
-        let article = if Text.take 1 (Text.concat (take 1 (initNames <> [lastName]))) `Text.isInfixOf` Text.pack "aeiou" then "an " else "a "
+        let article = if Text.isInfixOf (Text.take 1 (Text.concat (take 1 (initNames <> [lastName])))) (Text.pack "aeiou") then "an " else "a "
             listed = Text.intercalate (Text.pack ", ") initNames <> Text.pack ", or " <> lastName
         pure (List.foldl' merge (noun (Text.pack "permanent") (Just (Text.pack "permanents"))) (parts <> [qualifier (Text.pack "that's " <> Text.pack article <> listed) (Text.pack "that are " <> listed)]))
   Filter.And fs -> do

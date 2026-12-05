@@ -82,7 +82,7 @@ matchNode node input = case node of
   Class ranges -> case input of
     x : xs | List.any (\(a, b) -> a <= x && x <= b) ranges -> [xs]
     _ -> []
-  Alternation branches -> concatMap (`matchNodes` input) branches
+  Alternation branches -> concatMap (\y -> matchNodes y input) branches
   Star inner -> star inner input
 
 -- | Only a repetition that CONSUMED input is repeated, so a group that matches

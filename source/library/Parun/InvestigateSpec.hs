@@ -124,7 +124,7 @@ investigateSpec s registry = Spec.describe s "Investigate" $ do
           -- hand and library together and so cannot tell "drawn" from "still
           -- in the library". The hand's own member is what says the Piker
           -- moved, and the emptied library is the other half of it.
-          Spec.assertEqWith s "alice drew the Goblin Piker" (fmap (`S.soleFaceName` after) (Game.zoneMembers Zone.Hand S.alice after)) [CardName.MkCardName $ Text.pack "Goblin Piker"]
+          Spec.assertEqWith s "alice drew the Goblin Piker" (fmap (\x -> S.soleFaceName x after) (Game.zoneMembers Zone.Hand S.alice after)) [CardName.MkCardName $ Text.pack "Goblin Piker"]
           Spec.assertEqWith s "and her library is empty" (length (Game.zoneMembers Zone.Library S.alice after)) 0
           Spec.assertBool s (not (S.onBattlefield clueId after)) "the Clue was sacrificed as a cost"
           -- CR 111.7: a token in any zone other than the battlefield ceases to
@@ -257,7 +257,7 @@ angelicSleuthSpec s registry = Spec.describe s "AngelicSleuth" $ do
     Spec.assertEqWith s "the Piker carries two +1/+1 counters" (S.counterOf CounterKind.PlusOnePlusOne victimId before) 2
     let (settled, after) = killAndResolve victimId before
     Spec.assertEqWith s "the trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
-    Spec.assertEqWith s "alice investigated: one Clue token" (fmap (`S.soleFaceName` after) (S.tokensOf after)) [CardName.MkCardName (Text.pack "Clue Token")]
+    Spec.assertEqWith s "alice investigated: one Clue token" (fmap (\x -> S.soleFaceName x after) (S.tokensOf after)) [CardName.MkCardName (Text.pack "Clue Token")]
     Spec.assertEqWith s "and the Piker is off the battlefield" (S.onBattlefield victimId after) False
     Spec.assertBool s (Set.member sleuthId (GameState.battlefield after)) "and the Sleuth itself is untouched"
   -- CR 603.4's "otherwise it does nothing", on a board differing from the
@@ -334,7 +334,7 @@ runeBrandJugglerSpec s registry = Spec.describe s "RuneBrandJuggler" $ do
   Spec.it s "CR 701.60b with nothing suspected the cost cannot be paid, though the creatures and the mana are the same" $ do
     (jugglerId, pikerId, bruteId, _, gs0) <- jugglerBoard s registry
     let entered = S.runPure decliningTargets gs0 (Engine.settleForPriority >> Stack.resolveTop >> Engine.settleForPriority)
-    Spec.assertEqWith s "the ETB was declined, so no creature is suspected" (fmap (`suspectedOf` entered) [pikerId, bruteId, jugglerId]) [Just False, Just False, Just False]
+    Spec.assertEqWith s "the ETB was declined, so no creature is suspected" (fmap (\x -> suspectedOf x entered) [pikerId, bruteId, jugglerId]) [Just False, Just False, Just False]
     case Activatable.abilitiesFor jugglerId entered of
       [ability] -> do
         -- NOT a mana or a timing failure: the case above answers True for the same
@@ -430,7 +430,7 @@ neighborhoodWatchSpec s registry =
           gs <- watching board
           let after = resolveDown decliningTargets gs
           Spec.assertEqWith s "the Watch drew nothing" (handSize after) 0
-          Spec.assertEqWith s "since no creature is suspected" (fmap (`suspectedOf` after) [pikerId, bruteId]) [Just False, Just False]
+          Spec.assertEqWith s "since no creature is suspected" (fmap (\x -> suspectedOf x after) [pikerId, bruteId]) [Just False, Just False]
         -- CR 701.60d: the Juggler aims at a Piker that is suspected already, so its
         -- suspect writes nothing and there is no event to trigger on.
         Spec.it s "CR 701.60d re-suspecting a suspected permanent draws nothing" $ do

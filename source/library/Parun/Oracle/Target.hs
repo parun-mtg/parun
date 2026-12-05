@@ -307,7 +307,7 @@ counting context c =
           p <- Filter.counted <$> Filter.phrase (Filter.Type.And rest) (keyword context)
           (placed, fallback, ms) <- case (zone, whose, controllers) of
             (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, []) ->
-              let nowhere = null (Filter.qualifiers p) && not (any (`elem` [Filter.Type.IsAttacking Nothing, Filter.Type.IsBlocking Nothing]) rest)
+              let nowhere = null (Filter.qualifiers p) && not (any (\x -> elem x [Filter.Type.IsAttacking Nothing, Filter.Type.IsBlocking Nothing]) rest)
                in [ ( Filter.merge
                         p
                         ( Filter.MkPhrase
@@ -426,7 +426,7 @@ object context determiner ref = case ref of
             after <- traverse (Filter.agreeing Filter.Plural) (Filter.qualifiers p)
             let wording' = Text.unwords (Text.pack "each " <> text : after)
             ( do
-                Monad.guard (wording' `notElem` fmap wording whole)
+                Monad.guard (notElem wording' (fmap wording whole))
                 [MkReference wording' [] Filter.Plural []]
               )
           -- "each creature you control other than this creature" (Dawnstrike

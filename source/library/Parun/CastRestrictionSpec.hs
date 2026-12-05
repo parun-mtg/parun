@@ -2719,7 +2719,7 @@ hinataSpec s registry = Spec.describe s "Hinata, Dawn-Crowned" $ do
         answer prompt = case prompt of
           Prompt.ChooseModes {} -> Seq.fromList (fmap ModeIndex.MkModeIndex [0, 2])
           Prompt.ChooseTargets _ _ _ sets ->
-            fmap (\(_, legal) -> Set.filter (\r -> Recipient.objectOf r `elem` [Just deadPiker, Just castPiker]) legal) sets
+            fmap (\(_, legal) -> Set.filter (\r -> elem (Recipient.objectOf r) [Just deadPiker, Just castPiker]) legal) sets
           _ -> S.identityAnswer prompt
         after = S.runPure answer board (S.cast S.alice commandId)
     Spec.assertBool s (S.castable S.alice commandId board) "CR 601.2 the cast is offered on an Island and a Plains"

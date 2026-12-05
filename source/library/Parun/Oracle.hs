@@ -212,7 +212,7 @@ described face =
         <> each Enchant (Continuous.enchant context) (Face.enchant face)
         <> each DefiningPowerToughness (Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
-        <> grouped Static (filter (`notElem` statics) (Face.staticAbilities face), filter (`notElem` combat) (Face.combatRestrictions face)) joint
+        <> grouped Static (filter (\y -> notElem y statics) (Face.staticAbilities face), filter (\y -> notElem y combat) (Face.combatRestrictions face)) joint
         <> each Static (Continuous.static context attached (Face.enchant face)) statics
         <> each Replacement (Replacement.replacement context) (Face.replacementEffects face)
         <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)

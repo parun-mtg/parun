@@ -503,7 +503,7 @@ actionOf r reply = do
   Monad.guard (Question.kind q == Text.pack "ChooseAction")
   i <- Protocol.naturalOf reply >>= Natural.toInt
   option <- Protocol.arrayOf (Question.offer q) >>= Maybe.listToMaybe . drop i
-  if Web.Question.isPass option then pure (Text.pack "pass") else fmap (`Offer.actionPhrase` option) (Request.view r)
+  if Web.Question.isPass option then pure (Text.pack "pass") else fmap (\x -> Offer.actionPhrase x option) (Request.view r)
 
 -- | A phrase's leading verb in the third person: "cast Shock" as "casts Shock".
 thirdPerson :: Text.Text -> Text.Text

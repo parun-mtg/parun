@@ -162,7 +162,7 @@ drawHand :: PlayerId.PlayerId -> Numeric.Natural.Natural -> Game.Type.Game [Obje
 drawHand pid size = do
   before <- State.gets (Game.zoneMembers Zone.Hand pid)
   Monad.replicateM_ (Natural.toIntSaturating size) (drawOpeningCard pid)
-  State.gets (filter (`notElem` before) . Game.zoneMembers Zone.Hand pid)
+  State.gets (filter (\x -> notElem x before) . Game.zoneMembers Zone.Hand pid)
 
 -- CR 103.5b / CR 103.6: every action the cards in this player's hand grant from
 -- the window `field` names, keyed by the granting card AND which of that card's

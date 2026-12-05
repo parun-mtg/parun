@@ -103,7 +103,7 @@ meld settle controller victims resultCard tapState = do
       State.modify' (\g -> Foldable.foldl' Leave.forgetObject g (fmap fst melding))
       -- CR 108.3: each card as it was, read off the board before forgetObject
       -- above.
-      let cards = fmap (\(oid, pid) -> maybe (ComponentCard.MkComponentCard pid Nothing Nothing) (`Game.componentCardOf` pid) (Game.lookupObject oid gs)) melding
+      let cards = fmap (\(oid, pid) -> maybe (ComponentCard.MkComponentCard pid Nothing Nothing) (\x -> Game.componentCardOf x pid) (Game.lookupObject oid gs)) melding
           mkObj ts =
             -- CR 110.2, sentence 1: a permanent's owner is the owner of the
             -- card that represents it, which for a melded permanent is the

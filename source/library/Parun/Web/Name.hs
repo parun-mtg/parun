@@ -126,11 +126,11 @@ wired = listed Monad.<=< onWire
 free :: [Maybe Name] -> [Text.Text]
 free held =
   let taken = fmap (Text.toCaseFold . text) (Maybe.catMaybes held)
-   in filter (\t -> Text.toCaseFold t `notElem` taken) roster
+   in filter (\t -> notElem (Text.toCaseFold t) taken) roster
 
 -- | The listed name a draw of `r` (any number) picks of those no seat of
 -- these holds ('free'); none once every one is held.
 drawn :: Int -> [Maybe Name] -> Maybe Name
 drawn r held = case free held of
   [] -> Nothing
-  names -> MkListed <$> Maybe.listToMaybe (drop (r `mod` length names) names)
+  names -> MkListed <$> Maybe.listToMaybe (drop (mod r (length names)) names)

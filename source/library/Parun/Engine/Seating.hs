@@ -36,7 +36,7 @@ misseated gs =
            in case Maybe.listToMaybe
                 ( do
                     ((seat, team), earlier) <- zip opened (List.inits opened)
-                    Monad.guard (team `elem` fmap snd earlier)
+                    Monad.guard (elem team (fmap snd earlier))
                     pure seat
                 ) of
                 Just seat -> Just seat
@@ -78,7 +78,7 @@ emperorFault gs =
               pure (team, members team)
           )
       firstOf team = Maybe.listToMaybe (members team)
-      size = maybe 0 length (Maybe.listToMaybe seats >>= Teams.teamOf teams >>= (`Map.lookup` byTeam))
+      size = maybe 0 length (Maybe.listToMaybe seats >>= Teams.teamOf teams >>= (\x -> Map.lookup x byTeam))
       ownEmperor team = case Map.lookup team emperors of
         Just emperor -> Teams.teamOf teams emperor == Just team
         Nothing -> False

@@ -73,11 +73,11 @@ spec s registry = Spec.describe s "SpaceSculptor" $ do
               }
             Engine.settleForPriority
         (askedWithout, without) = run picks g3 Engine.settleForPriority
-    Spec.assertEqWith s "each creature is in the sector its controller chose" (fmap (`sectorsOf` after) [mine, bobs, carols]) [[Designation.GammaSector], [Designation.BetaSector], [Designation.AlphaSector]]
+    Spec.assertEqWith s "each creature is in the sector its controller chose" (fmap (\x -> sectorsOf x after) [mine, bobs, carols]) [[Designation.GammaSector], [Designation.BetaSector], [Designation.AlphaSector]]
     Spec.assertEqWith s "bob and carol choose before alice, who controls the Beleren" asked [(S.bob, bobs), (S.carol, carols), (S.alice, mine)]
     Spec.assertEqWith s "the opponents themselves in APNAP order (CR 101.4)" askedCarolFirst [(S.carol, carols), (S.bob, bobs), (S.alice, mine)]
     Spec.assertEqWith s "without a sculptor nobody is asked" askedWithout []
-    Spec.assertEqWith s "and nothing is in a sector" (fmap (`sectorsOf` without) [mine, bobs, carols]) [[], [], []]
+    Spec.assertEqWith s "and nothing is in a sector" (fmap (\x -> sectorsOf x without) [mine, bobs, carols]) [[], [], []]
 
   -- The -1 over two sectors: bob's two creatures are in beta, alice's in alpha.
   -- Beta is not the prompt's default answer (alpha is), so an ignored answer
@@ -90,8 +90,8 @@ spec s registry = Spec.describe s "SpaceSculptor" $ do
     withAbilities s registry $ \(_, minus1, _) -> do
       let picks = Map.fromList [(mine, Designation.AlphaSector), (bobs1, Designation.BetaSector), (bobs2, Designation.BetaSector), (beleren, Designation.BetaSector)]
           (asked, after) = run picks board (Engine.settleForPriority >> Activate.activateAbility S.alice beleren minus1 >> Stack.resolveTop >> Engine.settleForPriority)
-      Spec.assertEqWith s "the two beta creatures get a counter and the alpha one none" (fmap (`plusCounters` after) [bobs1, bobs2, mine]) [1, 1, 0]
-      Spec.assertBool s ((S.alice, beleren) `elem` asked) "alice is asked which sector"
+      Spec.assertEqWith s "the two beta creatures get a counter and the alpha one none" (fmap (\x -> plusCounters x after) [bobs1, bobs2, mine]) [1, 1, 0]
+      Spec.assertBool s (elem (S.alice, beleren) asked) "alice is asked which sector"
 
   -- The -5, with the Beleren GONE before it resolves: CR 702.158b keeps the
   -- sectors while "an ability whose source has space sculptor" is on the stack,
@@ -110,7 +110,7 @@ spec s registry = Spec.describe s "SpaceSculptor" $ do
             Engine.settleForPriority
             Stack.resolveTop
             Engine.settleForPriority
-      Spec.assertEqWith s "the two gamma creatures are destroyed and the beta one is not" (fmap (`onBattlefield` after) [mine, bobs1, bobs2]) [False, False, True]
+      Spec.assertEqWith s "the two gamma creatures are destroyed and the beta one is not" (fmap (\x -> onBattlefield x after) [mine, bobs1, bobs2]) [False, False, True]
       Spec.assertEqWith s "and the survivor's sector ends with the ability" (sectorsOf bobs2 after) []
 
   -- CR 702.158b's ending, and the moment it is read: a Beleren destroyed ends
@@ -127,7 +127,7 @@ spec s registry = Spec.describe s "SpaceSculptor" $ do
           mapM_ (\oid -> Event.changeZone Settle.none oid Zone.Battlefield) returned
         (askedFlickered, _) = run picks board (Engine.settleForPriority >> flicker >> Engine.settleForPriority)
         (askedStill, _) = run picks board (Engine.settleForPriority >> Engine.settleForPriority)
-    Spec.assertEqWith s "the Beleren gone, nothing is in a sector" (fmap (`sectorsOf` destroyed) [mine, bobs]) [[], []]
+    Spec.assertEqWith s "the Beleren gone, nothing is in a sector" (fmap (\x -> sectorsOf x destroyed) [mine, bobs]) [[], []]
     Spec.assertEqWith s "the Beleren flickered, each creature is asked again" askedFlickered [(S.bob, bobs), (S.alice, mine), (S.bob, bobs), (S.alice, mine)]
     Spec.assertEqWith s "the Beleren left alone, each is asked once" askedStill [(S.bob, bobs), (S.alice, mine)]
 
@@ -215,4 +215,4 @@ plusCounters :: ObjectId.ObjectId -> GameState.GameState -> Integer
 plusCounters oid gs = maybe 0 (toInteger . Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
 
 onBattlefield :: ObjectId.ObjectId -> GameState.GameState -> Bool
-onBattlefield oid gs = oid `elem` GameState.battlefield gs
+onBattlefield oid gs = elem oid (GameState.battlefield gs)

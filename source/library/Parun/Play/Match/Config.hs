@@ -77,7 +77,7 @@ applyFlag config flag =
         Flag.Positions s -> set o {MatchOptions.positions = Just s}
         Flag.Samples s -> perSeat "a number of samples" (Monad.mfilter (> 0) . Read.readMaybe) (\n b -> b {SearchBudget.samples = n}) s
         Flag.Save s -> set o {MatchOptions.save = Just s}
-        Flag.Search s -> CommandLine.orInvalid ("not a seat: " <> s) (Monad.mfilter (`elem` seats) (Read.readMaybe s)) >>= \n -> set o {MatchOptions.searching = Set.insert n (MatchOptions.searching o)}
+        Flag.Search s -> CommandLine.orInvalid ("not a seat: " <> s) (Monad.mfilter (\y -> elem y seats) (Read.readMaybe s)) >>= \n -> set o {MatchOptions.searching = Set.insert n (MatchOptions.searching o)}
         Flag.Seed s -> CommandLine.orInvalid ("not a seed: " <> s) (Key.fromHex (Text.pack s)) >>= \k -> set o {MatchOptions.seed = Just k}
         Flag.Turns s -> perSeat "a number of turns" Read.readMaybe (\n b -> b {SearchBudget.turns = n}) s
         Flag.Weights s -> weighed (Just . Right) s
@@ -125,7 +125,7 @@ seats = [1, 2]
 -- | A seat, 1 or 2, and the value it prefixes with `=`.
 seated :: String -> Maybe (Natural.Natural, String)
 seated s = case break (== '=') s of
-  (seat, '=' : value) | Just n <- Monad.mfilter (`elem` seats) (Read.readMaybe seat) -> Just (n, value)
+  (seat, '=' : value) | Just n <- Monad.mfilter (\x -> elem x seats) (Read.readMaybe seat) -> Just (n, value)
   _ -> Nothing
 
 -- | `parun match` as tab completion sees it.

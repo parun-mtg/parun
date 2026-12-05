@@ -91,7 +91,7 @@ reassemble gainControl pid oids = Monad.forM_ oids $ \oid -> do
   Monad.when (Set.member oid (GameState.battlefield before)) $ do
     let held = Projection.controllerOf oid before == Just pid
         current = maybe Set.empty (Set.filter Sector.isSprocket . Object.designations) (Game.lookupObject oid before)
-        offered = if held then filter (`Set.notMember` current) (NonEmpty.toList Sector.sprockets) else NonEmpty.toList Sector.sprockets
+        offered = if held then filter (\x -> Set.notMember x current) (NonEmpty.toList Sector.sprockets) else NonEmpty.toList Sector.sprockets
     Monad.unless held (gainControl oid)
     after <- State.get
     Monad.when (Set.member oid (GameState.battlefield after) && Projection.controllerOf oid after == Just pid) $ do
@@ -138,5 +138,5 @@ crank pid = do
     -- crank, a turn-based action, has no source of its own to name.
     first : _ -> do
       chosen <- Game.choose (Prompt.ChooseAnyNumber (Decide.deciderFor pid moved) pid first AnyNumberOf.ToCrank candidates Nothing Seq.empty)
-      Monad.forM_ (filter (`Set.member` chosen) candidates) $ \oid ->
+      Monad.forM_ (filter (\x -> Set.member x chosen) candidates) $ \oid ->
         State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Crank oid Nothing)))

@@ -833,7 +833,7 @@ fromArtifacts = Keyword.Protection Protection.MkProtection {Protection.quality =
 preferTarget :: [Recipient.Recipient] -> Prompt.Prompt r -> r
 preferTarget wanted p = case p of
   Prompt.ChooseTargets _ _ _ sets ->
-    fmap (\(_, legal) -> maybe Set.empty Set.singleton (List.find (`Set.member` legal) wanted)) sets
+    fmap (\(_, legal) -> maybe Set.empty Set.singleton (List.find (\x -> Set.member x legal) wanted)) sets
   _ -> S.identityAnswer p
 
 -- Tower of the Magistrate's second ability, activated at `victim` and resolved
@@ -1984,7 +1984,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     -- Emblem Forge's artifact goes out and is tapped for it (forgedBoard).
     forge <- S.printingOf s registry "Synthetic Emblem Forge"
     let forged = forgedBoard forge gs
-    Spec.assertEqWith s "but her emblem in the command zone stays colourless (CR 114.3)" (fmap (`Projection.colorsOf` forged) (Set.toList (GameState.command forged))) [Set.empty]
+    Spec.assertEqWith s "but her emblem in the command zone stays colourless (CR 114.3)" (fmap (\x -> Projection.colorsOf x forged) (Set.toList (GameState.command forged))) [Set.empty]
 
   -- CR 113.1c's exclusion on the same two off-battlefield sets, the emblem
   -- assertion's sibling: an activated ability on the stack is neither a card
@@ -2005,7 +2005,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
       ping : _ -> do
         let pinged = snd (Engine.runGamePure (aimAtCreature victimId) g3 (Activate.activateAbility S.alice sorcererId ping))
         Spec.assertEqWith s "the blue Sorcerer is white, so Celestial Dawn is live" (Projection.colorsOf sorcererId pinged) (Set.singleton Color.White)
-        Spec.assertEqWith s "but its ability on the stack stays colourless" (fmap (`Projection.colorsOf` pinged) (filter (`Game.isAbility` pinged) (TurnRegisters.stack (GameState.turn pinged)))) [Set.empty]
+        Spec.assertEqWith s "but its ability on the stack stays colourless" (fmap (\x -> Projection.colorsOf x pinged) (filter (\x -> Game.isAbility x pinged) (TurnRegisters.stack (GameState.turn pinged)))) [Set.empty]
 
   Spec.it s "CR 613.8 Urborg's stripped ability adds no Swamp to a Forest (Blood Moon older)" $ do
     forest <- S.printingOf s registry "Forest"
@@ -4004,7 +4004,7 @@ exchangeAnswer one two p = case p of
   _ -> S.identityAnswer p
 
 isOneOf :: Set.Set ObjectId.ObjectId -> Recipient.Recipient -> Bool
-isOneOf wanted r = maybe False (`Set.member` wanted) (Recipient.objectOf r)
+isOneOf wanted r = maybe False (\x -> Set.member x wanted) (Recipient.objectOf r)
 
 -- Activates the ability of ONE named permanent at bob's face, once: after the
 -- activation its {T} is paid and the same action is no longer legal, so the
@@ -4262,7 +4262,7 @@ fullTextSpec s registry = Spec.describe s "HasFullText" $ do
     let (pikerId, b0) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
         (_, asAnafenza) = fullTextBoard shapeshifter anafenza b0
         (_, asSorcerer) = fullTextBoard shapeshifter sorcerer b0
-        kill = S.runPure S.identityAnswer `flip` Event.destroy Settle.none Regenerability.Regenerable [pikerId]
+        kill = flip (S.runPure S.identityAnswer) (Event.destroy Settle.none Regenerability.Regenerable [pikerId])
     Spec.assertEqWith s "CR 612.6 bob's Piker is exiled, not put in his graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob (kill asAnafenza))) 0
     Spec.assertEqWith s "with the Sorcerer on top it reaches his graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob (kill asSorcerer))) 1
 

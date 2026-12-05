@@ -77,7 +77,7 @@ isDungeon oid gs = Set.member CardType.Dungeon (Projection.cardTypesOf oid gs)
 -- can leave two, and `enter` took CR 309.4a's single marker off the other.
 inDungeon :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 inDungeon pid gs =
-  let dungeons = filter (`isDungeon` gs) (Game.zoneMembers Zone.Command pid gs)
+  let dungeons = filter (\x -> isDungeon x gs) (Game.zoneMembers Zone.Command pid gs)
       marked oid = Maybe.isJust (Object.ventureRoom =<< Game.lookupObject oid gs)
    in Maybe.listToMaybe (filter marked dungeons <> dungeons)
 

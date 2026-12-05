@@ -665,7 +665,7 @@ upToOneSpec s registry = Spec.describe s "CR 122.5 moving up to one counter off 
     -- THE GAMEPLAY-LEVEL ASSERTION: one batch of two grown by one, not two
     -- batches of one grown by one apiece.
     Spec.assertEqWith s "the two +1/+1 counters arrived as one batch, so Hardened Scales grew them once" (pairOn destination after) (3, 10)
-    Spec.assertEqWith s "and the givers are down exactly one apiece, the replacement having grown the arrival and not the departure" (fmap (`pairOn` after) [alicePiker, bobWall, carolWall]) [(3, 3), (5, 1), (6, 0)]
+    Spec.assertEqWith s "and the givers are down exactly one apiece, the replacement having grown the arrival and not the departure" (fmap (\x -> pairOn x after) [alicePiker, bobWall, carolWall]) [(3, 3), (5, 1), (6, 0)]
 
 -- Goldberry, River-Daughter's SECOND ability, the one this group exists for:
 --
@@ -847,7 +847,7 @@ groupDestinationSpec s registry = Spec.describe s "CR 122.5 moving counters onto
   Spec.it s "the player spreads counters unevenly over some of the other creatures" $ do
     built <- board (S.addCounter CounterKind.PlusOnePlusOne 5)
     let (ancientId, aliceWall, alicePiker, bobWall, before) = built
-    Spec.assertEqWith s "the Ancient bears five +1/+1 counters and the others none" (fmap (`plussed` before) [ancientId, aliceWall, alicePiker, bobWall]) [5, 0, 0, 0]
+    Spec.assertEqWith s "the Ancient bears five +1/+1 counters and the others none" (fmap (\x -> plussed x before) [ancientId, aliceWall, alicePiker, bobWall]) [5, 0, 0, 0]
     let wanted =
           Map.fromList
             [ (aliceWall, Map.singleton CounterKind.PlusOnePlusOne 3),
@@ -855,7 +855,7 @@ groupDestinationSpec s registry = Spec.describe s "CR 122.5 moving counters onto
             ]
         (_, _, _, _, (asked, offered), after) = begin wanted built
     -- THE GAMEPLAY-LEVEL ASSERTIONS, ahead of the prompt count.
-    Spec.assertEqWith s "three counters landed on alice's Wall, one on bob's, none on the Piker, and the Ancient kept one" (fmap (`plussed` after) [ancientId, aliceWall, alicePiker, bobWall]) [1, 3, 0, 1]
+    Spec.assertEqWith s "three counters landed on alice's Wall, one on bob's, none on the Piker, and the Ancient kept one" (fmap (\x -> plussed x after) [ancientId, aliceWall, alicePiker, bobWall]) [1, 3, 0, 1]
     Spec.assertEqWith s "and the recipients offered were the three other creatures, bob's included and the Ancient itself not" (offered, Set.member ancientId offered) (Set.fromList [aliceWall, alicePiker, bobWall], False)
     Spec.assertEqWith s "and one distribution was asked for" asked 1
   -- The same board differing in exactly ONE thing, the answer: an allocation onto
@@ -871,7 +871,7 @@ groupDestinationSpec s registry = Spec.describe s "CR 122.5 moving counters onto
               (aliceWall, Map.singleton CounterKind.PlusOnePlusOne 1)
             ]
         (_, _, _, _, _, after) = begin wanted built
-    Spec.assertEqWith s "only the one counter aimed at a real recipient crossed" (fmap (`plussed` after) [ancientId, aliceWall, alicePiker, bobWall]) [4, 1, 0, 0]
+    Spec.assertEqWith s "only the one counter aimed at a real recipient crossed" (fmap (\x -> plussed x after) [ancientId, aliceWall, alicePiker, bobWall]) [4, 1, 0, 0]
   -- CR 609.3's "only as much as possible" over a group: an answer asking for more
   -- counters than the Ancient holds is clamped in the order the recipients were
   -- offered, so five counters cross and no sixth is invented.
@@ -885,7 +885,7 @@ groupDestinationSpec s registry = Spec.describe s "CR 122.5 moving counters onto
               (bobWall, Map.singleton CounterKind.PlusOnePlusOne 4)
             ]
         (_, _, _, _, _, after) = begin wanted built
-    Spec.assertEqWith s "the Ancient is emptied and exactly its five counters landed" (plussed ancientId after, sum (fmap (`plussed` after) [aliceWall, alicePiker, bobWall])) (0, 5)
+    Spec.assertEqWith s "the Ancient is emptied and exactly its five counters landed" (plussed ancientId after, sum (fmap (\x -> plussed x after) [aliceWall, alicePiker, bobWall])) (0, 5)
   -- "Any number" includes none whatever the destination looks like, so an answer
   -- allocating nothing leaves every counter where it was -- and the question was
   -- still a question.
@@ -893,7 +893,7 @@ groupDestinationSpec s registry = Spec.describe s "CR 122.5 moving counters onto
     built <- board (S.addCounter CounterKind.PlusOnePlusOne 5)
     let (ancientId, aliceWall, alicePiker, bobWall, _) = built
         (_, _, _, _, (asked, _), after) = begin Map.empty built
-    Spec.assertEqWith s "the Ancient kept all five and the other creatures got none" (fmap (`plussed` after) [ancientId, aliceWall, alicePiker, bobWall]) [5, 0, 0, 0]
+    Spec.assertEqWith s "the Ancient kept all five and the other creatures got none" (fmap (\x -> plussed x after) [ancientId, aliceWall, alicePiker, bobWall]) [5, 0, 0, 0]
     Spec.assertEqWith s "and it was asked anyway, none being one of the distributions" asked 1
   -- Rule 122.5's second impossibility over a group: an Ancient bearing no counter
   -- of the named kind has nothing to spread, so no distribution is asked for
@@ -902,7 +902,7 @@ groupDestinationSpec s registry = Spec.describe s "CR 122.5 moving counters onto
     built <- board (const id)
     let (ancientId, aliceWall, alicePiker, bobWall, _) = built
         (_, _, _, _, (asked, _), after) = begin Map.empty built
-    Spec.assertEqWith s "nothing moved" (fmap (`plussed` after) [ancientId, aliceWall, alicePiker, bobWall]) [0, 0, 0, 0]
+    Spec.assertEqWith s "nothing moved" (fmap (\x -> plussed x after) [ancientId, aliceWall, alicePiker, bobWall]) [0, 0, 0, 0]
     Spec.assertEqWith s "and with nothing to spread the player was not asked" asked 0
 
 -- Synthetic Ancient Redistributor {3}{G} Creature - Elemental 0/4,
@@ -989,7 +989,7 @@ settledBatchSpec s registry = Spec.describe s "CR 122.5 moving a settled batch, 
       floorAbility = 0 :: Int
       everyAbility = 1 :: Int
       twoAbility = 2 :: Int
-      tallies after = fmap (`pairOn` after)
+      tallies after = fmap (\x -> pairOn x after)
   -- "Move all +1/+1 counters": all five cross, THREE and TWO as the player said,
   -- the shield counters stay, and the batch was asked as one the answer must
   -- carry whole.
@@ -1008,7 +1008,7 @@ settledBatchSpec s registry = Spec.describe s "CR 122.5 moving a settled batch, 
     Spec.assertEqWith
       s
       "the Redistributor gave up all five +1/+1 counters, bob's Wall got none, and alice's creatures got five between them"
-      (fst (pairOn selfId after), fst (pairOn bobWall after), sum (fmap (fst . (`pairOn` after)) [aliceWall, alicePiker]))
+      (fst (pairOn selfId after), fst (pairOn bobWall after), sum (fmap (fst . (\x -> pairOn x after)) [aliceWall, alicePiker]))
       (0, 0, 5)
   -- A lone other creature makes the group one object, so the move is movePair's
   -- single-destination road: the batch lands whole and no distribution is asked.
@@ -1036,7 +1036,7 @@ settledBatchSpec s registry = Spec.describe s "CR 122.5 moving a settled batch, 
         Spec.assertEqWith
           s
           "one +1/+1 counter left the Redistributor and landed on one of alice's creatures"
-          (pairOn selfId after, fst (pairOn bobWall after), sum (fmap (fst . (`pairOn` after)) [aliceWall, alicePiker]))
+          (pairOn selfId after, fst (pairOn bobWall after), sum (fmap (fst . (\x -> pairOn x after)) [aliceWall, alicePiker]))
           ((4, 2), 0, 1)
       Nothing -> Spec.assertFailure s "expected the Redistributor to offer its printed activated abilities"
   -- "Move all counters": both kinds' whole tallies, wherever the player sent each.
@@ -1108,7 +1108,7 @@ scattererSpec s registry = Spec.describe s "CR 122.5 moving counters of a kind t
         [] -> Nothing
       twoOfOneKind = 0 :: Int
       upToOne = 1 :: Int
-      tallies after = fmap (`pairOn` after)
+      tallies after = fmap (\y -> pairOn y after)
       missing :: m x
       missing = Spec.assertFailure s "expected the Scatterer to offer its printed activated abilities"
   -- "Two counters of one kind": the player picks +1/+1 and spreads the two.
@@ -1130,7 +1130,7 @@ scattererSpec s registry = Spec.describe s "CR 122.5 moving counters of a kind t
         Spec.assertEqWith
           s
           "two +1/+1 counters left the Scatterer for alice's creatures, and its shield counter stayed"
-          (pairOn selfId after, sum (fmap (fst . (`pairOn` after)) [aliceWall, alicePiker]), sum (fmap (snd . (`pairOn` after)) [aliceWall, alicePiker, bobWall]))
+          (pairOn selfId after, sum (fmap (fst . (\y -> pairOn y after)) [aliceWall, alicePiker]), sum (fmap (snd . (\y -> pairOn y after)) [aliceWall, alicePiker, bobWall]))
           ((1, 1), 2, 0)
       Nothing -> missing
   -- CR 609.3: the one shield counter is all of that kind there is, so picking it

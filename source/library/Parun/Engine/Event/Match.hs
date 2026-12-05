@@ -412,7 +412,7 @@ attackCompanyHolds context board gs attacker company d = case company of
   AttackCompany.Alone AloneAmong.EveryAttacker -> AttackerDeclared.count d == 1
   -- CR 506.6: a player, and no other creature declared attacking that player.
   AttackCompany.Alone AloneAmong.AttackersOfItsPlayer -> case AttackerDeclared.target d of
-    AttackTarget.OfPlayer attacked -> AttackTarget.OfPlayer attacked `notElem` Map.elems (Map.delete attacker (declaredTargets gs))
+    AttackTarget.OfPlayer attacked -> notElem (AttackTarget.OfPlayer attacked) (Map.elems (Map.delete attacker (declaredTargets gs)))
     _ -> False
   -- Each companion is read off the declaration's board sample (admittedAt, CR
   -- 603.10), so one CR 704.5g has destroyed since still has its power.
@@ -460,7 +460,7 @@ answersEffectCrossing blocker before after = Set.lookupMin (Set.difference after
 blocks :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> BlockTrigger.BlockTrigger -> GameEvent.GameEvent -> Bool
 blocks context board gs (BlockTrigger.MkBlockTrigger role creature count _ _) event =
   let admits = Event.Binding.admittedAt context board gs
-      tally others = Natural.length . Set.filter (`admits` others)
+      tally others = Natural.length . Set.filter (\x -> admits x others)
    in case (role, count, event) of
         -- CR 509.3a: the GROUPED event, which is that rule's "generally ...
         -- only once each combat for that creature, even if it blocks multiple
@@ -1138,7 +1138,7 @@ bearerBoard gs bearer group looksBack =
 -- The game filed immediately after `entrant` entered the battlefield, or the
 -- live game for an entry none is filed for.
 atEntry :: GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
-atEntry gs entrant = maybe gs (`gameAfter` gs) (Game.entryGroup entrant gs)
+atEntry gs entrant = maybe gs (\x -> gameAfter x gs) (Game.entryGroup entrant gs)
 
 -- The game Event.Trigger.fileBoards filed immediately after the events of
 -- `group` (Snapshots.boardAfterEvent), or `live` for a group none is filed for
@@ -1395,14 +1395,14 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               && case DamageTrigger.frequency watched of
                 TriggerFrequency.EveryTime -> True
                 TriggerFrequency.FirstTimeEachTurn ->
-                  let matched = if event `elem` groupEvents then groupEvents else [event]
+                  let matched = if elem event groupEvents then groupEvents else [event]
                       judged e = case DamageTrigger.actor watched of
                         ActingPermanent.Self -> True
                         ActingPermanent.Matching f -> Filter.matches bearerContext (Filter.dealtByView e) f
                       first e = DamageEvent.source e == DamageEvent.source ev && dealtTo watched e && judged e
                    in maybe
                         True
-                        (\e -> GameEvent.DamageDealt e `elem` matched)
+                        (\e -> elem (GameEvent.DamageDealt e) matched)
                         ( Foldable.find
                             first
                             ( do
@@ -1558,10 +1558,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                   admits discarded && case frequency of
                     TriggerFrequency.EveryTime -> True
                     TriggerFrequency.FirstTimeEachTurn ->
-                      let matched = if event `elem` groupEvents then groupEvents else [event]
+                      let matched = if elem event groupEvents then groupEvents else [event]
                        in maybe
                             True
-                            (\d -> GameEvent.Discarded d `elem` matched)
+                            (\d -> elem (GameEvent.Discarded d) matched)
                             ( Foldable.find
                                 admits
                                 ( do
@@ -1967,7 +1967,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               && case CounterTrigger.frequency counterTrigger of
                 TriggerFrequency.EveryTime -> True
                 TriggerFrequency.FirstTimeEachTurn ->
-                  maybe True (`elem` (if event `elem` groupEvents then groupEvents else [event])) (firstPlacementOn (CounterTrigger.kind counterTrigger) holder gs)
+                  maybe True (\x -> elem x (if elem event groupEvents then groupEvents else [event])) (firstPlacementOn (CounterTrigger.kind counterTrigger) holder gs)
               -- CR 102.1: Brotherhood Scribe's "during your turn".
               && admitsTurn (CounterTrigger.scope counterTrigger)
         -- CR 717.2a: the BEARER's class level crossed N going up. "When this Class
@@ -2715,7 +2715,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                   PlayerActed.action acted == PlayerActed.action watched
                     && PlayerRelation.holds (Game.teams gs) (PlayerActed.player watched) you (PlayerActed.player acted)
                 Nothing -> False
-              matched = if event `elem` groupEvents then groupEvents else [event]
+              matched = if elem event groupEvents then groupEvents else [event]
            in admits event && case frequency of
                 TriggerFrequency.EveryTime -> True
                 TriggerFrequency.FirstTimeEachTurn ->

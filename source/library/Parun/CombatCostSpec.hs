@@ -356,7 +356,7 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
           GameEvent.Revealed r <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn after)))
           Monad.guard (Revealed.player r == S.alice)
           pure (Revealed.card r)
-    Spec.assertBool s (any (`elem` [first, second]) revealed) "CR 734.1 the reveal from alice's library stands"
+    Spec.assertBool s (any (\x -> elem x [first, second]) revealed) "CR 734.1 the reveal from alice's library stands"
     Spec.assertEqWith s "and so does the mill" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
     Spec.assertEqWith s "while the declaration is reversed" (Combat.Type.attackers (TurnRegisters.combat (GameState.turn after))) Map.empty
   Spec.it s "CR 118.3 an empty library cannot pay Synthetic Tithe of Omens' reveal" $ do
@@ -859,7 +859,7 @@ castFoliage victim p = case p of
 -- reason -- a blocker DESTROYED mid-combat leaves an identical stale id no
 -- pruner could see).
 liveBlockersOf :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
-liveBlockersOf attacker gs = filter (`S.onBattlefield` gs) (Set.toList (Combat.blockersOf attacker gs))
+liveBlockersOf attacker gs = filter (\x -> S.onBattlefield x gs) (Set.toList (Combat.blockersOf attacker gs))
 
 -- alice attacks with a Palace Guard (1/4) and a Foriysian Brigade (2/4); bob
 -- defends with NO creature and holds Mirror Match plus the six Islands that pay
@@ -1039,8 +1039,8 @@ putOntoBattlefieldBlockingSpec s registry = Spec.describe s "PutOntoBattlefieldB
         -- GAMEPLAY FIRST, and the two legs read the same way: what the token is
         -- worth on the board. The flanker's Saproling took CR 702.25a's -1/-1,
         -- went to 0/0 and CR 704.5f buried it; the control's is untouched.
-        Spec.assertEqWith s "CR 509.3d: flanking fired off the entry, so the 1/1 Saproling is gone before damage" (fmap (`S.powerToughnessOf` struck) (S.tokensOf struck)) []
-        Spec.assertEqWith s "control: the same token, blocking the same 2/2 without flanking, is untouched" (fmap (`S.powerToughnessOf` control) (S.tokensOf control)) [Just (1, 1)]
+        Spec.assertEqWith s "CR 509.3d: flanking fired off the entry, so the 1/1 Saproling is gone before damage" (fmap (\x -> S.powerToughnessOf x struck) (S.tokensOf struck)) []
+        Spec.assertEqWith s "control: the same token, blocking the same 2/2 without flanking, is untouched" (fmap (\x -> S.powerToughnessOf x control) (S.tokensOf control)) [Just (1, 1)]
         -- Anti-vacuity: the token did enter blocking on the leg where it is
         -- gone, so its absence is the trigger rather than a spell that fizzled.
         -- CR 509.1h keeps the attacker blocked with its blocker gone.
@@ -1086,7 +1086,7 @@ putOntoBattlefieldBlockingSpec s registry = Spec.describe s "PutOntoBattlefieldB
             blocking = S.runToStep (Phase.Combat CombatStep.CombatDamage) castMirrorMatch atBlockers
             atEnd = CombatEffectSpec.runToEndOfCombat castMirrorMatch atBlockers
             after = S.runToStep Phase.PostcombatMain castMirrorMatch atBlockers
-            liveTokens g = filter (`S.onBattlefield` g) (S.tokensOf g)
+            liveTokens g = filter (\x -> S.onBattlefield x g) (S.tokensOf g)
         Spec.assertEqWith s "the leg hands over at the declare blockers step, which is the only window the spell may be cast in" (TurnRegisters.phase (GameState.turn atBlockers)) (Phase.Combat CombatStep.DeclareBlockers)
         -- GAMEPLAY FIRST: neither attacker's damage reached bob, so BOTH
         -- iterations put their token onto the battlefield blocking the creature
@@ -1804,7 +1804,7 @@ declaring blocks p = case p of
 switching :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 switching blocks victims p = case p of
   Prompt.DeclareBlockers {} -> blocks
-  Prompt.ChooseTargets _ _ _ slots -> fmap (\(_, candidates) -> Set.filter (maybe False (`elem` victims) . Recipient.objectOf) candidates) slots
+  Prompt.ChooseTargets _ _ _ slots -> fmap (\(_, candidates) -> Set.filter (maybe False (\x -> elem x victims) . Recipient.objectOf) candidates) slots
   Prompt.ChooseAction _ _ options -> case filter isActivation options of
     a : _ -> a
     [] -> A.Pass
@@ -1817,7 +1817,7 @@ switching blocks victims p = case p of
 -- never activating Jarkeld.
 seiferSwitching :: Bool -> [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Prompt.Prompt r -> r
 seiferSwitching activate attackers blocks p = case p of
-  Prompt.DeclareAttackers _ _ ids -> filter (`elem` attackers) ids
+  Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
   Prompt.ChooseTargets _ pid _ _
     | pid == S.alice -> S.aggressiveAnswer p
   _
