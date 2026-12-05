@@ -78,6 +78,22 @@
                 ]
               ],
               "paid": [],
+              "hint": [
+                [
+                  [
+                    "Planeswalker",
+                    "$jace"
+                  ],
+                  3
+                ],
+                [
+                  [
+                    "Player",
+                    "bob"
+                  ],
+                  0
+                ]
+              ],
               "total": 7
             }
           },
