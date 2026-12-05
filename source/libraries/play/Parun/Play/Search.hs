@@ -303,59 +303,59 @@ logOf gs = foldMap PastTurn.events (History.pastTurns (GameState.history gs)) <>
 -- owner's loose ones, as it may be that one, so none counts twice.
 -- Parun.SearchSpec's bounce and shuffle cases are the proof.
 remember :: PlayerId.PlayerId -> GameState.GameState -> Memory -> Memory
-remember viewer gs memory
-  | logged memory > 0 && Seq.lookup (logged memory - 1) whole /= lastRead memory = remember viewer gs blank
-  | otherwise =
-      let unread = Seq.drop (logged memory) whole
-          witnessed entry = Visibility.witnessed viewer entry == Visibility.Type.Visible
-          reading m entry = case LoggedEvent.event entry of
-            GameEvent.Moved moved -> follow (witnessed entry) (Moved.change moved) m
-            GameEvent.PlayerActed acted | PlayerActed.action acted == PlayerAction.Shuffle -> shuffled (PlayerActed.player acted) m
-            event
-              | witnessed entry,
-                Just oid <- Event.shownCard event,
-                Map.notMember oid (remembered m),
-                Just object <- Engine.Game.lookupObject oid gs,
-                Just printing <- printingOf object gs ->
-                  (if Engine.Game.isHiddenZone (Object.zone object) then unloose (Object.owner object) printing else id)
-                    m {remembered = Map.insert oid (Object.owner object, Object.zone object, printing) (remembered m)}
-            _ -> m
-          follow sawIt change m =
-            let arrived = ZoneChange.object change
-                to = ZoneChange.to change
-             in case Map.lookup (ZoneChange.departed change) (remembered m) of
-                  Just (owner, _, printing) -> m {remembered = Map.insert arrived (owner, to, printing) (Map.delete (ZoneChange.departed change) (remembered m))}
-                  Nothing
-                    | sawIt,
-                      Just object <- Engine.Game.lookupObject arrived gs,
-                      Just printing <- printingOf object gs ->
-                        (if Engine.Game.isHiddenZone (ZoneChange.from change) then unloose (Object.owner object) printing else id)
-                          m {remembered = Map.insert arrived (Object.owner object, to, printing) (remembered m)}
-                  Nothing -> m
-          shuffled pid m =
-            let (mixed, kept) = Map.partition (\(owner, zone, _) -> owner == pid && zone == Zone.Library) (remembered m)
-             in Foldable.foldl' (\m' (owner, _, printing) -> loosen owner printing m') m {remembered = kept} mixed
-          loosen owner printing m = m {loose = Map.insertWith (Map.unionWith (+)) owner (Map.singleton printing 1) (loose m)}
-          unloose owner printing m = m {loose = Map.update (\counts -> let less = Map.update (\n -> if n > 1 then Just (n - 1) else Nothing) printing counts in if Map.null less then Nothing else Just less) owner (loose m)}
-          followed = Foldable.foldl' reading memory unread
-          (present, gone) = Map.partitionWithKey (\oid _ -> Map.member oid (GameState.objects gs)) (remembered followed)
-          loosened = Foldable.foldl' (\m (owner, zone, printing) -> if Engine.Game.isHiddenZone zone then loosen owner printing m else m) followed {remembered = present} gone
-          sighted =
-            do
-              (oid, object) <- Map.toList (GameState.objects gs)
-              Monad.guard (Maybe.isJust (Engine.Game.zoneOf oid gs))
-              Monad.guard (Visibility.sees viewer oid gs == Visibility.Type.Visible)
-              printing <- Foldable.toList (printingOf object gs)
-              pure (oid, (Object.owner object, Object.zone object, printing))
-          newly = do
-            (oid, (owner, zone, printing)) <- sighted
-            Monad.guard (Map.notMember oid present)
-            Monad.guard (Engine.Game.isHiddenZone zone)
-            pure (owner, printing)
-          unloosened = Foldable.foldl' (\m (owner, printing) -> unloose owner printing m) loosened newly
-       in unloosened {remembered = Map.union (Map.fromList sighted) present, logged = Seq.length whole, lastRead = Seq.lookup (Seq.length whole - 1) whole}
-  where
-    whole = logOf gs
+remember viewer gs memory =
+  let whole = logOf gs
+   in if logged memory > 0 && Seq.lookup (logged memory - 1) whole /= lastRead memory
+        then remember viewer gs blank
+        else
+          let unread = Seq.drop (logged memory) whole
+              witnessed entry = Visibility.witnessed viewer entry == Visibility.Type.Visible
+              reading m entry = case LoggedEvent.event entry of
+                GameEvent.Moved moved -> follow (witnessed entry) (Moved.change moved) m
+                GameEvent.PlayerActed acted | PlayerActed.action acted == PlayerAction.Shuffle -> shuffled (PlayerActed.player acted) m
+                event
+                  | witnessed entry,
+                    Just oid <- Event.shownCard event,
+                    Map.notMember oid (remembered m),
+                    Just object <- Engine.Game.lookupObject oid gs,
+                    Just printing <- printingOf object gs ->
+                      (if Engine.Game.isHiddenZone (Object.zone object) then unloose (Object.owner object) printing else id)
+                        m {remembered = Map.insert oid (Object.owner object, Object.zone object, printing) (remembered m)}
+                _ -> m
+              follow sawIt change m =
+                let arrived = ZoneChange.object change
+                    to = ZoneChange.to change
+                 in case Map.lookup (ZoneChange.departed change) (remembered m) of
+                      Just (owner, _, printing) -> m {remembered = Map.insert arrived (owner, to, printing) (Map.delete (ZoneChange.departed change) (remembered m))}
+                      Nothing
+                        | sawIt,
+                          Just object <- Engine.Game.lookupObject arrived gs,
+                          Just printing <- printingOf object gs ->
+                            (if Engine.Game.isHiddenZone (ZoneChange.from change) then unloose (Object.owner object) printing else id)
+                              m {remembered = Map.insert arrived (Object.owner object, to, printing) (remembered m)}
+                      Nothing -> m
+              shuffled pid m =
+                let (mixed, kept) = Map.partition (\(owner, zone, _) -> owner == pid && zone == Zone.Library) (remembered m)
+                 in Foldable.foldl' (\m' (owner, _, printing) -> loosen owner printing m') m {remembered = kept} mixed
+              loosen owner printing m = m {loose = Map.insertWith (Map.unionWith (+)) owner (Map.singleton printing 1) (loose m)}
+              unloose owner printing m = m {loose = Map.update (\counts -> let less = Map.update (\n -> if n > 1 then Just (n - 1) else Nothing) printing counts in if Map.null less then Nothing else Just less) owner (loose m)}
+              followed = Foldable.foldl' reading memory unread
+              (present, gone) = Map.partitionWithKey (\oid _ -> Map.member oid (GameState.objects gs)) (remembered followed)
+              loosened = Foldable.foldl' (\m (owner, zone, printing) -> if Engine.Game.isHiddenZone zone then loosen owner printing m else m) followed {remembered = present} gone
+              sighted =
+                do
+                  (oid, object) <- Map.toList (GameState.objects gs)
+                  Monad.guard (Maybe.isJust (Engine.Game.zoneOf oid gs))
+                  Monad.guard (Visibility.sees viewer oid gs == Visibility.Type.Visible)
+                  printing <- Foldable.toList (printingOf object gs)
+                  pure (oid, (Object.owner object, Object.zone object, printing))
+              newly = do
+                (oid, (owner, zone, printing)) <- sighted
+                Monad.guard (Map.notMember oid present)
+                Monad.guard (Engine.Game.isHiddenZone zone)
+                pure (owner, printing)
+              unloosened = Foldable.foldl' (\m (owner, printing) -> unloose owner printing m) loosened newly
+           in unloosened {remembered = Map.union (Map.fromList sighted) present, logged = Seq.length whole, lastRead = Seq.lookup (Seq.length whole - 1) whole}
 
 -- | Brings each player's memory up to the game as each prompt is asked
 -- ('remember'), through `keep`, which is given the memories before, a player
@@ -715,25 +715,25 @@ unhurried = pure (pure False)
 -- out from the same random stream, folded by `play` from `start`; cut short
 -- once `expired` says so, asked before every playout but the first.
 spending :: (Monad m) => Game.Play m Bool -> Natural.Type.Natural -> Game.Play m GameState.GameState -> (GameState.GameState -> s -> a -> Game.Play m s) -> s -> [a] -> Game.Play m s
-spending expired samples deal play start choices = rounds samples False start
-  where
-    rounds left asking folded
-      | left == 0 = pure folded
-      | otherwise = do
-          over <- if asking then expired else pure False
-          if over
-            then pure folded
-            else do
-              world <- deal
-              shared <- State.get
-              let each acc rest = case rest of
-                    [] -> rounds (left - 1) True acc
-                    option : later -> do
-                      State.put shared
-                      played <- play world acc option
-                      stop <- if null later then pure False else expired
-                      if stop then pure played else each played later
-              each folded choices
+spending expired samples deal play start choices =
+  let rounds left asking folded
+        | left == 0 = pure folded
+        | otherwise = do
+            over <- if asking then expired else pure False
+            if over
+              then pure folded
+              else do
+                world <- deal
+                shared <- State.get
+                let each acc rest = case rest of
+                      [] -> rounds (left - 1) True acc
+                      option : later -> do
+                        State.put shared
+                        played <- play world acc option
+                        stop <- if null later then pure False else expired
+                        if stop then pure played else each played later
+                each folded choices
+   in rounds samples False start
 
 -- | The choices scored, less every one never scored where one was.
 scoredOnly :: NonEmpty.NonEmpty (Maybe s, a) -> NonEmpty.NonEmpty (Maybe s, a)
@@ -817,18 +817,18 @@ data Edge = MkEdge PlayerId.PlayerId Move [Maybe Printing.Printing]
 
 -- | The edge `viewer` sees of `mover`'s `move` in `gs`.
 edgeOf :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> Move -> Edge
-edgeOf viewer gs mover move = case move of
-  Acted action ->
-    let (named, shown) = objectsIn hide action
-     in MkEdge mover (Acted shown) named
-  Aimed action line ->
-    let (named, shown) = objectsIn hide action
-     in MkEdge mover (Aimed shown line) named
-  _ -> MkEdge mover move []
-  where
-    hide oid = case Engine.Game.lookupObject oid gs >>= (`printingOf` gs) of
-      Just printing | Visibility.sees viewer oid gs /= Visibility.Type.Visible -> ([Just printing], unseenSlot)
-      _ -> ([Nothing], oid)
+edgeOf viewer gs mover move =
+  let hide oid = case Engine.Game.lookupObject oid gs >>= (`printingOf` gs) of
+        Just printing | Visibility.sees viewer oid gs /= Visibility.Type.Visible -> ([Just printing], unseenSlot)
+        _ -> ([Nothing], oid)
+   in case move of
+        Acted action ->
+          let (named, shown) = objectsIn hide action
+           in MkEdge mover (Acted shown) named
+        Aimed action line ->
+          let (named, shown) = objectsIn hide action
+           in MkEdge mover (Aimed shown line) named
+        _ -> MkEdge mover move []
 
 -- | Where an 'Edge' names an object its searcher cannot see.
 unseenSlot :: ObjectId.ObjectId
@@ -1552,9 +1552,9 @@ favouredBy chooser gs polarity recipient = case polarity of
 -- controller, else its owner (CR 108.4a: a card with no controller is its
 -- owner's).
 recipientSide :: GameState.GameState -> Recipient.Recipient -> Maybe PlayerId.PlayerId
-recipientSide gs recipient = Foldable.asum [Recipient.playerOf recipient, owned =<< Recipient.objectOf recipient]
-  where
-    owned target = Foldable.asum [Projection.View.controllerOf target gs, fmap Object.owner (Engine.Game.lookupObject target gs)]
+recipientSide gs recipient =
+  let owned target = Foldable.asum [Projection.View.controllerOf target gs, fmap Object.owner (Engine.Game.lookupObject target gs)]
+   in Foldable.asum [Recipient.playerOf recipient, owned =<< Recipient.objectOf recipient]
 
 -- | The effects the stack object `oid` may carry out: an ability's every
 -- mode's, a spell's face's every mode's (Engine.Modal.allEffects).

@@ -223,38 +223,37 @@ data Asking r = MkAsking
 -- | CR 201.4e / 713.1a: the combined back faces a card's meld instructions
 -- carry inline, each the whole card the melded permanent shows.
 combinedBackFaces :: Card.Card -> [Card.Card]
-combinedBackFaces = snd . foldMap (faceNames asking (\card -> ([card], []))) . Card.faces
-  where
-    asking =
-      MkAsking
-        { names = const mempty,
-          context = mempty,
-          keyed = mempty,
-          history = const mempty,
-          prevention = mempty,
-          sourceLinks = mempty,
-          melded = \(inline, backs) -> ([], inline <> backs)
-        }
+combinedBackFaces =
+  let asking =
+        MkAsking
+          { names = const mempty,
+            context = mempty,
+            keyed = mempty,
+            history = const mempty,
+            prevention = mempty,
+            sourceLinks = mempty,
+            melded = \(inline, backs) -> ([], inline <> backs)
+          }
+   in snd . foldMap (faceNames asking (\card -> ([card], []))) . Card.faces
 
 -- | Does this ability read what its source's prevention effect stopped?
 readsPrevention :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
 readsPrevention =
-  Monoid.getAny
-    . triggeredAbilityNames
-      asking
-      (const mempty)
-      (grantedAbilityNames asking (const mempty))
-  where
-    asking =
-      MkAsking
-        { names = const mempty,
-          context = mempty,
-          keyed = mempty,
-          history = const mempty,
-          prevention = Monoid.Any True,
-          sourceLinks = mempty,
-          melded = id
-        }
+  let asking =
+        MkAsking
+          { names = const mempty,
+            context = mempty,
+            keyed = mempty,
+            history = const mempty,
+            prevention = Monoid.Any True,
+            sourceLinks = mempty,
+            melded = id
+          }
+   in Monoid.getAny
+        . triggeredAbilityNames
+          asking
+          (const mempty)
+          (grantedAbilityNames asking (const mempty))
 
 -- | The question whose answer is whether a tree reads what its source's own
 -- effects linked to objects (Parun.Engine.LinkReaders.readsOwnLinks).

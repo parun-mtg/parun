@@ -2806,14 +2806,14 @@ saddle n =
 -- `sulu-heroic-helmsman-crews-a-crew-6-vehicle-alone-where-a-bear-of-his-power-cannot`
 -- and `sulu-heroic-helmsman-stations-six-charge-counters-off-his-power-of-two`.
 tapsCounted :: [TapCount.TapCount] -> Maybe Integer -> Maybe Integer -> Maybe Integer
-tapsCounted counts power toughness
-  | TapCount.UsingToughness `elem` counts = toughness
-  | otherwise = fmap (\p -> List.foldl' step p counts) power
-  where
-    step n count = case count of
-      TapCount.GreaterBy k -> n + toInteger k
-      TapCount.Multiplied k -> n * toInteger k
-      TapCount.UsingToughness -> n
+tapsCounted counts power toughness =
+  let step n count = case count of
+        TapCount.GreaterBy k -> n + toInteger k
+        TapCount.Multiplied k -> n * toInteger k
+        TapCount.UsingToughness -> n
+   in if TapCount.UsingToughness `elem` counts
+        then toughness
+        else fmap (\p -> List.foldl' step p counts) power
 
 -- CR 613.11: a creature's grants for one keyword that taps it, kept where
 -- the permanent whose cost it pays matches the grant's filter: Sulu, Heroic
@@ -4860,21 +4860,21 @@ mintedRemovalRestrictionsFor keyword =
 -- 613.7e restamps each attach, so that is "already attached when the effect
 -- started to apply").
 grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> Keyword.Keyword -> Keyword.Keyword
-grantedBy granter chosen colorless subtype cardType number you already keyword = case withChoices chosen colorless subtype cardType number keyword of
-  Keyword.Protection protection ->
-    Keyword.Protection protection {Protection.spares = fmap spare (Protection.spares protection)}
-  -- Scotty, Miracle Worker's "Scotty can't be beamed up to cast a spell this
-  -- way": its IsSource is the granter, not the card holding the keyword.
-  Keyword.BeamMeUp beamMeUp ->
-    Keyword.BeamMeUp beamMeUp {BeamMeUp.unreturnable = fmap spare (BeamMeUp.unreturnable beamMeUp)}
-  baked -> baked
-  where
-    spare filter_ = case filter_ of
-      Filter.IsSource -> Filter.IsObject granter
-      Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> maybe (Filter.Or []) (Filter.HeldByPlayer Holder.Controller) you
-      Filter.AttachedNoLaterThanSource -> Filter.Or (fmap Filter.IsObject already)
-      Filter.And filters -> Filter.And (fmap spare filters)
-      _ -> filter_
+grantedBy granter chosen colorless subtype cardType number you already keyword =
+  let spare filter_ = case filter_ of
+        Filter.IsSource -> Filter.IsObject granter
+        Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> maybe (Filter.Or []) (Filter.HeldByPlayer Holder.Controller) you
+        Filter.AttachedNoLaterThanSource -> Filter.Or (fmap Filter.IsObject already)
+        Filter.And filters -> Filter.And (fmap spare filters)
+        _ -> filter_
+   in case withChoices chosen colorless subtype cardType number keyword of
+        Keyword.Protection protection ->
+          Keyword.Protection protection {Protection.spares = fmap spare (Protection.spares protection)}
+        -- Scotty, Miracle Worker's "Scotty can't be beamed up to cast a spell this
+        -- way": its IsSource is the granter, not the card holding the keyword.
+        Keyword.BeamMeUp beamMeUp ->
+          Keyword.BeamMeUp beamMeUp {BeamMeUp.unreturnable = fmap spare (BeamMeUp.unreturnable beamMeUp)}
+        baked -> baked
 
 -- CR 607.2d / 608.2h: a bare Filter.HasChosenColor protection quality with
 -- the chosen colours written in -- Filter.HasColor, an Or of them where several
@@ -4897,55 +4897,55 @@ grantedBy granter chosen colorless subtype cardType number you already keyword =
 -- answer for a resolution's grant (Stave Off), whose source has left the stack
 -- by the time the grant is projected.
 withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Maybe Natural.Type.Natural -> Keyword.Keyword -> Keyword.Keyword
-withChoices chosen colorless subtype cardType number keyword = case keyword of
-  Keyword.Protection protection
-    | Protection.quality protection == Filter.HasChosenColor ->
-        Keyword.Protection
-          protection
-            { Protection.quality = baked
-            }
-    | Protection.quality protection == Filter.HasChosenCardType ->
-        Keyword.Protection
-          protection
-            { Protection.quality = maybe (Filter.Or []) Filter.HasCardType cardType
-            }
-    | Protection.quality protection == Filter.ManaValueParity ParityOperand.ChosenParity ->
-        Keyword.Protection
-          protection
-            { Protection.quality = maybe (Filter.Or []) (\n -> Filter.ManaValueParity (ParityOperand.Printed (if even n then Parity.Even else Parity.Odd))) number
-            }
-    | readsChosenNumber (Protection.quality protection) ->
-        Keyword.Protection
-          protection
-            { Protection.quality = maybe (Filter.Or []) (`numberWritten` Protection.quality protection) number
-            }
-  Keyword.Hexproof (Just Filter.HasChosenColor) -> Keyword.Hexproof (Just baked)
-  Keyword.Landwalk criterion -> Keyword.Landwalk (landOf criterion)
-  _ -> keyword
-  where
-    landOf criterion = case criterion of
-      Filter.HasChosenSubtype ordinal -> maybe (Filter.Or []) Filter.HasSubtype (ChoiceOrdinal.chosenAt ordinal =<< subtype)
-      Filter.And filters -> Filter.And (fmap landOf filters)
-      _ -> criterion
-    noColor = Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal 0))
-    readsChosenNumber quality = case quality of
-      Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> True
-      Filter.Not inner -> readsChosenNumber inner
-      Filter.And qualities -> any readsChosenNumber qualities
-      Filter.Or qualities -> any readsChosenNumber qualities
-      _ -> False
-    numberWritten n quality = case quality of
-      Filter.Measures (Measures.MkMeasures measure comparison Operand.ChosenNumber) -> Filter.Measures (Measures.MkMeasures measure comparison (Operand.Literal (toInteger n)))
-      Filter.Not inner -> Filter.Not (numberWritten n inner)
-      Filter.And qualities -> Filter.And (fmap (numberWritten n) qualities)
-      Filter.Or qualities -> Filter.Or (fmap (numberWritten n) qualities)
-      _ -> quality
-    picked = case colorless of
-      Just () -> noColor : fmap Filter.HasColor (Set.toList chosen)
-      Nothing -> fmap Filter.HasColor (Set.toList chosen)
-    baked = case picked of
-      [quality] -> quality
-      qualities -> Filter.Or qualities
+withChoices chosen colorless subtype cardType number keyword =
+  let landOf criterion = case criterion of
+        Filter.HasChosenSubtype ordinal -> maybe (Filter.Or []) Filter.HasSubtype (ChoiceOrdinal.chosenAt ordinal =<< subtype)
+        Filter.And filters -> Filter.And (fmap landOf filters)
+        _ -> criterion
+      noColor = Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal 0))
+      readsChosenNumber quality = case quality of
+        Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> True
+        Filter.Not inner -> readsChosenNumber inner
+        Filter.And qualities -> any readsChosenNumber qualities
+        Filter.Or qualities -> any readsChosenNumber qualities
+        _ -> False
+      numberWritten n quality = case quality of
+        Filter.Measures (Measures.MkMeasures measure comparison Operand.ChosenNumber) -> Filter.Measures (Measures.MkMeasures measure comparison (Operand.Literal (toInteger n)))
+        Filter.Not inner -> Filter.Not (numberWritten n inner)
+        Filter.And qualities -> Filter.And (fmap (numberWritten n) qualities)
+        Filter.Or qualities -> Filter.Or (fmap (numberWritten n) qualities)
+        _ -> quality
+      picked = case colorless of
+        Just () -> noColor : fmap Filter.HasColor (Set.toList chosen)
+        Nothing -> fmap Filter.HasColor (Set.toList chosen)
+      baked = case picked of
+        [quality] -> quality
+        qualities -> Filter.Or qualities
+   in case keyword of
+        Keyword.Protection protection
+          | Protection.quality protection == Filter.HasChosenColor ->
+              Keyword.Protection
+                protection
+                  { Protection.quality = baked
+                  }
+          | Protection.quality protection == Filter.HasChosenCardType ->
+              Keyword.Protection
+                protection
+                  { Protection.quality = maybe (Filter.Or []) Filter.HasCardType cardType
+                  }
+          | Protection.quality protection == Filter.ManaValueParity ParityOperand.ChosenParity ->
+              Keyword.Protection
+                protection
+                  { Protection.quality = maybe (Filter.Or []) (\n -> Filter.ManaValueParity (ParityOperand.Printed (if even n then Parity.Even else Parity.Odd))) number
+                  }
+          | readsChosenNumber (Protection.quality protection) ->
+              Keyword.Protection
+                protection
+                  { Protection.quality = maybe (Filter.Or []) (`numberWritten` Protection.quality protection) number
+                  }
+        Keyword.Hexproof (Just Filter.HasChosenColor) -> Keyword.Hexproof (Just baked)
+        Keyword.Landwalk criterion -> Keyword.Landwalk (landOf criterion)
+        _ -> keyword
 
 -- CR 702.16i / 608.2h: a bare Filter.OfRelatedPlayer protection quality with
 -- the players `related` answers for it written in -- an Or of Filter.OfSpecificPlayer,
@@ -5064,22 +5064,22 @@ restrictionsOf ability = ActivatedAbility.restrictions ability <> foldMap printe
 -- recordActivation keeps the count; Parun.Engine.Projection names a grant of
 -- such an ability for its granter (Binding.acquiredFrom).
 countsActivations :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
-countsActivations = any counted . restrictionsOf
-  where
-    counted restriction = case restriction of
-      ActivationRestriction.TimesEver _ -> True
-      ActivationRestriction.TimesEachTurn _ -> True
-      ActivationRestriction.SorcerySpeed -> False
-      ActivationRestriction.DuringPhase _ -> False
-      ActivationRestriction.DuringTurn _ -> False
-      ActivationRestriction.AttackedThisStep -> False
-      ActivationRestriction.AfterBlockersDeclared -> False
-      ActivationRestriction.DuringCombatBefore _ -> False
-      ActivationRestriction.BeforeStep _ -> False
-      ActivationRestriction.OnlyIf _ -> False
-      ActivationRestriction.DuringThrow -> False
-      ActivationRestriction.SpendOnly _ -> False
-      ActivationRestriction.InstantSpeed -> False
+countsActivations =
+  let counted restriction = case restriction of
+        ActivationRestriction.TimesEver _ -> True
+        ActivationRestriction.TimesEachTurn _ -> True
+        ActivationRestriction.SorcerySpeed -> False
+        ActivationRestriction.DuringPhase _ -> False
+        ActivationRestriction.DuringTurn _ -> False
+        ActivationRestriction.AttackedThisStep -> False
+        ActivationRestriction.AfterBlockersDeclared -> False
+        ActivationRestriction.DuringCombatBefore _ -> False
+        ActivationRestriction.BeforeStep _ -> False
+        ActivationRestriction.OnlyIf _ -> False
+        ActivationRestriction.DuringThrow -> False
+        ActivationRestriction.SpendOnly _ -> False
+        ActivationRestriction.InstantSpeed -> False
+   in any counted . restrictionsOf
 
 -- CR 113.6b: the zones rule 702 says the ability a keyword stamps functions
 -- from, empty where it names none. CR 702.57a puts a printed forecast ability in
@@ -5357,16 +5357,16 @@ designates designator keyword = case designator of
 -- is not "the gift" Scrapshooter's trigger asks about, which the scenario
 -- cr-607-2i-scrapshooter-promised-only-the-host-s-gift-destroys-nothing proves.
 timesPaid :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> Map.Map Keyword.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Natural.Type.Natural
-timesPaid designator paid = case designator of
-  KeywordDesignator.OfInstance keyword ordinal ->
-    Maybe.fromMaybe 0 (Seq.lookup (Natural.toIntSaturating ordinal - 1) . Seq.fromList . Map.elems =<< Map.lookup (paymentKey keyword) paid)
-  KeywordDesignator.Printed _ -> sum (fmap (sum . Map.filterWithKey (\which _ -> isOwn which)) (named paid))
-  _ -> sum (fmap sum (named paid))
-  where
-    named = Map.filterWithKey (\keyword _ -> designates designator keyword)
-    isOwn which = case which of
-      KeywordInstance.Own _ -> True
-      KeywordInstance.Granted {} -> False
+timesPaid designator paid =
+  let named = Map.filterWithKey (\keyword _ -> designates designator keyword)
+      isOwn which = case which of
+        KeywordInstance.Own _ -> True
+        KeywordInstance.Granted {} -> False
+   in case designator of
+        KeywordDesignator.OfInstance keyword ordinal ->
+          Maybe.fromMaybe 0 (Seq.lookup (Natural.toIntSaturating ordinal - 1) . Seq.fromList . Map.elems =<< Map.lookup (paymentKey keyword) paid)
+        KeywordDesignator.Printed _ -> sum (fmap (sum . Map.filterWithKey (\which _ -> isOwn which)) (named paid))
+        _ -> sum (fmap sum (named paid))
 
 -- | Does an effect making an object lose `lost` take `keyword` away (CR
 -- 613.1f)? The keyword itself, and with banding every "bands with other"

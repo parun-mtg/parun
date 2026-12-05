@@ -935,12 +935,12 @@ rewriteListing pairs = Identity.runIdentity . Children.faceDownChildren (copyRew
 -- CR 612.2: one subtype swap over a type line holding the old word, with the
 -- swapped pair, which a defined face's name follows too (CR 612.2a).
 swapSubtype :: (TextWord.TextWord, TextWord.TextWord) -> TypeLine.TypeLine -> Maybe (Subtype.Type.Subtype, Subtype.Type.Subtype, TypeLine.TypeLine)
-swapSubtype pair typeLine = case pair of
-  (TextWord.SubtypeWord old, TextWord.SubtypeWord new)
-    | elem old subtypes -> Just (old, new, typeLine {TypeLine.subtypes = ListUtils.nubOrd (fmap (\s -> if s == old then new else s) subtypes)})
-  _ -> Nothing
-  where
-    subtypes = TypeLine.subtypes typeLine
+swapSubtype pair typeLine =
+  let subtypes = TypeLine.subtypes typeLine
+   in case pair of
+        (TextWord.SubtypeWord old, TextWord.SubtypeWord new)
+          | elem old subtypes -> Just (old, new, typeLine {TypeLine.subtypes = ListUtils.nubOrd (fmap (\s -> if s == old then new else s) subtypes)})
+        _ -> Nothing
 
 -- CR 612.1 through CR 208.2a's characteristic-defining power and toughness. Both
 -- boxes are rewritten rather than only the one a card fills, since seedCharacteristicPT

@@ -232,19 +232,19 @@ forgetAllShown reordered gs = Foldable.foldl' (\g oid -> snd (forgetShown oid g)
 --
 -- A face-up merged permanent's face-down components are `componentReveals`'.
 leavingReveals :: GameState.GameState -> ObjectId.ObjectId -> [GameEvent.GameEvent]
-leavingReveals asOf oid = Maybe.maybeToList whole <> componentReveals asOf oid
-  where
-    whole = do
-      obj <- Game.lookupObject oid asOf
-      let faceDown = Facing.isFaceDown (Object.facing obj)
-          causeOf
-            | Set.member oid (GameState.battlefield asOf) && faceDown = Just RevealCause.LeavingFaceDown
-            | Object.zone obj == Zone.Stack && faceDown = Just RevealCause.FaceDownSpell
-            | Object.zone obj == Zone.Exile && Object.exiledFaceDown obj && Maybe.isJust (Object.foretold obj) = Just RevealCause.Ordinary
-            | Conspiracy.isFaceDownConspiracy oid asOf = Just RevealCause.Ordinary -- CR 702.106e
-            | otherwise = Nothing
-      cause <- causeOf
-      revealedOn cause (Object.owner obj) oid asOf
+leavingReveals asOf oid =
+  let whole = do
+        obj <- Game.lookupObject oid asOf
+        let faceDown = Facing.isFaceDown (Object.facing obj)
+            causeOf
+              | Set.member oid (GameState.battlefield asOf) && faceDown = Just RevealCause.LeavingFaceDown
+              | Object.zone obj == Zone.Stack && faceDown = Just RevealCause.FaceDownSpell
+              | Object.zone obj == Zone.Exile && Object.exiledFaceDown obj && Maybe.isJust (Object.foretold obj) = Just RevealCause.Ordinary
+              | Conspiracy.isFaceDownConspiracy oid asOf = Just RevealCause.Ordinary -- CR 702.106e
+              | otherwise = Nothing
+        cause <- causeOf
+        revealedOn cause (Object.owner obj) oid asOf
+   in Maybe.maybeToList whole <> componentReveals asOf oid
 
 -- | CR 708.9: "a face-down component of a merged permanent", revealed by its
 -- owner as the permanent leaves the battlefield, as its owner leaves the game,
@@ -259,17 +259,17 @@ leavingReveals asOf oid = Maybe.maybeToList whole <> componentReveals asOf oid
 -- (Game.representComponent), and out of any stored copy effect on the pile,
 -- which made the permanent a copy and never the card.
 componentReveals :: GameState.GameState -> ObjectId.ObjectId -> [GameEvent.GameEvent]
-componentReveals asOf oid = case Game.lookupObject oid asOf of
-  Just obj
-    | Set.member oid (GameState.battlefield asOf),
-      not (Facing.isFaceDown (Object.facing obj)),
-      Source.OfMerge components <- Object.source obj ->
-        fmap (GameEvent.Revealed . Revealed.MkRevealed (Object.owner obj) oid RevealCause.LeavingFaceDownComponent . Projection.project oid . alone obj) (filter (Facing.isFaceDown . ShownComponent.facing) (NonEmpty.toList components))
-  _ -> []
-  where
-    alone obj shown =
-      let card = (Game.representComponent (ShownComponent.component shown) (Object.newIncarnation obj)) {Object.face = ShownComponent.face shown}
-       in Game.supersedeStoredCopies (Set.singleton oid) asOf {GameState.objects = Map.insert oid card (GameState.objects asOf)}
+componentReveals asOf oid =
+  let alone obj shown =
+        let card = (Game.representComponent (ShownComponent.component shown) (Object.newIncarnation obj)) {Object.face = ShownComponent.face shown}
+         in Game.supersedeStoredCopies (Set.singleton oid) asOf {GameState.objects = Map.insert oid card (GameState.objects asOf)}
+   in case Game.lookupObject oid asOf of
+        Just obj
+          | Set.member oid (GameState.battlefield asOf),
+            not (Facing.isFaceDown (Object.facing obj)),
+            Source.OfMerge components <- Object.source obj ->
+              fmap (GameEvent.Revealed . Revealed.MkRevealed (Object.owner obj) oid RevealCause.LeavingFaceDownComponent . Projection.project oid . alone obj) (filter (Facing.isFaceDown . ShownComponent.facing) (NonEmpty.toList components))
+        _ -> []
 
 -- | CR 708.9 / 702.143f / 702.106e, each rule's last sentence: at the end of
 -- each game, the reveals leavingReveals names for one departing owner are owed

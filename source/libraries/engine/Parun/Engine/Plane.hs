@@ -67,10 +67,9 @@ deckHolder kind pid gs = if kind == SideDeck.Planar then planarDeckHolder pid gs
 -- phenomenon has left the game with its owner.
 phenomenonOwnerOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 phenomenonOwnerOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
-  Just (Source.OfTrigger triggered)
-    | maybe False isPhenomenonFace (Game.faceOfWithLastKnown source gs) -> Game.ownerWithLastKnown source gs
-    where
-      source = TriggeredAbilitySource.source triggered
+  Just (Source.OfTrigger triggered) ->
+    let source = TriggeredAbilitySource.source triggered
+     in if maybe False isPhenomenonFace (Game.faceOfWithLastKnown source gs) then Game.ownerWithLastKnown source gs else Nothing
   _ -> Nothing
 
 -- | CR 901.10b: is this a phenomenon's triggered ability whose phenomenon's

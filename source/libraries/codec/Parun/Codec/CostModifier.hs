@@ -43,46 +43,46 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal.Type
 -- unrepeated -- none of its printings (the five Defilers, Chorus of the
 -- Conclave; MTGJSON 2026-11-19) names a target, a count or an activation.
 codec :: Codec.Codec CostModifier.CostModifier
-codec = Fields.objectWith check $ do
-  subject <- Fields.required "subject" CostSubject.codec CostModifier.subject
-  matching <- Fields.required "matching" (Filter.codec Keyword.codec) CostModifier.matching
-  whichTargets <- Fields.defaulted "whichTargets" Nothing (Common.maybe (Filter.codec Keyword.codec)) CostModifier.whichTargets
-  perTarget <- Fields.defaulted "perTarget" Nothing (Common.maybe PerTarget.codec) CostModifier.perTarget
-  perEach <- Fields.defaulted "perEach" Nothing (Common.maybe Quantity.codec) CostModifier.perEach
-  countedAgainst <- Fields.defaulted "countedAgainst" CountedAgainst.Type.ChangeSource CountedAgainst.codec CostModifier.countedAgainst
-  onlyNth <- Fields.defaulted "onlyNth" Nothing (Common.maybe TurnOrdinal.codec) CostModifier.onlyNth
-  change <- Fields.required "change" CostChange.codec CostModifier.change
-  pure
-    CostModifier.MkCostModifier
-      { CostModifier.subject = subject,
-        CostModifier.matching = matching,
-        CostModifier.whichTargets = whichTargets,
-        CostModifier.perTarget = perTarget,
-        CostModifier.perEach = perEach,
-        CostModifier.countedAgainst = countedAgainst,
-        CostModifier.onlyNth = onlyNth,
-        CostModifier.change = change
-      }
-  where
-    check modifier = case (CostModifier.perEach modifier, CostModifier.countedAgainst modifier) of
-      (Nothing, CountedAgainst.Type.PaidFor) -> Left (Text.pack "CostModifier: countedAgainst without perEach counts nothing")
-      _ -> onlyNthCheck modifier
-    onlyNthCheck modifier = case (CostModifier.subject modifier, CostModifier.onlyNth modifier) of
-      (CostSubject.Type.SpecialActions _, _) -> specialActionCheck modifier
-      (_, Nothing) -> additionCheck modifier
-      (CostSubject.Type.Spells, Just _) -> additionCheck modifier
-      (CostSubject.Type.Activations criteria, Just nth)
-        | Just _ <- ActivationCriteria.whichLoyalty criteria -> Left (Text.pack "CostModifier: onlyNth beside whichLoyalty has no printing")
-        | TurnOrdinal.Type.ordinal nth /= 1 -> Left (Text.pack "CostModifier: an activation past the first has no printing")
-        | otherwise -> additionCheck modifier
-    specialActionCheck modifier
-      | Maybe.isJust (CostModifier.onlyNth modifier) || Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier) = Left (Text.pack "CostModifier: a special action has no targets and no ordinal")
-      | otherwise = additionCheck modifier
-    additionCheck modifier = case (CostModifier.subject modifier, CostModifier.change modifier) of
-      (CostSubject.Type.Activations _, CostChange.Type.Add _)
-        | Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier) -> Left (Text.pack "CostModifier: an addition to an activation cannot read its targets")
-      (subject, CostChange.Type.Add addition)
-        | Maybe.isJust (CostAddition.optional addition),
-          subject /= CostSubject.Type.Spells || Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier) || Maybe.isJust (CostModifier.perEach modifier) ->
-            Left (Text.pack "CostModifier: an optional addition is offered to a spell at CR 601.2b, counting nothing")
-      _ -> Right modifier
+codec =
+  let check modifier = case (CostModifier.perEach modifier, CostModifier.countedAgainst modifier) of
+        (Nothing, CountedAgainst.Type.PaidFor) -> Left (Text.pack "CostModifier: countedAgainst without perEach counts nothing")
+        _ -> onlyNthCheck modifier
+      onlyNthCheck modifier = case (CostModifier.subject modifier, CostModifier.onlyNth modifier) of
+        (CostSubject.Type.SpecialActions _, _) -> specialActionCheck modifier
+        (_, Nothing) -> additionCheck modifier
+        (CostSubject.Type.Spells, Just _) -> additionCheck modifier
+        (CostSubject.Type.Activations criteria, Just nth)
+          | Just _ <- ActivationCriteria.whichLoyalty criteria -> Left (Text.pack "CostModifier: onlyNth beside whichLoyalty has no printing")
+          | TurnOrdinal.Type.ordinal nth /= 1 -> Left (Text.pack "CostModifier: an activation past the first has no printing")
+          | otherwise -> additionCheck modifier
+      specialActionCheck modifier
+        | Maybe.isJust (CostModifier.onlyNth modifier) || Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier) = Left (Text.pack "CostModifier: a special action has no targets and no ordinal")
+        | otherwise = additionCheck modifier
+      additionCheck modifier = case (CostModifier.subject modifier, CostModifier.change modifier) of
+        (CostSubject.Type.Activations _, CostChange.Type.Add _)
+          | Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier) -> Left (Text.pack "CostModifier: an addition to an activation cannot read its targets")
+        (subject, CostChange.Type.Add addition)
+          | Maybe.isJust (CostAddition.optional addition),
+            subject /= CostSubject.Type.Spells || Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier) || Maybe.isJust (CostModifier.perEach modifier) ->
+              Left (Text.pack "CostModifier: an optional addition is offered to a spell at CR 601.2b, counting nothing")
+        _ -> Right modifier
+   in Fields.objectWith check $ do
+        subject <- Fields.required "subject" CostSubject.codec CostModifier.subject
+        matching <- Fields.required "matching" (Filter.codec Keyword.codec) CostModifier.matching
+        whichTargets <- Fields.defaulted "whichTargets" Nothing (Common.maybe (Filter.codec Keyword.codec)) CostModifier.whichTargets
+        perTarget <- Fields.defaulted "perTarget" Nothing (Common.maybe PerTarget.codec) CostModifier.perTarget
+        perEach <- Fields.defaulted "perEach" Nothing (Common.maybe Quantity.codec) CostModifier.perEach
+        countedAgainst <- Fields.defaulted "countedAgainst" CountedAgainst.Type.ChangeSource CountedAgainst.codec CostModifier.countedAgainst
+        onlyNth <- Fields.defaulted "onlyNth" Nothing (Common.maybe TurnOrdinal.codec) CostModifier.onlyNth
+        change <- Fields.required "change" CostChange.codec CostModifier.change
+        pure
+          CostModifier.MkCostModifier
+            { CostModifier.subject = subject,
+              CostModifier.matching = matching,
+              CostModifier.whichTargets = whichTargets,
+              CostModifier.perTarget = perTarget,
+              CostModifier.perEach = perEach,
+              CostModifier.countedAgainst = countedAgainst,
+              CostModifier.onlyNth = onlyNth,
+              CostModifier.change = change
+            }

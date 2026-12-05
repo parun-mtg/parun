@@ -160,18 +160,18 @@ recording pick p = case p of
 -- `recording 0`, but keeping the hand at index `keep` of those CR 315.5a
 -- offers, and recording that ask and the size of every shuffle after it.
 keeping :: Natural.Natural -> Prompt.Prompt r -> State.State [Asked] r
-keeping keep p = case p of
-  Prompt.KeepHand _ pid hands -> do
-    State.modify' (KeptAmong pid (NonEmpty.toList hands) :)
-    pure keep
-  Prompt.Shuffle cards -> do
-    State.modify' (\asked -> if any isKept asked then Shuffled (length cards) : asked else asked)
-    pure cards
-  _ -> recording 0 p
-  where
-    isKept asked = case asked of
-      KeptAmong {} -> True
-      _ -> False
+keeping keep p =
+  let isKept asked = case asked of
+        KeptAmong {} -> True
+        _ -> False
+   in case p of
+        Prompt.KeepHand _ pid hands -> do
+          State.modify' (KeptAmong pid (NonEmpty.toList hands) :)
+          pure keep
+        Prompt.Shuffle cards -> do
+          State.modify' (\asked -> if any isKept asked then Shuffled (length cards) : asked else asked)
+          pure cards
+        _ -> recording 0 p
 
 -- `started`, answered by `keeping keep`.
 startedKeeping :: Natural.Natural -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (GameState.GameState, [Asked])
@@ -630,17 +630,17 @@ arriving printing pid gs =
 -- Counted, so a turning-over that fails to happen ends the loop rather than
 -- being offered and taken forever.
 flippingOnce :: Prompt.Prompt r -> State.State Int r
-flippingOnce p = case p of
-  Prompt.ChooseAction _ _ actions -> do
-    taken <- State.get
-    case (taken, List.find isFlip actions) of
-      (0, Just flip') -> State.put 1 >> pure flip'
-      _ -> pure Action.Type.Pass
-  _ -> pure (S.identityAnswer p)
-  where
-    isFlip a = case a of
-      Action.Type.TurnConspiracyFaceUp _ -> True
-      _ -> False
+flippingOnce p =
+  let isFlip a = case a of
+        Action.Type.TurnConspiracyFaceUp _ -> True
+        _ -> False
+   in case p of
+        Prompt.ChooseAction _ _ actions -> do
+          taken <- State.get
+          case (taken, List.find isFlip actions) of
+            (0, Just flip') -> State.put 1 >> pure flip'
+            _ -> pure Action.Type.Pass
+        _ -> pure (S.identityAnswer p)
 
 -- The priority loop under flippingOnce.
 withFlip :: GameState.GameState -> GameState.GameState

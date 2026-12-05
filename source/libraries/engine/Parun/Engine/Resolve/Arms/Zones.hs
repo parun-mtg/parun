@@ -859,32 +859,32 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
 -- the copies, and an unpaid gate offers nothing. It is offered with no copy
 -- made too, the rules leaving the payment to choose.
 offerNamedCopy :: (Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferNamedCopy.OfferNamedCopy -> Game.Type.Game ()
-offerNamedCopy offerOutsideCopy gatePaid resolving source controller legal (OfferNamedCopy.MkOfferNamedCopy names count offer payGate choice) = do
-  printingIds <- case names of
-    NamedCopySource.Unchosen listed -> unchosen listed count
-    NamedCopySource.AtRandom from -> Common.drawReferenceCards resolving source controller legal count from
-    NamedCopySource.SameManaCostAs ref from -> do
-      gs <- State.get
-      let costs = Maybe.mapMaybe (Projection.viewWithLastKnownAnywhere gs >=> Filter.manaCost) (Slots.objectRefObjects legal resolving controller source gs ref)
-          narrowed cost = from {FromReference.filter = Filter.Type.And [FromReference.filter from, Filter.Type.HasManaCost cost]}
-      concat <$> Monad.mapM (Common.drawReferenceCards resolving source controller legal count . narrowed) costs
-  paid <- maybe (pure True) gatePaid payGate
-  Monad.when paid $ do
-    g <- State.get
-    offerOutsideCopy (Slots.effectContext g resolving controller source legal (Slots.slotBindings resolving g)) controller printingIds offer choice
-  where
-    unchosen listed n
-      | n <= 0 = pure []
-      | otherwise = do
-          gs <- State.get
-          let spent = Map.findWithDefault Set.empty source (GameState.namedCopyChoices gs)
-          picked <- Common.chooseNameAmong controller source Seq.empty (NonEmpty.filter (`Set.notMember` spent) listed)
-          case picked of
-            Nothing -> pure []
-            Just name -> do
-              State.modify' $ \g -> g {GameState.namedCopyChoices = Map.insertWith Set.union source (Set.singleton name) (GameState.namedCopyChoices g)}
-              found <- Game.lookUpCard name
-              (Maybe.maybeToList found <>) <$> unchosen listed (n - 1)
+offerNamedCopy offerOutsideCopy gatePaid resolving source controller legal (OfferNamedCopy.MkOfferNamedCopy names count offer payGate choice) =
+  let unchosen listed n
+        | n <= 0 = pure []
+        | otherwise = do
+            gs <- State.get
+            let spent = Map.findWithDefault Set.empty source (GameState.namedCopyChoices gs)
+            picked <- Common.chooseNameAmong controller source Seq.empty (NonEmpty.filter (`Set.notMember` spent) listed)
+            case picked of
+              Nothing -> pure []
+              Just name -> do
+                State.modify' $ \g -> g {GameState.namedCopyChoices = Map.insertWith Set.union source (Set.singleton name) (GameState.namedCopyChoices g)}
+                found <- Game.lookUpCard name
+                (Maybe.maybeToList found <>) <$> unchosen listed (n - 1)
+   in do
+        printingIds <- case names of
+          NamedCopySource.Unchosen listed -> unchosen listed count
+          NamedCopySource.AtRandom from -> Common.drawReferenceCards resolving source controller legal count from
+          NamedCopySource.SameManaCostAs ref from -> do
+            gs <- State.get
+            let costs = Maybe.mapMaybe (Projection.viewWithLastKnownAnywhere gs >=> Filter.manaCost) (Slots.objectRefObjects legal resolving controller source gs ref)
+                narrowed cost = from {FromReference.filter = Filter.Type.And [FromReference.filter from, Filter.Type.HasManaCost cost]}
+            concat <$> Monad.mapM (Common.drawReferenceCards resolving source controller legal count . narrowed) costs
+        paid <- maybe (pure True) gatePaid payGate
+        Monad.when paid $ do
+          g <- State.get
+          offerOutsideCopy (Slots.effectContext g resolving controller source legal (Slots.slotBindings resolving g)) controller printingIds offer choice
 
 -- CR 707.14 (Magar of the Magic Strings): the copy is made from the card noted
 -- for the SOURCE as it entered (EntryRiders.noted), so a copy of that permanent,
@@ -911,63 +911,62 @@ offerNotedCopy offerOutsideCopy resolving source controller legal offer = do
 -- ark-of-hunger-plays-a-milled-card-rest-in-peace-exiled.
 grantPlayFromExile :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GrantPlayFromExile.GrantPlayFromExile -> Game.Type.Game ()
 grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrantPlayFromExile duration player ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone) =
-  State.modify' $ \gs ->
-    -- The sweep every ObjectRef-taking opcode shares: a player recipient, an
-    -- illegal slot (CR 608.2b) and a set that matched nothing all arrive empty.
-    case filter (inZone gs) (Slots.objectRefObjects legal resolving controller source gs ref) of
-      [] -> gs
-      targets -> case Slots.playerRefPlayers legal resolving source controller gs player of
-        -- CR 716.3d's "that player" is ONE seat and a permission names
-        -- one, so a reference naming nobody -- or naming several -- grants
-        -- nothing, PlayerRef.InSlot's own collapse.
-        [holder] -> case Expiry.arm (Just resolving) legal controller source duration gs of
-          -- CR 611.2b: the duration never started, so no permission is stored.
-          Nothing -> gs
-          Just expiry ->
-            let (stamp, stamped) = Game.freshTimestamp gs
-                permission =
-                  (ExilePlayPermission.defaultValue holder source)
-                    { ExilePlayPermission.expiry = expiry,
-                      -- CR 118.14, carried from the opcode unread;
-                      -- Parun.Engine.Mana is the only thing that acts on it.
-                      ExilePlayPermission.spending = spending,
-                      -- CR 118.9, carried from the opcode unread;
-                      -- Parun.Engine.Cost is the only thing that acts on it.
-                      ExilePlayPermission.alternativeCost = alternativeCost,
-                      -- BAKED, Expiry.arm's ForAsLongAs reason: the permission
-                      -- outlives this resolution's slots.
-                      ExilePlayPermission.condition = fmap (Condition.bakeBound legal) condition,
-                      -- The default's Granted origin is CR 716.3d's "other
-                      -- effects that allow a player to cast it": a card said
-                      -- this, not rule 716.3d, so the Adventure exclusion does
-                      -- not reach it.
-                      ExilePlayPermission.verb = verb,
-                      -- CR 601.2f and CR 614.1d, carried from the opcode
-                      -- unread; Parun.Engine.Cost, Parun.Engine.Cast.playLand
-                      -- and Parun.Engine.Cast.installSpellEntry act on them.
-                      ExilePlayPermission.increase = increase,
-                      ExilePlayPermission.increaseUnless = increaseUnless,
-                      ExilePlayPermission.landEnters = landEnters,
-                      ExilePlayPermission.spellEnters = spellEnters,
-                      -- CR 601.3: one budget over every object granted,
-                      -- so a play of any of them spends it for all, told
-                      -- from another grant's by its stamp.
-                      ExilePlayPermission.budget = fmap (\allowance -> PlayBudget.MkPlayBudget allowance (Set.fromList targets) stamp) upTo,
-                      -- CR 400.7h, carried from the opcode unread;
-                      -- Parun.Engine.Cast.castGrantsOf acts on it.
-                      ExilePlayPermission.keywords = keywords
-                    }
-                -- CR 601.3: beside any permission the card already holds,
-                -- each grant being a permission of its own.
-                grant o = o {Object.playPermissions = Object.playPermissions o <> [permission]}
-             in stamped {GameState.objects = foldr (Map.adjust grant) (GameState.objects stamped) targets}
-        _ -> gs
-  where
-    inZone gs oid = maybe False (lies . Object.zone) (Map.lookup oid (GameState.objects gs))
-    lies at = case zone of
-      GrantZone.Exile -> at == Zone.Exile
-      GrantZone.Graveyard -> at == Zone.Graveyard
-      GrantZone.AnyPublic -> not (Game.isHiddenZone at)
+  let inZone gs oid = maybe False (lies . Object.zone) (Map.lookup oid (GameState.objects gs))
+      lies at = case zone of
+        GrantZone.Exile -> at == Zone.Exile
+        GrantZone.Graveyard -> at == Zone.Graveyard
+        GrantZone.AnyPublic -> not (Game.isHiddenZone at)
+   in State.modify' $ \gs ->
+        -- The sweep every ObjectRef-taking opcode shares: a player recipient, an
+        -- illegal slot (CR 608.2b) and a set that matched nothing all arrive empty.
+        case filter (inZone gs) (Slots.objectRefObjects legal resolving controller source gs ref) of
+          [] -> gs
+          targets -> case Slots.playerRefPlayers legal resolving source controller gs player of
+            -- CR 716.3d's "that player" is ONE seat and a permission names
+            -- one, so a reference naming nobody -- or naming several -- grants
+            -- nothing, PlayerRef.InSlot's own collapse.
+            [holder] -> case Expiry.arm (Just resolving) legal controller source duration gs of
+              -- CR 611.2b: the duration never started, so no permission is stored.
+              Nothing -> gs
+              Just expiry ->
+                let (stamp, stamped) = Game.freshTimestamp gs
+                    permission =
+                      (ExilePlayPermission.defaultValue holder source)
+                        { ExilePlayPermission.expiry = expiry,
+                          -- CR 118.14, carried from the opcode unread;
+                          -- Parun.Engine.Mana is the only thing that acts on it.
+                          ExilePlayPermission.spending = spending,
+                          -- CR 118.9, carried from the opcode unread;
+                          -- Parun.Engine.Cost is the only thing that acts on it.
+                          ExilePlayPermission.alternativeCost = alternativeCost,
+                          -- BAKED, Expiry.arm's ForAsLongAs reason: the permission
+                          -- outlives this resolution's slots.
+                          ExilePlayPermission.condition = fmap (Condition.bakeBound legal) condition,
+                          -- The default's Granted origin is CR 716.3d's "other
+                          -- effects that allow a player to cast it": a card said
+                          -- this, not rule 716.3d, so the Adventure exclusion does
+                          -- not reach it.
+                          ExilePlayPermission.verb = verb,
+                          -- CR 601.2f and CR 614.1d, carried from the opcode
+                          -- unread; Parun.Engine.Cost, Parun.Engine.Cast.playLand
+                          -- and Parun.Engine.Cast.installSpellEntry act on them.
+                          ExilePlayPermission.increase = increase,
+                          ExilePlayPermission.increaseUnless = increaseUnless,
+                          ExilePlayPermission.landEnters = landEnters,
+                          ExilePlayPermission.spellEnters = spellEnters,
+                          -- CR 601.3: one budget over every object granted,
+                          -- so a play of any of them spends it for all, told
+                          -- from another grant's by its stamp.
+                          ExilePlayPermission.budget = fmap (\allowance -> PlayBudget.MkPlayBudget allowance (Set.fromList targets) stamp) upTo,
+                          -- CR 400.7h, carried from the opcode unread;
+                          -- Parun.Engine.Cast.castGrantsOf acts on it.
+                          ExilePlayPermission.keywords = keywords
+                        }
+                    -- CR 601.3: beside any permission the card already holds,
+                    -- each grant being a permission of its own.
+                    grant o = o {Object.playPermissions = Object.playPermissions o <> [permission]}
+                 in stamped {GameState.objects = foldr (Map.adjust grant) (GameState.objects stamped) targets}
+            _ -> gs
 
 -- CR 601.3 / 707.12: store a standing permission to cast one copy of the card
 -- with each name this resolution chose (CR 201.4, Object.chosenNames on the
@@ -2160,48 +2159,48 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
 -- Bound even at 0, LoseLife's tally's posture. The four mister-negative-*
 -- scenarios are the proof.
 exchangeLifeTotals :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> LifeExchange.LifeExchange -> Game.Type.Game ()
-exchangeLifeTotals settle resolving source controller legal (LifeExchange.MkLifeExchange sides mTally) = do
-  gs <- State.get
-  let twoSides = case sides of
-        ExchangeSides.WithController slot -> case Slots.legalOne slot legal of
-          Just (Recipient.ToPlayer other) -> Just (controller, other)
-          _ -> Nothing
-        ExchangeSides.BetweenTargets slot -> case Slots.legalMany slot legal of
-          [Recipient.ToPlayer one, Recipient.ToPlayer two] -> Just (one, two)
-          _ -> Nothing
-  case twoSides of
-    Just (this, that) -> do
-      let lifeOf pid = maybe 0 Player.life (Map.lookup pid (GameState.players gs))
-          thisLife = lifeOf this
-          thatLife = lifeOf that
-          -- CR 119.7 / 119.8: would this seat's new total be one a "can't"
-          -- forbids it reaching? Read off the same pre-exchange `gs` the
-          -- deltas are, so both sides are judged against the totals CR
-          -- 701.12c's "previous life total" names.
-          barred pid delta
-            | delta > 0 = PlayerEffect.prohibitsGainingLife pid gs
-            | delta < 0 = PlayerEffect.prohibitsLosingLife pid gs
-            | otherwise = False
-      -- CR 608.2f's bracket: an exchange is ONE action taken on two players --
-      -- CR 701.12a's "the entire exchange", which either happens or does not --
-      -- so the gain and the loss it decomposes into share one
-      -- Parun.Types.EventGroup rather than reading as two events in sequence.
-      lost <-
-        if barred this (thatLife - thisLife) || barred that (thisLife - thatLife)
-          then pure 0
-          else Event.simultaneously $ do
-            thisChange <- Common.changeLifeByDelta settle this (thatLife - thisLife)
-            thatChange <- Common.changeLifeByDelta settle that (thisLife - thatLife)
-            pure
-              ( sum
-                  (fmap (\(_, change) -> negate change) (filter (\(pid, change) -> (pid == controller) && (change < 0)) [(this, thisChange), (that, thatChange)]))
-              )
-      tallied lost
-    -- CR 701.12a: if the entire exchange can't be completed, no part of it
-    -- occurs.
-    Nothing -> tallied 0
-  where
-    tallied lost = Monad.forM_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot (Integer.toNaturalSaturating lost))
+exchangeLifeTotals settle resolving source controller legal (LifeExchange.MkLifeExchange sides mTally) =
+  let tallied lost = Monad.forM_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot (Integer.toNaturalSaturating lost))
+   in do
+        gs <- State.get
+        let twoSides = case sides of
+              ExchangeSides.WithController slot -> case Slots.legalOne slot legal of
+                Just (Recipient.ToPlayer other) -> Just (controller, other)
+                _ -> Nothing
+              ExchangeSides.BetweenTargets slot -> case Slots.legalMany slot legal of
+                [Recipient.ToPlayer one, Recipient.ToPlayer two] -> Just (one, two)
+                _ -> Nothing
+        case twoSides of
+          Just (this, that) -> do
+            let lifeOf pid = maybe 0 Player.life (Map.lookup pid (GameState.players gs))
+                thisLife = lifeOf this
+                thatLife = lifeOf that
+                -- CR 119.7 / 119.8: would this seat's new total be one a "can't"
+                -- forbids it reaching? Read off the same pre-exchange `gs` the
+                -- deltas are, so both sides are judged against the totals CR
+                -- 701.12c's "previous life total" names.
+                barred pid delta
+                  | delta > 0 = PlayerEffect.prohibitsGainingLife pid gs
+                  | delta < 0 = PlayerEffect.prohibitsLosingLife pid gs
+                  | otherwise = False
+            -- CR 608.2f's bracket: an exchange is ONE action taken on two players --
+            -- CR 701.12a's "the entire exchange", which either happens or does not --
+            -- so the gain and the loss it decomposes into share one
+            -- Parun.Types.EventGroup rather than reading as two events in sequence.
+            lost <-
+              if barred this (thatLife - thisLife) || barred that (thisLife - thatLife)
+                then pure 0
+                else Event.simultaneously $ do
+                  thisChange <- Common.changeLifeByDelta settle this (thatLife - thisLife)
+                  thatChange <- Common.changeLifeByDelta settle that (thisLife - thatLife)
+                  pure
+                    ( sum
+                        (fmap (\(_, change) -> negate change) (filter (\(pid, change) -> (pid == controller) && (change < 0)) [(this, thisChange), (that, thatChange)]))
+                    )
+            tallied lost
+          -- CR 701.12a: if the entire exchange can't be completed, no part of it
+          -- occurs.
+          Nothing -> tallied 0
 
 -- CR 701.12g: both values are read off the one pre-exchange `gs` before
 -- either is written, so each reaches the other's PREVIOUS value. A life total

@@ -119,12 +119,11 @@ combat view o =
 -- it has an ability with {T} or {Q} in its cost.
 sickNow :: PlayerView.PlayerView -> ObjectView.ObjectView -> Bool
 sickNow view o =
-  ObjectView.summoningSick o
-    && (ObjectView.controller o == Just (PlayerView.active view) || any tapAbility (ObjectView.characteristics o))
-  where
-    tapAbility c =
-      not (null (Subtype.intrinsicManaOf c))
-        || any (any (`elem` [CostComponent.TapThis, CostComponent.UntapThis]) . Cost.components . ActivatedAbility.cost) (ProjectedCharacteristics.activatedAbilities c)
+  let tapAbility c =
+        not (null (Subtype.intrinsicManaOf c))
+          || any (any (`elem` [CostComponent.TapThis, CostComponent.UntapThis]) . Cost.components . ActivatedAbility.cost) (ProjectedCharacteristics.activatedAbilities c)
+   in ObjectView.summoningSick o
+        && (ObjectView.controller o == Just (PlayerView.active view) || any tapAbility (ObjectView.characteristics o))
 
 -- | The states a tile spells out: attacking, blocking, summoning sick, its
 -- designations (marked), its choices (chosen) and its links (linked).
@@ -200,43 +199,42 @@ marked naming o =
 -- acquisition's (CR 607.5) alike.
 chosen :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> [(String, String)]
 chosen naming view o =
-  ListUtils.nubOrd $
-    each ObjectView.chosenSubtype (\ts -> let w = joined (fmap typeWord (NonEmpty.toList ts)) in [(w, "Chosen type: " <> w)])
-      <> each
-        ObjectView.chosenColors
-        ( \cs ->
-            let w = joined (fmap (Text.unpack . Oracle.Filter.colorWord) (Set.toList cs))
-             in (Monad.guard (not (Set.null cs)) *> [(w, "Chosen color: " <> w)])
-        )
-      <> each ObjectView.chosenColorless (const [("Colorless", "Chosen: colorless")])
-      <> each ObjectView.chosenCardType (\t -> let w = Text.unpack (Oracle.Filter.cardTypeWord t) in [(w, "Chosen card type: " <> w)])
-      <> each ObjectView.chosenNames named
-      <> each ObjectView.chosenPlayers (fmap (uncurry picked) . Map.toList)
-      <> each ObjectView.chosenNumber (\n -> [(show n, "Chosen number: " <> show n)])
-      <> each ObjectView.chosenNumberBy (fmap (\(p, n) -> (seat p <> ": " <> show n, seat p <> " chose number " <> show n)) . Map.toList)
-      <> each
-        ObjectView.chosenObjects
-        (\ids -> Monad.guard (not (Set.null ids)) *> [("Chose " <> objects ids, "Chosen: " <> objects ids)])
-  where
-    -- Every acquisition's choice of one kind.
-    each :: (ObjectView.ObjectView -> Map.Map k a) -> (a -> [(String, String)]) -> [(String, String)]
-    each field f = concatMap f (Map.elems (field o))
-    joined = List.intercalate ", "
-    typeWord = Text.unpack . Subtype.subtypeWord
-    seat = Text.unpack . Wording.player naming
-    objects = Text.unpack . Wording.listing . fmap (Wording.named view) . Set.toList
-    -- Each player's names, "Player 2 named" where more than one player named.
-    named byPlayer =
-      do
-        (p, ns) <- Map.toList byPlayer
-        Monad.guard (not (Set.null ns))
-        let list = joined (fmap (Text.unpack . CardName.unwrap) (Set.toList ns))
-        let label = "Named " <> list
-        pure (label, if Map.size byPlayer > 1 then seat p <> " named " <> list else label)
-    picked which p = case which of
-      PlayerChoice.ChosenPlayer -> (seat p, "Chosen player: " <> seat p)
-      PlayerChoice.Promised _ _ -> ("Gift: " <> seat p, "Gift promised to " <> seat p <> " (CR 702.174a)")
-      PlayerChoice.SecretChooser -> ("Chosen secretly", seat p <> " chose secretly")
+  let -- Every acquisition's choice of one kind.
+      each :: (ObjectView.ObjectView -> Map.Map k a) -> (a -> [(String, String)]) -> [(String, String)]
+      each field f = concatMap f (Map.elems (field o))
+      joined = List.intercalate ", "
+      typeWord = Text.unpack . Subtype.subtypeWord
+      seat = Text.unpack . Wording.player naming
+      objects = Text.unpack . Wording.listing . fmap (Wording.named view) . Set.toList
+      -- Each player's names, "Player 2 named" where more than one player named.
+      named byPlayer =
+        do
+          (p, ns) <- Map.toList byPlayer
+          Monad.guard (not (Set.null ns))
+          let list = joined (fmap (Text.unpack . CardName.unwrap) (Set.toList ns))
+          let label = "Named " <> list
+          pure (label, if Map.size byPlayer > 1 then seat p <> " named " <> list else label)
+      picked which p = case which of
+        PlayerChoice.ChosenPlayer -> (seat p, "Chosen player: " <> seat p)
+        PlayerChoice.Promised _ _ -> ("Gift: " <> seat p, "Gift promised to " <> seat p <> " (CR 702.174a)")
+        PlayerChoice.SecretChooser -> ("Chosen secretly", seat p <> " chose secretly")
+   in ListUtils.nubOrd $
+        each ObjectView.chosenSubtype (\ts -> let w = joined (fmap typeWord (NonEmpty.toList ts)) in [(w, "Chosen type: " <> w)])
+          <> each
+            ObjectView.chosenColors
+            ( \cs ->
+                let w = joined (fmap (Text.unpack . Oracle.Filter.colorWord) (Set.toList cs))
+                 in (Monad.guard (not (Set.null cs)) *> [(w, "Chosen color: " <> w)])
+            )
+          <> each ObjectView.chosenColorless (const [("Colorless", "Chosen: colorless")])
+          <> each ObjectView.chosenCardType (\t -> let w = Text.unpack (Oracle.Filter.cardTypeWord t) in [(w, "Chosen card type: " <> w)])
+          <> each ObjectView.chosenNames named
+          <> each ObjectView.chosenPlayers (fmap (uncurry picked) . Map.toList)
+          <> each ObjectView.chosenNumber (\n -> [(show n, "Chosen number: " <> show n)])
+          <> each ObjectView.chosenNumberBy (fmap (\(p, n) -> (seat p <> ": " <> show n, seat p <> " chose number " <> show n)) . Map.toList)
+          <> each
+            ObjectView.chosenObjects
+            (\ids -> Monad.guard (not (Set.null ids)) *> [("Chose " <> objects ids, "Chosen: " <> objects ids)])
 
 designationWord :: Designation.Designation -> String
 designationWord d = case d of
@@ -257,18 +255,18 @@ designationWord d = case d of
 
 -- | What on the stack targets the object, by name (CR 601.2c, 602.2b, 603.3d).
 targetedBy :: PlayerView.PlayerView -> ObjectId.ObjectId -> [Text.Text]
-targetedBy view oid = do
-  item <- PlayerView.stack view
-  Monad.guard (any (aims oid) (ObjectView.targets item))
-  pure (Wording.nameOf view item)
-  where
-    aims target r = case r of
-      Recipient.ToCreature x -> x == target
-      Recipient.ToPlaneswalker x -> x == target
-      Recipient.ToBattle x -> x == target
-      Recipient.ToObject x -> x == target
-      Recipient.ToPlayer _ -> False
-      Recipient.ToPile _ -> False
+targetedBy view oid =
+  let aims target r = case r of
+        Recipient.ToCreature x -> x == target
+        Recipient.ToPlaneswalker x -> x == target
+        Recipient.ToBattle x -> x == target
+        Recipient.ToObject x -> x == target
+        Recipient.ToPlayer _ -> False
+        Recipient.ToPile _ -> False
+   in do
+        item <- PlayerView.stack view
+        Monad.guard (any (aims oid) (ObjectView.targets item))
+        pure (Wording.nameOf view item)
 
 -- | The object at a link's other end (Parun.Types.ObjectLink).
 linkEnd :: ObjectLink.ObjectLink -> ObjectId.ObjectId
@@ -306,12 +304,11 @@ linkedFrom view oid =
 -- face-down card the seat may not look at is "a face-down card" (CR 406.3).
 linked :: PlayerView.PlayerView -> ObjectView.ObjectView -> [(String, Text.Text)]
 linked view o =
-  fmap (\link -> dependentWords link (Wording.named view (linkEnd link))) (Foldable.toList (ObjectView.links o))
-    <> fmap (\(link, ds) -> holderWords link (fmap dependentName ds)) (linkedFrom view (ObjectView.object o))
-  where
-    dependentName d
-      | Maybe.isNothing (ObjectView.characteristics d) && Maybe.isNothing (ObjectView.face d) = Text.pack "a face-down card"
-      | otherwise = Wording.nameOf view d
+  let dependentName d
+        | Maybe.isNothing (ObjectView.characteristics d) && Maybe.isNothing (ObjectView.face d) = Text.pack "a face-down card"
+        | otherwise = Wording.nameOf view d
+   in fmap (\link -> dependentWords link (Wording.named view (linkEnd link))) (Foldable.toList (ObjectView.links o))
+        <> fmap (\(link, ds) -> holderWords link (fmap dependentName ds)) (linkedFrom view (ObjectView.object o))
 
 -- | The objects linked to `oid` either way, which the board marks while
 -- `oid`'s sheet is open or previewed.
@@ -462,14 +459,13 @@ heldCount held = Monad.guard (not (null held)) *> [Text.pack ("+" <> show (lengt
 -- | Damage marked and counters, each a small badge.
 badges :: ObjectView.ObjectView -> [Html.Html msg]
 badges o =
-  (Monad.guard (ObjectView.damage o > 0) *> [Element.el "span" ["badge", "damage"] [Element.attr "title" (Text.pack "Damage")] [Element.string (show (ObjectView.damage o) <> " dmg")]])
-    <> fmap (\(kind, n) -> Element.el "span" ["badge", "counter"] [] [Element.text (Text.pack (show n <> " ") <> Wording.counterName kind)]) (filter (\(kind, n) -> (n > 0) && not (cornered kind)) (Map.toList (ObjectView.counters o)))
-  where
-    -- The corner shows these (stats).
-    cornered kind = case (kind, ObjectView.characteristics o) of
-      (CounterKind.Loyalty, Just c) -> Maybe.isJust (ProjectedCharacteristics.loyalty c)
-      (CounterKind.Defense, Just c) -> Maybe.isJust (ProjectedCharacteristics.defense c)
-      _ -> False
+  let -- The corner shows these (stats).
+      cornered kind = case (kind, ObjectView.characteristics o) of
+        (CounterKind.Loyalty, Just c) -> Maybe.isJust (ProjectedCharacteristics.loyalty c)
+        (CounterKind.Defense, Just c) -> Maybe.isJust (ProjectedCharacteristics.defense c)
+        _ -> False
+   in (Monad.guard (ObjectView.damage o > 0) *> [Element.el "span" ["badge", "damage"] [Element.attr "title" (Text.pack "Damage")] [Element.string (show (ObjectView.damage o) <> " dmg")]])
+        <> fmap (\(kind, n) -> Element.el "span" ["badge", "counter"] [] [Element.text (Text.pack (show n <> " ") <> Wording.counterName kind)]) (filter (\(kind, n) -> (n > 0) && not (cornered kind)) (Map.toList (ObjectView.counters o)))
 
 -- | Power and toughness, loyalty or defense, as printed in the corner.
 stats :: ObjectView.ObjectView -> [Html.Html msg]
@@ -601,27 +597,29 @@ data Wording
 -- is its printed text, as Karlov Watchdog's "during your turn" is, and a
 -- mutated permanent's abilities from under it its cards' (CR 702.140e).
 wording :: Maybe ProjectedCharacteristics.ProjectedCharacteristics -> ProjectedCharacteristics.ProjectedCharacteristics -> Face.Face Card.Card -> Wording
-wording own c face
-  | now == baseline, intrinsicNow == intrinsicBaseline, extras c == maybe (mempty, mempty, Projection.View.seedCharacteristicPT face) extras own = MkAsPrinted
-  | unworded = MkUnworded
-  | otherwise = maybe MkUnworded (MkWorded . (<> fmap intrinsic intrinsicNow)) (traverse Maybe.listToMaybe (Oracle.faceAbilities now))
-  where
-    now = current c face
-    printedLine = Face.typeLine face
-    intrinsicPrinted = Subtype.intrinsicMana (TypeLine.types printedLine) (Set.fromList (TypeLine.subtypes printedLine))
-    intrinsicNow = Subtype.intrinsicManaOf c
-    baseline = maybe face (`current` face) own
-    intrinsicBaseline = maybe intrinsicPrinted Subtype.intrinsicManaOf own
-    -- What `current` leaves out.
-    extras p = (ProjectedCharacteristics.lentKeywords p, ProjectedCharacteristics.grantedSpendManaAsThough p, ProjectedCharacteristics.characteristicPT p)
-    intrinsic t = Text.pack "({T}: Add {" <> Oracle.Cost.manaType t <> Text.pack "}.)"
-    unworded =
-      -- What no face field holds.
-      not (null (ProjectedCharacteristics.lentKeywords c))
-        || not (null (ProjectedCharacteristics.grantedSpendManaAsThough c))
-        -- A characteristic-defining P/T other than the printed one, which
-        -- the projection holds with its star already substituted.
-        || maybe False (\pt -> Just pt /= Projection.View.seedCharacteristicPT face) (ProjectedCharacteristics.characteristicPT c)
+wording own c face =
+  let now = current c face
+      printedLine = Face.typeLine face
+      intrinsicPrinted = Subtype.intrinsicMana (TypeLine.types printedLine) (Set.fromList (TypeLine.subtypes printedLine))
+      intrinsicNow = Subtype.intrinsicManaOf c
+      baseline = maybe face (`current` face) own
+      intrinsicBaseline = maybe intrinsicPrinted Subtype.intrinsicManaOf own
+      -- What `current` leaves out.
+      extras p = (ProjectedCharacteristics.lentKeywords p, ProjectedCharacteristics.grantedSpendManaAsThough p, ProjectedCharacteristics.characteristicPT p)
+      intrinsic t = Text.pack "({T}: Add {" <> Oracle.Cost.manaType t <> Text.pack "}.)"
+      unworded =
+        -- What no face field holds.
+        not (null (ProjectedCharacteristics.lentKeywords c))
+          || not (null (ProjectedCharacteristics.grantedSpendManaAsThough c))
+          -- A characteristic-defining P/T other than the printed one, which
+          -- the projection holds with its star already substituted.
+          || maybe False (\pt -> Just pt /= Projection.View.seedCharacteristicPT face) (ProjectedCharacteristics.characteristicPT c)
+   in if now == baseline && intrinsicNow == intrinsicBaseline && extras c == maybe (mempty, mempty, Projection.View.seedCharacteristicPT face) extras own
+        then MkAsPrinted
+        else
+          if unworded
+            then MkUnworded
+            else maybe MkUnworded (MkWorded . (<> fmap intrinsic intrinsicNow)) (traverse Maybe.listToMaybe (Oracle.faceAbilities now))
 
 -- | The face with the abilities `c` gives the object written over its own
 -- (CR 613.1f): the lists the layers write as they stand, the lists no layer

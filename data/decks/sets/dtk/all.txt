@@ -1,0 +1,254 @@
+1 Acid-Spewer Dragon
+1 Aerie Bowmasters
+1 Ainok Artillerist
+1 Ainok Survivalist
+1 Ambuscade Shaman
+1 Anafenza, Kin-Tree Spirit
+1 Ancestral Statue
+1 Ancient Carp
+1 Anticipate
+1 Arashin Foremost
+1 Arashin Sovereign
+1 Artful Maneuver
+1 Assault Formation
+1 Atarka Beastbreaker
+1 Atarka Efreet
+1 Atarka Monument
+1 Atarka Pummeler
+1 Atarka's Command
+1 Avatar of the Resolute
+1 Aven Sunstriker
+1 Aven Tactician
+1 Battle Mastery
+1 Belltoll Dragon
+1 Berserkers' Onslaught
+1 Blessed Reincarnation
+1 Blood-Chin Fanatic
+1 Blood-Chin Rager
+1 Boltwing Marauder
+1 Butcher's Glee
+1 Center Soul
+1 Champion of Arashin
+1 Circle of Elders
+1 Clone Legion
+1 Coat with Venom
+1 Collected Company
+1 Colossodon Yearling
+1 Commune with Lava
+1 Conifer Strider
+1 Contradict
+1 Corpseweft
+1 Crater Elemental
+1 Cunning Breezedancer
+1 Custodian of the Trove
+1 Damnable Pact
+1 Dance of the Skywise
+1 Deadly Wanderings
+1 Death Wind
+1 Deathbringer Regent
+1 Deathmist Raptor
+1 Defeat
+1 Den Protector
+1 Descent of the Dragons
+1 Dirgur Nemesis
+1 Display of Dominance
+1 Draconic Roar
+1 Dragon Fodder
+1 Dragon Hunter
+1 Dragon Tempest
+1 Dragon Whisperer
+1 Dragon's Eye Sentry
+1 Dragon-Scarred Bear
+1 Dragonloft Idol
+1 Dragonlord Atarka
+1 Dragonlord Dromoka
+1 Dragonlord Kolaghan
+1 Dragonlord Ojutai
+1 Dragonlord Silumgar
+1 Dragonlord's Prerogative
+1 Dragonlord's Servant
+1 Dromoka Captain
+1 Dromoka Dunecaster
+1 Dromoka Monument
+1 Dromoka Warrior
+1 Dromoka's Command
+1 Dromoka's Gift
+1 Duress
+1 Dutiful Attendant
+1 Echoes of the Kin Tree
+1 Elusive Spellfist
+1 Encase in Ice
+1 Enduring Scalelord
+1 Enduring Victory
+1 Epic Confrontation
+1 Evolving Wilds
+1 Explosive Vegetation
+1 Fate Forgotten
+1 Flatten
+1 Foe-Razer Regent
+1 Forest
+1 Foul Renewal
+1 Foul-Tongue Invocation
+1 Foul-Tongue Shriek
+1 Gate Smasher
+1 Glade Watcher
+1 Glaring Aegis
+1 Gleam of Authority
+1 Glint
+1 Graceblade Artisan
+1 Gravepurge
+1 Great Teacher's Decree
+1 Guardian Shield-Bearer
+1 Gudul Lurker
+1 Gurmag Drowner
+1 Hand of Silumgar
+1 Harbinger of the Hunt
+1 Hardened Berserker
+1 Haven of the Spirit Dragon
+1 Hedonist's Trove
+1 Herald of Dromoka
+1 Herdchaser Dragon
+1 Hidden Dragonslayer
+1 Icefall Regent
+1 Illusory Gains
+1 Impact Tremors
+1 Inspiring Call
+1 Ire Shaman
+1 Island
+1 Keeper of the Lens
+1 Kindled Fury
+1 Kolaghan Aspirant
+1 Kolaghan Forerunners
+1 Kolaghan Monument
+1 Kolaghan Skirmisher
+1 Kolaghan Stormsinger
+1 Kolaghan's Command
+1 Learn from the Past
+1 Lightning Berserker
+1 Lightwalker
+1 Living Lore
+1 Lose Calm
+1 Lurking Arynx
+1 Magmatic Chasm
+1 Marang River Skeleton
+1 Marsh Hulk
+1 Mind Rot
+1 Minister of Pain
+1 Mirror Mockery
+1 Misthoof Kirin
+1 Monastery Loremaster
+1 Mountain
+1 Mystic Meditation
+1 Myth Realized
+1 Narset Transcendent
+1 Naturalize
+1 Necromaster Dragon
+1 Negate
+1 Obscuring Aether
+1 Ojutai Exemplars
+1 Ojutai Interceptor
+1 Ojutai Monument
+1 Ojutai's Breath
+1 Ojutai's Command
+1 Ojutai's Summons
+1 Orator of Ojutai
+1 Pacifism
+1 Palace Familiar
+1 Pinion Feast
+1 Pitiless Horde
+1 Plains
+1 Press the Advantage
+1 Pristine Skywise
+1 Profaner of the Dead
+1 Profound Journey
+1 Qal Sisma Behemoth
+1 Qarsi Deceiver
+1 Qarsi Sadist
+1 Radiant Purge
+1 Rakshasa Gravecaller
+1 Reckless Imp
+1 Reduce in Stature
+1 Rending Volley
+1 Resupply
+1 Revealing Wind
+1 Risen Executioner
+1 Roast
+1 Ruthless Deathfang
+1 Sabertooth Outrider
+1 Salt Road Ambushers
+1 Salt Road Quartermasters
+1 Sandcrafter Mage
+1 Sandsteppe Scavenger
+1 Sandstorm Charger
+1 Sarkhan Unbroken
+1 Sarkhan's Rage
+1 Sarkhan's Triumph
+1 Savage Ventmaw
+1 Scale Blessing
+1 Scaleguard Sentinels
+1 Scion of Ugin
+1 Screamreach Brawler
+1 Secure the Wastes
+1 Segmented Krotiq
+1 Seismic Rupture
+1 Self-Inflicted Wound
+1 Servant of the Scale
+1 Shaman of Forgotten Ways
+1 Shambling Goblin
+1 Shape the Sands
+1 Sheltered Aerie
+1 Shieldhide Dragon
+1 Shorecrasher Elemental
+1 Sibsig Icebreakers
+1 Sidisi's Faithful
+1 Sidisi, Undead Vizier
+1 Sight Beyond Sight
+1 Sight of the Scalelords
+1 Silkwrap
+1 Silumgar Assassin
+1 Silumgar Butcher
+1 Silumgar Monument
+1 Silumgar Sorcerer
+1 Silumgar Spell-Eater
+1 Silumgar's Command
+1 Silumgar's Scorn
+1 Skywise Teachings
+1 Spidersilk Net
+1 Sprinting Warbrute
+1 Stampeding Elk Herd
+1 Stormcrag Elemental
+1 Stormrider Rig
+1 Stormwing Dragon
+1 Stratus Dancer
+1 Strongarm Monk
+1 Student of Ojutai
+1 Summit Prowler
+1 Sunbringer's Touch
+1 Sunscorch Regent
+1 Surge of Righteousness
+1 Surrak, the Hunt Caller
+1 Swamp
+1 Swift Warkite
+1 Taigam's Strike
+1 Tail Slash
+1 Tapestry of the Ages
+1 Territorial Roc
+1 Thunderbreak Regent
+1 Tormenting Voice
+1 Tread Upon
+1 Twin Bolt
+1 Ukud Cobra
+1 Ultimate Price
+1 Updraft Elemental
+1 Vandalize
+1 Vial of Dragonfire
+1 Virulent Plague
+1 Void Squall
+1 Volcanic Rush
+1 Volcanic Vision
+1 Vulturous Aven
+1 Wandering Tombshell
+1 Warbringer
+1 Youthful Scholar
+1 Zephyr Scribe
+1 Zurgo Bellstriker

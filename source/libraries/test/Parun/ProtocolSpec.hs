@@ -1081,8 +1081,8 @@ withdrawsOnce :: (Stack.HasCallStack) => Text.Text -> ObjectId.ObjectId -> Text.
 withdrawsOnce kind card line = do
   offers <- State.gets (length . filter (maybe False (\request -> Question.kind (Request.question request) == kind && Maybe.isJust (Question.withdraw (Request.question request)))) . fmap requestOf . Either.rights)
   let withdrawn = offers > 0
-  case requestOf (Text.unpack line) of
-    Just request
+  case fmap (\request -> (request, Request.question request)) (requestOf (Text.unpack line)) of
+    Just (request, question)
       | Just withdrawal <- Question.withdraw question,
         Question.kind question == kind,
         offers == 1,
@@ -1130,8 +1130,6 @@ withdrawsOnce kind card line = do
         R.Array actions <- Question.offer question,
         Just i <- List.findIndex (\action -> field "action" action == Just (R.Text (Text.pack "Cast")) && field "object" action == Just (PromptOffer.object Protocol.namer card)) actions ->
           pure (Text.pack (show i))
-      where
-        question = Request.question request
     _ -> client line
 
 -- Passes, keeps, declines and discards the first cards offered, reading only
@@ -1168,12 +1166,12 @@ requestOf line = Either.either (const Nothing) Just (Common.parse (Text.pack lin
 
 -- Each line sent, with the state of the game whose prompt it carries.
 linesWithState :: Log -> [(GameState.GameState, String)]
-linesWithState = go Nothing
-  where
-    go current entries = case entries of
-      [] -> []
-      Left gs : rest -> go (Just gs) rest
-      Right line : rest -> maybe id (\gs -> ((gs, line) :)) current (go current rest)
+linesWithState =
+  let go current entries = case entries of
+        [] -> []
+        Left gs : rest -> go (Just gs) rest
+        Right line : rest -> maybe id (\gs -> ((gs, line) :)) current (go current rest)
+   in go Nothing
 
 -- A player's hand and library.
 hiddenOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]

@@ -23,12 +23,12 @@ budgetAt difficulty base = case difficulty of
 
 -- | A persona's weights (Parun.Play.Search.evaluate).
 weightsOf :: Persona.Persona -> Weights.Weights
-weightsOf persona = case persona of
-  Persona.MkBalanced -> Weights.neutral
-  Persona.MkAggro -> Weights.MkWeights {Weights.ours = alike {Features.power = 3}, Weights.theirs = alike {Features.life = 3}}
-  Persona.MkControl -> Weights.MkWeights {Weights.ours = alike {Features.life = 2, Features.hand = 3, Features.toughness = 2}, Weights.theirs = alike {Features.power = 3, Features.permanents = 2}}
-  where
-    alike = Weights.ours Weights.neutral
+weightsOf persona =
+  let alike = Weights.ours Weights.neutral
+   in case persona of
+        Persona.MkBalanced -> Weights.neutral
+        Persona.MkAggro -> Weights.MkWeights {Weights.ours = alike {Features.power = 3}, Weights.theirs = alike {Features.life = 3}}
+        Persona.MkControl -> Weights.MkWeights {Weights.ours = alike {Features.life = 2, Features.hand = 3, Features.toughness = 2}, Weights.theirs = alike {Features.power = 3, Features.permanents = 2}}
 
 -- | A difficulty as a flag and a stored setting name it, and as the page
 -- shows it.

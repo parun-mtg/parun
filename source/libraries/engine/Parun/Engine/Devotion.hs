@@ -17,8 +17,8 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 -- devotionIncreaseOffends rejects any other scope, a condition or a stored
 -- one, none of which one permanent's view could resolve.
 bonusOf :: [PlayerStaticAbility.PlayerStaticAbility] -> Natural.Natural
-bonusOf = sum . fmap bonus
-  where
-    bonus ability = case (PlayerStaticAbility.scope ability, PlayerStaticAbility.condition ability, PlayerStaticAbility.effect ability) of
-      (PlayerScope.Related PlayerRelation.You, Nothing, PlayerEffect.IncreaseDevotion n) -> n
-      _ -> 0
+bonusOf =
+  let bonus ability = case (PlayerStaticAbility.scope ability, PlayerStaticAbility.condition ability, PlayerStaticAbility.effect ability) of
+        (PlayerScope.Related PlayerRelation.You, Nothing, PlayerEffect.IncreaseDevotion n) -> n
+        _ -> 0
+   in sum . fmap bonus

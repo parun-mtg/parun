@@ -39,70 +39,70 @@ complete formats commands index typed =
 -- read as GetOpt reads them: an option's argument, a positional argument,
 -- or after `--` only positional arguments.
 within :: [String] -> Command.Command -> [String] -> String -> Reply.Reply
-within formats command = go 0
-  where
-    go :: Natural.Natural -> [String] -> String -> Reply.Reply
-    go given before current = case before of
-      [] -> atCursor given current
-      "--" : after -> positional False (given + List.genericLength after) current
-      word : after -> case awaiting word of
-        Nothing -> go (given + 1) after current
-        Just Nothing -> go given after current
-        Just (Just value) -> case after of
-          [] -> answer formats value "" current
-          _ : more -> go given more current
-    atCursor given current
-      | Just long <- List.stripPrefix "--" current,
-        (named, '=' : argument) <- break (== '=') long =
-          maybe (Reply.MkCandidates []) (\option -> answer formats (valueOf option) ("--" <> named <> "=") argument) (longOption named)
-      | List.isPrefixOf "-" current = candidates current optionWords
-      | otherwise = positional True given current
-    -- The value of the positional argument after this many, offering the
-    -- options in place of one the command does not take unless after `--`.
-    positional optional given current = case List.genericDrop given (Command.positionals command) of
-      value : _ -> answer formats value "" current
-      [] -> case Command.rest command of
-        Just value -> answer formats value "" current
-        Nothing
-          | optional -> candidates current optionWords
-          | otherwise -> Reply.MkCandidates []
-    -- Whether a word is an option: Nothing when not, else the value of the
-    -- argument it awaits in the next word, if any.
-    awaiting word = case word of
-      '-' : '-' : long
-        | '=' `elem` long -> Just Nothing
-        | otherwise -> Just (fmap valueOf (Monad.mfilter requires (longOption long)))
-      '-' : shorts@(_ : _) -> Just (clustered shorts)
-      _ -> Nothing
-    -- A cluster of short options awaits an argument only when its last
-    -- takes one; one before the last takes the rest of the cluster.
-    clustered shorts = case shorts of
-      [] -> Nothing
-      c : more -> case List.find (\(GetOpt.Option cs _ _ _) -> elem c cs) (Command.options command) of
-        Just option | requires option -> if null more then Just (valueOf option) else Nothing
-        _ -> clustered more
-    requires (GetOpt.Option _ _ argument _) = case argument of
-      GetOpt.ReqArg _ _ -> True
-      _ -> False
-    -- The option a long name means, as GetOpt reads one: the name exactly,
-    -- else the one option it begins the name of.
-    longOption named = case ( do
-                                option@(GetOpt.Option _ ls _ _) <- Command.options command
-                                Monad.guard (elem named ls)
-                                pure option
-                            ) of
-      option : _ -> Just option
-      [] -> case ( do
-                     option@(GetOpt.Option _ ls _ _) <- Command.options command
-                     Monad.guard (any (List.isPrefixOf named) ls)
-                     pure option
-                 ) of
-        [option] -> Just option
+within formats command =
+  let go :: Natural.Natural -> [String] -> String -> Reply.Reply
+      go given before current = case before of
+        [] -> atCursor given current
+        "--" : after -> positional False (given + List.genericLength after) current
+        word : after -> case awaiting word of
+          Nothing -> go (given + 1) after current
+          Just Nothing -> go given after current
+          Just (Just value) -> case after of
+            [] -> answer formats value "" current
+            _ : more -> go given more current
+      atCursor given current
+        | Just long <- List.stripPrefix "--" current,
+          (named, '=' : argument) <- break (== '=') long =
+            maybe (Reply.MkCandidates []) (\option -> answer formats (valueOf option) ("--" <> named <> "=") argument) (longOption named)
+        | List.isPrefixOf "-" current = candidates current optionWords
+        | otherwise = positional True given current
+      -- The value of the positional argument after this many, offering the
+      -- options in place of one the command does not take unless after `--`.
+      positional optional given current = case List.genericDrop given (Command.positionals command) of
+        value : _ -> answer formats value "" current
+        [] -> case Command.rest command of
+          Just value -> answer formats value "" current
+          Nothing
+            | optional -> candidates current optionWords
+            | otherwise -> Reply.MkCandidates []
+      -- Whether a word is an option: Nothing when not, else the value of the
+      -- argument it awaits in the next word, if any.
+      awaiting word = case word of
+        '-' : '-' : long
+          | '=' `elem` long -> Just Nothing
+          | otherwise -> Just (fmap valueOf (Monad.mfilter requires (longOption long)))
+        '-' : shorts@(_ : _) -> Just (clustered shorts)
         _ -> Nothing
-    valueOf (GetOpt.Option _ ls _ _) = Maybe.fromMaybe Value.MkOpaque (Maybe.listToMaybe (Maybe.mapMaybe (`lookup` Command.values command) ls))
-    optionWords = do
-      GetOpt.Option cs ls _ _ <- Command.options command
-      fmap (\c -> ['-', c]) cs <> fmap ("--" <>) ls
+      -- A cluster of short options awaits an argument only when its last
+      -- takes one; one before the last takes the rest of the cluster.
+      clustered shorts = case shorts of
+        [] -> Nothing
+        c : more -> case List.find (\(GetOpt.Option cs _ _ _) -> elem c cs) (Command.options command) of
+          Just option | requires option -> if null more then Just (valueOf option) else Nothing
+          _ -> clustered more
+      requires (GetOpt.Option _ _ argument _) = case argument of
+        GetOpt.ReqArg _ _ -> True
+        _ -> False
+      -- The option a long name means, as GetOpt reads one: the name exactly,
+      -- else the one option it begins the name of.
+      longOption named = case ( do
+                                  option@(GetOpt.Option _ ls _ _) <- Command.options command
+                                  Monad.guard (elem named ls)
+                                  pure option
+                              ) of
+        option : _ -> Just option
+        [] -> case ( do
+                       option@(GetOpt.Option _ ls _ _) <- Command.options command
+                       Monad.guard (any (List.isPrefixOf named) ls)
+                       pure option
+                   ) of
+          [option] -> Just option
+          _ -> Nothing
+      valueOf (GetOpt.Option _ ls _ _) = Maybe.fromMaybe Value.MkOpaque (Maybe.listToMaybe (Maybe.mapMaybe (`lookup` Command.values command) ls))
+      optionWords = do
+        GetOpt.Option cs ls _ _ <- Command.options command
+        fmap (\c -> ['-', c]) cs <> fmap ("--" <>) ls
+   in go 0
 
 -- | The reply for a word, after this prefix of it, completing to a value,
 -- these the shipped formats.

@@ -131,24 +131,24 @@ restrictsTransform pcs gs oid =
 -- the Waxing Moon and Olag scenarios prove the event's resample; the board's is
 -- a regression fence, no pool card's trigger riding on what Olag copies.
 resampleTransformed :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-resampleTransformed oid gs
-  | Set.notMember oid (GameState.battlefield gs) = gs
-  | otherwise = case Seq.findIndexR ours unscanned of
-      Nothing -> gs
-      Just i ->
-        let at = scanned + i
-            group = LoggedEvent.group (Seq.index logged at)
-            resampled = LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = GameEvent.Transformed (transformedAt oid gs)}
-         in (Game.overTurn (\registers -> registers {TurnRegisters.events = Seq.update at resampled logged}) gs)
-              { GameState.snapshots = (GameState.snapshots gs) {Snapshots.battlefieldWhenTriggered = Map.Lazy.adjust (const (Trigger.battlefieldCandidates gs)) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))}
-              }
-  where
-    logged = TurnRegisters.events (GameState.turn gs)
-    scanned = Natural.toIntSaturating (TurnRegisters.scannedThrough (GameState.turn gs))
-    unscanned = Seq.drop scanned logged
-    ours entry = case LoggedEvent.event entry of
-      GameEvent.Transformed t -> Transformed.object t == oid
-      _ -> False
+resampleTransformed oid gs =
+  let logged = TurnRegisters.events (GameState.turn gs)
+      scanned = Natural.toIntSaturating (TurnRegisters.scannedThrough (GameState.turn gs))
+      unscanned = Seq.drop scanned logged
+      ours entry = case LoggedEvent.event entry of
+        GameEvent.Transformed t -> Transformed.object t == oid
+        _ -> False
+   in if Set.notMember oid (GameState.battlefield gs)
+        then gs
+        else case Seq.findIndexR ours unscanned of
+          Nothing -> gs
+          Just i ->
+            let at = scanned + i
+                group = LoggedEvent.group (Seq.index logged at)
+                resampled = LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = GameEvent.Transformed (transformedAt oid gs)}
+             in (Game.overTurn (\registers -> registers {TurnRegisters.events = Seq.update at resampled logged}) gs)
+                  { GameState.snapshots = (GameState.snapshots gs) {Snapshots.battlefieldWhenTriggered = Map.Lazy.adjust (const (Trigger.battlefieldCandidates gs)) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))}
+                  }
 
 -- CR 603.10's "what the objects involved in the event look like", sampled off
 -- the board the turn has just been written to: the projected characteristics, and
@@ -166,15 +166,14 @@ resampleTransformed oid gs
 -- permanent.
 transformedAt :: ObjectId.ObjectId -> GameState.GameState -> Transformed.Transformed
 transformedAt oid gs =
-  Transformed.MkTransformed
-    { Transformed.object = oid,
-      Transformed.characteristics = characteristics,
-      Transformed.controller = Projection.controllerOf oid gs,
-      Transformed.attachments = Game.attachments oid gs,
-      Transformed.lapsedGrants = Projection.lapsedGrantsOf (Projection.fullView gs) characteristics oid gs
-    }
-  where
-    characteristics = Projection.project oid gs
+  let characteristics = Projection.project oid gs
+   in Transformed.MkTransformed
+        { Transformed.object = oid,
+          Transformed.characteristics = characteristics,
+          Transformed.controller = Projection.controllerOf oid gs,
+          Transformed.attachments = Game.attachments oid gs,
+          Transformed.lapsedGrants = Projection.lapsedGrantsOf (Projection.fullView gs) characteristics oid gs
+        }
 
 -- CR 110.5b: stamp a tap status onto an entering permanent, the write shared
 -- by EntryRewrite.EntersTapState (CR 614.1d), by the declining half of

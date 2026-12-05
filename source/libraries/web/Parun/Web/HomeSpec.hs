@@ -22,10 +22,10 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Home" $ do
   let has piece home = Text.isInfixOf (Text.pack piece) (Html.toText (Home.view home))
       -- A button whose text is the label, or a tile's whose title it is.
-      tapping label home = Html.search titled page >>= \path -> Html.handler (Text.pack "click") path page
-        where
-          page = Home.view home
-          titled node = Text.isPrefixOf (Text.pack "<button") (Html.toText node) && (Html.content node == Text.pack label || Text.isPrefixOf (Text.pack "<button class=\"tile") (Html.toText node) && Text.isPrefixOf (Text.pack label) (Html.content node))
+      tapping label home =
+        let page = Home.view home
+            titled node = Text.isPrefixOf (Text.pack "<button") (Html.toText node) && (Html.content node == Text.pack label || Text.isPrefixOf (Text.pack "<button class=\"tile") (Html.toText node) && Text.isPrefixOf (Text.pack label) (Html.content node))
+         in Html.search titled page >>= \path -> Html.handler (Text.pack "click") path page
       paused = Home.new {Home.paused = Just (Home.MkPaused (Just 11) [(Text.pack "You", Just (Text.pack "Elves (Decks)"), 22), (Text.pack "Player 2", Nothing, 14)])}
   Spec.describe s "view" $ do
     Spec.it s "offers Resume only while a game is paused, with its turn and life totals" $ do

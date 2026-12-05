@@ -633,99 +633,99 @@ keep predicate context mv = case mv of
 -- `evaluated` is the view of the object the surrounding quantity is evaluated
 -- against (Filter.evaluatedView), which CardTypesShared intersects with.
 aggregate :: QuantityOf quantity -> Maybe Filter.View -> Aggregation.Aggregation quantity -> [(Maybe ObjectId.ObjectId, Filter.View)] -> Integer
-aggregate quantityOf evaluated aggregation members = case aggregation of
-  Aggregation.Members -> toInteger (length members)
-  Aggregation.Distinct DistinctOf.CardTypes -> toInteger (Set.size (Set.unions (fmap (Filter.cardTypes . snd) members)))
-  -- CR 205.2a: none where nothing is evaluated. The scenarios named for
-  -- Cemetery Prowler prove it.
-  Aggregation.Distinct DistinctOf.CardTypesShared -> toInteger (Set.size (Set.intersection (foldMap Filter.cardTypes evaluated) (Set.unions (fmap (Filter.cardTypes . snd) members))))
-  -- CR 110.4: a kindred member's Kindred adds nothing.
-  Aggregation.Distinct DistinctOf.PermanentTypes -> toInteger (Set.size (Set.filter Card.isPermanentType (Set.unions (fmap (Filter.cardTypes . snd) members))))
-  -- CR 105.2c: a colorless member adds nothing.
-  Aggregation.Distinct DistinctOf.Colors -> toInteger (Set.size (Set.unions (fmap (Filter.colors . snd) members)))
-  -- CR 105.5: two members of one color pair count once.
-  Aggregation.Distinct DistinctOf.ColorSets -> toInteger (Set.size (Set.fromList (fmap (Filter.colors . snd) members)))
-  -- CR 305.6: a land's other subtypes (Gate, Desert, Urza's) add nothing, and a
-  -- land with two basic land types (Tundra) adds both.
-  Aggregation.Distinct DistinctOf.BasicLandTypes -> toInteger (Set.size (Set.filter Subtype.isBasicLandType (Set.unions (fmap (Filter.subtypes . snd) members))))
-  -- CR 205.3i: a creature type on an animated land adds nothing.
-  Aggregation.Distinct DistinctOf.NonbasicLandTypes -> toInteger (Set.size (Set.filter (\subtype -> Subtype.isLandType subtype && not (Subtype.isBasicLandType subtype)) (Set.unions (fmap (Filter.subtypes . snd) members))))
-  -- CR 205.3m: a member's land or other subtypes add nothing.
-  Aggregation.Distinct DistinctOf.CreatureTypes -> toInteger (Set.size (Set.filter Subtype.isCreatureType (Set.unions (fmap (Filter.subtypes . snd) members))))
-  -- CR 202.3a: a member with no mana cost still has mana value 0.
-  Aggregation.Distinct DistinctOf.ManaValues -> toInteger (Set.size (Set.fromList (Maybe.mapMaybe (Filter.manaValue . snd) members)))
-  -- CR 202.1b: a member with no mana cost adds nothing; {0} is a cost.
-  Aggregation.Distinct DistinctOf.ManaCosts -> toInteger (Set.size (Set.fromList (Maybe.mapMaybe (fmap Filter.manaCostKey . Filter.manaCost . snd) members)))
-  Aggregation.Distinct DistinctOf.Powers -> toInteger (Set.size (Set.fromList (Maybe.mapMaybe (Filter.power . snd) members)))
-  -- CR 205.3j: a member's creature or other subtypes add nothing.
-  Aggregation.Distinct DistinctOf.PlaneswalkerTypes -> toInteger (Set.size (Set.filter Subtype.isPlaneswalkerType (Set.unions (fmap (Filter.subtypes . snd) members))))
-  -- CR 122.1: a kind no member holds a counter of adds nothing.
-  Aggregation.Distinct DistinctOf.CounterKinds -> toInteger (Set.size (Set.unions (fmap (Map.keysSet . Map.filter (> 0) . Filter.counters . snd) members)))
-  -- CR 201.2b counts names, not members: a Room with both doors unlocked adds
-  -- two (CR 709.5), a nameless one none.
-  Aggregation.Distinct DistinctOf.Names -> toInteger (Set.size (Set.unions (fmap (Filter.names . snd) members)))
-  -- The size of the largest group of members holding one value in common --
-  -- not "pairwise sharing", which is not transitive (a Human Cleric, a Human
-  -- Rogue and an Elf Rogue are no three sharing a type). A member joins a group
-  -- per value: an artifact creature both card-type groups (CR 205.2b), a
-  -- multicoloured card each colour's (CR 105.2b), a changeling every creature
-  -- type's through its projected subtypes (CR 702.73a). A member with no value
-  -- (a colourless one, CR 105.2c) joins none, nor does a subtype outside the
-  -- trait's family (CR 205.3i / 205.3m). 0 over an empty set.
-  Aggregation.MostSharing trait -> case trait of
-    Trait.CreatureType -> largestGroup (Set.filter Subtype.isCreatureType . Filter.subtypes)
-    Trait.CardType among -> largestGroup (Filter.cardTypesAmong among)
-    Trait.Color -> largestGroup Filter.colors
-    Trait.Name -> largestGroup Filter.names
-    Trait.Owner -> largestGroup (foldMap Set.singleton . Filter.owner)
-    Trait.Controller -> largestGroup (foldMap Set.singleton . Filter.controller)
-    Trait.Sector -> largestGroup (Sector.sectorsIn . Filter.designations)
-    Trait.LandType -> largestGroup (Set.filter Subtype.isLandType . Filter.subtypes)
-  -- CR 201.2b: the largest group in which every member has a name and no two
-  -- share one. Single-named members contribute one per distinct name; a
-  -- member with several names is tried in and out of the group, since taking
-  -- it spends all of them. Parun.ConditionSpec's The Necrobloom case proves the
-  -- single-named count; the several-names branch is a regression fence, since
-  -- no card in data/cards counts names over objects that can have two.
-  Aggregation.DistinctNames ->
-    let named = filter (not . Set.null) (fmap (Filter.names . snd) members)
-        (single, multiple) = List.partition ((== 1) . Set.size) named
-        best used rest = case rest of
-          [] -> Set.size (Set.difference (Set.unions single) used)
-          these : others ->
-            let without = best used others
-             in if Set.null (Set.intersection these used)
-                  then max without (1 + best (Set.union these used) others)
-                  else without
-     in toInteger (best Set.empty multiple)
-  -- CR 107.2: a member whose quantity cannot be determined counts 0, and so does
-  -- the maximum over an EMPTY matched set (Arni Brokenbrow's and In Search of
-  -- Greatness' rulings of 2021-02-05). A real negative maximum stays negative.
-  -- data/scenarios/activate/arni-brokenbrow-boasts-alone-to-base-power-one.json
-  -- is the proof of the empty set. Parun.CountSpec's Rootha, Mastering the
-  -- Moment group is what proves the objectless member really is read off its
-  -- snapshot.
-  Aggregation.Greatest quantity -> case memberValues quantity of
-    [] -> 0
-    value : rest -> Foldable.foldl' max value rest
-  -- CR 107.2: a member whose quantity cannot be determined adds 0; the empty sum
-  -- is 0 too.
-  Aggregation.Total quantity -> sum (memberValues quantity)
-  where
-    memberValues quantity = fmap (\(identity, view) -> Maybe.fromMaybe 0 (quantityOf identity view quantity)) members
-    largestGroup :: (Ord a) => (Filter.View -> Set.Set a) -> Integer
-    largestGroup valuesOf =
-      Foldable.foldl'
-        max
-        0
-        ( Map.fromListWith
-            (+)
-            ( do
-                (_, view) <- members
-                value <- Set.toList (valuesOf view)
-                pure (value, 1 :: Integer)
-            )
-        )
+aggregate quantityOf evaluated aggregation members =
+  let memberValues quantity = fmap (\(identity, view) -> Maybe.fromMaybe 0 (quantityOf identity view quantity)) members
+      largestGroup :: (Ord a) => (Filter.View -> Set.Set a) -> Integer
+      largestGroup valuesOf =
+        Foldable.foldl'
+          max
+          0
+          ( Map.fromListWith
+              (+)
+              ( do
+                  (_, view) <- members
+                  value <- Set.toList (valuesOf view)
+                  pure (value, 1 :: Integer)
+              )
+          )
+   in case aggregation of
+        Aggregation.Members -> toInteger (length members)
+        Aggregation.Distinct DistinctOf.CardTypes -> toInteger (Set.size (Set.unions (fmap (Filter.cardTypes . snd) members)))
+        -- CR 205.2a: none where nothing is evaluated. The scenarios named for
+        -- Cemetery Prowler prove it.
+        Aggregation.Distinct DistinctOf.CardTypesShared -> toInteger (Set.size (Set.intersection (foldMap Filter.cardTypes evaluated) (Set.unions (fmap (Filter.cardTypes . snd) members))))
+        -- CR 110.4: a kindred member's Kindred adds nothing.
+        Aggregation.Distinct DistinctOf.PermanentTypes -> toInteger (Set.size (Set.filter Card.isPermanentType (Set.unions (fmap (Filter.cardTypes . snd) members))))
+        -- CR 105.2c: a colorless member adds nothing.
+        Aggregation.Distinct DistinctOf.Colors -> toInteger (Set.size (Set.unions (fmap (Filter.colors . snd) members)))
+        -- CR 105.5: two members of one color pair count once.
+        Aggregation.Distinct DistinctOf.ColorSets -> toInteger (Set.size (Set.fromList (fmap (Filter.colors . snd) members)))
+        -- CR 305.6: a land's other subtypes (Gate, Desert, Urza's) add nothing, and a
+        -- land with two basic land types (Tundra) adds both.
+        Aggregation.Distinct DistinctOf.BasicLandTypes -> toInteger (Set.size (Set.filter Subtype.isBasicLandType (Set.unions (fmap (Filter.subtypes . snd) members))))
+        -- CR 205.3i: a creature type on an animated land adds nothing.
+        Aggregation.Distinct DistinctOf.NonbasicLandTypes -> toInteger (Set.size (Set.filter (\subtype -> Subtype.isLandType subtype && not (Subtype.isBasicLandType subtype)) (Set.unions (fmap (Filter.subtypes . snd) members))))
+        -- CR 205.3m: a member's land or other subtypes add nothing.
+        Aggregation.Distinct DistinctOf.CreatureTypes -> toInteger (Set.size (Set.filter Subtype.isCreatureType (Set.unions (fmap (Filter.subtypes . snd) members))))
+        -- CR 202.3a: a member with no mana cost still has mana value 0.
+        Aggregation.Distinct DistinctOf.ManaValues -> toInteger (Set.size (Set.fromList (Maybe.mapMaybe (Filter.manaValue . snd) members)))
+        -- CR 202.1b: a member with no mana cost adds nothing; {0} is a cost.
+        Aggregation.Distinct DistinctOf.ManaCosts -> toInteger (Set.size (Set.fromList (Maybe.mapMaybe (fmap Filter.manaCostKey . Filter.manaCost . snd) members)))
+        Aggregation.Distinct DistinctOf.Powers -> toInteger (Set.size (Set.fromList (Maybe.mapMaybe (Filter.power . snd) members)))
+        -- CR 205.3j: a member's creature or other subtypes add nothing.
+        Aggregation.Distinct DistinctOf.PlaneswalkerTypes -> toInteger (Set.size (Set.filter Subtype.isPlaneswalkerType (Set.unions (fmap (Filter.subtypes . snd) members))))
+        -- CR 122.1: a kind no member holds a counter of adds nothing.
+        Aggregation.Distinct DistinctOf.CounterKinds -> toInteger (Set.size (Set.unions (fmap (Map.keysSet . Map.filter (> 0) . Filter.counters . snd) members)))
+        -- CR 201.2b counts names, not members: a Room with both doors unlocked adds
+        -- two (CR 709.5), a nameless one none.
+        Aggregation.Distinct DistinctOf.Names -> toInteger (Set.size (Set.unions (fmap (Filter.names . snd) members)))
+        -- The size of the largest group of members holding one value in common --
+        -- not "pairwise sharing", which is not transitive (a Human Cleric, a Human
+        -- Rogue and an Elf Rogue are no three sharing a type). A member joins a group
+        -- per value: an artifact creature both card-type groups (CR 205.2b), a
+        -- multicoloured card each colour's (CR 105.2b), a changeling every creature
+        -- type's through its projected subtypes (CR 702.73a). A member with no value
+        -- (a colourless one, CR 105.2c) joins none, nor does a subtype outside the
+        -- trait's family (CR 205.3i / 205.3m). 0 over an empty set.
+        Aggregation.MostSharing trait -> case trait of
+          Trait.CreatureType -> largestGroup (Set.filter Subtype.isCreatureType . Filter.subtypes)
+          Trait.CardType among -> largestGroup (Filter.cardTypesAmong among)
+          Trait.Color -> largestGroup Filter.colors
+          Trait.Name -> largestGroup Filter.names
+          Trait.Owner -> largestGroup (foldMap Set.singleton . Filter.owner)
+          Trait.Controller -> largestGroup (foldMap Set.singleton . Filter.controller)
+          Trait.Sector -> largestGroup (Sector.sectorsIn . Filter.designations)
+          Trait.LandType -> largestGroup (Set.filter Subtype.isLandType . Filter.subtypes)
+        -- CR 201.2b: the largest group in which every member has a name and no two
+        -- share one. Single-named members contribute one per distinct name; a
+        -- member with several names is tried in and out of the group, since taking
+        -- it spends all of them. Parun.ConditionSpec's The Necrobloom case proves the
+        -- single-named count; the several-names branch is a regression fence, since
+        -- no card in data/cards counts names over objects that can have two.
+        Aggregation.DistinctNames ->
+          let named = filter (not . Set.null) (fmap (Filter.names . snd) members)
+              (single, multiple) = List.partition ((== 1) . Set.size) named
+              best used rest = case rest of
+                [] -> Set.size (Set.difference (Set.unions single) used)
+                these : others ->
+                  let without = best used others
+                   in if Set.null (Set.intersection these used)
+                        then max without (1 + best (Set.union these used) others)
+                        else without
+           in toInteger (best Set.empty multiple)
+        -- CR 107.2: a member whose quantity cannot be determined counts 0, and so does
+        -- the maximum over an EMPTY matched set (Arni Brokenbrow's and In Search of
+        -- Greatness' rulings of 2021-02-05). A real negative maximum stays negative.
+        -- data/scenarios/activate/arni-brokenbrow-boasts-alone-to-base-power-one.json
+        -- is the proof of the empty set. Parun.CountSpec's Rootha, Mastering the
+        -- Moment group is what proves the objectless member really is read off its
+        -- snapshot.
+        Aggregation.Greatest quantity -> case memberValues quantity of
+          [] -> 0
+          value : rest -> Foldable.foldl' max value rest
+        -- CR 107.2: a member whose quantity cannot be determined adds 0; the empty sum
+        -- is 0 too.
+        Aggregation.Total quantity -> sum (memberValues quantity)
 
 -- CR 400.1: whose copy of the zone -- and, for Parun.Engine.ManaCount, whose
 -- mana pool, which CR 106.4 attaches to a player the same way. Nothing when the
@@ -908,25 +908,25 @@ snapshotView viewOf context gs shape event = case event of
   -- counts under the player who controlled it then (Excess's ruling,
   -- 2022-04-29). damageRecipient drops an event of 0 (CR 120.8).
   GameEvent.DamageDealt dealt -> case shape of
-    EventShape.SourceDealtDamage (SourceDealtDamage.MkSourceDealtDamage kind recipients)
-      | all (== DamageEvent.kind dealt) kind && any admitted (Game.damageRecipient event) -> Just (Filter.dealtByView dealt)
-      | otherwise -> Nothing
-      where
-        admitted to = Set.null recipients || any (damagedIs to) recipients
-        -- CR 120.1: Parun.Engine.Event.Match's damagedIs, read off the log. A
-        -- relation is read off the damaged player alone, never the roster, so
-        -- a player who has since left was still dealt the damage; a permanent
-        -- is seen as it was dealt it (dealtToView), with the damage dealt to
-        -- it at Binding.eventAmount and IsTarget framed as there.
-        damagedIs to recipient = case recipient of
-          DamageRecipient.Player ref -> case (ref, Recipient.playerOf to, Filter.perspective context) of
-            (_, Nothing, _) -> False
-            (PlayerRef.Relative relation, Just damaged, Just you) -> PlayerRelation.holds (Game.teams gs) relation you damaged
-            (_, Just damaged, _) -> maybe False (elem damaged) (playersFor viewOf context gs ref)
-          DamageRecipient.Permanent cardType qualifier ->
-            let dealtContext = Filter.dealtTargetsContext dealt context {Filter.boundAmounts = Map.insert Binding.eventAmount (DamageEvent.amount dealt) (Filter.boundAmounts context)}
-                admits view = Set.member cardType (Filter.cardTypes view) && Filter.matches dealtContext view qualifier
-             in any (admits . dealtToView dealt) (Game.damagedObject event >>= orLastKnown viewOf gs)
+    EventShape.SourceDealtDamage (SourceDealtDamage.MkSourceDealtDamage kind recipients) ->
+      let admitted to = Set.null recipients || any (damagedIs to) recipients
+          -- CR 120.1: Parun.Engine.Event.Match's damagedIs, read off the log. A
+          -- relation is read off the damaged player alone, never the roster, so
+          -- a player who has since left was still dealt the damage; a permanent
+          -- is seen as it was dealt it (dealtToView), with the damage dealt to
+          -- it at Binding.eventAmount and IsTarget framed as there.
+          damagedIs to recipient = case recipient of
+            DamageRecipient.Player ref -> case (ref, Recipient.playerOf to, Filter.perspective context) of
+              (_, Nothing, _) -> False
+              (PlayerRef.Relative relation, Just damaged, Just you) -> PlayerRelation.holds (Game.teams gs) relation you damaged
+              (_, Just damaged, _) -> maybe False (elem damaged) (playersFor viewOf context gs ref)
+            DamageRecipient.Permanent cardType qualifier ->
+              let dealtContext = Filter.dealtTargetsContext dealt context {Filter.boundAmounts = Map.insert Binding.eventAmount (DamageEvent.amount dealt) (Filter.boundAmounts context)}
+                  admits view = Set.member cardType (Filter.cardTypes view) && Filter.matches dealtContext view qualifier
+               in any (admits . dealtToView dealt) (Game.damagedObject event >>= orLastKnown viewOf gs)
+       in if all (== DamageEvent.kind dealt) kind && any admitted (Game.damageRecipient event)
+            then Just (Filter.dealtByView dealt)
+            else Nothing
     -- CR 120.3 / 608.2i: the permanent as it is or last was, seen as it was
     -- dealt the damage (dealtToView). damagedObject drops an event of 0 (CR 120.8).
     EventShape.PermanentDealtDamage -> fmap (dealtToView dealt) (Game.damagedObject event >>= orLastKnown viewOf gs)
@@ -949,48 +949,48 @@ snapshotView viewOf context gs shape event = case event of
   -- which it can -- CR 601.2i's trigger is checked while the spell is still
   -- there. The CHARACTERISTICS, that is: Game.ownerWithLastKnown reads the live object
   -- for the one field a snapshot cannot carry, wherever there still is one.
-  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot from _ paid lapsed _) -> case shape of
-    -- CR 601.2a: "that player becomes its controller", so the caster the event
-    -- recorded IS the view's controller and Filter.HeldBy Holder.Controller You answers "a
-    -- spell you've cast". The view is OF the stack object the cast made, so
-    -- Filter.BecameSource can tell the spell that resolved into its source
-    -- (Alania, Divergent Storm's "other than Alania"). A spell still on the
-    -- stack is that same object, and CR 400.7 gives every later one a new id.
-    -- CR 111.1 / 111.7: a token represents a PERMANENT and ceases to exist
-    -- anywhere else, so nothing on the stack to be cast was ever one.
-    -- CR 122.1 places a counter on an OBJECT, and CR 122.2 makes the card that
-    -- became this spell shed whatever it carried on its way to the stack, so a
-    -- cast records none.
-    --
-    -- CR 108.3's owner comes from Game.ownerWithLastKnown, and is NOT `caster`
-    -- again, whom CR 405.4 makes the spell's controller and no more: Dire Fleet
-    -- Daredevil casts a card its owner never touched (Parun.CountSpec).
-    EventShape.SpellCast _ -> Just castView
-    EventShape.MovedBetween {} -> Nothing
-    EventShape.MovedFrom {} -> Nothing
-    -- CR 601.2a moves a card to the STACK, so a cast IS a card arriving there --
-    -- but the Moved event the same cast emits is what says so, and answering here
-    -- too would count one cast twice.
-    EventShape.CardArrivedIn {} -> Nothing
-    EventShape.AttackerDeclared _ -> Nothing
-    EventShape.CountersMoved -> Nothing
-    EventShape.Sacrificed -> Nothing
-    EventShape.TurnedFaceUp -> Nothing
-    EventShape.SourceDealtDamage {} -> Nothing
-    EventShape.PermanentDealtDamage -> Nothing
-    where
-      -- CR 113.6 / 604.2: on the stack. A regression fence: nothing in
-      -- data/cards/ asks a cast whether it had an activated ability.
-      --
-      -- CR 601.2a: where it was cast from is the event's to supply, as its owner
-      -- is, the snapshot recording no zone -- Spider-Man 2099's "cast a spell this
-      -- turn from anywhere other than your hand"
-      -- (data/scenarios/spider-man-2099-deals-damage-after-a-land-played-from-the-graveyard.json).
-      --
-      -- CR 601.2b: the costs announced for it are the event's too, so Vine
-      -- Gecko's "the first kicked spell" sees an earlier kicked cast
-      -- (data/scenarios/vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json).
-      castView = (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot) {Filter.castFrom = Just (Game.castOrigin from), Filter.paidCosts = paid, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
+  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot from _ paid lapsed _) ->
+    let -- CR 113.6 / 604.2: on the stack. A regression fence: nothing in
+        -- data/cards/ asks a cast whether it had an activated ability.
+        --
+        -- CR 601.2a: where it was cast from is the event's to supply, as its owner
+        -- is, the snapshot recording no zone -- Spider-Man 2099's "cast a spell this
+        -- turn from anywhere other than your hand"
+        -- (data/scenarios/spider-man-2099-deals-damage-after-a-land-played-from-the-graveyard.json).
+        --
+        -- CR 601.2b: the costs announced for it are the event's too, so Vine
+        -- Gecko's "the first kicked spell" sees an earlier kicked cast
+        -- (data/scenarios/vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json).
+        castView = (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot) {Filter.castFrom = Just (Game.castOrigin from), Filter.paidCosts = paid, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
+     in case shape of
+          -- CR 601.2a: "that player becomes its controller", so the caster the event
+          -- recorded IS the view's controller and Filter.HeldBy Holder.Controller You answers "a
+          -- spell you've cast". The view is OF the stack object the cast made, so
+          -- Filter.BecameSource can tell the spell that resolved into its source
+          -- (Alania, Divergent Storm's "other than Alania"). A spell still on the
+          -- stack is that same object, and CR 400.7 gives every later one a new id.
+          -- CR 111.1 / 111.7: a token represents a PERMANENT and ceases to exist
+          -- anywhere else, so nothing on the stack to be cast was ever one.
+          -- CR 122.1 places a counter on an OBJECT, and CR 122.2 makes the card that
+          -- became this spell shed whatever it carried on its way to the stack, so a
+          -- cast records none.
+          --
+          -- CR 108.3's owner comes from Game.ownerWithLastKnown, and is NOT `caster`
+          -- again, whom CR 405.4 makes the spell's controller and no more: Dire Fleet
+          -- Daredevil casts a card its owner never touched (Parun.CountSpec).
+          EventShape.SpellCast _ -> Just castView
+          EventShape.MovedBetween {} -> Nothing
+          EventShape.MovedFrom {} -> Nothing
+          -- CR 601.2a moves a card to the STACK, so a cast IS a card arriving there --
+          -- but the Moved event the same cast emits is what says so, and answering here
+          -- too would count one cast twice.
+          EventShape.CardArrivedIn {} -> Nothing
+          EventShape.AttackerDeclared _ -> Nothing
+          EventShape.CountersMoved -> Nothing
+          EventShape.Sacrificed -> Nothing
+          EventShape.TurnedFaceUp -> Nothing
+          EventShape.SourceDealtDamage {} -> Nothing
+          EventShape.PermanentDealtDamage -> Nothing
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
@@ -1557,13 +1557,12 @@ blockPartnersThisTurn oid gs =
 -- neither.
 declaredThisCombat :: GameState.GameState -> [AttackerDeclared.AttackerDeclared]
 declaredThisCombat gs =
-  List.reverse (ListUtils.nubOrdOn AttackerDeclared.attacker (List.reverse declared))
-  where
-    declared =
-      do
-        GameEvent.AttackerDeclared d <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
-        Monad.guard (Set.member (AttackerDeclared.attacker d) (Combat.declaredAttackers (TurnRegisters.combat (GameState.turn gs))))
-        pure d
+  let declared =
+        do
+          GameEvent.AttackerDeclared d <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
+          Monad.guard (Set.member (AttackerDeclared.attacker d) (Combat.declaredAttackers (TurnRegisters.combat (GameState.turn gs))))
+          pure d
+   in List.reverse (ListUtils.nubOrdOn AttackerDeclared.attacker (List.reverse declared))
 
 -- CR 508.1a-d: could this object have been declared as an attacker in one of
 -- this turn's declare attackers steps? The record those steps wrote as each

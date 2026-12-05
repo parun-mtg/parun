@@ -299,26 +299,26 @@ permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost
 -- its mana replaced, its components kept (CR 118.9d), so a choice cost
 -- `choiceVariants` expanded survives (Parun.Types.CastFromZone.alternativeCost).
 paidInstead :: PermissionCost.PermissionCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
-paidInstead alternative face cost = fixedXUnlessPaid face $ case alternative of
-  PermissionCost.InsteadOfManaCost mana -> cost {Cost.mana = Just mana}
-  PermissionCost.WaterbendManaValue ->
-    Cost.MkCost
-      { Cost.mana =
-          Just
-            ( ManaCost.MkManaCost
-                (Monad.guard (manaValue > 0) *> [ManaSymbol.Generic manaValue])
-            ),
-        Cost.components = CostComponent.WaterbendInstead manaValue : Cost.components cost
-      }
-  PermissionCost.PayLifeManaValue ->
-    Cost.MkCost
-      { Cost.mana = Just (ManaCost.MkManaCost []),
-        Cost.components =
-          (Monad.guard (manaValue > 0) *> [CostComponent.PayLife (CostAmount.Fixed manaValue)])
-            <> Cost.components cost
-      }
-  where
-    manaValue = Integer.toNaturalSaturating (maybe 0 Quantity.manaCostValue (Face.manaCost face))
+paidInstead alternative face cost =
+  let manaValue = Integer.toNaturalSaturating (maybe 0 Quantity.manaCostValue (Face.manaCost face))
+   in fixedXUnlessPaid face $ case alternative of
+        PermissionCost.InsteadOfManaCost mana -> cost {Cost.mana = Just mana}
+        PermissionCost.WaterbendManaValue ->
+          Cost.MkCost
+            { Cost.mana =
+                Just
+                  ( ManaCost.MkManaCost
+                      (Monad.guard (manaValue > 0) *> [ManaSymbol.Generic manaValue])
+                  ),
+              Cost.components = CostComponent.WaterbendInstead manaValue : Cost.components cost
+            }
+        PermissionCost.PayLifeManaValue ->
+          Cost.MkCost
+            { Cost.mana = Just (ManaCost.MkManaCost []),
+              Cost.components =
+                (Monad.guard (manaValue > 0) *> [CostComponent.PayLife (CostAmount.Fixed manaValue)])
+                  <> Cost.components cost
+            }
 
 -- CR 118.9's "without paying its mana cost", which is insteadOfManaCost of an
 -- EMPTY ManaCost -- {0} (CR 118.5a).
@@ -2274,11 +2274,11 @@ manaHasVariable cost = case Cost.mana cost of
 -- Does this component still carry ANY unannounced amount, X or another
 -- variable? Such a component names nothing to pay yet (`payableAnnounced`).
 componentUnannounced :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
-componentUnannounced = Monoid.getAny . Const.getConst . CostAmount.Engine.traverseAmount (Const.Const . Monoid.Any . isAnnounced)
-  where
-    isAnnounced amount = case amount of
-      CostAmount.Announced _ -> True
-      CostAmount.Fixed _ -> False
+componentUnannounced =
+  let isAnnounced amount = case amount of
+        CostAmount.Announced _ -> True
+        CostAmount.Fixed _ -> False
+   in Monoid.getAny . Const.getConst . CostAmount.Engine.traverseAmount (Const.Const . Monoid.Any . isAnnounced)
 
 -- CR 601.2h: the greatest value of X this player could actually pay for -- what
 -- Prompt.ChooseX carries -- found by ASCENDING SEARCH from 0 over the caller's
@@ -2326,92 +2326,92 @@ demandGrowsWithX cost = manaHasVariable cost || any (componentDemandGrowsWith Bi
 -- there. Asked of the
 -- variable named, X or a count announced beside it.
 componentDemandGrowsWith :: SlotName.SlotName -> CostComponent.CostComponent Keyword.Type.Keyword -> Bool
-componentDemandGrowsWith slot component = case component of
-  -- CR 119.4: payable only out of a life total at least that large, so a big
-  -- enough X refuses.
-  CostComponent.PayLife amount -> amount == announced
-  -- CR 118.3 measures the announced amount against the energy counters the
-  -- player has, so a big enough X refuses -- PayLife's arm above and for its
-  -- reason. Parun.CardSpec's CR 101.1 sweep reads this answer now that it covers
-  -- activation costs: Sphinx of the Revelation's carries this component and
-  -- states no ceiling, so False here would make that printing an offender.
-  CostComponent.PayEnergy amount -> amount == announced
-  -- FALSE, and that is CR 701.68b rather than an omission: the rule refuses a
-  -- blight only where no creature the player controls can take the counters,
-  -- and names no number of counters that is too many. So a Soul Immolation
-  -- announcement is refused by CR 101.1's sentence alone.
-  CostComponent.Blight _ -> False
-  CostComponent.PayComputedLife _ -> False
-  CostComponent.TapThis -> False
-  CostComponent.UntapThis -> False
-  CostComponent.ExertThis -> False
-  CostComponent.SacrificeThis -> False
-  CostComponent.ReturnThis -> False
-  -- CR 701.21a: one permanent per sacrifice, so an X past the matching
-  -- permanents the payer controls refuses. So does one past every measure a
-  -- criterion requires to reach it (Sidisi, Regent of the Mire's "with mana
-  -- value X"), there being finitely many permanents.
-  CostComponent.Sacrifice sacrifice ->
-    Sacrifice.count sacrifice == ObjectCount.Exactly announced || criterionBounds
-  CostComponent.TapForTotalPower {} -> False
-  -- One permanent per tap, Sacrifice's reason.
-  CostComponent.TapPermanents tap -> TapPermanents.count tap == announced
-  CostComponent.ReturnPermanents {} -> False
-  CostComponent.ExilePermanents {} -> False
-  CostComponent.Unattach _ -> False
-  -- One card per discard out of a finite hand, Sacrifice's reason.
-  CostComponent.DiscardCards discard -> DiscardCards.count discard == ObjectCount.Exactly announced
-  CostComponent.DiscardThis _ -> False
-  CostComponent.RevealThis -> False
-  CostComponent.PutCardFromHandOntoBattlefield _ -> False
-  CostComponent.AddLoyaltyToThis _ -> False
-  -- CR 606.6 measures the announced X against the loyalty counters present, so
-  -- a big enough X refuses.
-  CostComponent.RemoveLoyaltyFromThis amount -> amount == announced
-  CostComponent.RemoveCountersFromThis _ -> False
-  -- CR 118.3 measures the announced count against the counters the criterion
-  -- admits between them, so a big enough X refuses.
-  CostComponent.RemoveCounters remove -> CountersFromPermanents.count remove == ObjectCount.Exactly announced
-  CostComponent.PutCountersOnThis _ -> False
-  CostComponent.PutCountersOnPayer _ -> False
-  CostComponent.Forage _ -> False
-  CostComponent.FlipCoin -> False
-  CostComponent.ChooseOpponent _ -> False
-  CostComponent.ChooseSubtype _ -> False
-  -- False even when announced: the licence itself demands nothing, and the
-  -- mana the announcement grows is the cost's own mana part, which
-  -- `manaHasVariable` answers for.
-  CostComponent.Waterbend _ -> False
-  CostComponent.WaterbendInstead _ -> False
-  CostComponent.TapInsteadOfMana _ -> False
-  CostComponent.VariableAtLeast _ -> False
-  CostComponent.PayManaCostOf _ -> False
-  CostComponent.MoveThisFrom _ -> False
-  -- One card per exile out of a finite graveyard, Sacrifice's reason.
-  CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.count exile == announced
-  CostComponent.ExileMaterials {} -> False
-  CostComponent.ExileTopFromGraveyard _ -> False
-  CostComponent.PutExiledIntoGraveyard _ -> False
-  CostComponent.CollectEvidence _ -> False
-  CostComponent.CollectEvidenceOfTargets -> False
-  -- A finite pool's total refuses a big enough X, unless the total is a
-  -- ceiling.
-  CostComponent.ExileCardsTotalling exile -> ExileCardsTotalling.threshold exile == announced && ExileCardsTotalling.comparison exile `elem` [Comparison.AtLeast, Comparison.Exactly, Comparison.GreaterThan]
-  -- One card per exile out of a finite hand, Sacrifice's reason, criterion
-  -- included (Sickening Shoal's "a black card with mana value X").
-  CostComponent.ExileCardsFromHand exile -> CardsFromHand.count exile == announced || criterionBounds
-  -- One distinct card per reveal out of a finite hand, the arm above's reason.
-  CostComponent.RevealCardsFromHand reveal -> CardsFromHand.count reveal == announced
-  CostComponent.Behold _ -> False
-  CostComponent.BeholdAndExile _ -> False
-  CostComponent.MillCards _ -> False
-  CostComponent.RevealTopOfLibrary _ -> False
-  CostComponent.RevealSecretChoice -> False
-  where
-    announced = CostAmount.Announced slot
-    -- A criterion requiring a measure to reach the variable, which past every
-    -- object's measure no choice meets.
-    criterionBounds = any ((`elem` [Comparison.Exactly, Comparison.AtLeast, Comparison.GreaterThan]) . Measures.comparison) (CostAmount.Engine.criterionReads slot component)
+componentDemandGrowsWith slot component =
+  let announced = CostAmount.Announced slot
+      -- A criterion requiring a measure to reach the variable, which past every
+      -- object's measure no choice meets.
+      criterionBounds = any ((`elem` [Comparison.Exactly, Comparison.AtLeast, Comparison.GreaterThan]) . Measures.comparison) (CostAmount.Engine.criterionReads slot component)
+   in case component of
+        -- CR 119.4: payable only out of a life total at least that large, so a big
+        -- enough X refuses.
+        CostComponent.PayLife amount -> amount == announced
+        -- CR 118.3 measures the announced amount against the energy counters the
+        -- player has, so a big enough X refuses -- PayLife's arm above and for its
+        -- reason. Parun.CardSpec's CR 101.1 sweep reads this answer now that it covers
+        -- activation costs: Sphinx of the Revelation's carries this component and
+        -- states no ceiling, so False here would make that printing an offender.
+        CostComponent.PayEnergy amount -> amount == announced
+        -- FALSE, and that is CR 701.68b rather than an omission: the rule refuses a
+        -- blight only where no creature the player controls can take the counters,
+        -- and names no number of counters that is too many. So a Soul Immolation
+        -- announcement is refused by CR 101.1's sentence alone.
+        CostComponent.Blight _ -> False
+        CostComponent.PayComputedLife _ -> False
+        CostComponent.TapThis -> False
+        CostComponent.UntapThis -> False
+        CostComponent.ExertThis -> False
+        CostComponent.SacrificeThis -> False
+        CostComponent.ReturnThis -> False
+        -- CR 701.21a: one permanent per sacrifice, so an X past the matching
+        -- permanents the payer controls refuses. So does one past every measure a
+        -- criterion requires to reach it (Sidisi, Regent of the Mire's "with mana
+        -- value X"), there being finitely many permanents.
+        CostComponent.Sacrifice sacrifice ->
+          Sacrifice.count sacrifice == ObjectCount.Exactly announced || criterionBounds
+        CostComponent.TapForTotalPower {} -> False
+        -- One permanent per tap, Sacrifice's reason.
+        CostComponent.TapPermanents tap -> TapPermanents.count tap == announced
+        CostComponent.ReturnPermanents {} -> False
+        CostComponent.ExilePermanents {} -> False
+        CostComponent.Unattach _ -> False
+        -- One card per discard out of a finite hand, Sacrifice's reason.
+        CostComponent.DiscardCards discard -> DiscardCards.count discard == ObjectCount.Exactly announced
+        CostComponent.DiscardThis _ -> False
+        CostComponent.RevealThis -> False
+        CostComponent.PutCardFromHandOntoBattlefield _ -> False
+        CostComponent.AddLoyaltyToThis _ -> False
+        -- CR 606.6 measures the announced X against the loyalty counters present, so
+        -- a big enough X refuses.
+        CostComponent.RemoveLoyaltyFromThis amount -> amount == announced
+        CostComponent.RemoveCountersFromThis _ -> False
+        -- CR 118.3 measures the announced count against the counters the criterion
+        -- admits between them, so a big enough X refuses.
+        CostComponent.RemoveCounters remove -> CountersFromPermanents.count remove == ObjectCount.Exactly announced
+        CostComponent.PutCountersOnThis _ -> False
+        CostComponent.PutCountersOnPayer _ -> False
+        CostComponent.Forage _ -> False
+        CostComponent.FlipCoin -> False
+        CostComponent.ChooseOpponent _ -> False
+        CostComponent.ChooseSubtype _ -> False
+        -- False even when announced: the licence itself demands nothing, and the
+        -- mana the announcement grows is the cost's own mana part, which
+        -- `manaHasVariable` answers for.
+        CostComponent.Waterbend _ -> False
+        CostComponent.WaterbendInstead _ -> False
+        CostComponent.TapInsteadOfMana _ -> False
+        CostComponent.VariableAtLeast _ -> False
+        CostComponent.PayManaCostOf _ -> False
+        CostComponent.MoveThisFrom _ -> False
+        -- One card per exile out of a finite graveyard, Sacrifice's reason.
+        CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.count exile == announced
+        CostComponent.ExileMaterials {} -> False
+        CostComponent.ExileTopFromGraveyard _ -> False
+        CostComponent.PutExiledIntoGraveyard _ -> False
+        CostComponent.CollectEvidence _ -> False
+        CostComponent.CollectEvidenceOfTargets -> False
+        -- A finite pool's total refuses a big enough X, unless the total is a
+        -- ceiling.
+        CostComponent.ExileCardsTotalling exile -> ExileCardsTotalling.threshold exile == announced && ExileCardsTotalling.comparison exile `elem` [Comparison.AtLeast, Comparison.Exactly, Comparison.GreaterThan]
+        -- One card per exile out of a finite hand, Sacrifice's reason, criterion
+        -- included (Sickening Shoal's "a black card with mana value X").
+        CostComponent.ExileCardsFromHand exile -> CardsFromHand.count exile == announced || criterionBounds
+        -- One distinct card per reveal out of a finite hand, the arm above's reason.
+        CostComponent.RevealCardsFromHand reveal -> CardsFromHand.count reveal == announced
+        CostComponent.Behold _ -> False
+        CostComponent.BeholdAndExile _ -> False
+        CostComponent.MillCards _ -> False
+        CostComponent.RevealTopOfLibrary _ -> False
+        CostComponent.RevealSecretChoice -> False
 
 -- CR 101.1: the ceiling this face's own words put on CR 601.2b's announced X --
 -- Soul Immolation's "X can't be greater than the greatest toughness among
@@ -2652,12 +2652,11 @@ requiresSicknessCheck cost =
 -- once rather than once per ability (#1448).
 sicknessOkGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 sicknessOkGiven grants pcs pid oid cost gs =
-  not (requiresSicknessCheck cost)
-    || not (Set.member CardType.Creature (Projection.cardTypesGiven pcs oid gs))
-    || Summoning.settledOrHastyGiven pcs controller oid gs
-    || (pid == controller && Map.member (oid, RuleWaiver.ActivationSickness) (RulePermission.waivers [oid] gs))
-  where
-    controller = Maybe.fromMaybe pid (Projection.controllerOfGiven grants oid gs)
+  let controller = Maybe.fromMaybe pid (Projection.controllerOfGiven grants oid gs)
+   in not (requiresSicknessCheck cost)
+        || not (Set.member CardType.Creature (Projection.cardTypesGiven pcs oid gs))
+        || Summoning.settledOrHastyGiven pcs controller oid gs
+        || (pid == controller && Map.member (oid, RuleWaiver.ActivationSickness) (RulePermission.waivers [oid] gs))
 
 -- CR 606.5: multiple costs to add or remove loyalty counters are combined into a
 -- single one. Carth the Lion's added [+1] on Jace Beleren's printed [-10] is one
@@ -2675,17 +2674,17 @@ sicknessOkGiven grants pcs pid oid cost gs =
 -- so an unannounced [-X] never reaches here, and one that did is left alone for
 -- canPayComponent to refuse rather than silently summed as 0.
 combineLoyalty :: [CostComponent.CostComponent Keyword.Type.Keyword] -> [CostComponent.CostComponent Keyword.Type.Keyword]
-combineLoyalty components = case break numbered components of
-  (_, []) -> components
-  (before, _ : after) ->
-    let net = sum (Maybe.mapMaybe Loyalty.loyaltyAmountOf components)
-        combined =
-          if net < 0
-            then CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed (Integer.toNaturalSaturating (negate net)))
-            else CostComponent.AddLoyaltyToThis (Integer.toNaturalSaturating net)
-     in before <> (combined : filter (not . numbered) after)
-  where
-    numbered = Maybe.isJust . Loyalty.loyaltyAmountOf
+combineLoyalty components =
+  let numbered = Maybe.isJust . Loyalty.loyaltyAmountOf
+   in case break numbered components of
+        (_, []) -> components
+        (before, _ : after) ->
+          let net = sum (Maybe.mapMaybe Loyalty.loyaltyAmountOf components)
+              combined =
+                if net < 0
+                  then CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed (Integer.toNaturalSaturating (negate net)))
+                  else CostComponent.AddLoyaltyToThis (Integer.toNaturalSaturating net)
+           in before <> (combined : filter (not . numbered) after)
 
 -- CR 609.1 / 101.2: the act a component makes its payer perform that an
 -- effect can say a spell or ability can't cause (Parun.Types.CausedAct),
@@ -2998,17 +2997,17 @@ beholdObjects paidFor cardZone slots pid oid n criterion = do
 -- the pool holds fewer. A pick is elided only once as many are left as are owed,
 -- every remaining answer then taking them all.
 pickDistinct :: (Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt.Prompt ObjectId.ObjectId) -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Natural.Type.Natural -> Game.Type.Game (Maybe [ObjectId.ObjectId])
-pickDistinct question pid pool = go []
-  where
-    go chosen owed
-      | owed == 0 = pure (Just (reverse chosen))
-      | otherwise = do
-          let left = filter (`notElem` chosen) pool
-          picked <- case compare (Natural.length left) owed of
-            LT -> pure Nothing
-            EQ -> pure (Maybe.listToMaybe left)
-            GT -> Game.chooseAmong question pid left
-          maybe (pure Nothing) (\one -> go (one : chosen) (owed - 1)) picked
+pickDistinct question pid pool =
+  let go chosen owed
+        | owed == 0 = pure (Just (reverse chosen))
+        | otherwise = do
+            let left = filter (`notElem` chosen) pool
+            picked <- case compare (Natural.length left) owed of
+              LT -> pure Nothing
+              EQ -> pure (Maybe.listToMaybe left)
+              GT -> Game.chooseAmong question pid left
+            maybe (pure Nothing) (\one -> go (one : chosen) (owed - 1)) picked
+   in go []
 
 -- CR 701.20a: reveal a card as part of a cost, kept revealed from the
 -- announcement until `paidFor`, the spell or ability object paid for, leaves the
@@ -3161,12 +3160,12 @@ totallingCandidates slots pid oid exile gs = totallingCandidatesGiven (Snapshot.
 
 -- The same pool read off a snapshot of `gs` the caller already took.
 totallingCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileCardsTotalling.ExileCardsTotalling Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-totallingCandidatesGiven board slots pid oid exile gs = case ExileCardsTotalling.zone exile of
-  Zone.Graveyard -> exileCandidatesGiven board slots pid oid yourGraveyard criterion gs
-  Zone.Battlefield -> returnCandidatesGiven board slots pid oid criterion gs
-  _ -> []
-  where
-    criterion = ExileCardsTotalling.whichCards exile
+totallingCandidatesGiven board slots pid oid exile gs =
+  let criterion = ExileCardsTotalling.whichCards exile
+   in case ExileCardsTotalling.zone exile of
+        Zone.Graveyard -> exileCandidatesGiven board slots pid oid yourGraveyard criterion gs
+        Zone.Battlefield -> returnCandidatesGiven board slots pid oid criterion gs
+        _ -> []
 
 -- CR 601.2b: the values of X at which a threshold exile comparing against an
 -- announced X other than as a floor can change its answer -- every total some
@@ -3502,13 +3501,13 @@ removableCounters which candidate gs = Map.filter (> 0) $ case which of
 -- which is where payComponent elides the prompt, and Parun.Engine.Replay's
 -- default answer otherwise.
 fillInOrder :: (Ord key) => Natural.Type.Natural -> Map.Map key Natural.Type.Natural -> Map.Map key Natural.Type.Natural
-fillInOrder owed offered = Map.fromList (go owed (Map.toAscList offered))
-  where
-    go left candidates = case candidates of
-      [] -> []
-      (candidate, carried) : rest
-        | left == 0 -> []
-        | otherwise -> (candidate, min left carried) : go (left - min left carried) rest
+fillInOrder owed offered =
+  let go left candidates = case candidates of
+        [] -> []
+        (candidate, carried) : rest
+          | left == 0 -> []
+          | otherwise -> (candidate, min left carried) : go (left - min left carried) rest
+   in Map.fromList (go owed (Map.toAscList offered))
 
 -- Is this division of `owed` counters one the offer allows? Every permanent it
 -- names offered and carrying at least what it gives, and the whole adding up to
@@ -3556,33 +3555,33 @@ unflattenMixed flat =
 -- offered or the ceiling is zero. Parun.Engine.Replay's default answer is
 -- `fillMixedInOrder`.
 onlyMixedDivision :: (Ord holder, Ord kind) => CounterSpread.CounterSpread -> Natural.Type.Natural -> Map.Map holder (Map.Map kind Natural.Type.Natural) -> Maybe (Map.Map holder (Map.Map kind Natural.Type.Natural))
-onlyMixedDivision spread owed offered = case spread of
-  CounterSpread.FromAmongAtLeast
-    | sum flat == owed -> Just offered
-    | otherwise -> Nothing
-  CounterSpread.FromAmongAtMost
-    | owed == 0 || Map.null flat -> Just Map.empty
-    | otherwise -> Nothing
-  CounterSpread.FromAmong -> exact
-  CounterSpread.FromOne -> exact
-  where
-    flat = flattenMixed offered
-    exact
-      | sum flat == owed = Just offered
-      | Map.size flat <= 1 = Just (fillMixedInOrder spread owed offered)
-      | otherwise = Nothing
+onlyMixedDivision spread owed offered =
+  let flat = flattenMixed offered
+      exact
+        | sum flat == owed = Just offered
+        | Map.size flat <= 1 = Just (fillMixedInOrder spread owed offered)
+        | otherwise = Nothing
+   in case spread of
+        CounterSpread.FromAmongAtLeast
+          | sum flat == owed -> Just offered
+          | otherwise -> Nothing
+        CounterSpread.FromAmongAtMost
+          | owed == 0 || Map.null flat -> Just Map.empty
+          | otherwise -> Nothing
+        CounterSpread.FromAmong -> exact
+        CounterSpread.FromOne -> exact
 
 -- `fillInOrder` for a division by permanent and kind; under a spread FromOne,
 -- off the first permanent offered alone, and under a ceiling, nothing, the
 -- answer Prompt.ChooseCounterRemovalUpTo defaults to.
 fillMixedInOrder :: (Ord holder, Ord kind) => CounterSpread.CounterSpread -> Natural.Type.Natural -> Map.Map holder (Map.Map kind Natural.Type.Natural) -> Map.Map holder (Map.Map kind Natural.Type.Natural)
-fillMixedInOrder spread owed offered = unflattenMixed (fillInOrder owed (flattenMixed from))
-  where
-    from = case spread of
-      CounterSpread.FromOne -> Map.take 1 offered
-      CounterSpread.FromAmong -> offered
-      CounterSpread.FromAmongAtLeast -> offered
-      CounterSpread.FromAmongAtMost -> Map.empty
+fillMixedInOrder spread owed offered =
+  let from = case spread of
+        CounterSpread.FromOne -> Map.take 1 offered
+        CounterSpread.FromAmong -> offered
+        CounterSpread.FromAmongAtLeast -> offered
+        CounterSpread.FromAmongAtMost -> Map.empty
+   in unflattenMixed (fillInOrder owed (flattenMixed from))
 
 -- Is this division by permanent and kind one the offer allows? Every pair it
 -- names offered and carrying what it takes, the whole `owed` exactly (at least
@@ -3590,13 +3589,12 @@ fillMixedInOrder spread owed offered = unflattenMixed (fillInOrder owed (flatten
 -- FromOne off a single permanent.
 dividesMixedRemoval :: (Ord holder, Ord kind) => CounterSpread.CounterSpread -> Natural.Type.Natural -> Map.Map holder (Map.Map kind Natural.Type.Natural) -> Map.Map holder (Map.Map kind Natural.Type.Natural) -> Bool
 dividesMixedRemoval spread owed offered division =
-  withinOffer (flattenMixed offered) flat && case spread of
-    CounterSpread.FromOne -> sum flat == owed && Set.size (Set.map fst (Map.keysSet flat)) <= 1
-    CounterSpread.FromAmong -> sum flat == owed
-    CounterSpread.FromAmongAtLeast -> sum flat >= owed
-    CounterSpread.FromAmongAtMost -> sum flat <= owed
-  where
-    flat = flattenMixed division
+  let flat = flattenMixed division
+   in withinOffer (flattenMixed offered) flat && case spread of
+        CounterSpread.FromOne -> sum flat == owed && Set.size (Set.map fst (Map.keysSet flat)) <= 1
+        CounterSpread.FromAmong -> sum flat == owed
+        CounterSpread.FromAmongAtLeast -> sum flat >= owed
+        CounterSpread.FromAmongAtMost -> sum flat <= owed
 
 -- The power a candidate contributes to CR 702.122a's total. Zero for a permanent
 -- with no power at all, which after CR 208.3 is every noncreature one.
@@ -3710,11 +3708,11 @@ claimOfGiven board slots pid oid component gs =
         -- Where they must have different names (CR 201.2b), one selection of
         -- `n` kept apart, so a mana source sacrificed for the mana cannot also
         -- be the group's third name (CR 118.3).
-        CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) criterion axes)
-          | Set.null axes -> claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList candidates) n
-          | otherwise -> grouped (ClaimAxis.Removal Zone.Battlefield) Selection.KeptApart n (Target.objectDiffering axes gs) candidates
-          where
-            candidates = Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion gs
+        CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) criterion axes) ->
+          let candidates = Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion gs
+           in if Set.null axes
+                then claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList candidates) n
+                else grouped (ClaimAxis.Removal Zone.Battlefield) Selection.KeptApart n (Target.objectDiffering axes gs) candidates
         -- Nothing until CR 601.2b fixes the count.
         CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Announced _)) _ _) -> Nothing
         -- Nothing, the whole-hand discard's reason below: every matching
@@ -3777,18 +3775,20 @@ claimOfGiven board slots pid oid component gs =
         -- Any other comparison or a fewest claims what every answer must hold,
         -- a NECESSARY condition: Fabrication Foundry's exact X reaches X, and
         -- "one or more" takes one. canPayComponent asks the exact question.
-        CostComponent.ExileCardsTotalling exile@(ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed n) comparison fewest tally _ zone)
-          | needed > 0 -> reaching (ClaimAxis.Removal zone) needed (tallyValueGiven tally (Snapshot.views board)) pool
-          | fewest > 0 -> claim (ClaimAxis.Removal zone) (Set.fromList pool) fewest
-          | otherwise -> Nothing
-          where
-            pool = totallingCandidatesGiven board slots pid oid exile gs
-            needed = case comparison of
-              Comparison.AtLeast -> toInteger n
-              Comparison.Exactly -> toInteger n
-              Comparison.GreaterThan -> toInteger n + 1
-              Comparison.AtMost -> 0
-              Comparison.LessThan -> 0
+        CostComponent.ExileCardsTotalling exile@(ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed n) comparison fewest tally _ zone) ->
+          let pool = totallingCandidatesGiven board slots pid oid exile gs
+              needed = case comparison of
+                Comparison.AtLeast -> toInteger n
+                Comparison.Exactly -> toInteger n
+                Comparison.GreaterThan -> toInteger n + 1
+                Comparison.AtMost -> 0
+                Comparison.LessThan -> 0
+           in if needed > 0
+                then reaching (ClaimAxis.Removal zone) needed (tallyValueGiven tally (Snapshot.views board)) pool
+                else
+                  if fewest > 0
+                    then claim (ClaimAxis.Removal zone) (Set.fromList pool) fewest
+                    else Nothing
         -- Nothing until CR 601.2b fixes the threshold, Sacrifice's arm.
         CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Announced _) _ _ _ _ _) -> Nothing
         -- The arm above over CR 701.59a's whole graveyard by mana value.
@@ -3863,11 +3863,11 @@ claimOfGiven board slots pid oid component gs =
         --
         -- An untap spends TAPPED-ness instead, on ClaimAxis.Untapping, out of a
         -- pool `turnCandidatesGiven` confines to tapped permanents.
-        CostComponent.TapPermanents tap@(TapPermanents.MkTapPermanents (CostAmount.Fixed n) _ sharing becoming)
-          | sharing -> grouped (turnAxis becoming) Selection.SharingOne n (\candidate -> Just (tapCreatureTypes candidate gs)) candidates
-          | otherwise -> claim (turnAxis becoming) (Set.fromList candidates) n
-          where
-            candidates = turnCandidatesGiven board slots pid oid tap gs
+        CostComponent.TapPermanents tap@(TapPermanents.MkTapPermanents (CostAmount.Fixed n) _ sharing becoming) ->
+          let candidates = turnCandidatesGiven board slots pid oid tap gs
+           in if sharing
+                then grouped (turnAxis becoming) Selection.SharingOne n (\candidate -> Just (tapCreatureTypes candidate gs)) candidates
+                else claim (turnAxis becoming) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
         CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Announced _) _ _ _) -> Nothing
         -- The battlefield pool SacrificeThis and ReturnThis draw on, on their axis
@@ -4130,9 +4130,9 @@ manaActivationsGiven effects measure pcs pid oid cost restrictions ability gs =
 -- (#9296). The knot holds because the sweep asks ForSupply alone
 -- (Mana.supplyCapacity), which never reads it.
 manaActivationsFor :: [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Mana.Capacity
-manaActivationsFor grants rows effects pcs off pid gs = capacity
-  where
-    capacity = manaActivationsOn grants rows effects (Mana.supplySourcesGiven capacity grants pcs off pid gs)
+manaActivationsFor grants rows effects pcs off pid gs =
+  let capacity = manaActivationsOn grants rows effects (Mana.supplySourcesGiven capacity grants pcs off pid gs)
+   in capacity
 
 -- The same capacity given that sweep, `sources`, which MUST be
 -- manaActivationsFor's for the pid and the board this is called with.
@@ -4373,150 +4373,150 @@ uncountedCeiling :: PlayerId.PlayerId -> ObjectId.ObjectId -> [Claim.Type.Claim]
 -- paid even once (`canPayComponent`). Unreachable, since `manaActivations`
 -- asks canPayComponent of every component before reaching `repeatsOf`.
 uncountedCeiling _ _ _ _ component | componentUnannounced component = Just 0
-uncountedCeiling pid oid claims gs component = case component of
-  -- 1 for a group kept apart, whose repeats `objectCeiling` overstates
-  -- (Claim.repeats): an UNDERSTATEMENT and the header's safe direction.
-  CostComponent.Sacrifice sacrifice | not (Set.null (Sacrifice.differentIn sacrifice)) -> Just 1
-  -- Counted by `objectCeiling`.
-  CostComponent.Sacrifice {} -> Nothing
-  CostComponent.SacrificeThis -> Nothing
-  CostComponent.ReturnThis -> Nothing
-  CostComponent.ReturnPermanents {} -> Nothing
-  CostComponent.ExilePermanents {} -> Nothing
-  CostComponent.Unattach _ -> Nothing
-  CostComponent.DiscardCards {} -> Nothing
-  CostComponent.DiscardThis _ -> Nothing
-  CostComponent.RevealThis -> Nothing
-  CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
-  CostComponent.ExileCardsFromHand {} -> Nothing
-  CostComponent.MoveCardsFromGraveyard {} -> Nothing
-  -- 1, and counted by none of the four totals: `claimOf` states no claim for
-  -- this component either, Forage's answer below and for its reason. An
-  -- UNDERSTATEMENT and the header's safe direction.
-  CostComponent.ExileMaterials {} -> Just 1
-  CostComponent.ExileTopFromGraveyard _ -> Nothing
-  CostComponent.PutExiledIntoGraveyard _ -> Nothing
-  CostComponent.MoveThisFrom _ -> Nothing
-  -- Counted by `objectCeiling` too, the library being this claim's pool.
-  CostComponent.MillCards _ -> Nothing
-  CostComponent.RevealTopOfLibrary _ -> Nothing
-  CostComponent.RevealSecretChoice -> Nothing
-  -- Counted by `lifeCeiling`, CR 119.4.
-  CostComponent.PayLife _ -> Nothing
-  CostComponent.PayComputedLife _ -> Nothing
-  CostComponent.TapThis -> Just 1
-  CostComponent.UntapThis -> Just 1
-  -- 1, an UNDERSTATEMENT and the header's safe direction: CR 701.43b lets one
-  -- permanent pay any number of exerts.
-  CostComponent.ExertThis -> Just 1
-  -- A THRESHOLD on an aggregate, so NOT `objectCeiling`'s division: four 1/1s
-  -- pay a total power of 3 once, not four times. `thresholdRepeats` over the
-  -- candidates' powers, `canPayComponent`'s pool and reading -- six 1/1s are two
-  -- activations of Synthetic Muster Dynamo (Parun.ManaSpec). A threshold of 0
-  -- taps nothing and imposes nothing.
-  CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower threshold criterion keyword)
-    | threshold > 0 ->
-        Just
-          ( alone
-              ClaimAxis.Tapping
-              threshold
-              (fmap (max 0 . (\candidate -> tapPower keyword pid oid candidate gs)) (tapCandidates Map.empty pid oid criterion gs))
-          )
-    | otherwise -> Nothing
-  -- TapForTotalPower's arm above one zone over: CR 701.59a's number is a
-  -- threshold on total mana value, so three one-drops collect evidence 3 once,
-  -- not three times. A FENCE: Cryptex, the one printed mana ability collecting
-  -- evidence, also charges {T}.
-  CostComponent.ExileCardsTotalling exile@(ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed threshold) Comparison.AtLeast 0 tally _ zone)
-    | threshold > 0 ->
-        Just
-          ( alone
-              (ClaimAxis.Removal zone)
-              threshold
-              (fmap (\candidate -> tallyValue tally candidate gs) (totallingCandidates Map.empty pid oid exile gs))
-          )
-    | otherwise -> Nothing
-  -- 1, the header's understatement: an exact total or a fewest is not a
-  -- floor `alone` can divide the pool by. Unannounced, the guard's answer.
-  CostComponent.ExileCardsTotalling _ -> Just 1
-  CostComponent.CollectEvidence (CostAmount.Fixed n) -> uncountedCeiling pid oid claims gs (CostComponent.ExileCardsTotalling (evidenceExile n))
-  -- The guard's answer above, which this arm never reaches.
-  CostComponent.CollectEvidence (CostAmount.Announced _) -> Just 0
-  -- The Fixed arm above at the amount no targets fix: CR 605.3b's mana ability has no
-  -- CR 601.2c step (fixComputed).
-  CostComponent.CollectEvidenceOfTargets -> uncountedCeiling pid oid claims gs (fixComputed Map.empty gs component)
-  -- Counted by `objectCeiling`, on `turnAxis`: the count is exact, so the
-  -- pool of candidates divided by it is how many times in a row the
-  -- component can be paid. Heritage Druid's nine Elves are three activations
-  -- (Parun.ManaSpec). 1 where they must share a creature type, Sacrifice's
-  -- different names above and for its reason.
-  CostComponent.TapPermanents tap | TapPermanents.sharingACreatureType tap -> Just 1
-  CostComponent.TapPermanents {} -> Nothing
-  -- Counted by `energyCeiling`, CR 107.14.
-  CostComponent.PayEnergy _ -> Nothing
-  CostComponent.AddLoyaltyToThis _ -> Just 1
-  CostComponent.RemoveLoyaltyFromThis _ -> Just 1
-  -- Counted by `counterCeiling`, CR 122.1.
-  CostComponent.RemoveCountersFromThis _ -> Nothing
-  -- 1, and NOT folded into `counterCeiling`: that ceiling divides the counters
-  -- on `oid`, and this component takes them off ANOTHER permanent, so the
-  -- division would measure the wrong pile. An UNDERSTATEMENT -- a creature with
-  -- nine counters pays Zameck Guildmage's cost nine times -- and the header's
-  -- safe direction. MTGJSON 2026-08-23, a cost removing counters from anything
-  -- but "this" followed by ": Add": no printing.
-  CostComponent.RemoveCounters {} -> Just 1
-  -- Nothing: this component PUTS counters on, so it spends nothing that runs
-  -- out, and repeating it is bounded by whatever else the cost spends. Blight's
-  -- arm below and for its reason; a FENCE, no mana ability in `data/cards/`
-  -- pairing it with a counted resource.
-  CostComponent.PutCountersOnThis _ -> Nothing
-  CostComponent.PutCountersOnPayer _ -> Nothing
-  -- Nothing, the arm above's answer: CR 701.20c lets a revealed card be
-  -- revealed again, so CR 701.20b spends nothing. A FENCE, the arm above's.
-  CostComponent.RevealCardsFromHand _ -> Nothing
-  -- Nothing, the arm above's answer: neither of CR 701.4a's halves spends
-  -- anything. A FENCE, the arm above's.
-  CostComponent.Behold _ -> Nothing
-  -- 1, ExileMaterials' answer above and for its reason: `claimOf` states no
-  -- claim for this component. An understatement, the header's safe direction.
-  CostComponent.BeholdAndExile _ -> Just 1
-  -- Nothing: CR 701.68a puts counters on a creature and takes nothing out of
-  -- any pool, and CR 704.3 checks no state-based action inside CR 601.2g's
-  -- mana window, so the creature blighted stays to be blighted again. The rest
-  -- of the cost is the bound -- Synthetic Withering Font's life (Parun.ManaSpec).
-  CostComponent.Blight _ -> Nothing
-  -- 1, and counted by none of the four totals: `claimOf` states no claim for
-  -- this component, so `objectCeiling` has no pool to divide. An UNDERSTATEMENT
-  -- -- a graveyard of nine pays three forages -- and the header's safe direction.
-  CostComponent.Forage _ -> Just 1
-  -- Nothing, Blight's answer above: nothing in rule 705 bounds how many coins a
-  -- player may flip, so the rest of the cost is the bound. A FENCE,
-  -- PutCountersOnThis' above.
-  CostComponent.FlipCoin -> Nothing
-  -- 1: `claimOf` states no claim, so there is no pool to divide, and rule
-  -- 702.174a's cost is offered once per gift ability
-  -- (Parun.Engine.Keyword.optionalCost).
-  CostComponent.ChooseOpponent _ -> Just 1
-  -- 1: `claimOf` states no claim, and Caller of the Hunt prints the cost once.
-  CostComponent.ChooseSubtype _ -> Just 1
-  -- 1, and counted by none of the four totals: rule 701.67a's licence spends
-  -- nothing, so `objectCeiling` has no pool to divide. Unreachable -- a
-  -- waterbend cost carries the mana it licenses, so `repeatsOf` answers 1
-  -- before it reads this.
-  CostComponent.Waterbend _ -> Just 1
-  CostComponent.WaterbendInstead _ -> Just 1
-  CostComponent.TapInsteadOfMana _ -> Just 1
-  -- Nothing: a limit on the announcement spends nothing that runs out.
-  CostComponent.VariableAtLeast _ -> Nothing
-  CostComponent.PayManaCostOf _ -> Nothing
-  where
-    -- `thresholdRepeats` where this is the ONLY claim on its axis, and 1 where
-    -- another component of the cost draws on it too: the selections would then
-    -- have to leave that component its share, which this count cannot see.
-    alone axis threshold amounts =
-      if Natural.length (filter ((== axis) . Claim.Type.axis) claims) == 1
-        then thresholdRepeats (toInteger threshold) amounts
-        else 1
+uncountedCeiling pid oid claims gs component =
+  let -- `thresholdRepeats` where this is the ONLY claim on its axis, and 1 where
+      -- another component of the cost draws on it too: the selections would then
+      -- have to leave that component its share, which this count cannot see.
+      alone axis threshold amounts =
+        if Natural.length (filter ((== axis) . Claim.Type.axis) claims) == 1
+          then thresholdRepeats (toInteger threshold) amounts
+          else 1
+   in case component of
+        -- 1 for a group kept apart, whose repeats `objectCeiling` overstates
+        -- (Claim.repeats): an UNDERSTATEMENT and the header's safe direction.
+        CostComponent.Sacrifice sacrifice | not (Set.null (Sacrifice.differentIn sacrifice)) -> Just 1
+        -- Counted by `objectCeiling`.
+        CostComponent.Sacrifice {} -> Nothing
+        CostComponent.SacrificeThis -> Nothing
+        CostComponent.ReturnThis -> Nothing
+        CostComponent.ReturnPermanents {} -> Nothing
+        CostComponent.ExilePermanents {} -> Nothing
+        CostComponent.Unattach _ -> Nothing
+        CostComponent.DiscardCards {} -> Nothing
+        CostComponent.DiscardThis _ -> Nothing
+        CostComponent.RevealThis -> Nothing
+        CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
+        CostComponent.ExileCardsFromHand {} -> Nothing
+        CostComponent.MoveCardsFromGraveyard {} -> Nothing
+        -- 1, and counted by none of the four totals: `claimOf` states no claim for
+        -- this component either, Forage's answer below and for its reason. An
+        -- UNDERSTATEMENT and the header's safe direction.
+        CostComponent.ExileMaterials {} -> Just 1
+        CostComponent.ExileTopFromGraveyard _ -> Nothing
+        CostComponent.PutExiledIntoGraveyard _ -> Nothing
+        CostComponent.MoveThisFrom _ -> Nothing
+        -- Counted by `objectCeiling` too, the library being this claim's pool.
+        CostComponent.MillCards _ -> Nothing
+        CostComponent.RevealTopOfLibrary _ -> Nothing
+        CostComponent.RevealSecretChoice -> Nothing
+        -- Counted by `lifeCeiling`, CR 119.4.
+        CostComponent.PayLife _ -> Nothing
+        CostComponent.PayComputedLife _ -> Nothing
+        CostComponent.TapThis -> Just 1
+        CostComponent.UntapThis -> Just 1
+        -- 1, an UNDERSTATEMENT and the header's safe direction: CR 701.43b lets one
+        -- permanent pay any number of exerts.
+        CostComponent.ExertThis -> Just 1
+        -- A THRESHOLD on an aggregate, so NOT `objectCeiling`'s division: four 1/1s
+        -- pay a total power of 3 once, not four times. `thresholdRepeats` over the
+        -- candidates' powers, `canPayComponent`'s pool and reading -- six 1/1s are two
+        -- activations of Synthetic Muster Dynamo (Parun.ManaSpec). A threshold of 0
+        -- taps nothing and imposes nothing.
+        CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower threshold criterion keyword)
+          | threshold > 0 ->
+              Just
+                ( alone
+                    ClaimAxis.Tapping
+                    threshold
+                    (fmap (max 0 . (\candidate -> tapPower keyword pid oid candidate gs)) (tapCandidates Map.empty pid oid criterion gs))
+                )
+          | otherwise -> Nothing
+        -- TapForTotalPower's arm above one zone over: CR 701.59a's number is a
+        -- threshold on total mana value, so three one-drops collect evidence 3 once,
+        -- not three times. A FENCE: Cryptex, the one printed mana ability collecting
+        -- evidence, also charges {T}.
+        CostComponent.ExileCardsTotalling exile@(ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed threshold) Comparison.AtLeast 0 tally _ zone)
+          | threshold > 0 ->
+              Just
+                ( alone
+                    (ClaimAxis.Removal zone)
+                    threshold
+                    (fmap (\candidate -> tallyValue tally candidate gs) (totallingCandidates Map.empty pid oid exile gs))
+                )
+          | otherwise -> Nothing
+        -- 1, the header's understatement: an exact total or a fewest is not a
+        -- floor `alone` can divide the pool by. Unannounced, the guard's answer.
+        CostComponent.ExileCardsTotalling _ -> Just 1
+        CostComponent.CollectEvidence (CostAmount.Fixed n) -> uncountedCeiling pid oid claims gs (CostComponent.ExileCardsTotalling (evidenceExile n))
+        -- The guard's answer above, which this arm never reaches.
+        CostComponent.CollectEvidence (CostAmount.Announced _) -> Just 0
+        -- The Fixed arm above at the amount no targets fix: CR 605.3b's mana ability has no
+        -- CR 601.2c step (fixComputed).
+        CostComponent.CollectEvidenceOfTargets -> uncountedCeiling pid oid claims gs (fixComputed Map.empty gs component)
+        -- Counted by `objectCeiling`, on `turnAxis`: the count is exact, so the
+        -- pool of candidates divided by it is how many times in a row the
+        -- component can be paid. Heritage Druid's nine Elves are three activations
+        -- (Parun.ManaSpec). 1 where they must share a creature type, Sacrifice's
+        -- different names above and for its reason.
+        CostComponent.TapPermanents tap | TapPermanents.sharingACreatureType tap -> Just 1
+        CostComponent.TapPermanents {} -> Nothing
+        -- Counted by `energyCeiling`, CR 107.14.
+        CostComponent.PayEnergy _ -> Nothing
+        CostComponent.AddLoyaltyToThis _ -> Just 1
+        CostComponent.RemoveLoyaltyFromThis _ -> Just 1
+        -- Counted by `counterCeiling`, CR 122.1.
+        CostComponent.RemoveCountersFromThis _ -> Nothing
+        -- 1, and NOT folded into `counterCeiling`: that ceiling divides the counters
+        -- on `oid`, and this component takes them off ANOTHER permanent, so the
+        -- division would measure the wrong pile. An UNDERSTATEMENT -- a creature with
+        -- nine counters pays Zameck Guildmage's cost nine times -- and the header's
+        -- safe direction. MTGJSON 2026-08-23, a cost removing counters from anything
+        -- but "this" followed by ": Add": no printing.
+        CostComponent.RemoveCounters {} -> Just 1
+        -- Nothing: this component PUTS counters on, so it spends nothing that runs
+        -- out, and repeating it is bounded by whatever else the cost spends. Blight's
+        -- arm below and for its reason; a FENCE, no mana ability in `data/cards/`
+        -- pairing it with a counted resource.
+        CostComponent.PutCountersOnThis _ -> Nothing
+        CostComponent.PutCountersOnPayer _ -> Nothing
+        -- Nothing, the arm above's answer: CR 701.20c lets a revealed card be
+        -- revealed again, so CR 701.20b spends nothing. A FENCE, the arm above's.
+        CostComponent.RevealCardsFromHand _ -> Nothing
+        -- Nothing, the arm above's answer: neither of CR 701.4a's halves spends
+        -- anything. A FENCE, the arm above's.
+        CostComponent.Behold _ -> Nothing
+        -- 1, ExileMaterials' answer above and for its reason: `claimOf` states no
+        -- claim for this component. An understatement, the header's safe direction.
+        CostComponent.BeholdAndExile _ -> Just 1
+        -- Nothing: CR 701.68a puts counters on a creature and takes nothing out of
+        -- any pool, and CR 704.3 checks no state-based action inside CR 601.2g's
+        -- mana window, so the creature blighted stays to be blighted again. The rest
+        -- of the cost is the bound -- Synthetic Withering Font's life (Parun.ManaSpec).
+        CostComponent.Blight _ -> Nothing
+        -- 1, and counted by none of the four totals: `claimOf` states no claim for
+        -- this component, so `objectCeiling` has no pool to divide. An UNDERSTATEMENT
+        -- -- a graveyard of nine pays three forages -- and the header's safe direction.
+        CostComponent.Forage _ -> Just 1
+        -- Nothing, Blight's answer above: nothing in rule 705 bounds how many coins a
+        -- player may flip, so the rest of the cost is the bound. A FENCE,
+        -- PutCountersOnThis' above.
+        CostComponent.FlipCoin -> Nothing
+        -- 1: `claimOf` states no claim, so there is no pool to divide, and rule
+        -- 702.174a's cost is offered once per gift ability
+        -- (Parun.Engine.Keyword.optionalCost).
+        CostComponent.ChooseOpponent _ -> Just 1
+        -- 1: `claimOf` states no claim, and Caller of the Hunt prints the cost once.
+        CostComponent.ChooseSubtype _ -> Just 1
+        -- 1, and counted by none of the four totals: rule 701.67a's licence spends
+        -- nothing, so `objectCeiling` has no pool to divide. Unreachable -- a
+        -- waterbend cost carries the mana it licenses, so `repeatsOf` answers 1
+        -- before it reads this.
+        CostComponent.Waterbend _ -> Just 1
+        CostComponent.WaterbendInstead _ -> Just 1
+        CostComponent.TapInsteadOfMana _ -> Just 1
+        -- Nothing: a limit on the announcement spends nothing that runs out.
+        CostComponent.VariableAtLeast _ -> Nothing
+        CostComponent.PayManaCostOf _ -> Nothing
 
 -- How many DISJOINT selections of these amounts each reach `threshold`, every
 -- one holding the fewest amounts any selection can (Claim.fewestReaching) --
@@ -4540,17 +4540,17 @@ thresholdRepeats threshold amounts =
 
 -- `thresholdRepeats`' search over amounts grouped by value, largest first.
 selectionsOf :: Integer -> Natural.Type.Natural -> [(Integer, Natural.Type.Natural)] -> Natural.Type.Natural
-selectionsOf threshold size groups = case groups of
-  [] -> 0
-  (largest, count) : rest ->
-    let remaining = if count > 1 then (largest, count - 1) : rest else rest
-        bound = min (div (sum (fmap (\(amount, n) -> amount * toInteger n) groups)) threshold) (toInteger (div (sum (fmap snd groups)) (max 1 size)))
-        tries = fmap (\chosen -> 1 + selectionsOf threshold size (without chosen remaining)) (reachingCompletions (size - 1) (threshold - largest) remaining)
-     in if bound <= 0 then 0 else upTo (Integer.toNaturalSaturating bound) tries
-  where
-    -- The best of these, stopping at the first to reach the bound.
-    upTo bound = List.foldl' (\best try -> if best >= bound then best else max best try) 0
-    without chosen = Maybe.mapMaybe (\(amount, n) -> let taken = Maybe.fromMaybe 0 (lookup amount chosen) in if n > taken then Just (amount, n - taken) else Nothing)
+selectionsOf threshold size groups =
+  let -- The best of these, stopping at the first to reach the bound.
+      upTo bound = List.foldl' (\best try -> if best >= bound then best else max best try) 0
+      without chosen = Maybe.mapMaybe (\(amount, n) -> let taken = Maybe.fromMaybe 0 (lookup amount chosen) in if n > taken then Just (amount, n - taken) else Nothing)
+   in case groups of
+        [] -> 0
+        (largest, count) : rest ->
+          let remaining = if count > 1 then (largest, count - 1) : rest else rest
+              bound = min (div (sum (fmap (\(amount, n) -> amount * toInteger n) groups)) threshold) (toInteger (div (sum (fmap snd groups)) (max 1 size)))
+              tries = fmap (\chosen -> 1 + selectionsOf threshold size (without chosen remaining)) (reachingCompletions (size - 1) (threshold - largest) remaining)
+           in if bound <= 0 then 0 else upTo (Integer.toNaturalSaturating bound) tries
 
 -- Every way to take at most `budget` more of these grouped amounts so that
 -- together they reach `need`, each MINIMAL -- the last amount taken is the one
@@ -4780,12 +4780,12 @@ supplyManaSourcesGiven capacity = Mana.supplySourcesGiven (stackedManaActivation
 -- reads the real stack there and refuses the same routes. The gate and the
 -- payment agree because this function states exactly the move between them.
 stackedManaActivations :: Mana.Capacity -> Mana.Capacity
-stackedManaActivations capacity = midPayment stackedAt
-  where
-    stackedAt measure pcs pid oid cost restrictions ability gs =
-      if any ActivationRestriction.needsEmptyStack restrictions
-        then Mana.noActivations
-        else capacity measure pcs pid oid cost restrictions ability gs
+stackedManaActivations capacity =
+  let stackedAt measure pcs pid oid cost restrictions ability gs =
+        if any ActivationRestriction.needsEmptyStack restrictions
+          then Mana.noActivations
+          else capacity measure pcs pid oid cost restrictions ability gs
+   in midPayment stackedAt
 
 -- CR 602.5e inside CR 605.3a's payment windows: a route whose rider keeps it to
 -- the priority window (ActivationRestriction.refusedMidPayment) is no route
@@ -4886,37 +4886,39 @@ computedLifeOf computed pid gs = case computed of
 -- illegal. data/scenarios/yasharn-implacable-earth and
 -- data/scenarios/cant-pay-life prove it.
 withoutForbiddenPayments :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Maybe (Cost.Cost Keyword.Type.Keyword)
-withoutForbiddenPayments slots subject pid oid gs cost
-  | lifeOwedBy pid gs components > 0 && PlayerEffect.prohibitsPayingLife subject pid gs = Nothing
-  | not (any sacrifices components) = Just cost
-  | otherwise = case PlayerEffect.forbiddenSacrifices subject pid gs of
-      Nothing -> Just cost
-      Just forbidden ->
-        let excluded =
-              Filter.Type.Not
-                ( Filter.Type.Or
-                    (fmap Filter.Type.IsObject (filter forbidden (Set.toList (GameState.battlefield gs))))
-                )
-            narrowed component = case component of
-              CostComponent.SacrificeThis
-                | forbidden oid -> Nothing
-              -- CR 701.61a's Food is a sacrifice too, so only the Foods left
-              -- stay candidates; three graveyard cards still pay it.
-              CostComponent.Forage foods -> Just (CostComponent.Forage (Filter.Type.And [foods, excluded]))
-              CostComponent.Sacrifice sacrifice -> case Sacrifice.count sacrifice of
-                ObjectCount.Every
-                  | any forbidden (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) gs) -> Nothing
-                  | otherwise -> Just component
-                ObjectCount.Exactly _ -> Just (CostComponent.Sacrifice sacrifice {Sacrifice.whichPermanents = Filter.Type.And [Sacrifice.whichPermanents sacrifice, excluded]})
-              _ -> Just component
-         in (\allowed -> cost {Cost.components = allowed}) <$> traverse narrowed components
-  where
-    components = Cost.components cost
-    sacrifices component = case component of
-      CostComponent.SacrificeThis -> True
-      CostComponent.Sacrifice _ -> True
-      CostComponent.Forage _ -> True
-      _ -> False
+withoutForbiddenPayments slots subject pid oid gs cost =
+  let components = Cost.components cost
+      sacrifices component = case component of
+        CostComponent.SacrificeThis -> True
+        CostComponent.Sacrifice _ -> True
+        CostComponent.Forage _ -> True
+        _ -> False
+   in if lifeOwedBy pid gs components > 0 && PlayerEffect.prohibitsPayingLife subject pid gs
+        then Nothing
+        else
+          if not (any sacrifices components)
+            then Just cost
+            else case PlayerEffect.forbiddenSacrifices subject pid gs of
+              Nothing -> Just cost
+              Just forbidden ->
+                let excluded =
+                      Filter.Type.Not
+                        ( Filter.Type.Or
+                            (fmap Filter.Type.IsObject (filter forbidden (Set.toList (GameState.battlefield gs))))
+                        )
+                    narrowed component = case component of
+                      CostComponent.SacrificeThis
+                        | forbidden oid -> Nothing
+                      -- CR 701.61a's Food is a sacrifice too, so only the Foods left
+                      -- stay candidates; three graveyard cards still pay it.
+                      CostComponent.Forage foods -> Just (CostComponent.Forage (Filter.Type.And [foods, excluded]))
+                      CostComponent.Sacrifice sacrifice -> case Sacrifice.count sacrifice of
+                        ObjectCount.Every
+                          | any forbidden (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) gs) -> Nothing
+                          | otherwise -> Just component
+                        ObjectCount.Exactly _ -> Just (CostComponent.Sacrifice sacrifice {Sacrifice.whichPermanents = Filter.Type.And [Sacrifice.whichPermanents sacrifice, excluded]})
+                      _ -> Just component
+                 in (\allowed -> cost {Cost.components = allowed}) <$> traverse narrowed components
 
 -- Does a forage cost's Filter admit this Food, read from `oid`'s frame as
 -- every other cost criterion is?
@@ -5745,72 +5747,73 @@ readsBoundSlot = any (\component -> targetComputed component || not (Set.null (S
 -- the activation road, where `oid` is the source and its spell's sentences
 -- never apply.
 aimingSignature :: [CostReduction.CostReduction] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Maybe (Recipient.Recipient -> ([Integer], [(Activations.Activations, [(Bool, Maybe (Maybe Integer), Claim.Type.Claim)], Mana.Yield, ManaCost.ManaCost)]))
-aimingSignature sentences pid oid gs cost
-  | not (all onlyExcludesTargets criteria) = Nothing
-  -- A condition reading a target may ask anything of it (Lullmage's
-  -- Domination asks its controller's graveyard), so no signature covers it.
-  | any (conditionReadsTarget oid gs) sentences = Nothing
-  -- One excluded slot across the whole cost: aimingsBy fixes each class's
-  -- union over the slots and each slot's draw, which settles how many targets
-  -- one slot excludes, but not the overlap of two excluded slots beside a third.
-  | Set.size (Set.fromList (concatMap excludedSlots criteria)) > 1 || any ((> 1) . length . excludedSlots) criteria = Nothing
-  | otherwise =
-      let context = Projection.sourceContext gs (Just pid) oid
-          wanted = Maybe.mapMaybe CostReduction.whichTargets sentences
-          claims = claimsOf Map.empty pid oid (Cost.components cost) gs
-          computed = any targetComputed (Cost.components cost)
-          ofObject r f = maybe 0 f (Recipient.objectOf r)
-          self r = fmap (\w -> ofObject r (\o -> toInteger (fromEnum (Filter.matches context (Projection.viewOfObject o gs) w)))) wanted
-          claimed r = concatMap (\c -> [ofObject r (toInteger . fromEnum . (`Set.member` Claim.Type.pool c)), maybe 0 (\t -> ofObject r (\o -> Map.findWithDefault 0 o (Threshold.amounts t))) (Claim.thresholdOf c)]) claims
-          evidence r = if computed then [ofObject r (\o -> toInteger (fromEnum (Game.zoneOf o gs == Just Zone.Battlefield))), ofObject r (`evidenceValue` gs)] else []
-          axes = Set.fromList (fmap Claim.Type.axis claims)
-          effects = PlayerEffect.applying pid gs
-          capacity = Mana.supplyCapacity (midPayment (manaActivationsGiven effects))
-          borrowed = PlayerEffect.tapForManaGrants effects gs
-          (pcs, off) = Projection.projectBoard gs
-          watch = Mana.watchOf pcs (Projection.controlGrants gs) gs
-          rewritesOf = Replacement.manaRewrites gs
-          -- A route announcing an X is read at X = 0 alone: what it claims is
-          -- the same at every X.
-          supplies =
-            if Set.null axes
-              then []
-              else do
-                source <- Mana.manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs off effects pid gs
-                supply <- Mana.manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed source) source gs
-                pure (source, supply)
-          -- The yield's OWN claims, narrowed per sacrifice candidate where the
-          -- supply prices one (Mana.manaSuppliesGiven's fourth element).
-          relevant (_, _, _, own) = filter ((`Set.member` axes) . Claim.Type.axis) (Activations.claims own)
-          -- Is the target in each source's claim pool, one entry per claim for
-          -- every target alike, so the lists line up by source. A pool of the
-          -- source alone is left out: only that source is in it, and its routes
-          -- say so, so two Treasures stay alike. A REGRESSION FENCE: no test
-          -- puts a source between two self-only sources' ObjectIds.
-          pooled r = do
-            (source, supply) <- supplies
-            c <- relevant supply
-            Monad.guard (Claim.Type.pool c /= Set.singleton source)
-            pure (ofObject r (\o -> toInteger (fromEnum (Set.member o (Claim.Type.pool c)))))
-          -- The target's own routes, itself written out of every pool.
-          selfless o c =
-            ( Set.member o (Claim.Type.pool c),
-              fmap (Map.lookup o . Threshold.amounts) (Claim.thresholdOf c),
-              Claim.without o c
-            )
-          routes r = case Recipient.objectOf r of
-            Nothing -> []
-            Just o -> do
-              (source, supply@(_, mana, cost', activations)) <- supplies
-              Monad.guard (source == o)
-              Monad.guard (not (null (relevant supply)))
-              pure (activations {Activations.claims = []}, fmap (selfless o) (relevant supply), mana, cost')
-          -- A claim reading its objects' values tells targets apart by what
-          -- no Integer here carries: every subset instead.
-          grouping = any Claim.readsValues (claims <> concatMap (relevant . snd) supplies)
-       in if grouping then Nothing else Just (\r -> (PlayerEffect.targetQuestions pid gs r <> self r <> claimed r <> evidence r <> pooled r, routes r))
-  where
-    criteria = concatMap criteriaOf (Cost.components cost)
+aimingSignature sentences pid oid gs cost =
+  let criteria = concatMap criteriaOf (Cost.components cost)
+   in if not (all onlyExcludesTargets criteria)
+        -- A condition reading a target may ask anything of it (Lullmage's
+        -- Domination asks its controller's graveyard), so no signature covers it.
+        || any (conditionReadsTarget oid gs) sentences
+        -- One excluded slot across the whole cost: aimingsBy fixes each class's
+        -- union over the slots and each slot's draw, which settles how many targets
+        -- one slot excludes, but not the overlap of two excluded slots beside a third.
+        || Set.size (Set.fromList (concatMap excludedSlots criteria)) > 1
+        || any ((> 1) . length . excludedSlots) criteria
+        then Nothing
+        else
+          let context = Projection.sourceContext gs (Just pid) oid
+              wanted = Maybe.mapMaybe CostReduction.whichTargets sentences
+              claims = claimsOf Map.empty pid oid (Cost.components cost) gs
+              computed = any targetComputed (Cost.components cost)
+              ofObject r f = maybe 0 f (Recipient.objectOf r)
+              self r = fmap (\w -> ofObject r (\o -> toInteger (fromEnum (Filter.matches context (Projection.viewOfObject o gs) w)))) wanted
+              claimed r = concatMap (\c -> [ofObject r (toInteger . fromEnum . (`Set.member` Claim.Type.pool c)), maybe 0 (\t -> ofObject r (\o -> Map.findWithDefault 0 o (Threshold.amounts t))) (Claim.thresholdOf c)]) claims
+              evidence r = if computed then [ofObject r (\o -> toInteger (fromEnum (Game.zoneOf o gs == Just Zone.Battlefield))), ofObject r (`evidenceValue` gs)] else []
+              axes = Set.fromList (fmap Claim.Type.axis claims)
+              effects = PlayerEffect.applying pid gs
+              capacity = Mana.supplyCapacity (midPayment (manaActivationsGiven effects))
+              borrowed = PlayerEffect.tapForManaGrants effects gs
+              (pcs, off) = Projection.projectBoard gs
+              watch = Mana.watchOf pcs (Projection.controlGrants gs) gs
+              rewritesOf = Replacement.manaRewrites gs
+              -- A route announcing an X is read at X = 0 alone: what it claims is
+              -- the same at every X.
+              supplies =
+                if Set.null axes
+                  then []
+                  else do
+                    source <- Mana.manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs off effects pid gs
+                    supply <- Mana.manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed source) source gs
+                    pure (source, supply)
+              -- The yield's OWN claims, narrowed per sacrifice candidate where the
+              -- supply prices one (Mana.manaSuppliesGiven's fourth element).
+              relevant (_, _, _, own) = filter ((`Set.member` axes) . Claim.Type.axis) (Activations.claims own)
+              -- Is the target in each source's claim pool, one entry per claim for
+              -- every target alike, so the lists line up by source. A pool of the
+              -- source alone is left out: only that source is in it, and its routes
+              -- say so, so two Treasures stay alike. A REGRESSION FENCE: no test
+              -- puts a source between two self-only sources' ObjectIds.
+              pooled r = do
+                (source, supply) <- supplies
+                c <- relevant supply
+                Monad.guard (Claim.Type.pool c /= Set.singleton source)
+                pure (ofObject r (\o -> toInteger (fromEnum (Set.member o (Claim.Type.pool c)))))
+              -- The target's own routes, itself written out of every pool.
+              selfless o c =
+                ( Set.member o (Claim.Type.pool c),
+                  fmap (Map.lookup o . Threshold.amounts) (Claim.thresholdOf c),
+                  Claim.without o c
+                )
+              routes r = case Recipient.objectOf r of
+                Nothing -> []
+                Just o -> do
+                  (source, supply@(_, mana, cost', activations)) <- supplies
+                  Monad.guard (source == o)
+                  Monad.guard (not (null (relevant supply)))
+                  pure (activations {Activations.claims = []}, fmap (selfless o) (relevant supply), mana, cost')
+              -- A claim reading its objects' values tells targets apart by what
+              -- no Integer here carries: every subset instead.
+              grouping = any Claim.readsValues (claims <> concatMap (relevant . snd) supplies)
+           in if grouping then Nothing else Just (\r -> (PlayerEffect.targetQuestions pid gs r <> self r <> claimed r <> evidence r <> pooled r, routes r))
 
 -- aimingSignature as the key Parun.Engine.Target.aimingsBy classes targets by:
 -- the target itself where no signature can be given, so the search falls back
@@ -6465,25 +6468,25 @@ pay perform began moment subject announced spending pid oid cost = fmap fst (pay
 -- Phyrexian count is discarded: rule 702.150a asks about the player who CAST
 -- the object.
 payAction :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentSubject.PaymentSubject -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Maybe Natural.Type.Natural)
-payAction perform before subject leastX pid oid printed
-  | not (payableAt leastX) = pure Nothing
-  | otherwise = do
-      answered <-
-        if hasVariable printed
-          then Game.choose (Prompt.ChooseX (Decide.deciderFor pid before) pid oid Binding.variableX leastX (greatestPayableX Nothing payableAt printed))
-          else pure (XDecision.Announces 0)
-      case answered of
-        XDecision.Announces named
-          | not (hasVariable printed && named < leastX) && payableAt named -> do
-              (announced, _) <- announce subject ManaSpending.AsProduced pid oid pure (substituteX named printed)
-              payment <- pay perform before PaymentMoment.OutsideResolution subject Nothing ManaSpending.AsProduced pid oid announced
-              pure $ case payment of
-                Payment.Unpaid -> Nothing
-                Payment.Paid _ -> Just named
-        -- A withdrawal takes the action away as a refused X does.
-        _ -> pure Nothing
-  where
-    payableAt x = actionPayableAt subject x pid oid printed before
+payAction perform before subject leastX pid oid printed =
+  let payableAt x = actionPayableAt subject x pid oid printed before
+   in if not (payableAt leastX)
+        then pure Nothing
+        else do
+          answered <-
+            if hasVariable printed
+              then Game.choose (Prompt.ChooseX (Decide.deciderFor pid before) pid oid Binding.variableX leastX (greatestPayableX Nothing payableAt printed))
+              else pure (XDecision.Announces 0)
+          case answered of
+            XDecision.Announces named
+              | not (hasVariable printed && named < leastX) && payableAt named -> do
+                  (announced, _) <- announce subject ManaSpending.AsProduced pid oid pure (substituteX named printed)
+                  payment <- pay perform before PaymentMoment.OutsideResolution subject Nothing ManaSpending.AsProduced pid oid announced
+                  pure $ case payment of
+                    Payment.Unpaid -> Nothing
+                    Payment.Paid _ -> Just named
+            -- A withdrawal takes the action away as a refused X does.
+            _ -> pure Nothing
 
 -- CR 107.3d: is a special action's cost payable with its X named as this
 -- number? Cost.canPay and not CR 601.2f's totalling, `payAction`'s reason. The
@@ -6715,47 +6718,46 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
 -- and its exerted sibling, each feeding Ashnod's Altar, are the proof.
 payToll :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> Set.Set ObjectId.ObjectId -> [ManaWindow.ManaWindow] -> PlayerId.PlayerId -> [(ObjectId.ObjectId, Cost.Cost Keyword.Type.Keyword)] -> Game.Type.Game (Maybe [ManaWindow.ManaWindow])
 payToll perform began held earlier pid charges =
-  -- CR 118.6: a toll one of whose parts is unpayable is unpayable whole.
-  --
-  -- `earlier` rides along here as it does below, a FENCE rather than proven
-  -- behaviour: nothing in the suite reaches this arm behind another payer.
-  case traverse (Cost.mana . snd) charges of
-    Nothing -> refused earlier
-    Just _ -> do
-      announced <- announceToll pid charges
-      let pooled = ManaCost.MkManaCost (concatMap (foldMap ManaCost.unwrap . Cost.mana . snd) announced)
-      (paidMana, windows) <-
-        if requiresNoMana pooled
-          then pure (True, [])
-          -- No subject (ForNeither), so mana a CR 106.6 permission restricts
-          -- cannot pay a combat toll and mana a prohibition restricts can
-          -- (Parun.Engine.Mana.admitsUnder). Exact: every printed restriction
-          -- names a cast, an activation, a special action or a cost containing
-          -- {C}, and CR 508.1j's toll is none of those.
-          else do
-            (paid, _, window) <- payManaWindow perform Set.empty Nothing PaymentSubject.ForNeither ManaSpending.AsProduced pid (\mc -> pure (mc, [])) pooled
-            pure (paid, [window])
-      standing <- State.gets (Set.isSubsetOf held . GameState.battlefield)
-      if not (paidMana && standing)
-        then refused (earlier <> windows)
-        else do
-          let tagged = fmap (fmap Cost.components) announced
-          ordered <-
-            if tollOrderObservable tagged
-              then do
-                gs <- State.get
-                answer <- Game.choose (Prompt.OrderCombatTolls (Decide.deciderFor pid gs) pid (fmap fst tagged))
-                -- FILTERED, NOT TRUSTED: Game.permute keeps the gathered order
-                -- for an answer that is not a permutation of the offered indices,
-                -- payPass's posture below.
-                pure (Game.permute tagged answer)
-              else pure tagged
-          (outcome, stretches) <- payTagged perform pid ordered
-          case outcome of
-            Payment.Paid _ -> pure (Just (earlier <> windows <> stretches))
-            Payment.Unpaid -> refused (earlier <> windows <> stretches)
-  where
-    refused windows = Nothing <$ reverseIllegal windows began
+  let refused windows = Nothing <$ reverseIllegal windows began
+   in -- CR 118.6: a toll one of whose parts is unpayable is unpayable whole.
+      --
+      -- `earlier` rides along here as it does below, a FENCE rather than proven
+      -- behaviour: nothing in the suite reaches this arm behind another payer.
+      case traverse (Cost.mana . snd) charges of
+        Nothing -> refused earlier
+        Just _ -> do
+          announced <- announceToll pid charges
+          let pooled = ManaCost.MkManaCost (concatMap (foldMap ManaCost.unwrap . Cost.mana . snd) announced)
+          (paidMana, windows) <-
+            if requiresNoMana pooled
+              then pure (True, [])
+              -- No subject (ForNeither), so mana a CR 106.6 permission restricts
+              -- cannot pay a combat toll and mana a prohibition restricts can
+              -- (Parun.Engine.Mana.admitsUnder). Exact: every printed restriction
+              -- names a cast, an activation, a special action or a cost containing
+              -- {C}, and CR 508.1j's toll is none of those.
+              else do
+                (paid, _, window) <- payManaWindow perform Set.empty Nothing PaymentSubject.ForNeither ManaSpending.AsProduced pid (\mc -> pure (mc, [])) pooled
+                pure (paid, [window])
+          standing <- State.gets (Set.isSubsetOf held . GameState.battlefield)
+          if not (paidMana && standing)
+            then refused (earlier <> windows)
+            else do
+              let tagged = fmap (fmap Cost.components) announced
+              ordered <-
+                if tollOrderObservable tagged
+                  then do
+                    gs <- State.get
+                    answer <- Game.choose (Prompt.OrderCombatTolls (Decide.deciderFor pid gs) pid (fmap fst tagged))
+                    -- FILTERED, NOT TRUSTED: Game.permute keeps the gathered order
+                    -- for an answer that is not a permutation of the offered indices,
+                    -- payPass's posture below.
+                    pure (Game.permute tagged answer)
+                  else pure tagged
+              (outcome, stretches) <- payTagged perform pid ordered
+              case outcome of
+                Payment.Paid _ -> pure (Just (earlier <> windows <> stretches))
+                Payment.Unpaid -> refused (earlier <> windows <> stretches)
 
 -- Which way each of the toll's symbols payable in more than one way will be
 -- paid, chosen by the PAYER immediately before CR 508.1j's and CR 509.1f's
@@ -8357,15 +8359,15 @@ nextPromise oid printed gs =
 -- A fence rather than a proof: no test pays a cost that moves a card inside an effect's scope, such
 -- as a sacrificing mana ability activated to pay a resolving pay gate.
 payComponent :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> Game.Type.Game Payment.Payment
-payComponent perform moment paidFor slots pid oid component = uncaused $ do
-  gs <- State.get
-  if canPayComponent slots pid oid component gs
-    then payPayable perform moment paidFor slots pid oid component
-    else pure Payment.Unpaid
-  where
-    uncaused = case moment of
-      PaymentMoment.OutsideResolution -> Event.causedBy Nothing
-      PaymentMoment.DuringResolution _ -> id
+payComponent perform moment paidFor slots pid oid component =
+  let uncaused = case moment of
+        PaymentMoment.OutsideResolution -> Event.causedBy Nothing
+        PaymentMoment.DuringResolution _ -> id
+   in uncaused $ do
+        gs <- State.get
+        if canPayComponent slots pid oid component gs
+          then payPayable perform moment paidFor slots pid oid component
+          else pure Payment.Unpaid
 
 -- CR 101.4b: what a payment's prompts tell the payer the earlier payers of the
 -- same offer took, nobody's at a moment with no offer.

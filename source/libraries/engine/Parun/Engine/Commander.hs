@@ -496,15 +496,15 @@ commanderColorIdentity pid gs = case Maybe.mapMaybe (\oid -> commanderCardOf oid
 -- less its reminder text (CR 903.4c), plus the symbols circled on this copy
 -- (CR 207.5) and the colour chosen for it as a commander (CR 903.4b).
 colorIdentity :: Printing.Printing -> Set.Set Color.Color
-colorIdentity printing = Printing.circled printing <> foldMap ofFace (Card.Type.faces (Printing.card printing))
-  where
-    ofFace face =
-      Face.colorIndicator face
-        <> foldMap (definedColors (Printing.chosenColor printing)) (Face.characteristicColors face)
-        <> symbolColors (foldMap ManaCost.unwrap (Face.manaCost face))
-        <> symbolColors (foldMap ManaSymbolText.rulesTextSymbols (Face.oracleText face))
-    symbolColors :: [ManaSymbol.ManaSymbol] -> Set.Set Color.Color
-    symbolColors = Set.fromList . concatMap ManaSymbolText.symbolColors
+colorIdentity printing =
+  let ofFace face =
+        Face.colorIndicator face
+          <> foldMap (definedColors (Printing.chosenColor printing)) (Face.characteristicColors face)
+          <> symbolColors (foldMap ManaCost.unwrap (Face.manaCost face))
+          <> symbolColors (foldMap ManaSymbolText.rulesTextSymbols (Face.oracleText face))
+      symbolColors :: [ManaSymbol.ManaSymbol] -> Set.Set Color.Color
+      symbolColors = Set.fromList . concatMap ManaSymbolText.symbolColors
+   in Printing.circled printing <> foldMap ofFace (Card.Type.faces (Printing.card printing))
 
 -- | CR 604.3 / 903.4b: the colours a colour-defining ability defines, given
 -- the colour chosen for it before the game, if any (CR 607.5a).

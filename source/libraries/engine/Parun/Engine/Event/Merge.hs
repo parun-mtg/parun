@@ -354,26 +354,26 @@ merge sid target side = do
 -- permanent that is mutated under keeps CR 713.5c's combined back face and one
 -- that is mutated over contributes that face's abilities (CR 702.140e).
 mergeComponents :: Object.Object -> Maybe [ShownComponent.ShownComponent]
-mergeComponents permanent = case Object.source permanent of
-  Source.OfCard pid -> alone (MergeComponent.OfCard (Game.componentCardOf permanent pid))
-  Source.OfMerge components -> Just (NonEmpty.toList components)
-  Source.OfMeld melded -> alone (MergeComponent.OfMeld melded)
-  Source.OfToken pid -> alone (MergeComponent.OfToken pid)
-  Source.OfAbility _ -> Nothing
-  Source.OfTrigger _ -> Nothing
-  Source.OfEmblem _ -> Nothing
-  Source.OfSpellCopy _ -> Nothing
-  -- No copy of a card parun mints is on the battlefield to be merged INTO -- CR
-  -- 723.3c's stays in exile, and CR 707.12's producers in data/cards/ copy
-  -- instant and sorcery cards alone -- and CR 702.140c's mutating spell is a
-  -- creature spell rather than a copy of a card, so no road reaches this arm. A
-  -- card offering a copy of a PERMANENT card would refute the first half.
-  Source.OfCardCopy _ -> Nothing
-  Source.OfInherentTrigger _ -> Nothing
-  where
-    -- The one component an unmerged permanent is, showing its own face with
-    -- its own status.
-    alone component = Just [ShownComponent.MkShownComponent component (Object.face permanent) (Object.facing permanent)]
+mergeComponents permanent =
+  let -- The one component an unmerged permanent is, showing its own face with
+      -- its own status.
+      alone component = Just [ShownComponent.MkShownComponent component (Object.face permanent) (Object.facing permanent)]
+   in case Object.source permanent of
+        Source.OfCard pid -> alone (MergeComponent.OfCard (Game.componentCardOf permanent pid))
+        Source.OfMerge components -> Just (NonEmpty.toList components)
+        Source.OfMeld melded -> alone (MergeComponent.OfMeld melded)
+        Source.OfToken pid -> alone (MergeComponent.OfToken pid)
+        Source.OfAbility _ -> Nothing
+        Source.OfTrigger _ -> Nothing
+        Source.OfEmblem _ -> Nothing
+        Source.OfSpellCopy _ -> Nothing
+        -- No copy of a card parun mints is on the battlefield to be merged INTO -- CR
+        -- 723.3c's stays in exile, and CR 707.12's producers in data/cards/ copy
+        -- instant and sorcery cards alone -- and CR 702.140c's mutating spell is a
+        -- creature spell rather than a copy of a card, so no road reaches this arm. A
+        -- card offering a copy of a PERMANENT card would refute the first half.
+        Source.OfCardCopy _ -> Nothing
+        Source.OfInherentTrigger _ -> Nothing
 
 -- CR 731.2's OTHER side: "the card or copy that represented that object", which
 -- is what the merging spell contributes to the component list. Only a card or a

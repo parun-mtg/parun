@@ -18,13 +18,13 @@ codec :: Codec.Codec (AtMost.AtMost Quantity.Quantity)
 codec = AtMost.codec Quantity.codec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
-spec s = Spec.describe s "Parun.Codec.AtMost" $ do
-  Spec.it s "MkAtMost" $
-    Common.assertCodec
-      s
-      codec
-      AtMost.MkAtMost {AtMost.quantity = slot "dealt", AtMost.limits = slot "life" :| [slot "toughness"]}
-      " {\"quantity\":{\"type\":\"InSlot\",\"value\":\"dealt\"},\"limits\":[{\"type\":\"InSlot\",\"value\":\"life\"},{\"type\":\"InSlot\",\"value\":\"toughness\"}]} "
-  Spec.it s "has a schema" $ Common.assertHasSchema s codec
-  where
-    slot = Quantity.InSlot . SlotName.MkSlotName . Text.pack
+spec s =
+  let slot = Quantity.InSlot . SlotName.MkSlotName . Text.pack
+   in Spec.describe s "Parun.Codec.AtMost" $ do
+        Spec.it s "MkAtMost" $
+          Common.assertCodec
+            s
+            codec
+            AtMost.MkAtMost {AtMost.quantity = slot "dealt", AtMost.limits = slot "life" :| [slot "toughness"]}
+            " {\"quantity\":{\"type\":\"InSlot\",\"value\":\"dealt\"},\"limits\":[{\"type\":\"InSlot\",\"value\":\"life\"},{\"type\":\"InSlot\",\"value\":\"toughness\"}]} "
+        Spec.it s "has a schema" $ Common.assertHasSchema s codec

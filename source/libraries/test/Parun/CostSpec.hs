@@ -5012,28 +5012,28 @@ bloomExiling bloomId fuel victim p = case p of
   _ -> pure (targeting victim p)
 
 trumpetingCarnosaurSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-trumpetingCarnosaurSpec s registry = Spec.describe s "Trumpeting Carnosaur" $ do
-  Spec.it s "CR 601.2h exiling the Carnosaur for mana leaves nothing to discard, and the activation reverses" $ do
-    (carnosaurId, _, pikerId, after) <- run True
-    Spec.assertEqWith s "the Piker took no damage" (fmap Object.damage (Game.lookupObject pikerId after)) (Just 0)
-    Spec.assertEqWith s "CR 734.1 and the Carnosaur is back in alice's hand" (fmap Object.zone (Game.lookupObject carnosaurId after)) (Just Zone.Hand)
-    Spec.assertEqWith s "with nothing on the stack" (length (TurnRegisters.stack (GameState.turn after))) 0
-  Spec.it s "CR 605.3a exiling another card pays the same cost and resolves" $ do
-    (carnosaurId, fuelId, pikerId, after) <- run False
-    Spec.assertEqWith s "CR 120.3e the Piker took the 3 damage" (fmap Object.damage (Game.lookupObject pikerId after)) (Just 3)
-    Spec.assertBool s (Maybe.isNothing (Game.lookupObject carnosaurId after)) "and the Carnosaur left the hand as a discard (CR 400.7)"
-    Spec.assertEqWith s "landing in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-    Spec.assertBool s (Maybe.isNothing (Game.lookupObject fuelId after)) "while the Mountain card paid the Bloom"
-  where
-    run exileItself = do
-      carnosaur <- S.printingOf s registry "Trumpeting Carnosaur"
-      bloom <- S.printingOf s registry "Cadaverous Bloom"
-      mountain <- S.printingOf s registry "Mountain"
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (carnosaurId, bloomId, fuelId, pikerId, gs) = carnosaurBoard carnosaur bloom mountain piker
-          fuel = if exileItself then carnosaurId else fuelId
-          (_, after) = State.evalState (Engine.runGame (bloomExiling bloomId fuel pikerId) gs (Activate.activateAbility S.alice carnosaurId (theAbility carnosaur) >> Stack.resolveTop)) False
-      pure (carnosaurId, fuelId, pikerId, after)
+trumpetingCarnosaurSpec s registry =
+  let run exileItself = do
+        carnosaur <- S.printingOf s registry "Trumpeting Carnosaur"
+        bloom <- S.printingOf s registry "Cadaverous Bloom"
+        mountain <- S.printingOf s registry "Mountain"
+        piker <- S.printingOf s registry "Goblin Piker"
+        let (carnosaurId, bloomId, fuelId, pikerId, gs) = carnosaurBoard carnosaur bloom mountain piker
+            fuel = if exileItself then carnosaurId else fuelId
+            (_, after) = State.evalState (Engine.runGame (bloomExiling bloomId fuel pikerId) gs (Activate.activateAbility S.alice carnosaurId (theAbility carnosaur) >> Stack.resolveTop)) False
+        pure (carnosaurId, fuelId, pikerId, after)
+   in Spec.describe s "Trumpeting Carnosaur" $ do
+        Spec.it s "CR 601.2h exiling the Carnosaur for mana leaves nothing to discard, and the activation reverses" $ do
+          (carnosaurId, _, pikerId, after) <- run True
+          Spec.assertEqWith s "the Piker took no damage" (fmap Object.damage (Game.lookupObject pikerId after)) (Just 0)
+          Spec.assertEqWith s "CR 734.1 and the Carnosaur is back in alice's hand" (fmap Object.zone (Game.lookupObject carnosaurId after)) (Just Zone.Hand)
+          Spec.assertEqWith s "with nothing on the stack" (length (TurnRegisters.stack (GameState.turn after))) 0
+        Spec.it s "CR 605.3a exiling another card pays the same cost and resolves" $ do
+          (carnosaurId, fuelId, pikerId, after) <- run False
+          Spec.assertEqWith s "CR 120.3e the Piker took the 3 damage" (fmap Object.damage (Game.lookupObject pikerId after)) (Just 3)
+          Spec.assertBool s (Maybe.isNothing (Game.lookupObject carnosaurId after)) "and the Carnosaur left the hand as a discard (CR 400.7)"
+          Spec.assertEqWith s "landing in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+          Spec.assertBool s (Maybe.isNothing (Game.lookupObject fuelId after)) "while the Mountain card paid the Bloom"
 
 -- Ashnod's Altar "Sacrifice a creature: Add {C}{C}": a mana ability with no {T}
 -- in its cost, so CR 605.3a's window offers it while ANOTHER permanent's cost is
@@ -6097,14 +6097,14 @@ hamaBoard s registry milled taxed spare = do
 -- option. Picked by the licence rather than by mana, since both options can
 -- leave the same mana part.
 optionalWaterbending :: Bool -> Prompt.Prompt r -> r
-optionalWaterbending paid p = case p of
-  Prompt.ChooseCost _ _ _ candidates _ _ -> Cost.firstOffered (List.sortOn (maybe 0 manaOwed . Cost.Type.mana . CandidateCost.cost) (filter ((== paid) . any isWaterbend . Cost.Type.components . CandidateCost.cost) candidates))
-  Prompt.ChooseTaps _ _ _ _ candidates wanted -> Set.fromList (take (Natural.Extra.toIntSaturating wanted) candidates)
-  _ -> S.identityAnswer p
-  where
-    isWaterbend component = case component of
-      CostComponent.Waterbend _ -> True
-      _ -> False
+optionalWaterbending paid p =
+  let isWaterbend component = case component of
+        CostComponent.Waterbend _ -> True
+        _ -> False
+   in case p of
+        Prompt.ChooseCost _ _ _ candidates _ _ -> Cost.firstOffered (List.sortOn (maybe 0 manaOwed . Cost.Type.mana . CandidateCost.cost) (filter ((== paid) . any isWaterbend . Cost.Type.components . CandidateCost.cost) candidates))
+        Prompt.ChooseTaps _ _ _ _ candidates wanted -> Set.fromList (take (Natural.Extra.toIntSaturating wanted) candidates)
+        _ -> S.identityAnswer p
 
 -- waterbendSpellBoard's board with eight Islands in alice's library, for a draw
 -- of seven (CR 104.3c), and a Water Whip in her graveyard: a card for a shuffle
@@ -6489,22 +6489,22 @@ partialReversalBoard mountain first second card =
 -- searched for. CR 734.1's questions answered by `decide`, from how many were
 -- asked before and the first source named, and recorded in order.
 reversingSome :: [ManaType.ManaType] -> (Int -> ObjectId.ObjectId -> OptionalDecision.OptionalDecision) -> Prompt.Prompt r -> State.State ([ObjectId.ObjectId], [[ObjectId.ObjectId]]) r
-reversingSome wanted decide p = case p of
-  Prompt.ChooseManaSource _ _ _ candidates _ -> next candidates
-  Prompt.ChooseExtraManaSource _ _ candidates -> next candidates
-  Prompt.ReverseManaAbilities _ _ sources -> do
-    (queue, asked) <- State.get
-    State.put (queue, asked <> [NonEmpty.toList sources])
-    pure (decide (length asked) (NonEmpty.head sources))
-  Prompt.ChooseManaYield _ _ _ candidates -> pure (Maybe.fromMaybe (NonEmpty.head candidates) (List.find ((==) wanted . fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates)))
-  Prompt.AnnounceHybridHalf _ _ _ _ offers -> pure (Maybe.fromMaybe (NonEmpty.head offers) (List.find (`elem` wanted) (NonEmpty.toList offers)))
-  _ -> pure (S.identityAnswer p)
-  where
-    next candidates = do
-      (queue, asked) <- State.get
-      case queue of
-        oid : rest | elem oid candidates -> Just oid <$ State.put (rest, asked)
-        _ -> pure Nothing
+reversingSome wanted decide p =
+  let next candidates = do
+        (queue, asked) <- State.get
+        case queue of
+          oid : rest | elem oid candidates -> Just oid <$ State.put (rest, asked)
+          _ -> pure Nothing
+   in case p of
+        Prompt.ChooseManaSource _ _ _ candidates _ -> next candidates
+        Prompt.ChooseExtraManaSource _ _ candidates -> next candidates
+        Prompt.ReverseManaAbilities _ _ sources -> do
+          (queue, asked) <- State.get
+          State.put (queue, asked <> [NonEmpty.toList sources])
+          pure (decide (length asked) (NonEmpty.head sources))
+        Prompt.ChooseManaYield _ _ _ candidates -> pure (Maybe.fromMaybe (NonEmpty.head candidates) (List.find ((==) wanted . fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates)))
+        Prompt.AnnounceHybridHalf _ _ _ _ offers -> pure (Maybe.fromMaybe (NonEmpty.head offers) (List.find (`elem` wanted) (NonEmpty.toList offers)))
+        _ -> pure (S.identityAnswer p)
 
 redType :: ManaType.ManaType
 redType = ManaType.Colored Color.Red

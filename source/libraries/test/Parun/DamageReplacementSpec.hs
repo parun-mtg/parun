@@ -1013,7 +1013,7 @@ doubledAndShielded plains piker furnace mendingHands =
 -- permanent's row is the Furnace itself. Pinning it is what makes the amounts
 -- the rule's rather than an artefact of which candidate is canonical.
 --
--- Top-level rather than a `where` binding, for settleDamage's reason and one
+-- Top-level rather than a local binding, for settleDamage's reason and one
 -- more: MonoLocalBinds (implied by GADTs, on at the top of this module) declines
 -- to generalize a local binding that closes over a local, which `furnace` is.
 allocateShield :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r

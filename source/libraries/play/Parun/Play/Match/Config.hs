@@ -50,35 +50,35 @@ fromFlags required most fs positional = do
   pure config {files = positional}
 
 applyFlag :: (Stack.HasCallStack, Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
-applyFlag config flag = case flag of
-  Flag.Candidates s -> perSeat "a number of candidate worlds" Read.readMaybe (\n b -> b {SearchBudget.candidates = n}) s
-  Flag.Cutoff s -> perSeat "a number of prompts" Read.readMaybe (\n b -> b {SearchBudget.prompts = n}) s
-  Flag.Data d -> pure config {dataRoot = DataRoot.MkDataRoot d}
-  Flag.Games s -> CommandLine.orInvalid ("not a number of games: " <> s) (Read.readMaybe s) >>= \n -> set o {MatchOptions.games = n}
-  Flag.Help b -> pure config {help = b}
-  Flag.Level s -> perSeat "a level, easy, medium or hard" (Opponent.named Opponent.difficultyName) Opponent.budgetAt s
-  Flag.Meta s -> set o {MatchOptions.meta = Just s}
-  Flag.Method s -> perSeat "a search method, flat or tree" methodNamed (\n b -> b {SearchBudget.method = n}) s
-  Flag.Mistakes s -> perSeat "a percent of decisions" (Monad.mfilter (<= 100) . Read.readMaybe) (\n b -> b {SearchBudget.mistakes = n}) s
-  Flag.Persona s -> weighed (fmap Left . Opponent.named Opponent.personaName) s
-  Flag.Playout s -> perSeat "a playout policy, random, greedy, polar or classified" playoutNamed (\n b -> b {SearchBudget.playout = n}) s
-  Flag.Pool s -> set o {MatchOptions.pool = Just (Text.pack s)}
-  Flag.Positions s -> set o {MatchOptions.positions = Just s}
-  Flag.Samples s -> perSeat "a number of samples" (Monad.mfilter (> 0) . Read.readMaybe) (\n b -> b {SearchBudget.samples = n}) s
-  Flag.Save s -> set o {MatchOptions.save = Just s}
-  Flag.Search s -> CommandLine.orInvalid ("not a seat: " <> s) (Monad.mfilter (`elem` seats) (Read.readMaybe s)) >>= \n -> set o {MatchOptions.searching = Set.insert n (MatchOptions.searching o)}
-  Flag.Seed s -> CommandLine.orInvalid ("not a seed: " <> s) (Key.fromHex (Text.pack s)) >>= \k -> set o {MatchOptions.seed = Just k}
-  Flag.Turns s -> perSeat "a number of turns" Read.readMaybe (\n b -> b {SearchBudget.turns = n}) s
-  Flag.Weights s -> weighed (Just . Right) s
-  where
-    o = options config
-    set x = pure config {options = x}
-    -- A flag's value for each seat, or with a `SEAT=` prefix for that seat
-    -- alone, set in its budget.
-    perSeat what parse update s = CommandLine.orInvalid ("not " <> what <> ": " <> s) (perSeatOf parse update s (MatchOptions.budgets o)) >>= \budgets -> set o {MatchOptions.budgets = budgets}
-    -- A flag's weights for each seat, or with a `SEAT=` prefix for that seat
-    -- alone, the last flag for a seat winning.
-    weighed parse s = CommandLine.orInvalid ("not a persona: " <> s) (weighedOf parse s (MatchOptions.weighing o)) >>= \weighing -> set o {MatchOptions.weighing = weighing}
+applyFlag config flag =
+  let o = options config
+      set x = pure config {options = x}
+      -- A flag's value for each seat, or with a `SEAT=` prefix for that seat
+      -- alone, set in its budget.
+      perSeat what parse update s = CommandLine.orInvalid ("not " <> what <> ": " <> s) (perSeatOf parse update s (MatchOptions.budgets o)) >>= \budgets -> set o {MatchOptions.budgets = budgets}
+      -- A flag's weights for each seat, or with a `SEAT=` prefix for that seat
+      -- alone, the last flag for a seat winning.
+      weighed parse s = CommandLine.orInvalid ("not a persona: " <> s) (weighedOf parse s (MatchOptions.weighing o)) >>= \weighing -> set o {MatchOptions.weighing = weighing}
+   in case flag of
+        Flag.Candidates s -> perSeat "a number of candidate worlds" Read.readMaybe (\n b -> b {SearchBudget.candidates = n}) s
+        Flag.Cutoff s -> perSeat "a number of prompts" Read.readMaybe (\n b -> b {SearchBudget.prompts = n}) s
+        Flag.Data d -> pure config {dataRoot = DataRoot.MkDataRoot d}
+        Flag.Games s -> CommandLine.orInvalid ("not a number of games: " <> s) (Read.readMaybe s) >>= \n -> set o {MatchOptions.games = n}
+        Flag.Help b -> pure config {help = b}
+        Flag.Level s -> perSeat "a level, easy, medium or hard" (Opponent.named Opponent.difficultyName) Opponent.budgetAt s
+        Flag.Meta s -> set o {MatchOptions.meta = Just s}
+        Flag.Method s -> perSeat "a search method, flat or tree" methodNamed (\n b -> b {SearchBudget.method = n}) s
+        Flag.Mistakes s -> perSeat "a percent of decisions" (Monad.mfilter (<= 100) . Read.readMaybe) (\n b -> b {SearchBudget.mistakes = n}) s
+        Flag.Persona s -> weighed (fmap Left . Opponent.named Opponent.personaName) s
+        Flag.Playout s -> perSeat "a playout policy, random, greedy, polar or classified" playoutNamed (\n b -> b {SearchBudget.playout = n}) s
+        Flag.Pool s -> set o {MatchOptions.pool = Just (Text.pack s)}
+        Flag.Positions s -> set o {MatchOptions.positions = Just s}
+        Flag.Samples s -> perSeat "a number of samples" (Monad.mfilter (> 0) . Read.readMaybe) (\n b -> b {SearchBudget.samples = n}) s
+        Flag.Save s -> set o {MatchOptions.save = Just s}
+        Flag.Search s -> CommandLine.orInvalid ("not a seat: " <> s) (Monad.mfilter (`elem` seats) (Read.readMaybe s)) >>= \n -> set o {MatchOptions.searching = Set.insert n (MatchOptions.searching o)}
+        Flag.Seed s -> CommandLine.orInvalid ("not a seed: " <> s) (Key.fromHex (Text.pack s)) >>= \k -> set o {MatchOptions.seed = Just k}
+        Flag.Turns s -> perSeat "a number of turns" Read.readMaybe (\n b -> b {SearchBudget.turns = n}) s
+        Flag.Weights s -> weighed (Just . Right) s
 
 -- | The budgets with a value set in each seat's, or with a `SEAT=` prefix in
 -- that seat's alone; Nothing for a value that does not parse.
@@ -129,21 +129,20 @@ seated s = case break (== '=') s of
 -- | `parun match` as tab completion sees it.
 command :: Command.Command
 command =
-  (Command.new "match" Flag.flags)
-    { Command.values =
-        [ ("data", Value.MkFiles),
-          ("save", Value.MkFiles),
-          ("positions", Value.MkFiles),
-          ("search", Value.MkChoices (fmap show seats)),
-          ("playout", perSeat (fmap playoutName [minBound .. maxBound])),
-          ("method", perSeat (fmap methodName [minBound .. maxBound])),
-          ("level", perSeat (Opponent.names Opponent.difficultyName)),
-          ("weights", Value.MkSeated (fmap show seats) Value.MkFiles),
-          ("persona", perSeat (Opponent.names Opponent.personaName)),
-          ("meta", Value.MkFiles),
-          ("pool", Value.MkFormats)
-        ],
-      Command.positionals = [Value.MkFiles, Value.MkFiles]
-    }
-  where
-    perSeat = Value.MkSeated (fmap show seats) . Value.MkChoices
+  let perSeat = Value.MkSeated (fmap show seats) . Value.MkChoices
+   in (Command.new "match" Flag.flags)
+        { Command.values =
+            [ ("data", Value.MkFiles),
+              ("save", Value.MkFiles),
+              ("positions", Value.MkFiles),
+              ("search", Value.MkChoices (fmap show seats)),
+              ("playout", perSeat (fmap playoutName [minBound .. maxBound])),
+              ("method", perSeat (fmap methodName [minBound .. maxBound])),
+              ("level", perSeat (Opponent.names Opponent.difficultyName)),
+              ("weights", Value.MkSeated (fmap show seats) Value.MkFiles),
+              ("persona", perSeat (Opponent.names Opponent.personaName)),
+              ("meta", Value.MkFiles),
+              ("pool", Value.MkFormats)
+            ],
+          Command.positionals = [Value.MkFiles, Value.MkFiles]
+        }

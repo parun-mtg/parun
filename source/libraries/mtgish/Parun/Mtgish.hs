@@ -223,14 +223,14 @@ type Filter = Filter.Filter Keyword.Keyword
 -- Otherwise why not, with what the first face that does not renders as,
 -- where it renders at all.
 accepted :: Card.Card -> Translated Card.Card
-accepted translated = translated <$ traverse said (Card.faces translated)
-  where
-    said f = case Face.oracleText f of
-      Just text
-        | Oracle.says translated (Face.name f) text -> Right ()
-        | otherwise -> Left (Text.pack "renders as: " <> Text.Extra.replace (pure '\n') (Text.pack " // ") (Maybe.fromMaybe (Text.pack "(nothing)") (rendered f)))
-      Nothing -> Left (Text.pack "no Oracle text")
-    rendered f = Monad.void (Oracle.render translated) >> Oracle.renderFace f
+accepted translated =
+  let said f = case Face.oracleText f of
+        Just text
+          | Oracle.says translated (Face.name f) text -> Right ()
+          | otherwise -> Left (Text.pack "renders as: " <> Text.Extra.replace (pure '\n') (Text.pack " // ") (Maybe.fromMaybe (Text.pack "(nothing)") (rendered f)))
+        Nothing -> Left (Text.pack "no Oracle text")
+      rendered f = Monad.void (Oracle.render translated) >> Oracle.renderFace f
+   in translated <$ traverse said (Card.faces translated)
 
 -- | One line of mtgish's AST file as the card it means, or the node kind it
 -- stopped at. Only a card of one normal face is read, a vanguard card (CR
@@ -263,32 +263,32 @@ card value = do
 -- | One face of a card's AST, the extra keys named the card's own rather
 -- than the face's.
 readFace :: [String] -> [Pair.Pair Value.Value] -> Translated Face
-readFace extra pairs = do
-  let keys = fmap (String.unwrap . Pair.name) pairs
-      known = fmap Text.pack (["_OracleCard", "Name", "Typeline", "ManaCost", "Rules", "CardPT", "ColorIndicator"] <> extra)
-  case filter (\k -> notElem k known) keys of
-    [] -> pure ()
-    k : _ -> Left (Text.pack "field: " <> k)
-  name <- Common.field "Name" pairs >>= Common.asText
-  typeLine <- Common.field "Typeline" pairs >>= typeLineOf
-  cost <- traverse manaCost (Common.optionalField "ManaCost" pairs)
-  indicator <- maybe (Right []) (\v -> Common.asArray v >>= traverse Common.asText >>= traverse (Ingest.enumWord "color")) (Common.optionalField "ColorIndicator" pairs)
-  rules <- maybe (Right []) Common.asArray (Common.optionalField "Rules" pairs)
-  ruleNodes <- traverse Node.node rules
-  let defined t = any ((== t) . Node.tag) ruleNodes
-  (power, toughness) <- case Common.optionalField "CardPT" pairs of
-    Nothing -> Right (Nothing, Nothing)
-    Just pt -> do
-      fields <- Common.asObject pt
-      p <- Common.field "Power" fields >>= stated (defined "CDA_Power")
-      t <- Common.field "Toughness" fields >>= stated (defined "CDA_Toughness")
-      Right (Just (Power.MkPower p), Just (Toughness.MkToughness t))
-  let bare = Oracle.Face.bare (CardName.MkCardName name) Nothing cost (Set.fromList indicator) typeLine power toughness Map.empty
-  Monad.foldM rule bare ruleNodes
-  where
-    stated starred v
-      | starred = Right Quantity.Star
-      | otherwise = fmap Quantity.Literal (Common.asInteger v)
+readFace extra pairs =
+  let stated starred v
+        | starred = Right Quantity.Star
+        | otherwise = fmap Quantity.Literal (Common.asInteger v)
+   in do
+        let keys = fmap (String.unwrap . Pair.name) pairs
+            known = fmap Text.pack (["_OracleCard", "Name", "Typeline", "ManaCost", "Rules", "CardPT", "ColorIndicator"] <> extra)
+        case filter (\k -> notElem k known) keys of
+          [] -> pure ()
+          k : _ -> Left (Text.pack "field: " <> k)
+        name <- Common.field "Name" pairs >>= Common.asText
+        typeLine <- Common.field "Typeline" pairs >>= typeLineOf
+        cost <- traverse manaCost (Common.optionalField "ManaCost" pairs)
+        indicator <- maybe (Right []) (\v -> Common.asArray v >>= traverse Common.asText >>= traverse (Ingest.enumWord "color")) (Common.optionalField "ColorIndicator" pairs)
+        rules <- maybe (Right []) Common.asArray (Common.optionalField "Rules" pairs)
+        ruleNodes <- traverse Node.node rules
+        let defined t = any ((== t) . Node.tag) ruleNodes
+        (power, toughness) <- case Common.optionalField "CardPT" pairs of
+          Nothing -> Right (Nothing, Nothing)
+          Just pt -> do
+            fields <- Common.asObject pt
+            p <- Common.field "Power" fields >>= stated (defined "CDA_Power")
+            t <- Common.field "Toughness" fields >>= stated (defined "CDA_Toughness")
+            Right (Just (Power.MkPower p), Just (Toughness.MkToughness t))
+        let bare = Oracle.Face.bare (CardName.MkCardName name) Nothing cost (Set.fromList indicator) typeLine power toughness Map.empty
+        Monad.foldM rule bare ruleNodes
 
 -- | A type line (CR 205): its words as the enumerated constructors they spell.
 typeLineOf :: Value.Value -> Translated TypeLine.TypeLine
@@ -332,125 +332,125 @@ natural n k = maybe (Node.untranslated n) Right (Integer.toNatural k)
 -- ability, a characteristic-defining power or toughness, or a rule its
 -- permanents or the players follow.
 rule :: Face -> Node.Node -> Translated Face
-rule face n = case Node.tag n of
-  "SpellActions" -> do
-    Monad.unless (Face.spell face == Face.defaultSpell) (Node.untranslated n)
-    v <- Node.argument n
-    m <- modal outermost v >>= forgetful True v
-    pure face {Face.spell = m}
-  "Activated" -> do
-    (costValue, actionsValue) <- pair n
-    c <- costOf costValue
-    m <- modal outermost actionsValue >>= \candidate -> forgetful (ManaAbility.isManaAbility (activatedAbility c candidate)) actionsValue candidate
-    pure face {Face.activatedAbilities = Face.activatedAbilities face <> [activatedAbility c m]}
-  -- "Activate only ..." (CR 602.5).
-  "ActivatedWithModifiers" -> do
-    as <- Node.arguments n
-    case as of
-      [costValue, actionsValue, modifierValue] -> do
-        c <- costOf costValue
-        m <- modal outermost actionsValue >>= \candidate -> forgetful (ManaAbility.isManaAbility (activatedAbility c candidate)) actionsValue candidate
-        rs <- Node.node modifierValue >>= activationRestrictions
-        pure face {Face.activatedAbilities = Face.activatedAbilities face <> [(activatedAbility c m) {ActivatedAbility.restrictions = rs}]}
-      _ -> Node.untranslated n
-  "TriggerA" -> do
-    (eventValue, actionsValue) <- pair n
-    (condition, context) <- Node.node eventValue >>= trigger
-    m <- modal context actionsValue
-    pure face {Face.triggeredAbilities = Face.triggeredAbilities face <> [triggeredAbility condition m]}
-  "TriggerI" -> do
-    (eventValue, conditionValue, actionsValue) <- triple n
-    (condition', context) <- Node.node eventValue >>= trigger
-    gate <- Node.node conditionValue >>= intervening context
-    m <- modal context actionsValue
-    pure face {Face.triggeredAbilities = Face.triggeredAbilities face <> [(triggeredAbility condition' m) {TriggeredAbility.intervening = Just gate}]}
-  "CDA_Types" -> do
-    types <- Node.child n
-    if Node.tag types == "Changeling" && Maybe.isNothing (Node.args types) then keyword Keyword.Changeling else Node.untranslated types
-  "EnchantPermanent" -> do
-    enchanted <- Node.argument n >>= permanentSlot outermost
-    pure face {Face.enchant = Face.enchant face <> [enchanted]}
-  "PermanentLayerEffect" -> do
-    (who, changes) <- pair n
-    affected <- Node.node who >>= affectedOf face
-    modifications <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
-    static face affected (concat modifications)
-  "EachPermanentLayerEffect" -> do
-    (who, changes) <- pair n
-    f <- permanents outermost who
-    modifications <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
-    static face (Affected.Matching f) (concat modifications)
-  "PermanentRuleEffect" -> do
-    (who, rules) <- pair n
-    affected <- Node.node who >>= affectedOf face
-    Common.asArray rules >>= Monad.foldM (\f r -> Node.node r >>= permanentRule f affected) face
-  "EachPermanentRuleEffect" -> do
-    (who, rules) <- pair n
-    f <- permanents outermost who
-    Common.asArray rules >>= Monad.foldM (\g r -> Node.node r >>= permanentRule g (Affected.Matching f)) face
-  "EachPlayerEffect" -> do
-    (who, effects') <- pair n
-    relation <- players who
-    rows <- Common.asArray effects' >>= traverse (Node.node >=> playerRule)
-    pure face {Face.playerAbilities = Face.playerAbilities face <> fmap (PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing Set.empty Nothing) rows}
-  -- "This land enters tapped" (CR 614.1d), or "... unless [condition]",
-  -- which applies while the condition fails ('Oracle.Trigger.unless'); "This
-  -- creature enters prepared" (CR 723.3a).
-  "AsPermanentEnters" -> do
-    (who, replacements) <- pair n
-    p <- Node.node who
-    Monad.unless (Node.tag p == "ThisPermanent") (Node.untranslated p)
-    rewrites <- Common.asArray replacements >>= traverse Node.node
-    case rewrites of
-      [r] | tapped r -> pure face {Face.replacementEffects = Face.replacementEffects face <> [entering (EntryRewrite.EntersTapState TapState.Tapped)]}
-      [r] | Node.tag r == "EntersPrepared" && Maybe.isNothing (Node.args r) -> pure face {Face.replacementEffects = Face.replacementEffects face <> [entering EntryRewrite.Prepared]}
-      [r] | Node.tag r == "Unless" -> do
-        (conditionValue, inner) <- pair r
-        within <- Common.asArray inner >>= traverse Node.node
-        Monad.unless (fmap tapped within == [True]) (Node.untranslated r)
-        c <- Node.node conditionValue >>= intervening outermost
-        failing <- maybe (Node.untranslated r) Right (Oracle.Trigger.unless c)
-        pure face {Face.replacementEffects = Face.replacementEffects face <> [(entering (EntryRewrite.EntersTapState TapState.Tapped)) {PrintedReplacement.condition = Just failing}]}
-      r : _ -> Node.untranslated r
-      [] -> Node.untranslated n
-    where
-      tapped r = Node.tag r == "EntersTapped" && Maybe.isNothing (Node.args r)
-  -- "As long as [condition], [static ability]" (CR 611.3a): the static
-  -- abilities of the rules within, each applying while the condition holds.
-  -- Any other rule within is not read here.
-  "If" -> do
-    (conditionValue, rulesValue) <- pair n
-    gate <- Node.node conditionValue >>= intervening outermost
-    within <- Common.asArray rulesValue >>= traverse Node.node >>= Monad.foldM rule face {Face.staticAbilities = []}
-    Monad.unless (within {Face.staticAbilities = []} == face {Face.staticAbilities = []}) (Node.untranslated n)
-    case Face.staticAbilities within of
-      [] -> Node.untranslated n
-      as -> pure face {Face.staticAbilities = Face.staticAbilities face <> fmap (\a -> a {StaticAbility.condition = Just gate}) as}
-  "CDA_Power" -> defining n (\q pt -> pt {CharacteristicPT.power = q})
-  "CDA_Toughness" -> defining n (\q pt -> pt {CharacteristicPT.toughness = q})
-  "Equip" -> do
-    (quality, price) <- pair n
-    f <- permanents outermost quality
-    Monad.unless (f == Filter.HasCardType CardType.Creature) (Node.untranslated n)
-    options <- costOptions price
-    -- CR 602.2b: an "or" is a choice inside the cost (Bloodthorn Flail).
-    let (c, choices) = case options of
-          only :| [] -> (only, [])
-          _ -> (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}, [options])
-    keyword (Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = choices, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing})
-  _ -> keywordRule n >>= keyword
-  where
-    static f affected modifications = case modifications of
-      m : ms -> pure f {Face.staticAbilities = Face.staticAbilities f <> [staticAbility affected (m :| ms)]}
-      [] -> Node.untranslated n
-    -- One ability defining one box is written into both, as
-    -- Parun.Codec.Face writes it; the printed number in the other box wins
-    -- (Parun.Engine.Projection.View.seedCharacteristicPT).
-    defining node' set = do
-      q <- Node.argument node' >>= quantity outermost
-      let pt = Maybe.fromMaybe (CharacteristicPT.MkCharacteristicPT q q) (Face.characteristicPT face)
-      pure face {Face.characteristicPT = Just (set q pt)}
-    keyword k = pure face {Face.keywords = Map.insertWith (+) k 1 (Face.keywords face)}
+rule face n =
+  let static f affected modifications = case modifications of
+        m : ms -> pure f {Face.staticAbilities = Face.staticAbilities f <> [staticAbility affected (m :| ms)]}
+        [] -> Node.untranslated n
+      -- One ability defining one box is written into both, as
+      -- Parun.Codec.Face writes it; the printed number in the other box wins
+      -- (Parun.Engine.Projection.View.seedCharacteristicPT).
+      defining node' set = do
+        q <- Node.argument node' >>= quantity outermost
+        let pt = Maybe.fromMaybe (CharacteristicPT.MkCharacteristicPT q q) (Face.characteristicPT face)
+        pure face {Face.characteristicPT = Just (set q pt)}
+      keyword k = pure face {Face.keywords = Map.insertWith (+) k 1 (Face.keywords face)}
+   in case Node.tag n of
+        "SpellActions" -> do
+          Monad.unless (Face.spell face == Face.defaultSpell) (Node.untranslated n)
+          v <- Node.argument n
+          m <- modal outermost v >>= forgetful True v
+          pure face {Face.spell = m}
+        "Activated" -> do
+          (costValue, actionsValue) <- pair n
+          c <- costOf costValue
+          m <- modal outermost actionsValue >>= \candidate -> forgetful (ManaAbility.isManaAbility (activatedAbility c candidate)) actionsValue candidate
+          pure face {Face.activatedAbilities = Face.activatedAbilities face <> [activatedAbility c m]}
+        -- "Activate only ..." (CR 602.5).
+        "ActivatedWithModifiers" -> do
+          as <- Node.arguments n
+          case as of
+            [costValue, actionsValue, modifierValue] -> do
+              c <- costOf costValue
+              m <- modal outermost actionsValue >>= \candidate -> forgetful (ManaAbility.isManaAbility (activatedAbility c candidate)) actionsValue candidate
+              rs <- Node.node modifierValue >>= activationRestrictions
+              pure face {Face.activatedAbilities = Face.activatedAbilities face <> [(activatedAbility c m) {ActivatedAbility.restrictions = rs}]}
+            _ -> Node.untranslated n
+        "TriggerA" -> do
+          (eventValue, actionsValue) <- pair n
+          (condition, context) <- Node.node eventValue >>= trigger
+          m <- modal context actionsValue
+          pure face {Face.triggeredAbilities = Face.triggeredAbilities face <> [triggeredAbility condition m]}
+        "TriggerI" -> do
+          (eventValue, conditionValue, actionsValue) <- triple n
+          (condition', context) <- Node.node eventValue >>= trigger
+          gate <- Node.node conditionValue >>= intervening context
+          m <- modal context actionsValue
+          pure face {Face.triggeredAbilities = Face.triggeredAbilities face <> [(triggeredAbility condition' m) {TriggeredAbility.intervening = Just gate}]}
+        "CDA_Types" -> do
+          types <- Node.child n
+          if Node.tag types == "Changeling" && Maybe.isNothing (Node.args types) then keyword Keyword.Changeling else Node.untranslated types
+        "EnchantPermanent" -> do
+          enchanted <- Node.argument n >>= permanentSlot outermost
+          pure face {Face.enchant = Face.enchant face <> [enchanted]}
+        "PermanentLayerEffect" -> do
+          (who, changes) <- pair n
+          affected <- Node.node who >>= affectedOf face
+          modifications <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
+          static face affected (concat modifications)
+        "EachPermanentLayerEffect" -> do
+          (who, changes) <- pair n
+          f <- permanents outermost who
+          modifications <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
+          static face (Affected.Matching f) (concat modifications)
+        "PermanentRuleEffect" -> do
+          (who, rules) <- pair n
+          affected <- Node.node who >>= affectedOf face
+          Common.asArray rules >>= Monad.foldM (\f r -> Node.node r >>= permanentRule f affected) face
+        "EachPermanentRuleEffect" -> do
+          (who, rules) <- pair n
+          f <- permanents outermost who
+          Common.asArray rules >>= Monad.foldM (\g r -> Node.node r >>= permanentRule g (Affected.Matching f)) face
+        "EachPlayerEffect" -> do
+          (who, effects') <- pair n
+          relation <- players who
+          rows <- Common.asArray effects' >>= traverse (Node.node >=> playerRule)
+          pure face {Face.playerAbilities = Face.playerAbilities face <> fmap (PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing Set.empty Nothing) rows}
+        -- "This land enters tapped" (CR 614.1d), or "... unless [condition]",
+        -- which applies while the condition fails ('Oracle.Trigger.unless'); "This
+        -- creature enters prepared" (CR 723.3a).
+        "AsPermanentEnters" ->
+          let tapped r = Node.tag r == "EntersTapped" && Maybe.isNothing (Node.args r)
+           in do
+                (who, replacements) <- pair n
+                p <- Node.node who
+                Monad.unless (Node.tag p == "ThisPermanent") (Node.untranslated p)
+                rewrites <- Common.asArray replacements >>= traverse Node.node
+                case rewrites of
+                  [r] | tapped r -> pure face {Face.replacementEffects = Face.replacementEffects face <> [entering (EntryRewrite.EntersTapState TapState.Tapped)]}
+                  [r] | Node.tag r == "EntersPrepared" && Maybe.isNothing (Node.args r) -> pure face {Face.replacementEffects = Face.replacementEffects face <> [entering EntryRewrite.Prepared]}
+                  [r] | Node.tag r == "Unless" -> do
+                    (conditionValue, inner) <- pair r
+                    within <- Common.asArray inner >>= traverse Node.node
+                    Monad.unless (fmap tapped within == [True]) (Node.untranslated r)
+                    c <- Node.node conditionValue >>= intervening outermost
+                    failing <- maybe (Node.untranslated r) Right (Oracle.Trigger.unless c)
+                    pure face {Face.replacementEffects = Face.replacementEffects face <> [(entering (EntryRewrite.EntersTapState TapState.Tapped)) {PrintedReplacement.condition = Just failing}]}
+                  r : _ -> Node.untranslated r
+                  [] -> Node.untranslated n
+        -- "As long as [condition], [static ability]" (CR 611.3a): the static
+        -- abilities of the rules within, each applying while the condition holds.
+        -- Any other rule within is not read here.
+        "If" -> do
+          (conditionValue, rulesValue) <- pair n
+          gate <- Node.node conditionValue >>= intervening outermost
+          within <- Common.asArray rulesValue >>= traverse Node.node >>= Monad.foldM rule face {Face.staticAbilities = []}
+          Monad.unless (within {Face.staticAbilities = []} == face {Face.staticAbilities = []}) (Node.untranslated n)
+          case Face.staticAbilities within of
+            [] -> Node.untranslated n
+            as -> pure face {Face.staticAbilities = Face.staticAbilities face <> fmap (\a -> a {StaticAbility.condition = Just gate}) as}
+        "CDA_Power" -> defining n (\q pt -> pt {CharacteristicPT.power = q})
+        "CDA_Toughness" -> defining n (\q pt -> pt {CharacteristicPT.toughness = q})
+        "Equip" -> do
+          (quality, price) <- pair n
+          f <- permanents outermost quality
+          Monad.unless (f == Filter.HasCardType CardType.Creature) (Node.untranslated n)
+          options <- costOptions price
+          -- CR 602.2b: an "or" is a choice inside the cost (Bloodthorn Flail).
+          let (c, choices) = case options of
+                only :| [] -> (only, [])
+                _ -> (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}, [options])
+          keyword (Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = choices, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing})
+        _ -> keywordRule n >>= keyword
 
 -- | Two arguments.
 pair :: Node.Node -> Translated (Value.Value, Value.Value)
@@ -504,32 +504,32 @@ triggeredAbility condition m =
 -- turn or upkeep (CR 102.1, CR 503), or before attackers are declared (CR
 -- 506.8a).
 activationRestrictions :: Node.Node -> Translated [ActivationRestriction.ActivationRestriction]
-activationRestrictions n = case Node.tag n of
-  "And" -> fmap concat (Node.arguments n >>= traverse (Node.node >=> activationRestrictions))
-  "ActivateOnlyAsASorcery" -> Right [ActivationRestriction.SorcerySpeed]
-  "ActivateOnlyAsAnInstant" -> Right [ActivationRestriction.InstantSpeed]
-  "ActivateOnlyOnceEachTurn" -> Right [ActivationRestriction.TimesEachTurn 1]
-  "ActivateNoMoreThanNumberTimesEachTurn" -> do
-    k <- Node.child n >>= integer >>= natural n
-    if k == 0 then Node.untranslated n else Right [ActivationRestriction.TimesEachTurn k]
-  "ActivateOnlyOnce" -> Right [ActivationRestriction.TimesEver 1]
-  "ActivateOnlyIf" -> Node.child n >>= onlyIf
-  _ -> Node.untranslated n
-  where
-    onlyIf c = case Node.tag c of
-      "And" -> fmap concat (Node.arguments c >>= traverse (Node.node >=> onlyIf))
-      -- CR 506.8a.
-      "IsBeforeAttackersDeclared" | Maybe.isNothing (Node.args c) -> Right [ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareAttackers)]
-      "PlayerPassesFilter" -> do
-        (who, test) <- pair c
-        p <- Node.node who
-        Monad.unless (Node.tag p == "You") (Node.untranslated p)
-        t <- Node.node test
-        case Node.tag t of
-          "IsTheirTurn" -> Right [ActivationRestriction.DuringTurn (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))]
-          "IsTheirUpkeep" -> Right [ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Beginning BeginningStep.Upkeep)) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))]
-          _ -> Node.untranslated t
-      _ -> Node.untranslated c
+activationRestrictions n =
+  let onlyIf c = case Node.tag c of
+        "And" -> fmap concat (Node.arguments c >>= traverse (Node.node >=> onlyIf))
+        -- CR 506.8a.
+        "IsBeforeAttackersDeclared" | Maybe.isNothing (Node.args c) -> Right [ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareAttackers)]
+        "PlayerPassesFilter" -> do
+          (who, test) <- pair c
+          p <- Node.node who
+          Monad.unless (Node.tag p == "You") (Node.untranslated p)
+          t <- Node.node test
+          case Node.tag t of
+            "IsTheirTurn" -> Right [ActivationRestriction.DuringTurn (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))]
+            "IsTheirUpkeep" -> Right [ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Beginning BeginningStep.Upkeep)) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))]
+            _ -> Node.untranslated t
+        _ -> Node.untranslated c
+   in case Node.tag n of
+        "And" -> fmap concat (Node.arguments n >>= traverse (Node.node >=> activationRestrictions))
+        "ActivateOnlyAsASorcery" -> Right [ActivationRestriction.SorcerySpeed]
+        "ActivateOnlyAsAnInstant" -> Right [ActivationRestriction.InstantSpeed]
+        "ActivateOnlyOnceEachTurn" -> Right [ActivationRestriction.TimesEachTurn 1]
+        "ActivateNoMoreThanNumberTimesEachTurn" -> do
+          k <- Node.child n >>= integer >>= natural n
+          if k == 0 then Node.untranslated n else Right [ActivationRestriction.TimesEachTurn k]
+        "ActivateOnlyOnce" -> Right [ActivationRestriction.TimesEver 1]
+        "ActivateOnlyIf" -> Node.child n >>= onlyIf
+        _ -> Node.untranslated n
 
 staticAbility :: Affected.Affected -> NonEmpty.NonEmpty (Modification.Modification Ability) -> StaticAbility.StaticAbility Ability
 staticAbility affected modifications =
@@ -564,43 +564,43 @@ permanentRule face affected n = do
 
 -- | A rule on attacking or blocking the objects follow ('permanentRule').
 combatRestriction :: Affected.Affected -> Node.Node -> Translated CombatRestriction.CombatRestriction
-combatRestriction affected n = case (Node.tag n, Node.args n) of
-  ("CantAttack", Nothing) -> Right (CombatRestriction.CantAttack unless)
-  ("CantBlock", Nothing) -> Right (CombatRestriction.CantBlock unless)
-  ("CantBeBlocked", Nothing) -> Right (unblockable (Filter.And []))
-  -- The blockers are creatures (CR 509.1a), which the pool leaves unsaid.
-  ("CantBeBlockedByDefenders", Just v) -> do
-    f <- permanents outermost v
-    Right (unblockable (blockers f))
-  ("CantBeBlockedExceptByDefenders", Just v) -> do
-    f <- permanents outermost v
-    Right (unblockable (Filter.Not (blockers f)))
-  _ -> Node.untranslated n
-  where
-    unless = AffectedUnless.MkAffectedUnless {AffectedUnless.affected = affected, AffectedUnless.unless = Nothing, AffectedUnless.name = Nothing, AffectedUnless.amount = Nothing}
-    blockers f = conjoined (filter (/= Filter.HasCardType CardType.Creature) (conjuncts f))
-    unblockable f = CombatRestriction.CantBeBlockedBy CantBeBlockedBy.MkCantBeBlockedBy {CantBeBlockedBy.affected = affected, CantBeBlockedBy.blockers = f, CantBeBlockedBy.frame = PairwiseFrame.Attacker, CantBeBlockedBy.unless = Nothing, CantBeBlockedBy.name = Nothing}
+combatRestriction affected n =
+  let unless = AffectedUnless.MkAffectedUnless {AffectedUnless.affected = affected, AffectedUnless.unless = Nothing, AffectedUnless.name = Nothing, AffectedUnless.amount = Nothing}
+      blockers f = conjoined (filter (/= Filter.HasCardType CardType.Creature) (conjuncts f))
+      unblockable f = CombatRestriction.CantBeBlockedBy CantBeBlockedBy.MkCantBeBlockedBy {CantBeBlockedBy.affected = affected, CantBeBlockedBy.blockers = f, CantBeBlockedBy.frame = PairwiseFrame.Attacker, CantBeBlockedBy.unless = Nothing, CantBeBlockedBy.name = Nothing}
+   in case (Node.tag n, Node.args n) of
+        ("CantAttack", Nothing) -> Right (CombatRestriction.CantAttack unless)
+        ("CantBlock", Nothing) -> Right (CombatRestriction.CantBlock unless)
+        ("CantBeBlocked", Nothing) -> Right (unblockable (Filter.And []))
+        -- The blockers are creatures (CR 509.1a), which the pool leaves unsaid.
+        ("CantBeBlockedByDefenders", Just v) -> do
+          f <- permanents outermost v
+          Right (unblockable (blockers f))
+        ("CantBeBlockedExceptByDefenders", Just v) -> do
+          f <- permanents outermost v
+          Right (unblockable (Filter.Not (blockers f)))
+        _ -> Node.untranslated n
 
 -- | A rule players follow: spells of a description cost more mana to cast
 -- (CR 601.2f).
 playerRule :: Node.Node -> Translated PlayerEffect.PlayerEffect
-playerRule n = case Node.tag n of
-  "IncreaseSpellCost" -> do
-    (what, price) <- pair n
-    f <- spells what
-    c <- costOf price
-    k <- case (Cost.mana c, Cost.components c) of
-      (Just m, []) | not (null (ManaCost.unwrap m)), all plain (ManaCost.unwrap m) -> Right m
-      _ -> Node.untranslated n
-    Right (PlayerEffect.ModifyCost CostModifier.MkCostModifier {CostModifier.subject = CostSubject.Spells, CostModifier.matching = Maybe.fromMaybe (Filter.And []) f, CostModifier.whichTargets = Nothing, CostModifier.perTarget = Nothing, CostModifier.perEach = Nothing, CostModifier.countedAgainst = CountedAgainst.ChangeSource, CostModifier.onlyNth = Nothing, CostModifier.change = CostChange.Increase k})
-  _ -> Node.untranslated n
-  where
-    -- Generic and typed symbols: a hybrid, Phyrexian or {X} symbol in an
-    -- increase would reach CR 601.2f unannounced (CR 601.2b).
-    plain s = case s of
-      ManaSymbol.Generic _ -> True
-      ManaSymbol.OfType _ -> True
-      _ -> False
+playerRule n =
+  let -- Generic and typed symbols: a hybrid, Phyrexian or {X} symbol in an
+      -- increase would reach CR 601.2f unannounced (CR 601.2b).
+      plain s = case s of
+        ManaSymbol.Generic _ -> True
+        ManaSymbol.OfType _ -> True
+        _ -> False
+   in case Node.tag n of
+        "IncreaseSpellCost" -> do
+          (what, price) <- pair n
+          f <- spells what
+          c <- costOf price
+          k <- case (Cost.mana c, Cost.components c) of
+            (Just m, []) | not (null (ManaCost.unwrap m)), all plain (ManaCost.unwrap m) -> Right m
+            _ -> Node.untranslated n
+          Right (PlayerEffect.ModifyCost CostModifier.MkCostModifier {CostModifier.subject = CostSubject.Spells, CostModifier.matching = Maybe.fromMaybe (Filter.And []) f, CostModifier.whichTargets = Nothing, CostModifier.perTarget = Nothing, CostModifier.perEach = Nothing, CostModifier.countedAgainst = CountedAgainst.ChangeSource, CostModifier.onlyNth = Nothing, CostModifier.change = CostChange.Increase k})
+        _ -> Node.untranslated n
 
 -- | The objects a static ability of a permanent affects: the one it is
 -- attached to (CR 303.4m), or itself.
@@ -758,27 +758,27 @@ costOptions value = do
     _ -> fmap pure (costOf value)
 
 costPart :: Node.Node -> Translated (Either ManaCost.ManaCost (CostComponent.CostComponent Keyword.Keyword))
-costPart n = case Node.tag n of
-  "PayMana" -> fmap Left (Node.argument n >>= manaCost)
-  "TapPermanent" -> itself CostComponent.TapThis
-  "UntapPermanent" -> itself CostComponent.UntapThis
-  "ExertPermanent" -> itself CostComponent.ExertThis
-  "SacrificePermanent" -> itself CostComponent.SacrificeThis
-  "SacrificeAPermanent" -> do
-    f <- Node.argument n >>= permanents outermost
-    Right (Right (CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1), Sacrifice.whichPermanents = f, Sacrifice.differentIn = Set.empty}))
-  "PayLife" -> do
-    k <- Node.child n >>= integer
-    m <- natural n k
-    Right (Right (CostComponent.PayLife (CostAmount.Fixed m)))
-  "DiscardHand" -> Right (Right (CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Every, DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice}))
-  "DiscardACard" -> Right (Right (CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly (CostAmount.Fixed 1), DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice}))
-  "DiscardACardAtRandom" -> Right (Right (CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly (CostAmount.Fixed 1), DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.AtRandom}))
-  _ -> Node.untranslated n
-  where
-    itself c = do
-      p <- Node.child n
-      if Node.tag p == "ThisPermanent" then Right (Right c) else Node.untranslated p
+costPart n =
+  let itself c = do
+        p <- Node.child n
+        if Node.tag p == "ThisPermanent" then Right (Right c) else Node.untranslated p
+   in case Node.tag n of
+        "PayMana" -> fmap Left (Node.argument n >>= manaCost)
+        "TapPermanent" -> itself CostComponent.TapThis
+        "UntapPermanent" -> itself CostComponent.UntapThis
+        "ExertPermanent" -> itself CostComponent.ExertThis
+        "SacrificePermanent" -> itself CostComponent.SacrificeThis
+        "SacrificeAPermanent" -> do
+          f <- Node.argument n >>= permanents outermost
+          Right (Right (CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1), Sacrifice.whichPermanents = f, Sacrifice.differentIn = Set.empty}))
+        "PayLife" -> do
+          k <- Node.child n >>= integer
+          m <- natural n k
+          Right (Right (CostComponent.PayLife (CostAmount.Fixed m)))
+        "DiscardHand" -> Right (Right (CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Every, DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice}))
+        "DiscardACard" -> Right (Right (CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly (CostAmount.Fixed 1), DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice}))
+        "DiscardACardAtRandom" -> Right (Right (CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly (CostAmount.Fixed 1), DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.AtRandom}))
+        _ -> Node.untranslated n
 
 -- | A number the node carries bare, or the node's own rejection for
 -- anything else ("AdjustPTX"'s X).
@@ -796,155 +796,157 @@ integer n = case Node.tag n of
 -- | A trigger event (CR 603.1) and what the ability's instructions call the
 -- objects and players it names.
 trigger :: Node.Node -> Translated (TriggerCondition.TriggerCondition, Context)
-trigger n = case Node.tag n of
-  "WhenAPermanentEntersTheBattlefield" -> do
-    who <- Node.argument n
-    case single who of
-      Just "ThisPermanent" -> Right (TriggerCondition.Enters EntersTrigger.defaultValue, bound [("ThatEnteringPermanent", Oracle.Target.selfSlot)])
-      Just _ -> Node.untranslated n
-      Nothing -> do
-        f <- permanents outermost who
-        Right (TriggerCondition.Enters (EntersTrigger.matching f), bound [("ThatEnteringPermanent", Oracle.Target.becameSlot)])
-  "WhenAPermanentDies" -> do
-    who <- Node.argument n
-    case single who of
-      Just "ThisPermanent" -> Right (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self), bound [])
-      Just _ -> Node.untranslated n
-      Nothing -> do
-        f <- permanents outermost who
-        Right (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching f)), bound [("Trigger_ThatPermanent", Oracle.Target.becameSlot), ("Trigger_ThatCreature", Oracle.Target.becameSlot)])
-  "WhenACreatureAttacks" -> itself (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue))
-  "WhenACreatureAttacksAndIsntBlocked" -> do
-    who <- Node.argument n
-    case single who of
-      Just "ThisPermanent" -> itself (TriggerCondition.Attacks (AttackTrigger.Unblocked Filter.IsSource))
-      Just _ -> Node.untranslated n
-      Nothing -> do
-        f <- permanents outermost who
-        Right (TriggerCondition.Attacks (AttackTrigger.Unblocked f), bound [("Trigger_ThatCreature", Oracle.Trigger.attackingCreature), ("Trigger_DefendingPlayer", Oracle.Trigger.thatPlayer)])
-  "WhenACreatureBlocks" -> itself (blocks BlockRole.Blocker Filter.IsSource BlockCount.Once)
-  "WhenACreatureBecomesBlocked" -> do
-    who <- Node.argument n
-    case single who of
-      Just "ThisPermanent" -> itself (blocks BlockRole.Attacker Filter.IsSource BlockCount.Once)
-      Just _ -> Node.untranslated n
-      Nothing -> do
-        f <- permanents outermost who
-        Right (blocks BlockRole.Attacker f BlockCount.Once, bound [("Trigger_ThatCreature", Oracle.Trigger.attackingCreature), ("Trigger_DefendingPlayer", Oracle.Trigger.thatPlayer)])
-  "WhenACreatureBlocksACreature" -> other (blocks BlockRole.Blocker Filter.IsSource . BlockCount.EachCreature) Oracle.Trigger.thatAttacker
-  "WhenACreatureBecomesBlockedByACreature" -> other (blocks BlockRole.Attacker Filter.IsSource . BlockCount.EachCreature) Oracle.Trigger.thatBlocker
-  "WhenACreatureDealsCombatDamageToAPlayer" -> damaged (Just DamageKind.Combat)
-  "WhenAPermanentDealsDamageToAPlayer" -> damaged Nothing
-  -- Stensia's "a creature deals damage to one or more players for the first
-  -- time each turn", one occurrence per creature per turn, of a permanent
-  -- (CR 109.2).
-  "WhenAPermanentDealsDamageToAnyNumberOfPlayersForTheFirstTimeEachTurn" -> do
-    (who, whom) <- pair n
-    f <- fmap (\g -> conjoined [g, Filter.IsInZone Zone.Battlefield]) (permanents outermost who)
-    relation <- players whom
-    Monad.unless (relation == PlayerRelation.AnyPlayer) (Node.untranslated n)
-    Right (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative relation))) 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence), bound [("Trigger_ThatPermanent", Oracle.Trigger.combatDamager), ("Trigger_ThatCreature", Oracle.Trigger.combatDamager)])
-  "AtTheBeginningOfAPlayersUpkeep" -> step (Phase.Beginning BeginningStep.Upkeep)
-  "AtTheBeginningOfAPlayersDrawStep" -> step (Phase.Beginning BeginningStep.DrawStep)
-  "AtTheBeginningOfAPlayersEndStep" -> step (Phase.Ending EndingStep.EndStep)
-  "AtTheBeginningOfCombatDuringAPlayersTurn" -> step (Phase.Combat CombatStep.BeginningOfCombat)
-  -- CR 601.2i: the caster is the spell's controller (CR 112.2), which the
-  -- spell's filter names.
-  "WhenAPlayerCastsASpell" -> do
-    (who, what) <- pair n
-    relation <- players who
-    f <- spells what
-    let caster = do
-          Monad.guard (relation /= PlayerRelation.AnyPlayer)
-          [Filter.HeldBy Holder.Controller (ControllerRelation.Related relation)]
-        spellCast = SpellCast.matching (conjoined (foldMap conjuncts f <> caster))
-    Right (TriggerCondition.SpellCast spellCast, bound [("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer), ("Trigger_ThatSpell", Oracle.Trigger.castSpell)])
-  -- CR 904.9: "When you set this scheme in motion".
-  "WhenAPlayerSetsASchemeInMotion" -> do
-    (who, what) <- pair n
-    Monad.unless (singlePlayer who == Just "You" && singleOf "SingleScheme" what == Just "ThisScheme") (Node.untranslated n)
-    Right (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, outermost)
-  -- CR 701.31d: "When you planeswalk to [this plane]".
-  "WhenAPlayerPlaneswalksToAPlane" -> do
-    (who, what) <- pair n
-    Monad.unless (singlePlayer who == Just "You" && singleOf "SinglePlane" what == Just "ThisPlane") (Node.untranslated n)
-    Right (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, outermost)
-  -- CR 312.5: "When you encounter [this phenomenon]".
-  "WhenAPlayerEncountersAPhenomenon" -> do
-    (who, what) <- pair n
-    Monad.unless (singlePlayer who == Just "You" && singleOf "SinglePhenomenon" what == Just "ThisPhenomenon") (Node.untranslated n)
-    Right (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, outermost)
-  -- CR 701.31d: "When you planeswalk away from [this plane]".
-  "WhenAPlayerPlaneswalksAwayFromAPlane" -> do
-    (who, what) <- pair n
-    Monad.unless (singlePlayer who == Just "You" && singleOf "SinglePlane" what == Just "ThisPlane") (Node.untranslated n)
-    Right (TriggerCondition.SelfPlaneswalkedAwayFrom, outermost)
-  -- CR 311.7: "Whenever chaos ensues".
-  "WhenChaosEnsues" -> Right (TriggerCondition.ChaosEnsues, outermost)
-  -- CR 901.9: "Whenever you roll the planar die" (Stairs to Infinity) and "a
-  -- blank on" it (Pompeii).
-  "WhenAPlayerRollsThePlanarDie" -> rollsPlanarDie Nothing
-  "WhenAPlayerRollsABlankOnThePlanarDie" -> rollsPlanarDie (Just PlanarDieFace.Blank)
-  -- CR 603.1b: several events, the rest of the ability naming only what
-  -- every one of them names: whichever slot the event that fired bound
-  -- (Ornery Goblin's "that creature", the attacker or the blocker).
-  "Or" -> do
-    events <- Node.argument n >>= Common.asArray >>= traverse (Node.node >=> trigger)
-    case fmap (bindings . snd) events of
-      first : rest -> Right (TriggerCondition.AnyOf (fmap fst events), outermost {bindings = List.foldl' (\a b -> Map.mapMaybe id (Map.intersectionWith either' a b)) first rest})
-      [] -> Node.untranslated n
-  "AtTheBeginningOfTheEndStep" -> Right (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))), outermost)
-  _ -> Node.untranslated n
-  where
-    bound pairs = outermost {bindings = Map.fromList (fmap (fmap pure) pairs)}
-    -- A name two events bind to different slots names both, each empty
-    -- unless its event fired; never the source's slot, which no event
-    -- empties.
-    either' a b
-      | a == b = Just a
-      | elem Oracle.Target.selfSlot slots = Nothing
-      | otherwise = Just (NonEmpty.appendList a (NonEmpty.filter (`notElem` a) b))
-      where
-        slots = a <> b
-    rollsPlanarDie face = do
-      relation <- Node.argument n >>= players
-      Monad.unless (relation == PlayerRelation.You) (Node.untranslated n)
-      Right (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger relation face), outermost)
-    -- CR 509.3's one condition, from its three fields.
-    blocks role creature count = TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count Batching.EachOccurrence Nothing)
-    -- The source's own event, which calls the source "that creature" too.
-    itself condition = do
-      who <- Node.argument n
-      case single who of
-        Just "ThisPermanent" -> Right (condition, bound [("Trigger_ThatCreature", Oracle.Target.selfSlot), ("Trigger_DefendingPlayer", Oracle.Trigger.thatPlayer)])
+trigger n =
+  let bound pairs = outermost {bindings = Map.fromList (fmap (fmap pure) pairs)}
+      -- A name two events bind to different slots names both, each empty
+      -- unless its event fired; never the source's slot, which no event
+      -- empties.
+      either' a b =
+        let slots = a <> b
+         in if a == b
+              then Just a
+              else
+                if elem Oracle.Target.selfSlot slots
+                  then Nothing
+                  else Just (NonEmpty.appendList a (NonEmpty.filter (`notElem` a) b))
+      rollsPlanarDie face = do
+        relation <- Node.argument n >>= players
+        Monad.unless (relation == PlayerRelation.You) (Node.untranslated n)
+        Right (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger relation face), outermost)
+      -- CR 509.3's one condition, from its three fields.
+      blocks role creature count = TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count Batching.EachOccurrence Nothing)
+      -- The source's own event, which calls the source "that creature" too.
+      itself condition = do
+        who <- Node.argument n
+        case single who of
+          Just "ThisPermanent" -> Right (condition, bound [("Trigger_ThatCreature", Oracle.Target.selfSlot), ("Trigger_DefendingPlayer", Oracle.Trigger.thatPlayer)])
+          _ -> Node.untranslated n
+      -- The source's event with another creature, of a description.
+      other condition slot' = do
+        (who, what) <- pair n
+        Monad.unless (single who == Just "ThisPermanent") (Node.untranslated n)
+        f <- permanents outermost what
+        Right (condition f, bound [("Trigger_ThatCreature", Oracle.Target.selfSlot), ("Trigger_ThatOtherPermanent", slot'), ("Trigger_ThatOtherCreature", slot')])
+      -- The source dealing damage of the kind to a player of a relation.
+      damaged kind = do
+        (who, whom) <- pair n
+        Monad.unless (single who == Just "ThisPermanent") (Node.untranslated n)
+        relation <- players whom
+        Right (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.singleton (DamageRecipient.Player (PlayerRef.Relative relation))) 0 TriggerFrequency.EveryTime Batching.EachOccurrence), bound [("Trigger_ThatCreature", Oracle.Target.selfSlot), ("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer)])
+      step phase = do
+        whose <- Node.argument n
+        scope <- case singlePlayer whose of
+          -- Soul Bleed's "enchanted creature's controller", off the source slot.
+          Just "HostController" -> Right (TurnScope.PlayersTurn (PlayerRef.HolderOfBound Holder.Controller Hop.Host Oracle.Target.selfSlot))
+          _ ->
+            players whose >>= \relation -> case relation of
+              PlayerRelation.You -> Right (TurnScope.PlayersTurn (PlayerRef.Relative relation))
+              PlayerRelation.AnyPlayer -> Right (TurnScope.PlayersTurn (PlayerRef.Relative relation))
+              PlayerRelation.Opponent -> Right (TurnScope.PlayersTurn (PlayerRef.Relative relation))
+              _ -> Node.untranslated n
+        -- Erosion's "that player" is the AST's HostController, where Soul Bleed's
+        -- is Trigger_ThatPlayer.
+        let hostController = Monad.guard (singlePlayer whose == Just "HostController") *> [("HostController", Oracle.Trigger.thatPlayer)]
+        Right (TriggerCondition.StepBegins (StepBegins.MkStepBegins phase Nothing scope), bound (("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer) : hostController))
+   in case Node.tag n of
+        "WhenAPermanentEntersTheBattlefield" -> do
+          who <- Node.argument n
+          case single who of
+            Just "ThisPermanent" -> Right (TriggerCondition.Enters EntersTrigger.defaultValue, bound [("ThatEnteringPermanent", Oracle.Target.selfSlot)])
+            Just _ -> Node.untranslated n
+            Nothing -> do
+              f <- permanents outermost who
+              Right (TriggerCondition.Enters (EntersTrigger.matching f), bound [("ThatEnteringPermanent", Oracle.Target.becameSlot)])
+        "WhenAPermanentDies" -> do
+          who <- Node.argument n
+          case single who of
+            Just "ThisPermanent" -> Right (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self), bound [])
+            Just _ -> Node.untranslated n
+            Nothing -> do
+              f <- permanents outermost who
+              Right (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching f)), bound [("Trigger_ThatPermanent", Oracle.Target.becameSlot), ("Trigger_ThatCreature", Oracle.Target.becameSlot)])
+        "WhenACreatureAttacks" -> itself (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue))
+        "WhenACreatureAttacksAndIsntBlocked" -> do
+          who <- Node.argument n
+          case single who of
+            Just "ThisPermanent" -> itself (TriggerCondition.Attacks (AttackTrigger.Unblocked Filter.IsSource))
+            Just _ -> Node.untranslated n
+            Nothing -> do
+              f <- permanents outermost who
+              Right (TriggerCondition.Attacks (AttackTrigger.Unblocked f), bound [("Trigger_ThatCreature", Oracle.Trigger.attackingCreature), ("Trigger_DefendingPlayer", Oracle.Trigger.thatPlayer)])
+        "WhenACreatureBlocks" -> itself (blocks BlockRole.Blocker Filter.IsSource BlockCount.Once)
+        "WhenACreatureBecomesBlocked" -> do
+          who <- Node.argument n
+          case single who of
+            Just "ThisPermanent" -> itself (blocks BlockRole.Attacker Filter.IsSource BlockCount.Once)
+            Just _ -> Node.untranslated n
+            Nothing -> do
+              f <- permanents outermost who
+              Right (blocks BlockRole.Attacker f BlockCount.Once, bound [("Trigger_ThatCreature", Oracle.Trigger.attackingCreature), ("Trigger_DefendingPlayer", Oracle.Trigger.thatPlayer)])
+        "WhenACreatureBlocksACreature" -> other (blocks BlockRole.Blocker Filter.IsSource . BlockCount.EachCreature) Oracle.Trigger.thatAttacker
+        "WhenACreatureBecomesBlockedByACreature" -> other (blocks BlockRole.Attacker Filter.IsSource . BlockCount.EachCreature) Oracle.Trigger.thatBlocker
+        "WhenACreatureDealsCombatDamageToAPlayer" -> damaged (Just DamageKind.Combat)
+        "WhenAPermanentDealsDamageToAPlayer" -> damaged Nothing
+        -- Stensia's "a creature deals damage to one or more players for the first
+        -- time each turn", one occurrence per creature per turn, of a permanent
+        -- (CR 109.2).
+        "WhenAPermanentDealsDamageToAnyNumberOfPlayersForTheFirstTimeEachTurn" -> do
+          (who, whom) <- pair n
+          f <- fmap (\g -> conjoined [g, Filter.IsInZone Zone.Battlefield]) (permanents outermost who)
+          relation <- players whom
+          Monad.unless (relation == PlayerRelation.AnyPlayer) (Node.untranslated n)
+          Right (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative relation))) 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence), bound [("Trigger_ThatPermanent", Oracle.Trigger.combatDamager), ("Trigger_ThatCreature", Oracle.Trigger.combatDamager)])
+        "AtTheBeginningOfAPlayersUpkeep" -> step (Phase.Beginning BeginningStep.Upkeep)
+        "AtTheBeginningOfAPlayersDrawStep" -> step (Phase.Beginning BeginningStep.DrawStep)
+        "AtTheBeginningOfAPlayersEndStep" -> step (Phase.Ending EndingStep.EndStep)
+        "AtTheBeginningOfCombatDuringAPlayersTurn" -> step (Phase.Combat CombatStep.BeginningOfCombat)
+        -- CR 601.2i: the caster is the spell's controller (CR 112.2), which the
+        -- spell's filter names.
+        "WhenAPlayerCastsASpell" -> do
+          (who, what) <- pair n
+          relation <- players who
+          f <- spells what
+          let caster = do
+                Monad.guard (relation /= PlayerRelation.AnyPlayer)
+                [Filter.HeldBy Holder.Controller (ControllerRelation.Related relation)]
+              spellCast = SpellCast.matching (conjoined (foldMap conjuncts f <> caster))
+          Right (TriggerCondition.SpellCast spellCast, bound [("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer), ("Trigger_ThatSpell", Oracle.Trigger.castSpell)])
+        -- CR 904.9: "When you set this scheme in motion".
+        "WhenAPlayerSetsASchemeInMotion" -> do
+          (who, what) <- pair n
+          Monad.unless (singlePlayer who == Just "You" && singleOf "SingleScheme" what == Just "ThisScheme") (Node.untranslated n)
+          Right (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, outermost)
+        -- CR 701.31d: "When you planeswalk to [this plane]".
+        "WhenAPlayerPlaneswalksToAPlane" -> do
+          (who, what) <- pair n
+          Monad.unless (singlePlayer who == Just "You" && singleOf "SinglePlane" what == Just "ThisPlane") (Node.untranslated n)
+          Right (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, outermost)
+        -- CR 312.5: "When you encounter [this phenomenon]".
+        "WhenAPlayerEncountersAPhenomenon" -> do
+          (who, what) <- pair n
+          Monad.unless (singlePlayer who == Just "You" && singleOf "SinglePhenomenon" what == Just "ThisPhenomenon") (Node.untranslated n)
+          Right (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, outermost)
+        -- CR 701.31d: "When you planeswalk away from [this plane]".
+        "WhenAPlayerPlaneswalksAwayFromAPlane" -> do
+          (who, what) <- pair n
+          Monad.unless (singlePlayer who == Just "You" && singleOf "SinglePlane" what == Just "ThisPlane") (Node.untranslated n)
+          Right (TriggerCondition.SelfPlaneswalkedAwayFrom, outermost)
+        -- CR 311.7: "Whenever chaos ensues".
+        "WhenChaosEnsues" -> Right (TriggerCondition.ChaosEnsues, outermost)
+        -- CR 901.9: "Whenever you roll the planar die" (Stairs to Infinity) and "a
+        -- blank on" it (Pompeii).
+        "WhenAPlayerRollsThePlanarDie" -> rollsPlanarDie Nothing
+        "WhenAPlayerRollsABlankOnThePlanarDie" -> rollsPlanarDie (Just PlanarDieFace.Blank)
+        -- CR 603.1b: several events, the rest of the ability naming only what
+        -- every one of them names: whichever slot the event that fired bound
+        -- (Ornery Goblin's "that creature", the attacker or the blocker).
+        "Or" -> do
+          events <- Node.argument n >>= Common.asArray >>= traverse (Node.node >=> trigger)
+          case fmap (bindings . snd) events of
+            first : rest -> Right (TriggerCondition.AnyOf (fmap fst events), outermost {bindings = List.foldl' (\a b -> Map.mapMaybe id (Map.intersectionWith either' a b)) first rest})
+            [] -> Node.untranslated n
+        "AtTheBeginningOfTheEndStep" -> Right (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))), outermost)
         _ -> Node.untranslated n
-    -- The source's event with another creature, of a description.
-    other condition slot' = do
-      (who, what) <- pair n
-      Monad.unless (single who == Just "ThisPermanent") (Node.untranslated n)
-      f <- permanents outermost what
-      Right (condition f, bound [("Trigger_ThatCreature", Oracle.Target.selfSlot), ("Trigger_ThatOtherPermanent", slot'), ("Trigger_ThatOtherCreature", slot')])
-    -- The source dealing damage of the kind to a player of a relation.
-    damaged kind = do
-      (who, whom) <- pair n
-      Monad.unless (single who == Just "ThisPermanent") (Node.untranslated n)
-      relation <- players whom
-      Right (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.singleton (DamageRecipient.Player (PlayerRef.Relative relation))) 0 TriggerFrequency.EveryTime Batching.EachOccurrence), bound [("Trigger_ThatCreature", Oracle.Target.selfSlot), ("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer)])
-    step phase = do
-      whose <- Node.argument n
-      scope <- case singlePlayer whose of
-        -- Soul Bleed's "enchanted creature's controller", off the source slot.
-        Just "HostController" -> Right (TurnScope.PlayersTurn (PlayerRef.HolderOfBound Holder.Controller Hop.Host Oracle.Target.selfSlot))
-        _ ->
-          players whose >>= \relation -> case relation of
-            PlayerRelation.You -> Right (TurnScope.PlayersTurn (PlayerRef.Relative relation))
-            PlayerRelation.AnyPlayer -> Right (TurnScope.PlayersTurn (PlayerRef.Relative relation))
-            PlayerRelation.Opponent -> Right (TurnScope.PlayersTurn (PlayerRef.Relative relation))
-            _ -> Node.untranslated n
-      -- Erosion's "that player" is the AST's HostController, where Soul Bleed's
-      -- is Trigger_ThatPlayer.
-      let hostController = Monad.guard (singlePlayer whose == Just "HostController") *> [("HostController", Oracle.Trigger.thatPlayer)]
-      Right (TriggerCondition.StepBegins (StepBegins.MkStepBegins phase Nothing scope), bound (("Trigger_ThatPlayer", Oracle.Trigger.thatPlayer) : hostController))
 
 -- | A condition of the game's state: an intervening "if" clause's (CR
 -- 603.4) or a static ability's "as long as" (CR 611.3a). A count of cards in
@@ -952,67 +954,67 @@ trigger n = case Node.tag n of
 -- permanents on the battlefield, the source's own status, or whether it is
 -- your turn.
 intervening :: Context -> Node.Node -> Translated Condition.Condition
-intervening context n = case Node.tag n of
-  "NoPermanentsPassFilter" -> do
-    (what, place) <- pair n
-    onBattlefield place
-    f <- permanents context what
-    Right (compares (battlefield f) Comparison.Exactly 0)
-  -- "this creature is attacking", as the pool writes it: the source among the
-  -- permanents of that status.
-  "PermanentPassesFilter" -> do
-    (who, what) <- pair n
-    p <- Node.node who
-    Monad.unless (Node.tag p == "ThisPermanent") (Node.untranslated p)
-    f <- permanents context what
-    Right (compares (battlefield (conjoined (Filter.IsSource : conjuncts f))) Comparison.AtLeast 1)
-  -- "it's your turn" (CR 102.1), as the pool writes it (Forge Anew).
-  "IsPlayersTurn" -> do
-    p <- Node.child n
-    Monad.unless (Node.tag p == "You") (Node.untranslated p)
-    Right (Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer (PlayerRef.Relative PlayerRelation.You)) Comparison.Exactly (Quantity.Literal 1)))
-  -- "an opponent controls an Island".
-  "APlayerPassesFilter" -> do
-    (who, test) <- pair n
-    relation <- players who
-    t <- Node.node test
-    case (relation, Node.tag t) of
-      (PlayerRelation.Opponent, "ControlsA") -> do
-        f <- Node.argument t >>= permanents context
-        Right (compares (battlefield (conjoined (conjuncts f <> [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]))) Comparison.AtLeast 1)
-      _ -> Node.untranslated t
-  "PlayerPassesFilter" -> do
-    (who, test) <- pair n
-    p <- Node.node who
-    Monad.unless (Node.tag p == "You") (Node.untranslated p)
-    t <- Node.node test
-    case Node.tag t of
-      "NumCardsInHandIs" -> inZone Zone.Hand t
-      "NumCardsInGraveyardIs" -> inZone Zone.Graveyard t
-      "ControlsA" -> do
-        f <- Node.argument t >>= permanents context
-        Right (compares (battlefield (yours f)) Comparison.AtLeast 1)
-      "ControlsNum" -> do
-        (number', what) <- pair t
-        c <- Node.node number'
+intervening context n =
+  let battlefield f = Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members
+      yours f = conjoined (conjuncts f <> [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
+      inZone zone t = do
+        c <- Node.child t
         comparison <- comparisonOf c
         k <- Node.child c >>= integer
-        f <- permanents context what
-        Right (compares (battlefield (yours f)) comparison k)
-      _ -> Node.untranslated t
-  _ -> Node.untranslated n
-  where
-    battlefield f = Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members
-    yours f = conjoined (conjuncts f <> [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
-    inZone zone t = do
-      c <- Node.child t
-      comparison <- comparisonOf c
-      k <- Node.child c >>= integer
-      Right (compares (Count.MkCount (Scope.InZone (InZone.MkInZone zone (PlayerRef.Relative PlayerRelation.You))) (Filter.And []) Aggregation.Members) comparison k)
-    compares c comparison k = Condition.Compares (Compares.MkCompares (Quantity.Count c) comparison (Quantity.Literal k))
-    onBattlefield v = do
-      place <- Node.node v
-      Monad.unless (Node.tag place == "OnTheBattlefield") (Node.untranslated place)
+        Right (compares (Count.MkCount (Scope.InZone (InZone.MkInZone zone (PlayerRef.Relative PlayerRelation.You))) (Filter.And []) Aggregation.Members) comparison k)
+      compares c comparison k = Condition.Compares (Compares.MkCompares (Quantity.Count c) comparison (Quantity.Literal k))
+      onBattlefield v = do
+        place <- Node.node v
+        Monad.unless (Node.tag place == "OnTheBattlefield") (Node.untranslated place)
+   in case Node.tag n of
+        "NoPermanentsPassFilter" -> do
+          (what, place) <- pair n
+          onBattlefield place
+          f <- permanents context what
+          Right (compares (battlefield f) Comparison.Exactly 0)
+        -- "this creature is attacking", as the pool writes it: the source among the
+        -- permanents of that status.
+        "PermanentPassesFilter" -> do
+          (who, what) <- pair n
+          p <- Node.node who
+          Monad.unless (Node.tag p == "ThisPermanent") (Node.untranslated p)
+          f <- permanents context what
+          Right (compares (battlefield (conjoined (Filter.IsSource : conjuncts f))) Comparison.AtLeast 1)
+        -- "it's your turn" (CR 102.1), as the pool writes it (Forge Anew).
+        "IsPlayersTurn" -> do
+          p <- Node.child n
+          Monad.unless (Node.tag p == "You") (Node.untranslated p)
+          Right (Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer (PlayerRef.Relative PlayerRelation.You)) Comparison.Exactly (Quantity.Literal 1)))
+        -- "an opponent controls an Island".
+        "APlayerPassesFilter" -> do
+          (who, test) <- pair n
+          relation <- players who
+          t <- Node.node test
+          case (relation, Node.tag t) of
+            (PlayerRelation.Opponent, "ControlsA") -> do
+              f <- Node.argument t >>= permanents context
+              Right (compares (battlefield (conjoined (conjuncts f <> [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]))) Comparison.AtLeast 1)
+            _ -> Node.untranslated t
+        "PlayerPassesFilter" -> do
+          (who, test) <- pair n
+          p <- Node.node who
+          Monad.unless (Node.tag p == "You") (Node.untranslated p)
+          t <- Node.node test
+          case Node.tag t of
+            "NumCardsInHandIs" -> inZone Zone.Hand t
+            "NumCardsInGraveyardIs" -> inZone Zone.Graveyard t
+            "ControlsA" -> do
+              f <- Node.argument t >>= permanents context
+              Right (compares (battlefield (yours f)) Comparison.AtLeast 1)
+            "ControlsNum" -> do
+              (number', what) <- pair t
+              c <- Node.node number'
+              comparison <- comparisonOf c
+              k <- Node.child c >>= integer
+              f <- permanents context what
+              Right (compares (battlefield (yours f)) comparison k)
+            _ -> Node.untranslated t
+        _ -> Node.untranslated n
 
 -- | A comparison (CR 107.1) as mtgish names it.
 comparisonOf :: Node.Node -> Translated Comparison.Comparison
@@ -1170,25 +1172,25 @@ mode context value = do
 -- "any number of targets" for up to the amount divided, which caps how many
 -- anyway, as each is given at least one.
 distributed :: Context -> Quantity.Quantity -> Node.Node -> Translated (String, TargetSlot.TargetSlot)
-distributed context total n = case Node.tag n of
-  "UptoNumberAnyTargets" -> Node.argument n >>= upTo . (,) (slot Pool.AnyTarget Nothing)
-  "BetweenOneAndNumberAnyTargets" -> Node.argument n >>= between . (,) (slot Pool.AnyTarget Nothing)
-  "UptoNumberTargetPermanents" -> permanents' upTo
-  "BetweenOneAndNumberTargetPermanents" -> permanents' between
-  _ -> Node.untranslated n
-  where
-    reference' = if Node.tag n == "UptoNumberAnyTargets" || Node.tag n == "BetweenOneAndNumberAnyTargets" then "Ref_AnyTargets" else "Ref_TargetPermanents"
-    upTo (s, amount) = do
-      most <- quantity context amount
-      Monad.unless (most == total) (Node.untranslated n)
-      Right (reference', s {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 0 Nothing)})
-    between (s, amount) = do
-      most <- Node.node amount >>= integer >>= natural n
-      Right (reference', s {TargetSlot.count = printed 1 most})
-    permanents' f = do
-      (amount, what) <- pair n
-      s <- permanentSlot context what
-      f (s, amount)
+distributed context total n =
+  let reference' = if Node.tag n == "UptoNumberAnyTargets" || Node.tag n == "BetweenOneAndNumberAnyTargets" then "Ref_AnyTargets" else "Ref_TargetPermanents"
+      upTo (s, amount) = do
+        most <- quantity context amount
+        Monad.unless (most == total) (Node.untranslated n)
+        Right (reference', s {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 0 Nothing)})
+      between (s, amount) = do
+        most <- Node.node amount >>= integer >>= natural n
+        Right (reference', s {TargetSlot.count = printed 1 most})
+      permanents' f = do
+        (amount, what) <- pair n
+        s <- permanentSlot context what
+        f (s, amount)
+   in case Node.tag n of
+        "UptoNumberAnyTargets" -> Node.argument n >>= upTo . (,) (slot Pool.AnyTarget Nothing)
+        "BetweenOneAndNumberAnyTargets" -> Node.argument n >>= between . (,) (slot Pool.AnyTarget Nothing)
+        "UptoNumberTargetPermanents" -> permanents' upTo
+        "BetweenOneAndNumberTargetPermanents" -> permanents' between
+        _ -> Node.untranslated n
 
 -- | Each target's reference, numbered where several share one
 -- ("Ref_TargetPermanent1"), and its slot: "target" for the only one.
@@ -1203,64 +1205,64 @@ slotNames refs =
 -- | The instructions as clauses: consecutive mandatory ones in one, and an
 -- optional one (CR 603.5's "you may") in a clause of its own.
 clauses :: Context -> [Value.Value] -> Translated [Clause]
-clauses context actions = do
-  nodes <- traverse Node.node actions
-  cs <- steps nodes
-  pure (zipWith taken [0 ..] (List.foldr gather [] cs))
-  where
-    steps ns = case ns of
-      [] -> Right []
-      -- "You may abandon this scheme. If you do, [instructions]" (CR 701.33,
-      -- CR 118.12): an optional instruction, not a cost, and what follows
-      -- runs if it ran.
-      may : gate : rest
-        | Node.tag may == "MayCost",
-          Node.tag gate == "If",
-          Right price <- Node.argument may >>= Node.node,
-          Node.tag price == "AbandonScheme" -> do
-            abandon <- effects context price
-            (condition', body) <- pair gate
-            done <- Node.node condition'
-            Monad.unless (Node.tag done == "CostWasPaid") (Node.untranslated done)
-            es <- Common.asArray body >>= traverse (Node.node >=> effects context)
-            let asked = (clause (Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst) abandon, False)
-            fmap ([asked, (clause Optionality.Mandatory (concat es), True)] <>) (steps rest)
-      -- "You may pay [cost]. If you do, [instructions]" (CR 118.12), and
-      -- "[instructions] unless that player pays [cost]" (CR 118.12a).
-      may : gate : rest
-        | elem (Node.tag may) ["MayCost", "PlayerMayCost"],
-          Just branch <- lookup (Node.tag gate) [("If", PayBranch.IfPaid), ("Unless", PayBranch.IfNotPaid)] -> do
-            (payer, price) <- case Node.tag may of
-              "MayCost" -> fmap ((,) (PlayerRef.InSlot Oracle.Target.youSlot)) (Node.argument may)
-              _ -> do
-                (who, price) <- pair may
-                payer <- player context who
-                pure (payer, price)
-            options <- costOptions price
-            (condition', body) <- pair gate
-            paid <- Node.node condition'
-            Monad.unless (Node.tag paid == "CostWasPaid") (Node.untranslated paid)
-            es <- Common.asArray body >>= traverse (Node.node >=> effects context)
-            let gated = (clause Optionality.Mandatory (concat es)) {Clause.payGate = Just (payGate payer branch options)}
-            fmap ((gated, False) :) (steps rest)
-      n : rest -> do
-        c <- step n
-        fmap ((c, False) :) (steps rest)
-    step n = case Node.tag n of
-      "MayAction" -> do
-        inner <- Node.child n
-        fmap (clause (Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst)) (effects context inner)
-      _ -> fmap (clause Optionality.Mandatory) (effects context n)
-    -- A clause flagged as gated on the one before it is never merged, so
-    -- that one's index is its own less one.
-    plain (c, gated) = not gated && Clause.optionality c == Optionality.Mandatory && Maybe.isNothing (Clause.payGate c)
-    gather c rest = case rest of
-      d : ds | plain c && plain d -> ((fst c) {Clause.effects = Clause.effects (fst c) <> Clause.effects (fst d)}, False) : ds
-      _ -> c : rest
-    taken :: Natural.Natural -> (Clause, Bool) -> Clause
-    taken i (c, gated)
-      | gated = c {Clause.ifTaken = Just (IfTaken.AnyTaken (pure (ClauseIndex.MkClauseIndex (i - 1))))}
-      | otherwise = c
+clauses context actions =
+  let steps ns = case ns of
+        [] -> Right []
+        -- "You may abandon this scheme. If you do, [instructions]" (CR 701.33,
+        -- CR 118.12): an optional instruction, not a cost, and what follows
+        -- runs if it ran.
+        may : gate : rest
+          | Node.tag may == "MayCost",
+            Node.tag gate == "If",
+            Right price <- Node.argument may >>= Node.node,
+            Node.tag price == "AbandonScheme" -> do
+              abandon <- effects context price
+              (condition', body) <- pair gate
+              done <- Node.node condition'
+              Monad.unless (Node.tag done == "CostWasPaid") (Node.untranslated done)
+              es <- Common.asArray body >>= traverse (Node.node >=> effects context)
+              let asked = (clause (Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst) abandon, False)
+              fmap ([asked, (clause Optionality.Mandatory (concat es), True)] <>) (steps rest)
+        -- "You may pay [cost]. If you do, [instructions]" (CR 118.12), and
+        -- "[instructions] unless that player pays [cost]" (CR 118.12a).
+        may : gate : rest
+          | elem (Node.tag may) ["MayCost", "PlayerMayCost"],
+            Just branch <- lookup (Node.tag gate) [("If", PayBranch.IfPaid), ("Unless", PayBranch.IfNotPaid)] -> do
+              (payer, price) <- case Node.tag may of
+                "MayCost" -> fmap ((,) (PlayerRef.InSlot Oracle.Target.youSlot)) (Node.argument may)
+                _ -> do
+                  (who, price) <- pair may
+                  payer <- player context who
+                  pure (payer, price)
+              options <- costOptions price
+              (condition', body) <- pair gate
+              paid <- Node.node condition'
+              Monad.unless (Node.tag paid == "CostWasPaid") (Node.untranslated paid)
+              es <- Common.asArray body >>= traverse (Node.node >=> effects context)
+              let gated = (clause Optionality.Mandatory (concat es)) {Clause.payGate = Just (payGate payer branch options)}
+              fmap ((gated, False) :) (steps rest)
+        n : rest -> do
+          c <- step n
+          fmap ((c, False) :) (steps rest)
+      step n = case Node.tag n of
+        "MayAction" -> do
+          inner <- Node.child n
+          fmap (clause (Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst)) (effects context inner)
+        _ -> fmap (clause Optionality.Mandatory) (effects context n)
+      -- A clause flagged as gated on the one before it is never merged, so
+      -- that one's index is its own less one.
+      plain (c, gated) = not gated && Clause.optionality c == Optionality.Mandatory && Maybe.isNothing (Clause.payGate c)
+      gather c rest = case rest of
+        d : ds | plain c && plain d -> ((fst c) {Clause.effects = Clause.effects (fst c) <> Clause.effects (fst d)}, False) : ds
+        _ -> c : rest
+      taken :: Natural.Natural -> (Clause, Bool) -> Clause
+      taken i (c, gated)
+        | gated = c {Clause.ifTaken = Just (IfTaken.AnyTaken (pure (ClauseIndex.MkClauseIndex (i - 1))))}
+        | otherwise = c
+   in do
+        nodes <- traverse Node.node actions
+        cs <- steps nodes
+        pure (zipWith taken [0 ..] (List.foldr gather [] cs))
 
 -- | A cost a player may pay, whose payment or refusal decides whether what
 -- follows happens (CR 118.12, CR 118.12a).
@@ -1292,194 +1294,194 @@ clause optionality es =
 
 -- | One instruction's effects.
 effects :: Context -> Node.Node -> Translated [Effect]
-effects context n = case Node.tag n of
-  "SpellDealsDistributedDamage" -> do
-    s <- Node.child n
-    Monad.unless (Node.tag s == "ThisSpell") (Node.untranslated s)
-    case dividing context of
-      Just name -> pure [Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot name) (Quantity.Share name)), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing}]
-      Nothing -> Node.untranslated n
-  "SpellDealsDamage" -> do
-    (source, amount, recipient) <- triple n
-    s <- Node.node source
-    Monad.unless (Node.tag s == "ThisSpell") (Node.untranslated s)
-    damage Nothing amount recipient
-  "PermanentDealsDamage" -> do
-    (source, amount, recipient) <- triple n
-    dealer <- permanent context source
-    case dealer of
-      ObjectRef.InSlot s | s == Oracle.Target.selfSlot -> damage Nothing amount recipient
-      ObjectRef.InSlot s -> damage (Just s) amount recipient
-      _ -> Node.untranslated n
-  -- "Abandon this scheme" (CR 701.33).
-  "AbandonScheme" -> do
-    s <- Node.child n
-    Monad.unless (Node.tag s == "ThisScheme") (Node.untranslated s)
-    pure [Effect.Abandon]
-  "PlayerAction" -> do
-    (who, action) <- pair n
-    p <- player context who
-    Node.node action >>= playerEffects context p
-  "EachPlayerAction" -> do
-    (who, action) <- pair n
-    relation <- players who
-    Node.node action >>= playerEffects context {actor = Just PlayerRef.Candidate} (PlayerRef.Relative relation)
-  "DestroyPermanent" -> destroy Regenerability.Regenerable =<< (Node.argument n >>= permanent context)
-  "DestroyPermanentNoRegen" -> destroy Regenerability.CantBeRegenerated =<< (Node.argument n >>= permanent context)
-  "DestroyEachPermanent" -> destroy Regenerability.Regenerable =<< (Node.argument n >>= group context)
-  "DestroyEachPermanentNoRegen" -> destroy Regenerability.CantBeRegenerated =<< (Node.argument n >>= group context)
-  "PutEachPermanentIntoItsOwnersHand" -> move Zone.Hand =<< (Node.argument n >>= group context)
-  "PutPermanentOnTopOfOwnersLibrary" -> do
-    ref <- Node.argument n >>= permanent context
-    pure [Effect.MoveToZone (moveTo Zone.Library ref) {MoveToZone.placement = LibraryPlacement.Stated LibraryPosition.Top}]
-  "CounterSpell" -> do
-    ref <- Node.argument n >>= spellRef context
-    pure [Effect.Counter Counter.MkCounter {Counter.ref = ref, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = Nothing}]
-  -- "Copy [spell], and you may choose new targets for the copy" (CR 707.10c).
-  "CopySpellAndMayChooseNewTargets" -> do
-    ref <- Node.argument n >>= spellRef context
-    pure [Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ref, CopyStackObject.targets = CopyTargets.ChosenByController, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing}]
-  "AddMana" -> do
-    produced <- Node.child n >>= productions context
-    pure (fmap (Effect.AddMana . addition) produced)
-  "PutPermanentIntoItsOwnersHand" -> move Zone.Hand =<< (Node.argument n >>= permanent context)
-  "PutGraveyardCardIntoHand" -> move Zone.Hand =<< (Node.argument n >>= graveyardCard context)
-  "Exile" -> do
-    (what, riders) <- pair n
-    Common.asArray riders >>= \rs -> Monad.unless (null rs) (Node.untranslated n)
-    exilables <- Common.asArray what >>= traverse Node.node
-    case exilables of
-      [e] | Node.tag e == "Permanent" -> move Zone.Exile =<< (Node.argument e >>= permanent context)
-      _ -> Node.untranslated n
-  "CreatePermanentLayerEffectUntil" -> do
-    (who, changes, until') <- triple n
-    ref <- permanent context who
-    modify ref changes until'
-  "CreateEachPermanentLayerEffectUntil" -> do
-    (who, changes, until') <- triple n
-    ref <- group context who
-    modify ref changes until'
-  "CreatePermanentRuleEffectUntil" -> do
-    (who, rules, until') <- triple n
-    ref <- permanent context who
-    ruled ref rules until'
-  "CreateEachPermanentRuleEffectUntil" -> do
-    (who, rules, until') <- triple n
-    ref <- group context who
-    ruled ref rules until'
-  "TapPermanent" -> fmap (pure . Effect.Tap . Tap.plain) (Node.argument n >>= permanent context)
-  "UntapPermanent" -> fmap (pure . Effect.Untap) (Node.argument n >>= permanent context)
-  "TapEachPermanent" -> fmap (pure . Effect.Tap . Tap.plain) (Node.argument n >>= group context)
-  "UntapEachPermanent" -> fmap (pure . Effect.Untap) (Node.argument n >>= group context)
-  "SacrificePermanent" -> do
-    ref <- Node.argument n >>= permanent context
-    Monad.unless (ref == ObjectRef.InSlot Oracle.Target.selfSlot) (Node.untranslated n)
-    pure [Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect ref Sacrificer.EffectController Nothing Nothing)]
-  -- A shield used up by the next destruction it replaces this turn (CR
-  -- 701.19a), of the source or of the object a slot holds. Any other
-  -- permanent -- Regeneration's "enchanted creature" -- is bound by a loop as
-  -- the instruction resolves, so the shield names the permanent it named then
-  -- rather than re-reading the reference.
-  "RegeneratePermanent" -> do
-    ref <- Node.argument n >>= permanent context
-    let shield matching = Effect.Replace Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Once, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.DestructionR DestructionR.MkDestructionR {DestructionR.matching = matching, DestructionR.rewrite = DestructionRewrite.Regenerate}}
-        regenerated = SlotName.MkSlotName (Text.pack "regenerated")
-    pure $ case ref of
-      ObjectRef.InSlot s
-        | s == Oracle.Target.selfSlot -> [shield Nothing]
-        | otherwise -> [shield (Just (Filter.IsBound s))]
-      _ -> [Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = regenerated, ForEach.body = Seq.singleton (shield (Just (Filter.IsBound regenerated))), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.startingWith = Nothing}]
-  "PutCounters" -> do
-    actions <- Node.arguments n >>= traverse Node.node
-    fmap concat (traverse (counters context) actions)
-  -- CR 701.71a.
-  "EmpowerJace" -> do
-    q <- Node.argument n >>= quantity context
-    pure [Effect.Amass Amass.MkAmass {Amass.player = PlayerRef.Relative PlayerRelation.You, Amass.quantity = q, Amass.kind = AmassKind.EmpowerJace, Amass.slot = Nothing}]
-  _ -> playerEffects context (PlayerRef.Relative PlayerRelation.You) n
-  where
-    damage dealer amount recipient = do
-      q <- quantity context amount
-      r <- Node.node recipient
-      refs <- case Node.tag r of
-        "MultipleRecipients" -> Node.arguments r >>= traverse (damageRecipient context)
-        _ -> fmap pure (damageRecipient context recipient)
-      pure [Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.fromList (fmap (\ref -> DamagePart.MkDamagePart ref q) refs), DealDamage.dealer = dealer, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing}]
-    destroy regenerability ref = pure [Effect.Destroy Destroy.MkDestroy {Destroy.ref = ref, Destroy.regenerability = regenerability, Destroy.slot = Nothing, Destroy.buried = Nothing, Destroy.permanents = Nothing}]
-    move zone ref = pure [Effect.MoveToZone (moveTo zone ref)]
-    -- "Target creature can't be blocked this turn" (CR 509.1b): a
-    -- restriction on the objects a slot names, an effect rather than a granted
-    -- ability, so a later Humility leaves it (CR 613.1f). The pool writes
-    -- "can't attack" or "can't block" for a while as a prohibition instead
-    -- (Panic Attack), which is not read here, nor is a class's.
-    ruled ref rules until' = do
-      duration <- Node.node until' >>= expiration
-      bound <- case ref of
-        ObjectRef.InSlot name -> pure name
-        _ -> Node.untranslated n
-      rs <- Common.asArray rules >>= traverse (Node.node >=> combatRestriction (Affected.Matching Filter.IsSource))
-      barred <- traverse (maybe (Node.untranslated n) pure . unblockable) rs
-      pure (fmap (\blockers -> Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = duration, ForbidBeingBlocked.affected = Filter.IsBound bound, ForbidBeingBlocked.blockers = blockers}) barred)
-    unblockable r = case r of
-      CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy _ blockers PairwiseFrame.Attacker Nothing Nothing) -> Just blockers
-      _ -> Nothing
-    modify ref changes until' = do
-      duration <- Node.node until' >>= expiration
-      ms <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
-      pure (fmap (\m -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = duration, ModifyTarget.modification = m, ModifyTarget.ref = ref, ModifyTarget.each = Nothing}) (concat ms))
+effects context n =
+  let damage dealer amount recipient = do
+        q <- quantity context amount
+        r <- Node.node recipient
+        refs <- case Node.tag r of
+          "MultipleRecipients" -> Node.arguments r >>= traverse (damageRecipient context)
+          _ -> fmap pure (damageRecipient context recipient)
+        pure [Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.fromList (fmap (\ref -> DamagePart.MkDamagePart ref q) refs), DealDamage.dealer = dealer, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing}]
+      destroy regenerability ref = pure [Effect.Destroy Destroy.MkDestroy {Destroy.ref = ref, Destroy.regenerability = regenerability, Destroy.slot = Nothing, Destroy.buried = Nothing, Destroy.permanents = Nothing}]
+      move zone ref = pure [Effect.MoveToZone (moveTo zone ref)]
+      -- "Target creature can't be blocked this turn" (CR 509.1b): a
+      -- restriction on the objects a slot names, an effect rather than a granted
+      -- ability, so a later Humility leaves it (CR 613.1f). The pool writes
+      -- "can't attack" or "can't block" for a while as a prohibition instead
+      -- (Panic Attack), which is not read here, nor is a class's.
+      ruled ref rules until' = do
+        duration <- Node.node until' >>= expiration
+        bound <- case ref of
+          ObjectRef.InSlot name -> pure name
+          _ -> Node.untranslated n
+        rs <- Common.asArray rules >>= traverse (Node.node >=> combatRestriction (Affected.Matching Filter.IsSource))
+        barred <- traverse (maybe (Node.untranslated n) pure . unblockable) rs
+        pure (fmap (\blockers -> Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = duration, ForbidBeingBlocked.affected = Filter.IsBound bound, ForbidBeingBlocked.blockers = blockers}) barred)
+      unblockable r = case r of
+        CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy _ blockers PairwiseFrame.Attacker Nothing Nothing) -> Just blockers
+        _ -> Nothing
+      modify ref changes until' = do
+        duration <- Node.node until' >>= expiration
+        ms <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
+        pure (fmap (\m -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = duration, ModifyTarget.modification = m, ModifyTarget.ref = ref, ModifyTarget.each = Nothing}) (concat ms))
+   in case Node.tag n of
+        "SpellDealsDistributedDamage" -> do
+          s <- Node.child n
+          Monad.unless (Node.tag s == "ThisSpell") (Node.untranslated s)
+          case dividing context of
+            Just name -> pure [Effect.DealDamage DealDamage.MkDealDamage {DealDamage.parts = Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot name) (Quantity.Share name)), DealDamage.dealer = Nothing, DealDamage.dealers = Nothing, DealDamage.excess = Nothing, DealDamage.tally = Nothing, DealDamage.damaged = Nothing, DealDamage.excessTally = Nothing}]
+            Nothing -> Node.untranslated n
+        "SpellDealsDamage" -> do
+          (source, amount, recipient) <- triple n
+          s <- Node.node source
+          Monad.unless (Node.tag s == "ThisSpell") (Node.untranslated s)
+          damage Nothing amount recipient
+        "PermanentDealsDamage" -> do
+          (source, amount, recipient) <- triple n
+          dealer <- permanent context source
+          case dealer of
+            ObjectRef.InSlot s | s == Oracle.Target.selfSlot -> damage Nothing amount recipient
+            ObjectRef.InSlot s -> damage (Just s) amount recipient
+            _ -> Node.untranslated n
+        -- "Abandon this scheme" (CR 701.33).
+        "AbandonScheme" -> do
+          s <- Node.child n
+          Monad.unless (Node.tag s == "ThisScheme") (Node.untranslated s)
+          pure [Effect.Abandon]
+        "PlayerAction" -> do
+          (who, action) <- pair n
+          p <- player context who
+          Node.node action >>= playerEffects context p
+        "EachPlayerAction" -> do
+          (who, action) <- pair n
+          relation <- players who
+          Node.node action >>= playerEffects context {actor = Just PlayerRef.Candidate} (PlayerRef.Relative relation)
+        "DestroyPermanent" -> destroy Regenerability.Regenerable =<< (Node.argument n >>= permanent context)
+        "DestroyPermanentNoRegen" -> destroy Regenerability.CantBeRegenerated =<< (Node.argument n >>= permanent context)
+        "DestroyEachPermanent" -> destroy Regenerability.Regenerable =<< (Node.argument n >>= group context)
+        "DestroyEachPermanentNoRegen" -> destroy Regenerability.CantBeRegenerated =<< (Node.argument n >>= group context)
+        "PutEachPermanentIntoItsOwnersHand" -> move Zone.Hand =<< (Node.argument n >>= group context)
+        "PutPermanentOnTopOfOwnersLibrary" -> do
+          ref <- Node.argument n >>= permanent context
+          pure [Effect.MoveToZone (moveTo Zone.Library ref) {MoveToZone.placement = LibraryPlacement.Stated LibraryPosition.Top}]
+        "CounterSpell" -> do
+          ref <- Node.argument n >>= spellRef context
+          pure [Effect.Counter Counter.MkCounter {Counter.ref = ref, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = Nothing}]
+        -- "Copy [spell], and you may choose new targets for the copy" (CR 707.10c).
+        "CopySpellAndMayChooseNewTargets" -> do
+          ref <- Node.argument n >>= spellRef context
+          pure [Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ref, CopyStackObject.targets = CopyTargets.ChosenByController, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing}]
+        "AddMana" -> do
+          produced <- Node.child n >>= productions context
+          pure (fmap (Effect.AddMana . addition) produced)
+        "PutPermanentIntoItsOwnersHand" -> move Zone.Hand =<< (Node.argument n >>= permanent context)
+        "PutGraveyardCardIntoHand" -> move Zone.Hand =<< (Node.argument n >>= graveyardCard context)
+        "Exile" -> do
+          (what, riders) <- pair n
+          Common.asArray riders >>= \rs -> Monad.unless (null rs) (Node.untranslated n)
+          exilables <- Common.asArray what >>= traverse Node.node
+          case exilables of
+            [e] | Node.tag e == "Permanent" -> move Zone.Exile =<< (Node.argument e >>= permanent context)
+            _ -> Node.untranslated n
+        "CreatePermanentLayerEffectUntil" -> do
+          (who, changes, until') <- triple n
+          ref <- permanent context who
+          modify ref changes until'
+        "CreateEachPermanentLayerEffectUntil" -> do
+          (who, changes, until') <- triple n
+          ref <- group context who
+          modify ref changes until'
+        "CreatePermanentRuleEffectUntil" -> do
+          (who, rules, until') <- triple n
+          ref <- permanent context who
+          ruled ref rules until'
+        "CreateEachPermanentRuleEffectUntil" -> do
+          (who, rules, until') <- triple n
+          ref <- group context who
+          ruled ref rules until'
+        "TapPermanent" -> fmap (pure . Effect.Tap . Tap.plain) (Node.argument n >>= permanent context)
+        "UntapPermanent" -> fmap (pure . Effect.Untap) (Node.argument n >>= permanent context)
+        "TapEachPermanent" -> fmap (pure . Effect.Tap . Tap.plain) (Node.argument n >>= group context)
+        "UntapEachPermanent" -> fmap (pure . Effect.Untap) (Node.argument n >>= group context)
+        "SacrificePermanent" -> do
+          ref <- Node.argument n >>= permanent context
+          Monad.unless (ref == ObjectRef.InSlot Oracle.Target.selfSlot) (Node.untranslated n)
+          pure [Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect ref Sacrificer.EffectController Nothing Nothing)]
+        -- A shield used up by the next destruction it replaces this turn (CR
+        -- 701.19a), of the source or of the object a slot holds. Any other
+        -- permanent -- Regeneration's "enchanted creature" -- is bound by a loop as
+        -- the instruction resolves, so the shield names the permanent it named then
+        -- rather than re-reading the reference.
+        "RegeneratePermanent" -> do
+          ref <- Node.argument n >>= permanent context
+          let shield matching = Effect.Replace Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Once, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.DestructionR DestructionR.MkDestructionR {DestructionR.matching = matching, DestructionR.rewrite = DestructionRewrite.Regenerate}}
+              regenerated = SlotName.MkSlotName (Text.pack "regenerated")
+          pure $ case ref of
+            ObjectRef.InSlot s
+              | s == Oracle.Target.selfSlot -> [shield Nothing]
+              | otherwise -> [shield (Just (Filter.IsBound s))]
+            _ -> [Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = regenerated, ForEach.body = Seq.singleton (shield (Just (Filter.IsBound regenerated))), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.startingWith = Nothing}]
+        "PutCounters" -> do
+          actions <- Node.arguments n >>= traverse Node.node
+          fmap concat (traverse (counters context) actions)
+        -- CR 701.71a.
+        "EmpowerJace" -> do
+          q <- Node.argument n >>= quantity context
+          pure [Effect.Amass Amass.MkAmass {Amass.player = PlayerRef.Relative PlayerRelation.You, Amass.quantity = q, Amass.kind = AmassKind.EmpowerJace, Amass.slot = Nothing}]
+        _ -> playerEffects context (PlayerRef.Relative PlayerRelation.You) n
 
 -- | An instruction a player follows: "you", or the player named.
 playerEffects :: Context -> PlayerRef.PlayerRef -> Node.Node -> Translated [Effect]
-playerEffects context who n = case Node.tag n of
-  "DrawACard" -> draw (Quantity.Literal 1)
-  "DrawNumberCards" -> draw =<< (Node.argument n >>= quantity context)
-  "GainLife" -> do
-    q <- Node.argument n >>= quantity context
-    pure [Effect.GainLife (PlayerQuantity.MkPlayerQuantity who q)]
-  "LoseLife" -> do
-    q <- Node.argument n >>= quantity context
-    pure [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = who, LifeLoss.quantity = q, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}]
-  "LoseTheGame" -> pure [Effect.LoseGame who]
-  "DiscardACard" -> discard (Quantity.Literal 1)
-  "DiscardNumberCardsAtRandom" -> do
-    q <- Node.argument n >>= quantity context
-    pure [Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Hand, RandomCard.player = who, RandomCard.filter = Filter.And [], RandomCard.count = q}, TheseDiscard.discarded = Nothing})]
-  "GainLifeForEach" -> do
-    q <- forEach
-    pure [Effect.GainLife (PlayerQuantity.MkPlayerQuantity who q)]
-  "LoseLifeForEach" -> do
-    q <- forEach
-    pure [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = who, LifeLoss.quantity = q, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}]
-  "DiscardNumberCards" -> discard =<< (Node.argument n >>= quantity context)
-  "MillNumberCards" -> do
-    q <- Node.argument n >>= quantity context
-    pure [Effect.Mill Mill.MkMill {Mill.player = who, Mill.quantity = q, Mill.tally = Nothing, Mill.slot = Nothing}]
-  -- CR 701.22a.
-  "Scry" -> do
-    q <- Node.argument n >>= quantity context
-    pure [Effect.Scry (PlayerQuantity.MkPlayerQuantity who q)]
-  "SearchLibrary" -> do
-    steps <- Node.arguments n >>= traverse Node.node
-    fmap pure (searchLibrary who steps)
-  "CreateTokens" -> do
-    (tokensValue, riders) <- pair n
-    Common.asArray riders >>= \rs -> Monad.unless (null rs) (Node.untranslated n)
-    tokens <- Common.asArray tokensValue >>= traverse (Node.node >=> creatable context)
-    pure (fmap (\(q, c) -> Effect.Create Create.MkCreate {Create.quantity = q, Create.card = c, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing}) tokens)
-  _ -> Node.untranslated n
-  where
-    draw q = pure [Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = q, Draw.slot = Nothing, Draw.drawers = Nothing}]
-    -- So much for each object counted (CR 608.2h).
-    forEach = do
-      (each, counted) <- pair n
-      k <- Node.node each >>= integer
-      factor <- natural n k
-      c <- quantity context counted
-      case (factor, c) of
-        (1, Quantity.Count _) -> Right c
-        (_, Quantity.Count _) | factor > 1 -> Right (Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal (toInteger factor)) c)))
+playerEffects context who n =
+  let draw q = pure [Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = q, Draw.slot = Nothing, Draw.drawers = Nothing}]
+      -- So much for each object counted (CR 608.2h).
+      forEach = do
+        (each, counted) <- pair n
+        k <- Node.node each >>= integer
+        factor <- natural n k
+        c <- quantity context counted
+        case (factor, c) of
+          (1, Quantity.Count _) -> Right c
+          (_, Quantity.Count _) | factor > 1 -> Right (Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal (toInteger factor)) c)))
+          _ -> Node.untranslated n
+      discard q = pure [Effect.Discard (Discard.Counted CountedDiscard.MkCountedDiscard {CountedDiscard.player = who, CountedDiscard.quantity = q, CountedDiscard.discarded = Nothing})]
+   in case Node.tag n of
+        "DrawACard" -> draw (Quantity.Literal 1)
+        "DrawNumberCards" -> draw =<< (Node.argument n >>= quantity context)
+        "GainLife" -> do
+          q <- Node.argument n >>= quantity context
+          pure [Effect.GainLife (PlayerQuantity.MkPlayerQuantity who q)]
+        "LoseLife" -> do
+          q <- Node.argument n >>= quantity context
+          pure [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = who, LifeLoss.quantity = q, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}]
+        "LoseTheGame" -> pure [Effect.LoseGame who]
+        "DiscardACard" -> discard (Quantity.Literal 1)
+        "DiscardNumberCardsAtRandom" -> do
+          q <- Node.argument n >>= quantity context
+          pure [Effect.Discard (Discard.These TheseDiscard.MkTheseDiscard {TheseDiscard.cards = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Hand, RandomCard.player = who, RandomCard.filter = Filter.And [], RandomCard.count = q}, TheseDiscard.discarded = Nothing})]
+        "GainLifeForEach" -> do
+          q <- forEach
+          pure [Effect.GainLife (PlayerQuantity.MkPlayerQuantity who q)]
+        "LoseLifeForEach" -> do
+          q <- forEach
+          pure [Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = who, LifeLoss.quantity = q, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing}]
+        "DiscardNumberCards" -> discard =<< (Node.argument n >>= quantity context)
+        "MillNumberCards" -> do
+          q <- Node.argument n >>= quantity context
+          pure [Effect.Mill Mill.MkMill {Mill.player = who, Mill.quantity = q, Mill.tally = Nothing, Mill.slot = Nothing}]
+        -- CR 701.22a.
+        "Scry" -> do
+          q <- Node.argument n >>= quantity context
+          pure [Effect.Scry (PlayerQuantity.MkPlayerQuantity who q)]
+        "SearchLibrary" -> do
+          steps <- Node.arguments n >>= traverse Node.node
+          fmap pure (searchLibrary who steps)
+        "CreateTokens" -> do
+          (tokensValue, riders) <- pair n
+          Common.asArray riders >>= \rs -> Monad.unless (null rs) (Node.untranslated n)
+          tokens <- Common.asArray tokensValue >>= traverse (Node.node >=> creatable context)
+          pure (fmap (\(q, c) -> Effect.Create Create.MkCreate {Create.quantity = q, Create.card = c, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing}) tokens)
         _ -> Node.untranslated n
-    discard q = pure [Effect.Discard (Discard.Counted CountedDiscard.MkCountedDiscard {CountedDiscard.player = who, CountedDiscard.quantity = q, CountedDiscard.discarded = Nothing})]
 
 moveTo :: Zone.Zone -> ObjectRef.ObjectRef -> MoveToZone.MoveToZone Ability
 moveTo zone ref =
@@ -1576,22 +1578,22 @@ expiration n = case Node.tag n of
 
 -- | Counters put on objects (CR 122.1).
 counters :: Context -> Node.Node -> Translated [Effect]
-counters context n = case Node.tag n of
-  "ACounterOfTypeOnPermanent" -> do
-    (k, who) <- pair n
-    put (Quantity.Literal 1) k =<< permanent context who
-  "NumberCountersOfTypeOnPermanent" -> do
-    (amount, k, who) <- triple n
-    q <- quantity context amount
-    put q k =<< permanent context who
-  "ACounterOfTypeOnEachPermanent" -> do
-    (k, who) <- pair n
-    put (Quantity.Literal 1) k =<< group context who
-  _ -> Node.untranslated n
-  where
-    put q k ref = do
-      kind <- Node.node k >>= counterKind
-      pure [Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = kind, PutCounters.alternatives = [], PutCounters.quantity = q, PutCounters.totalAtMost = Nothing, PutCounters.ref = ref, PutCounters.slot = Nothing, PutCounters.putter = Nothing}]
+counters context n =
+  let put q k ref = do
+        kind <- Node.node k >>= counterKind
+        pure [Effect.PutCounters PutCounters.MkPutCounters {PutCounters.kind = kind, PutCounters.alternatives = [], PutCounters.quantity = q, PutCounters.totalAtMost = Nothing, PutCounters.ref = ref, PutCounters.slot = Nothing, PutCounters.putter = Nothing}]
+   in case Node.tag n of
+        "ACounterOfTypeOnPermanent" -> do
+          (k, who) <- pair n
+          put (Quantity.Literal 1) k =<< permanent context who
+        "NumberCountersOfTypeOnPermanent" -> do
+          (amount, k, who) <- triple n
+          q <- quantity context amount
+          put q k =<< permanent context who
+        "ACounterOfTypeOnEachPermanent" -> do
+          (k, who) <- pair n
+          put (Quantity.Literal 1) k =<< group context who
+        _ -> Node.untranslated n
 
 counterKind :: Node.Node -> Translated (CounterKind.CounterKind Keyword.Keyword)
 counterKind n = case Node.tag n of
@@ -1721,47 +1723,47 @@ damageRecipient context value = do
 -- | A number (CR 107.1): printed, X (CR 107.3), a count of permanents (CR
 -- 608.2h), or the source's power.
 quantity :: Context -> Value.Value -> Translated Quantity.Quantity
-quantity context value = do
-  n <- Node.node value
-  case Node.tag n of
-    "Integer" -> fmap Quantity.Literal (Node.argument n >>= Common.asInteger)
-    "ValueX" -> Right (Quantity.InSlot Oracle.Target.xSlot)
-    "TheNumberOfPermanentsOnTheBattlefield" -> do
-      f <- Node.argument n >>= permanents context
-      Right (Quantity.Count Count.MkCount {Count.scope = Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = f, Count.aggregation = Aggregation.Members})
-    "TheNumberOfPermanentsOnTheBattlefieldAtBeginningOfTurn" -> do
-      f <- Node.argument n >>= permanents context
-      Right (Quantity.Count Count.MkCount {Count.scope = Scope.AsTurnBegan, Count.filter = f, Count.aggregation = Aggregation.Members})
-    "TheNumberOfCardsInPlayersHand" -> do
-      whose <- Node.argument n >>= player context
-      Right (Quantity.Count Count.MkCount {Count.scope = Scope.InZone (InZone.MkInZone Zone.Hand whose), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members})
-    "TheNumberOfGraveyardCards" -> do
-      cards <- Node.child n
-      parts <- case Node.tag cards of
-        "And" -> Node.arguments cards >>= traverse Node.node
-        _ -> Right [cards]
-      (whose, rest) <- case List.partition ((== "InAPlayersGraveyard") . Node.tag) parts of
-        ([place], rest) -> do
-          group' <- Node.child place
-          p <- case Node.tag group' of
-            "SinglePlayer" -> Node.argument group' >>= player context
-            _ -> Node.untranslated group'
-          Right (p, rest)
-        _ -> Node.untranslated cards
-      fs <- traverse spellFilter rest
-      Right (Quantity.Count Count.MkCount {Count.scope = Scope.InZone (InZone.MkInZone Zone.Graveyard whose), Count.filter = conjoined fs, Count.aggregation = Aggregation.Members})
-    "PowerOfPermanent" -> measured Measure.Power n
-    "ToughnessOfPermanent" -> measured Measure.Toughness n
-    "ToxicValueOfPermanent" -> measured Measure.TotalToxicValue n
-    _ -> Node.untranslated n
-  where
-    measured m n = do
-      ref <- Node.argument n >>= permanent context
-      case ref of
-        ObjectRef.InSlot s
-          | s == Oracle.Target.selfSlot -> Right (Quantity.Measure m)
-          | otherwise -> Right (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s (Quantity.Measure m)))
-        _ -> Node.untranslated n
+quantity context value =
+  let measured m n = do
+        ref <- Node.argument n >>= permanent context
+        case ref of
+          ObjectRef.InSlot s
+            | s == Oracle.Target.selfSlot -> Right (Quantity.Measure m)
+            | otherwise -> Right (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s (Quantity.Measure m)))
+          _ -> Node.untranslated n
+   in do
+        n <- Node.node value
+        case Node.tag n of
+          "Integer" -> fmap Quantity.Literal (Node.argument n >>= Common.asInteger)
+          "ValueX" -> Right (Quantity.InSlot Oracle.Target.xSlot)
+          "TheNumberOfPermanentsOnTheBattlefield" -> do
+            f <- Node.argument n >>= permanents context
+            Right (Quantity.Count Count.MkCount {Count.scope = Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = f, Count.aggregation = Aggregation.Members})
+          "TheNumberOfPermanentsOnTheBattlefieldAtBeginningOfTurn" -> do
+            f <- Node.argument n >>= permanents context
+            Right (Quantity.Count Count.MkCount {Count.scope = Scope.AsTurnBegan, Count.filter = f, Count.aggregation = Aggregation.Members})
+          "TheNumberOfCardsInPlayersHand" -> do
+            whose <- Node.argument n >>= player context
+            Right (Quantity.Count Count.MkCount {Count.scope = Scope.InZone (InZone.MkInZone Zone.Hand whose), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members})
+          "TheNumberOfGraveyardCards" -> do
+            cards <- Node.child n
+            parts <- case Node.tag cards of
+              "And" -> Node.arguments cards >>= traverse Node.node
+              _ -> Right [cards]
+            (whose, rest) <- case List.partition ((== "InAPlayersGraveyard") . Node.tag) parts of
+              ([place], rest) -> do
+                group' <- Node.child place
+                p <- case Node.tag group' of
+                  "SinglePlayer" -> Node.argument group' >>= player context
+                  _ -> Node.untranslated group'
+                Right (p, rest)
+              _ -> Node.untranslated cards
+            fs <- traverse spellFilter rest
+            Right (Quantity.Count Count.MkCount {Count.scope = Scope.InZone (InZone.MkInZone Zone.Graveyard whose), Count.filter = conjoined fs, Count.aggregation = Aggregation.Members})
+          "PowerOfPermanent" -> measured Measure.Power n
+          "ToughnessOfPermanent" -> measured Measure.Toughness n
+          "ToxicValueOfPermanent" -> measured Measure.TotalToxicValue n
+          _ -> Node.untranslated n
 
 -- Groups and targets ----------------------------------------------------------
 
@@ -1791,95 +1793,95 @@ conjunction context n = case Node.tag n of
   _ -> fmap pure (atom context n)
 
 atom :: Context -> Node.Node -> Translated Filter
-atom context n = case Node.tag n of
-  "IsCardtype" -> cardType Filter.HasCardType
-  "IsNonCardtype" -> cardType (Filter.Not . Filter.HasCardType)
-  "IsColor" -> fmap Filter.HasColor (Node.child n >>= colour)
-  "IsNonColor" -> fmap (Filter.Not . Filter.HasColor) (Node.child n >>= colour)
-  "IsCreatureType" -> subtype Filter.HasSubtype
-  "IsLandType" -> subtype Filter.HasSubtype
-  "IsArtifactType" -> subtype Filter.HasSubtype
-  "IsEnchantmentType" -> subtype Filter.HasSubtype
-  "IsNonCreatureType" -> subtype (Filter.Not . Filter.HasSubtype)
-  "IsSupertype" -> supertype Filter.HasSupertype
-  "IsNonSupertype" -> supertype (Filter.Not . Filter.HasSupertype)
-  "ControlledByAPlayer" -> do
-    who <- Node.child n
-    case (Node.tag who, fmap Node.node (Node.args who)) of
-      ("SinglePlayer", Just (Right p)) | Just s <- Map.lookup (Node.tag p) (references context <> Map.mapMaybe onlySlot (bindings context)) -> Right (Filter.HeldByBound Holder.Controller s)
-      _ -> fmap (Filter.HeldBy Holder.Controller . ControllerRelation.Related) (Node.argument n >>= players)
-  -- "Another": other than the source, or than an object a slot names.
-  "Other" -> do
-    ref <- Node.argument n >>= permanent context
-    case ref of
-      ObjectRef.InSlot s
-        | s == Oracle.Target.selfSlot -> Right (Filter.Not Filter.IsSource)
-        | elem s (Map.elems (references context)) -> Right (Filter.Not (Filter.IsBound s))
-      _ -> Node.untranslated n
-  "IsAttacking" -> Right (Filter.IsAttacking Nothing)
-  "IsBlocking" -> Right (Filter.IsBlocking Nothing)
-  "IsTapped" -> Right Filter.IsTapped
-  "IsUntapped" -> Right (Filter.Not Filter.IsTapped)
-  "IsToken" -> Right Filter.IsToken
-  "IsNonToken" -> Right (Filter.Not Filter.IsToken)
-  "HasAbility" -> fmap Filter.HasKeyword (Node.child n >>= keywordRule)
-  "DoesntHaveAbility" -> fmap (Filter.Not . Filter.HasKeyword) (Node.child n >>= keywordRule)
-  "HasNoAbilities" -> Right (Filter.Not Filter.HasAbility)
-  "Or" -> do
-    disjuncts <- Node.arguments n >>= traverse (permanents context)
-    Right (Filter.Or disjuncts)
-  _ -> Node.untranslated n
-  where
-    word = Node.argument n >>= Common.asText
-    cardType f = fmap f (word >>= Ingest.enumWord "type")
-    subtype f = fmap f (word >>= Ingest.enumWord "subtype")
-    supertype f = fmap f (word >>= Ingest.enumWord "supertype")
+atom context n =
+  let word = Node.argument n >>= Common.asText
+      cardType f = fmap f (word >>= Ingest.enumWord "type")
+      subtype f = fmap f (word >>= Ingest.enumWord "subtype")
+      supertype f = fmap f (word >>= Ingest.enumWord "supertype")
+   in case Node.tag n of
+        "IsCardtype" -> cardType Filter.HasCardType
+        "IsNonCardtype" -> cardType (Filter.Not . Filter.HasCardType)
+        "IsColor" -> fmap Filter.HasColor (Node.child n >>= colour)
+        "IsNonColor" -> fmap (Filter.Not . Filter.HasColor) (Node.child n >>= colour)
+        "IsCreatureType" -> subtype Filter.HasSubtype
+        "IsLandType" -> subtype Filter.HasSubtype
+        "IsArtifactType" -> subtype Filter.HasSubtype
+        "IsEnchantmentType" -> subtype Filter.HasSubtype
+        "IsNonCreatureType" -> subtype (Filter.Not . Filter.HasSubtype)
+        "IsSupertype" -> supertype Filter.HasSupertype
+        "IsNonSupertype" -> supertype (Filter.Not . Filter.HasSupertype)
+        "ControlledByAPlayer" -> do
+          who <- Node.child n
+          case (Node.tag who, fmap Node.node (Node.args who)) of
+            ("SinglePlayer", Just (Right p)) | Just s <- Map.lookup (Node.tag p) (references context <> Map.mapMaybe onlySlot (bindings context)) -> Right (Filter.HeldByBound Holder.Controller s)
+            _ -> fmap (Filter.HeldBy Holder.Controller . ControllerRelation.Related) (Node.argument n >>= players)
+        -- "Another": other than the source, or than an object a slot names.
+        "Other" -> do
+          ref <- Node.argument n >>= permanent context
+          case ref of
+            ObjectRef.InSlot s
+              | s == Oracle.Target.selfSlot -> Right (Filter.Not Filter.IsSource)
+              | elem s (Map.elems (references context)) -> Right (Filter.Not (Filter.IsBound s))
+            _ -> Node.untranslated n
+        "IsAttacking" -> Right (Filter.IsAttacking Nothing)
+        "IsBlocking" -> Right (Filter.IsBlocking Nothing)
+        "IsTapped" -> Right Filter.IsTapped
+        "IsUntapped" -> Right (Filter.Not Filter.IsTapped)
+        "IsToken" -> Right Filter.IsToken
+        "IsNonToken" -> Right (Filter.Not Filter.IsToken)
+        "HasAbility" -> fmap Filter.HasKeyword (Node.child n >>= keywordRule)
+        "DoesntHaveAbility" -> fmap (Filter.Not . Filter.HasKeyword) (Node.child n >>= keywordRule)
+        "HasNoAbilities" -> Right (Filter.Not Filter.HasAbility)
+        "Or" -> do
+          disjuncts <- Node.arguments n >>= traverse (permanents context)
+          Right (Filter.Or disjuncts)
+        _ -> Node.untranslated n
 
 -- | A target (CR 115.1) as the reference its instructions name it by and the
 -- slot it is chosen for.
 target :: Context -> Node.Node -> Translated TargetSlot.TargetSlot
-target context n = case Node.tag n of
-  "AnyTarget" -> Right (slot Pool.AnyTarget Nothing)
-  "TargetPermanent" -> Node.argument n >>= permanentSlot context
-  "UptoOneTargetPermanent" -> fmap (\s -> s {TargetSlot.count = printed 0 1}) (Node.argument n >>= permanentSlot context)
-  "NumberTargetPermanents" -> counted True
-  "UptoNumberTargetPermanents" -> counted False
-  "OneOrTwoTargetPermanents" -> fmap (\s -> s {TargetSlot.count = printed 1 2}) (Node.argument n >>= permanentSlot context)
-  "TargetPlayer" -> do
-    relation <- Node.argument n >>= players
-    filter' <- case relation of
-      PlayerRelation.AnyPlayer -> Right Nothing
-      PlayerRelation.Opponent -> Right (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)))
-      _ -> Node.untranslated n
-    Right (slot Pool.Players filter')
-  "TargetSpell" -> do
-    f <- Node.argument n >>= spells
-    Right (slot Pool.Spells f)
-  "TargetGraveyardCard" -> do
-    (scope, f) <- Node.argument n >>= graveyardCards
-    Right (slot (Pool.CardsInGraveyard scope) f)
-  "AnyTargetChosenAtRandom" -> atRandom "AnyTarget"
-  "TargetPermanentAtRandom" -> atRandom "TargetPermanent"
-  "TargetGraveyardCardAtRandom" -> atRandom "TargetGraveyardCard"
-  "TargetPlayerOrPermanent" -> do
-    (who, what) <- pair n
-    relation <- players who
-    f <- permanents context what
-    case (relation, f) of
-      (PlayerRelation.AnyPlayer, Filter.HasCardType CardType.Planeswalker) -> Right (slot Pool.PlayersAndPlaneswalkers Nothing)
-      (PlayerRelation.Opponent, Filter.HasCardType CardType.Planeswalker) -> Right (slot Pool.AnyTarget (Just (Filter.Or [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.HasCardType CardType.Planeswalker])))
-      _ -> Node.untranslated n
-  _ -> Node.untranslated n
-  where
-    -- The same slot filled by randomness (TargetSlot's selection).
-    atRandom tag = fmap (\s -> s {TargetSlot.selection = CardSelection.AtRandom}) (target context n {Node.tag = tag})
-    counted exactly = do
-      (amount, what) <- pair n
-      k <- Node.node amount >>= integer
-      most <- natural n k
-      s <- permanentSlot context what
-      Monad.when (most < 2) (Node.untranslated n)
-      Right s {TargetSlot.count = printed (if exactly then most else 0) most}
+target context n =
+  let -- The same slot filled by randomness (TargetSlot's selection).
+      atRandom tag = fmap (\s -> s {TargetSlot.selection = CardSelection.AtRandom}) (target context n {Node.tag = tag})
+      counted exactly = do
+        (amount, what) <- pair n
+        k <- Node.node amount >>= integer
+        most <- natural n k
+        s <- permanentSlot context what
+        Monad.when (most < 2) (Node.untranslated n)
+        Right s {TargetSlot.count = printed (if exactly then most else 0) most}
+   in case Node.tag n of
+        "AnyTarget" -> Right (slot Pool.AnyTarget Nothing)
+        "TargetPermanent" -> Node.argument n >>= permanentSlot context
+        "UptoOneTargetPermanent" -> fmap (\s -> s {TargetSlot.count = printed 0 1}) (Node.argument n >>= permanentSlot context)
+        "NumberTargetPermanents" -> counted True
+        "UptoNumberTargetPermanents" -> counted False
+        "OneOrTwoTargetPermanents" -> fmap (\s -> s {TargetSlot.count = printed 1 2}) (Node.argument n >>= permanentSlot context)
+        "TargetPlayer" -> do
+          relation <- Node.argument n >>= players
+          filter' <- case relation of
+            PlayerRelation.AnyPlayer -> Right Nothing
+            PlayerRelation.Opponent -> Right (Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)))
+            _ -> Node.untranslated n
+          Right (slot Pool.Players filter')
+        "TargetSpell" -> do
+          f <- Node.argument n >>= spells
+          Right (slot Pool.Spells f)
+        "TargetGraveyardCard" -> do
+          (scope, f) <- Node.argument n >>= graveyardCards
+          Right (slot (Pool.CardsInGraveyard scope) f)
+        "AnyTargetChosenAtRandom" -> atRandom "AnyTarget"
+        "TargetPermanentAtRandom" -> atRandom "TargetPermanent"
+        "TargetGraveyardCardAtRandom" -> atRandom "TargetGraveyardCard"
+        "TargetPlayerOrPermanent" -> do
+          (who, what) <- pair n
+          relation <- players who
+          f <- permanents context what
+          case (relation, f) of
+            (PlayerRelation.AnyPlayer, Filter.HasCardType CardType.Planeswalker) -> Right (slot Pool.PlayersAndPlaneswalkers Nothing)
+            (PlayerRelation.Opponent, Filter.HasCardType CardType.Planeswalker) -> Right (slot Pool.AnyTarget (Just (Filter.Or [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.HasCardType CardType.Planeswalker])))
+            _ -> Node.untranslated n
+        _ -> Node.untranslated n
 
 -- | The reference a target's instructions name it by, before any numbering.
 reference :: Node.Node -> Translated String
@@ -1943,21 +1945,21 @@ spells value = do
 -- | A description of spells or cards by their characteristics: card types,
 -- colours, supertypes and subtypes (CR 205).
 spellFilter :: Node.Node -> Translated Filter
-spellFilter n = case Node.tag n of
-  "IsCardtype" -> fmap Filter.HasCardType (Node.argument n >>= Common.asText >>= Ingest.enumWord "type")
-  "IsNonCardtype" -> fmap (Filter.Not . Filter.HasCardType) (Node.argument n >>= Common.asText >>= Ingest.enumWord "type")
-  "IsColor" -> fmap Filter.HasColor (Node.child n >>= colour)
-  "IsNonColor" -> fmap (Filter.Not . Filter.HasColor) (Node.child n >>= colour)
-  "IsSupertype" -> fmap Filter.HasSupertype (Node.argument n >>= Common.asText >>= Ingest.enumWord "supertype")
-  "IsCreatureType" -> subtype
-  "IsLandType" -> subtype
-  "IsArtifactType" -> subtype
-  "IsEnchantmentType" -> subtype
-  "And" -> fmap Filter.And (Node.arguments n >>= traverse (Node.node >=> spellFilter))
-  "Or" -> fmap Filter.Or (Node.arguments n >>= traverse (Node.node >=> spellFilter))
-  _ -> Node.untranslated n
-  where
-    subtype = fmap Filter.HasSubtype (Node.argument n >>= Common.asText >>= Ingest.enumWord "subtype")
+spellFilter n =
+  let subtype = fmap Filter.HasSubtype (Node.argument n >>= Common.asText >>= Ingest.enumWord "subtype")
+   in case Node.tag n of
+        "IsCardtype" -> fmap Filter.HasCardType (Node.argument n >>= Common.asText >>= Ingest.enumWord "type")
+        "IsNonCardtype" -> fmap (Filter.Not . Filter.HasCardType) (Node.argument n >>= Common.asText >>= Ingest.enumWord "type")
+        "IsColor" -> fmap Filter.HasColor (Node.child n >>= colour)
+        "IsNonColor" -> fmap (Filter.Not . Filter.HasColor) (Node.child n >>= colour)
+        "IsSupertype" -> fmap Filter.HasSupertype (Node.argument n >>= Common.asText >>= Ingest.enumWord "supertype")
+        "IsCreatureType" -> subtype
+        "IsLandType" -> subtype
+        "IsArtifactType" -> subtype
+        "IsEnchantmentType" -> subtype
+        "And" -> fmap Filter.And (Node.arguments n >>= traverse (Node.node >=> spellFilter))
+        "Or" -> fmap Filter.Or (Node.arguments n >>= traverse (Node.node >=> spellFilter))
+        _ -> Node.untranslated n
 
 -- | A description of cards in graveyards: whose graveyards (CR 404.1), and
 -- what else the cards are.

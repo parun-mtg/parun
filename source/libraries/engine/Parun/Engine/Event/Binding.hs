@@ -996,65 +996,65 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
 -- data/scenarios/card-trigger/cr-603-2c-witch-king-triggers-once-whoever-controls-the-damagers.json
 -- the whole.
 batchPartition :: TriggerCondition.TriggerCondition -> Map.Map SlotName.SlotName Binding.Type.Binding -> Seq.Seq (Either PlayerId.PlayerId ObjectId.ObjectId)
-batchPartition cond bindings = case cond of
-  -- One occurrence per damager: Noble Purpose's "a creature you control deals
-  -- combat damage" fires for each creature that connected in the CR 510.2 step,
-  -- and Spirit Link's "deals damage" for its host's one damage event. A Self
-  -- reading has one damager, the bearer, so the split leaves it whole, and a
-  -- trigger naming a recipient is batch-scoped only for the first time each
-  -- turn (Stensia) or for "one or more" (Briarbridge Patrol), split per
-  -- damager the same way.
-  TriggerCondition.DealsDamage _ -> object Binding.combatDamager
-  TriggerCondition.PermanentsDealDamageToPlayer _ -> seat Binding.damagersController <> seat Binding.triggerPlayer <> object Binding.became
-  -- CR 727.2's "one or more creatures A PLAYER controls": one occurrence per
-  -- damagers' controller. The damaged player is the holder, one seat already.
-  TriggerCondition.CreaturesDealtCombatDamageToInitiative -> seat Binding.damagersController
-  -- CR 603.2c: one occurrence per damaged player, and per damaged planeswalker
-  -- beside it -- Vengeful Pharaoh's ruling (2011-09-22) that damage to you and
-  -- a planeswalker you control at once triggers it twice.
-  -- data/scenarios/card-trigger/cr-603-2c-vengeful-pharaoh-triggers-once-for-you-and-once-per-planeswalker.json
-  -- proves the split.
-  -- OneOrMore is the whole batch (Fblthp, Impossibly Lost): its eventBindings
-  -- arm stamps neither key.
-  TriggerCondition.PlayerIsDealtDamage _ -> seat Binding.triggerPlayer <> object Binding.became
-  -- One occurrence per damaged permanent: Death Pits of Rath's "a creature is
-  -- dealt damage" destroys each creature a batch damaged, and Ripjaw Raptor's
-  -- Self reading has one. A whole batch (Magmatic Galleon's "one or more
-  -- creatures") stamps no `became`, so the split leaves it whole.
-  TriggerCondition.IsDealtDamage _ -> object Binding.became
-  -- CR 601.2c: one occurrence per targeting object, each its own announcement,
-  -- even where several land in one group -- Hive Mind's copies, made inside its
-  -- ForEach's bracket. data/scenarios/leyline-of-combustion-burns-once-per-hive-mind-copy.json
-  -- proves the split.
-  TriggerCondition.BecomesTargeted c | BecomesTargetedTrigger.batching c == Batching.OneOrMore -> object Binding.targetingObject
-  -- The branch that matched is the one that stamped, eventBindings' AnyOf arm's
-  -- reading.
-  TriggerCondition.AnyOf conditions -> Maybe.fromMaybe Seq.empty (List.find (not . Seq.null) (fmap (`batchPartition` bindings) conditions))
-  TriggerCondition.CausedBy narrowed -> batchPartition (CausedBy.condition narrowed) bindings
-  -- CR 508.3b / 603.2c: one occurrence per attacked player, however many
-  -- attacking players' BecameAttacked name them -- Garruk, Curse Breaker's
-  -- creatures attacking bob and carol in one declaration are two. A Source
-  -- subject stamps no player: its one target is the bearer.
-  -- data/scenarios/garruk-curse-breaker-triggers-once-per-opponent-attacked.json
-  -- proves the split.
-  TriggerCondition.Attacks (AttackTrigger.Attacked _) -> seat Binding.triggerPlayer
-  -- CR 603.2c: "a player discards one or more cards" is one occurrence per
-  -- discarder -- Tinybones, Pocket Nuisance's enters trigger making bob and
-  -- carol discard at once is two.
-  -- data/scenarios/tinybones-pocket-nuisance-makes-each-opponent-discard-and-pings-them-once-per-discarding-player.json
-  -- proves the split.
-  TriggerCondition.Discards _ -> seat Binding.triggerPlayer
-  -- CR 603.2c: a kind-free EachPermanent is one occurrence per permanent, and
-  -- per player (All Will Be One's ruling), its kinds' records joined
-  -- (batchBindings sums "that many"). A Self holder and an EachBatch stamp
-  -- neither key, so the split leaves them whole.
-  TriggerCondition.CountersChange _ -> object Binding.became <> seat Binding.triggerPlayer
-  -- A wildcard where batchScoped is exhaustive: a batch condition splits only
-  -- where an arm above says by what.
-  _ -> Seq.empty
-  where
-    seat slot = maybe Seq.empty (Seq.singleton . Left) (Map.lookup slot (Binding.playerSlots bindings))
-    object slot = maybe Seq.empty (Seq.singleton . Right) (Map.lookup slot (Binding.objectSlots bindings))
+batchPartition cond bindings =
+  let seat slot = maybe Seq.empty (Seq.singleton . Left) (Map.lookup slot (Binding.playerSlots bindings))
+      object slot = maybe Seq.empty (Seq.singleton . Right) (Map.lookup slot (Binding.objectSlots bindings))
+   in case cond of
+        -- One occurrence per damager: Noble Purpose's "a creature you control deals
+        -- combat damage" fires for each creature that connected in the CR 510.2 step,
+        -- and Spirit Link's "deals damage" for its host's one damage event. A Self
+        -- reading has one damager, the bearer, so the split leaves it whole, and a
+        -- trigger naming a recipient is batch-scoped only for the first time each
+        -- turn (Stensia) or for "one or more" (Briarbridge Patrol), split per
+        -- damager the same way.
+        TriggerCondition.DealsDamage _ -> object Binding.combatDamager
+        TriggerCondition.PermanentsDealDamageToPlayer _ -> seat Binding.damagersController <> seat Binding.triggerPlayer <> object Binding.became
+        -- CR 727.2's "one or more creatures A PLAYER controls": one occurrence per
+        -- damagers' controller. The damaged player is the holder, one seat already.
+        TriggerCondition.CreaturesDealtCombatDamageToInitiative -> seat Binding.damagersController
+        -- CR 603.2c: one occurrence per damaged player, and per damaged planeswalker
+        -- beside it -- Vengeful Pharaoh's ruling (2011-09-22) that damage to you and
+        -- a planeswalker you control at once triggers it twice.
+        -- data/scenarios/card-trigger/cr-603-2c-vengeful-pharaoh-triggers-once-for-you-and-once-per-planeswalker.json
+        -- proves the split.
+        -- OneOrMore is the whole batch (Fblthp, Impossibly Lost): its eventBindings
+        -- arm stamps neither key.
+        TriggerCondition.PlayerIsDealtDamage _ -> seat Binding.triggerPlayer <> object Binding.became
+        -- One occurrence per damaged permanent: Death Pits of Rath's "a creature is
+        -- dealt damage" destroys each creature a batch damaged, and Ripjaw Raptor's
+        -- Self reading has one. A whole batch (Magmatic Galleon's "one or more
+        -- creatures") stamps no `became`, so the split leaves it whole.
+        TriggerCondition.IsDealtDamage _ -> object Binding.became
+        -- CR 601.2c: one occurrence per targeting object, each its own announcement,
+        -- even where several land in one group -- Hive Mind's copies, made inside its
+        -- ForEach's bracket. data/scenarios/leyline-of-combustion-burns-once-per-hive-mind-copy.json
+        -- proves the split.
+        TriggerCondition.BecomesTargeted c | BecomesTargetedTrigger.batching c == Batching.OneOrMore -> object Binding.targetingObject
+        -- The branch that matched is the one that stamped, eventBindings' AnyOf arm's
+        -- reading.
+        TriggerCondition.AnyOf conditions -> Maybe.fromMaybe Seq.empty (List.find (not . Seq.null) (fmap (`batchPartition` bindings) conditions))
+        TriggerCondition.CausedBy narrowed -> batchPartition (CausedBy.condition narrowed) bindings
+        -- CR 508.3b / 603.2c: one occurrence per attacked player, however many
+        -- attacking players' BecameAttacked name them -- Garruk, Curse Breaker's
+        -- creatures attacking bob and carol in one declaration are two. A Source
+        -- subject stamps no player: its one target is the bearer.
+        -- data/scenarios/garruk-curse-breaker-triggers-once-per-opponent-attacked.json
+        -- proves the split.
+        TriggerCondition.Attacks (AttackTrigger.Attacked _) -> seat Binding.triggerPlayer
+        -- CR 603.2c: "a player discards one or more cards" is one occurrence per
+        -- discarder -- Tinybones, Pocket Nuisance's enters trigger making bob and
+        -- carol discard at once is two.
+        -- data/scenarios/tinybones-pocket-nuisance-makes-each-opponent-discard-and-pings-them-once-per-discarding-player.json
+        -- proves the split.
+        TriggerCondition.Discards _ -> seat Binding.triggerPlayer
+        -- CR 603.2c: a kind-free EachPermanent is one occurrence per permanent, and
+        -- per player (All Will Be One's ruling), its kinds' records joined
+        -- (batchBindings sums "that many"). A Self holder and an EachBatch stamp
+        -- neither key, so the split leaves them whole.
+        TriggerCondition.CountersChange _ -> object Binding.became <> seat Binding.triggerPlayer
+        -- A wildcard where batchScoped is exhaustive: a batch condition splits only
+        -- where an arm above says by what.
+        _ -> Seq.empty
 
 -- CR 603.2c's FIRST sentence, read back: a batch-scoped condition's trigger event
 -- is the whole Parun.Types.EventGroup (one `batchPartition` key's share of it),
@@ -1067,13 +1067,13 @@ batchPartition cond bindings = case cond of
 -- Parun.LeavesTriggerSpec's Rakshasa Vizier group proves the sum: two cards
 -- exiled from one graveyard in one group are two Moved events.
 batchBindings :: NonEmpty.NonEmpty (Map.Map SlotName.SlotName Binding.Type.Binding) -> Map.Map SlotName.SlotName Binding.Type.Binding
-batchBindings (first :| rest) = List.foldl' (Map.unionWith join) first rest
-  where
-    join a b =
-      (Binding.mergeBinding a b)
-        { Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
-          Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b
-        }
+batchBindings (first :| rest) =
+  let join a b =
+        (Binding.mergeBinding a b)
+          { Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
+            Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b
+          }
+   in List.foldl' (Map.unionWith join) first rest
 
 -- CR 509.3b / 509.3d: whether one end of a block is what the pair's Filter
 -- watches, as the event's own board sample shows it (`postEventView`, CR
@@ -1166,10 +1166,10 @@ admitsDeparture gs bearer you t departed =
 -- source's. `context` is the caller's, so the match arm can pass the delayed
 -- ability's slot objects (CR 603.7c).
 admittedPreventedSources :: Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> DamagePrevented.DamagePrevented -> Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Numeric.Natural.Natural)
-admittedPreventedSources context gs f = Map.filterWithKey admits . DamagePrevented.amounts
-  where
-    admits damager share =
-      sum share > 0 && maybe False (\view -> Filter.matches context (Count.lastZoned gs damager view) f) (Projection.viewWithLastKnown damager gs damager)
+admittedPreventedSources context gs f =
+  let admits damager share =
+        sum share > 0 && maybe False (\view -> Filter.matches context (Count.lastZoned gs damager view) f) (Projection.viewWithLastKnown damager gs damager)
+   in Map.filterWithKey admits . DamagePrevented.amounts
 
 -- The attackers the declaring players declared that the Filter admits, CR
 -- 508.3c's "a creature that player controls" read off the declaration's
@@ -1177,9 +1177,9 @@ admittedPreventedSources context gs f = Map.filterWithKey admits . DamagePrevent
 -- views it, framed by the bearer: each of Count.declaredThisCombat, so one that
 -- left after the attack is counted.
 admittedAttackers :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> (PlayerId.PlayerId -> Bool) -> Seq.Seq ObjectId.ObjectId
-admittedAttackers board gs bearer you f declaring = Seq.fromList (Map.keys (Map.filterWithKey admits (declarations gs)))
-  where
-    admits oid d = declaring (AttackerDeclared.attackingPlayer d) && admitsAttacker board gs bearer you f oid
+admittedAttackers board gs bearer you f declaring =
+  let admits oid d = declaring (AttackerDeclared.attackingPlayer d) && admitsAttacker board gs bearer you f oid
+   in Seq.fromList (Map.keys (Map.filterWithKey admits (declarations gs)))
 
 -- CR 508.3d / 805.10b: whose declared attackers a Declaration trigger reads off
 -- `attacker`'s GameEvent.AttackersDeclared: that player's, or, where the
@@ -1354,25 +1354,25 @@ entersSlots t = case EntersTrigger.permanent t of
 -- attacking? Only a conjunct proves it: under Or or Not a match need not be
 -- attacking.
 entersAttacking :: EntersTrigger.EntersTrigger -> Filter.Type.Filter keyword -> Bool
-entersAttacking t f = EntersTrigger.batching t == Batching.EachOccurrence && requiresAttacking f
-  where
-    requiresAttacking g = case g of
-      Filter.Type.IsAttacking _ -> True
-      Filter.Type.And gs -> any requiresAttacking gs
-      _ -> False
+entersAttacking t f =
+  let requiresAttacking g = case g of
+        Filter.Type.IsAttacking _ -> True
+        Filter.Type.And gs -> any requiresAttacking gs
+        _ -> False
+   in EntersTrigger.batching t == Batching.EachOccurrence && requiresAttacking f
 
 -- CR 603.6a: entersSlots, stamped off the entry eventBindings was reached past.
 entersBindings :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> EntersTrigger.EntersTrigger -> ZoneChange.ZoneChange -> Map.Map SlotName.SlotName Binding.Type.Binding
-entersBindings board gs t zc = case EntersTrigger.permanent t of
-  ActingPermanent.Self -> maybe Map.empty (`Binding.setAttachedHost` Map.empty) (Game.hostWithLastKnown entrant gs)
-  ActingPermanent.Matching f -> case EntersTrigger.batching t of
-    Batching.EachOccurrence ->
-      maybe id Binding.setTriggerPlayer (Filter.controller =<< postEventView board gs entrant)
-        . (if entersAttacking t f then Binding.setAttackingCreature entrant else id)
-        $ Binding.setBecame entrant Map.empty
-    Batching.OneOrMore -> Binding.setBecameGroup (Seq.singleton entrant) Map.empty
-  where
-    entrant = ZoneChange.object zc
+entersBindings board gs t zc =
+  let entrant = ZoneChange.object zc
+   in case EntersTrigger.permanent t of
+        ActingPermanent.Self -> maybe Map.empty (`Binding.setAttachedHost` Map.empty) (Game.hostWithLastKnown entrant gs)
+        ActingPermanent.Matching f -> case EntersTrigger.batching t of
+          Batching.EachOccurrence ->
+            maybe id Binding.setTriggerPlayer (Filter.controller =<< postEventView board gs entrant)
+              . (if entersAttacking t f then Binding.setAttackingCreature entrant else id)
+              $ Binding.setBecame entrant Map.empty
+          Batching.OneOrMore -> Binding.setBecameGroup (Seq.singleton entrant) Map.empty
 
 -- CR 601.2c / 603.2c: which slots a becomes-targeted trigger binds on every
 -- match (eventBindingSlots' floor) and which only sometimes. Every one binds the
@@ -1408,15 +1408,15 @@ entersBindings board gs t zc = case EntersTrigger.permanent t of
 -- Leyline scenario's Aethersnatch proves it. The targeting object is what
 -- batchPartition splits a group by.
 becomesTargetedSlots :: BecomesTargetedTrigger.BecomesTargetedTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
-becomesTargetedSlots c = case (BecomesTargetedTrigger.batching c, TargetedSubject.permanentOf subject) of
-  (Batching.OneOrMore, _) -> (Set.fromList [Binding.targetingObject, Binding.triggerPlayer], Set.empty)
-  (Batching.EachOccurrence, Nothing) -> (Set.singleton Binding.targetingObject, Set.empty)
-  (Batching.EachOccurrence, Just ActingPermanent.Self) -> (Set.singleton Binding.targetingObject, Set.empty)
-  (Batching.EachOccurrence, Just (ActingPermanent.Matching _))
-    | Maybe.isJust (TargetedSubject.playerOf subject) -> (Set.singleton Binding.targetingObject, Set.singleton Binding.became)
-    | otherwise -> (Set.fromList [Binding.became, Binding.targetingObject], Set.empty)
-  where
-    subject = BecomesTargetedTrigger.subject c
+becomesTargetedSlots c =
+  let subject = BecomesTargetedTrigger.subject c
+   in case (BecomesTargetedTrigger.batching c, TargetedSubject.permanentOf subject) of
+        (Batching.OneOrMore, _) -> (Set.fromList [Binding.targetingObject, Binding.triggerPlayer], Set.empty)
+        (Batching.EachOccurrence, Nothing) -> (Set.singleton Binding.targetingObject, Set.empty)
+        (Batching.EachOccurrence, Just ActingPermanent.Self) -> (Set.singleton Binding.targetingObject, Set.empty)
+        (Batching.EachOccurrence, Just (ActingPermanent.Matching _))
+          | Maybe.isJust (TargetedSubject.playerOf subject) -> (Set.singleton Binding.targetingObject, Set.singleton Binding.became)
+          | otherwise -> (Set.fromList [Binding.became, Binding.targetingObject], Set.empty)
 
 -- CR 601.2c / 603.2c: becomesTargetedSlots, stamped off the announcement
 -- eventBindings was reached past.
@@ -1497,63 +1497,63 @@ turnedFaceUpSlots subject = case subject of
 -- information. No singular slot: one naming one of several departed permanents
 -- is no partial binding but a wrong one.
 leavesSlots :: LeavesTrigger.LeavesTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
-leavesSlots t
-  | LeavesTrigger.batching t == Batching.OneOrMore = case LeavesTrigger.permanent t of
-      LeavingPermanent.Matching _ -> (Set.singleton Binding.departedPermanent, Set.empty)
-      LeavingPermanent.Bound _ -> (Set.singleton Binding.departedPermanent, Set.empty)
-      LeavingPermanent.Chosen -> (Set.singleton Binding.departedPermanent, Set.empty)
-      LeavingPermanent.Self -> (Set.empty, Set.empty)
-      LeavingPermanent.Attached -> (Set.empty, Set.empty)
-      LeavingPermanent.Haunted -> (Set.empty, Set.empty)
-  | otherwise = case LeavesTrigger.permanent t of
-      LeavingPermanent.Haunted -> (Set.empty, Set.empty)
-      LeavingPermanent.Attached ->
-        let (always, sometimes) = arrival Binding.departedCard
-         in if Set.null destinations
-              then (Set.insert Binding.departedPermanent always, Set.insert Binding.became sometimes)
-              else (Set.union (Set.fromList [Binding.became, Binding.departedPermanent]) always, sometimes)
-      LeavingPermanent.Self -> arrival Binding.became
-      LeavingPermanent.Matching _ -> bystander
-      LeavingPermanent.Bound _ -> bystander
-      LeavingPermanent.Chosen -> bystander
-  where
-    destinations = LeavesTrigger.destinations t
-    public = fmap (not . Game.isHiddenZone . OwnedZone.zone) (Set.toList destinations)
-    arrival slot
-      | not (null public) && and public = (Set.singleton slot, Set.empty)
-      | null public || or public = (Set.empty, Set.singleton slot)
-      | otherwise = (Set.empty, Set.empty)
-    bystander = let (always, sometimes) = arrival Binding.became in (Set.union (Set.fromList [Binding.departedPermanent, Binding.triggerPlayer]) always, sometimes)
+leavesSlots t =
+  let destinations = LeavesTrigger.destinations t
+      public = fmap (not . Game.isHiddenZone . OwnedZone.zone) (Set.toList destinations)
+      arrival slot
+        | not (null public) && and public = (Set.singleton slot, Set.empty)
+        | null public || or public = (Set.empty, Set.singleton slot)
+        | otherwise = (Set.empty, Set.empty)
+      bystander = let (always, sometimes) = arrival Binding.became in (Set.union (Set.fromList [Binding.departedPermanent, Binding.triggerPlayer]) always, sometimes)
+   in if LeavesTrigger.batching t == Batching.OneOrMore
+        then case LeavesTrigger.permanent t of
+          LeavingPermanent.Matching _ -> (Set.singleton Binding.departedPermanent, Set.empty)
+          LeavingPermanent.Bound _ -> (Set.singleton Binding.departedPermanent, Set.empty)
+          LeavingPermanent.Chosen -> (Set.singleton Binding.departedPermanent, Set.empty)
+          LeavingPermanent.Self -> (Set.empty, Set.empty)
+          LeavingPermanent.Attached -> (Set.empty, Set.empty)
+          LeavingPermanent.Haunted -> (Set.empty, Set.empty)
+        else case LeavesTrigger.permanent t of
+          LeavingPermanent.Haunted -> (Set.empty, Set.empty)
+          LeavingPermanent.Attached ->
+            let (always, sometimes) = arrival Binding.departedCard
+             in if Set.null destinations
+                  then (Set.insert Binding.departedPermanent always, Set.insert Binding.became sometimes)
+                  else (Set.union (Set.fromList [Binding.became, Binding.departedPermanent]) always, sometimes)
+          LeavingPermanent.Self -> arrival Binding.became
+          LeavingPermanent.Matching _ -> bystander
+          LeavingPermanent.Bound _ -> bystander
+          LeavingPermanent.Chosen -> bystander
 
 -- CR 603.6c: leavesSlots, stamped. `bearerBecame` is the bearer's own CR 400.7f
 -- arrival, which an Attached subject binds as `became` in place of the event's
 -- arrivals. eventBindings is reached only past a match, so the event is one
 -- the trigger admitted.
 leavesBindings :: GameState.GameState -> Maybe ObjectId.ObjectId -> LeavesTrigger.LeavesTrigger -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
-leavesBindings gs bearerBecame t event
-  | LeavesTrigger.batching t == Batching.OneOrMore = case (LeavesTrigger.permanent t, event) of
-      (LeavingPermanent.Self, _) -> Map.empty
-      (LeavingPermanent.Attached, _) -> Map.empty
-      (LeavingPermanent.Haunted, _) -> Map.empty
-      (_, GameEvent.Moved m) -> group (ZoneChange.departed (Moved.change m))
-      (_, GameEvent.LeftTheGame l) -> group (LeftTheGame.object l)
-      _ -> Map.empty
-  | otherwise = case (LeavesTrigger.permanent t, event) of
-      (LeavingPermanent.Haunted, _) -> Map.empty
-      (LeavingPermanent.Attached, GameEvent.Moved m) -> Binding.setDepartedPermanent (ZoneChange.departed (Moved.change m)) (arrival Binding.departedCard m aura)
-      (LeavingPermanent.Attached, GameEvent.LeftTheGame l) -> Binding.setDepartedPermanent (LeftTheGame.object l) aura
-      (LeavingPermanent.Self, GameEvent.Moved m) -> arrival Binding.became m Map.empty
-      (LeavingPermanent.Self, _) -> Map.empty
-      (_, GameEvent.Moved m) -> departed (ZoneChange.departed (Moved.change m)) (arrival Binding.became m Map.empty)
-      (_, GameEvent.LeftTheGame l) -> departed (LeftTheGame.object l) Map.empty
-      _ -> Map.empty
-  where
-    aura = maybe Map.empty (`Binding.setBecame` Map.empty) bearerBecame
-    arrival slot m
-      | Game.isHiddenZone (ZoneChange.to (Moved.change m)) = id
-      | otherwise = setArrivals slot m
-    departed oid = maybe id (Binding.setTriggerPlayer . LastKnown.owner) (Game.lastKnownOf oid gs) . Binding.setDepartedPermanent oid
-    group oid = Map.singleton Binding.departedPermanent (Binding.toObjects (Seq.singleton oid))
+leavesBindings gs bearerBecame t event =
+  let aura = maybe Map.empty (`Binding.setBecame` Map.empty) bearerBecame
+      arrival slot m
+        | Game.isHiddenZone (ZoneChange.to (Moved.change m)) = id
+        | otherwise = setArrivals slot m
+      departed oid = maybe id (Binding.setTriggerPlayer . LastKnown.owner) (Game.lastKnownOf oid gs) . Binding.setDepartedPermanent oid
+      group oid = Map.singleton Binding.departedPermanent (Binding.toObjects (Seq.singleton oid))
+   in if LeavesTrigger.batching t == Batching.OneOrMore
+        then case (LeavesTrigger.permanent t, event) of
+          (LeavingPermanent.Self, _) -> Map.empty
+          (LeavingPermanent.Attached, _) -> Map.empty
+          (LeavingPermanent.Haunted, _) -> Map.empty
+          (_, GameEvent.Moved m) -> group (ZoneChange.departed (Moved.change m))
+          (_, GameEvent.LeftTheGame l) -> group (LeftTheGame.object l)
+          _ -> Map.empty
+        else case (LeavesTrigger.permanent t, event) of
+          (LeavingPermanent.Haunted, _) -> Map.empty
+          (LeavingPermanent.Attached, GameEvent.Moved m) -> Binding.setDepartedPermanent (ZoneChange.departed (Moved.change m)) (arrival Binding.departedCard m aura)
+          (LeavingPermanent.Attached, GameEvent.LeftTheGame l) -> Binding.setDepartedPermanent (LeftTheGame.object l) aura
+          (LeavingPermanent.Self, GameEvent.Moved m) -> arrival Binding.became m Map.empty
+          (LeavingPermanent.Self, _) -> Map.empty
+          (_, GameEvent.Moved m) -> departed (ZoneChange.departed (Moved.change m)) (arrival Binding.became m Map.empty)
+          (_, GameEvent.LeftTheGame l) -> departed (LeftTheGame.object l) Map.empty
+          _ -> Map.empty
 
 -- CR 508.3b / 508.3e: the creatures declared attacking the event's target, for
 -- 508.3e only the attacking player's (Garruk, Curse Breaker's "those
@@ -1561,12 +1561,12 @@ leavesBindings gs bearerBecame t event
 -- Warlord's "Merfolk you control"), each off Count.declaredThisCombat as
 -- admittedAttackers reads them.
 attackedBy :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackedTrigger.AttackedTrigger -> BecameAttacked.BecameAttacked -> Seq.Seq ObjectId.ObjectId
-attackedBy board gs bearer you t (BecameAttacked.MkBecameAttacked attacker target) = Seq.fromList (Map.keys (Map.filterWithKey admits (declarations gs)))
-  where
-    admits oid d =
-      AttackerDeclared.target d == target
-        && (Maybe.isNothing (AttackedTrigger.attacker t) || AttackerDeclared.attackingPlayer d == attacker)
-        && maybe True (\count -> admitsAttacker board gs bearer you (AttackCount.filter count) oid) (AttackedTrigger.attackers t)
+attackedBy board gs bearer you t (BecameAttacked.MkBecameAttacked attacker target) =
+  let admits oid d =
+        AttackerDeclared.target d == target
+          && (Maybe.isNothing (AttackedTrigger.attacker t) || AttackerDeclared.attackingPlayer d == attacker)
+          && maybe True (\count -> admitsAttacker board gs bearer you (AttackCount.filter count) oid) (AttackedTrigger.attackers t)
+   in Seq.fromList (Map.keys (Map.filterWithKey admits (declarations gs)))
 
 -- Count.declaredThisCombat, keyed by the creature.
 declarations :: GameState.GameState -> Map.Map ObjectId.ObjectId AttackerDeclared.AttackerDeclared
@@ -2191,26 +2191,25 @@ eventBindingSlotsSometimes cond = case cond of
 -- it names none.
 damageSlots :: DamageTrigger.DamageTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 damageSlots watched =
-  ( Set.fromList
-      ( [Binding.combatDamager, Binding.eventAmount]
-          <> ( do
-                 Monad.guard players
-                 Monad.guard (not permanents)
-                 [Binding.triggerPlayer]
-             )
-          <> (Monad.guard (permanents && not players) *> [Binding.became])
-      ),
-    Set.fromList
-      (Monad.guard (players && permanents) *> [Binding.triggerPlayer, Binding.became])
-  )
-  where
-    (players, permanents) = namesRecipients watched
+  let (players, permanents) = namesRecipients watched
+   in ( Set.fromList
+          ( [Binding.combatDamager, Binding.eventAmount]
+              <> ( do
+                     Monad.guard players
+                     Monad.guard (not permanents)
+                     [Binding.triggerPlayer]
+                 )
+              <> (Monad.guard (permanents && not players) *> [Binding.became])
+          ),
+        Set.fromList
+          (Monad.guard (players && permanents) *> [Binding.triggerPlayer, Binding.became])
+      )
 
 -- Whether a DealsDamage trigger names a player recipient, and a permanent one.
 namesRecipients :: DamageTrigger.DamageTrigger -> (Bool, Bool)
-namesRecipients watched = (any isPlayer recipients, not (all isPlayer recipients))
-  where
-    recipients = Set.toList (DamageTrigger.recipients watched)
-    isPlayer r = case r of
-      DamageRecipient.Player _ -> True
-      DamageRecipient.Permanent {} -> False
+namesRecipients watched =
+  let recipients = Set.toList (DamageTrigger.recipients watched)
+      isPlayer r = case r of
+        DamageRecipient.Player _ -> True
+        DamageRecipient.Permanent {} -> False
+   in (any isPlayer recipients, not (all isPlayer recipients))

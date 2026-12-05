@@ -227,90 +227,90 @@ new named =
 -- | The builder after an event, the value typed being `typed`. Save, Leave,
 -- and Back with nothing changed are the shell's to carry out.
 update :: Event -> Text.Text -> Builder -> Builder
-update event typed builder = case event of
-  MkSearch -> withQuery (\q -> q {CardIndex.text = typed})
-  MkToggleColour c -> withQuery (\q -> q {CardIndex.wanted = toggle c (CardIndex.wanted q)})
-  MkToggleKind k -> withQuery (\q -> q {CardIndex.kinds = toggle k (CardIndex.kinds q)})
-  MkValue -> withQuery (\q -> q {CardIndex.valued = Read.readMaybe (Text.unpack typed)})
-  MkMore -> builder {showing = showing builder + CardIndex.cap}
-  MkAdd section card
-    | section == DeckList.Side, pooledSide builder -> builder
-    | Just most <- limitOf builder section card, Map.findWithDefault 0 card (zoneOf section builder) >= most -> builder
-    -- A card added answers a save refused for want of any.
-    | otherwise -> withZone section (Map.insertWith (+) card 1 (zoneOf section builder)) builder {saveProblems = [], recent = take recentShown ((section, card) : List.delete (section, card) (recent builder))}
-  MkRemove section card -> withZone section (Map.update (\n -> if n <= 1 then Nothing else Just (n - 1)) card (zoneOf section builder)) builder
-  MkTarget section -> builder {target = section}
-  MkChoose section card colour -> case choiceOf builder section card of
-    Just choice ->
-      let before = chosenFor section card builder
-          toggled
-            | Set.member colour before = Set.delete colour before
-            -- CR 903.4b: one colour, which another replaces.
-            | DeckList.colorCount choice == 1 = Set.singleton colour
-            -- CR 207.5: two colours, and no more.
-            | Set.size before >= DeckList.colorCount choice = before
-            | otherwise = Set.insert colour before
-       in builder {chosen = if Set.null toggled then Map.delete (section, card) (chosen builder) else Map.insert (section, card) (choice, toggled) (chosen builder)}
-    Nothing -> builder
-  MkRead card -> builder {reading = Just card}
-  MkCloseCard -> builder {reading = Nothing}
-  MkFormat ->
-    let changed = builder {format = typed}
-     in -- A held pool makes a Limited deck's sideboard (CR 100.4b), which then
-        -- takes the sideboard's cards.
-        if pooledSide changed
-          then
-            (withZone DeckList.Side Map.empty changed)
-              { pool = fmap (Map.unionWith (+) (zoneOf DeckList.Side builder)) (pool builder),
-                target = if target builder == DeckList.Side then DeckList.Main else target builder
-              }
-          else changed
-  MkSaveName -> builder {saveName = typed, saveProblems = []}
-  MkSave -> builder
-  MkBack -> builder {leaving = dirty builder}
-  MkStay -> builder {leaving = False}
-  MkLeave -> builder
-  MkPoolChoice
-    | Text.null typed -> builder {scope = MkEveryCard, showing = CardIndex.cap, pasting = Nothing, poolProblems = []}
-    | typed == Text.pack "pool", Maybe.isJust (pool builder) -> builder {scope = MkPoolCards, showing = CardIndex.cap, pasting = Nothing, poolProblems = []}
-    | typed == Text.pack "paste" -> builder {pasting = Just (Maybe.fromMaybe Text.empty (pasting builder)), poolProblems = []}
-    | otherwise -> builder
-  MkPoolText -> builder {pasting = Just typed}
-  MkUsePool -> case pasting builder of
-    Just text ->
-      let named = entriesOf (Text.lines text)
-          unknown =
-            Set.toList
-              ( Set.fromList
-                  (fmap (\(card, _) -> CardName.unwrap card) (filter (\(card, _) -> Map.notMember (foldName card) (aliases builder)) named))
-              )
-       in case () of
-            _
-              | Map.null (aliases builder) -> builder {poolProblems = [Text.pack "The cards are still loading; try again in a moment."]}
-              | null named -> builder {poolProblems = [Text.pack "The pool names no cards."]}
-              | not (null unknown) -> builder {poolProblems = fmap (\card -> Text.pack "No card is named " <> card <> Text.singleton '.') unknown}
-              | otherwise ->
-                  (withZone DeckList.Side Map.empty builder)
-                    { pool = Just (Map.fromListWith (+) (fmap (Bifunctor.first (canonical builder)) named)),
-                      scope = MkPoolCards,
-                      showing = CardIndex.cap,
-                      format = Text.pack "limited",
-                      least = Nothing,
-                      suffixes = Map.filterWithKey (\(section, _) _ -> section /= DeckList.Side) (suffixes builder),
-                      chosen = Map.filterWithKey (\(section, _) _ -> section /= DeckList.Side) (chosen builder),
-                      target = if target builder == DeckList.Side then DeckList.Main else target builder,
-                      pasting = Nothing,
-                      poolProblems = []
+update event typed builder =
+  let withQuery f = builder {query = f (query builder), showing = CardIndex.cap}
+      toggle :: (Ord a) => a -> Set.Set a -> Set.Set a
+      toggle x xs = if Set.member x xs then Set.delete x xs else Set.insert x xs
+   in case event of
+        MkSearch -> withQuery (\q -> q {CardIndex.text = typed})
+        MkToggleColour c -> withQuery (\q -> q {CardIndex.wanted = toggle c (CardIndex.wanted q)})
+        MkToggleKind k -> withQuery (\q -> q {CardIndex.kinds = toggle k (CardIndex.kinds q)})
+        MkValue -> withQuery (\q -> q {CardIndex.valued = Read.readMaybe (Text.unpack typed)})
+        MkMore -> builder {showing = showing builder + CardIndex.cap}
+        MkAdd section card
+          | section == DeckList.Side, pooledSide builder -> builder
+          | Just most <- limitOf builder section card, Map.findWithDefault 0 card (zoneOf section builder) >= most -> builder
+          -- A card added answers a save refused for want of any.
+          | otherwise -> withZone section (Map.insertWith (+) card 1 (zoneOf section builder)) builder {saveProblems = [], recent = take recentShown ((section, card) : List.delete (section, card) (recent builder))}
+        MkRemove section card -> withZone section (Map.update (\n -> if n <= 1 then Nothing else Just (n - 1)) card (zoneOf section builder)) builder
+        MkTarget section -> builder {target = section}
+        MkChoose section card colour -> case choiceOf builder section card of
+          Just choice ->
+            let before = chosenFor section card builder
+                toggled
+                  | Set.member colour before = Set.delete colour before
+                  -- CR 903.4b: one colour, which another replaces.
+                  | DeckList.colorCount choice == 1 = Set.singleton colour
+                  -- CR 207.5: two colours, and no more.
+                  | Set.size before >= DeckList.colorCount choice = before
+                  | otherwise = Set.insert colour before
+             in builder {chosen = if Set.null toggled then Map.delete (section, card) (chosen builder) else Map.insert (section, card) (choice, toggled) (chosen builder)}
+          Nothing -> builder
+        MkRead card -> builder {reading = Just card}
+        MkCloseCard -> builder {reading = Nothing}
+        MkFormat ->
+          let changed = builder {format = typed}
+           in -- A held pool makes a Limited deck's sideboard (CR 100.4b), which then
+              -- takes the sideboard's cards.
+              if pooledSide changed
+                then
+                  (withZone DeckList.Side Map.empty changed)
+                    { pool = fmap (Map.unionWith (+) (zoneOf DeckList.Side builder)) (pool builder),
+                      target = if target builder == DeckList.Side then DeckList.Main else target builder
                     }
-    Nothing -> builder
-  MkClosePool -> builder {pasting = Nothing, poolProblems = []}
-  MkDropPool -> builder {pool = Nothing, scope = if scope builder == MkPoolCards then MkEveryCard else scope builder}
-  MkToggleFilters -> builder {filtersOpen = not (filtersOpen builder)}
-  MkToggleDeck -> builder {deckShown = not (deckShown builder)}
-  where
-    withQuery f = builder {query = f (query builder), showing = CardIndex.cap}
-    toggle :: (Ord a) => a -> Set.Set a -> Set.Set a
-    toggle x xs = if Set.member x xs then Set.delete x xs else Set.insert x xs
+                else changed
+        MkSaveName -> builder {saveName = typed, saveProblems = []}
+        MkSave -> builder
+        MkBack -> builder {leaving = dirty builder}
+        MkStay -> builder {leaving = False}
+        MkLeave -> builder
+        MkPoolChoice
+          | Text.null typed -> builder {scope = MkEveryCard, showing = CardIndex.cap, pasting = Nothing, poolProblems = []}
+          | typed == Text.pack "pool", Maybe.isJust (pool builder) -> builder {scope = MkPoolCards, showing = CardIndex.cap, pasting = Nothing, poolProblems = []}
+          | typed == Text.pack "paste" -> builder {pasting = Just (Maybe.fromMaybe Text.empty (pasting builder)), poolProblems = []}
+          | otherwise -> builder
+        MkPoolText -> builder {pasting = Just typed}
+        MkUsePool -> case pasting builder of
+          Just text ->
+            let named = entriesOf (Text.lines text)
+                unknown =
+                  Set.toList
+                    ( Set.fromList
+                        (fmap (\(card, _) -> CardName.unwrap card) (filter (\(card, _) -> Map.notMember (foldName card) (aliases builder)) named))
+                    )
+             in case () of
+                  _
+                    | Map.null (aliases builder) -> builder {poolProblems = [Text.pack "The cards are still loading; try again in a moment."]}
+                    | null named -> builder {poolProblems = [Text.pack "The pool names no cards."]}
+                    | not (null unknown) -> builder {poolProblems = fmap (\card -> Text.pack "No card is named " <> card <> Text.singleton '.') unknown}
+                    | otherwise ->
+                        (withZone DeckList.Side Map.empty builder)
+                          { pool = Just (Map.fromListWith (+) (fmap (Bifunctor.first (canonical builder)) named)),
+                            scope = MkPoolCards,
+                            showing = CardIndex.cap,
+                            format = Text.pack "limited",
+                            least = Nothing,
+                            suffixes = Map.filterWithKey (\(section, _) _ -> section /= DeckList.Side) (suffixes builder),
+                            chosen = Map.filterWithKey (\(section, _) _ -> section /= DeckList.Side) (chosen builder),
+                            target = if target builder == DeckList.Side then DeckList.Main else target builder,
+                            pasting = Nothing,
+                            poolProblems = []
+                          }
+          Nothing -> builder
+        MkClosePool -> builder {pasting = Nothing, poolProblems = []}
+        MkDropPool -> builder {pool = Nothing, scope = if scope builder == MkPoolCards then MkEveryCard else scope builder}
+        MkToggleFilters -> builder {filtersOpen = not (filtersOpen builder)}
+        MkToggleDeck -> builder {deckShown = not (deckShown builder)}
 
 -- | How many of the cards last added a narrow screen's summary names.
 recentShown :: Int
@@ -347,18 +347,18 @@ checked found named builder = builder {problems = found, flagged = named}
 -- | A card's lines holding this many copies: copies added go on the first,
 -- copies removed come off the last.
 fitted :: Natural.Natural -> [(Text.Text, Natural.Natural)] -> [(Text.Text, Natural.Natural)]
-fitted n parts
-  | n >= total = case parts of
-      (suffix, k) : more -> (suffix, k + n - total) : more
-      [] -> [(Text.empty, n)]
-  | otherwise = reverse (trimmed (total - n) (reverse parts))
-  where
-    total = sum (fmap snd parts)
-    trimmed d xs = case xs of
-      (suffix, k) : more
-        | k > d -> (suffix, k - d) : more
-        | otherwise -> trimmed (d - k) more
-      [] -> []
+fitted n parts =
+  let total = sum (fmap snd parts)
+      trimmed d xs = case xs of
+        (suffix, k) : more
+          | k > d -> (suffix, k - d) : more
+          | otherwise -> trimmed (d - k) more
+        [] -> []
+   in if n >= total
+        then case parts of
+          (suffix, k) : more -> (suffix, k + n - total) : more
+          [] -> [(Text.empty, n)]
+        else reverse (trimmed (total - n) (reverse parts))
 
 -- | The builder once saved as this deck.
 saved :: Text.Text -> Builder -> Builder
@@ -368,12 +368,12 @@ saved name builder = builder {savedAs = Just name, baseline = snapshot builder, 
 -- cards its lines name, in the order written.
 kept :: Builder -> [(DeckList.Section, Natural.Natural)]
 kept builder =
-  let step acc raw = case (DeckList.sectionNamed line, acc) of
-        (Just section, _) -> (section, 0) : acc
-        (Nothing, (section, n) : older) | not (Text.null line), Just (more, _, _, _) <- DeckList.entryOf line -> (section, n + more) : older
-        _ -> acc
-        where
-          line = Text.strip raw
+  let step acc raw =
+        let line = Text.strip raw
+         in case (DeckList.sectionNamed line, acc) of
+              (Just section, _) -> (section, 0) : acc
+              (Nothing, (section, n) : older) | not (Text.null line), Just (more, _, _, _) <- DeckList.entryOf line -> (section, n + more) : older
+              _ -> acc
    in reverse (List.foldl' step [] (rest builder))
 
 -- | Whether the deck, its choices, format or pool differ from when it was

@@ -28,32 +28,31 @@ botPlay (level, style) = (Opponent.budgetAt level PlayOptions.budget, Opponent.w
 -- menus' ids ending in `suffix`.
 botView :: String -> e -> e -> (Difficulty.Difficulty, Persona.Persona) -> Html.Html e
 botView suffix pickLevel pickStyle (level, style) =
-  Element.el
-    "div"
-    ["bot-settings"]
-    []
-    [ Element.el "label" [] [Element.attr "for" (Text.pack levelId)] [Element.string "Level"],
-      choice levelId "bot-difficulty" pickLevel Opponent.difficultyName level,
-      Element.el "label" [] [Element.attr "for" (Text.pack styleId)] [Element.string "Style"],
-      choice styleId "bot-persona" pickStyle Opponent.personaName style
-    ]
-  where
-    levelId = "bot-difficulty-" <> suffix
-    styleId = "bot-persona-" <> suffix
-    choice :: (Bounded a, Enum a, Eq a) => String -> String -> e -> (a -> (String, String)) -> a -> Html.Html e
-    choice field kind event nameOf current =
-      Element.el
-        "select"
-        [kind, "deck-menu"]
-        [Element.attr "id" (Text.pack field), Element.on "change" event]
-        ( do
-            option <- [minBound .. maxBound]
-            let (value, label) = nameOf option
-            pure
-              ( Element.el
-                  "option"
-                  []
-                  ([Element.attr "value" (Text.pack value)] <> (Monad.guard (option == current) *> [Element.attr "selected" Text.empty]))
-                  [Element.string label]
-              )
-        )
+  let levelId = "bot-difficulty-" <> suffix
+      styleId = "bot-persona-" <> suffix
+      choice :: (Bounded a, Enum a, Eq a) => String -> String -> e -> (a -> (String, String)) -> a -> Html.Html e
+      choice field kind event nameOf current =
+        Element.el
+          "select"
+          [kind, "deck-menu"]
+          [Element.attr "id" (Text.pack field), Element.on "change" event]
+          ( do
+              option <- [minBound .. maxBound]
+              let (value, label) = nameOf option
+              pure
+                ( Element.el
+                    "option"
+                    []
+                    ([Element.attr "value" (Text.pack value)] <> (Monad.guard (option == current) *> [Element.attr "selected" Text.empty]))
+                    [Element.string label]
+                )
+          )
+   in Element.el
+        "div"
+        ["bot-settings"]
+        []
+        [ Element.el "label" [] [Element.attr "for" (Text.pack levelId)] [Element.string "Level"],
+          choice levelId "bot-difficulty" pickLevel Opponent.difficultyName level,
+          Element.el "label" [] [Element.attr "for" (Text.pack styleId)] [Element.string "Style"],
+          choice styleId "bot-persona" pickStyle Opponent.personaName style
+        ]

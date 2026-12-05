@@ -283,24 +283,23 @@ civil days =
 -- their colours, its last turn and its date, then `actions`.
 row :: Game -> [Html.Html msg] -> Html.Html msg
 row game actions =
-  Element.el
-    "li"
-    ["game-row"]
-    []
-    [ Element.el "span" ["result", tone] [] [Element.string (outcome game)],
-      Element.el
-        "div"
-        ["game-row-text"]
+  let tone = case verdict game of
+        Ending.MkWon -> "won"
+        Ending.MkLost -> "lost"
+        _ -> "drawn"
+      seatOf seat = Element.el "span" ["game-row-deck"] [] (Element.el "span" ["pips"] [] (fmap (Mana.symbol . Text.pack . Card.letterUpper) (Foldable.toList (colours seat))) : [Element.text (deck seat)])
+   in Element.el
+        "li"
+        ["game-row"]
         []
-        [ Element.el "span" ["game-row-title"] [] [Element.text (title game)],
-          Element.el "span" ["game-row-matchup"] [] (List.intersperse (Element.el "span" ["versus"] [] [Element.string " vs "]) (fmap seatOf (seats game))),
-          Element.el "span" ["muted", "game-row-meta"] [] [Element.string ("Turn " <> show (turns game) <> " \x00b7 " <> date game)]
-        ],
-      Element.el "div" ["game-row-actions"] [] actions
-    ]
-  where
-    tone = case verdict game of
-      Ending.MkWon -> "won"
-      Ending.MkLost -> "lost"
-      _ -> "drawn"
-    seatOf seat = Element.el "span" ["game-row-deck"] [] (Element.el "span" ["pips"] [] (fmap (Mana.symbol . Text.pack . Card.letterUpper) (Foldable.toList (colours seat))) : [Element.text (deck seat)])
+        [ Element.el "span" ["result", tone] [] [Element.string (outcome game)],
+          Element.el
+            "div"
+            ["game-row-text"]
+            []
+            [ Element.el "span" ["game-row-title"] [] [Element.text (title game)],
+              Element.el "span" ["game-row-matchup"] [] (List.intersperse (Element.el "span" ["versus"] [] [Element.string " vs "]) (fmap seatOf (seats game))),
+              Element.el "span" ["muted", "game-row-meta"] [] [Element.string ("Turn " <> show (turns game) <> " \x00b7 " <> date game)]
+            ],
+          Element.el "div" ["game-row-actions"] [] actions
+        ]

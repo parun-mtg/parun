@@ -180,23 +180,23 @@ sameOffer (payer, stated, offer) (payer', stated', offer') =
 -- permanents, or a Filter atom other than those read of the candidate and of
 -- the payer alone, answers False, which only keeps two offers apart.
 readsNoStater :: Cost.Cost keyword -> Bool
-readsNoStater cost = maybe False (null . ManaCost.unwrap) (Cost.mana cost) && all component (Cost.components cost)
-  where
-    component c = case c of
-      CostComponent.TapPermanents tap -> case TapPermanents.count tap of
-        CostAmount.Fixed _ -> candidateOnly (TapPermanents.whichPermanents tap)
-        CostAmount.Announced _ -> False
-      _ -> False
-    candidateOnly f = case f of
-      Filter.And fs -> all candidateOnly fs
-      Filter.Or fs -> all candidateOnly fs
-      Filter.Not g -> candidateOnly g
-      Filter.HasSubtype _ -> True
-      Filter.HasCardType _ -> True
-      Filter.IsTapped -> True
-      -- "You" is the payer, whom both offers share.
-      Filter.HeldBy _ (ControllerRelation.Related _) -> True
-      _ -> False
+readsNoStater cost =
+  let component c = case c of
+        CostComponent.TapPermanents tap -> case TapPermanents.count tap of
+          CostAmount.Fixed _ -> candidateOnly (TapPermanents.whichPermanents tap)
+          CostAmount.Announced _ -> False
+        _ -> False
+      candidateOnly f = case f of
+        Filter.And fs -> all candidateOnly fs
+        Filter.Or fs -> all candidateOnly fs
+        Filter.Not g -> candidateOnly g
+        Filter.HasSubtype _ -> True
+        Filter.HasCardType _ -> True
+        Filter.IsTapped -> True
+        -- "You" is the payer, whom both offers share.
+        Filter.HeldBy _ (ControllerRelation.Related _) -> True
+        _ -> False
+   in maybe False (null . ManaCost.unwrap) (Cost.mana cost) && all component (Cost.components cost)
 
 -- | Spend a modifier's budget once it is taken; a no-op for an unbudgeted one.
 spendLimit :: Maybe ObjectId.ObjectId -> ModifiedRoll.ModifiedRoll -> GameState.GameState -> GameState.GameState

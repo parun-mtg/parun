@@ -1020,37 +1020,36 @@ scenarioSchema = Define.run (Codec.schema Codec.Scenario.codec)
 
 scenarioCase :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> FilePath -> n ()
 scenarioCase s registry path =
-  Spec.it s name $ do
-    -- cabal sdist packs a ustar archive, whose name field holds 100 bytes.
-    Spec.assertBool s (ByteString.length (Encoding.encodeUtf8 (Text.pack name)) <= 100) (path <> ": a file name of at most 100 bytes")
-    bytes <- ByteString.readFile path
-    case Encoding.decodeUtf8' bytes of
-      Left problem -> Spec.assertFailure s (path <> ": " <> show problem)
-      Right contents -> case Common.parse contents of
-        Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
-        Right value -> Spec.assertEqWith s (path <> ": matches the scenario schema") (Validate.validate scenarioSchema value) []
-    case Load.parse bytes of
-      Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
-      Right scenario -> do
-        result <- Scenario.run registry scenario
-        case result of
-          Left failure -> Spec.assertFailure s (path <> ": " <> Text.unpack (Scenario.Type.description scenario) <> ": " <> S.renderFailure failure)
-          Right _ -> pure ()
-  where
-    name = reverse (takeWhile (/= '/') (reverse path))
+  let name = reverse (takeWhile (/= '/') (reverse path))
+   in Spec.it s name $ do
+        -- cabal sdist packs a ustar archive, whose name field holds 100 bytes.
+        Spec.assertBool s (ByteString.length (Encoding.encodeUtf8 (Text.pack name)) <= 100) (path <> ": a file name of at most 100 bytes")
+        bytes <- ByteString.readFile path
+        case Encoding.decodeUtf8' bytes of
+          Left problem -> Spec.assertFailure s (path <> ": " <> show problem)
+          Right contents -> case Common.parse contents of
+            Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
+            Right value -> Spec.assertEqWith s (path <> ": matches the scenario schema") (Validate.validate scenarioSchema value) []
+        case Load.parse bytes of
+          Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
+          Right scenario -> do
+            result <- Scenario.run registry scenario
+            case result of
+              Left failure -> Spec.assertFailure s (path <> ": " <> Text.unpack (Scenario.Type.description scenario) <> ": " <> S.renderFailure failure)
+              Right _ -> pure ()
 
 -- One scenario decoded and run, failing the case if it will not decode.
 
 -- | A board where Alice casts Goblin Piker, passes, and sees it on the
 -- battlefield; each seat's library holds one Mountain.
 pikerReplay :: Either Text.Text Scenario.Type.Scenario
-pikerReplay = Common.parse (Text.pack json) >>= Codec.decode Codec.Scenario.codec
-  where
-    json =
-      "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\",\"manaPool\":\"RR\",\"hand\":[{\"card\":\"Goblin Piker\",\"label\":\"piker\"}],\"library\":[{\"card\":\"Mountain\"}]},{\"name\":\"bob\",\"library\":[{\"card\":\"Mountain\"}]}],\"active\":\"alice\",\"step\":\"PrecombatMain\"},"
-        <> "\"timeline\":[{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Cast\":{\"object\":\"$piker\"}}},"
-        <> "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":\"Pass\"},"
-        <> "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"check\":{\"Count\":{\"player\":\"alice\",\"zone\":\"Battlefield\",\"card\":\"Goblin Piker\",\"count\":1}}}]}"
+pikerReplay =
+  let json =
+        "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\",\"manaPool\":\"RR\",\"hand\":[{\"card\":\"Goblin Piker\",\"label\":\"piker\"}],\"library\":[{\"card\":\"Mountain\"}]},{\"name\":\"bob\",\"library\":[{\"card\":\"Mountain\"}]}],\"active\":\"alice\",\"step\":\"PrecombatMain\"},"
+          <> "\"timeline\":[{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Cast\":{\"object\":\"$piker\"}}},"
+          <> "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":\"Pass\"},"
+          <> "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"check\":{\"Count\":{\"player\":\"alice\",\"zone\":\"Battlefield\",\"card\":\"Goblin Piker\",\"count\":1}}}]}"
+   in Common.parse (Text.pack json) >>= Codec.decode Codec.Scenario.codec
 
 runJson :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (Either ScenarioFailure.ScenarioFailure GameState.GameState)
 runJson s registry json = case Common.parse (Text.pack json) >>= Codec.decode Codec.Scenario.codec of

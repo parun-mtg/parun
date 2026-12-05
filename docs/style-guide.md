@@ -77,8 +77,8 @@ neither tool can state, or cannot state in full. Code compiles under
   then `pure Record { title = title, ... }`) to `<$>`/`<*>` for building
   records --- the applicative form silently swaps same-typed fields. Never
   `do` in pure code: use `let ... in`.
-- Prefer `let` to `where`. Bind in reading order, and one `let` block per
-  group rather than a `let` per line.
+- Bind in reading order, and one `let` block per group rather than a `let`
+  per line.
 - Avoid unnecessary eta reduction; write the lambda unless the point-free form
   shows the shape better (`foldr (+) 0` is fine, `((. f) . compare .)` is not).
 - Prefer functions to operators, and never backticks: `elem x xs`, not ``x

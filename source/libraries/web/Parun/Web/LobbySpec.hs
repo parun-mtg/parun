@@ -1109,14 +1109,14 @@ lobby = Lobby.update (Lobby.MkChoose Lobby.MkMine) Text.empty (Lobby.update (Lob
 -- The ids of the fields a patch builds afresh or turns another element
 -- into: a field built afresh loses what was typed into it.
 rebuilds :: Patch.Patch msg -> [Text.Text]
-rebuilds patch = case patch of
-  Patch.MkReplace _ html -> fields html
-  Patch.MkAppend _ htmls -> foldMap fields htmls
-  Patch.MkArrange _ sources -> foldMap (\source -> case source of Patch.MkCreated html -> fields html; Patch.MkKept _ -> []) sources
-  Patch.MkSetProperty _ name value | name == Text.pack "id" -> [value]
-  _ -> []
-  where
-    fields html = filter (\field -> Text.isInfixOf (Text.pack "id=\"" <> field <> Text.pack "\"") (Html.toText html)) [Text.pack "import-text", Text.pack "import-name", Text.pack "deck-search"]
+rebuilds patch =
+  let fields html = filter (\field -> Text.isInfixOf (Text.pack "id=\"" <> field <> Text.pack "\"") (Html.toText html)) [Text.pack "import-text", Text.pack "import-name", Text.pack "deck-search"]
+   in case patch of
+        Patch.MkReplace _ html -> fields html
+        Patch.MkAppend _ htmls -> foldMap fields htmls
+        Patch.MkArrange _ sources -> foldMap (\source -> case source of Patch.MkCreated html -> fields html; Patch.MkKept _ -> []) sources
+        Patch.MkSetProperty _ name value | name == Text.pack "id" -> [value]
+        _ -> []
 
 -- | Every deck a roll may pick among these, as the list monad's branches,
 -- so 'Lobby.dealt' over it is every deal; nothing among none, as the

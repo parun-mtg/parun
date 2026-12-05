@@ -32,27 +32,26 @@ title section = case section of
 -- section sends it.
 view :: Maybe Section -> Html.Html Section
 view current =
-  Element.el
-    "header"
-    ["topbar"]
-    []
-    [ Element.el
-        "div"
-        ["brand"]
+  let link section =
+        Element.el
+          "button"
+          ["section"]
+          ([Element.attr "type" (Text.pack "button"), Element.on "click" section] <> (Monad.guard (current == Just section) *> [Element.attr "aria-current" (Text.pack "page")]))
+          [Element.string (title section)]
+   in Element.el
+        "header"
+        ["topbar"]
         []
-        [ Element.el "img" ["logo"] [Element.attr "src" (Text.pack "./icon.svg"), Element.attr "alt" Text.empty, Element.attr "width" (Text.pack "34"), Element.attr "height" (Text.pack "34")] [],
-          Element.el "span" ["wordmark"] [] [Element.string "Parun"]
-        ],
-      Element.el "nav" ["sections"] [Element.attr "aria-label" (Text.pack "Sections")] (fmap link [minBound .. maxBound]),
-      settingsButton Icon.MkGear "Settings" Nothing Nothing
-    ]
-  where
-    link section =
-      Element.el
-        "button"
-        ["section"]
-        ([Element.attr "type" (Text.pack "button"), Element.on "click" section] <> (Monad.guard (current == Just section) *> [Element.attr "aria-current" (Text.pack "page")]))
-        [Element.string (title section)]
+        [ Element.el
+            "div"
+            ["brand"]
+            []
+            [ Element.el "img" ["logo"] [Element.attr "src" (Text.pack "./icon.svg"), Element.attr "alt" Text.empty, Element.attr "width" (Text.pack "34"), Element.attr "height" (Text.pack "34")] [],
+              Element.el "span" ["wordmark"] [] [Element.string "Parun"]
+            ],
+          Element.el "nav" ["sections"] [Element.attr "aria-label" (Text.pack "Sections")] (fmap link [minBound .. maxBound]),
+          settingsButton Icon.MkGear "Settings" Nothing Nothing
+        ]
 
 -- | A screen under the bar, its section taps sent as `nav` makes them.
 framed :: (Section -> msg) -> Maybe Section -> Html.Html msg -> Html.Html msg

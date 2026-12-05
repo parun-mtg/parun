@@ -36,8 +36,8 @@ data FaceDownState ability = MkFaceDownState
 -- that lists its own (Parun.Types.EntryRiders' faceDown). A hidden agenda's
 -- conspiracy lists less still: CR 315.5b gives it no characteristics at all.
 defaultFor :: FaceDownReason.FaceDownReason -> FaceDownState ability
-defaultFor r = MkFaceDownState {reason = r, listed = listing, turnsUpBefore = Set.empty}
-  where
-    listing = case r of
-      FaceDownReason.HiddenAgenda -> FaceDownCharacteristics.noneValue
-      _ -> FaceDownCharacteristics.defaultValue
+defaultFor r =
+  let listing = case r of
+        FaceDownReason.HiddenAgenda -> FaceDownCharacteristics.noneValue
+        _ -> FaceDownCharacteristics.defaultValue
+   in MkFaceDownState {reason = r, listed = listing, turnsUpBefore = Set.empty}

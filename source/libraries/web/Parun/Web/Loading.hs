@@ -129,17 +129,16 @@ ring =
 -- or the cards' percentage where one is known.
 stepList :: [(String, Step)] -> Html.Html msg
 stepList listed =
-  Element.el
-    "ol"
-    ["steps", "panel"]
-    [Element.attr "aria-label" (Text.pack "Loading progress")]
-    (fmap (\(label, step) -> Element.el "li" [stateClass step] [] [Element.el "span" ["dot"] [Element.attr "aria-hidden" (Text.pack "true")] [], Element.el "span" ["label"] [] [Element.string label], Element.el "span" ["state"] [] [Element.string (said step)]]) listed)
-  where
-    stateClass step = case step of
-      MkDone -> "done"
-      MkDoing _ -> "now"
-      MkWaiting -> "waiting"
-    said step = case step of
-      MkDone -> "Done"
-      MkDoing percent -> foldMap (\p -> "Cards " <> show p <> "%") percent
-      MkWaiting -> ""
+  let stateClass step = case step of
+        MkDone -> "done"
+        MkDoing _ -> "now"
+        MkWaiting -> "waiting"
+      said step = case step of
+        MkDone -> "Done"
+        MkDoing percent -> foldMap (\p -> "Cards " <> show p <> "%") percent
+        MkWaiting -> ""
+   in Element.el
+        "ol"
+        ["steps", "panel"]
+        [Element.attr "aria-label" (Text.pack "Loading progress")]
+        (fmap (\(label, step) -> Element.el "li" [stateClass step] [] [Element.el "span" ["dot"] [Element.attr "aria-hidden" (Text.pack "true")] [], Element.el "span" ["label"] [] [Element.string label], Element.el "span" ["state"] [] [Element.string (said step)]]) listed)

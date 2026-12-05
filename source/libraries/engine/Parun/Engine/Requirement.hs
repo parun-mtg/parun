@@ -52,13 +52,12 @@ data Instances key = MkInstances
 -- green, and this states why.
 gather :: (Ord key) => [key] -> [Set.Set key] -> [Set.Set key] -> Instances key
 gather atoms sets exactSets =
-  MkInstances
-    { pairs = Map.fromListWith (+) (fmap (\atom -> (atom, 1)) atoms),
-      groups = multiset sets,
-      exactly = multiset exactSets
-    }
-  where
-    multiset these = Map.fromListWith (+) (fmap (\set -> (set, 1)) (filter (not . Set.null) these))
+  let multiset these = Map.fromListWith (+) (fmap (\set -> (set, 1)) (filter (not . Set.null) these))
+   in MkInstances
+        { pairs = Map.fromListWith (+) (fmap (\atom -> (atom, 1)) atoms),
+          groups = multiset sets,
+          exactly = multiset exactSets
+        }
 
 -- `required` plus one requirement on each of `atoms` heavier than all of
 -- `required` together, and that weight: a maximum reaching it times the atoms

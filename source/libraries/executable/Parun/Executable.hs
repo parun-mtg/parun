@@ -339,82 +339,82 @@ translateCommand arguments = do
 -- abilities, each marked new or named with a pool card that shares its
 -- wording.
 translate :: DataRoot.DataRoot -> FilePath -> FilePath -> Maybe FilePath -> Maybe Text.Text -> [Text.Text] -> IO ()
-translate dataRoot mtgishPath candidatesPath out set requested = do
-  bytes <- ByteString.readFile candidatesPath
-  let parsed = do
-        contents <- either (Left . Text.pack . show) Right (Encoding.decodeUtf8' bytes)
-        fields <- Common.parse contents >>= Common.asObject
-        known <- Common.field "texts" fields >>= Ingest.texts
-        records <- Common.field "cards" fields >>= Common.asArray
-        printed <- case set of
-          Nothing -> Right []
-          Just code -> fmap concat (traverse (inSet code) records)
-        named <- traverse (\record -> fmap (\name -> (name, Ingest.printedFaces record)) (Common.asObject record >>= Common.field "name" >>= Common.asText)) records
-        pure (known, Map.fromList named, printed)
-  case parsed of
-    Left problem -> do
-      TextIO.hPutStrLn IO.stderr (Text.pack (candidatesPath <> ": ") <> problem)
-      Exit.exitFailure
-    Right (known, records, printed) -> do
-      listed <- traverse (\name -> maybe (pure [name]) (fmap (filter (not . Text.null) . Text.lines) . readUtf8 . Text.unpack) (Text.stripPrefix (Text.pack "@") name)) requested
-      let wanted = Set.fromList (concat listed <> printed)
-      contents <- readUtf8 mtgishPath
-      let asts =
-            Map.fromListWith
-              (<>)
-              ( do
-                  line <- Text.lines contents
-                  Just name <- [lineName line]
-                  Monad.guard (Set.member name wanted)
-                  pure (name, [line])
+translate dataRoot mtgishPath candidatesPath out set requested =
+  let inSet code value = do
+        fields <- Common.asObject value
+        name <- Common.field "name" fields >>= Common.asText
+        sets <- maybe (Right []) (Common.asArray >=> traverse Common.asText) (Common.optionalField "printings" fields)
+        pure
+          (Monad.guard (elem code sets) *> [name])
+   in do
+        bytes <- ByteString.readFile candidatesPath
+        let parsed = do
+              contents <- either (Left . Text.pack . show) Right (Encoding.decodeUtf8' bytes)
+              fields <- Common.parse contents >>= Common.asObject
+              known <- Common.field "texts" fields >>= Ingest.texts
+              records <- Common.field "cards" fields >>= Common.asArray
+              printed <- case set of
+                Nothing -> Right []
+                Just code -> fmap concat (traverse (inSet code) records)
+              named <- traverse (\record -> fmap (\name -> (name, Ingest.printedFaces record)) (Common.asObject record >>= Common.field "name" >>= Common.asText)) records
+              pure (known, Map.fromList named, printed)
+        case parsed of
+          Left problem -> do
+            TextIO.hPutStrLn IO.stderr (Text.pack (candidatesPath <> ": ") <> problem)
+            Exit.exitFailure
+          Right (known, records, printed) -> do
+            listed <- traverse (\name -> maybe (pure [name]) (fmap (filter (not . Text.null) . Text.lines) . readUtf8 . Text.unpack) (Text.stripPrefix (Text.pack "@") name)) requested
+            let wanted = Set.fromList (concat listed <> printed)
+            contents <- readUtf8 mtgishPath
+            let asts =
+                  Map.fromListWith
+                    (<>)
+                    ( do
+                        line <- Text.lines contents
+                        Just name <- [lineName line]
+                        Monad.guard (Set.member name wanted)
+                        pure (name, [line])
+                    )
+            let root = Registry.rootIn dataRoot
+            pool <- fmap (Maybe.mapMaybe (either (const Nothing) Just . snd)) (Registry.loadRoot root)
+            outcomes <- mapM (translateOne root out known records asts) (Set.toList wanted)
+            -- A node kind is its own reason; anything else, the words before its colon.
+            let grouped reason = if Text.isPrefixOf (Text.pack "_") reason then reason else Text.takeWhile (/= ':') reason
+                reasons =
+                  Map.fromListWith
+                    (+)
+                    ( do
+                        Left reason <- outcomes
+                        pure (grouped reason, 1 :: Int)
+                    )
+            putStrLn $
+              "translated: "
+                <> show
+                  ( length
+                      ( do
+                          Right _ <- outcomes
+                          pure ()
+                      )
+                  )
+            mapM_
+              (\(kind, n) -> putStrLn ("  " <> kind <> ": " <> show n))
+              ( Map.toList
+                  ( Map.fromListWith
+                      (+)
+                      ( do
+                          Right (kind, _) <- outcomes
+                          pure (kind, 1 :: Int)
+                      )
+                  )
               )
-      let root = Registry.rootIn dataRoot
-      pool <- fmap (Maybe.mapMaybe (either (const Nothing) Just . snd)) (Registry.loadRoot root)
-      outcomes <- mapM (translateOne root out known records asts) (Set.toList wanted)
-      -- A node kind is its own reason; anything else, the words before its colon.
-      let grouped reason = if Text.isPrefixOf (Text.pack "_") reason then reason else Text.takeWhile (/= ':') reason
-          reasons =
-            Map.fromListWith
-              (+)
+            mapM_
+              (TextIO.putStrLn . sharing pool)
               ( do
-                  Left reason <- outcomes
-                  pure (grouped reason, 1 :: Int)
+                  Right (_, card) <- outcomes
+                  pure card
               )
-      putStrLn $
-        "translated: "
-          <> show
-            ( length
-                ( do
-                    Right _ <- outcomes
-                    pure ()
-                )
-            )
-      mapM_
-        (\(kind, n) -> putStrLn ("  " <> kind <> ": " <> show n))
-        ( Map.toList
-            ( Map.fromListWith
-                (+)
-                ( do
-                    Right (kind, _) <- outcomes
-                    pure (kind, 1 :: Int)
-                )
-            )
-        )
-      mapM_
-        (TextIO.putStrLn . sharing pool)
-        ( do
-            Right (_, card) <- outcomes
-            pure card
-        )
-      putStrLn $ "rejected: " <> show (sum reasons)
-      mapM_ (\(kind, n) -> TextIO.putStrLn (Text.pack "  " <> kind <> Text.pack (": " <> show n))) (List.sortOn (negate . snd) (Map.toList reasons))
-  where
-    inSet code value = do
-      fields <- Common.asObject value
-      name <- Common.field "name" fields >>= Common.asText
-      sets <- maybe (Right []) (Common.asArray >=> traverse Common.asText) (Common.optionalField "printings" fields)
-      pure
-        (Monad.guard (elem code sets) *> [name])
+            putStrLn $ "rejected: " <> show (sum reasons)
+            mapM_ (\(kind, n) -> TextIO.putStrLn (Text.pack "  " <> kind <> Text.pack (": " <> show n))) (List.sortOn (negate . snd) (Map.toList reasons))
 
 -- A file's text, or an exit naming it when it is not UTF-8.
 readUtf8 :: FilePath -> IO Text.Text
@@ -451,27 +451,26 @@ lineName line = case Foldable.asum (fmap (\kind -> Text.stripPrefix (Text.pack (
 -- marked new is one that owes a scenario of its own.
 sharing :: [Card.Type.Card] -> Card.Type.Card -> Text.Text
 sharing pool card =
-  let name = nameOf card
-      line (key, wording) = case Set.toList (Set.delete name (Map.findWithDefault Set.empty key byWording)) of
-        [] -> Text.pack "  new: " <> wording
-        others -> Text.pack "  shared with " <> Text.intercalate (Text.pack ", ") (take 3 others) <> Text.pack ": " <> wording
-      byWording =
-        Map.fromListWith
-          Set.union
-          ( do
-              other <- pool
-              (key, _) <- wordings other
-              pure (key, Set.singleton (nameOf other))
-          )
-   in Text.unlines (name : fmap line (wordings card))
-  where
-    joined = CardName.join . fmap Face.name . Card.Type.faces
-    nameOf = CardName.unwrap . joined
-    wordings c = do
-      Just faces <- [Oracle.renderable c]
-      face <- NonEmpty.toList faces
-      wording : _ <- Oracle.faceAbilities face
-      pure (Normalise.normalise (Face.name face) wording, wording)
+  let joined = CardName.join . fmap Face.name . Card.Type.faces
+      nameOf = CardName.unwrap . joined
+      wordings c = do
+        Just faces <- [Oracle.renderable c]
+        face <- NonEmpty.toList faces
+        wording : _ <- Oracle.faceAbilities face
+        pure (Normalise.normalise (Face.name face) wording, wording)
+   in let name = nameOf card
+          line (key, wording) = case Set.toList (Set.delete name (Map.findWithDefault Set.empty key byWording)) of
+            [] -> Text.pack "  new: " <> wording
+            others -> Text.pack "  shared with " <> Text.intercalate (Text.pack ", ") (take 3 others) <> Text.pack ": " <> wording
+          byWording =
+            Map.fromListWith
+              Set.union
+              ( do
+                  other <- pool
+                  (key, _) <- wordings other
+                  pure (key, Set.singleton (nameOf other))
+              )
+       in Text.unlines (name : fmap line (wordings card))
 
 -- What became of one card: Right with what was done and the card, or Left
 -- with why not.
@@ -501,26 +500,26 @@ translateOne root out known records asts name = do
 
 -- Right True for a card written, Right False for one the pool already holds.
 ingestOne :: FilePath -> Value.Value -> IO (Either Text.Text Bool)
-ingestOne root record = case Ingest.candidate record of
-  Left reason -> pure (Left reason)
-  Right card -> do
-    let file = Registry.cardPath root (Registry.filedAs card)
-    exists <- Directory.doesFileExist file
-    if exists
-      then do
-        existing <- fmap Registry.parseCard (ByteString.readFile file)
-        Monad.unless (fmap (Ingest.stamp (Map.empty, texts card)) existing == Right card) $
-          IO.hPutStrLn IO.stderr (file <> ": disagrees with MTGJSON; the pool's file is kept")
-      else writeCard file card
-    pure (Right (not exists))
-  where
-    texts card =
-      Map.fromList
-        ( do
-            face <- NonEmpty.toList (Card.Type.faces card)
-            Just text <- [Face.oracleText face]
-            pure (CardName.unwrap (Face.name face), text)
-        )
+ingestOne root record =
+  let texts card =
+        Map.fromList
+          ( do
+              face <- NonEmpty.toList (Card.Type.faces card)
+              Just text <- [Face.oracleText face]
+              pure (CardName.unwrap (Face.name face), text)
+          )
+   in case Ingest.candidate record of
+        Left reason -> pure (Left reason)
+        Right card -> do
+          let file = Registry.cardPath root (Registry.filedAs card)
+          exists <- Directory.doesFileExist file
+          if exists
+            then do
+              existing <- fmap Registry.parseCard (ByteString.readFile file)
+              Monad.unless (fmap (Ingest.stamp (Map.empty, texts card)) existing == Right card) $
+                IO.hPutStrLn IO.stderr (file <> ": disagrees with MTGJSON; the pool's file is kept")
+            else writeCard file card
+          pure (Right (not exists))
 
 -- True when the card's file changed.
 stampOne :: (Map.Map (Text.Text, Text.Text) Text.Text, Map.Map Text.Text Text.Text) -> (FilePath, Card.Type.Card) -> IO Bool

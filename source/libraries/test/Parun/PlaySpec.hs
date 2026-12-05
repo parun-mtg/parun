@@ -531,14 +531,13 @@ starting = startingAmong (1 :| [2])
 -- 'starting' among these seats.
 startingAmong :: NonEmpty.NonEmpty Natural.Natural -> PlayOptions.PlayOptions -> [Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> Maybe Natural.Natural] -> Word.Word32 -> ((Maybe Natural.Natural, Generator.Generator), Heard)
 startingAmong seats options given seed =
-  State.runState (State.runStateT (fmap (fmap fst) (Game.starter tell ask seats options)) (S.seeded seed)) (MkHeard [] [] given)
-  where
-    tell line = State.modify' (\h -> h {said = said h <> [line]})
-    ask chooser among = do
-      h <- State.get
-      case answers h of
-        [] -> State.put h {asks = asks h <> [chooser]} >> pure Nothing
-        next : rest -> State.put h {asks = asks h <> [chooser], answers = rest} >> pure (next chooser among)
+  let tell line = State.modify' (\h -> h {said = said h <> [line]})
+      ask chooser among = do
+        h <- State.get
+        case answers h of
+          [] -> State.put h {asks = asks h <> [chooser]} >> pure Nothing
+          next : rest -> State.put h {asks = asks h <> [chooser], answers = rest} >> pure (next chooser among)
+   in State.runState (State.runStateT (fmap (fmap fst) (Game.starter tell ask seats options)) (S.seeded seed)) (MkHeard [] [] given)
 
 -- The seats told they were picked to choose who plays first.
 pickedIn :: [Text.Text] -> [Natural.Natural]

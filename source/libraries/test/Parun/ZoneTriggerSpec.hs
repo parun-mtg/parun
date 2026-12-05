@@ -1795,18 +1795,18 @@ representativeEvents cond =
         -- binds its one card as its amount. Each way's discard paying a cost
         -- that announced X (CR 107.3e; reinforce X's for madness) beside one
         -- with none, the X a Self trigger binds only sometimes.
-        TriggerCondition.Discards discardTrigger -> case DiscardTrigger.way discardTrigger of
-          DiscardWay.AnyDiscard ->
-            noTable (discarded DiscardCause.Ordinary Nothing Nothing)
-              :| [noTable (discarded DiscardCause.ToPayCyclingCost Nothing Nothing), noTable (discarded DiscardCause.ToPayCyclingCost Nothing (Just 2))]
-          DiscardWay.Cycled ->
-            noTable (discarded DiscardCause.ToPayCyclingCost Nothing Nothing)
-              :| [noTable (discarded DiscardCause.ToPayCyclingCost Nothing (Just 2))]
-          DiscardWay.ExiledForMadness ->
-            noTable (discarded DiscardCause.Ordinary (Just MadnessCost.OwnManaCost) Nothing)
-              :| [noTable (discarded DiscardCause.Ordinary (Just MadnessCost.OwnManaCost) (Just 2))]
-          where
-            discarded cause madness announcedX = GameEvent.Discarded (Discarded.MkDiscarded S.alice departed cause madness Nothing announcedX)
+        TriggerCondition.Discards discardTrigger ->
+          let discarded cause madness announcedX = GameEvent.Discarded (Discarded.MkDiscarded S.alice departed cause madness Nothing announcedX)
+           in case DiscardTrigger.way discardTrigger of
+                DiscardWay.AnyDiscard ->
+                  noTable (discarded DiscardCause.Ordinary Nothing Nothing)
+                    :| [noTable (discarded DiscardCause.ToPayCyclingCost Nothing Nothing), noTable (discarded DiscardCause.ToPayCyclingCost Nothing (Just 2))]
+                DiscardWay.Cycled ->
+                  noTable (discarded DiscardCause.ToPayCyclingCost Nothing Nothing)
+                    :| [noTable (discarded DiscardCause.ToPayCyclingCost Nothing (Just 2))]
+                DiscardWay.ExiledForMadness ->
+                  noTable (discarded DiscardCause.Ordinary (Just MadnessCost.OwnManaCost) Nothing)
+                    :| [noTable (discarded DiscardCause.Ordinary (Just MadnessCost.OwnManaCost) (Just 2))]
         -- The ordinal matches the condition's own, so the event is one this
         -- condition genuinely admits -- an event it rejected would pin nothing,
         -- eventBindings being consulted only for a match.
