@@ -3,7 +3,8 @@
 # data/comprehensive-rules.txt and, when their effective dates differ, open an
 # issue unless an open one already has the same title. Fails on a fetch or parse
 # failure rather than passing silently. Needs curl, grep, GNU date and an
-# authenticated gh. Usage:
+# authenticated gh; reads and writes over REST, since a cloud session refuses
+# GraphQL. Usage:
 #   script/check-rules.sh          # open the issue when the dates differ
 #   script/check-rules.sh --dry-run
 set -euo pipefail
@@ -41,9 +42,11 @@ if [[ ${1:-} == --dry-run ]]; then
   echo "would open: $title"
   exit 0
 fi
-if gh issue list --state open --limit 1000 --json title --jq '.[].title' |
+slug=$(gh api 'repos/{owner}/{repo}' --jq .full_name)
+if gh api -X GET search/issues -f q="repo:$slug is:issue is:open in:title \"$title\"" --jq '.items[].title' |
   grep -qxF "$title"; then
   echo "already open: $title"
   exit 0
 fi
-gh issue create --title "$title" --body "$page_url links rules effective $published; \`data/comprehensive-rules.txt\` is effective $ours."
+gh api "repos/$slug/issues" --jq .html_url -f title="$title" \
+  -f body="$page_url links rules effective $published; \`data/comprehensive-rules.txt\` is effective $ours."

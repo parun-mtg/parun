@@ -37,6 +37,7 @@ import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as Engine.Subtype
+import qualified Parun.Exceptions.PlayedThrough as PlayedThrough
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
@@ -2039,21 +2040,15 @@ playedThrough dataRoot s registry name at kind taps = do
             either (Spec.assertFailure s . Text.unpack) pure (Protocol.decodeAnswer prompt reply >>= Protocol.onOffer (Question.offer (Request.question request)) prompt)
           (_, []) -> do
             IORef.writeIORef after (Just (Asked.game asked))
-            Exception.Extra.throw MkPlayedThrough
+            Exception.Extra.throw PlayedThrough.MkPlayedThrough
           _ -> pure (S.identityAnswer prompt)
   ended <- Exception.try (Scenario.branch registry at onward scenario)
   done <- IORef.readIORef after
   shown <- IORef.readIORef answered'
   case (ended, done) of
-    (Left MkPlayedThrough, Just gs) -> pure (Foldable.toList shown, gs)
+    (Left PlayedThrough.MkPlayedThrough, Just gs) -> pure (Foldable.toList shown, gs)
     (Right (Left failure), _) -> Spec.assertFailure s (Text.unpack (Scenario.render failure))
     _ -> Spec.assertFailure s ("the page answered " <> show (Seq.length shown) <> " of " <> show (length taps))
-
--- | Ends a scenario played through once the page has answered its last.
-data PlayedThrough = MkPlayedThrough
-  deriving (Show)
-
-instance Exception.Exception PlayedThrough
 
 -- | The reply tapping the buttons labelled so, in order, on the request's
 -- page builds, the picks each tap leaves carried to the next.

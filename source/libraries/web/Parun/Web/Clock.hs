@@ -64,7 +64,7 @@ stop at clocks = case running clocks of
 -- seat is asked, read and changed through `clocks` and `change`, at the
 -- times `now` tells, stopped once it answers; `within` gives up waiting at
 -- a deadline, the request going to `expire`, which takes the seat out of a
--- game playing on where it can (Parun.Play.Command.MkLeaving), else ends
+-- game playing on where it can (Parun.Exceptions.Leaving.MkLeaving), else ends
 -- the seat's input, the game stopping (Game.wired), and keeps the seat as
 -- the one out of time. RemoteSeatSpec's guest out of time is the proof,
 -- and its seat out of time at its priority in a game of three.

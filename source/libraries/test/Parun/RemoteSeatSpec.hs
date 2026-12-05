@@ -200,7 +200,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
           Monad.when (seatOf request == S.bob && Question.Web.atPriority request) (Trans.lift (State.modify' (\(at, clocks) -> (at + 30, clocks))))
           pure (Just (Right (answer request)))
         within deadline decide = decide >>= \answered -> Trans.lift (State.gets fst) >>= \at -> pure (if at >= deadline then Nothing else Just answered)
-        -- Out of time at its priority, the seat leaves (Command.MkLeaving).
+        -- Out of time at its priority, the seat leaves (Leaving.MkLeaving).
         expire request = Monad.when (Question.Web.atPriority request) (Except.throwE (seatOf request))
         timed request = do
           out <- Trans.lift (State.gets ((== Just 0) . Map.lookup (seatOf request) . Clock.left . snd))
@@ -225,7 +225,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         kindOf = Text.unpack . Question.kind . Request.question
         turnOf = maybe 0 PlayerView.turn . Request.view
         -- Player 3 concedes while Player 1 decides at its priority past turn
-        -- 1, that exchange given up (Command.MkLeaving), and answers its
+        -- 1, that exchange given up (Leaving.MkLeaving), and answers its
         -- concession question, asked again (Command.rewinding), yes; every
         -- request after is logged.
         exchange request = do
@@ -266,7 +266,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     let seatOf = Question.seat . Request.question
         other seat = if seat == S.alice then S.bob else S.alice
         -- At the subgame's first priority, the seat not holding it concedes,
-        -- that exchange given up (Command.MkLeaving), and answers its
+        -- that exchange given up (Leaving.MkLeaving), and answers its
         -- concession question, asked again (Command.rewinding), yes.
         exchange request = do
           (leaving, _) <- Trans.lift State.get
@@ -295,7 +295,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
           Monad.when (seatOf request == S.bob && Question.Web.atPriority request) (Trans.lift (State.modify' (\((at, banks), entries) -> ((at + 30, banks), entries))))
           pure (Just (Right (answer request)))
         within deadline decide = decide >>= \answered -> Trans.lift (State.gets (fst . fst)) >>= \at -> pure (if at >= deadline then Nothing else Just answered)
-        -- Out of time at its priority, the seat leaves (Command.MkLeaving).
+        -- Out of time at its priority, the seat leaves (Leaving.MkLeaving).
         expire request = Monad.when (Question.Web.atPriority request) (Except.throwE (seatOf request))
         exchange request = do
           out <- (== Just 0) . Map.lookup (seatOf request) . Clock.left <$> Trans.lift (State.gets (snd . fst))

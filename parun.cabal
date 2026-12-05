@@ -2420,12 +2420,18 @@ library exceptions
   hs-source-dirs: source/libraries/exceptions
   -- cabal-gild: discover source/libraries/exceptions
   exposed-modules:
+    Parun.Exceptions.Abandoned
     Parun.Exceptions.AssertionFailed
+    Parun.Exceptions.Conceded
     Parun.Exceptions.EntropyUnavailable
+    Parun.Exceptions.Expired
+    Parun.Exceptions.Interrupted
     Parun.Exceptions.InvalidCorpus
     Parun.Exceptions.InvalidOption
+    Parun.Exceptions.Leaving
     Parun.Exceptions.MissingArgument
     Parun.Exceptions.MissingRoot
+    Parun.Exceptions.PlayedThrough
     Parun.Exceptions.ShowHelp
     Parun.Exceptions.UnexpectedArgument
     Parun.Exceptions.UnknownOption
