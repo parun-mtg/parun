@@ -93,7 +93,7 @@
   #   the page. Only the wasm backend has that FFI.
   - {name: &browser [Parun.Browser.**], within: *browser}
   # codec: A JSON codec for each type.
-  - {name: &codec [Parun.Codec.**], within: *codec}
+  - {name: &codec [Parun.Codec.**, Parun.CodecSpec, Parun.CodecSpec.**], within: *codec}
   # command-line: A subcommand's command line: its options, positional arguments and usage,
   #   each checked before the command runs, and the refusal of a bad one.
   - {name: &command_line [Parun.CommandLine.**, Parun.CommandLineSpec], within: *command_line}
