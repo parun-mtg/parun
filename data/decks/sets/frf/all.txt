@@ -1,0 +1,180 @@
+1 Abzan Advantage
+1 Abzan Beastmaster
+1 Abzan Kin-Guard
+1 Abzan Runemark
+1 Abzan Skycaptain
+1 Ainok Guide
+1 Alesha's Vanguard
+1 Alesha, Who Smiles at Death
+1 Ambush Krotiq
+1 Ancestral Vengeance
+1 Arashin Cleric
+1 Arashin War Beast
+1 Arcbond
+1 Archers of Qarsi
+1 Archfiend of Depravity
+1 Atarka, World Render
+1 Aven Skirmisher
+1 Aven Surveyor
+1 Bathe in Dragonfire
+1 Battle Brawler
+1 Battlefront Krushok
+1 Bloodfell Caves
+1 Bloodfire Enforcers
+1 Blossoming Sands
+1 Break Through the Line
+1 Brutal Hordechief
+1 Cached Defenses
+1 Channel Harm
+1 Citadel Siege
+1 Cloudform
+1 Collateral Damage
+1 Crucible of the Spirit Dragon
+1 Crux of Fate
+1 Cunning Strike
+1 Daghatar the Adamant
+1 Dark Deal
+1 Defiant Ogre
+1 Destructor Dragon
+1 Diplomacy of the Wastes
+1 Dismal Backwater
+1 Douse in Gloom
+1 Dragon Bell Monk
+1 Dragonrage
+1 Dragonscale General
+1 Dromoka, the Eternal
+1 Elite Scaleguard
+1 Enhanced Awareness
+1 Ethereal Ambush
+1 Fascination
+1 Fearsome Awakening
+1 Feral Krushok
+1 Fierce Invocation
+1 Flamerush Rider
+1 Flamewake Phoenix
+1 Forest
+1 Formless Nurturing
+1 Friendly Fire
+1 Frontier Mastodon
+1 Frontier Siege
+1 Frost Walker
+1 Fruit of the First Tree
+1 Ghastly Conscription
+1 Goblin Boom Keg
+1 Goblin Heelcutter
+1 Gore Swine
+1 Grave Strength
+1 Great-Horn Krushok
+1 Grim Contest
+1 Gurmag Angler
+1 Harsh Sustenance
+1 Hero's Blade
+1 Hewed Stone Retainers
+1 Honor's Reward
+1 Hooded Assassin
+1 Humble Defector
+1 Hungering Yeti
+1 Hunt the Weak
+1 Island
+1 Jeskai Barricade
+1 Jeskai Infiltrator
+1 Jeskai Runemark
+1 Jeskai Sage
+1 Jungle Hollow
+1 Kolaghan, the Storm's Fury
+1 Lightform
+1 Lightning Shrieker
+1 Lotus Path Djinn
+1 Lotus-Eye Mystics
+1 Map the Wastes
+1 Marang River Prowler
+1 Mardu Runemark
+1 Mardu Scout
+1 Mardu Shadowspear
+1 Mardu Strike Leader
+1 Mardu Woe-Reaper
+1 Mastery of the Unseen
+1 Merciless Executioner
+1 Mindscour Dragon
+1 Mistfire Adept
+1 Mob Rule
+1 Monastery Mentor
+1 Monastery Siege
+1 Mountain
+1 Neutralizing Blast
+1 Noxious Dragon
+1 Ojutai, Soul of Winter
+1 Orc Sureshot
+1 Outpost Siege
+1 Palace Siege
+1 Pilgrim of the Fires
+1 Plains
+1 Pressure Point
+1 Pyrotechnics
+1 Qarsi High Priest
+1 Rageform
+1 Rakshasa's Disdain
+1 Rally the Ancestors
+1 Reach of Shadows
+1 Reality Shift
+1 Refocus
+1 Renowned Weaponsmith
+1 Return to the Earth
+1 Rite of Undoing
+1 Rugged Highlands
+1 Ruthless Instincts
+1 Sage's Reverie
+1 Sage-Eye Avengers
+1 Sandblast
+1 Sandsteppe Mastodon
+1 Sandsteppe Outcast
+1 Scoured Barrens
+1 Scroll of the Masters
+1 Shaman of the Great Hunt
+1 Shamanic Revelation
+1 Shifting Loyalties
+1 Shockmaw Dragon
+1 Shu Yun, the Silent Tempest
+1 Sibsig Host
+1 Sibsig Muckdraggers
+1 Silumgar, the Drifting Death
+1 Smoldering Efreet
+1 Soul Summons
+1 Soulfire Grand Master
+1 Soulflayer
+1 Sudden Reclamation
+1 Sultai Emissary
+1 Sultai Runemark
+1 Sultai Skullkeeper
+1 Supplant Form
+1 Swamp
+1 Swiftwater Cliffs
+1 Tasigur's Cruelty
+1 Tasigur, the Golden Fang
+1 Temporal Trespass
+1 Temur Battle Rage
+1 Temur Runemark
+1 Temur Sabertooth
+1 Temur War Shaman
+1 Thornwood Falls
+1 Torrent Elemental
+1 Tranquil Cove
+1 Typhoid Rats
+1 Ugin's Construct
+1 Ugin, the Spirit Dragon
+1 Valorous Stance
+1 Vaultbreaker
+1 Wandering Champion
+1 War Flare
+1 Warden of the First Tree
+1 Wardscale Dragon
+1 Whisk Away
+1 Whisperer of the Wilds
+1 Whisperwood Elemental
+1 Wild Slash
+1 Wildcall
+1 Will of the Naga
+1 Wind-Scarred Crag
+1 Winds of Qal Sisma
+1 Write into Being
+1 Yasova Dragonclaw
