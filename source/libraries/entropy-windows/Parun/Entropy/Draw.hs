@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Random bytes from @BCryptGenRandom@, on Windows.
 module Parun.Entropy.Draw where
 

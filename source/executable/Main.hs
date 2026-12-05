@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 import qualified Parun.Executable
 
 main :: IO ()

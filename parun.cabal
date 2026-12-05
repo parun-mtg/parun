@@ -62,14 +62,8 @@ common warnings
   if flag(pedantic)
     ghc-options: -Werror
 
--- Every module is Safe, so the compiler rejects an escape hatch. A module the
--- compiler cannot check goes through a wrapper in the trustworthy library.
-common library
-  import: warnings
-  default-extensions: Safe
-
 common executable
-  import: library
+  import: warnings
   ghc-options:
     -rtsopts
     -with-rtsopts=-A64m
@@ -80,27 +74,38 @@ common executable
       -threaded
       -with-rtsopts=-N
 
--- The benchmark suite, run by `parun bench`.
-library benchmark
-  import: library
+-- Every module but the browser glue, in one library so that no layer waits for
+-- another to finish building, and in one directory, since Cabal looks for every
+-- module in every source directory. Each layer is a set of namespaces,
+-- described in .hlint.yaml, whose rules keep it to its imports. Every module
+-- says Safe, or Trustworthy in the trustworthy layer, and
+-- -Wmissing-safe-haskell-mode fails one that says neither. Test modules say
+-- -O0.
+library
+  import: warnings
   build-depends:
     bytestring ^>=0.12.2,
     containers ^>={0.7, 0.8},
+    directory ^>=1.3.8,
     exceptions ^>=0.10.9,
-    parun:command-line,
-    parun:engine,
-    parun:extra,
-    parun:json-codec,
-    parun:play,
-    parun:registry,
-    parun:spec,
-    parun:types,
     text ^>=2.1.3,
     transformers ^>=0.6.1,
 
-  hs-source-dirs: source/libraries/benchmark
-  -- cabal-gild: discover source/libraries/benchmark
+  hs-source-dirs: source/library
+  -- cabal-gild: discover source/library
   exposed-modules:
+    Parun.AbilitySlotLintSpec
+    Parun.ActivateSpec
+    Parun.ActivationProhibitionSpec
+    Parun.AdventureSpec
+    Parun.AirbendSpec
+    Parun.AlternatingTeamsSpec
+    Parun.AnteSpec
+    Parun.ArchenemySpec
+    Parun.AttackKeywordTriggerSpec
+    Parun.AttractionSpec
+    Parun.AuraSpec
+    Parun.BattleSpec
     Parun.Benchmark
     Parun.Benchmark.Config
     Parun.Benchmark.ConfigSpec
@@ -108,23 +113,21 @@ library benchmark
     Parun.Benchmark.FlagSpec
     Parun.Benchmark.Harness
     Parun.Benchmark.HarnessSpec
-
--- A JSON codec for each type.
-library codec
-  import: library
-  build-depends:
-    containers ^>={0.7, 0.8},
-    parun:extra,
-    parun:json,
-    parun:json-codec,
-    parun:json-schema,
-    parun:spec,
-    parun:types,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/codec
-  -- cabal-gild: discover source/libraries/codec
-  exposed-modules:
+    Parun.BindingSpec
+    Parun.BoardEffectSpec
+    Parun.BotSpec
+    Parun.Cards
+    Parun.CardSpec
+    Parun.CardsSpec
+    Parun.CardTriggerSpec
+    Parun.CaseSpec
+    Parun.CastPermissionSpec
+    Parun.CastProhibitionSpec
+    Parun.CastRestrictionSpec
+    Parun.CastSpec
+    Parun.ClashSpec
+    Parun.ClassSpec
+    Parun.CloakSpec
     Parun.Codec.AbilityAct
     Parun.Codec.AbilityActSpec
     Parun.Codec.AbilityAddsMana
@@ -2144,23 +2147,13 @@ library codec
     Parun.Codec.ZoneScope
     Parun.Codec.ZoneScopeSpec
     Parun.Codec.ZoneSpec
-
--- A subcommand's command line: its options, positional arguments and usage,
--- each checked before the command runs, and the refusal of a bad one.
-library command-line
-  import: library
-  build-depends:
-    exceptions ^>=0.10.9,
-    parun:exceptions,
-    parun:extra,
-    parun:spec,
-    parun:trustworthy,
-    parun:types,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/command-line
-  -- cabal-gild: discover source/libraries/command-line
-  exposed-modules:
+    Parun.CodecIntegrationSpec
+    Parun.CoinSpec
+    Parun.ColorSpec
+    Parun.CombatCostSpec
+    Parun.CombatEffectSpec
+    Parun.CombatSpec
+    Parun.CommanderSpec
     Parun.CommandLine
     Parun.CommandLine.Bare.Config
     Parun.CommandLine.Bare.ConfigSpec
@@ -2185,33 +2178,38 @@ library command-line
     Parun.CommandLine.Translate.Flag
     Parun.CommandLine.Translate.FlagSpec
     Parun.CommandLineSpec
-
--- An arbitrary precision decimal number, in the spirit of the Decimal and
--- scientific packages.
-library decimal
-  import: library
-  build-depends:
-    parun:spec
-
-  hs-source-dirs: source/libraries/decimal
-  -- cabal-gild: discover source/libraries/decimal
-  exposed-modules:
+    Parun.CompanionSpec
+    Parun.ConditionSpec
+    Parun.ConjureSpec
+    Parun.ConspiracySpec
+    Parun.ContraptionSpec
+    Parun.CopySpec
+    Parun.CoreSpec
+    Parun.CostSpec
+    Parun.CounterKeywordTriggerSpec
+    Parun.CounterRestrictionSpec
+    Parun.CounterspellSpec
+    Parun.CountSpec
+    Parun.CrewSpec
+    Parun.DamageReplacementSpec
+    Parun.DamageSpec
+    Parun.DaytimeSpec
+    Parun.DecideSpec
     Parun.Decimal
     Parun.DecimalSpec
-
--- The game engine itself.
-library engine
-  import: library
-  build-depends:
-    containers ^>={0.7, 0.8},
-    parun:extra,
-    parun:types,
-    text ^>=2.1.3,
-    transformers ^>=0.6.1,
-
-  hs-source-dirs: source/libraries/engine
-  -- cabal-gild: discover source/libraries/engine
-  exposed-modules:
+    Parun.DeckList
+    Parun.DeckListSpec
+    Parun.Decks
+    Parun.DecksSpec
+    Parun.DepartureSpec
+    Parun.DetainSpec
+    Parun.DevotionSpec
+    Parun.DiceSpec
+    Parun.DriverSpec
+    Parun.DungeonSpec
+    Parun.EarthbendSpec
+    Parun.EffectLintSpec
+    Parun.EmperorSpec
     Parun.Engine.AbilityZone
     Parun.Engine.Action
     Parun.Engine.Activatable
@@ -2409,50 +2407,13 @@ library engine
     Parun.Engine.Vanguard
     Parun.Engine.Visibility
     Parun.Engine.Warp
-
--- Random bytes from the operating system's cryptographically secure generator,
--- without the entropy package.
-library entropy
-  import: library
-  build-depends:
-    bytestring ^>=0.12.2,
-    parun:exceptions,
-    parun:extra,
-    parun:spec,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/entropy
-  -- cabal-gild: discover source/libraries/entropy
-  exposed-modules:
+    Parun.EngineSpec
     Parun.Entropy
     Parun.EntropySpec
-
-  if os(windows)
-    extra-libraries: bcrypt
-    hs-source-dirs: source/libraries/entropy-windows
-    -- cabal-gild: discover source/libraries/entropy-windows
-    exposed-modules:
-      Parun.Entropy.Draw
-  elif arch(wasm32)
-    hs-source-dirs: source/libraries/entropy-wasm
-    -- cabal-gild: discover source/libraries/entropy-wasm
-    exposed-modules:
-      Parun.Entropy.Draw
-  else
-    hs-source-dirs: source/libraries/entropy-posix
-    -- cabal-gild: discover source/libraries/entropy-posix
-    exposed-modules:
-      Parun.Entropy.Draw
-
--- The catalog of every exception Parun can throw, and nothing else.
-library exceptions
-  import: library
-  build-depends:
-    text ^>=2.1.3
-
-  hs-source-dirs: source/libraries/exceptions
-  -- cabal-gild: discover source/libraries/exceptions
-  exposed-modules:
+    Parun.EntryReplacementSpec
+    Parun.EntryRestrictionSpec
+    Parun.EventSpec
+    Parun.EventTriggerSpec
     Parun.Exceptions.Abandoned
     Parun.Exceptions.AssertionFailed
     Parun.Exceptions.Conceded
@@ -2468,51 +2429,9 @@ library exceptions
     Parun.Exceptions.ShowHelp
     Parun.Exceptions.UnexpectedArgument
     Parun.Exceptions.UnknownOption
-
--- Every entry point the package has, behind one dispatch. The `parun` target is
--- a thin wrapper around it.
-library executable
-  import: library
-  build-depends:
-    bytestring ^>=0.12.2,
-    containers ^>={0.7, 0.8},
-    parun:benchmark,
-    parun:codec,
-    parun:command-line,
-    parun:exceptions,
-    parun:extra,
-    parun:json,
-    parun:json-codec,
-    parun:json-schema,
-    parun:mtgish,
-    parun:oracle,
-    parun:play,
-    parun:registry,
-    parun:scenario,
-    parun:slug,
-    parun:test,
-    parun:trustworthy,
-    parun:types,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/executable
-  -- cabal-gild: discover source/libraries/executable
-  exposed-modules:
     Parun.Executable
-
--- Quality of life improvements for packages Parun doesn't own, in the spirit of
--- Neil Mitchell's extra package.
-library extra
-  import: library
-  build-depends:
-    bytestring ^>=0.12.2,
-    exceptions ^>=0.10.9,
-    parun:spec,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/extra
-  -- cabal-gild: discover source/libraries/extra
-  exposed-modules:
+    Parun.ExileSpec
+    Parun.ExpirySpec
     Parun.Extra.Builder
     Parun.Extra.BuilderSpec
     Parun.Extra.Either
@@ -2539,52 +2458,21 @@ library extra
     Parun.Extra.Word64Spec
     Parun.Extra.Word8
     Parun.Extra.Word8Spec
-
--- The far side of the engine's interpreter seam: what an answerer needs that the
--- rules engine deliberately cannot supply itself.
-library interpreter
-  import: library
-  build-depends:
-    containers ^>={0.7, 0.8},
-    parun:engine,
-    parun:exceptions,
-    parun:registry,
-    parun:types,
-
-  hs-source-dirs: source/libraries/interpreter
-  -- cabal-gild: discover source/libraries/interpreter
-  exposed-modules:
+    Parun.FaceDownSpec
+    Parun.FilterPositionLintSpec
+    Parun.FilterSpec
+    Parun.FlipSpec
+    Parun.ForageSpec
+    Parun.FragmentedSpec
+    Parun.GameSpec
+    Parun.GoadSpec
+    Parun.GrandMeleeSpec
+    Parun.HealSpec
+    Parun.Ingest
+    Parun.IngestSpec
+    Parun.InitiativeSpec
     Parun.Interpreter
-
--- A small parser-combinator library over strict text, in the spirit of
--- attoparsec. Only depends on base and text.
-library zepto
-  import: library
-  build-depends:
-    parun:spec,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/zepto
-  -- cabal-gild: discover source/libraries/zepto
-  exposed-modules:
-    Parun.Zepto
-    Parun.ZeptoSpec
-
--- RFC 8259 compliant JSON types, encoders, and decoders. Similar to aeson, but
--- much simpler.
-library json
-  import: library
-  build-depends:
-    bytestring ^>=0.12.2,
-    parun:decimal,
-    parun:extra,
-    parun:spec,
-    parun:zepto,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/json
-  -- cabal-gild: discover source/libraries/json
-  exposed-modules:
+    Parun.InvestigateSpec
     Parun.Json.Array
     Parun.Json.ArraySpec
     Parun.Json.Boolean
@@ -2601,23 +2489,6 @@ library json
     Parun.Json.StringSpec
     Parun.Json.Value
     Parun.Json.ValueSpec
-
--- A JSON codec, which is an encoder, decoder, and schema bundled together.
-library json-codec
-  import: library
-  build-depends:
-    containers ^>={0.7, 0.8},
-    parun:decimal,
-    parun:extra,
-    parun:json,
-    parun:json-schema,
-    parun:spec,
-    parun:zepto,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/json-codec
-  -- cabal-gild: discover source/libraries/json-codec
-  exposed-modules:
     Parun.JsonCodec.Arm
     Parun.JsonCodec.ArmSpec
     Parun.JsonCodec.Codec
@@ -2625,45 +2496,12 @@ library json-codec
     Parun.JsonCodec.CommonSpec
     Parun.JsonCodec.Fields
     Parun.JsonCodec.FieldsSpec
-
--- RFC 6901 compliant JSON pointer types and evaluator.
-library json-pointer
-  import: library
-  build-depends:
-    bytestring ^>=0.12.2,
-    parun:extra,
-    parun:json,
-    parun:spec,
-    parun:zepto,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/json-pointer
-  -- cabal-gild: discover source/libraries/json-pointer
-  exposed-modules:
     Parun.JsonPointer.Evaluate
     Parun.JsonPointer.EvaluateSpec
     Parun.JsonPointer.Pointer
     Parun.JsonPointer.PointerSpec
     Parun.JsonPointer.Token
     Parun.JsonPointer.TokenSpec
-
--- JSON schemas, represented as plain JSON values.
-library json-schema
-  import: library
-  build-depends:
-    containers ^>={0.7, 0.8},
-    parun:decimal,
-    parun:extra,
-    parun:json,
-    parun:json-pointer,
-    parun:spec,
-    parun:uri,
-    text ^>=2.1.3,
-    transformers ^>=0.6.1,
-
-  hs-source-dirs: source/libraries/json-schema
-  -- cabal-gild: discover source/libraries/json-schema
-  exposed-modules:
     Parun.JsonSchema.Define
     Parun.JsonSchema.DefineSpec
     Parun.JsonSchema.Name
@@ -2674,22 +2512,33 @@ library json-schema
     Parun.JsonSchema.SchemaSpec
     Parun.JsonSchema.Validate
     Parun.JsonSchema.ValidateSpec
-
--- A card's Oracle text: rendering it from card data, and normalising it for
--- comparison. Depends on the types alone (and the base-only spec), so neither
--- it nor the engine depends on the other.
-library oracle
-  import: library
-  build-depends:
-    containers ^>={0.7, 0.8},
-    parun:extra,
-    parun:spec,
-    parun:types,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/oracle
-  -- cabal-gild: discover source/libraries/oracle
-  exposed-modules:
+    Parun.KeywordTriggerSpec
+    Parun.LearnSpec
+    Parun.LeavesTriggerSpec
+    Parun.LedgerSpec
+    Parun.Legality
+    Parun.LegalitySpec
+    Parun.LibraryOrderSpec
+    Parun.LifeReplacementSpec
+    Parun.LifeTriggerSpec
+    Parun.LimitSpec
+    Parun.ManaSourceSpec
+    Parun.ManaSpec
+    Parun.ManaSymbolSpec
+    Parun.MassEffectSpec
+    Parun.MatchSpec
+    Parun.MeldSpec
+    Parun.MetaSpec
+    Parun.ModalDoubleFacedSpec
+    Parun.ModalSpec
+    Parun.MoveCounterSpec
+    Parun.Mtgish
+    Parun.Mtgish.Node
+    Parun.MtgishSpec
+    Parun.MulliganSpec
+    Parun.MutateSpec
+    Parun.ObjectRestrictionSpec
+    Parun.OmenSpec
     Parun.Oracle
     Parun.Oracle.Continuous
     Parun.Oracle.Cost
@@ -2706,58 +2555,11 @@ library oracle
     Parun.Oracle.Target
     Parun.Oracle.Trigger
     Parun.OracleSpec
-
--- mtgish's typed card ASTs translated into card data, each translation held
--- to its card's Oracle text through the oracle library's renderer (#5478).
-library mtgish
-  import: library
-  build-depends:
-    containers ^>={0.7, 0.8},
-    parun:engine,
-    parun:extra,
-    parun:json,
-    parun:json-codec,
-    parun:oracle,
-    parun:registry,
-    parun:spec,
-    parun:types,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/mtgish
-  -- cabal-gild: discover source/libraries/mtgish
-  exposed-modules:
-    Parun.Mtgish
-    Parun.Mtgish.Node
-    Parun.MtgishSpec
-
--- The line protocol a client plays a game through: each seat's decisions as
--- JSON lines out and answers back.
-library play
-  import: library
-  build-depends:
-    bytestring ^>=0.12.2,
-    containers ^>={0.7, 0.8},
-    exceptions ^>=0.10.9,
-    parun:codec,
-    parun:command-line,
-    parun:engine,
-    parun:entropy,
-    parun:exceptions,
-    parun:extra,
-    parun:interpreter,
-    parun:json-codec,
-    parun:oracle,
-    parun:registry,
-    parun:scenario,
-    parun:spec,
-    parun:trustworthy,
-    parun:types,
-    text ^>=2.1.3,
-    transformers ^>=0.6.1,
-
-  hs-source-dirs: source/libraries/play
-  -- cabal-gild: discover source/libraries/play
-  exposed-modules:
+    Parun.OutsideTheGameSpec
+    Parun.PhasingSpec
+    Parun.PlanechaseSpec
+    Parun.PlaneswalkerCombatSpec
+    Parun.PlaneswalkerSpec
     Parun.Play.Bot
     Parun.Play.Chance
     Parun.Play.Command
@@ -2787,239 +2589,6 @@ library play
     Parun.Play.Record
     Parun.Play.Search
     Parun.Play.Wording
-
--- The registry provides a way to load and cache card data from disk.
-library registry
-  import: library
-  build-depends:
-    bytestring ^>=0.12.2,
-    containers ^>={0.7, 0.8},
-    parun:codec,
-    parun:engine,
-    parun:exceptions,
-    parun:extra,
-    parun:json,
-    parun:json-codec,
-    parun:oracle,
-    parun:slug,
-    parun:trustworthy,
-    parun:types,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/registry
-  -- cabal-gild: discover source/libraries/registry
-  exposed-modules:
-    Parun.DeckList
-    Parun.Decks
-    Parun.Ingest
-    Parun.Legality
-    Parun.Registry
-    Parun.StickerSheets
-    Parun.Weights
-
--- Scenarios: a board, a timeline of decisions and checks, and the runner that
--- plays one against the engine. The boundary through which anything other than
--- the rules core drives a game.
-library scenario
-  import: library
-  build-depends:
-    bytestring ^>=0.12.2,
-    containers ^>={0.7, 0.8},
-    parun:codec,
-    parun:engine,
-    parun:extra,
-    parun:interpreter,
-    parun:json-codec,
-    parun:oracle,
-    parun:registry,
-    parun:trustworthy,
-    parun:types,
-    text ^>=2.1.3,
-    transformers ^>=0.6.1,
-
-  hs-source-dirs: source/libraries/scenario
-  -- cabal-gild: discover source/libraries/scenario
-  exposed-modules:
-    Parun.Scenario
-    Parun.Scenario.Load
-    Parun.Scenario.Offer
-    Parun.Scenario.Perturb
-    Parun.Scenario.Prompt
-    Parun.Scenario.PromptOffer
-    Parun.Scenario.Reply
-
--- Converts text (card names) into slugs, which can be used for convenient file
--- names.
-library slug
-  import: library
-  build-depends:
-    parun:spec,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/slug
-  -- cabal-gild: discover source/libraries/slug
-  exposed-modules:
-    Parun.Slug
-    Parun.SlugSpec
-
--- An abstract testing interface, similar to the heck package. Only depends on
--- base which allows other sublibraries to afford to expose their specs.
-library spec
-  import: library
-  hs-source-dirs: source/libraries/spec
-  -- cabal-gild: discover source/libraries/spec
-  exposed-modules:
-    Parun.Spec
-
--- The test suite, run by `parun test`.
-library test
-  import: library
-  ghc-options: -O0
-  build-depends:
-    bytestring ^>=0.12.2,
-    containers ^>={0.7, 0.8},
-    exceptions ^>=0.10.9,
-    parun:benchmark,
-    parun:codec,
-    parun:command-line,
-    parun:decimal,
-    parun:engine,
-    parun:entropy,
-    parun:exceptions,
-    parun:extra,
-    parun:interpreter,
-    parun:json,
-    parun:json-codec,
-    parun:json-pointer,
-    parun:json-schema,
-    parun:mtgish,
-    parun:oracle,
-    parun:play,
-    parun:registry,
-    parun:scenario,
-    parun:slug,
-    parun:spec,
-    parun:trustworthy,
-    parun:types,
-    parun:uri,
-    parun:web,
-    parun:zepto,
-    text ^>=2.1.3,
-    transformers ^>=0.6.1,
-
-  hs-source-dirs: source/libraries/test
-  -- cabal-gild: discover source/libraries/test
-  exposed-modules:
-    Parun.AbilitySlotLintSpec
-    Parun.ActivateSpec
-    Parun.ActivationProhibitionSpec
-    Parun.AdventureSpec
-    Parun.AirbendSpec
-    Parun.AlternatingTeamsSpec
-    Parun.AnteSpec
-    Parun.ArchenemySpec
-    Parun.AttackKeywordTriggerSpec
-    Parun.AttractionSpec
-    Parun.AuraSpec
-    Parun.BattleSpec
-    Parun.BindingSpec
-    Parun.BoardEffectSpec
-    Parun.BotSpec
-    Parun.Cards
-    Parun.CardSpec
-    Parun.CardsSpec
-    Parun.CardTriggerSpec
-    Parun.CaseSpec
-    Parun.CastPermissionSpec
-    Parun.CastProhibitionSpec
-    Parun.CastRestrictionSpec
-    Parun.CastSpec
-    Parun.ClashSpec
-    Parun.ClassSpec
-    Parun.CloakSpec
-    Parun.CodecIntegrationSpec
-    Parun.CoinSpec
-    Parun.ColorSpec
-    Parun.CombatCostSpec
-    Parun.CombatEffectSpec
-    Parun.CombatSpec
-    Parun.CommanderSpec
-    Parun.CompanionSpec
-    Parun.ConditionSpec
-    Parun.ConjureSpec
-    Parun.ConspiracySpec
-    Parun.ContraptionSpec
-    Parun.CopySpec
-    Parun.CoreSpec
-    Parun.CostSpec
-    Parun.CounterKeywordTriggerSpec
-    Parun.CounterRestrictionSpec
-    Parun.CounterspellSpec
-    Parun.CountSpec
-    Parun.CrewSpec
-    Parun.DamageReplacementSpec
-    Parun.DamageSpec
-    Parun.DaytimeSpec
-    Parun.DecideSpec
-    Parun.DeckListSpec
-    Parun.DecksSpec
-    Parun.DepartureSpec
-    Parun.DetainSpec
-    Parun.DevotionSpec
-    Parun.DiceSpec
-    Parun.DriverSpec
-    Parun.DungeonSpec
-    Parun.EarthbendSpec
-    Parun.EffectLintSpec
-    Parun.EmperorSpec
-    Parun.EngineSpec
-    Parun.EntryReplacementSpec
-    Parun.EntryRestrictionSpec
-    Parun.EventSpec
-    Parun.EventTriggerSpec
-    Parun.ExileSpec
-    Parun.ExpirySpec
-    Parun.FaceDownSpec
-    Parun.FilterPositionLintSpec
-    Parun.FilterSpec
-    Parun.FlipSpec
-    Parun.ForageSpec
-    Parun.FragmentedSpec
-    Parun.GameSpec
-    Parun.GoadSpec
-    Parun.GrandMeleeSpec
-    Parun.HealSpec
-    Parun.IngestSpec
-    Parun.InitiativeSpec
-    Parun.InvestigateSpec
-    Parun.KeywordTriggerSpec
-    Parun.LearnSpec
-    Parun.LeavesTriggerSpec
-    Parun.LedgerSpec
-    Parun.LegalitySpec
-    Parun.LibraryOrderSpec
-    Parun.LifeReplacementSpec
-    Parun.LifeTriggerSpec
-    Parun.LimitSpec
-    Parun.ManaSourceSpec
-    Parun.ManaSpec
-    Parun.ManaSymbolSpec
-    Parun.MassEffectSpec
-    Parun.MatchSpec
-    Parun.MeldSpec
-    Parun.MetaSpec
-    Parun.ModalDoubleFacedSpec
-    Parun.ModalSpec
-    Parun.MoveCounterSpec
-    Parun.MulliganSpec
-    Parun.MutateSpec
-    Parun.ObjectRestrictionSpec
-    Parun.OmenSpec
-    Parun.OutsideTheGameSpec
-    Parun.PhasingSpec
-    Parun.PlanechaseSpec
-    Parun.PlaneswalkerCombatSpec
-    Parun.PlaneswalkerSpec
     Parun.PlayerDesignationSpec
     Parun.PlayerEffectSpec
     Parun.PlayerViewSpec
@@ -3036,6 +2605,7 @@ library test
     Parun.RangeOfInfluenceSpec
     Parun.RecordSpec
     Parun.RecruitSpec
+    Parun.Registry
     Parun.RegistrySpec
     Parun.RemoteSeatSpec
     Parun.RemoveCounterSpec
@@ -3049,17 +2619,28 @@ library test
     Parun.RoomSpec
     Parun.SaddleSpec
     Parun.SagaSpec
+    Parun.Scenario
+    Parun.Scenario.Load
+    Parun.Scenario.Offer
+    Parun.Scenario.Perturb
+    Parun.Scenario.Prompt
+    Parun.Scenario.PromptOffer
+    Parun.Scenario.Reply
     Parun.ScenarioSpec
     Parun.SearchMulliganSpec
     Parun.SearchSpec
     Parun.SeatingSpec
     Parun.SetupSpec
     Parun.ShieldCounterSpec
+    Parun.Slug
+    Parun.SlugSpec
     Parun.SpaceSculptorSpec
+    Parun.Spec
     Parun.SpecialActionSpec
     Parun.SpeedSpec
     Parun.SplitSecondSpec
     Parun.StationSpec
+    Parun.StickerSheets
     Parun.StickerSpec
     Parun.SubtypeSpec
     Parun.Support
@@ -3078,54 +2659,8 @@ library test
     Parun.Test.RunnerSpec
     Parun.TransformSpec
     Parun.TriggerSpec
-    Parun.TurnSpec
-    Parun.UntapRestrictionSpec
-    Parun.VanguardSpec
-    Parun.VariableEffectSpec
-    Parun.VisibilitySpec
-    Parun.VoteSpec
-    Parun.WebQuestionSpec
-    Parun.ZoneChangeSpec
-    Parun.ZoneReplacementSpec
-    Parun.ZoneTriggerSpec
-
--- Trustworthy wrappers, one per external module its package does not mark Safe
--- or Trustworthy, re-exporting only what Parun uses.
-library trustworthy
-  import: warnings
-  -- A wrapper is inferred Unsafe by design. With -Wsafe off, -Wtrustworthy-safe
-  -- flags one whose module has since turned Safe.
-  ghc-options:
-    -Wno-safe
-    -Wno-unsafe
-
-  build-depends:
-    directory ^>=1.3.8
-
-  hs-source-dirs: source/libraries/trustworthy
-  -- cabal-gild: discover source/libraries/trustworthy
-  exposed-modules:
     Parun.Trustworthy.Directory
-
-  if arch(wasm32)
-    build-depends: ghc-experimental ^>={9.1003.0, 10.100.0}
-    hs-source-dirs: source/libraries/trustworthy-wasm
-    -- cabal-gild: discover source/libraries/trustworthy-wasm
-    exposed-modules:
-      Parun.Trustworthy.Wasm
-
--- All of the type definitions, without any associated behavior.
-library types
-  import: library
-  build-depends:
-    containers ^>={0.7, 0.8},
-    parun:exceptions,
-    text ^>=2.1.3,
-    transformers ^>=0.6.1,
-
-  hs-source-dirs: source/libraries/types
-  -- cabal-gild: discover source/libraries/types
-  exposed-modules:
+    Parun.TurnSpec
     Parun.Types.AbilityAct
     Parun.Types.AbilityAddsMana
     Parun.Types.AbilityFacts
@@ -4315,51 +3850,17 @@ library types
     Parun.Types.ZonePair
     Parun.Types.ZonePosition
     Parun.Types.ZoneScope
-
--- URI components, and the encoding each of them takes.
-library uri
-  import: library
-  build-depends:
-    bytestring ^>=0.12.2,
-    parun:extra,
-    parun:spec,
-
-  hs-source-dirs: source/libraries/uri
-  -- cabal-gild: discover source/libraries/uri
-  exposed-modules:
+    Parun.UntapRestrictionSpec
     Parun.Uri.Fragment
     Parun.Uri.FragmentSpec
     Parun.Uri.Percent
     Parun.Uri.PercentSpec
     Parun.Uri.Query
     Parun.Uri.QuerySpec
-
--- An Elm-architecture view layer for the web client: an Html tree, the
--- patches between two of them, and the pure update loop. The browser glue
--- builds on it; everything here runs and is tested natively.
-library web
-  import: library
-  build-depends:
-    bytestring ^>=0.12.2,
-    containers ^>={0.7, 0.8},
-    parun:codec,
-    parun:engine,
-    parun:exceptions,
-    parun:extra,
-    parun:json,
-    parun:json-codec,
-    parun:oracle,
-    parun:play,
-    parun:registry,
-    parun:scenario,
-    parun:spec,
-    parun:types,
-    parun:uri,
-    text ^>=2.1.3,
-
-  hs-source-dirs: source/libraries/web
-  -- cabal-gild: discover source/libraries/web
-  exposed-modules:
+    Parun.VanguardSpec
+    Parun.VariableEffectSpec
+    Parun.VisibilitySpec
+    Parun.VoteSpec
     Parun.Web.App
     Parun.Web.AppSpec
     Parun.Web.Attribute
@@ -4423,25 +3924,46 @@ library web
     Parun.Web.SeatSpec
     Parun.Web.Wire
     Parun.Web.WireSpec
+    Parun.WebQuestionSpec
+    Parun.Weights
+    Parun.Zepto
+    Parun.ZeptoSpec
+    Parun.ZoneChangeSpec
+    Parun.ZoneReplacementSpec
+    Parun.ZoneTriggerSpec
+
+  if os(windows)
+    extra-libraries: bcrypt
+    hs-source-dirs: source/libraries/entropy-windows
+    -- cabal-gild: discover source/libraries/entropy-windows
+    exposed-modules:
+      Parun.Entropy.Draw
+  elif arch(wasm32)
+    hs-source-dirs: source/libraries/entropy-wasm
+    -- cabal-gild: discover source/libraries/entropy-wasm
+    exposed-modules:
+      Parun.Entropy.Draw
+  else
+    hs-source-dirs: source/libraries/entropy-posix
+    -- cabal-gild: discover source/libraries/entropy-posix
+    exposed-modules:
+      Parun.Entropy.Draw
+
+  if arch(wasm32)
+    build-depends: ghc-experimental ^>={9.1003.0, 10.100.0}
+    hs-source-dirs: source/libraries/trustworthy-wasm
+    -- cabal-gild: discover source/libraries/trustworthy-wasm
+    exposed-modules:
+      Parun.Trustworthy.Wasm
 
 -- The web client's browser half: the JavaScript FFI that runs a web app on
 -- the page. Only the wasm backend has that FFI.
 library browser
-  import: library
+  import: warnings
   build-depends:
     bytestring ^>=0.12.2,
     containers ^>={0.7, 0.8},
-    parun:engine,
-    parun:exceptions,
-    parun:extra,
-    parun:interpreter,
-    parun:json-codec,
-    parun:play,
-    parun:registry,
-    parun:scenario,
-    parun:trustworthy,
-    parun:types,
-    parun:web,
+    parun,
     text ^>=2.1.3,
 
   if !arch(wasm32)
@@ -4457,13 +3979,13 @@ library browser
 
 executable parun
   import: executable
-  build-depends: parun:executable
+  build-depends: parun
   hs-source-dirs: source/executable
   main-is: Main.hs
 
 -- A reactor module: no Haskell main, only the exports the page calls.
 executable parun-web
-  import: library
+  import: warnings
   build-depends: parun:browser
   ghc-options:
     -no-hs-main

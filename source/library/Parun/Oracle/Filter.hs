@@ -1,0 +1,397 @@
+{-# LANGUAGE Safe #-}
+
+-- Filters (Parun.Types.Filter) as the noun phrases Oracle text describes
+-- objects with: "nonblack creature", "creatures without flying", "artifact or
+-- enchantment".
+module Parun.Oracle.Filter where
+
+import qualified Control.Monad as Monad
+import qualified Data.List as List
+import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Types.AloneAmong as AloneAmong
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.DifferentIn as DifferentIn
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
+
+-- | A description in three parts, in the order English puts them: words
+-- before the noun ("tapped", "nonblack"), the noun ("creature"), and words
+-- after it ("with flying", "you control"). Conjoined filters merge part by
+-- part.
+data Phrase = MkPhrase
+  { adjectives :: [Qualifier],
+    nouns :: [Noun],
+    qualifiers :: [Qualifier]
+  }
+  deriving (Eq, Ord, Show)
+
+-- | A noun in both numbers. A disjunction of whole phrases ("land or nonblack
+-- creature") has no plural Oracle text uses, so answers none.
+data Noun = MkNoun
+  { singular :: Text.Text,
+    plural :: Maybe Text.Text
+  }
+  deriving (Eq, Ord, Show)
+
+-- | Words before or after the noun, which agree with it in number: "a
+-- creature you control" and "creatures you control" agree, "a creature an
+-- opponent controls" and "creatures your opponents control" do not.
+data Qualifier = MkQualifier
+  { one :: Text.Text,
+    many :: Text.Text
+  }
+  deriving (Eq, Ord, Show)
+
+-- | Grammatical number.
+data Number
+  = Singular
+  | Plural
+  deriving (Eq, Show)
+
+-- | The phrase a filter describes, or none for one this cannot describe.
+phrase :: Filter.Filter k -> (k -> [Text.Text]) -> [Phrase]
+phrase = phraseJoining Plain
+
+-- | Whether a filter is a supertype or its absence: the adjective Oracle text
+-- puts before "permanent that's" (Bounty Agent), where other conjuncts
+-- qualify the type list's last word ("another creature or artifact you
+-- control").
+isSupertypeFilter :: Filter.Filter k -> Bool
+isSupertypeFilter f = case f of
+  Filter.HasSupertype _ -> True
+  Filter.Not (Filter.HasSupertype _) -> True
+  _ -> False
+
+-- | Whether a filter is a disjunction.
+isDisjunction :: Filter.Filter k -> Bool
+isDisjunction f = case f of
+  Filter.Or _ -> True
+  _ -> False
+
+-- | Whether a filter excludes the object a slot names.
+unbound :: Filter.Filter k -> Bool
+unbound f = case f of
+  Filter.Not (Filter.IsBound _) -> True
+  _ -> False
+
+-- | How a disjunction of whole phrases joins its nouns, in the singular and
+-- the plural.
+data Joining
+  = -- | "artifact or enchantment", "creatures and lands" (Devastation).
+    Plain
+  | -- | "each artifact creature and/or Vehicle" (Iron Spider, Stark Upgrade),
+    -- "two artifacts and/or creatures" (Adaptive Gemguard), where one object
+    -- may be both.
+    Inclusive
+  | -- | "each creature and planeswalker your opponents control" (Fulminous
+    -- Forte): singular nouns joined with "and", qualified in the plural.
+    Conjoined
+  deriving (Eq, Show)
+
+-- | 'phrase', joining a disjunction's nouns as given.
+phraseJoining :: Joining -> Filter.Filter k -> (k -> [Text.Text]) -> [Phrase]
+phraseJoining joining f named = case f of
+  -- Another of the mode's objects than two slots name: "a third
+  -- target creature" (Raven's Run).
+  Filter.And fs
+    | [_, _] <- filter unbound fs -> do
+        parts <- traverse (\g -> phraseJoining joining g named) (filter (not . unbound) fs)
+        pure (List.foldl' merge (adjective (Text.pack "third")) parts)
+  -- A type list qualifying the whole phrase, not its last word: "legendary
+  -- permanent that's an artifact, creature, or enchantment" (Bounty Agent).
+  Filter.And fs
+    | ([Filter.Or ts], rest@(_ : _)) <- List.partition isDisjunction fs,
+      Just types@(_ : _ : _) <- traverse cardTypeOf ts,
+      Nothing <- permanentCard (Set.fromList types),
+      Just (initNames, lastName) <- List.unsnoc (fmap (cardType Singular) types),
+      all isSupertypeFilter rest -> do
+        parts <- traverse (\g -> phraseJoining joining g named) rest
+        let article = if Text.take 1 (Text.concat (take 1 (initNames <> [lastName]))) `Text.isInfixOf` Text.pack "aeiou" then "an " else "a "
+            listed = Text.intercalate (Text.pack ", ") initNames <> Text.pack ", or " <> lastName
+        pure (List.foldl' merge (noun (Text.pack "permanent") (Just (Text.pack "permanents"))) (parts <> [qualifier (Text.pack "that's " <> Text.pack article <> listed) (Text.pack "that are " <> listed)]))
+  Filter.And fs -> do
+    parts <- traverse (\g -> phraseJoining joining g named) fs
+    pure (List.foldl' merge empty parts)
+  Filter.Or fs
+    | outlaw fs -> [noun (Text.pack "outlaw") (Just (Text.pack "outlaws"))]
+    | Just ts <- traverse cardTypeOf fs, Just p <- permanentCard (Set.fromList ts) -> [p]
+    | otherwise -> disjunction joining =<< traverse (\g -> phraseJoining joining g named) fs
+  Filter.HasCardType t -> [noun (cardType Singular t) (Just (cardType Plural t))]
+  Filter.HasSubtype s -> do
+    name <- subtype s
+    [noun name (Just (pluralOf name))]
+  Filter.HasColor c -> [adjective (color c)]
+  Filter.HasSupertype s -> [adjective (supertype s)]
+  Filter.Not (Filter.HasColor c) -> [adjective (Text.pack "non" <> color c)]
+  Filter.Not (Filter.HasCardType t) -> [adjective (Text.pack "non" <> cardType Singular t)]
+  -- Free: "nonlegendary" (Cytoshape) or "that aren't legendary" (Urza's
+  -- Ruinous Blast).
+  Filter.Not (Filter.HasSupertype s) -> [adjective (Text.pack "non" <> supertype s), qualifier (Text.pack "that isn't " <> supertype s) (Text.pack "that aren't " <> supertype s)]
+  Filter.Not (Filter.Or fs) | outlaw fs -> [adjective (Text.pack "non-outlaw")]
+  Filter.Not (Filter.HasSubtype s) -> do
+    name <- subtype s
+    [adjective (Text.pack "non-" <> name)]
+  Filter.HasKeyword k -> do
+    word <- named k
+    [qualifier (Text.pack "with " <> Text.toLower word) (Text.pack "with " <> Text.toLower word)]
+  Filter.Not (Filter.HasKeyword k) -> do
+    word <- named k
+    [qualifier (Text.pack "without " <> Text.toLower word) (Text.pack "without " <> Text.toLower word)]
+  -- Ruxa, Patient Professor.
+  Filter.Not Filter.HasAbility -> [qualifier (Text.pack "with no abilities") (Text.pack "with no abilities")]
+  Filter.Not Filter.IsSource -> [adjective (Text.pack "other")]
+  -- Another of the mode's objects than the one a slot names (Fall of the
+  -- Hammer).
+  Filter.Not (Filter.IsBound _) -> [adjective (Text.pack "other")]
+  Filter.Not Filter.IsToken -> [adjective (Text.pack "nontoken")]
+  -- After any card type: "artifact tokens", "target creature token" (CR 111.1).
+  Filter.IsToken -> [noun (Text.pack "token") (Just (Text.pack "tokens"))]
+  Filter.HasAttached (Filter.HasSubtype Subtype.Aura) -> [adjective (Text.pack "enchanted")]
+  -- Free: "equipped creatures you control" (Blacksmith's Talent) or "creatures
+  -- you control that are equipped" (Hexgold Hoverwings).
+  Filter.HasAttached (Filter.HasSubtype Subtype.Equipment) -> [adjective (Text.pack "equipped"), qualifier (Text.pack "that's equipped") (Text.pack "that are equipped")]
+  Filter.IsTapped -> [adjective (Text.pack "tapped")]
+  Filter.Not Filter.IsTapped -> [adjective (Text.pack "untapped")]
+  Filter.IsAttacking Nothing -> [adjective (Text.pack "attacking")]
+  Filter.IsAttacking (Just AloneAmong.EveryAttacker) -> [qualifier (Text.pack "that's attacking alone") (Text.pack "that are attacking alone")]
+  Filter.IsBlocking Nothing -> [adjective (Text.pack "blocking")]
+  -- Sisters of Stone Death Avatar's "that's blocking a creature you control".
+  Filter.IsBlocking (Just g) -> do
+    nested <- phraseJoining joining g named
+    attacker <- describe Singular (MkNoun (Text.pack "creature") (Just (Text.pack "creatures"))) nested
+    let blocked = Text.unwords [Text.pack "blocking", Prose.article attacker, attacker]
+    [qualifier (Text.pack "that's " <> blocked) (Text.pack "that are " <> blocked)]
+  Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> [qualifier (Text.pack "you control") (Text.pack "you control")]
+  Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent) -> [MkPhrase [] [] [opponentControls]]
+  Filter.Not (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) -> [qualifier (Text.pack "you don't control") (Text.pack "you don't control")]
+  Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent) -> [noun (Text.pack "opponent") (Just (Text.pack "opponents"))]
+  Filter.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer) -> [noun (Text.pack "player") (Just (Text.pack "players"))]
+  _ -> []
+
+-- | The phrase in the given number, with the noun the context supplies when
+-- the filter names none: a filter over permanents that says only "nonblack"
+-- describes a nonblack permanent. Of several nouns the kinds of object (card
+-- types, "spell") stand last, then "token", and only the last is plural:
+-- "Sliver creatures", "artifact creatures", "creature spells", "artifact
+-- tokens".
+describe :: Number -> Noun -> Phrase -> [Text.Text]
+describe number fallback p = do
+  let chosen = case nouns p of
+        [] -> [fallback]
+        ns -> ns
+      (tokens, others) = List.partition ((== Text.pack "token") . singular) chosen
+      (typed, named) = List.partition kind others
+  headword <- case (number, named <> typed <> tokens) of
+    (Singular, ns) -> [Text.unwords (fmap singular ns)]
+    (Plural, ns) -> case List.unsnoc ns of
+      Just (front, final) -> Maybe.maybeToList (fmap (\many' -> Text.unwords (fmap singular front <> [many'])) (plural final))
+      Nothing -> []
+  before <- adjectiveText number (adjectives p)
+  after <- traverse (agreeing number) (qualifiers p)
+  pure (Text.unwords (filter (not . Text.null) (before <> [headword] <> after)))
+
+-- | Whether the noun names a kind of object (a card type, "spell") rather
+-- than a subtype.
+kind :: Noun -> Bool
+kind n = elem (singular n) (fmap Text.pack ["spell", "permanent", "card"] <> fmap (cardType Singular) [minBound .. maxBound])
+
+-- | A qualifier's wordings in the given number.
+agreeing :: Number -> Qualifier -> [Text.Text]
+agreeing number q = case number of
+  Singular -> [one q]
+  Plural -> [many q]
+
+-- | Adjectives as Oracle text strings them: "other" first ("other white
+-- creatures"), and "non-" ones separated by commas ("nonartifact, nonblack"),
+-- with the type ones first, as Terror prints them. Free: the "non-" ones
+-- after the others ("attacking nonwhite") or before them ("nonwhite
+-- attacking", Exile).
+adjectiveText :: Number -> [Qualifier] -> [[Text.Text]]
+adjectiveText number qs = do
+  as <- traverse (agreeing number) qs
+  let (negated, plain) = List.partition (Text.isPrefixOf (Text.pack "non")) as
+      ordered = List.sortOn (\a -> elem (Text.drop 3 a) (fmap color [minBound .. maxBound])) negated
+      plain' = List.sortOn (/= Text.pack "other") plain
+      negated' = Monad.guard (not (null ordered)) *> [Text.intercalate (Text.pack ", ") ordered]
+  [plain' <> negated'] <> (Monad.guard (not (null plain') && not (null negated') && notElem (Text.pack "other") plain') *> [negated' <> plain'])
+
+empty :: Phrase
+empty = MkPhrase [] [] []
+
+merge :: Phrase -> Phrase -> Phrase
+merge a b = MkPhrase (adjectives a <> adjectives b) (nouns a <> nouns b) (qualifiers a <> qualifiers b)
+
+noun :: Text.Text -> Maybe Text.Text -> Phrase
+noun s p = MkPhrase [] [MkNoun s p] []
+
+adjective :: Text.Text -> Phrase
+adjective a = MkPhrase [MkQualifier a a] [] []
+
+-- | "an opponent controls", "your opponents control": the one qualifier
+-- whose number a count overrides ('counted').
+opponentControls :: Qualifier
+opponentControls = MkQualifier (Text.pack "an opponent controls") (Text.pack "your opponents control")
+
+-- | A phrase as a count reads it, singular after "for each": "for each tapped
+-- land your opponents control" (Mana Geyser), never "an opponent controls".
+counted :: Phrase -> Phrase
+counted p =
+  let theirs q
+        | q == opponentControls = MkQualifier (many q) (many q)
+        | otherwise = q
+   in p {qualifiers = fmap theirs (qualifiers p)}
+
+qualifier :: Text.Text -> Text.Text -> Phrase
+qualifier o m = MkPhrase [] [] [MkQualifier o m]
+
+-- | What keeps a group apart, as words after its noun: "with different names"
+-- (CR 201.2b, Behold the Sinister Six!, Transmutation Font), "with different
+-- mana values" (Long Rest), "with different controllers" (Cloud's Limit Break).
+apart :: DifferentIn.DifferentIn -> Qualifier
+apart axis =
+  let axisWords = case axis of
+        DifferentIn.Names -> "names"
+        DifferentIn.Powers -> "powers"
+        DifferentIn.ManaValues -> "mana values"
+        DifferentIn.Toughnesses -> "toughnesses"
+        DifferentIn.CardTypes -> "card types"
+        DifferentIn.Controllers -> "controllers"
+   in let words_ = Text.pack ("with different " <> axisWords)
+       in MkQualifier words_ words_
+
+-- | The card type a filter names, if that is all it names.
+cardTypeOf :: Filter.Filter k -> Maybe CardType.CardType
+cardTypeOf f = case f of
+  Filter.HasCardType t -> Just t
+  _ -> Nothing
+
+-- | Whether a disjunction names every outlaw creature type, CR 700.12's
+-- "outlaw".
+outlaw :: [Filter.Filter k] -> Bool
+outlaw fs = fmap Set.fromList (traverse subtypeOf fs) == Just (Set.fromList [Subtype.Assassin, Subtype.Mercenary, Subtype.Pirate, Subtype.Rogue, Subtype.Warlock])
+
+-- | The subtype a filter names, if that is all it names.
+subtypeOf :: Filter.Filter k -> Maybe Subtype.Subtype
+subtypeOf f = case f of
+  Filter.HasSubtype s -> Just s
+  _ -> Nothing
+
+-- | A disjunction of every permanent type as CR 110.4a names it,
+-- "permanent". All but land is not "nonland permanent": it admits an
+-- artifact land, so "nonland" conjoins @Not (HasCardType Land)@.
+permanentCard :: Set.Set CardType.CardType -> Maybe Phrase
+permanentCard ts
+  | ts == Set.fromList [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker] = Just (noun (Text.pack "permanent") (Just (Text.pack "permanents")))
+  | otherwise = Nothing
+
+-- | Disjoined phrases: adjectives alone join into one ("attacking or
+-- blocking"), colours "and/or" in the plural, since one object may have both
+-- ("white and/or blue creatures", Ignite Disorder), and whole phrases join
+-- into one noun ("artifact or enchantment"), whose plural Oracle text writes
+-- with "and" ("all creatures and lands", Devastation) where the nouns are
+-- bare, and not at all otherwise; 'Inclusive' joins both numbers with
+-- "and/or", 'Conjoined' with "and".
+disjunction :: Joining -> [Phrase] -> [Phrase]
+disjunction joining ps
+  | length ps < 2 = []
+  | all (\p -> null (nouns p) && null (qualifiers p) && length (adjectives p) == 1) ps = do
+      let adjs = concatMap adjectives ps
+          colours = all (\q -> elem (one q) (fmap color [minBound .. maxBound])) adjs
+          conjunction = if colours then "and/or" else "or"
+          ones = Prose.listing "or" (fmap one adjs)
+          manys = Prose.listing conjunction (fmap many adjs)
+      -- Free for colours: "creature or planeswalker that's black or red"
+      -- (Devout Decree); and for attacking or blocking: "black or red
+      -- creature that's attacking or blocking" (Surge of Righteousness).
+      MkPhrase [MkQualifier ones manys] [] []
+        : ( do
+              Monad.guard (colours || fmap one adjs == [Text.pack "attacking", Text.pack "blocking"])
+              [qualifier (Text.pack "that's " <> ones) (Text.pack "that are " <> manys)]
+          )
+  | not (any (null . nouns) ps) = do
+      let (one', many') = case joining of
+            Plain -> ("or", "and")
+            Inclusive -> ("and/or", "and/or")
+            Conjoined -> ("and", "and")
+      singulars <- traverse (describe Singular (MkNoun Text.empty Nothing)) ps
+      let bare p = null (adjectives p) && null (qualifiers p)
+          plurals = traverse (Maybe.listToMaybe . describe Plural (MkNoun Text.empty Nothing)) ps
+      [noun (Prose.listing one' singulars) (Monad.mfilter (const (all bare ps)) (fmap (Prose.listing many') plurals))]
+  | otherwise = []
+
+-- | A card type's name, in lower case as rules text uses it.
+cardType :: Number -> CardType.CardType -> Text.Text
+cardType number t =
+  let name = Text.toLower (cardTypeWord t)
+   in case number of
+        Singular -> name
+        Plural -> pluralOf name
+
+-- | CR 205.2a: a card type's word as a type line prints it.
+cardTypeWord :: CardType.CardType -> Text.Text
+cardTypeWord t = Text.pack $ case t of
+  CardType.Artifact -> "Artifact"
+  CardType.Battle -> "Battle"
+  CardType.Conspiracy -> "Conspiracy"
+  CardType.Creature -> "Creature"
+  CardType.Dungeon -> "Dungeon"
+  CardType.Enchantment -> "Enchantment"
+  CardType.Instant -> "Instant"
+  CardType.Kindred -> "Kindred"
+  CardType.Land -> "Land"
+  CardType.Phenomenon -> "Phenomenon"
+  CardType.Plane -> "Plane"
+  CardType.Planeswalker -> "Planeswalker"
+  CardType.Scheme -> "Scheme"
+  CardType.Sorcery -> "Sorcery"
+  CardType.Vanguard -> "Vanguard"
+
+-- | A colour's name, as an adjective.
+color :: Color.Color -> Text.Text
+color = Text.toLower . colorWord
+
+-- | CR 105.1: a colour's name, capitalised.
+colorWord :: Color.Color -> Text.Text
+colorWord c = Text.pack $ case c of
+  Color.White -> "White"
+  Color.Blue -> "Blue"
+  Color.Black -> "Black"
+  Color.Red -> "Red"
+  Color.Green -> "Green"
+
+-- | A supertype's name, as an adjective.
+supertype :: Supertype.Supertype -> Text.Text
+supertype = Text.toLower . supertypeWord
+
+-- | CR 205.4a: a supertype's word as a type line prints it.
+supertypeWord :: Supertype.Supertype -> Text.Text
+supertypeWord s = Text.pack $ case s of
+  Supertype.Basic -> "Basic"
+  Supertype.Legendary -> "Legendary"
+  Supertype.Ongoing -> "Ongoing"
+  Supertype.Snow -> "Snow"
+  Supertype.World -> "World"
+
+-- | A subtype's name as a type line prints it (CR 205.3).
+subtype :: Subtype.Subtype -> [Text.Text]
+subtype s = [Subtype.subtypeWord s]
+
+-- | An English plural.
+pluralOf :: Text.Text -> Text.Text
+pluralOf word =
+  let irregular = [("Plains", "Plains"), ("Elf", "Elves"), ("Merfolk", "Merfolk"), ("Treefolk", "Treefolk"), ("Dwarf", "Dwarves"), ("Wolf", "Wolves"), ("Werewolf", "Werewolves"), ("Mouse", "Mice"), ("Fungus", "Fungi"), ("Ox", "Oxen"), ("Thief", "Thieves"), ("Spacecraft", "Spacecraft"), ("Equipment", "Equipment")]
+      ends suffix = Text.isSuffixOf (Text.pack suffix) word
+   in case lookup (Text.unpack word) irregular of
+        Just p -> Text.pack p
+        Nothing
+          | ends "y" && not (any ends ["ay", "ey", "oy", "uy"]) -> Text.dropEnd 1 word <> Text.pack "ies"
+          | any ends ["s", "x", "ch", "sh"] -> word <> Text.pack "es"
+          | otherwise -> word <> Text.pack "s"

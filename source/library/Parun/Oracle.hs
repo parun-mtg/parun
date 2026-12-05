@@ -1,0 +1,423 @@
+{-# LANGUAGE Safe #-}
+
+-- Oracle text a card file can be checked against (#9). Parun.IngestSpec asserts
+-- that each pool card 'render' answers for says what its faces'
+-- Face.oracleText says, modulo Parun.Oracle.Normalise.normalise.
+--
+-- Rendering is compositional over the DSL, one module per type family, never
+-- a lookup of known cards' wordings: a card that renders back to its Oracle
+-- text is one whose DSL says what the card says (#5477). That check sees what
+-- a card SAYS, never what it DOES: an ingested flier is right only because
+-- Parun.Engine.Keyword's flying is (docs/design.md section 4).
+module Parun.Oracle where
+
+import qualified Control.Monad as Monad
+import qualified Data.Char as Char
+import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Oracle.Continuous as Continuous
+import qualified Parun.Oracle.Cost as Cost
+import qualified Parun.Oracle.Effect as Effect
+import qualified Parun.Oracle.Face as Face.Oracle
+import qualified Parun.Oracle.Keyword as Keyword
+import qualified Parun.Oracle.Normalise as Normalise
+import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Replacement as Replacement
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Oracle.Trigger as Trigger
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.ActivationRestriction as ActivationRestriction
+import qualified Parun.Types.Activator as Activator
+import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CharacteristicColors as CharacteristicColors
+import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostChoice as CostChoice
+import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.DeckLimit as DeckLimit
+import qualified Parun.Types.DuringPhase as DuringPhase
+import qualified Parun.Types.Face as Face
+import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
+import qualified Parun.Types.InterveningCheck as InterveningCheck
+import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.MoveThisFrom as MoveThisFrom
+import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TriggerLimit as TriggerLimit
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Zone as Zone
+
+-- | The card's rules text in its current Oracle wording, or 'Nothing' for a
+-- card some part of which is not rendered yet: each face's ('renderFace'),
+-- faces apart by a line holding "//".
+render :: Card.Card -> Maybe Text.Text
+render card = do
+  faces <- renderable card
+  fmap (Text.intercalate (Text.pack "\n//\n")) (traverse renderFace (NonEmpty.toList faces))
+
+-- | A face's rules text: the head wording of each ability, one per line.
+renderFace :: Face.Face Card.Card -> Maybe Text.Text
+renderFace face = fmap (Text.intercalate (Text.pack "\n")) (traverse Maybe.listToMaybe (faceAbilities face))
+
+-- | The card's abilities, each with every wording of it Oracle uses, the
+-- current first, and none for an ability not rendered yet. An ability's
+-- wordings are its own, so the choices of one ability add to those of the
+-- next rather than multiplying with them. Only a card 'renderable' answers
+-- for is read: every ability of any other card is listed unrendered.
+abilities :: Card.Card -> [[Text.Text]]
+abilities card = case renderable card of
+  Just faces -> concatMap faceAbilities faces
+  Nothing -> concatMap (fmap (const []) . faceAbilities) (Card.faces card)
+
+-- | The card's faces, when it is a card this renders: one normal face, or a
+-- preparation card's (CR 723), each face's text its own. A card of any other
+-- layout is not rendered yet, even one whose faces hold nothing.
+renderable :: Card.Card -> Maybe (NonEmpty.NonEmpty (Face.Face Card.Card))
+renderable card = case (Card.layout card, Card.faces card) of
+  (Layout.Normal, faces@(_ :| [])) -> Just faces
+  (Layout.Preparation, faces) -> Just faces
+  _ -> Nothing
+
+-- | Whether the text says what the card's face of that name says: each of
+-- the face's abilities takes one of its wordings' pieces from the text's,
+-- modulo 'Normalise.normalise' and the text's flavor words
+-- ('Normalise.withoutFlavorWords'), and none is left over. A card some part of
+-- which is not rendered yet says nothing; nor does a name no face has.
+says :: Card.Card -> CardName.CardName -> Text.Text -> Bool
+says card name text =
+  let named = do
+        Just faces <- [renderable card]
+        face <- NonEmpty.toList faces
+        Monad.guard (Face.name face == name)
+        pure face
+   in Maybe.isJust (render card) && any (any null . leftovers name text . faceAbilities) named
+
+-- | The text's pieces left over once each ability has taken the pieces of one
+-- of its wordings, one list per way they can. The face keeps no printed
+-- order, so abilities pair with the text as a multiset, as
+-- 'Normalise.normalise' sorts lines; a spell's wording is treated as one
+-- unit across paragraphs, so it takes pieces from several lines.
+leftovers :: CardName.CardName -> Text.Text -> [[Text.Text]] -> [[Text.Text]]
+leftovers name text =
+  let taken pieces = Maybe.mapMaybe (without pieces . Normalise.normalise name)
+   in Monad.foldM taken (Normalise.normalise name (Normalise.withoutFlavorWords text))
+
+-- | The first sorted list less the second, or 'Nothing' when the second is
+-- not a sub-multiset of the first.
+without :: (Ord a) => [a] -> [a] -> Maybe [a]
+without whole part = case (whole, part) of
+  (_, []) -> Just whole
+  ([], _ : _) -> Nothing
+  (w : ws, p : ps) -> case compare w p of
+    LT -> fmap (w :) (without ws part)
+    EQ -> without ws ps
+    GT -> Nothing
+
+-- | A face's abilities, each with its wordings ('described').
+faceAbilities :: Face.Face Card.Card -> [[Text.Text]]
+faceAbilities = fmap wordings . described
+
+-- | One of a face's abilities as 'described' reads it.
+data Described = MkDescribed
+  { kind :: Kind,
+    -- | The card data it is read from, shown: what 'blockers' reads
+    -- constructor names off. A keyword is shown with the face's other
+    -- keywords, and a combat restriction with its other restrictions, since
+    -- Oracle text joins them.
+    node :: String,
+    -- | Every wording Oracle uses, the current first; none when it is not
+    -- rendered yet.
+    wordings :: [Text.Text]
+  }
+  deriving (Eq, Show)
+
+-- | Which part of a face an ability is read from.
+data Kind
+  = Keyword
+  | Enchant
+  | DefiningPowerToughness
+  | DefiningColors
+  | Static
+  | Replacement
+  | CombatRestriction
+  | PlayerRule
+  | Spell
+  | Activated
+  | Triggered
+  | DeckLimit
+  | -- | A face field nothing here reads.
+    Unread
+  deriving (Bounded, Enum, Eq, Ord, Show)
+
+-- | A face's abilities, each with its wordings: its keywords, its enchant
+-- abilities (CR 702.5a), its characteristic-defining power and toughness
+-- (CR 604.3), its static abilities (CR 604) and the replacement effects of
+-- its static abilities (CR 614.1), its spell (CR 112), its activated
+-- abilities (CR 602), its triggered abilities (CR 603) and its deck limit
+-- (CR 100.2a). A face with no rules text has no abilities, which is what a
+-- vanilla creature and a basic land print (CR 305.6, CR 207.2a). Whatever
+-- else the face holds is one more ability, never rendered: the face with the
+-- fields rendered here cleared must be 'Face.Oracle.bare', so a field nothing
+-- here renders keeps the card unrendered rather than silently left out.
+described :: Face.Face Card.Card -> [Described]
+described face =
+  let self = CardName.unwrap (Face.name face)
+      host = do
+        word <- Maybe.maybeToList attached
+        slot' <-
+          Face.enchant face <> (Monad.guard (null (Face.enchant face)) *> [TargetSlot.required Pool.Creatures Nothing])
+        -- Free: a later reference leaves out what the enchant ability asks of
+        -- the creature's controller (Aquitect's Defenses).
+        (one, _) <- Target.described context slot' <> Target.described context slot' {TargetSlot.filter = Nothing}
+        -- Free: a later reference may be "that creature" (Unstable Mutation).
+        [word <> Text.pack " " <> one, Text.pack "that " <> one]
+      context = contextOf self host
+      -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
+      -- 313.7) is no Oracle text, as power is not.
+      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing}
+      subtypes = Set.fromList (TypeLine.subtypes (Face.typeLine face))
+      unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
+      -- Free for fathomless descent on a spell: printed (Terror Tide).
+      spell = Monad.guard (Face.spell face /= Face.defaultSpell) *> [spellText]
+      spellText = do
+        stated <- Effect.modal context {Target.breaks = [Text.pack " ", Text.pack "\n"]} (Face.spell face)
+        heading <- Text.empty : Trigger.effectWord stated
+        pure (heading <> stated)
+      bestowed = any (\k -> case k of Keyword.Type.Bestow _ -> True; _ -> False) (Map.keys (Face.keywords face))
+      attached = Continuous.attachedWord subtypes bestowed
+      (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities face) (Face.combatRestrictions face)
+      each k word = fmap (\x -> MkDescribed k (show x) (word x))
+      grouped k xs = fmap (MkDescribed k (show xs))
+   in grouped Keyword (Face.keywords face) (Keyword.abilities self (Face.keywords face))
+        <> each Enchant (Continuous.enchant context) (Face.enchant face)
+        <> each DefiningPowerToughness (Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
+        <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
+        <> grouped Static (filter (`notElem` statics) (Face.staticAbilities face), filter (`notElem` combat) (Face.combatRestrictions face)) joint
+        <> each Static (Continuous.static context attached (Face.enchant face)) statics
+        <> each Replacement (Replacement.replacement context) (Face.replacementEffects face)
+        <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
+        <> each PlayerRule (Continuous.playerRule context) (Face.playerAbilities face)
+        <> grouped Spell (Face.spell face) spell
+        <> each Activated (activated context) (Face.activatedAbilities face)
+        <> each Triggered (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (Face.triggeredAbilities face)
+        <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
+        <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
+
+-- | For each constructor that only abilities with no wording hold (read off
+-- their 'node's, so two types' same-named constructors count as one), how
+-- many of those abilities hold no other such constructor, then how many hold
+-- it: what wording it would unblock alone, and at most. `parun oracle` ranks
+-- them. An 'Unread' ability is left out: its node is the whole face.
+blockers :: [Described] -> Map.Map String (Int, Int)
+blockers pool =
+  let (unworded, worded) = List.partition (null . wordings) (filter ((/= Unread) . kind) pool)
+      seen = foldMap (constructors . node) worded
+      held = fmap (\a -> Set.difference (constructors (node a)) seen) unworded
+   in Map.fromListWith
+        (\(a, b) (c, d) -> (a + c, b + d))
+        ( do
+            names <- held
+            name <- Set.toList names
+            pure (name, (if Set.size names == 1 then 1 else 0, 1))
+        )
+
+-- | The constructor names in a value 'show' wrote, its string literals
+-- skipped.
+constructors :: String -> Set.Set String
+constructors shown =
+  let identifier c = Char.isAlphaNum c || c == '_' || c == '\''
+      literal s = case s of
+        [] -> []
+        '\\' : _ : rest -> literal rest
+        '"' : rest -> rest
+        _ : rest -> literal rest
+   in case shown of
+        [] -> Set.empty
+        '"' : rest -> constructors (literal rest)
+        c : _
+          | Char.isUpper c -> let (name, rest) = span identifier shown in Set.insert name (constructors rest)
+          | identifier c -> constructors (dropWhile identifier shown)
+        _ : rest -> constructors rest
+
+-- | CR 604.3 / 105.2: the line by which a card named `self` defines its
+-- colours: "is all colors" (Transguild Courier), or CR 607.2p's linked pair
+-- choosing it before the game (The Prismatic Piper). Any other set is not
+-- spelled out here.
+colorDefining :: Text.Text -> CharacteristicColors.CharacteristicColors -> [Text.Text]
+colorDefining self defined = case (Set.toList (CharacteristicColors.colors defined), CharacteristicColors.chosen defined) of
+  ([], True) -> [Text.pack "If " <> self <> Text.pack " is your commander, choose a color before the game begins. " <> self <> Text.pack " is the chosen color."]
+  (colors, False) | Set.fromList colors == Set.fromList [minBound .. maxBound] -> [self <> Text.pack " is all colors."]
+  _ -> []
+
+-- | CR 100.2a: the line by which a card named `self` lifts the four-card
+-- limit for its own name.
+deckLimit :: Text.Text -> DeckLimit.DeckLimit -> [Text.Text]
+deckLimit self limit =
+  let many = case limit of
+        DeckLimit.UpTo most -> Text.pack "up to " <> Prose.cardinal (toInteger most)
+        DeckLimit.AnyNumber -> Text.pack "any number of"
+   in [Text.pack "A deck can have " <> many <> Text.pack " cards named " <> self <> Text.pack "."]
+
+-- | What an ability of the card named `self` renders in, `host` being what an
+-- aura's or equipment's ability calls the object it is attached to.
+contextOf :: Text.Text -> [Text.Text] -> Target.Context
+contextOf self host = Target.MkContext self Map.empty (Keyword.keywordWord self) [Text.pack " "] Map.empty [] [] [] [] host self
+
+-- | A triggered ability: "[When/Whenever/At] [trigger event], [effect]" (CR
+-- 603.1), the effect calling the source "it" once the event has named it
+-- (Fire Imp), and with an intervening "if" clause between them (CR 603.4).
+-- A limit, a name, a trigger from another zone, or a condition checked on
+-- trigger only ("This ability triggers only if") is not spelled out here.
+triggered :: Target.Context -> Bool -> TriggeredAbility.TriggeredAbility Card.Card Continuous.Ability -> [Text.Text]
+triggered context creature t
+  | Maybe.isNothing (TriggeredAbility.name t),
+    TriggeredAbility.limit t == TriggerLimit.Unlimited,
+    TriggeredAbility.checked t == InterveningCheck.OnTriggerAndResolution,
+    Set.null (TriggeredAbility.functionsFrom t) = ListUtils.nubOrd $ do
+      e <- Trigger.event context creature (TriggeredAbility.condition t)
+      -- Free once the event has named the source: "it" (Fire Imp) or the
+      -- source's own name (Crimson Roc's "this creature").
+      named <- if Trigger.named e then [Text.pack "it", Target.self context] else [Target.self context]
+      let after = context {Target.self = named, Target.bound = Trigger.bound e, Target.owned = Trigger.owned e}
+      (word, gate) <- case TriggeredAbility.intervening t of
+        Nothing -> [(Text.empty, Text.empty)]
+        Just c -> do
+          condition <- Trigger.condition after c
+          word <- Trigger.abilityWord condition
+          [(word, Text.pack ", if " <> condition)]
+      stated <- Effect.modal after (TriggeredAbility.modal t)
+      -- Free: a triggered ability's opening draw leaves out its "you" or keeps
+      -- it (Insight), and a draw step's draws "an additional card" (Howling
+      -- Mine).
+      kept <-
+        stated : (Monad.guard (Text.isPrefixOf (Text.pack "Draw ") stated) *> [Text.pack "You " <> Prose.decapitalise stated])
+      effect <-
+        kept : (Monad.guard (Trigger.drawStep (TriggeredAbility.condition t)) *> [Text.Extra.replace (' ' :| "a card") (Text.pack " an additional card") kept])
+      let named' = Text.isPrefixOf (Target.self after) effect && Target.self after /= Text.pack "it"
+      -- An ability word heads an ability whose effect ends in its condition
+      -- (Old-Growth Educator's Infusion), as it heads an intervening "if".
+      worded <- if Text.null gate then trailingWord effect else [word]
+      heading <-
+        worded : do
+          Monad.guard (Text.null worded)
+          Trigger.openingWord (Trigger.opening e) <> Trigger.effectWord effect
+      [heading <> Trigger.opening e <> gate <> Text.pack ", " <> (if named' then effect else Prose.decapitalise effect)]
+  | otherwise = []
+
+-- | The ability words that may head a triggered ability whose effect ends in
+-- "if [condition]." or "unless [condition]." (Shoreline Looter's threshold),
+-- none among them when it does not.
+trailingWord :: Text.Text -> [Text.Text]
+trailingWord effect =
+  let conditions =
+        do
+          joint <- [Text.pack " if ", Text.pack " unless "]
+          let (before, condition) = Text.Extra.breakOnEnd joint effect
+          Monad.guard (not (Text.null before))
+          Just c <- [Text.stripSuffix (Text.pack ".") condition]
+          pure c
+   in case conditions of
+        [] -> [Text.empty]
+        _ -> concatMap Trigger.abilityWord conditions
+
+-- | An activated ability: "[Cost]: [Effect.]" (CR 602.1a), and after it the
+-- restrictions on activating it (CR 602.5), "Activate only as a sorcery." An
+-- ability whose cost names its source calls it "it" after that (Mogg Mob,
+-- Triskelion), or by its name again (Inferno Fist's "This Aura deals"). Only an
+-- ability its controller activates renders yet: a condition, a named or
+-- keyword ability, or a bound on X is not spelled out here.
+activated :: Target.Context -> ActivatedAbility.ActivatedAbility Card.Card Continuous.Ability -> [Text.Text]
+activated context a
+  | null (ActivatedAbility.maximumX a),
+    Maybe.isNothing (ActivatedAbility.definedX a),
+    ActivatedAbility.activator a == Activator.Related PlayerRelation.You,
+    Maybe.isNothing (ActivatedAbility.condition a),
+    Maybe.isNothing (ActivatedAbility.name a),
+    Maybe.isNothing (ActivatedAbility.keyword a) = do
+      printed <- Cost.cost (Target.self context) (Target.keyword context) (ActivatedAbility.cost a)
+      let components = Cost.Type.components (ActivatedAbility.cost a)
+      -- CR 602.2b: each choice printed inside the cost follows the rest of it,
+      -- "{3}, {T}, Sacrifice an artifact or discard a nonland card" (Bullseye,
+      -- Death Dealer). A cost of nothing else prints no {0} before it.
+      choices <- traverse (fmap (Prose.capitalise . fst) . Cost.paymentChoice (Target.self context) (Target.keyword context) . CostChoice.unwrap) (ActivatedAbility.costChoices a)
+      let shared = do
+            Monad.guard (null choices || not (null components) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a)))
+            [printed]
+          cost = Text.intercalate (Text.pack ", ") (shared <> choices)
+      after <- if any Cost.namesSelf components then [context {Target.self = Text.pack "it"}, context] else [context]
+      effect <- Effect.modal after (ActivatedAbility.modal a)
+      rider <- case ActivatedAbility.restrictions a of
+        [] -> [Text.empty]
+        -- CR 602.5b counted past once is its own sentence (Vampire Bats).
+        [ActivationRestriction.TimesEachTurn n] | n > 1 -> [Text.pack " Activate no more than " <> times n <> Text.pack " each turn."]
+        rs -> do
+          clauses <- traverse restriction rs
+          [Text.pack " Activate only " <> restrictions (zip rs clauses) <> Text.pack "."]
+      -- Cohort (CR 207.2c) heads the one cost "{T}, Tap an untapped Ally you
+      -- control"; it is the current wording, the bare cost its other.
+      let cohort = printed == Text.pack "{T}, Tap an untapped Ally you control"
+      -- Free: an ability word (CR 207.2c), renew on a sorcery-speed ability
+      -- exiling its card from a graveyard (Rot-Curse Rakshasa).
+      word <-
+        (if cohort then [Text.pack "Cohort \8212 ", Text.empty] else [Text.empty])
+          <> (Monad.guard (elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)) components && elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a)) *> [Text.pack "Renew \8212 "])
+      [word <> cost <> Text.pack ": " <> effect <> rider]
+  | otherwise = []
+
+-- | The clauses of "Activate only ...", joined by "and only", except that a
+-- time before attackers are declared follows the turn it is in after a comma:
+-- "during your turn, before attackers are declared" (Zhuge Jin, Wu
+-- Strategist).
+restrictions :: [(ActivationRestriction.ActivationRestriction, Text.Text)] -> Text.Text
+restrictions rs = case rs of
+  (r@(ActivationRestriction.DuringTurn _), during) : (ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareAttackers), before) : rest ->
+    restrictions ((r, during <> Text.pack ", " <> before) : rest)
+  [(_, only)] -> only
+  (_, first) : rest -> first <> Text.pack " and only " <> restrictions rest
+  [] -> Text.empty
+
+-- | How many times: "once", "twice", "three times".
+times :: Natural.Natural -> Text.Text
+times n = case n of
+  1 -> Text.pack "once"
+  2 -> Text.pack "twice"
+  _ -> Prose.cardinal (toInteger n) <> Text.pack " times"
+
+-- | One clause of "Activate only ..." (CR 602.5): "as a sorcery" (CR 307.5),
+-- "as an instant" (CR 602.5e), "once each turn" (CR 602.5b), "during your
+-- turn" (CR 102.1), "during your upkeep", "before attackers are declared"
+-- (CR 506.8a). Any other is not spelled out here.
+restriction :: ActivationRestriction.ActivationRestriction -> [Text.Text]
+restriction r = case r of
+  ActivationRestriction.SorcerySpeed -> [Text.pack "as a sorcery"]
+  ActivationRestriction.InstantSpeed -> [Text.pack "as an instant"]
+  ActivationRestriction.TimesEachTurn 1 -> [Text.pack "once each turn"]
+  ActivationRestriction.TimesEver 1 -> [Text.pack "once"]
+  ActivationRestriction.DuringTurn (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) -> [Text.pack "during your turn"]
+  ActivationRestriction.DuringTurn (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent)) -> [Text.pack "during an opponent's turn"]
+  ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareAttackers) -> [Text.pack "before attackers are declared"]
+  ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step phase) scope) ->
+    fmap (Text.pack . ("during " <>)) (Trigger.step (StepBegins.MkStepBegins phase Nothing scope))
+      -- Free: "during any upkeep step" (Tolaria).
+      <> (Monad.guard ((phase == Phase.Beginning BeginningStep.Upkeep) && (scope == TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))) *> [Text.pack "during any upkeep step"])
+  _ -> []

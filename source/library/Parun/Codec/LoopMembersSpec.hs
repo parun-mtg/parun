@@ -1,0 +1,27 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Codec.LoopMembersSpec where
+
+import qualified GHC.Stack as Stack
+import qualified Parun.Codec.LoopMembers as LoopMembers
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.LoopMembers as LoopMembers
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.LoopMembers" $ do
+  Spec.it s "Every" $
+    Common.assertCodec
+      s
+      LoopMembers.codec
+      LoopMembers.Every
+      " \"Every\" "
+  Spec.it s "AnyNumber" $
+    Common.assertCodec
+      s
+      LoopMembers.codec
+      LoopMembers.AnyNumber
+      " \"AnyNumber\" "
+  Spec.it s "round trips every constructor" $ Common.assertEnumCodec s LoopMembers.codec
+  Spec.it s "has a schema" $
+    Common.assertHasSchema s LoopMembers.codec

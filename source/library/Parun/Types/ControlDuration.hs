@@ -1,0 +1,31 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Types.ControlDuration where
+
+import qualified Parun.Types.ObjectId as ObjectId
+
+-- | How long one player's control of another lasts, which is the axis CR 724
+-- splits on: rule 724.1's effects run for a whole turn, and rule 724.2's two
+-- named cards, and Secret of Bloodbending after them, for a limited duration
+-- inside one.
+--
+-- The field is on Parun.Types.PlayerControl rather than on the opcode that
+-- installs it, because the expiry is asked of the STATE -- Parun.Engine.Engine's
+-- turn handoff, Parun.Engine.Expiry's end of a phase and Parun.Engine.Stack's
+-- end of resolution each drop the arm that is theirs, and neither can see the effect that wrote the row.
+data ControlDuration
+  = -- | CR 724.1: the whole of the controlled player's turn (Mindslaver).
+    UntilTurnEnds
+  | -- | CR 500.5: the whole of one of the controlled player's combat phases
+    -- (Secret of Bloodbending).
+    UntilCombatEnds
+  | -- | CR 724.2: until the object that installed it finishes resolving (Word of
+    -- Command).
+    UntilResolutionEnds
+  | -- | CR 724.2: only while the object resolves, and dormant until then (Word
+    -- of Command's forced spell).
+    WhileResolving ObjectId.ObjectId
+  | -- | CR 724.2: while the controlled player searches their library (Opposition
+    -- Agent), installed and lifted by the search itself.
+    WhileSearching
+  deriving (Eq, Ord, Show)

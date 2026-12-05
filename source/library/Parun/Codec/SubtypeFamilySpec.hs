@@ -1,0 +1,45 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Codec.SubtypeFamilySpec where
+
+import qualified GHC.Stack as Stack
+import qualified Parun.Codec.SubtypeFamily as SubtypeFamily
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.SubtypeFamily" $ do
+  Spec.it s "BasicLandType" $
+    Common.assertCodec
+      s
+      SubtypeFamily.codec
+      SubtypeFamily.BasicLandType
+      " \"BasicLandType\" "
+  Spec.it s "LandType" $
+    Common.assertCodec
+      s
+      SubtypeFamily.codec
+      SubtypeFamily.LandType
+      " \"LandType\" "
+  Spec.it s "NonbasicLandType" $
+    Common.assertCodec
+      s
+      SubtypeFamily.codec
+      SubtypeFamily.NonbasicLandType
+      " \"NonbasicLandType\" "
+  Spec.it s "CreatureType" $
+    Common.assertCodec
+      s
+      SubtypeFamily.codec
+      SubtypeFamily.CreatureType
+      " \"CreatureType\" "
+  Spec.it s "PlaneswalkerType" $
+    Common.assertCodec
+      s
+      SubtypeFamily.codec
+      SubtypeFamily.PlaneswalkerType
+      " \"PlaneswalkerType\" "
+  Spec.it s "round trips every constructor" $ Common.assertEnumCodec s SubtypeFamily.codec
+  Spec.it s "has a schema" $
+    Common.assertHasSchema s SubtypeFamily.codec

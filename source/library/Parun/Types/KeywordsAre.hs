@@ -1,0 +1,15 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Types.KeywordsAre where
+
+import qualified Numeric.Natural as Natural
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.Reference as Reference
+
+-- | CR 702.1: how many instances of one keyword an object has.
+data KeywordsAre = MkKeywordsAre
+  { object :: Reference.Reference,
+    keyword :: Keyword.Keyword,
+    count :: Natural.Natural
+  }
+  deriving (Eq, Ord, Show)

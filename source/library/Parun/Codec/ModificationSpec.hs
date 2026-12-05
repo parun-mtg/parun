@@ -1,0 +1,538 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Codec.ModificationSpec where
+
+import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
+import qualified Parun.Codec.GrantedAbility as GrantedAbility
+import qualified Parun.Codec.Modification as Modification
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.ActivationRestriction as ActivationRestriction
+import qualified Parun.Types.Activator as Activator
+import qualified Parun.Types.CardAbilities as CardAbilities
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingPermission as CastingPermission
+import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.ChangeWord as ChangeWord
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.Color as Color
+import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
+import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
+import qualified Parun.Types.CombatDamageOption as CombatDamageOption
+import qualified Parun.Types.ControllerGrant as ControllerGrant
+import qualified Parun.Types.Copyability as Copyability
+import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostKeyword as CostKeyword
+import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FullText as FullText
+import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.LentCards as LentCards
+import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.ModeSelection as ModeSelection
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
+import qualified Parun.Types.NameInsertion as NameInsertion
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.TapCount as TapCount
+import qualified Parun.Types.TapKeyword as TapKeyword
+import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TextWord as TextWord
+import qualified Parun.Types.Zone as Zone
+
+-- | The `ability` parameter is instantiated at @GrantedAbility Text@, which is
+-- what every card position holds with `card` in turn instantiated at 'Text.Text'
+-- -- the posture 'Parun.Codec.ActivatedAbilitySpec' takes for the same reason.
+codec :: Codec.Codec (Modification.Modification (GrantedAbility.GrantedAbility Text.Text))
+codec = Modification.codec (GrantedAbility.codec Common.text)
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.Modification" $ do
+  -- layer 6 (Serpent's Gift).
+  Spec.it s "GainKeyword" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.GainKeyword Keyword.Deathtouch)
+      " {\"type\":\"GainKeyword\",\"value\":{\"type\":\"Deathtouch\"}} "
+  -- layer 6, CR 202.1a: only the keyword is on the wire, since the cost this
+  -- grant states is the RECEIVING card's mana cost and no card writes it.
+  Spec.it s "GainKeywordAtManaCost" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.GainKeywordAtManaCost CostKeyword.Scavenge)
+      " {\"type\":\"GainKeywordAtManaCost\",\"value\":\"Scavenge\"} "
+  -- layer 6, CR 702.5a: the granted enchant ability. The payload is a
+  -- whole TargetSlot, so this arm's wire form is the one Face.enchant's entries
+  -- already take.
+  Spec.it s "GainEnchant" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.GainEnchant (TargetSlot.required Pool.Creatures Nothing))
+      " {\"type\":\"GainEnchant\",\"value\":{\"pool\":{\"type\":\"Creatures\"}}} "
+  -- layer 6, CR 702.5a: the removal of one enchant instance (Animate Dead).
+  Spec.it s "LoseEnchant" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.LoseEnchant (TargetSlot.required Pool.Creatures Nothing))
+      " {\"type\":\"LoseEnchant\",\"value\":{\"pool\":{\"type\":\"Creatures\"}}} "
+  -- layer 6, CR 601.3: a granted casting permission.
+  Spec.it s "GainCastingPermission" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.GainCastingPermission CastingPermission.CastFromLibraryWhileSearching)
+      " {\"type\":\"GainCastingPermission\",\"value\":{\"type\":\"CastFromLibraryWhileSearching\"}} "
+  -- layer 6 (Humility).
+  Spec.it s "LoseAllAbilities" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.LoseAllAbilities Nothing)
+      " {\"type\":\"LoseAllAbilities\"} "
+  -- layer 6, CR 605.1 (Blood Sun).
+  Spec.it s "LoseAllAbilities naming the kind lost" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.LoseAllAbilities (Just AbilityKind.NonManaAbility))
+      " {\"type\":\"LoseAllAbilities\",\"value\":\"NonManaAbility\"} "
+  -- layer 6, CR 123.7a (Pin Collection).
+  Spec.it s "GainAbilitiesOfStickers carries the stickered objects" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.GainAbilitiesOfStickers Filter.IsSource)
+      " {\"type\":\"GainAbilitiesOfStickers\",\"value\":{\"type\":\"IsSource\"}} "
+  -- layer 6, CR 613.1f: the removal that names ONE ability (Gliding Licid).
+  Spec.it s "LoseNamedAbility carries the name" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.LoseNamedAbility (AbilityName.MkAbilityName (Text.pack "animate")))
+      " {\"type\":\"LoseNamedAbility\",\"value\":\"animate\"} "
+  -- layer 6, CR 613.1f: the removal that names ONE rule-702 keyword (Sky
+  -- Tether). The payload is a whole Keyword, so a written instance round-trips
+  -- with its payload -- Scarwood Hag's "loses forestwalk" is what needs that.
+  Spec.it s "LoseKeyword carries the keyword" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.LoseKeyword Keyword.Flying)
+      " {\"type\":\"LoseKeyword\",\"value\":{\"type\":\"Flying\"}} "
+  -- layer 6, CR 613.1f / 702.14a: the removal that names a FAMILY (Hammerheim).
+  -- The payload is a nullary tag rather than the tagged pair above, since
+  -- Parun.Types.KeywordFamily is payload-free -- "all landwalk abilities" names
+  -- no land type.
+  Spec.it s "CantHaveKeyword carries the keyword" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.CantHaveKeyword (KeywordDesignator.OfKeyword Keyword.FirstStrike))
+      " {\"type\":\"CantHaveKeyword\",\"value\":{\"type\":\"OfKeyword\",\"value\":{\"type\":\"FirstStrike\"}}} "
+  Spec.it s "LoseKeywordFamily carries the family" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.LoseKeywordFamily KeywordFamily.Landwalk)
+      " {\"type\":\"LoseKeywordFamily\",\"value\":\"Landwalk\"} "
+  -- layer 7b (Humility 1/1; Opalescence mana value).
+  Spec.it s "SetBasePowerToughness" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Literal 1)) (Just (Quantity.Literal 1))))
+      " {\"type\":\"SetBasePowerToughness\",\"value\":{\"power\":{\"type\":\"Literal\",\"value\":1},\"toughness\":{\"type\":\"Literal\",\"value\":1}}} "
+  -- layer 7c (Giant Growth +3/+3).
+  Spec.it s "ModifyPowerToughness" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal 3) (Quantity.Literal 3)))
+      " {\"type\":\"ModifyPowerToughness\",\"value\":{\"power\":{\"type\":\"Literal\",\"value\":3},\"toughness\":{\"type\":\"Literal\",\"value\":3}}} "
+  -- layer 4, CR 305.7 set (Blood Moon -> Mountain).
+  Spec.it s "LandSubtype Replace" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.LandSubtype ChangeMode.Replace Subtype.Mountain)
+      " {\"type\":\"LandSubtype\",\"value\":{\"mode\":\"Replace\",\"subtype\":\"Mountain\"}} "
+  -- The mode and family only: the subtype is read from the effect's source at
+  -- projection time, so it is not on the wire.
+  Spec.it s "ChosenSubtype" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.ChosenSubtype ChoiceOrdinal.First ChangeMode.InAddition SubtypeFamily.CreatureType)
+      " {\"type\":\"ChosenSubtype\",\"value\":{\"family\":\"CreatureType\",\"mode\":\"InAddition\"}} "
+  Spec.it s "ChosenSubtype Second (Illusionary Terrain)" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.ChosenSubtype ChoiceOrdinal.Second ChangeMode.Replace SubtypeFamily.BasicLandType)
+      " {\"type\":\"ChosenSubtype\",\"value\":{\"family\":\"BasicLandType\",\"mode\":\"Replace\",\"ordinal\":\"Second\"}} "
+  -- layer 4, CR 305.7 add (Urborg -> Swamp).
+  Spec.it s "LandSubtype InAddition" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.LandSubtype ChangeMode.InAddition Subtype.Swamp)
+      " {\"type\":\"LandSubtype\",\"value\":{\"mode\":\"InAddition\",\"subtype\":\"Swamp\"}} "
+  -- layer 4, CR 205.1a set (Turn to Frog -> Frog).
+  Spec.it s "CreatureSubtype Replace" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.CreatureSubtype ChangeMode.Replace Subtype.Frog)
+      " {\"type\":\"CreatureSubtype\",\"value\":{\"mode\":\"Replace\",\"subtype\":\"Frog\"}} "
+  -- layer 4, CR 205.1b add (Life and Limb -> Saproling).
+  Spec.it s "CreatureSubtype InAddition" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.CreatureSubtype ChangeMode.InAddition Subtype.Saproling)
+      " {\"type\":\"CreatureSubtype\",\"value\":{\"mode\":\"InAddition\",\"subtype\":\"Saproling\"}} "
+  -- layer 4, CR 205.1b add over the whole of CR 205.3m (Wings of Velis Vel).
+  Spec.it s "AddEveryCreatureSubtype" $
+    Common.assertCodec
+      s
+      codec
+      Modification.AddEveryCreatureSubtype
+      " {\"type\":\"AddEveryCreatureSubtype\"} "
+  -- layer 4, CR 205.1a removal over a card type's family (Alpine Moon).
+  Spec.it s "LoseEverySubtype" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.LoseEverySubtype CardType.Land)
+      " {\"type\":\"LoseEverySubtype\",\"value\":\"Land\"} "
+  -- layer 4, CR 205.1a set to a linked card's creature types (Duplicant).
+  Spec.it s "SetCreatureSubtypesOfLastCardExiledWith carries its filter" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.SetCreatureSubtypesOfLastCardExiledWith (Filter.HasCardType CardType.Creature))
+      " {\"type\":\"SetCreatureSubtypesOfLastCardExiledWith\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  -- layer 4, CR 205.1b add outside the land and creature families (Ygra, Eater
+  -- of All). A different subtype from every arm above, so a codec that crossed
+  -- this arm with one of them cannot pass both.
+  Spec.it s "Subtype InAddition" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.Subtype ChangeMode.InAddition Subtype.Food)
+      " {\"type\":\"Subtype\",\"value\":{\"mode\":\"InAddition\",\"subtype\":\"Food\"}} "
+  -- layer 4, CR 205.1a set outside the land and creature families.
+  Spec.it s "Subtype Replace" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.Subtype ChangeMode.Replace Subtype.Gideon)
+      " {\"type\":\"Subtype\",\"value\":{\"mode\":\"Replace\",\"subtype\":\"Gideon\"}} "
+  -- layer 4, CR 205.1a removal (Haunted Plate Mail). A different subtype from
+  -- the add above, so a codec that crossed the two cannot pass both.
+  Spec.it s "RemoveSubtype" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.RemoveSubtype Subtype.Equipment)
+      " {\"type\":\"RemoveSubtype\",\"value\":\"Equipment\"} "
+  -- layer 4, CR 205.1a set (Song of the Dryads -> land). A different card type
+  -- from the add below, so a codec that crossed the two modes cannot pass both.
+  Spec.it s "CardType Replace" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.CardType ChangeMode.Replace CardType.Land)
+      " {\"type\":\"CardType\",\"value\":{\"mode\":\"Replace\",\"cardType\":\"Land\"}} "
+  -- layer 4, CR 205.1b add (Opalescence -> Creature).
+  Spec.it s "CardType InAddition" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.CardType ChangeMode.InAddition CardType.Creature)
+      " {\"type\":\"CardType\",\"value\":{\"mode\":\"InAddition\",\"cardType\":\"Creature\"}} "
+  -- layer 4, CR 205.1a removal (CR 702.151b -> not a creature).
+  Spec.it s "LoseCardType" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.LoseCardType CardType.Creature)
+      " {\"type\":\"LoseCardType\",\"value\":\"Creature\"} "
+  -- layer 4, CR 205.4b grant (Leyline of Singularity -> legendary).
+  Spec.it s "AddSupertype" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.AddSupertype Supertype.Legendary)
+      " {\"type\":\"AddSupertype\",\"value\":\"Legendary\"} "
+  -- layer 4, CR 205.4b removal (Arcum's Weathervane -> no longer snow).
+  Spec.it s "RemoveSupertype" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.RemoveSupertype Supertype.Snow)
+      " {\"type\":\"RemoveSupertype\",\"value\":\"Snow\"} "
+  -- layer 3, CR 612 (Magical Hack: from -> to).
+  Spec.it s "ChangeWord" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Mountain) (TextWord.SubtypeWord Subtype.Island)))
+      " {\"type\":\"ChangeWord\",\"value\":{\"from\":{\"type\":\"Mountain\"},\"to\":{\"type\":\"Island\"}}} "
+  -- layer 3, CR 612.1 (Swirl the Mists: every colour word -> the chosen one).
+  Spec.it s "ChosenColorWord" $
+    Common.assertCodec
+      s
+      codec
+      Modification.ChosenColorWord
+      " {\"type\":\"ChosenColorWord\"} "
+  -- layer 2, CR 613.1b: the PlayerId is BAKED at effect creation, unlike
+  -- SetControllerToSource below.
+  Spec.it s "SetController carries its baked PlayerId" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.SetController (PlayerId.MkPlayerId 0))
+      " {\"type\":\"SetController\",\"value\":0} "
+  -- layer 2, CR 613.1b: the only shape a printed static ability can grant
+  -- control with, since the controller is DERIVED at projection time rather
+  -- than baked. Must not decode as SetController.
+  Spec.it s "SetControllerToSource" $
+    Common.assertCodec
+      s
+      codec
+      Modification.SetControllerToSource
+      " {\"type\":\"SetControllerToSource\"} "
+  -- layer 5, CR 613.1e / 105.3: a SET, not an add.
+  Spec.it s "Colors Replace carries its colour set" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.Colors ChangeMode.Replace (Set.singleton Color.Blue))
+      " {\"type\":\"Colors\",\"value\":{\"mode\":\"Replace\",\"colors\":[\"Blue\"]}} "
+  -- layer 5, CR 613.1e / 105.3: an ADD, not a set.
+  Spec.it s "Colors InAddition" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.Colors ChangeMode.InAddition (Set.singleton Color.Blue))
+      " {\"type\":\"Colors\",\"value\":{\"mode\":\"InAddition\",\"colors\":[\"Blue\"]}} "
+  -- layer 5, CR 613.1e / 105.3: the colour is read at projection time off the
+  -- effect's source, so the arm carries only whether it replaces or adds.
+  Spec.it s "ChosenColor" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.ChosenColor ChangeMode.Replace)
+      " {\"type\":\"ChosenColor\",\"value\":\"Replace\"} "
+  -- layer 6, CR 702.165a: the abilities come off the effect's SOURCE, so the arm
+  -- carries only the keywords printed above the backup line.
+  Spec.it s "GainAbilitiesOfSource" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.GainAbilitiesOfSource (Set.singleton Keyword.Flash))
+      " {\"type\":\"GainAbilitiesOfSource\",\"value\":[{\"type\":\"Flash\"}]} "
+  -- layer 6, CR 702.1c: which keywords to look for, and where.
+  Spec.it s "GainKeywordsAmong" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.GainKeywordsAmong (KeywordDesignator.OfFamily KeywordFamily.Landwalk) Zone.Graveyard (Filter.HasCardType CardType.Creature))
+      " {\"type\":\"GainKeywordsAmong\",\"value\":{\"among\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"keyword\":{\"type\":\"OfFamily\",\"value\":\"Landwalk\"},\"zone\":\"Graveyard\"}} "
+  -- layer 6, CR 607.2a: the abilities come off the linked cards, so the arm
+  -- carries only which pile and the rider's restrictions.
+  Spec.it s "GainCardAbilities" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.GainCardAbilities CardAbilities.MkCardAbilities {CardAbilities.from = LentCards.InExile, CardAbilities.cards = Filter.IsExiledWithSource ExiledPile.CraftMaterials, CardAbilities.triggered = False, CardAbilities.only = Nothing, CardAbilities.loyalty = Nothing, CardAbilities.restrictions = [ActivationRestriction.TimesEachTurn 1]})
+      " {\"type\":\"GainCardAbilities\",\"value\":{\"cards\":{\"type\":\"IsExiledWithSource\",\"value\":{\"type\":\"CraftMaterials\"}},\"restrictions\":[{\"type\":\"TimesEachTurn\",\"value\":1}]}} "
+  -- layer 6, CR 702.1d: the keyword a resolving lend recorded.
+  Spec.it s "GainLentKeyword" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.GainLentKeyword LentKeyword.MkLentKeyword {LentKeyword.keyword = Keyword.Flash, LentKeyword.instances = 1, LentKeyword.lender = AbilityName.MkAbilityName (Text.pack "acquiredFrom7"), LentKeyword.triggered = False, LentKeyword.restrictions = []})
+      " {\"type\":\"GainLentKeyword\",\"value\":{\"keyword\":{\"type\":\"Flash\"},\"lender\":\"acquiredFrom7\"}} "
+  -- layer 3, CR 612.5: the two sides come from the effect's affected set, so
+  -- the arm itself is payload-free.
+  Spec.it s "ExchangeTextBoxes" $
+    Common.assertCodec
+      s
+      codec
+      Modification.ExchangeTextBoxes
+      " {\"type\":\"ExchangeTextBoxes\"} "
+  -- layer 3, CR 612.7: Spy Kit's "all names of nonlegendary creature cards".
+  Spec.it s "AddNamesMatching carries its filter" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.AddNamesMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasSupertype Supertype.Legendary)]))
+      " {\"type\":\"AddNamesMatching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"Not\",\"value\":{\"type\":\"HasSupertype\",\"value\":\"Legendary\"}}]}} "
+  -- layer 3, CR 612.6: Volrath's Shapeshifter's "full text of that card",
+  -- here with no text of its own beside it.
+  Spec.it s "SetName carries the name" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.SetName (CardName.MkCardName (Text.pack "Legitimate Businessperson")))
+      " {\"type\":\"SetName\",\"value\":\"Legitimate Businessperson\"} "
+  Spec.it s "InsertNameWords carries the word and its position" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.InsertNameWords (NameInsertion.MkNameInsertion (Text.pack "Hot Dog") 2))
+      " {\"type\":\"InsertNameWords\",\"value\":{\"word\":\"Hot Dog\",\"after\":2}} "
+  Spec.it s "HasFullText carries its graveyard and extra text" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.HasFullText (FullText.MkFullText (PlayerRef.Relative PlayerRelation.You) []))
+      " {\"type\":\"HasFullText\",\"value\":{\"graveyard\":{\"type\":\"Relative\",\"value\":\"You\"},\"alsoHas\":[]}} "
+  -- layer 7d, CR 613.4d: switches power and toughness. Payload-free.
+  Spec.it s "SwitchPowerToughness" $
+    Common.assertCodec
+      s
+      codec
+      Modification.SwitchPowerToughness
+      " {\"type\":\"SwitchPowerToughness\"} "
+  Spec.it s "AssignCombatDamage" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.AssignCombatDamage CombatDamageAmount.EqualToToughness)
+      " {\"type\":\"AssignCombatDamage\",\"value\":\"EqualToToughness\"} "
+  Spec.it s "AssignCombatDamageAs" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.AssignCombatDamageAs CombatDamageObligation.Optional CombatDamageOption.AsThoughUnblocked)
+      " {\"type\":\"AssignCombatDamageAs\",\"value\":{\"option\":\"AsThoughUnblocked\"}} "
+  Spec.it s "AssignCombatDamageAs, forced" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.AssignCombatDamageAs CombatDamageObligation.Mandatory CombatDamageOption.AsThoughUnblocked)
+      " {\"type\":\"AssignCombatDamageAs\",\"value\":{\"obligation\":\"Mandatory\",\"option\":\"AsThoughUnblocked\"}} "
+  -- layer 6, CR 702.184c: this object's controller's station abilities read
+  -- toughness instead of power. Self-only.
+  Spec.it s "GrantsController" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.GrantsController ControllerGrant.StationsUsingToughness)
+      " {\"type\":\"GrantsController\",\"value\":\"StationsUsingToughness\"} "
+  -- CR 702.122a / 702.171a: Deathless Pilot's "saddles Mounts and crews
+  -- Vehicles as though its power were 2 greater".
+  Spec.it s "TapsCounting" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.TapsCounting (Map.fromList [(TapKeyword.Crew, Filter.HasSubtype Subtype.Vehicle), (TapKeyword.Saddle, Filter.HasSubtype Subtype.Mount)]) (TapCount.GreaterBy 2))
+      " {\"type\":\"TapsCounting\",\"value\":{\"keywords\":[{\"keyword\":\"Crew\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"}},{\"keyword\":\"Saddle\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Mount\"}}],\"count\":{\"type\":\"GreaterBy\",\"value\":2}}} "
+  -- Interface Ace's "saddles Mounts and crews Vehicles using its toughness
+  -- rather than its power".
+  Spec.it s "TapsCounting using toughness" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.TapsCounting (Map.fromList [(TapKeyword.Crew, Filter.HasSubtype Subtype.Vehicle), (TapKeyword.Saddle, Filter.HasSubtype Subtype.Mount)]) TapCount.UsingToughness)
+      " {\"type\":\"TapsCounting\",\"value\":{\"keywords\":[{\"keyword\":\"Crew\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"}},{\"keyword\":\"Saddle\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Mount\"}}],\"count\":{\"type\":\"UsingToughness\"}}} "
+  -- CR 702.184a: Sulu, Heroic Helmsman's "stations Spacecraft and crews
+  -- Vehicles as though his power were tripled".
+  Spec.it s "TapsCounting for station" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.TapsCounting (Map.fromList [(TapKeyword.Crew, Filter.HasSubtype Subtype.Vehicle), (TapKeyword.Station, Filter.HasSubtype Subtype.Spacecraft)]) (TapCount.Multiplied 3))
+      " {\"type\":\"TapsCounting\",\"value\":{\"keywords\":[{\"keyword\":\"Crew\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"}},{\"keyword\":\"Station\",\"permanent\":{\"type\":\"HasSubtype\",\"value\":\"Spacecraft\"}}],\"count\":{\"type\":\"Multiplied\",\"value\":3}}} "
+  -- Alchemy's "intensifies by 1" (Static Discharge).
+  Spec.it s "Intensify" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.Intensify (Quantity.Literal 1))
+      " {\"type\":\"Intensify\",\"value\":{\"type\":\"Literal\",\"value\":1}} "
+  -- Planeswalkerificate's "its toughness becomes its loyalty".
+  Spec.it s "LoyaltyIsToughness" $
+    Common.assertCodec
+      s
+      codec
+      Modification.LoyaltyIsToughness
+      " {\"type\":\"LoyaltyIsToughness\"} "
+  -- CR 120.6: Zilortha, Strength Incarnate's lethal damage by power.
+  Spec.it s "LethalDamageByPower" $
+    Common.assertCodec
+      s
+      codec
+      Modification.LethalDamageByPower
+      " {\"type\":\"LethalDamageByPower\"} "
+  -- CR 701.15b: Koloth, Tribble Hunter's "are goaded".
+  Spec.it s "Goaded" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.Goaded Nothing)
+      " {\"type\":\"Goaded\"} "
+  -- CR 608.2h: Balefang the Unslayable's goader, baked as its trigger resolves.
+  Spec.it s "Goaded carries its baked goader" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.Goaded (Just (PlayerId.MkPlayerId 0)))
+      " {\"type\":\"Goaded\",\"value\":0} "
+  -- layer 6, CR 613.1f: a whole quoted activated ability, Presence of Gond's
+  -- "{T}: Create a 1/1 green Elf Warrior creature token" reduced to its cost.
+  Spec.it s "GainAbility" $
+    Common.assertCodec
+      s
+      codec
+      ( Modification.GainAbility
+          ( GrantedAbility.Activated
+              ( ActivatedAbility.MkActivatedAbility
+                  (Cost.MkCost Nothing [CostComponent.TapThis])
+                  []
+                  []
+                  Nothing
+                  (Modal.MkModal (Seq.singleton (Mode.MkMode Seq.empty Map.empty)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+                  []
+                  (Activator.Related PlayerRelation.You)
+                  Nothing
+                  Nothing
+                  Nothing
+                  Copyability.Copyable
+                  Nothing
+              )
+          )
+      )
+      " {\"type\":\"GainAbility\",\"value\":{\"type\":\"Activated\",\"value\":{\"cost\":{\"mana\":null,\"components\":[{\"type\":\"TapThis\"}]},\"modal\":{\"modes\":[{}]}}}} "
+  Spec.it s "has a schema" $ Common.assertHasSchema s codec

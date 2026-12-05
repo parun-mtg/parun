@@ -1,0 +1,369 @@
+{-# LANGUAGE GADTs #-}
+{-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
+-- Covers: CR 718 Attractions -- Parun.Engine.Attraction, CR 701.51's
+-- Effect.OpenAttraction, CR 701.52a's roll to visit (Resolve.rollToVisit, run by
+-- Engine.runTurnBasedActions as CR 703.4g's action), CR 702.159a's
+-- TriggerCondition.Visit, CR 718.6's junkyard (Event.toJunkyard), the
+-- Attraction deck across CR 728's restart and CR 730's subgames, and the two
+-- Attraction triggers: CR 701.51c's PlayerAction.OpenAttraction and CR 702.159b's
+-- Effect.ClaimPrize read as PlayerAction.ClaimPrize.
+--
+-- Deadbeat Attendant ("When this creature enters, open an Attraction") and
+-- Bumper Cars ("Visit -- Target creature must be blocked this turn if able") are
+-- the producers, with Pick-a-Beeble's prize and The Most Dangerous Gamer's
+-- triggers. Bumper Cars is printed with six light patterns (CR 718.1);
+-- 202a lights 2, 3 and 6 and 202f lights 4, 5 and 6, so a 3 visits the one and
+-- not the other.
+module Parun.AttractionSpec where
+
+import qualified Control.Monad.Trans.State.Strict as State
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
+import qualified Numeric.Natural as Natural
+import qualified Parun.DeckList as DeckList
+import qualified Parun.Engine.Attraction as Attraction
+import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Resolve.Common as Resolve
+import qualified Parun.Engine.Resolve.Effect as Resolve
+import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Stack as Stack
+import qualified Parun.Engine.Visibility as Visibility
+import qualified Parun.Registry as Registry
+import qualified Parun.Spec as Spec
+import qualified Parun.Support as S
+import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.ActiveReplacement as ActiveReplacement
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterName as CounterName
+import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.Expiry as Expiry
+import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.Game as Game.Type
+import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
+import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.SideDeck as SideDeck
+import qualified Parun.Types.SourceChoices as SourceChoices
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.Visibility as Visibility.Type
+import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
+import qualified Parun.Types.ZoneChangeR as ZoneChangeR
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec s registry = Spec.describe s "Attraction" $ do
+  openSpec s registry
+  visitSpec s registry
+  junkyardSpec s registry
+  newGameSpec s registry
+  openTriggerSpec s registry
+  prizeSpec s registry
+
+bumperCars :: CardName.CardName
+bumperCars = CardName.MkCardName (Text.pack "Bumper Cars")
+
+-- A printing of `card` with these lights (CR 718.1).
+lit :: [Natural.Natural] -> Printing.Printing -> Printing.Printing
+lit numbers card = card {Printing.lights = Set.fromList numbers}
+
+-- The two Bumper Cars printings the file uses.
+carsA, carsF :: Printing.Printing -> Printing.Printing
+carsA = lit [2, 3, 6]
+carsF = lit [4, 5, 6]
+
+-- `pid` brings these Attractions, and nothing else.
+withAttractions :: PlayerId.PlayerId -> [Printing.Printing] -> GameState.GameState -> GameState.GameState
+withAttractions pid printings gs =
+  S.runPure S.identityAnswer gs (Setup.createDeck pid (Deck.fromCards Map.empty) {Deck.sideDecks = Map.singleton SideDeck.Attraction (Map.fromListWith (+) (fmap (\p -> (p, 1)) printings))})
+
+-- CR 701.51: opening an Attraction.
+openSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+openSpec s registry = Spec.describe s "Open an Attraction" $ do
+  Spec.it s "CR 701.51b / 708.5 nobody sees the cards still in the Attraction deck, before or after the open" $ do
+    attendant <- S.printingOf s registry "Deadbeat Attendant"
+    swamp <- S.printingOf s registry "Swamp"
+    cars <- S.printingOf s registry "Bumper Cars"
+    let (gs, spellId) = S.handOne attendant (withAttractions S.alice [carsA cars, carsF cars] (S.landsInPlay swamp 2))
+        cast = S.runPure S.identityAnswer gs (S.cast S.alice spellId)
+        after = S.runPure S.identityAnswer cast Engine.priorityLoop
+        sight board oid = fmap (\seat -> Visibility.sees seat oid board) [S.alice, S.bob]
+        opened = filter (\oid -> Game.lightsOf oid after /= Set.empty) (Set.toList (GameState.battlefield after))
+        obscured = [Visibility.Type.Obscured, Visibility.Type.Obscured]
+    Spec.assertEqWith s "CR 708.5: neither player, owner included, sees the deck before the open" (fmap (sight gs) (Attraction.deckOf S.alice gs)) [obscured, obscured]
+    Spec.assertEqWith s "CR 708.5: nor the card left in it after" (fmap (sight after) (Attraction.deckOf S.alice after)) [obscured]
+    Spec.assertEqWith s "CR 701.51b: while both see the card opened" (fmap (sight after) opened) [[Visibility.Type.Visible, Visibility.Type.Visible]]
+  Spec.it s "CR 718.2 / 103.3a the Attraction deck is shuffled before the game begins" $ do
+    swamp <- S.printingOf s registry "Swamp"
+    cars <- S.printingOf s registry "Bumper Cars"
+    let (gs, shuffles) = started swamp [carsA cars, carsF cars]
+        deck = Attraction.deckOf S.alice gs
+    -- Dealt 202a then 202f; the shuffle's reversed answer is what stands.
+    Spec.assertEqWith s "CR 103.3a: the shuffle's order is the deck's" (fmap (`Game.lightsOf` gs) deck) [Set.fromList [4, 5, 6], Set.fromList [2, 3, 6]]
+    Spec.assertEqWith s "asked once, over exactly the deck" (filter ((== Set.fromList deck) . Set.fromList) shuffles) [reverse deck]
+    Spec.assertEqWith s "and three shuffles in all: two libraries and the one deck" (length shuffles) 3
+  Spec.it s "CR 718.2 the Attraction deck is in the command zone, not the library or the starting deck" $ do
+    cars <- S.printingOf s registry "Bumper Cars"
+    let gs = withAttractions S.alice [carsA cars] (Setup.emptyGame S.bothPlayers)
+    Spec.assertEqWith s "one card in the deck" (length (Attraction.deckOf S.alice gs)) 1
+    Spec.assertEqWith s "whose zone is the command zone" (fmap (\oid -> Game.zoneOf oid gs) (Attraction.deckOf S.alice gs)) [Just Zone.Command]
+    Spec.assertEqWith s "but which is not face up there" (GameState.command gs) Set.empty
+    Spec.assertEqWith s "nothing in the library" (Game.zoneMembers Zone.Library S.alice gs) []
+
+-- Start a game in which alice brings `attractions` beside ten Swamps, answering
+-- every shuffle by reversing it. Answers the final board and every shuffle asked.
+started :: Printing.Printing -> [Printing.Printing] -> (GameState.GameState, [[ObjectId.ObjectId]])
+started swamp attractions =
+  let deck = (Deck.fromCards (Map.singleton swamp 10)) {Deck.sideDecks = Map.singleton SideDeck.Attraction (Map.fromListWith (+) (fmap (\p -> (p, 1)) attractions))}
+      answering :: Prompt.Prompt r -> State.State [[ObjectId.ObjectId]] r
+      answering p = case p of
+        Prompt.Shuffle ids -> State.modify' (ids :) >> pure (reverse ids)
+        _ -> pure (S.identityAnswer p)
+      ((_, after), shuffles) = State.runState (Engine.runGame answering (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, deck) :| [(S.bob, Deck.fromCards (Map.singleton swamp 10))]))) []
+   in (after, reverse shuffles)
+
+-- The board every visit case starts from: alice controls `attraction` and a
+-- Goblin Piker, bob controls a Goblin Piker, and it is alice's precombat main
+-- phase. Answers alice's Piker, then bob's, then the Attraction.
+visitBoard :: Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
+visitBoard piker attraction =
+  let (mine, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
+      (theirs, g2) = S.addPermanent piker S.bob g1
+      (attractionId, g3) = S.addPermanent attraction S.alice g2
+   in ( g3
+          { GameState.turn =
+              (GameState.turn g3)
+                { TurnRegisters.phase = Phase.PrecombatMain,
+                  TurnRegisters.activePlayer = S.alice,
+                  TurnRegisters.priority = Just S.alice
+                }
+          },
+        mine,
+        theirs,
+        attractionId
+      )
+
+-- Run `game` answering each die from `rolls` in turn, every target slot with
+-- `target` alone, and everything else as S.identityAnswer does. Answers the
+-- final board and the sizes of the dice asked for.
+rolling :: [Natural.Natural] -> ObjectId.ObjectId -> GameState.GameState -> Game.Type.Game a -> (GameState.GameState, [Natural.Natural])
+rolling rolls target gs game =
+  let answering :: Prompt.Prompt r -> State.State ([Natural.Natural], [Natural.Natural]) r
+      answering p = case p of
+        Prompt.RollDie sides -> do
+          (pending, sizes) <- State.get
+          case pending of
+            face : rest -> State.put (rest, sides : sizes) >> pure face
+            [] -> State.put ([], sides : sizes) >> pure 1
+        -- FILTERED, NOT BUILT: the offered recipient that is `target`.
+        Prompt.ChooseTargets _ _ _ slots -> pure (fmap (Set.filter ((== Just target) . Recipient.objectOf) . snd) slots)
+        _ -> pure (S.identityAnswer p)
+      ((_, after), (_, asked)) = State.runState (Engine.runGame answering gs game) (rolls, [])
+   in (after, reverse asked)
+
+-- The roll to visit, then everything it triggered resolved.
+visitWith :: [Natural.Natural] -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, [Natural.Natural])
+visitWith rolls target gs =
+  rolling rolls target gs (Engine.runTurnBasedActions Phase.PrecombatMain >> Engine.priorityLoop)
+
+-- CR 718.4: rolling to visit.
+visitSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+visitSpec s registry = Spec.describe s "Roll to visit" $ do
+  Spec.it s "CR 718.4 a player who controls no Attraction does not roll" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    cars <- S.printingOf s registry "Bumper Cars"
+    let (gs, mine, _, _) = visitBoard piker (carsA cars)
+        -- bob's turn: alice's Attraction is not his.
+        bobs =
+          gs
+            { GameState.turn =
+                (GameState.turn gs)
+                  { TurnRegisters.activePlayer = S.bob,
+                    TurnRegisters.priority = Just S.bob
+                  }
+            }
+    Spec.assertEqWith s "alice rolls one d6 on her turn" (snd (visitWith [3] mine gs)) [6]
+    Spec.assertEqWith s "bob rolls nothing on his" (snd (visitWith [3] mine bobs)) []
+  -- #4118: a deck list names a printing by set code and collector number, and
+  -- the registry's table supplies its lights.
+  Spec.it s "CR 718.1 a deck list's two Bumper Cars printings light their own numbers" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    listed <- DeckList.parse registry (Text.pack "Attraction Deck\n1 Bumper Cars (UNF) 202a\n1 Bumper Cars (UNF) 202f\n") >>= either (S.brokenCorpus s) pure
+    let brought = do
+          (printing, n) <- Map.toList (Map.findWithDefault Map.empty SideDeck.Attraction (Deck.sideDecks (DeckList.deck listed)))
+          _ <- [1 .. n]
+          pure printing
+    case brought of
+      [first, second] -> do
+        let (gs, mine, _, firstId) = visitBoard piker first
+            (_, both) = S.addPermanent second S.alice gs
+            rolled = fst (rolling [2] mine both (Engine.runTurnBasedActions Phase.PrecombatMain >> Engine.settleForPriority))
+            visited = Maybe.mapMaybe (`Game.abilitySourceOf` rolled) (TurnRegisters.stack (GameState.turn rolled))
+        -- THE GAMEPLAY ASSERTION: 202a lights 2 and 202f does not.
+        Spec.assertEqWith s "a 2 visits the first alone" visited [firstId]
+        Spec.assertEqWith s "lit as printed" (fmap Printing.lights brought) [Set.fromList [2, 3, 6], Set.fromList [4, 5, 6]]
+      _ -> Spec.assertFailure s ("two printings, not " <> show (length brought) <> ": " <> show (DeckList.problems listed))
+
+-- CR 718.6: the junkyard.
+junkyardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+junkyardSpec s registry = Spec.describe s "The junkyard" $ do
+  Spec.it s "CR 718.6 an Attraction bound for the graveyard goes to the command zone" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    cars <- S.printingOf s registry "Bumper Cars"
+    let (gs, mine, _, attraction) = visitBoard piker (carsA cars)
+        binned = S.runPure S.identityAnswer gs (Event.changeZone Settle.none attraction Zone.Graveyard)
+        exiled = S.runPure S.identityAnswer gs (Event.changeZone Settle.none attraction Zone.Exile)
+        creature = S.runPure S.identityAnswer gs (Event.changeZone Settle.none mine Zone.Graveyard)
+        faceUp = Set.toList (GameState.command binned)
+    Spec.assertEqWith s "CR 718.6: not in the graveyard" (Game.zoneMembers Zone.Graveyard S.alice binned) []
+    Spec.assertEqWith s "CR 718.6a: face up in the command zone, still lit" (fmap (`Game.lightsOf` binned) faceUp) [Set.fromList [2, 3, 6]]
+    Spec.assertEqWith s "owned by alice" (fmap (fmap Object.owner . (`Game.lookupObject` binned)) faceUp) [Just S.alice]
+    Spec.assertEqWith s "CR 718.6: exile is not redirected" (length (Game.zoneMembers Zone.Exile S.alice exiled)) 1
+    Spec.assertEqWith s "and a creature card still dies" (length (Game.zoneMembers Zone.Graveyard S.alice creature)) 1
+  Spec.it s "CR 718.6 an Attraction bound for its owner's hand goes to the command zone" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    cars <- S.printingOf s registry "Bumper Cars"
+    let (gs, _, _, attraction) = visitBoard piker (carsA cars)
+        bounced = S.runPure S.identityAnswer gs (Event.changeZone Settle.none attraction Zone.Hand)
+    Spec.assertEqWith s "not in hand" (Game.zoneMembers Zone.Hand S.alice bounced) []
+    Spec.assertEqWith s "but in the command zone" (Set.size (GameState.command bounced)) 1
+  Spec.it s "CR 718.6a a junkyard card does not function" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    cars <- S.printingOf s registry "Bumper Cars"
+    let (gs, mine, _, attraction) = visitBoard piker (carsA cars)
+        binned = S.runPure S.identityAnswer gs (Event.changeZone Settle.none attraction Zone.Graveyard)
+    Spec.assertEqWith s "no roll: alice controls no Attraction" (snd (visitWith [3] mine binned)) []
+
+-- CR 728.2 / 730.2a / 730.5a: a new game.
+newGameSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+newGameSpec s registry = Spec.describe s "A new game" $ do
+  Spec.it s "CR 728.2 a restart puts every Attraction card back in its owner's Attraction deck" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    cars <- S.printingOf s registry "Bumper Cars"
+    let (board, _, _, _) = visitBoard piker (carsA cars)
+        gs = withAttractions S.alice [carsF cars] board
+        restarted = S.runPure S.identityAnswer gs (Setup.restartGame (Resolve.performHandAction Resolve.noSubgame) Set.empty S.alice)
+        lights = Set.fromList (fmap (`Game.lightsOf` restarted) (Attraction.deckOf S.alice restarted))
+    Spec.assertEqWith s "both Bumper Cars are in alice's Attraction deck" lights (Set.fromList [Set.fromList [2, 3, 6], Set.fromList [4, 5, 6]])
+    Spec.assertEqWith s "and neither is on the battlefield" (S.countOnBattlefieldByName bumperCars S.alice restarted) 0
+    Spec.assertEqWith s "the Piker went to the library, the Attraction did not" (length (Game.zoneMembers Zone.Library S.alice restarted) + length (Game.zoneMembers Zone.Hand S.alice restarted)) 1
+  Spec.it s "CR 730.2a a subgame takes the Attraction deck, and CR 730.5a gives it back" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    cars <- S.printingOf s registry "Bumper Cars"
+    let (board, _, _, faceUp) = visitBoard piker (carsA cars)
+        parent = withAttractions S.alice [carsF cars] board
+        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards (Resolve.performHandAction Resolve.noSubgame) Set.empty)
+        back = Setup.funnelBack sub parent
+    Spec.assertEqWith s "CR 730.2a: the deck is in the subgame" (fmap (`Game.lightsOf` sub) (Attraction.deckOf S.alice sub)) [Set.fromList [4, 5, 6]]
+    Spec.assertBool s (Maybe.isNothing (Game.lookupObject faceUp sub)) "and the face-up one stayed behind"
+    Spec.assertEqWith s "CR 730.5a: the deck is back" (fmap (`Game.lightsOf` back) (Attraction.deckOf S.alice back)) [Set.fromList [4, 5, 6]]
+    Spec.assertEqWith s "not in the library" (filter (\oid -> Game.lightsOf oid back /= Set.empty) (Game.zoneMembers Zone.Library S.alice back)) []
+    Spec.assertEqWith s "and the face-up one never moved" (Game.zoneOf faceUp back) (Just Zone.Battlefield)
+
+gamerName :: CardName.CardName
+gamerName = CardName.MkCardName (Text.pack "The Most Dangerous Gamer")
+
+-- The battlefield objects whose printed card has this name.
+namedOn :: CardName.CardName -> GameState.GameState -> [ObjectId.ObjectId]
+namedOn wanted gs = filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just wanted) (Set.toList (GameState.battlefield gs))
+
+-- The Most Dangerous Gamer's power on this board, the +1/+1 counters its
+-- "whenever you open an Attraction" puts on it included.
+gamerPower :: GameState.GameState -> [Maybe Integer]
+gamerPower gs = fmap (`Projection.powerOf` gs) (namedOn gamerName gs)
+
+-- A floating "an Attraction that would enter the battlefield is exiled instead",
+-- seeded straight onto the board: a replaced entry for CR 701.51c's second
+-- sentence. Scryfall (o:"can't enter" or o:"would enter") (o:artifact or
+-- o:permanent or o:nonland), 2026-09-25, finds only self-replacements and
+-- graveyard or library prohibitions; a card stopping an artifact entering from
+-- the command zone would replace this fixture.
+exileEnteringAttractions :: ObjectId.ObjectId -> ActiveReplacement.ActiveReplacement
+exileEnteringAttractions src =
+  ActiveReplacement.MkActiveReplacement
+    { ActiveReplacement.effect = ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR (ZoneChangePattern.MkZoneChangePattern (Just Zone.Battlefield) (ControllerRelation.Related PlayerRelation.AnyPlayer) (Filter.Type.HasSubtype Subtype.Attraction) Nothing Nothing False) Zone.Exile False False LibraryPosition.defaultValue False Nothing Seq.empty),
+      ActiveReplacement.source = src,
+      ActiveReplacement.controller = S.bob,
+      ActiveReplacement.timestamp = Timestamp.MkTimestamp 0,
+      ActiveReplacement.expiry = Expiry.Never,
+      ActiveReplacement.uses = Uses.Unlimited,
+      ActiveReplacement.origin = ReplacementOrigin.Other,
+      ActiveReplacement.condition = Nothing,
+      ActiveReplacement.rider = Nothing,
+      ActiveReplacement.slots = Map.empty,
+      ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Acquisition.Own Nothing
+    }
+
+-- CR 701.51c: "whenever you open an Attraction".
+openTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+openTriggerSpec s registry = Spec.describe s "Whenever you open an Attraction" $ do
+  -- The paired board of data/scenarios/attraction's CR 701.51c Gamer scenarios:
+  -- the same entry, but a hand-seeded replacement exiles the Attraction instead.
+  Spec.it s "CR 701.51c a replaced entry opens nothing that triggers" $ do
+    gamer <- S.printingOf s registry "The Most Dangerous Gamer"
+    cars <- S.printingOf s registry "Bumper Cars"
+    let (spellId, gs) = S.spellOnStack gamer S.alice (withAttractions S.alice [carsA cars] (Setup.emptyGame S.bothPlayers))
+        replaced = S.runPure S.identityAnswer (S.addReplacement (exileEnteringAttractions spellId) gs) (Stack.resolveTop >> Engine.priorityLoop)
+    Spec.assertEqWith s "CR 701.51c: the Gamer is still a 2/2" (gamerPower replaced) [Just 2]
+    Spec.assertEqWith s "and Bumper Cars went to exile" (length (Game.zoneMembers Zone.Exile S.alice replaced)) 1
+
+luck :: CounterKind.CounterKind Keyword.Keyword
+luck = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "luck"))
+
+treasure :: CardName.CardName
+treasure = CardName.MkCardName (Text.pack "Treasure Token")
+
+-- CR 702.159b: claiming the prize.
+prizeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+prizeSpec s registry = Spec.describe s "Claim the prize" $ do
+  Spec.it s "CR 702.159b Pick-a-Beeble's sixth luck counter claims the prize, and the Gamer destroys" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    beeble <- S.printingOf s registry "Pick-a-Beeble"
+    gamer <- S.printingOf s registry "The Most Dangerous Gamer"
+    cars <- S.printingOf s registry "Bumper Cars"
+    -- Pick-a-Beeble 223a lights 2, 3 and 6. alice controls it and the Gamer, and
+    -- her Attraction deck holds Bumper Cars; bob's Piker is the target.
+    let (board, _, theirs, beebleId) = visitBoard piker (lit [2, 3, 6] beeble)
+        gs = withAttractions S.alice [carsF cars] (snd (S.addPermanent gamer S.alice board))
+        -- The roll to visit is a 2; the Beeble's own die is the second answer.
+        (six, _) = visitWith [2, 6] theirs gs
+        (five, _) = visitWith [2, 5] theirs gs
+        pikerName = CardName.MkCardName (Text.pack "Goblin Piker")
+    -- THE GAMEPLAY ASSERTION: the prize was claimed, so the Gamer's third
+    -- ability destroyed bob's Piker; with five counters it was not.
+    Spec.assertEqWith s "CR 702.159b: bob's Piker was destroyed" (S.countOnBattlefieldByName pikerName S.bob six) 0
+    Spec.assertEqWith s "CR 702.159b: five luck counters claim nothing" (S.countOnBattlefieldByName pikerName S.bob five) 1
+    Spec.assertEqWith s "the prize's two Treasures beside the visit's one" (S.countOnBattlefieldByName treasure S.alice six) 3
+    Spec.assertEqWith s "against the visit's one alone" (S.countOnBattlefieldByName treasure S.alice five) 1
+    Spec.assertEqWith s "the Beeble was sacrificed" (Set.member beebleId (GameState.battlefield six)) False
+    Spec.assertEqWith s "and stayed, with five luck counters" (S.counterOf luck beebleId five) 5
+    Spec.assertEqWith s "CR 701.51b: the prize opened Bumper Cars" (S.countOnBattlefieldByName bumperCars S.alice six) 1
+    Spec.assertEqWith s "CR 701.51c: which grew the Gamer" (gamerPower six) [Just 3]
+    Spec.assertEqWith s "which five counters did not" (gamerPower five) [Just 2]

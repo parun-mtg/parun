@@ -1,0 +1,292 @@
+{-# LANGUAGE Safe #-}
+
+-- | CR 732, "Day and Night": the game's day/night designation, and the daybound
+-- and nightbound keyword abilities (CR 702.145) that both read it and change it.
+--
+-- Parun.Engine.Monarch's sibling, and for the same reason: rule 732 gives the GAME
+-- a designation that rides no card's text, so the rules core holds it. Casing on
+-- Keyword.Daybound here is casing on the RULEBOOK, which Parun.Types.Keyword's own
+-- comment licenses -- rule 702 is as much a part of the comprehensive rules as
+-- rule 502 is. Nothing here asks which EFFECT anything came from, which is the
+-- invariant that matters: Parun.Engine.Resolve's Effect.ItBecomes arm calls
+-- `becomes` and this module never learns what asked.
+--
+-- WHERE the designation lives follows CR 732.1's own words, "designations that
+-- THE GAME ITSELF can have", so it is a GameState field exactly as CR 726.1's
+-- monarch is -- and not a permanent's, which is what CR 701.54b makes the
+-- Ring-bearer and why that one rides Object.ringBearerFor. Parun.Engine.Ring's
+-- haddock is the worked precedent for choosing between the two.
+--
+-- Three separate moments can change it, and all three are here:
+--
+--   * an effect saying so (CR 732.1), through `becomes`
+--   * the untap step's turn-based action (CR 502.2 / 732.2), through `untapCheck`
+--   * a player merely CONTROLLING a daybound or nightbound permanent while it is
+--     neither day nor night (CR 702.145d / 702.145g), through `settle`
+--
+-- CR 702.145b's and CR 702.145e's last static ability points the other way -- it
+-- changes nothing here and instead forbids a transform elsewhere -- so it is
+-- `restrictsTransform`, a predicate Parun.Engine.Resolve reads rather than
+-- anything this module performs.
+module Parun.Engine.Daytime where
+
+import qualified Control.Monad as Monad
+import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.List as List
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
+import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Restamp as Restamp
+import qualified Parun.Types.Daytime as Daytime
+import qualified Parun.Types.Game as Game.Type
+import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.RestrictedAction as RestrictedAction
+
+-- | CR 702.145: does this permanent have daybound, or nightbound, as the layer
+-- fold leaves it?
+--
+-- The PROJECTED keywords, never the printed ones, because the layer system grants
+-- and removes abilities -- a daybound creature under Humility (CR 613.1f) has no
+-- daybound ability left to turn it over, and an effect that GRANTED one would be
+-- found here. Parun.Engine.Speed's CR 704.5aa read has the same posture.
+--
+-- MEMBERSHIP, not a count: both rules ask whether a permanent HAS the keyword, so
+-- a second instance turns nothing over twice.
+hasKeyword :: Keyword.Keyword -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Bool
+hasKeyword kw pcs oid = case Map.lookup oid pcs of
+  Nothing -> False
+  Just pc -> Map.member kw (PC.keywords pc)
+
+-- | CR 702.145c and CR 702.145f: the permanents that must turn over right now,
+-- given the designation the game has.
+--
+--   * CR 702.145c -- "any time a player controls a permanent that is front face
+--     up with daybound and it's night, that player transforms that permanent"
+--   * CR 702.145f -- the mirror, a back-face-up nightbound permanent while it is
+--     day
+--
+-- Which face is up is the whole difference between the two, and it is why this
+-- cannot be written as one rule about "the wrong designation": a permanent has
+-- daybound on its front face and nightbound on its back, so after the turn the
+-- OTHER keyword is the one it has, and that one is satisfied. That is what stops
+-- this sweeping the same permanent back and forth.
+--
+-- Neither day nor night turns nothing over -- both rules name a designation, and
+-- CR 702.145d/g handle that state instead (`settle` below).
+--
+-- Ascending, so the answer is deterministic; `turnDue` below re-orders it into CR
+-- 613.7m's before anything is written. `pcs` is `gs`'s whole-board projection.
+dueToTurn :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
+dueToTurn pcs gs = case GameState.daytime gs of
+  Nothing -> []
+  Just designation ->
+    let due oid = case designation of
+          Daytime.Night -> hasKeyword Keyword.Daybound pcs oid && Game.isFrontFaceUp oid gs
+          Daytime.Day -> hasKeyword Keyword.Nightbound pcs oid && not (Game.isFrontFaceUp oid gs)
+        -- CR 101.2: a printed "can't transform" (Bound by Moonsilver) has no
+        -- daybound exception, so it holds this sweep too.
+        held oid = ObjectRestriction.prohibited RestrictedAction.Transform oid gs
+        -- CR 701.27d: a permanent Game.turnsTo declines (a one-faced Clone of
+        -- a daybound creature) does nothing.
+        turns oid = Maybe.isJust (Game.turnsTo oid gs)
+     in -- Both asked here rather than in `turnDue`, so a permanent that will
+        -- not turn is not reported as turning and `settle` does not loop on it.
+        filter (\oid -> due oid && not (held oid) && turns oid) (Set.toAscList (GameState.battlefield gs))
+
+-- | CR 702.145c/f, performed: turn every permanent `dueToTurn` names over, and
+-- report whether any turned.
+--
+-- "That player transforms that permanent" names the controller as the actor and
+-- gives them nothing to decide about WHICH permanents turn over, so this rule
+-- prompts nobody; the one question asked below belongs to CR 613.7m, which
+-- orders the stamps a batch receives and is a different rule. Both rules add "this happens
+-- immediately and isn't a state-based action", which is why `becomes` calls this
+-- itself rather than leaving it to the settle.
+--
+-- ONE Object.turnedOverAt stamp for the whole sweep: a single nightfall turns
+-- every daybound permanent over at the same moment, so a later CR 701.27g
+-- comparison must not be able to tell them apart. CR 613.7g's per-permanent
+-- stamp is a second thing, minted inside Game.turnFaceOver, exactly as
+-- Resolve.turnPermanentsOver's fold says. CR 701.27g is not otherwise consulted
+-- -- it gates an instruction from an ability on the STACK, and this turn comes
+-- from a static ability.
+--
+-- Runs to a fixed point by construction rather than by looping: `dueToTurn`
+-- names only permanents that do turn, and turning one over swaps which of the
+-- pair of keywords it has, so none is still due afterwards.
+-- data/scenarios/a-clone-of-tavern-ruffian-cannot-transform-when-it-becomes-night.json
+-- proves a one-faced copy does not keep it due.
+--
+-- CR 702.145b's FIRST static ability -- "if it is night and this permanent is
+-- represented by a double-faced card, it enters transformed" -- is NOT this
+-- sweep, and the two must not be confused. That one is a replacement effect
+-- ranked by CR 616.1d (EntryRewrite.EntersTransformed, minted by
+-- Parun.Engine.Keyword.mintedReplacementsFor), applied as the permanent enters.
+-- This sweep is CR 702.145c and CR 702.145f, and reaches only permanents already
+-- on the battlefield. Parun.DaytimeSpec's entrySpec proves the pair apart, on the
+-- face the permanent shows when its spell finishes resolving.
+--
+-- This is the ONE turn CR 702.145b's and CR 702.145e's transform restriction
+-- permits, and it reaches Game.turnFaceOver DIRECTLY for exactly that reason:
+-- `restrictsTransform` above gates Parun.Engine.Resolve's instruction-level
+-- `turnOver`, which this does not go through. data/scenarios/daytime proves the
+-- pair -- a spell's transform is refused, the sweep's is not.
+--
+-- CR 701.27a's event is recorded through Event.transformed, so the CR
+-- 702.145c/f sweep is not a second, silent way to turn a permanent over.
+--
+-- Proved at gameplay level by Parun.TransformSpec's nightfall case, whose fixture
+-- is Howlpack Piper // Wildsong Howler: its back face prints "whenever this
+-- creature enters or transforms into Wildsong Howler", and the permanent is
+-- placed rather than cast so only the transform limb can fire. Removing the
+-- record here reddens that case's hand assertion and leaves every case in
+-- Parun.DaytimeSpec green, the one asserting the permanent turned over included:
+-- the record is what is lost, not the turn. `pcs` is the current state's
+-- whole-board projection.
+turnDue :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game Bool
+turnDue pcs = do
+  gs <- State.get
+  case dueToTurn pcs gs of
+    [] -> pure False
+    due -> do
+      -- CR 613.7m, asked before the sweep writes anything: the permanents that
+      -- will take a stamp, ordered by their controllers. The sweep names each
+      -- of them ITSELF -- a controller with two daybound permanents holds them
+      -- both at nightfall -- so this road asks the same question
+      -- Parun.Engine.Resolve's instruction does.
+      ordered <- Restamp.orderTurning due
+      -- LEFT fold, where this was a right one before CR 613.7g's stamp: the fold
+      -- hands out timestamps, so it must run `ordered` forwards for the earlier
+      -- stamp to go to the permanent CR 613.7m put first.
+      gs1 <- State.get
+      let (now, g1) = Game.freshTimestamp gs1
+          g2 = List.foldl' (flip (Game.turnFaceOver now)) g1 ordered
+      State.put g2
+      Event.transformed (Game.facesTurned (GameState.objects g1) (GameState.objects g2) ordered)
+      pure True
+
+-- | CR 732.1: "it becomes day" / "it becomes night" -- the game gains that
+-- designation. CR 732.1a's "day becomes night" is the same act stated from the
+-- other side, the game losing the first designation and gaining the second, which
+-- is one assignment because CR 732.1 allows exactly one designation at a time.
+--
+-- Gaining a designation the game ALREADY has is not a change: rule 732.1a
+-- describes becoming the other one, and nothing in rule 732 says a game that is
+-- already night becomes night again. So this is idempotent, which is what lets
+-- CR 702.145d's "any time" check below call it on every settle without the CR
+-- 702.145c sweep firing on every settle too.
+--
+-- The transform is part of THIS act, not of a later check: CR 702.145c and CR
+-- 702.145f both say it "happens immediately and isn't a state-based action", so
+-- an effect that goes on to do something else after saying "it becomes night"
+-- (Tovolar, Dire Overlord's upkeep trigger) sees the turned permanent.
+--
+-- CR 732.1a's event is recorded here, the road every designation change
+-- takes, and only when the game HAD the other designation: the game's first designation is
+-- not "day becomes night" (Firmament Sage's ruling of 2021-09-24).
+-- data/scenarios/firmament-sage-draws-when-day-becomes-night-not-when-it-first-becomes-day.json
+-- proves both halves.
+becomes :: Daytime.Daytime -> Game.Type.Game Bool
+becomes designation = do
+  gs <- State.get
+  case GameState.daytime gs of
+    Just held | held == designation -> pure False
+    held -> do
+      State.put gs {GameState.daytime = Just designation}
+      Monad.when (Maybe.isJust held) (State.modify' (Event.recordEvent (GameEvent.DaytimeChanged designation)))
+      _ <- turnDue . Projection.projectAll =<< State.get
+      pure True
+
+-- | CR 702.145d and CR 702.145g, the two rules that get a game to a designation
+-- in the first place, plus the CR 702.145c/f sweep they and any other change
+-- leave owing. Reports whether it changed anything, so the CR 117.5 settle loop
+-- knows to run again.
+--
+--   * CR 702.145d -- "any time a player controls a permanent with daybound, if
+--     it's neither day nor night, it becomes day"
+--   * CR 702.145g -- "any time a player controls a permanent with nightbound, if
+--     it's neither day nor night AND THERE ARE NO PERMANENTS WITH DAYBOUND on the
+--     battlefield, it becomes night"
+--
+-- Daybound wins outright where both are on the battlefield, which is CR 702.145g's
+-- own extra clause rather than an ordering choice -- and it is checked over the
+-- WHOLE battlefield, not over one player's permanents, because that is the
+-- clause's own wording.
+--
+-- Both rules are dead once the game HAS a designation: each names "neither day
+-- nor night", and CR 732.1's last sentence makes that state unreachable
+-- afterwards. So the pair fires at most once per game.
+--
+-- CR 702.145g's own arm has no test yet. CR 702.145a puts daybound and nightbound
+-- on opposite faces, so a nightbound permanent has usually made it day already on
+-- its way up, but not always: a daybound Human under Humility has no daybound for
+-- CR 702.145d to read, Moonmist turns it, and when Humility leaves it has
+-- nightbound alone.
+--
+-- Run in the CR 117.5 settle rather than at each event, on Parun.Engine.Engine's
+-- standing terms: CR 704.3 makes "whenever a player would get priority" the
+-- coarsest moment at which a continuously-checked condition can be observed, so a
+-- check there is indistinguishable from a check at every moment. The sweep half
+-- is also reachable from `becomes` directly, which is what covers the one case
+-- the settle is too coarse for -- a permanent turned over mid-resolution.
+--
+-- ONE board projection per settle pass, never two: `pcs`, the current state's,
+-- which the settle shares with the passes after this one. The designation is
+-- asked FIRST, and the two branches are exclusive.
+--
+-- That projection is read on every settle pass of every game, werewolves or not,
+-- which is the price of reading the keyword off the LAYER FOLD rather than off
+-- the printed card. The alternative -- scanning printed keywords first and
+-- projecting only if one is found -- would be exact today only because nothing
+-- in the pool grants daybound, and that is a claim about the card pool rather
+-- than about the rules.
+settle :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game Bool
+settle pcs = do
+  gs <- State.get
+  case GameState.daytime gs of
+    Just _ -> turnDue pcs
+    Nothing ->
+      let onBattlefield = Set.toList (GameState.battlefield gs)
+       in if any (hasKeyword Keyword.Daybound pcs) onBattlefield
+            then becomes Daytime.Day
+            else
+              if any (hasKeyword Keyword.Nightbound pcs) onBattlefield
+                then becomes Daytime.Night
+                else pure False
+
+-- | CR 502.2 (stated again as CR 732.2): as the second part of the untap step,
+-- the game checks the turn just ended and may change the designation.
+--
+--   * CR 502.2's first sentence -- day, and the previous turn's active player
+--     cast no spells during it, becomes night
+--   * its second -- night, and that player cast two or more, becomes day
+--   * its third -- neither, and the check doesn't happen at all
+--
+-- The count is Game.spellsCastLastTurn, off the finished turn the handoff
+-- filed (History.pastTurns) and the players stamped on it: rule 732.2 names
+-- exactly one player where a card's Game.turnLog WhichTurn.LastTurn tally asks
+-- about every player. Both fold the same log with the same
+-- Game.castsPerPlayer, so they agree about the one seat this rule is about.
+--
+-- A TURN-BASED ACTION that does not use the stack, so it is performed inline by
+-- Parun.Engine.Engine's untap arm and nothing is put anywhere.
+--
+-- CR 502.2a's reading for the shared team turns option needs no arm here: the
+-- count is the most any one player on the previous active team cast, which
+-- answers "none of them" and "any of them two or more" alike.
+untapCheck :: Game.Type.Game Bool
+untapCheck = do
+  gs <- State.get
+  case GameState.daytime gs of
+    Nothing -> pure False
+    Just Daytime.Day -> if Game.spellsCastLastTurn gs == 0 then becomes Daytime.Night else pure False
+    Just Daytime.Night -> if Game.spellsCastLastTurn gs >= 2 then becomes Daytime.Day else pure False

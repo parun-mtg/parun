@@ -7,8 +7,9 @@
     - FlexibleContexts
     - GADTs
     - RankNTypes
+    - Safe # every module but the trustworthy layer's wrappers
     - ScopedTypeVariables
-    - Trustworthy # the trustworthy library's wrappers, and nowhere else
+    - Trustworthy # the trustworthy layer's wrappers, and nowhere else
 
 # Hint groups beyond the default set.
 # dollar:     prefer `f . g $ h x` over `f $ g $ h x`
@@ -78,3 +79,280 @@
   # The test runner's worker pool and per-case timeout, and the spec of both.
   - name: [Control.Concurrent]
     within: [Parun.Test.Runner, Parun.Test.RunnerSpec]
+
+# Layers. Each layer is a set of namespaces under source/library/, and each
+# rule below names one layer's modules or one edge: the layers a layer may
+# import.
+# A layer imports only what its edges allow; a namespace a layer gains goes in
+# its list. "Parun.*Spec" is the test layer's, so the other layers' top-level
+# specs and Parun.Spec match it as importers too.
+- modules:
+  # benchmark: The benchmark suite, run by `parun bench`.
+  - {name: &benchmark [Parun.Benchmark.**], within: *benchmark}
+  # browser: The web client's browser half: the JavaScript FFI that runs a web app on
+  #   the page. Only the wasm backend has that FFI.
+  - {name: &browser [Parun.Browser.**], within: *browser}
+  # codec: A JSON codec for each type.
+  - {name: &codec [Parun.Codec.**], within: *codec}
+  # command-line: A subcommand's command line: its options, positional arguments and usage,
+  #   each checked before the command runs, and the refusal of a bad one.
+  - {name: &command_line [Parun.CommandLine.**, Parun.CommandLineSpec], within: *command_line}
+  # decimal: An arbitrary precision decimal number, in the spirit of the Decimal and
+  #   scientific packages.
+  - {name: &decimal [Parun.Decimal.**, Parun.DecimalSpec], within: *decimal}
+  # engine: The game engine itself.
+  - {name: &engine [Parun.Engine.**], within: *engine}
+  # entropy: Random bytes from the operating system's cryptographically secure generator,
+  #   without the entropy package.
+  - {name: &entropy [Parun.Entropy.**, Parun.EntropySpec], within: *entropy}
+  # exceptions: The catalog of every exception Parun can throw, and nothing else.
+  - {name: &exceptions [Parun.Exceptions.**], within: *exceptions}
+  # executable: Every entry point the package has, behind one dispatch. The `parun` target is
+  #   a thin wrapper around it.
+  - {name: &executable [Parun.Executable.**], within: *executable}
+  # extra: Quality of life improvements for packages Parun doesn't own, in the spirit of
+  #   Neil Mitchell's extra package.
+  - {name: &extra [Parun.Extra.**], within: *extra}
+  # interpreter: The far side of the engine's interpreter seam: what an answerer needs that the
+  #   rules engine deliberately cannot supply itself.
+  - {name: &interpreter [Parun.Interpreter.**], within: *interpreter}
+  # json: RFC 8259 compliant JSON types, encoders, and decoders. Similar to aeson, but
+  #   much simpler.
+  - {name: &json [Parun.Json.**], within: *json}
+  # json-codec: A JSON codec, which is an encoder, decoder, and schema bundled together.
+  - {name: &json_codec [Parun.JsonCodec.**], within: *json_codec}
+  # json-pointer: RFC 6901 compliant JSON pointer types and evaluator.
+  - {name: &json_pointer [Parun.JsonPointer.**], within: *json_pointer}
+  # json-schema: JSON schemas, represented as plain JSON values.
+  - {name: &json_schema [Parun.JsonSchema.**], within: *json_schema}
+  # mtgish: mtgish's typed card ASTs translated into card data, each translation held
+  #   to its card's Oracle text through the oracle layer's renderer (#5478).
+  - {name: &mtgish [Parun.Mtgish.**, Parun.MtgishSpec], within: *mtgish}
+  # oracle: A card's Oracle text: rendering it from card data, and normalising it for
+  #   comparison. Depends on the types alone (and the base-only spec), so neither
+  #   it nor the engine depends on the other.
+  - {name: &oracle [Parun.Oracle.**, Parun.OracleSpec], within: *oracle}
+  # play: The line protocol a client plays a game through: each seat's decisions as
+  #   JSON lines out and answers back.
+  - {name: &play [Parun.Play.**], within: *play}
+  # registry: The registry provides a way to load and cache card data from disk.
+  - {name: &registry [Parun.DeckList.**, Parun.Decks.**, Parun.Ingest.**, Parun.Legality.**, Parun.Registry.**, Parun.StickerSheets.**, Parun.Weights.**], within: *registry}
+  # scenario: Scenarios: a board, a timeline of decisions and checks, and the runner that
+  #   plays one against the engine. The boundary through which anything other than
+  #   the rules core drives a game.
+  - {name: &scenario [Parun.Scenario.**], within: *scenario}
+  # slug: Converts text (card names) into slugs, which can be used for convenient file
+  #   names.
+  - {name: &slug [Parun.Slug.**, Parun.SlugSpec], within: *slug}
+  # spec: An abstract testing interface, similar to the heck package. Only depends on
+  #   base which lets every other layer to afford to expose their specs.
+  - {name: &spec [Parun.Spec.**], within: *spec}
+  # test: The test suite, run by `parun test`.
+  - {name: &test [Parun.Cards, Parun.Support, Parun.Test.**, "Parun.*Spec"], within: *test}
+  # trustworthy: Trustworthy wrappers, one per external module its package does not mark Safe
+  #   or Trustworthy, re-exporting only what Parun uses.
+  - {name: &trustworthy [Parun.Trustworthy.**], within: *trustworthy}
+  # types: All of the type definitions, without any associated behavior.
+  - {name: &types [Parun.Types.**], within: *types}
+  # uri: URI components, and the encoding each of them takes.
+  - {name: &uri [Parun.Uri.**], within: *uri}
+  # web: An Elm-architecture view layer for the web client: an Html tree, the
+  #   patches between two of them, and the pure update loop. The browser glue
+  #   builds on it; everything here runs and is tested natively.
+  - {name: &web [Parun.Web.**], within: *web}
+  # zepto: A small parser-combinator library over strict text, in the spirit of
+  #   attoparsec. Only depends on base and text.
+  - {name: &zepto [Parun.Zepto.**, Parun.ZeptoSpec], within: *zepto}
+  # What benchmark imports.
+  - {name: *command_line, within: *benchmark}
+  - {name: *engine, within: *benchmark}
+  - {name: *extra, within: *benchmark}
+  - {name: *json_codec, within: *benchmark}
+  - {name: *play, within: *benchmark}
+  - {name: *registry, within: *benchmark}
+  - {name: *spec, within: *benchmark}
+  - {name: *types, within: *benchmark}
+  # What browser imports.
+  - {name: *engine, within: *browser}
+  - {name: *exceptions, within: *browser}
+  - {name: *extra, within: *browser}
+  - {name: *interpreter, within: *browser}
+  - {name: *json_codec, within: *browser}
+  - {name: *play, within: *browser}
+  - {name: *registry, within: *browser}
+  - {name: *scenario, within: *browser}
+  - {name: *trustworthy, within: *browser}
+  - {name: *types, within: *browser}
+  - {name: *web, within: *browser}
+  # What codec imports.
+  - {name: *extra, within: *codec}
+  - {name: *json, within: *codec}
+  - {name: *json_codec, within: *codec}
+  - {name: *json_schema, within: *codec}
+  - {name: *spec, within: *codec}
+  - {name: *types, within: *codec}
+  # What command-line imports.
+  - {name: *exceptions, within: *command_line}
+  - {name: *extra, within: *command_line}
+  - {name: *spec, within: *command_line}
+  - {name: *trustworthy, within: *command_line}
+  - {name: *types, within: *command_line}
+  # What decimal imports.
+  - {name: *spec, within: *decimal}
+  # What engine imports.
+  - {name: *extra, within: *engine}
+  - {name: *types, within: *engine}
+  # What entropy imports.
+  - {name: *exceptions, within: *entropy}
+  - {name: *extra, within: *entropy}
+  - {name: *spec, within: *entropy}
+  # What executable imports.
+  - {name: *benchmark, within: *executable}
+  - {name: *codec, within: *executable}
+  - {name: *command_line, within: *executable}
+  - {name: *exceptions, within: *executable}
+  - {name: *extra, within: *executable}
+  - {name: *json, within: *executable}
+  - {name: *json_codec, within: *executable}
+  - {name: *json_schema, within: *executable}
+  - {name: *mtgish, within: *executable}
+  - {name: *oracle, within: *executable}
+  - {name: *play, within: *executable}
+  - {name: *registry, within: *executable}
+  - {name: *scenario, within: *executable}
+  - {name: *slug, within: *executable}
+  - {name: *test, within: *executable}
+  - {name: *trustworthy, within: *executable}
+  - {name: *types, within: *executable}
+  # What extra imports.
+  - {name: *spec, within: *extra}
+  # What interpreter imports.
+  - {name: *engine, within: *interpreter}
+  - {name: *exceptions, within: *interpreter}
+  - {name: *registry, within: *interpreter}
+  - {name: *types, within: *interpreter}
+  # What json imports.
+  - {name: *decimal, within: *json}
+  - {name: *extra, within: *json}
+  - {name: *spec, within: *json}
+  - {name: *zepto, within: *json}
+  # What json-codec imports.
+  - {name: *decimal, within: *json_codec}
+  - {name: *extra, within: *json_codec}
+  - {name: *json, within: *json_codec}
+  - {name: *json_schema, within: *json_codec}
+  - {name: *spec, within: *json_codec}
+  - {name: *zepto, within: *json_codec}
+  # What json-pointer imports.
+  - {name: *extra, within: *json_pointer}
+  - {name: *json, within: *json_pointer}
+  - {name: *spec, within: *json_pointer}
+  - {name: *zepto, within: *json_pointer}
+  # What json-schema imports.
+  - {name: *decimal, within: *json_schema}
+  - {name: *extra, within: *json_schema}
+  - {name: *json, within: *json_schema}
+  - {name: *json_pointer, within: *json_schema}
+  - {name: *spec, within: *json_schema}
+  - {name: *uri, within: *json_schema}
+  # What mtgish imports.
+  - {name: *engine, within: *mtgish}
+  - {name: *extra, within: *mtgish}
+  - {name: *json, within: *mtgish}
+  - {name: *json_codec, within: *mtgish}
+  - {name: *oracle, within: *mtgish}
+  - {name: *registry, within: *mtgish}
+  - {name: *spec, within: *mtgish}
+  - {name: *types, within: *mtgish}
+  # What oracle imports.
+  - {name: *extra, within: *oracle}
+  - {name: *spec, within: *oracle}
+  - {name: *types, within: *oracle}
+  # What play imports.
+  - {name: *codec, within: *play}
+  - {name: *command_line, within: *play}
+  - {name: *engine, within: *play}
+  - {name: *entropy, within: *play}
+  - {name: *exceptions, within: *play}
+  - {name: *extra, within: *play}
+  - {name: *interpreter, within: *play}
+  - {name: *json_codec, within: *play}
+  - {name: *oracle, within: *play}
+  - {name: *registry, within: *play}
+  - {name: *scenario, within: *play}
+  - {name: *spec, within: *play}
+  - {name: *trustworthy, within: *play}
+  - {name: *types, within: *play}
+  # What registry imports.
+  - {name: *codec, within: *registry}
+  - {name: *engine, within: *registry}
+  - {name: *exceptions, within: *registry}
+  - {name: *extra, within: *registry}
+  - {name: *json, within: *registry}
+  - {name: *json_codec, within: *registry}
+  - {name: *oracle, within: *registry}
+  - {name: *slug, within: *registry}
+  - {name: *trustworthy, within: *registry}
+  - {name: *types, within: *registry}
+  # What scenario imports.
+  - {name: *codec, within: *scenario}
+  - {name: *engine, within: *scenario}
+  - {name: *extra, within: *scenario}
+  - {name: *interpreter, within: *scenario}
+  - {name: *json_codec, within: *scenario}
+  - {name: *oracle, within: *scenario}
+  - {name: *registry, within: *scenario}
+  - {name: *trustworthy, within: *scenario}
+  - {name: *types, within: *scenario}
+  # What slug imports.
+  - {name: *spec, within: *slug}
+  # What test imports.
+  - {name: *benchmark, within: *test}
+  - {name: *codec, within: *test}
+  - {name: *command_line, within: *test}
+  - {name: *decimal, within: *test}
+  - {name: *engine, within: *test}
+  - {name: *entropy, within: *test}
+  - {name: *exceptions, within: *test}
+  - {name: *extra, within: *test}
+  - {name: *interpreter, within: *test}
+  - {name: *json, within: *test}
+  - {name: *json_codec, within: *test}
+  - {name: *json_pointer, within: *test}
+  - {name: *json_schema, within: *test}
+  - {name: *mtgish, within: *test}
+  - {name: *oracle, within: *test}
+  - {name: *play, within: *test}
+  - {name: *registry, within: *test}
+  - {name: *scenario, within: *test}
+  - {name: *slug, within: *test}
+  - {name: *spec, within: *test}
+  - {name: *trustworthy, within: *test}
+  - {name: *types, within: *test}
+  - {name: *uri, within: *test}
+  - {name: *web, within: *test}
+  - {name: *zepto, within: *test}
+  # What types imports.
+  - {name: *exceptions, within: *types}
+  # What uri imports.
+  - {name: *extra, within: *uri}
+  - {name: *spec, within: *uri}
+  # What web imports.
+  - {name: *codec, within: *web}
+  - {name: *engine, within: *web}
+  - {name: *exceptions, within: *web}
+  - {name: *extra, within: *web}
+  - {name: *json, within: *web}
+  - {name: *json_codec, within: *web}
+  - {name: *oracle, within: *web}
+  - {name: *play, within: *web}
+  - {name: *registry, within: *web}
+  - {name: *scenario, within: *web}
+  - {name: *spec, within: *web}
+  - {name: *types, within: *web}
+  - {name: *uri, within: *web}
+  # What zepto imports.
+  - {name: *spec, within: *zepto}
+  # The executables' Main modules.
+  - {name: *executable, within: [Main]}
+  - {name: *browser, within: [Exports]}

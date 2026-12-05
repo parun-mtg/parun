@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A page driven through the wasm backend's JavaScript FFI: Haskell shows
 -- views and waits for the events their handlers take. The page's script
 -- (@source/web/page.js@) applies the patches and reports events, through the

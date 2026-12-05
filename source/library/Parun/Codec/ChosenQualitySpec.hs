@@ -1,0 +1,128 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Codec.ChosenQualitySpec where
+
+import qualified Data.Either as Either
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
+import qualified Parun.Codec.ChosenQuality as ChosenQuality
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChooseBetween as ChooseBetween
+import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.ColorlessOption as ColorlessOption
+import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
+  Spec.it s "Colors (Tablet of the Guilds)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly)
+      " {\"type\":\"Colors\",\"value\":{\"least\":2,\"most\":2}} "
+  Spec.it s "Colors as a range (Scuttlemutt)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 5) ColorlessOption.ColorsOnly)
+      " {\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":5}} "
+  Spec.it s "Colors offering colorless (Angelic Intervention)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.OrColorless)
+      " {\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1,\"colorless\":\"OrColorless\"}} "
+  Spec.it s "Number (Shapeshifter)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice)
+      " {\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}} "
+  Spec.it s "Number with no maximum (Fluros of Myra's Marvels)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Number 1 Nothing CardSelection.ByChoice)
+      " {\"type\":\"Number\",\"value\":{\"least\":1}} "
+  Spec.it s "Number at random (Haktos the Unscarred)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Number 2 (Just 4) CardSelection.AtRandom)
+      " {\"type\":\"Number\",\"value\":{\"least\":2,\"most\":4,\"selection\":\"AtRandom\"}} "
+  Spec.it s "refuses a random Number with no most" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Common.parse (Text.pack " {\"type\":\"Number\",\"value\":{\"least\":2,\"selection\":\"AtRandom\"}} ") >>= Codec.decode ChosenQuality.codec))
+      "expected a decode failure"
+  Spec.it s "Subtype (Deification)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.PlaneswalkerType Nothing)
+      " {\"type\":\"Subtype\",\"value\":{\"family\":\"PlaneswalkerType\"}} "
+  Spec.it s "Subtype among a printed list (Eclipsed Realms)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType (Just (Subtype.Elf :| [Subtype.Goblin])))
+      " {\"type\":\"Subtype\",\"value\":{\"among\":[\"Elf\",\"Goblin\"],\"family\":\"CreatureType\"}} "
+  Spec.it s "Subtype second and distinct (Illusionary Terrain)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Subtype ChoiceOrdinal.Second ChoiceDistinct.Distinct SubtypeFamily.BasicLandType Nothing)
+      " {\"type\":\"Subtype\",\"value\":{\"distinct\":\"Distinct\",\"family\":\"BasicLandType\",\"ordinal\":\"Second\"}} "
+  Spec.it s "CardType (Umori, the Collector)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.CardType [] Nothing)
+      " {\"type\":\"CardType\"} "
+  Spec.it s "CardType other than the listed ones (Arachne, Psionic Weaver)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.CardType [CardType.Creature] Nothing)
+      " {\"type\":\"CardType\",\"value\":{\"except\":[\"Creature\"]}} "
+  Spec.it s "CardType among a printed list (Season of Gathering)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.CardType [] (Just (CardType.Artifact :| [CardType.Enchantment])))
+      " {\"type\":\"CardType\",\"value\":{\"among\":[\"Artifact\",\"Enchantment\"]}} "
+  Spec.it s "Parity (Gollum, Riddle Master)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      ChosenQuality.Parity
+      " {\"type\":\"Parity\"} "
+  Spec.it s "Word (Citadel Siege)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Word (Text.pack "Khans" :| [Text.pack "Dragons"]))
+      " {\"type\":\"Word\",\"value\":[\"Khans\",\"Dragons\"]} "
+  Spec.it s "Letter (_____ _____ Rocketship)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      ChosenQuality.Letter
+      " {\"type\":\"Letter\"} "
+  Spec.it s "ExiledCard (Koh, the Face Stealer)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.ExiledCard ExiledPile.OwnAbilities (Filter.HasCardType CardType.Creature))
+      " {\"type\":\"ExiledCard\",\"value\":{\"pile\":{\"type\":\"OwnAbilities\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+  Spec.it s "has a schema" $ Common.assertHasSchema s ChosenQuality.codec

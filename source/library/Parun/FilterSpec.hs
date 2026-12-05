@@ -1,0 +1,2984 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
+-- Covers Parun.Types.Filter, Parun.Types.PlayerRelation, Parun.Engine.Filter.
+module Parun.FilterSpec where
+
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
+import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Filter as Filter
+import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.AbilityFacts as AbilityFacts
+import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.ActivationCriteria as ActivationCriteria
+import qualified Parun.Types.Actor as Actor
+import qualified Parun.Types.AloneAmong as AloneAmong
+import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.BoundMeasure as BoundMeasure
+import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.CandidateScope as CandidateScope
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardTally as CardTally
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.ControlMargin as ControlMargin
+import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterMotion as CounterMotion
+import qualified Parun.Types.Cycling as Cycling
+import qualified Parun.Types.DamageEvent as DamageEvent
+import qualified Parun.Types.DamageKind as DamageKind
+import qualified Parun.Types.DamagedParty as DamagedParty
+import qualified Parun.Types.DealtDamageTo as DealtDamageTo
+import qualified Parun.Types.DeclaredRole as DeclaredRole
+import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
+import qualified Parun.Types.Expansion as Expansion
+import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCostPart as KeywordCostPart
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.KeywordInstance as KeywordInstance
+import qualified Parun.Types.LibraryDeparture as LibraryDeparture
+import qualified Parun.Types.Lookback as Lookback
+import qualified Parun.Types.LoyaltyKind as LoyaltyKind
+import qualified Parun.Types.Mana as Mana
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OtherCandidates as OtherCandidates
+import qualified Parun.Types.Parity as Parity
+import qualified Parun.Types.ParityOperand as ParityOperand
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.ProductionTag as ProductionTag
+import qualified Parun.Types.Protection as Protection
+import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourcePlayer as SourcePlayer
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.TextWord as TextWord
+import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.TurnRole as TurnRole
+import qualified Parun.Types.Zone as Zone
+
+-- A projected black creature controlled by player 0.
+blackCreature :: Filter.View
+blackCreature =
+  Filter.MkView
+    { Filter.names = Set.empty,
+      Filter.cardTypes = Set.singleton CardType.Creature,
+      Filter.supertypes = Set.empty,
+      Filter.colors = Set.singleton Color.Black,
+      Filter.subtypes = Set.singleton Subtype.Zombie,
+      Filter.keywords = Map.singleton Keyword.Flying 1,
+      Filter.power = Just 2,
+      Filter.toughness = Just 2,
+      Filter.basePower = Just 2,
+      Filter.baseToughness = Just 2,
+      Filter.intensity = Nothing,
+      Filter.manaValue = Just 3,
+      -- CR 202.1: a cost totalling the 3 above. No Parun.Types.Filter atom reads
+      -- it -- CR 700.5's devotion is the one reader and it is a Quantity, not a
+      -- filter -- so it is here to keep the record whole.
+      Filter.manaCost = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2, ManaSymbol.OfType (ManaType.Colored Color.Black)]),
+      Filter.controller = Just (PlayerId.MkPlayerId 0),
+      -- CR 108.3: OWNED by player 1 while CONTROLLED by player 0, the one board
+      -- shape that tells HeldBy Owner and HeldBy Controller apart (Garland, Royal
+      -- Kidnapper's stolen creature). A view where the two agreed would satisfy
+      -- either reading of the atom.
+      Filter.owner = Just (PlayerId.MkPlayerId 1),
+      -- CR 400.1: a permanent, so the battlefield -- which is what lets the
+      -- IsInZone cases below tell a matching zone from a non-matching one off one
+      -- view.
+      Filter.zone = Just Zone.Battlefield,
+      -- CR 601.2a: a permanent on the battlefield is not a spell being cast, so
+      -- the WasCastFrom cases below build their own view rather than reuse this
+      -- one -- and here the field is the Nothing every uncast object carries.
+      Filter.castFrom = Nothing,
+      Filter.castBy = Nothing,
+      Filter.protector = Nothing,
+      -- CR 115.1: a permanent targets nothing; the Targets cases below build a
+      -- stack view of their own.
+      Filter.targets = Set.empty,
+      Filter.targetViews = Map.empty,
+      Filter.targetCount = 0,
+      Filter.identity = Just (ObjectId.MkObjectId 7),
+      Filter.playerIdentity = Nothing,
+      Filter.attacking = False,
+      Filter.attackingAlone = Set.empty,
+      Filter.attackingPlayer = Nothing,
+      Filter.attackingPlaneswalkerController = Nothing,
+      Filter.attackingBattleProtector = Nothing,
+      Filter.declaredAttackedBy = Set.empty,
+      Filter.blocking = False,
+      Filter.blockStatus = Nothing,
+      Filter.blockers = Set.empty,
+      Filter.blocked = Set.empty,
+      Filter.blockedViews = [],
+      Filter.declaredThisTurn = Set.empty,
+      Filter.blocksThisTurn = [],
+      Filter.couldAttackThisTurn = False,
+      Filter.declaredAttackerThisCombat = False,
+      Filter.declaredBlockerThisCombat = False,
+      Filter.hadToAttackThisCombat = False,
+      Filter.goaded = False,
+      Filter.leftLibraryThisTurn = Set.empty,
+      Filter.dealtDamageThisTurn = [],
+      Filter.lostLifeThisTurn = False,
+      Filter.activatedThisTurn = False,
+      Filter.actedThisTurn = Set.empty,
+      Filter.arrivalThisTurn = Nothing,
+      Filter.arrivalSinceOwnLastTurn = Map.empty,
+      Filter.arrivalThisCombat = Nothing,
+      Filter.enteredUnderThisTurn = Nothing,
+      Filter.discardedThisTurn = False,
+      Filter.crewedThisTurn = Set.empty,
+      Filter.convokedThisTurn = Set.empty,
+      Filter.saddledThisTurn = Set.empty,
+      Filter.countersMovedThisTurn = Map.empty,
+      Filter.dealtDamageTo = Set.empty,
+      Filter.dealtDamageEarlier = Set.empty,
+      Filter.controlledSinceTurnBegan = False,
+      Filter.attachedToView = Nothing,
+      Filter.beforeMoveView = Nothing,
+      Filter.attachedViews = [],
+      Filter.attachedTo = Nothing,
+      Filter.canHostSubject = False,
+      Filter.canAttachToSubject = False,
+      Filter.hasEntryHost = False,
+      Filter.token = False,
+      Filter.isCard = False,
+      Filter.commander = False,
+      Filter.activatedAbility = Nothing,
+      Filter.activationCost = Nothing,
+      Filter.ability = False,
+      Filter.emblem = False,
+      Filter.abilitySource = Nothing,
+      Filter.tapped = False,
+      Filter.faceDown = False,
+      Filter.representedCard = Nothing,
+      Filter.exiledFaceDown = False,
+      Filter.exileMarks = Set.empty,
+      Filter.transformed = False,
+      Filter.doubleFaced = False,
+      Filter.counters = Map.empty,
+      Filter.stickers = Seq.empty,
+      Filter.ringBearerFor = Nothing,
+      Filter.paired = Nothing,
+      Filter.designations = Set.empty,
+      Filter.designationValues = Map.empty,
+      Filter.storedResults = Map.empty,
+      Filter.dieResult = Nothing,
+      Filter.classLevel = Nothing,
+      Filter.unlockedHalves = Set.empty,
+      Filter.lockedHalves = Set.empty,
+      Filter.paidCosts = Map.empty,
+      Filter.tributePaid = False,
+      Filter.castUsing = Nothing,
+      Filter.enteredUsing = Nothing,
+      Filter.prototyped = False,
+      Filter.preparedSpell = False,
+      Filter.modesChosen = Nothing,
+      Filter.insetFrames = Set.empty,
+      Filter.manaSpentTagColors = Map.empty,
+      Filter.manaSpent = Mana.MkMana [],
+      Filter.manaSpentOnX = Mana.MkMana [],
+      -- CR 602.1 / 605.1a: a vanilla creature as far as this axis goes, so the
+      -- atom's own cases below say which view they want rather than inheriting it.
+      Filter.activatedAbilityKinds = [],
+      Filter.hasAbility = False,
+      Filter.controllerGrants = Set.empty,
+      Filter.tapCounts = Map.empty,
+      Filter.devotionBonus = 0,
+      Filter.loyaltyIsToughness = False,
+      Filter.printedLoyalty = Nothing
+    }
+
+-- A colourless (devoid) creature with power 5, no controller recorded.
+devoidBigCreature :: Filter.View
+devoidBigCreature =
+  Filter.MkView
+    { Filter.names = Set.empty,
+      Filter.cardTypes = Set.singleton CardType.Creature,
+      Filter.supertypes = Set.empty,
+      Filter.colors = Set.empty,
+      Filter.subtypes = Set.empty,
+      Filter.keywords = Map.empty,
+      Filter.power = Just 5,
+      Filter.toughness = Just 5,
+      Filter.basePower = Just 5,
+      Filter.baseToughness = Just 5,
+      Filter.intensity = Nothing,
+      Filter.manaValue = Just 5,
+      -- CR 202.1: devoid, so the cost totalling the 5 above carries no coloured
+      -- symbol.
+      Filter.manaCost = Just (ManaCost.MkManaCost [ManaSymbol.Generic 5]),
+      Filter.controller = Nothing,
+      Filter.owner = Nothing,
+      Filter.zone = Nothing,
+      Filter.castFrom = Nothing,
+      Filter.castBy = Nothing,
+      Filter.protector = Nothing,
+      Filter.targets = Set.empty,
+      Filter.targetViews = Map.empty,
+      Filter.targetCount = 0,
+      Filter.identity = Nothing,
+      Filter.playerIdentity = Nothing,
+      Filter.attacking = False,
+      Filter.attackingAlone = Set.empty,
+      Filter.attackingPlayer = Nothing,
+      Filter.attackingPlaneswalkerController = Nothing,
+      Filter.attackingBattleProtector = Nothing,
+      Filter.declaredAttackedBy = Set.empty,
+      Filter.blocking = False,
+      Filter.blockStatus = Nothing,
+      Filter.blockers = Set.empty,
+      Filter.blocked = Set.empty,
+      Filter.blockedViews = [],
+      Filter.declaredThisTurn = Set.empty,
+      Filter.blocksThisTurn = [],
+      Filter.couldAttackThisTurn = False,
+      Filter.declaredAttackerThisCombat = False,
+      Filter.declaredBlockerThisCombat = False,
+      Filter.hadToAttackThisCombat = False,
+      Filter.goaded = False,
+      Filter.leftLibraryThisTurn = Set.empty,
+      Filter.dealtDamageThisTurn = [],
+      Filter.lostLifeThisTurn = False,
+      Filter.activatedThisTurn = False,
+      Filter.actedThisTurn = Set.empty,
+      Filter.arrivalThisTurn = Nothing,
+      Filter.arrivalSinceOwnLastTurn = Map.empty,
+      Filter.arrivalThisCombat = Nothing,
+      Filter.enteredUnderThisTurn = Nothing,
+      Filter.discardedThisTurn = False,
+      Filter.crewedThisTurn = Set.empty,
+      Filter.convokedThisTurn = Set.empty,
+      Filter.saddledThisTurn = Set.empty,
+      Filter.countersMovedThisTurn = Map.empty,
+      Filter.dealtDamageTo = Set.empty,
+      Filter.dealtDamageEarlier = Set.empty,
+      Filter.controlledSinceTurnBegan = False,
+      Filter.attachedToView = Nothing,
+      Filter.beforeMoveView = Nothing,
+      Filter.attachedViews = [],
+      Filter.attachedTo = Nothing,
+      Filter.canHostSubject = False,
+      Filter.canAttachToSubject = False,
+      Filter.hasEntryHost = False,
+      Filter.token = False,
+      Filter.isCard = False,
+      Filter.commander = False,
+      Filter.activatedAbility = Nothing,
+      Filter.activationCost = Nothing,
+      Filter.ability = False,
+      Filter.emblem = False,
+      Filter.abilitySource = Nothing,
+      Filter.tapped = False,
+      Filter.faceDown = False,
+      Filter.representedCard = Nothing,
+      Filter.exiledFaceDown = False,
+      Filter.exileMarks = Set.empty,
+      Filter.transformed = False,
+      Filter.doubleFaced = False,
+      Filter.counters = Map.empty,
+      Filter.stickers = Seq.empty,
+      Filter.ringBearerFor = Nothing,
+      Filter.paired = Nothing,
+      Filter.designations = Set.empty,
+      Filter.designationValues = Map.empty,
+      Filter.storedResults = Map.empty,
+      Filter.dieResult = Nothing,
+      Filter.classLevel = Nothing,
+      Filter.unlockedHalves = Set.empty,
+      Filter.lockedHalves = Set.empty,
+      Filter.paidCosts = Map.empty,
+      Filter.tributePaid = False,
+      Filter.castUsing = Nothing,
+      Filter.enteredUsing = Nothing,
+      Filter.prototyped = False,
+      Filter.preparedSpell = False,
+      Filter.modesChosen = Nothing,
+      Filter.insetFrames = Set.empty,
+      Filter.manaSpentTagColors = Map.empty,
+      Filter.manaSpent = Mana.MkMana [],
+      Filter.manaSpentOnX = Mana.MkMana [],
+      Filter.activatedAbilityKinds = [],
+      Filter.hasAbility = False,
+      Filter.controllerGrants = Set.empty,
+      Filter.tapCounts = Map.empty,
+      Filter.devotionBonus = 0,
+      Filter.loyaltyIsToughness = False,
+      Filter.printedLoyalty = Nothing
+    }
+
+-- A creature whose only ability is the given keyword -- the toxic N and landwalk
+-- views the family/instance cases below are asked about. Off blackCreature, so
+-- every other axis is a fixed background and only the keyword set varies.
+withKeyword :: Keyword.Keyword -> Filter.View
+withKeyword keyword = blackCreature {Filter.keywords = Map.singleton keyword 1}
+
+-- blackCreature carrying player 0's Ring-bearer designation (CR 701.54a). Off
+-- blackCreature, so the designation is the only axis that varies.
+ringBearer :: Filter.View
+ringBearer = blackCreature {Filter.ringBearerFor = Just (PlayerId.MkPlayerId 0)}
+
+-- CR 702.112b's designation, which belongs to no player -- so unlike ringBearer
+-- above there is no second view for "somebody else's".
+renownedCreature :: Filter.View
+renownedCreature = blackCreature {Filter.designations = Set.singleton Designation.Renowned}
+
+-- CR 701.60b's designation, which belongs to no player either. Carries MENACE as
+-- well, because CR 701.60c gives a suspected permanent menace: a view with the
+-- designation and not the keyword could not tell an atom reading the designation
+-- apart from one reading what hangs off it, and `withKeyword Keyword.Menace` is
+-- the other half of that pair.
+suspectedCreature :: Filter.View
+suspectedCreature =
+  blackCreature
+    { Filter.designations = Set.singleton Designation.Suspected,
+      Filter.keywords = Map.singleton Keyword.Menace 1
+    }
+
+-- CR 122.1's markers, two kinds at once so an atom that read the map's emptiness
+-- rather than its key would pass the positive and fail nothing.
+counteredCreature :: Filter.View
+counteredCreature =
+  blackCreature
+    { Filter.counters = Map.fromList [(CounterKind.PlusOnePlusOne, 1), (CounterKind.Lore, 2)]
+    }
+
+-- The HOST a candidate's attachment points at (CR 701.3a): an ordinary creature
+-- controlled by player 0, so AttachedTo's nest has both a card type and a
+-- controller to read. Off blackCreature, and with its own id, so the host is
+-- distinguishable from the candidate.
+aHost :: Filter.View
+aHost = blackCreature {Filter.identity = Just (ObjectId.MkObjectId 8)}
+
+-- The same host under the OTHER seat. Control is the only axis that varies, which
+-- is what makes "a creature you control" and "a creature an opponent controls"
+-- tellable apart by control and by nothing else (CR 109.5).
+theirHost :: Filter.View
+theirHost = aHost {Filter.controller = Just (PlayerId.MkPlayerId 1)}
+
+-- A host that is a LAND rather than a creature, for the card-type conjunct, and
+-- for the "on a permanent is wider than on a creature" pair (CR 303.4).
+aLandHost :: Filter.View
+aLandHost = aHost {Filter.cardTypes = Set.singleton CardType.Land}
+
+-- blackCreature attached to the given host. Off blackCreature for withKeyword's
+-- reason: the attachment is the only axis that varies.
+onHost :: Filter.View -> Filter.View
+onHost host = blackCreature {Filter.attachedToView = Just host}
+
+-- One damage event dealt by player 0's creature: 2 noncombat damage from
+-- object 31.
+aDamage :: DamageEvent.DamageEvent
+aDamage = DamageEvent.MkDamageEvent (ObjectId.MkObjectId 31) (Recipient.ToCreature (ObjectId.MkObjectId 32)) 2 0 False False False 0 Nothing (Just (PlayerId.MkPlayerId 0)) Set.empty False (Set.singleton CardType.Creature) mempty mempty mempty (Just Zone.Battlefield) mempty Set.empty Nothing DamageKind.Noncombat
+
+self :: Filter.Context
+self = Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) Nothing
+
+other :: Filter.Context
+other = Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 1)) Nothing
+
+noPerspective :: Filter.Context
+noPerspective = Filter.contextFor Teams.none Nothing Nothing
+
+-- A SPELL on the stack that was cast out of a graveyard -- `blackCreature` with
+-- the two zone axes pulled apart, which is the whole of what the WasCastFrom
+-- cases need and what no other view here can show.
+castFromGraveyard :: Filter.View
+castFromGraveyard = blackCreature {Filter.zone = Just Zone.Stack, Filter.castFrom = Just (CastOrigin.FromZone Zone.Graveyard)}
+
+-- A spell on the stack whose payment carried CR 106.3's artifact tag and nothing
+-- else -- Shadow the Hedgehog's condition, and the one axis the TagWasSpent cases
+-- vary.
+paidWithArtifactMana :: Filter.View
+paidWithArtifactMana = blackCreature {Filter.zone = Just Zone.Stack, Filter.manaSpentTagColors = Map.singleton (ProductionTag.CardType CardType.Artifact) Set.empty}
+
+-- A SPELL on the stack aimed at creature 9 and at player 1 -- `blackCreature`
+-- moved to the stack and given targets, which is what the two Targets cases
+-- need: the candidate's own identity (7) is deliberately NOT among them, so a
+-- reading that compared the candidate to the source would answer the wrong way.
+targetingSpell :: Filter.View
+targetingSpell =
+  blackCreature
+    { Filter.zone = Just Zone.Stack,
+      Filter.targets = Set.fromList [Recipient.ToCreature (ObjectId.MkObjectId 9), Recipient.ToPlayer (PlayerId.MkPlayerId 1)],
+      Filter.targetViews = Map.singleton (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) (Filter.playerView (PlayerId.MkPlayerId 1))
+    }
+
+-- `targetingSpell` narrowed to ONE target, with that target's own view filled
+-- beside the recipient the way Parun.Engine.Projection.View.viewOfCharacteristics
+-- fills it -- which is what TargetsOnlyOne's nest is matched against.
+aimedAt :: Recipient.Recipient -> Filter.View -> Filter.View
+aimedAt r target =
+  targetingSpell
+    { Filter.targets = Set.singleton r,
+      Filter.targetViews = Map.singleton r target
+    }
+
+-- The player candidate every "vacuously false" case below is asked about.
+aPlayer :: Filter.View
+aPlayer = Filter.playerView (PlayerId.MkPlayerId 0)
+
+-- An activated ability's facts on the stack, for IsActivatedAbility below.
+stackedFacts :: Maybe Keyword.Keyword -> LoyaltyKind.LoyaltyKind -> AbilityFacts.AbilityFacts
+stackedFacts stamp = AbilityFacts.MkAbilityFacts stamp Nothing AbilityKind.NonManaAbility
+
+-- IsActivatedAbility's criteria: none, one loyalty kind, and boast.
+everyActivation :: ActivationCriteria.ActivationCriteria Keyword.Keyword
+everyActivation = ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing
+
+loyaltyCriteria :: LoyaltyKind.LoyaltyKind -> ActivationCriteria.ActivationCriteria Keyword.Keyword
+loyaltyCriteria kind = everyActivation {ActivationCriteria.whichLoyalty = Just kind}
+
+boastCriteria :: ActivationCriteria.ActivationCriteria Keyword.Keyword
+boastCriteria = everyActivation {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Boast)}
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Engine.Filter" $ do
+  Spec.it s "HasCardType matches when present" $ do
+    Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.HasCardType CardType.Creature)) "creature"
+
+  Spec.it s "HasCardType fails when absent" $ do
+    Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HasCardType CardType.Land))) "not land"
+
+  Spec.it s "HasColor matches Black creature" $ do
+    Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.HasColor Color.Black)) "black"
+
+  Spec.it s "Not HasColor Black is Doom Blade's narrowing" $ do
+    Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.Not (Filter.Type.HasColor Color.Black)))) "black is illegal"
+    Spec.assertBool s (Filter.matches self devoidBigCreature (Filter.Type.Not (Filter.Type.HasColor Color.Black))) "devoid is legal"
+
+  Spec.it s "And [] is the trivial predicate (matches everything)" $ do
+    Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.And [])) "trivial"
+
+  Spec.it s "Terror: And of two negated atoms" $ do
+    let terror = Filter.Type.And [Filter.Type.Not (Filter.Type.HasColor Color.Black), Filter.Type.Not (Filter.Type.HasCardType CardType.Artifact)]
+    Spec.assertBool s (not (Filter.matches self blackCreature terror)) "black creature fails"
+    Spec.assertBool s (Filter.matches self devoidBigCreature terror) "devoid creature passes"
+
+  Spec.it s "Or matches when either arm matches" $ do
+    Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.HasCardType CardType.Enchantment])) "creature or enchantment"
+
+  -- CR 702.1 gives an ability a NAME and rule 702.164a says toxic "is written
+  -- 'toxic N'". The two atoms ask about those two things, and this group is what
+  -- keeps them apart: widening HasKeyword to cover both would make the first
+  -- three assertions below fail, and dropping HasKeywordFamily would make the
+  -- rest unwritable. Both readings have a producer -- Quagmire names swampwalk,
+  -- Flensing Raptor names toxic -- so neither may absorb the other (#522).
+  Spec.describe s "the keyword family and the written instance" $ do
+    -- CR 702.164a. `HasKeyword (Toxic 2)` is toxic 2 and no other N: the
+    -- projection is keyed by the whole keyword, so toxic 1 and toxic 3 are
+    -- different keys and neither is this one.
+    Spec.it s "HasKeyword asks about one written instance" $ do
+      Spec.assertBool s (Filter.matches self (withKeyword (Keyword.Toxic 2)) (Filter.Type.HasKeyword (Keyword.Toxic 2))) "toxic 2 is toxic 2"
+      Spec.assertBool s (not (Filter.matches self (withKeyword (Keyword.Toxic 1)) (Filter.Type.HasKeyword (Keyword.Toxic 2)))) "toxic 1 is not toxic 2"
+      Spec.assertBool s (not (Filter.matches self (withKeyword (Keyword.Toxic 3)) (Filter.Type.HasKeyword (Keyword.Toxic 2)))) "toxic 3 is not toxic 2"
+
+    -- The same three creatures, the other question. This is the issue's own
+    -- success criterion: ONE filter reaching toxic 1, toxic 2 and toxic 3 alike.
+    Spec.it s "HasKeywordFamily asks about the ability, whatever its N" $ do
+      Spec.assertBool s (Filter.matches self (withKeyword (Keyword.Toxic 1)) (Filter.Type.HasKeywordFamily KeywordFamily.Toxic)) "toxic 1 has toxic"
+      Spec.assertBool s (Filter.matches self (withKeyword (Keyword.Toxic 2)) (Filter.Type.HasKeywordFamily KeywordFamily.Toxic)) "toxic 2 has toxic"
+      Spec.assertBool s (Filter.matches self (withKeyword (Keyword.Toxic 3)) (Filter.Type.HasKeywordFamily KeywordFamily.Toxic)) "toxic 3 has toxic"
+
+    -- Not a predicate that says yes to everything: a nullary keyword has no
+    -- family constructor at all, so flying can only ever answer this False.
+    Spec.it s "a family matches nothing outside it" $ do
+      Spec.assertBool s (not (Filter.matches self (withKeyword Keyword.Flying) (Filter.Type.HasKeywordFamily KeywordFamily.Toxic))) "flying is not toxic"
+      Spec.assertBool s (not (Filter.matches self (withKeyword (Keyword.Poisonous 2)) (Filter.Type.HasKeywordFamily KeywordFamily.Toxic))) "CR 702.70a poisonous 2 is not toxic 2"
+
+    -- CR 702.14a's generic term, and the reason the exact atom had to survive:
+    -- Quagmire is "creatures with SWAMPWALK", not creatures with landwalk, and
+    -- CR 702.14d says landwalk abilities don't cancel one another -- so an
+    -- islandwalker is a different ability, not a different value of the same one.
+    Spec.it s "CR 702.14a swampwalk is not islandwalk, but both are landwalk" $ do
+      let swampwalk = Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Swamp)
+          islandwalk = Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Island)
+      Spec.assertBool s (Filter.matches self (withKeyword swampwalk) (Filter.Type.HasKeyword swampwalk)) "Quagmire reaches swampwalk"
+      Spec.assertBool s (not (Filter.matches self (withKeyword islandwalk) (Filter.Type.HasKeyword swampwalk))) "and not islandwalk"
+      Spec.assertBool s (Filter.matches self (withKeyword swampwalk) (Filter.Type.HasKeywordFamily KeywordFamily.Landwalk)) "Staff of the Ages reaches swampwalk"
+      Spec.assertBool s (Filter.matches self (withKeyword islandwalk) (Filter.Type.HasKeywordFamily KeywordFamily.Landwalk)) "and islandwalk too"
+
+  -- CR 208.1 / 202.3: one comparison of a measure against an operand.
+  -- blackCreature is a 2/2 with mana value 3 and devoidBigCreature's power is 5,
+  -- so every reading below is told apart from its neighbours.
+  Spec.describe s "Measures" $ do
+    let measures measure comparison operand = Filter.Type.Measures (Measures.MkMeasures measure comparison operand)
+        power = measures Measure.Power
+        manaValue = measures Measure.ManaValue
+        noPower = blackCreature {Filter.power = Nothing}
+        noCost = blackCreature {Filter.manaValue = Nothing}
+    -- Each comparison at the boundary and on either side of it: AtMost is the
+    -- printed "or less" (Ezuri, Claw of Progress' "power 2 or less"), and the
+    -- strict pair is what keeps a mentor from targeting itself (CR 702.134a's
+    -- "less than") and a training creature from counting a companion its own size
+    -- (CR 702.149a's "greater").
+    Spec.it s "each comparison reads the candidate's projected power" $ do
+      let verdicts comparison = fmap (Filter.matches self blackCreature . power comparison . Operand.Literal) [1, 2, 3]
+      Spec.assertEqWith
+        s
+        "power 2 against 1, 2 and 3"
+        (fmap verdicts [minBound .. maxBound])
+        [[False, True, False], [True, True, False], [False, True, True], [False, False, True], [True, False, False]]
+    Spec.it s "the measure picks the characteristic" $ do
+      Spec.assertBool s (Filter.matches self devoidBigCreature (power Comparison.AtLeast (Operand.Literal 4))) "power 5 >= 4"
+      Spec.assertBool s (Filter.matches self blackCreature (manaValue Comparison.Exactly (Operand.Literal 3))) "mana value 3"
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.toughness = Just 3}) (measures Measure.Toughness Comparison.Exactly (Operand.Literal 3))) "toughness 3"
+    -- CR 202.3a: a mana value of 0 is a real answer, not a missing one.
+    Spec.it s "a mana value of 0 is compared" $
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.manaValue = Just 0}) (manaValue Comparison.AtMost (Operand.Literal 0))) "0 <= 0"
+    -- CR 208.3: an object with no power is not "a creature with power 2 or less",
+    -- so AtMost is NOT the negation of AtLeast: both answer False, where `Not`
+    -- would admit it.
+    Spec.it s "is False when the candidate has no such number" $ do
+      Spec.assertBool s (not (Filter.matches self noPower (power Comparison.AtMost (Operand.Literal 99)))) "no power"
+      Spec.assertBool s (not (Filter.matches self noPower (power Comparison.AtLeast (Operand.Literal 1)))) "no power either way"
+      Spec.assertBool s (Filter.matches self noPower (Filter.Type.Not (power Comparison.AtLeast (Operand.Literal 99)))) "where the negation admits it"
+      Spec.assertBool s (not (Filter.matches self noCost (manaValue Comparison.AtMost (Operand.Literal 99)))) "no mana value"
+      Spec.assertBool s (not (Filter.matches self aPlayer (manaValue Comparison.AtMost (Operand.Literal 99)))) "player"
+    Spec.it s "Own reads the candidate's other measure" $ do
+      let tougher = measures Measure.Toughness Comparison.GreaterThan (Operand.Own Measure.Power)
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.toughness = Just 3}) tougher) "3 > 2"
+      Spec.assertBool s (not (Filter.matches self blackCreature tougher)) "2 is not > 2"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.toughness = Nothing}) tougher)) "no toughness"
+    -- The source's power is set apart from its toughness and mana value, so a
+    -- reading of the wrong measure disagrees.
+    Spec.it s "OfSource reads the Context's number for the operand's measure" $ do
+      let sourced = self {Filter.sourceMeasures = Map.fromList [(Measure.Power, 9), (Measure.Toughness, 2), (Measure.ManaValue, 4)]}
+      Spec.assertBool s (Filter.matches sourced blackCreature (power Comparison.AtLeast (Operand.OfSource Measure.Toughness))) "2 >= the source's toughness 2"
+      Spec.assertBool s (Filter.matches sourced blackCreature (power Comparison.LessThan (Operand.OfSource Measure.Power))) "2 < the source's power 9"
+      Spec.assertBool s (Filter.matches sourced blackCreature (manaValue Comparison.LessThan (Operand.OfSource Measure.ManaValue))) "3 < the source's mana value 4"
+      Spec.assertBool s (not (Filter.matches sourced blackCreature (manaValue Comparison.Exactly (Operand.OfSource Measure.ManaValue)))) "3 is not 4"
+    Spec.it s "OfSource is False when either number is absent" $ do
+      let sourced = self {Filter.sourceMeasures = Map.singleton Measure.Power 3}
+      Spec.assertBool s (not (Filter.matches sourced noPower (power Comparison.LessThan (Operand.OfSource Measure.Power)))) "no candidate power"
+      Spec.assertBool s (not (Filter.matches self blackCreature (power Comparison.LessThan (Operand.OfSource Measure.Power)))) "no source power"
+      Spec.assertBool s (not (Filter.matches sourced aPlayer (power Comparison.LessThan (Operand.OfSource Measure.Power)))) "player"
+    -- CR 608.2c: the bound object's number, and the amount a clause stamped.
+    Spec.it s "OfBound and AmountInSlot read the slot's number" $ do
+      let slot = SlotName.MkSlotName (Text.pack "bound")
+          bound = self {Filter.slotMeasures = Map.singleton (slot, Measure.Toughness) 3, Filter.boundAmounts = Map.singleton slot 2}
+          ofBound = measures Measure.Toughness Comparison.LessThan (Operand.OfBound (BoundMeasure.MkBoundMeasure slot Measure.Toughness))
+      Spec.assertBool s (Filter.matches bound blackCreature ofBound) "toughness 2 < the bound object's 3"
+      Spec.assertBool s (not (Filter.matches self blackCreature ofBound)) "no bound object"
+      Spec.assertBool s (not (Filter.matches bound blackCreature (measures Measure.Toughness Comparison.LessThan (Operand.OfBound (BoundMeasure.MkBoundMeasure slot Measure.Power))))) "the bound object's power is not its toughness"
+      Spec.assertBool s (Filter.matches bound blackCreature (power Comparison.Exactly (Operand.AmountInSlot slot))) "power 2 is the amount 2"
+      Spec.assertBool s (not (Filter.matches self blackCreature (power Comparison.Exactly (Operand.AmountInSlot slot)))) "no amount"
+    -- CR 601.2b: the one operand whose absence can widen, and only while the
+    -- announcement that fixes it has not been made.
+    Spec.it s "EnclosingAmount narrows nothing until it is announced" $ do
+      let atMost = manaValue Comparison.AtMost Operand.EnclosingAmount
+      Spec.assertBool s (Filter.matches (self {Filter.slotAmount = const (Just 3)}) blackCreature atMost) "3 <= 3"
+      Spec.assertBool s (not (Filter.matches (self {Filter.slotAmount = const (Just 2)}) blackCreature atMost)) "3 > 2"
+      Spec.assertBool s (not (Filter.matches self blackCreature atMost)) "no amount stated"
+      Spec.assertBool s (Filter.matches (self {Filter.boundUnannounced = True}) blackCreature atMost) "an amount not yet announced"
+      Spec.assertBool s (not (Filter.matches (self {Filter.boundUnannounced = True}) noCost atMost)) "but never a candidate with no mana value"
+      Spec.assertBool s (not (Filter.matches (self {Filter.boundUnannounced = True}) blackCreature (power Comparison.AtMost (Operand.AmountInSlot (SlotName.MkSlotName (Text.pack "x")))))) "and no other operand widens"
+    -- CR 601.2b: X read directly, Aryel, Knight of Windgrace's "power X or less".
+    Spec.it s "an AmountInSlot reading X narrows nothing until X is announced" $ do
+      let atMostX = power Comparison.AtMost (Operand.AmountInSlot Binding.variableX)
+      Spec.assertBool s (not (Filter.matches self blackCreature atMostX)) "no X stated"
+      Spec.assertBool s (Filter.matches (self {Filter.xUnannounced = True}) blackCreature atMostX) "an X not yet announced"
+      Spec.assertBool s (not (Filter.matches (self {Filter.xUnannounced = True}) noCost (manaValue Comparison.AtMost (Operand.AmountInSlot Binding.variableX)))) "but never a candidate with no mana value"
+      Spec.assertBool s (not (Filter.matches (self {Filter.xUnannounced = True}) blackCreature (power Comparison.AtMost (Operand.AmountInSlot (SlotName.MkSlotName (Text.pack "x")))))) "and no other slot widens"
+      Spec.assertBool s (not (Filter.matches (self {Filter.xUnannounced = True, Filter.boundAmounts = Map.singleton Binding.variableX 1}) blackCreature atMostX)) "an announced X narrows: power 2 > 1"
+    -- CR 608.2d: blackCreature is object 7 with power 2. Its own entry in the
+    -- pool is skipped, which is what lets a strict comparison hold at all.
+    Spec.it s "OfEachOtherCandidate compares against every other candidate" $ do
+      let pooled entries = self {Filter.candidateMeasures = Just (Map.fromList (fmap (\(oid, n) -> (ObjectId.MkObjectId oid, blackCreature {Filter.power = Just n})) entries))}
+          greatest = power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.EveryCandidate))
+          strictly = power Comparison.GreaterThan (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.EveryCandidate))
+      Spec.assertBool s (Filter.matches (pooled [(7, 2), (8, 1), (9, 2)]) blackCreature greatest) "tied for the greatest"
+      Spec.assertBool s (not (Filter.matches (pooled [(7, 2), (8, 3)]) blackCreature greatest)) "3 is greater"
+      Spec.assertBool s (Filter.matches (pooled [(7, 2), (8, 1)]) blackCreature strictly) "its own 2 is not compared"
+      Spec.assertBool s (Filter.matches (pooled []) blackCreature strictly) "no other candidate, as the pool is gathered"
+      Spec.assertBool s (not (Filter.matches self blackCreature greatest)) "no pool"
+      Spec.assertBool s (not (Filter.matches (pooled []) noPower greatest)) "no power"
+    -- "Among creatures that player controls": blackCreature is player 0's, so
+    -- player 1's greater creature is not compared against.
+    Spec.it s "OfEachOtherCandidate SameController compares within the candidate's controller" $ do
+      let pooled entries = self {Filter.candidateMeasures = Just (Map.fromList (fmap (\(oid, n, holder) -> (ObjectId.MkObjectId oid, blackCreature {Filter.power = Just n, Filter.controller = PlayerId.MkPlayerId <$> holder})) entries))}
+          greatest scope = power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power scope))
+          pool = pooled [(7, 2, Just 0), (8, 1, Just 0), (9, 3, Just 1)]
+      Spec.assertBool s (Filter.matches pool blackCreature (greatest CandidateScope.SameController)) "player 1's 3 is not its controller's"
+      Spec.assertBool s (not (Filter.matches pool blackCreature (greatest CandidateScope.EveryCandidate))) "but is every candidate's"
+      Spec.assertBool s (not (Filter.matches (pooled [(8, 3, Just 0)]) blackCreature (greatest CandidateScope.SameController))) "its controller's 3 is compared"
+      Spec.assertBool s (Filter.matches (pooled [(8, 3, Nothing)]) blackCreature (greatest CandidateScope.SameController)) "a candidate with no controller is not"
+  -- CR 702.39a's "defending player controls", whose player comes from the
+  -- Context rather than from the perspective. blackCreature is controlled by
+  -- player 0 and OWNED by player 1, so a reading that consulted the wrong field
+  -- would not agree with either arm below.
+  Spec.describe s "ControlledByRole Defending" $ do
+    let defended n = self {Filter.defendingPlayers = [PlayerId.MkPlayerId n]}
+    Spec.it s "holds only for the defending player's creature" $ do
+      Spec.assertBool s (Filter.matches (defended 0) blackCreature (Filter.Type.ControlledByRole TurnRole.Defending)) "controller is the defender"
+      Spec.assertBool s (not (Filter.matches (defended 1) blackCreature (Filter.Type.ControlledByRole TurnRole.Defending))) "owner is not the controller"
+
+    -- NOT HeldBy Controller Opponent: `self`'s perspective is player 0, so that atom
+    -- would answer the opposite of this one on the very same view. CR 506.2a is
+    -- what makes them different questions.
+    Spec.it s "is not HeldBy Controller Opponent" $ do
+      Spec.assertBool s (not (Filter.matches (defended 0) blackCreature (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)))) "player 0 is the perspective"
+
+    -- HeldBy's vacuity posture on both sides.
+    Spec.it s "is False when either player is absent" $ do
+      let noController = blackCreature {Filter.controller = Nothing}
+      Spec.assertBool s (not (Filter.matches (defended 0) noController (Filter.Type.ControlledByRole TurnRole.Defending))) "no candidate controller"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.ControlledByRole TurnRole.Defending))) "no defending player"
+
+  -- CR 119.5's "they control", whose player comes from the Context as
+  -- ControlledByRole's does -- Biorhythm asks it once per recipient.
+  -- blackCreature is controlled by player 0 and OWNED by player 1, so a reading
+  -- off the wrong field agrees with neither arm below.
+  Spec.describe s "HeldByRecipient Controller" $ do
+    let reached n = self {Filter.recipient = Just (PlayerId.MkPlayerId n)}
+    Spec.it s "holds only for the reached recipient's creature" $ do
+      Spec.assertBool s (Filter.matches (reached 0) blackCreature (Filter.Type.HeldByRecipient Holder.Controller)) "controller is the recipient"
+      Spec.assertBool s (not (Filter.matches (reached 1) blackCreature (Filter.Type.HeldByRecipient Holder.Controller))) "owner is not the controller"
+
+    -- Perspective-free, which is why the atom exists: `noPerspective` names no
+    -- "you" at all and the answer is unchanged, where HeldBy Controller You is
+    -- vacuously False there. That is the difference between "they control" and
+    -- "you control" on one board.
+    Spec.it s "is not HeldBy Controller You, and needs no perspective" $ do
+      Spec.assertBool s (Filter.matches (noPerspective {Filter.recipient = Just (PlayerId.MkPlayerId 0)}) blackCreature (Filter.Type.HeldByRecipient Holder.Controller)) "no perspective needed"
+      Spec.assertBool s (not (Filter.matches noPerspective blackCreature (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))) "where HeldBy Controller You cannot answer"
+      Spec.assertBool s (Filter.matches (reached 1) blackCreature (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You))) "and disagrees with it on the very same view: the perspective still controls this creature where the recipient does not"
+
+    -- HeldBy's vacuity posture on both sides. No recipient at all is every
+    -- position but a per-recipient effect's quantity and a fold over players'
+    -- member quantity.
+    Spec.it s "is False when either player is absent" $ do
+      let noController = blackCreature {Filter.controller = Nothing}
+      Spec.assertBool s (not (Filter.matches (reached 0) noController (Filter.Type.HeldByRecipient Holder.Controller))) "no candidate controller"
+      Spec.assertBool s (not (Filter.matches (reached 0) aPlayer (Filter.Type.HeldByRecipient Holder.Controller))) "a player controls nothing"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HeldByRecipient Holder.Controller))) "no recipient"
+
+  -- CR 603.2's "that player controls", the pair a trigger's binding is baked
+  -- through. blackCreature is controlled by player 0 and owned by player 1, so a
+  -- reading off the wrong field disagrees with both arms below.
+  Spec.describe s "HeldByBound and HeldByPlayer, Controller" $ do
+    let slot = SlotName.MkSlotName (Text.pack "thatPlayer")
+        player = PlayerId.MkPlayerId
+    Spec.it s "the baked atom compares the candidate's controller" $ do
+      Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.HeldByPlayer Holder.Controller (player 0))) "controller is player 0"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HeldByPlayer Holder.Controller (player 1)))) "the owner is not the controller"
+
+    -- Perspective-free, which is the whole point of baking a player in: the same
+    -- answer under a context that names nobody.
+    Spec.it s "the baked atom needs no perspective" $
+      Spec.assertBool s (Filter.matches noPerspective blackCreature (Filter.Type.HeldByPlayer Holder.Controller (player 0))) "no perspective needed"
+
+    Spec.it s "the baked atom is False for a player and for a candidate with no controller" $ do
+      let noController = blackCreature {Filter.controller = Nothing}
+      Spec.assertBool s (not (Filter.matches self noController (Filter.Type.HeldByPlayer Holder.Controller (player 0)))) "no candidate controller"
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.HeldByPlayer Holder.Controller (player 0)))) "player"
+
+    -- UNBAKED is False, always: the substitution happens where the bindings are,
+    -- so an atom that survives to a match named a slot nothing bound.
+    Spec.it s "the unbaked atom admits nothing" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HeldByBound Holder.Controller slot))) "unbaked"
+      Spec.assertBool s (not (Filter.matches noPerspective blackCreature (Filter.Type.HeldByBound Holder.Controller slot))) "unbaked, no perspective"
+
+    -- bakeBound is what turns the first into the second, under every combinator
+    -- -- an implementation that looked only at the top of a Filter would leave
+    -- this one standing -- and it leaves a slot the environment does not name
+    -- alone rather than guessing.
+    Spec.it s "bakeBound substitutes the bound player, buried and at the top" $ do
+      let buried f = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not f]]
+          bound = Map.singleton slot (player 0)
+      Spec.assertEqWith
+        s
+        "the atom is replaced in place"
+        (Filter.bakeBound bound Map.empty Map.empty (const Nothing) (buried (Filter.Type.HeldByBound Holder.Controller slot)))
+        (buried (Filter.Type.HeldByPlayer Holder.Controller (player 0)))
+      Spec.assertEqWith
+        s
+        "and left standing when the slot names nobody"
+        (Filter.bakeBound Map.empty Map.empty Map.empty (const Nothing) (Filter.Type.HeldByBound Holder.Controller slot))
+        (Filter.Type.HeldByBound Holder.Controller slot)
+      Spec.assertBool
+        s
+        (Filter.matches self blackCreature (Filter.bakeBound bound Map.empty Map.empty (const Nothing) (Filter.Type.HeldByBound Holder.Controller slot)))
+        "so the baked filter matches where the unbaked one did not"
+    -- CR 608.2h: a bound object's controller, baked to the player the
+    -- resolution read, so a stored class says "that player controls" after the
+    -- slot is gone (Mark for Death). Unbaked, the atom is vacuously True.
+    Spec.it s "bakeBound substitutes a bound object's controller" $ do
+      let object = SlotName.MkSlotName (Text.pack "target")
+          atom = Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself object
+          baked = Filter.bakeBound Map.empty Map.empty (Map.singleton object (const (Set.singleton (player 1)))) (const Nothing) atom
+      Spec.assertEqWith s "the atom names the controller" baked (Filter.Type.Or [Filter.Type.HeldByPlayer Holder.Controller (player 1)])
+      Spec.assertBool s (not (Filter.matches self blackCreature baked)) "player 0's creature is not that player's"
+      Spec.assertBool s (Filter.matches self blackCreature atom) "where the unbaked atom admitted it"
+      Spec.assertEqWith s "and left standing when the slot is unnamed" (Filter.bakeBound Map.empty Map.empty Map.empty (const Nothing) atom) atom
+    -- CR 608.2h: a bound object's measure, baked to the literal the resolution
+    -- read, so a stored prohibition compares against a number (Living
+    -- Breakthrough) and CR 601.3a's lookahead sees it as a threshold.
+    Spec.it s "bakeBound substitutes a bound object's measure" $ do
+      let spell = SlotName.MkSlotName (Text.pack "thatSpell")
+          manaValue = Filter.Type.Measures . Measures.MkMeasures Measure.ManaValue Comparison.Exactly
+          atom = manaValue (Operand.OfBound (BoundMeasure.MkBoundMeasure spell Measure.ManaValue))
+          measured measures = Filter.boundOperand self {Filter.slotMeasures = measures}
+          baked = Filter.bakeBound Map.empty Map.empty Map.empty (measured (Map.singleton (spell, Measure.ManaValue) 2)) (Filter.Type.Not atom)
+      Spec.assertEqWith s "the operand is the literal" baked (Filter.Type.Not (manaValue (Operand.Literal 2)))
+      Spec.assertEqWith s "which bounds the lookahead" (Filter.manaValueThresholds baked) [2]
+      Spec.assertEqWith s "and left standing when the measure is unnamed" (Filter.bakeBound Map.empty Map.empty Map.empty (measured (Map.singleton (spell, Measure.Power) 2)) atom) atom
+    -- CR 608.2h: a slot's amount likewise, so a stored class keeps the number its
+    -- slot died holding (Rumbling Ruin's "that number").
+    Spec.it s "bakeBound substitutes a slot's amount" $ do
+      let amountSlot = SlotName.MkSlotName (Text.pack "amount")
+          atom = Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtMost (Operand.AmountInSlot amountSlot))
+          amounts bound = Filter.boundOperand self {Filter.boundAmounts = bound}
+      Spec.assertEqWith s "the operand is the literal" (Filter.bakeBound Map.empty Map.empty Map.empty (amounts (Map.singleton amountSlot 3)) atom) (Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtMost (Operand.Literal 3)))
+      Spec.assertEqWith s "and left standing when the slot is unnamed" (Filter.bakeBound Map.empty Map.empty Map.empty (amounts Map.empty) atom) atom
+  -- CR 108.3's owner holder of the pair above: blackCreature is owned by player
+  -- 1 and controlled by player 0, so reading the controller disagrees.
+  Spec.describe s "HeldByBound and HeldByPlayer, Owner" $ do
+    let slot = SlotName.MkSlotName (Text.pack "target")
+        player = PlayerId.MkPlayerId
+    Spec.it s "the baked atom compares the candidate's owner" $ do
+      Spec.assertBool s (Filter.matches noPerspective blackCreature (Filter.Type.HeldByPlayer Holder.Owner (player 1))) "owner is player 1"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HeldByPlayer Holder.Owner (player 0)))) "the controller is not the owner"
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.HeldByPlayer Holder.Owner (player 0)))) "player"
+
+    Spec.it s "the unbaked atom reads the slot's one player" $ do
+      let players pids = self {Filter.slotPlayers = Map.singleton slot (Set.fromList (fmap player pids))}
+      Spec.assertBool s (Filter.matches (players [1]) blackCreature (Filter.Type.HeldByBound Holder.Owner slot)) "the owner is bound"
+      Spec.assertBool s (not (Filter.matches (players [0]) blackCreature (Filter.Type.HeldByBound Holder.Owner slot))) "the controller is bound"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HeldByBound Holder.Owner slot))) "nothing bound"
+
+    Spec.it s "bakeBound substitutes the bound player" $ do
+      let buried f = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not f]]
+      Spec.assertEqWith
+        s
+        "the atom is replaced in place"
+        (Filter.bakeBound (Map.singleton slot (player 1)) Map.empty Map.empty (const Nothing) (buried (Filter.Type.HeldByBound Holder.Owner slot)))
+        (buried (Filter.Type.HeldByPlayer Holder.Owner (player 1)))
+      Spec.assertEqWith
+        s
+        "and left standing when the slot names nobody"
+        (Filter.bakeBound Map.empty Map.empty Map.empty (const Nothing) (Filter.Type.HeldByBound Holder.Owner slot))
+        (Filter.Type.HeldByBound Holder.Owner slot)
+
+    -- CR 700.2d's per-occurrence rename (Parun.Engine.Modal) rewrites the slot
+    -- and must leave the holder alone.
+    Spec.it s "renameBound keeps the holder" $ do
+      let renamed = SlotName.MkSlotName (Text.pack "target#1")
+      Spec.assertEqWith
+        s
+        "the owner atom names the renamed slot"
+        (Filter.renameBound (const renamed) (Filter.Type.HeldByBound Holder.Owner slot))
+        (Filter.Type.HeldByBound Holder.Owner renamed)
+  -- CR 702.60a's "with the same name as this spell", the Measures atom's OfSource
+  -- shape over a SET of NAMES: CR 201.2 makes the comparison an intersection, so an
+  -- object showing two names (CR 709.4a's split card) has the source's name if it
+  -- shows either.
+  Spec.describe s "Shares Name Source" $ do
+    let sourced ns = self {Filter.sourceNames = Set.fromList (fmap (CardName.MkCardName . Text.pack) ns)}
+        namedCreature ns = blackCreature {Filter.names = Set.fromList (fmap (CardName.MkCardName . Text.pack) ns)}
+    Spec.it s "holds on any name in common and fails on none" $ do
+      Spec.assertBool s (Filter.matches (sourced ["Surging Dementia"]) (namedCreature ["Surging Dementia"]) (Filter.Type.Shares Trait.Name Anchor.Source)) "the same name"
+      Spec.assertBool s (not (Filter.matches (sourced ["Surging Dementia"]) (namedCreature ["Surging Might"]) (Filter.Type.Shares Trait.Name Anchor.Source))) "a different name"
+      Spec.assertBool s (Filter.matches (sourced ["Surging Dementia"]) (namedCreature ["Surging Might", "Surging Dementia"]) (Filter.Type.Shares Trait.Name Anchor.Source)) "one of two names"
+
+    -- CR 708.2a's no-name object on either side, the colour trait's vacuity
+    -- posture one characteristic over: an empty set intersects nothing, including
+    -- another empty set.
+    Spec.it s "is False when either side has no name" $ do
+      Spec.assertBool s (not (Filter.matches (sourced ["Surging Dementia"]) blackCreature (Filter.Type.Shares Trait.Name Anchor.Source))) "no candidate name"
+      Spec.assertBool s (not (Filter.matches self (namedCreature ["Surging Dementia"]) (Filter.Type.Shares Trait.Name Anchor.Source))) "no source names"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.Shares Trait.Name Anchor.Source))) "neither"
+
+    Spec.it s "is False for a player" $
+      Spec.assertBool s (not (Filter.matches (sourced ["Surging Dementia"]) aPlayer (Filter.Type.Shares Trait.Name Anchor.Source))) "player"
+
+  -- CR 702.78a's comparison, the two arms above's shape over a SET: colour is a
+  -- set (CR 105.2), so "shares a color" is a non-empty intersection rather than
+  -- an ordering. blackCreature is mono-black.
+  Spec.describe s "Shares Color Source" $ do
+    let sourced cs = self {Filter.sourceColors = Set.fromList cs}
+    Spec.it s "holds on any colour in common and fails on none" $ do
+      Spec.assertBool s (Filter.matches (sourced [Color.Black, Color.Red]) blackCreature (Filter.Type.Shares Trait.Color Anchor.Source)) "black shares black"
+      Spec.assertBool s (not (Filter.matches (sourced [Color.Red]) blackCreature (Filter.Type.Shares Trait.Color Anchor.Source))) "black shares nothing with red"
+
+    -- CR 105.2's own reading rather than an absent-value convention: a colourless
+    -- object shares no colour with anything, on either side.
+    Spec.it s "is False when either side is colourless" $ do
+      let colorless = blackCreature {Filter.colors = Set.empty}
+      Spec.assertBool s (not (Filter.matches (sourced [Color.Black]) colorless (Filter.Type.Shares Trait.Color Anchor.Source))) "colourless candidate"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.Shares Trait.Color Anchor.Source))) "no source colours"
+
+  Spec.it s "ControllerIsOwner compares the two seats, never two absences" $ do
+    let owned = blackCreature {Filter.owner = Filter.controller blackCreature}
+    Spec.assertBool s (Filter.matches self owned Filter.Type.ControllerIsOwner) "its owner controls it"
+    Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.ControllerIsOwner)) "another player controls it"
+    Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.ControllerIsOwner)) "a player has neither"
+
+  -- CR 202.3 read for parity: Void Winnower's "spells with even mana values",
+  -- whose reminder text settles the boundary -- "(Zero is even.)"
+  Spec.it s "ManaValueParity splits the mana values by parity" $ do
+    let at n = blackCreature {Filter.manaValue = Just n}
+    Spec.assertBool s (not (Filter.matches self blackCreature evenManaValue)) "mana value 3 is odd"
+    Spec.assertBool s (Filter.matches self (at 2) evenManaValue) "2 is even"
+    Spec.assertBool s (Filter.matches self (at 0) evenManaValue) "and zero is even"
+    Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.ManaValueParity (ParityOperand.Printed Parity.Odd))) "and 3 is odd"
+
+  Spec.it s "ManaValueParity is False when there is no mana value at all" $ do
+    Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.manaValue = Nothing}) evenManaValue)) "no mana value"
+    Spec.assertBool s (not (Filter.matches self aPlayer evenManaValue)) "player"
+
+  -- CR 607.2d: Gollum, Riddle Master's "the chosen quality", the parity of the
+  -- number the source chose (Event.chooseQuality writes 0 or 1).
+  Spec.it s "ManaValueParity ChosenParity reads the parity of the source's chosen number" $ do
+    let chose n = self {Filter.sourceChosenNumber = Just n}
+        chosen = Filter.Type.ManaValueParity ParityOperand.ChosenParity
+        at n = blackCreature {Filter.manaValue = Just n}
+    Spec.assertBool s (Filter.matches (chose 1) blackCreature chosen) "odd chosen, mana value 3"
+    Spec.assertBool s (not (Filter.matches (chose 0) blackCreature chosen)) "even chosen, mana value 3"
+    Spec.assertBool s (Filter.matches (chose 0) (at 0) chosen) "even chosen, mana value 0"
+    Spec.assertBool s (not (Filter.matches self (at 0) chosen)) "nothing chosen"
+
+  -- CR 601.3a's bound (Parun.Engine.PlayerEffect.choiceCouldEscape): the literals
+  -- the criterion compares against, and nothing else. A parity atom contributes
+  -- none -- it is the tail past the greatest literal that covers it.
+  Spec.it s "manaValueThresholds collects every literal at any depth" $ do
+    Spec.assertEqWith
+      s
+      "both bounds, from inside an Or under a Not"
+      (Filter.manaValueThresholds (Filter.Type.Not (Filter.Type.Or [Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 5)), Filter.Type.And [evenManaValue, Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 2))]])))
+      [5, 2]
+    Spec.assertEqWith
+      s
+      "and none from a criterion with no literal in it"
+      (Filter.manaValueThresholds evenManaValue)
+      []
+    -- Every comparison against a mana value literal bounds the search, and a
+    -- literal against power bounds nothing.
+    Spec.assertEqWith
+      s
+      "whatever the comparison, and only against the mana value"
+      (Filter.manaValueThresholds (Filter.Type.And [Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan (Operand.Literal 4)), Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtMost (Operand.Literal 7))]))
+      [4]
+
+  -- CR 110.2's board comparison is answered by Parun.Engine.Count.bakePerspective,
+  -- which holds the game state; this module holds none, so the atom is vacuously
+  -- False wherever it reaches a match unbaked. HeldByBound's posture, pinned
+  -- here for the same reason it is pinned there -- Parun.CountSpec's Oreskos
+  -- Explorer group is what proves the BAKED answer.
+  Spec.it s "Controls is False unbaked, for a player and for an object alike" $ do
+    let lands = Filter.Type.Controls (ControlMargin.MoreThanYou 1) (Filter.Type.HasCardType CardType.Land)
+    Spec.assertBool s (not (Filter.matches self aPlayer lands)) "player"
+    Spec.assertBool s (not (Filter.matches self blackCreature lands)) "object"
+
+  -- CR 400.1's per-player zones, Controls' posture one atom over
+  -- and for its reason plus one: an OBJECT has no hand or graveyard to size at
+  -- all (CR 109.3 counts no zone among its characteristics), so False is the
+  -- answer for both candidates rather than only for the unbaked position.
+  -- Parun.TriggerSpec's The Master of Lake-town death group and the Bandit's
+  -- Talent scenarios prove the BAKED answer.
+  Spec.it s "CardsInZoneAtLeast is False unbaked, for a player and for an object alike" $ do
+    let bin = Filter.Type.CardsInZoneAtLeast Zone.Graveyard 7
+    Spec.assertBool s (not (Filter.matches self aPlayer bin)) "player"
+    Spec.assertBool s (not (Filter.matches self blackCreature bin)) "object"
+
+  -- CR 400.7j's question about a slot's objects, which this module holds no game
+  -- state to ask: False unbaked. The Garruk, Veiled Butcher scenarios prove the
+  -- BAKED answer.
+  Spec.it s "HoldsBoundAtLeast is False unbaked, for a player and for an object alike" $ do
+    let owns = Filter.Type.HoldsBoundAtLeast Holder.Owner BoundReading.AsBound 0 (SlotName.MkSlotName (Text.pack "discarded")) (Filter.Type.And [])
+    Spec.assertBool s (not (Filter.matches self aPlayer owns)) "player"
+    Spec.assertBool s (not (Filter.matches self blackCreature owns)) "object"
+
+  Spec.it s "HeldBy Controller You holds for own object" $ do
+    Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You))) "you"
+
+  Spec.it s "HeldBy Controller You fails from an opponent's perspective" $ do
+    Spec.assertBool s (not (Filter.matches other blackCreature (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))) "not you"
+
+  Spec.it s "HeldBy Controller Opponent holds across differing players" $ do
+    Spec.assertBool s (Filter.matches other blackCreature (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent))) "opponent"
+
+  Spec.it s "HeldBy Controller is False when the object has no controller" $ do
+    Spec.assertBool s (not (Filter.matches self devoidBigCreature (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)))) "no controller"
+
+  Spec.it s "HeldBy Controller is False when the context has no perspective" $ do
+    Spec.assertBool s (not (Filter.matches noPerspective blackCreature (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))) "no perspective"
+
+  -- CR 108.3 against CR 109.5's controller, on the ONE view where the two
+  -- disagree: blackCreature is controlled by player 0 and owned by player 1, so
+  -- each of these four answers the OPPOSITE of the HeldBy Controller case above it.
+  -- An implementation reading the controller for the owner flips all four.
+  Spec.describe s "HeldBy Owner" $ do
+    Spec.it s "CR 108.3 HeldBy Owner You fails for an object its controller does not own" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)))) "controlled, not owned"
+
+    Spec.it s "CR 108.3 HeldBy Owner You holds from the OWNER's perspective" $ do
+      Spec.assertBool s (Filter.matches other blackCreature (Filter.Type.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))) "player 1 owns it"
+
+    Spec.it s "CR 108.3 HeldBy Owner Opponent holds from the controller's perspective" $ do
+      Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent))) "someone else owns it"
+
+    -- The two vacuity postures, matching HeldBy Controller's: no object behind the
+    -- view, and no "you" for the relation to be about.
+    Spec.it s "CR 108.3 HeldBy Owner is False when the view has no owner" $ do
+      Spec.assertBool s (not (Filter.matches self devoidBigCreature (Filter.Type.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent)))) "no owner"
+
+    Spec.it s "CR 108.3 HeldBy Owner is False when the context has no perspective" $ do
+      Spec.assertBool s (not (Filter.matches noPerspective blackCreature (Filter.Type.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent)))) "no perspective"
+
+  -- CR 702.140a's owner comparison: HeldBy Owner's question asked of the SOURCE's
+  -- owner instead of CR 109.5's perspective. blackCreature is the one view the
+  -- two can disagree on -- controlled by player 0, owned by player 1 -- and every
+  -- context here carries player 0 as its perspective, so the pair below is what
+  -- separates this atom from HeldBy Owner You above.
+  Spec.describe s "Shares Owner Source" $ do
+    let sourceOwnedBy n = self {Filter.sourceOwner = Just (PlayerId.MkPlayerId n)}
+    Spec.it s "CR 702.140a holds when the source's owner owns the candidate" $
+      Spec.assertBool s (Filter.matches (sourceOwnedBy 1) blackCreature (Filter.Type.Shares Trait.Owner Anchor.Source)) "player 1 owns both"
+
+    Spec.it s "CR 702.140a fails for the candidate's controller, whom HeldBy Owner You would take" $
+      Spec.assertBool s (not (Filter.matches (sourceOwnedBy 0) blackCreature (Filter.Type.Shares Trait.Owner Anchor.Source))) "player 0 controls it but does not own it"
+
+    -- The two vacuity postures, HeldBy Owner's above: no object behind the view, and
+    -- no source owner for the comparison to be about.
+    Spec.it s "CR 702.140a is False when the view has no owner" $
+      Spec.assertBool s (not (Filter.matches (sourceOwnedBy 1) devoidBigCreature (Filter.Type.Shares Trait.Owner Anchor.Source))) "no owner"
+
+    Spec.it s "CR 702.140a is False when no source owner was supplied" $
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.Shares Trait.Owner Anchor.Source))) "contextFor leaves it Nothing"
+
+    Spec.it s "CR 702.140a is False for a player" $
+      Spec.assertBool s (not (Filter.matches (sourceOwnedBy 1) aPlayer (Filter.Type.Shares Trait.Owner Anchor.Source))) "player"
+
+  Spec.describe s "IsSource" $ do
+    Spec.it s "matches the context's source" $ do
+      Spec.assertBool
+        s
+        (Filter.matches (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 7))) blackCreature Filter.Type.IsSource)
+        "is the source"
+
+    Spec.it s "does not match a different object" $ do
+      Spec.assertBool
+        s
+        (not (Filter.matches (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 8))) blackCreature Filter.Type.IsSource))
+        "not the source"
+
+    Spec.it s "no source in context is vacuously false" $ do
+      Spec.assertBool
+        s
+        (not (Filter.matches (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) Nothing) blackCreature Filter.Type.IsSource))
+        "no source"
+
+    Spec.it s "no identity in view is vacuously false" $ do
+      Spec.assertBool
+        s
+        (not (Filter.matches (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 7))) devoidBigCreature Filter.Type.IsSource))
+        "no identity"
+
+  -- IsSource's baked half. blackCreature's identity is object 7 throughout, so an
+  -- atom naming any other id must not match it.
+  Spec.describe s "IsObject" $ do
+    Spec.it s "matches the object it names, and no other" $ do
+      Spec.assertBool
+        s
+        (Filter.matches noPerspective blackCreature (Filter.Type.IsObject (ObjectId.MkObjectId 7)))
+        "is that object, and no perspective or source was needed to say so"
+      Spec.assertBool
+        s
+        (not (Filter.matches self blackCreature (Filter.Type.IsObject (ObjectId.MkObjectId 8))))
+        "a different object"
+
+    Spec.it s "no identity in view is vacuously false" $
+      Spec.assertBool
+        s
+        (not (Filter.matches self devoidBigCreature (Filter.Type.IsObject (ObjectId.MkObjectId 7))))
+        "no identity"
+
+  -- CR 115.1. The gameplay-level proofs are Parun.CastSpec's Terror of the Peaks
+  -- group (a tax priced by what the spell targets) and its Shell of the Last
+  -- Kappa group (a target filter over the same); these cases pin the two atoms.
+  Spec.describe s "TargetsSource" $ do
+    Spec.it s "matches when the source is among the candidate's targets" $ do
+      Spec.assertBool s (Filter.matches (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 9))) targetingSpell Filter.Type.TargetsSource) "targets the source"
+      Spec.assertBool s (not (Filter.matches (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 8))) targetingSpell Filter.Type.TargetsSource)) "and not a different object"
+
+    -- The trap the fixture is built against: the candidate IS object 7, and a
+    -- source of 7 must not make it "target" itself.
+    Spec.it s "is not IsSource: the candidate being the source targets nothing" $ do
+      Spec.assertBool s (not (Filter.matches (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 7))) targetingSpell Filter.Type.TargetsSource)) "the source is the candidate, not a target of it"
+
+    Spec.it s "no source in context, a player, and an object targeting nothing are vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self targetingSpell Filter.Type.TargetsSource)) "no source"
+      Spec.assertBool s (not (Filter.matches (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 9))) aPlayer Filter.Type.TargetsSource)) "player"
+      Spec.assertBool s (not (Filter.matches (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 9))) blackCreature Filter.Type.TargetsSource)) "a permanent targets nothing"
+
+  -- CR 115.1 with "only" on it, the nest naming the source: Zada, Hedron
+  -- Grinder's trigger condition. The gameplay-level proof is Parun.CopySpec's
+  -- Zada group; these cases pin the atom, and the pair against TargetsSource
+  -- above is what shows the two are different questions -- the fixture spell
+  -- targets creature 9 AND player 1, which is "targets 9" and is not "targets
+  -- only 9".
+  Spec.describe s "TargetsOnlyOne IsSource" $ do
+    let zada = blackCreature {Filter.identity = Just (ObjectId.MkObjectId 9)}
+        fromZada = Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 9))
+        onlyZada = Filter.Type.TargetsOnlyOne Filter.Type.IsSource
+        aimedAtAll rs = targetingSpell {Filter.targets = Set.fromList (fmap fst rs), Filter.targetViews = Map.fromList rs}
+    Spec.it s "matches only when every target is the source" $ do
+      Spec.assertBool s (Filter.matches fromZada (aimedAt (Recipient.ToCreature (ObjectId.MkObjectId 9)) zada) onlyZada) "the source is the only target"
+      Spec.assertBool s (not (Filter.matches fromZada (aimedAtAll [(Recipient.ToCreature (ObjectId.MkObjectId 9), zada), (Recipient.ToPlayer (PlayerId.MkPlayerId 1), aPlayer)]) onlyZada)) "and not when a player is targeted beside it"
+      Spec.assertBool s (Filter.matches fromZada targetingSpell Filter.Type.TargetsSource) "which TargetsSource still admits"
+      Spec.assertBool s (Filter.matches fromZada (aimedAtAll [(Recipient.ToCreature (ObjectId.MkObjectId 9), zada), (Recipient.ToObject (ObjectId.MkObjectId 9), zada)]) onlyZada) "and the source chosen through two pools is still one target"
+
+    Spec.it s "no source in context, a player, and an object targeting nothing are vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self (aimedAt (Recipient.ToCreature (ObjectId.MkObjectId 9)) zada) onlyZada)) "no source"
+      Spec.assertBool s (not (Filter.matches fromZada aPlayer onlyZada)) "player"
+      Spec.assertBool s (not (Filter.matches fromZada blackCreature onlyZada)) "a permanent targets nothing"
+
+  -- CR 115.1's "only" asked by DESCRIPTION rather than by identity: Leyline of
+  -- Resonance's trigger condition. The gameplay-level proof is Parun.CopySpec's
+  -- Leyline of Resonance group; these cases pin the atom over a nest that
+  -- describes the one target rather than naming it.
+  Spec.describe s "TargetsOnlyOne" $ do
+    Spec.it s "matches one target the nest describes, and nothing else" $ do
+      Spec.assertBool s (Filter.matches self (aimedAt (Recipient.ToCreature (ObjectId.MkObjectId 9)) blackCreature) (Filter.Type.TargetsOnlyOne (Filter.Type.HasCardType CardType.Creature))) "one creature target"
+      Spec.assertBool s (not (Filter.matches self (aimedAt (Recipient.ToCreature (ObjectId.MkObjectId 9)) blackCreature) (Filter.Type.TargetsOnlyOne (Filter.Type.HasCardType CardType.Land)))) "which is not a land"
+      -- CR 115.1a / 110.1: the SAME object reached through CR 110.1's permanent
+      -- pool rather than CR 115.1a's creature pool. The nest reads the target's
+      -- own view, so the tag the spell's slot carries no longer narrows it --
+      -- the reading that had parun running stricter than printed, see #3272.
+      Spec.assertBool s (Filter.matches self (aimedAt (Recipient.ToObject (ObjectId.MkObjectId 9)) blackCreature) (Filter.Type.TargetsOnlyOne (Filter.Type.HasCardType CardType.Creature))) "and so is the same creature named by CR 110.1's permanent pool"
+
+    Spec.it s "CR 115.1 judges the nest in the candidate's own context" $ do
+      Spec.assertBool s (Filter.matches self (aimedAt (Recipient.ToCreature (ObjectId.MkObjectId 9)) blackCreature) (Filter.Type.TargetsOnlyOne (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))) "player 0 controls the one target, from player 0"
+      Spec.assertBool s (not (Filter.matches other (aimedAt (Recipient.ToCreature (ObjectId.MkObjectId 9)) blackCreature) (Filter.Type.TargetsOnlyOne (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You))))) "and player 1 does not, from player 1"
+
+    Spec.it s "CR 115.1 a player target answers a player view" $ do
+      Spec.assertBool s (Filter.matches self (aimedAt (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) aPlayer) (Filter.Type.TargetsOnlyOne (Filter.Type.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)))) "one player target"
+      Spec.assertBool s (not (Filter.matches self (aimedAt (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) aPlayer) (Filter.Type.TargetsOnlyOne (Filter.Type.HasCardType CardType.Creature)))) "which is no creature"
+
+    Spec.it s "asks arity as well as the description" $ do
+      Spec.assertBool s (not (Filter.matches self (targetingSpell {Filter.targets = Set.fromList [Recipient.ToCreature (ObjectId.MkObjectId 9), Recipient.ToCreature (ObjectId.MkObjectId 10)], Filter.targetViews = Map.fromList [(Recipient.ToCreature (ObjectId.MkObjectId 9), blackCreature), (Recipient.ToCreature (ObjectId.MkObjectId 10), blackCreature)]}) (Filter.Type.TargetsOnlyOne (Filter.Type.HasCardType CardType.Creature)))) "two creature targets are not a single one"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.TargetsOnlyOne (Filter.Type.HasCardType CardType.Creature)))) "and a permanent targets nothing"
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.TargetsOnlyOne (Filter.Type.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer))))) "as does a player"
+
+    -- CR 608.2b: a target whose object has left leaves the map without the key,
+    -- and no description is answerable of it.
+    Spec.it s "CR 608.2b a target with no view answers nothing" $
+      Spec.assertBool s (not (Filter.matches self (targetingSpell {Filter.targets = Set.singleton (Recipient.ToCreature (ObjectId.MkObjectId 9)), Filter.targetViews = Map.empty}) (Filter.Type.TargetsOnlyOne (Filter.Type.And [])))) "not even the trivial one"
+
+  Spec.describe s "TargetsPlayer" $ do
+    Spec.it s "CR 115.1 You matches a spell aimed at the perspective, and Opponent one aimed at another player" $ do
+      Spec.assertBool s (Filter.matches other targetingSpell (Filter.Type.TargetsPlayer PlayerRelation.You)) "player 1 is targeted, from player 1"
+      Spec.assertBool s (not (Filter.matches self targetingSpell (Filter.Type.TargetsPlayer PlayerRelation.You))) "and not from player 0"
+      Spec.assertBool s (Filter.matches self targetingSpell (Filter.Type.TargetsPlayer PlayerRelation.Opponent)) "player 1 is player 0's opponent"
+      Spec.assertBool s (not (Filter.matches other targetingSpell (Filter.Type.TargetsPlayer PlayerRelation.Opponent))) "and not player 1's own"
+
+    -- CR 115.10a: the object target beside the player one is object 9, whose
+    -- controller the fixture does not even record; only a ToPlayer answers.
+    Spec.it s "an object target is not a player target" $ do
+      Spec.assertBool s (not (Filter.matches other (targetingSpell {Filter.targets = Set.singleton (Recipient.ToCreature (ObjectId.MkObjectId 9))}) (Filter.Type.TargetsPlayer PlayerRelation.You))) "a creature is not you"
+
+    -- CR 115.9b: a player target with no view has left the game.
+    Spec.it s "CR 115.9b a player target with no view is ignored" $
+      Spec.assertBool s (not (Filter.matches other (targetingSpell {Filter.targetViews = Map.empty}) (Filter.Type.TargetsPlayer PlayerRelation.You))) "a departed player is not you"
+
+    Spec.it s "no perspective, a player, and an object targeting nothing are vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches noPerspective targetingSpell (Filter.Type.TargetsPlayer PlayerRelation.AnyPlayer))) "no perspective"
+      Spec.assertBool s (not (Filter.matches other aPlayer (Filter.Type.TargetsPlayer PlayerRelation.You))) "player"
+      Spec.assertBool s (not (Filter.matches other blackCreature (Filter.Type.TargetsPlayer PlayerRelation.You))) "a permanent targets nothing"
+
+  -- CR 115.10a: what the RESOLUTION named, in either shape. blackCreature is
+  -- object 7 throughout, so a slot naming 7 among others is the group read and a
+  -- slot naming 6 and 8 is the negative built off the same board.
+  Spec.describe s "IsBound" $ do
+    let slot = SlotName.MkSlotName (Text.pack "milled")
+        bound oids = (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 7))) {Filter.slotObjects = Map.singleton slot (Set.fromList (fmap ObjectId.MkObjectId oids))}
+    Spec.it s "matches the one object the slot names" $ do
+      Spec.assertBool s (Filter.matches (bound [7]) blackCreature (Filter.Type.IsBound slot)) "the bound object"
+
+    -- The group read: CR 701.17c's "from among them" is a question about every
+    -- member, so a batch naming the candidate among others admits it.
+    Spec.it s "CR 115.10a matches every member of a slot bound to a group" $ do
+      Spec.assertBool s (Filter.matches (bound [6, 7, 8]) blackCreature (Filter.Type.IsBound slot)) "a member of the group"
+
+    Spec.it s "does not match an object the slot does not name" $ do
+      Spec.assertBool s (not (Filter.matches (bound [6, 8]) blackCreature (Filter.Type.IsBound slot))) "not in the group"
+
+    Spec.it s "a slot naming nothing is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches (bound []) blackCreature (Filter.Type.IsBound slot))) "nothing bound"
+
+    -- CR 115.3's "another target" over a player: the slot's player half, so a
+    -- player an earlier slot named is excluded and any other player is not.
+    Spec.it s "matches a player the slot names, and no other" $ do
+      let players pids = (bound []) {Filter.slotPlayers = Map.singleton slot (Set.fromList (fmap PlayerId.MkPlayerId pids))}
+      Spec.assertBool s (Filter.matches (players [0]) aPlayer (Filter.Type.IsBound slot)) "the bound player"
+      Spec.assertBool s (not (Filter.matches (players [1]) aPlayer (Filter.Type.IsBound slot))) "another player"
+      Spec.assertBool s (not (Filter.matches (players [0]) blackCreature (Filter.Type.IsBound slot))) "an object is not the bound player"
+
+    -- The other half of the same map, and the reason it is a set: a reader that
+    -- can point at one object and no more declines a group rather than taking
+    -- whichever member sorts first.
+    Spec.it s "CR 601.2c a singular reader takes the single binding and declines the group" $ do
+      Spec.assertEqWith s "the singleton is answerable" (Filter.slotOneObject slot (bound [7])) (Just (ObjectId.MkObjectId 7))
+      Spec.assertEqWith s "and the group is not" (Filter.slotOneObject slot (bound [6, 7, 8])) Nothing
+
+  -- CR 110.2 across two of one announcement's targets. blackCreature is
+  -- controlled by player 0 and owned by player 1, so a reading off the wrong field
+  -- disagrees with every arm below.
+  Spec.describe s "ControllerRelatesToBound" $ do
+    let slot = SlotName.MkSlotName (Text.pack "from")
+        player = PlayerId.MkPlayerId
+        controlledBy pids = self {Filter.slotControllers = Map.singleton slot (Set.fromList (fmap player pids))}
+    Spec.it s "matches a candidate the bound object's controller controls" $
+      Spec.assertBool s (Filter.matches (controlledBy [0]) blackCreature (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot)) "the same controller"
+
+    Spec.it s "does not match a candidate under another player" $
+      Spec.assertBool s (not (Filter.matches (controlledBy [1]) blackCreature (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot))) "the owner is not the controller"
+
+    -- CR 102.2 relative to the bound object's controller rather than the
+    -- perspective, which is player 0 here as well as the candidate's controller.
+    Spec.it s "CR 102.2 an Opponent relation is relative to the bound object's controller" $ do
+      Spec.assertBool s (Filter.matches (controlledBy [1]) blackCreature (Filter.Type.ControllerRelatesToBound PlayerRelation.Opponent Hop.Itself slot)) "an opponent of player 1"
+      Spec.assertBool s (not (Filter.matches (controlledBy [0]) blackCreature (Filter.Type.ControllerRelatesToBound PlayerRelation.Opponent Hop.Itself slot))) "not an opponent of player 0"
+
+    -- The one atom here that widens rather than answering False, and the two cases
+    -- that keep the departure narrow: a slot with NO KEY is one CR 601.2c has not
+    -- answered yet, where a key holding no controller is a bound object that has
+    -- none (CR 108.4) and shares one with nobody. Parun.TargetSpec's Bioshift case
+    -- is what proves the first at gameplay level.
+    Spec.it s "CR 601.2c a slot the announcement has not answered constrains nothing" $ do
+      Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot)) "no key at all"
+      Spec.assertBool s (Filter.matches noPerspective blackCreature (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot)) "and no perspective is needed"
+
+    Spec.it s "CR 108.4 a bound object with no controller matches nothing" $
+      Spec.assertBool s (not (Filter.matches (controlledBy []) blackCreature (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot))) "a bound key naming no controller"
+
+    -- The slot is REPORTED as read, which is what makes
+    -- Parun.Engine.Target.jointlyJudged fire on a slot whose only sibling read is
+    -- this atom -- the offer widens for it, so the joint check is the whole of its
+    -- enforcement. Proved here rather than at gameplay level: Bioshift's `to` slot
+    -- also carries Filter.Not (Filter.IsBound "from"), which fires that gate on its
+    -- own, so a card writing this atom alone is what the arm is a fence for.
+    Spec.it s "CR 601.2c the atom reports its slot as one the filter reads" $ do
+      let buried f = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not f]]
+      Spec.assertEqWith s "at the top" (Filter.boundSlots (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot)) (Set.singleton slot)
+      Spec.assertEqWith s "and buried under every combinator" (Filter.boundSlots (buried (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot))) (Set.singleton slot)
+
+    -- Vacuously False off a candidate with no controller, whichever way the slot
+    -- is filled: CR 109.1's list of what an object is has no player in it, so a
+    -- player candidate has no controller to compare, and neither has a card in a
+    -- library (CR 108.4).
+    Spec.it s "a candidate with no controller matches nothing" $ do
+      let noController = blackCreature {Filter.controller = Nothing}
+      Spec.assertBool s (not (Filter.matches (controlledBy [0]) noController (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot))) "no candidate controller"
+      Spec.assertBool s (not (Filter.matches (controlledBy [0]) aPlayer (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot))) "player"
+
+  -- CR 110.2 asked of the bound object's HOST (CR 303.4b). The group above's
+  -- board with the comparison one link along, and the DIRECTION reversed: an
+  -- unanswered slot refuses here where it widens there, since no joint check
+  -- stands behind an attach destination to narrow a widened offer.
+  Spec.describe s "ControllerRelatesToBound under Hop.Host" $ do
+    let slot = SlotName.MkSlotName (Text.pack "target")
+        player = PlayerId.MkPlayerId
+        atom = Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Host slot
+        hostControlledBy pids = self {Filter.slotHostControllers = Map.singleton slot (Set.fromList (fmap player pids))}
+    Spec.it s "matches a candidate the HOST's controller controls" $
+      Spec.assertBool s (Filter.matches (hostControlledBy [0]) blackCreature atom) "the same controller"
+
+    Spec.it s "does not match a candidate under another player" $
+      Spec.assertBool s (not (Filter.matches (hostControlledBy [1]) blackCreature atom)) "another player's"
+
+    -- CR 102.2 relative to the HOST's controller, the unhopped group's case.
+    Spec.it s "CR 102.2 an Opponent relation is relative to the host's controller" $ do
+      Spec.assertBool s (Filter.matches (hostControlledBy [1]) blackCreature (Filter.Type.ControllerRelatesToBound PlayerRelation.Opponent Hop.Host slot)) "an opponent of player 1"
+      Spec.assertBool s (not (Filter.matches (hostControlledBy [0]) blackCreature (Filter.Type.ControllerRelatesToBound PlayerRelation.Opponent Hop.Host slot))) "not an opponent of player 0"
+
+    -- The pair that separates the two hops' vacuities: the
+    -- same two contexts, and both refuse. A key that is present and EMPTY is a
+    -- bound object attached to nothing, to a player (CR 303.4b) or to a host
+    -- that has left the battlefield.
+    Spec.it s "CR 608.2d an unanswered slot admits nothing rather than everything" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature atom)) "no key at all"
+      Spec.assertBool s (not (Filter.matches (hostControlledBy []) blackCreature atom)) "a bound key naming no host controller"
+      Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot)) "where the unhopped atom widens on the same context"
+
+    Spec.it s "a candidate with no controller matches nothing" $ do
+      let noController = blackCreature {Filter.controller = Nothing}
+      Spec.assertBool s (not (Filter.matches (hostControlledBy [0]) noController atom)) "no candidate controller"
+      Spec.assertBool s (not (Filter.matches (hostControlledBy [0]) aPlayer atom)) "player"
+
+    Spec.it s "the atom reports its slot as one the filter reads" $ do
+      let buried f = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not f]]
+      Spec.assertEqWith s "at the top" (Filter.boundSlots atom) (Set.singleton slot)
+      Spec.assertEqWith s "and buried under every combinator" (Filter.boundSlots (buried atom)) (Set.singleton slot)
+
+  -- CR 206.3: the candidate's names against the set that rule DEFINES for an
+  -- expansion, which is what City in a Bottle, Golgothian Sylex and Apocalypse
+  -- Chime each ask. One listed and one unlisted name per expansion, so a catalog
+  -- keyed to the wrong list is visible here rather than only at gameplay level.
+  Spec.describe s "HasNameOriginallyPrintedIn" $ do
+    let called ns = blackCreature {Filter.names = Set.fromList (fmap (CardName.MkCardName . Text.pack) ns)}
+        expansion c = Filter.Type.HasNameOriginallyPrintedIn (Expansion.UnsafeMkExpansion (Text.pack c))
+        listedIn c n = Filter.matches self (called [n]) (expansion c)
+    -- Each unlisted name is a name ANOTHER of the three lists holds, so an arm
+    -- answering off the wrong expansion matches where it must not.
+    Spec.it s "CR 206.3a Arabian Nights" $ do
+      Spec.assertBool s (listedIn "ARN" "Bazaar of Baghdad") "a listed name"
+      Spec.assertBool s (not (listedIn "ARN" "Ivory Tower")) "an Antiquities name"
+
+    Spec.it s "CR 206.3b Antiquities" $ do
+      Spec.assertBool s (listedIn "ATQ" "Ivory Tower") "a listed name"
+      Spec.assertBool s (not (listedIn "ATQ" "Memory Lapse")) "a Homelands name"
+
+    Spec.it s "CR 206.3c Homelands" $ do
+      Spec.assertBool s (listedIn "HML" "Memory Lapse") "a listed name"
+      Spec.assertBool s (not (listedIn "HML" "Bazaar of Baghdad")) "an Arabian Nights name"
+
+    -- CR 709.4a's membership at the candidate's end, HasName's own reading: a
+    -- split card off the stack shows two names, and having one that is listed is
+    -- having a name originally printed in the expansion. The unlisted half is
+    -- first, so an implementation reading only one name reads the wrong one.
+    Spec.it s "CR 709.4a matches an object showing a listed name among others" $
+      Spec.assertBool s (Filter.matches self (called ["Wax", "Memory Lapse"]) (expansion "HML")) "one of two names"
+
+    -- CR 708.2a: a face-down object has no name at all, so it is in no list.
+    Spec.it s "a nameless candidate is vacuously false" $
+      Spec.assertBool s (not (Filter.matches self blackCreature (expansion "HML"))) "no names"
+
+    -- The unreachable arm, kept honest: Parun.Codec.Expansion.make refuses a code
+    -- the catalog does not name, so nothing in the corpus reaches this. It is a
+    -- regression fence rather than a proven behaviour -- the assertion above it
+    -- is what a card exercises.
+    Spec.it s "CR 206.3 a code the rule does not name matches nothing" $
+      Spec.assertBool s (not (Filter.matches self (called ["Memory Lapse"]) (expansion "LEA"))) "no catalog entry"
+
+    -- The lists as CR 206.3a-c print them, counted so that a name dropped from
+    -- Parun.Types.Expansion.catalog reddens something. Each list names exactly one
+    -- card that refers to it, which is the rule's own first sentence.
+    Spec.it s "CR 206.3a-c the catalog holds each rule's whole list" $ do
+      let sized c n = fmap Set.size (Expansion.names (Expansion.UnsafeMkExpansion (Text.pack c))) == Just n
+      Spec.assertBool s (sized "ARN" 77) "CR 206.3a"
+      Spec.assertBool s (sized "ATQ" 85) "CR 206.3b"
+      Spec.assertBool s (sized "HML" 115) "CR 206.3c"
+
+  -- CR 201.4: what the SOURCE named, against what the candidate is called. The
+  -- two sides are set intersection, so CR 201.4g's interchangeable names and CR
+  -- 709.4a's two-named objects each fall out.
+  Spec.describe s "HasChosenName" $ do
+    let byChooser ns = self {Filter.sourceChosenNames = Map.fromList (zip (fmap PlayerId.MkPlayerId [0 ..]) (fmap (Set.singleton . CardName.MkCardName . Text.pack) ns))}
+        named n = byChooser [n]
+        called ns = blackCreature {Filter.names = Set.fromList (fmap (CardName.MkCardName . Text.pack) ns)}
+        anyone = Filter.Type.HasChosenName NameChooser.AnyChooser
+        owners = Filter.Type.HasChosenName NameChooser.CandidateOwner
+    Spec.it s "matches a candidate whose name the source chose" $ do
+      Spec.assertBool s (Filter.matches (named "Chromatic Star") (called ["Chromatic Star"]) anyone) "the chosen name"
+
+    Spec.it s "does not match a candidate with some other name" $ do
+      Spec.assertBool s (not (Filter.matches (named "Chromatic Star") (called ["Crucible of Worlds"]) anyone)) "a different name"
+
+    -- CR 709.4a's membership at the candidate's end: a split card off the stack
+    -- shows two names, and sharing either is sharing one.
+    Spec.it s "CR 709.4a matches a candidate showing the chosen name among others" $ do
+      Spec.assertBool s (Filter.matches (named "Wax") (called ["Wax", "Wane"]) anyone) "one of two names"
+
+    -- This atom's vacuous direction, and the reason the position lint exists:
+    -- outside the one context that fills the field this is False rather than an
+    -- error. Not a rule every context-relative atom follows -- CR 110.2's
+    -- ControllerRelatesToBound answers True on its unfilled read, which the
+    -- ControllerRelatesToBound group above asserts.
+    Spec.it s "a source that chose nothing is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self (called ["Chromatic Star"]) anyone)) "contextFor leaves it empty"
+
+    -- CR 708.2a: a face-down object has no name at all, so it shares none.
+    Spec.it s "a nameless candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches (named "Chromatic Star") blackCreature anyone)) "no names"
+
+    -- CR 201.4 per chooser: blackCreature is owned by seat 1. Seat 0 chose its
+    -- name and seat 1 another, so it is among the names chosen but not among the
+    -- ones its OWNER chose -- Conundrum Sphinx's "the name they chose".
+    Spec.it s "CandidateOwner reads the name the candidate's owner chose" $ do
+      Spec.assertBool s (Filter.matches (byChooser ["Crucible of Worlds", "Chromatic Star"]) (called ["Chromatic Star"]) owners) "the owner's name"
+      Spec.assertBool s (not (Filter.matches (byChooser ["Chromatic Star", "Crucible of Worlds"]) (called ["Chromatic Star"]) owners)) "another chooser's name"
+      Spec.assertBool s (Filter.matches (byChooser ["Chromatic Star", "Crucible of Worlds"]) (called ["Chromatic Star"]) anyone) "AnyChooser takes either"
+
+  -- CR 105.2: what the SOURCE chose as it entered, against the colours the
+  -- candidate wears. Membership, so a multicoloured candidate matches on any one
+  -- of them.
+  Spec.describe s "HasChosenColor" $ do
+    let chose c = self {Filter.sourceChosenColors = Set.singleton c}
+        wearing cs = blackCreature {Filter.colors = Set.fromList cs}
+    Spec.it s "matches a candidate wearing the chosen colour" $ do
+      Spec.assertBool s (Filter.matches (chose Color.Black) blackCreature Filter.Type.HasChosenColor) "the chosen colour"
+
+    Spec.it s "does not match a candidate of some other colour" $ do
+      Spec.assertBool s (not (Filter.matches (chose Color.Red) blackCreature Filter.Type.HasChosenColor)) "a different colour"
+
+    Spec.it s "CR 105.2 matches a candidate wearing the chosen colour among others" $ do
+      Spec.assertBool s (Filter.matches (chose Color.Red) (wearing [Color.Blue, Color.Red]) Filter.Type.HasChosenColor) "one of two colours"
+
+    -- CR 105.2's "no color at all": a colourless candidate wears none, so it
+    -- shares none.
+    Spec.it s "a colourless candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches (chose Color.Black) (wearing []) Filter.Type.HasChosenColor)) "no colours"
+
+    -- This atom's vacuous direction, and the reason Parun.FilterPositionLintSpec's
+    -- CR 607.2d position lint exists: outside the positions that fill the field
+    -- this is False rather than an error.
+    Spec.it s "a source that chose nothing is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.HasChosenColor)) "contextFor leaves it Nothing"
+
+  -- CR 702.16k: what the carrier's chosen player CONTROLS, plus what they OWN
+  -- that no other player controls. `blackCreature` is controlled by player 0 and
+  -- owned by player 1, which is the one view that tells the two halves apart.
+  Spec.describe s "OfChosenPlayer" $ do
+    let chose n = self {Filter.carrierChosenPlayer = Just (PlayerId.MkPlayerId n)}
+        loose = blackCreature {Filter.controller = Nothing}
+    Spec.it s "matches an object the chosen player controls" $ do
+      Spec.assertBool s (Filter.matches (chose 0) blackCreature Filter.Type.OfChosenPlayer) "controlled by the chosen player"
+
+    -- The rule's own exclusion, and the half a naive "controls or owns" reading
+    -- loses: player 1 owns this creature, and player 0 controls it.
+    Spec.it s "CR 702.16k does not match an owned object another player controls" $ do
+      Spec.assertBool s (not (Filter.matches (chose 1) blackCreature Filter.Type.OfChosenPlayer)) "owned but controlled elsewhere"
+
+    -- CR 108.4: a card outside the battlefield and the stack has no controller,
+    -- which is what "not controlled by another player" reaches.
+    Spec.it s "CR 108.4 matches an owned object nobody controls" $ do
+      Spec.assertBool s (Filter.matches (chose 1) loose Filter.Type.OfChosenPlayer) "owned and uncontrolled"
+
+    Spec.it s "does not match an object a third player owns and nobody controls" $ do
+      Spec.assertBool s (not (Filter.matches (chose 2) loose Filter.Type.OfChosenPlayer)) "somebody else's card"
+
+    -- This atom's vacuous direction, and the reason the position lint exists.
+    Spec.it s "a carrier that chose nobody is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.OfChosenPlayer)) "contextFor leaves it Nothing"
+
+    -- CR 109.1: a player is not an object, so neither half can name one.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches (chose 0) aPlayer Filter.Type.OfChosenPlayer)) "player"
+
+    -- CR 702.16k's targeting clause, which names the aiming spell or ability's
+    -- controller BESIDE the two halves above, rule 702.16b still barring an
+    -- ability from a source the chosen player controls. `loose` matches neither
+    -- half for player 0, so there only the aimer moves.
+    Spec.it s "CR 702.16k an aiming controller widens the two halves" $ do
+      let aimedBy n = (chose 0) {Filter.aimingController = Just (Just (PlayerId.MkPlayerId n))}
+      Spec.assertBool s (Filter.matches (aimedBy 0) loose Filter.Type.OfChosenPlayer) "the chosen player is aiming"
+      Spec.assertBool s (not (Filter.matches (aimedBy 1) loose Filter.Type.OfChosenPlayer)) "somebody else is, at a source neither half names"
+      Spec.assertBool s (Filter.matches (aimedBy 1) blackCreature Filter.Type.OfChosenPlayer) "somebody else is, at a source the chosen player controls"
+
+    -- CR 109.5's absent "you", the posture every player-referencing atom here
+    -- takes: an aiming object whose controller is unknown names nobody.
+    Spec.it s "an aimer with no controller adds nothing" $ do
+      Spec.assertBool s (not (Filter.matches ((chose 0) {Filter.aimingController = Just Nothing}) loose Filter.Type.OfChosenPlayer)) "no perspective"
+
+  -- CR 702.16i / 702.16k: OfChosenPlayer's two halves and its aimer, for every
+  -- player relating thus to the perspective. `self`'s perspective is player 0,
+  -- who controls `blackCreature`; player 1 owns it.
+  -- CR 702.16k: the same three disjuncts for one player named outright, read
+  -- against no perspective. Player 0 controls `blackCreature`; player 1 owns it.
+  Spec.describe s "OfSpecificPlayer" $ do
+    let ofPlayer n = Filter.Type.OfSpecificPlayer (PlayerId.MkPlayerId n)
+        nobody = Filter.contextFor Teams.none Nothing Nothing
+        loose = blackCreature {Filter.controller = Nothing}
+    Spec.it s "matches what the player controls, or owns while nobody controls it, or aims" $ do
+      Spec.assertBool s (Filter.matches nobody blackCreature (ofPlayer 0)) "controlled by player 0"
+      Spec.assertBool s (not (Filter.matches nobody blackCreature (ofPlayer 1))) "owned by player 1 but controlled elsewhere"
+      Spec.assertBool s (Filter.matches nobody loose (ofPlayer 1)) "owned by player 1, uncontrolled"
+      Spec.assertBool s (not (Filter.matches nobody loose (ofPlayer 2))) "somebody else's card"
+      Spec.assertBool s (Filter.matches nobody {Filter.aimingController = Just (Just (PlayerId.MkPlayerId 2))} loose (ofPlayer 2)) "player 2 is aiming"
+
+  Spec.describe s "OfRelatedPlayer" $ do
+    let opponents = Filter.Type.OfRelatedPlayer PlayerRelation.Opponent
+        from n = Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId n)) Nothing
+        loose = blackCreature {Filter.controller = Nothing}
+    Spec.it s "matches an object an opponent controls, and not one you control" $ do
+      Spec.assertBool s (Filter.matches (from 1) blackCreature opponents) "player 0 controls it, and is player 1's opponent"
+      Spec.assertBool s (not (Filter.matches self blackCreature opponents)) "player 0 controls it, and is the perspective"
+
+    Spec.it s "CR 108.4 matches an object an opponent owns only while nobody controls it" $ do
+      Spec.assertBool s (Filter.matches self loose opponents) "owned by player 1, uncontrolled"
+      Spec.assertBool s (not (Filter.matches (from 1) loose opponents)) "owned by the perspective"
+
+    Spec.it s "CR 702.16k an aiming controller widens the two halves" $ do
+      let aimedBy n = self {Filter.aimingController = Just (Just (PlayerId.MkPlayerId n))}
+      Spec.assertBool s (Filter.matches (aimedBy 1) blackCreature opponents) "an opponent aims a source the perspective controls"
+      Spec.assertBool s (not (Filter.matches (aimedBy 0) blackCreature opponents)) "the perspective aims a source she controls"
+      Spec.assertBool s (Filter.matches (aimedBy 0) loose opponents) "the perspective aims a source an opponent owns and nobody controls"
+
+  Spec.describe s "IsAttacking" $ do
+    Spec.it s "matches a view whose combat status says so" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.attacking = True}) (Filter.Type.IsAttacking Nothing)) "attacking"
+
+    Spec.it s "does not match a creature that is not attacking" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.IsAttacking Nothing))) "not attacking"
+
+    -- CR 109.3: combat status is not a characteristic, so no other axis of
+    -- the view can stand in for it. A 5-power creature is no more attacking
+    -- than a 2-power one.
+    Spec.it s "is independent of every characteristic axis" $ do
+      Spec.assertBool s (not (Filter.matches self devoidBigCreature (Filter.Type.IsAttacking Nothing))) "power does not imply attacking"
+
+    -- CR 506.3: only a creature can attack, and a player is not one.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.IsAttacking Nothing))) "player"
+
+    -- CR 506.5: alone reads its own field; attacking beside another is not alone.
+    Spec.it s "alone matches only a view attacking alone" $ do
+      let alone = Filter.Type.IsAttacking (Just AloneAmong.EveryAttacker)
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.attacking = True, Filter.attackingAlone = Set.singleton AloneAmong.EveryAttacker}) alone) "attacking alone"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attacking = True}) alone)) "attacking beside another"
+
+    -- CR 506.6: alone among its player's attackers is a different group from
+    -- alone among every attacker.
+    Spec.it s "alone among its player's attackers reads its own member" $ do
+      let alone = Filter.Type.IsAttacking (Just AloneAmong.AttackersOfItsPlayer)
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.attacking = True, Filter.attackingAlone = Set.singleton AloneAmong.AttackersOfItsPlayer}) alone) "attacking a player alone"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attacking = True, Filter.attackingAlone = Set.singleton AloneAmong.EveryAttacker}) alone)) "alone, but not among its player's attackers"
+
+  Spec.describe s "IsBlocking" $ do
+    Spec.it s "matches a view whose combat status says so" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.blocking = True}) (Filter.Type.IsBlocking Nothing)) "blocking"
+
+    Spec.it s "does not match a creature that is not blocking" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.IsBlocking Nothing))) "not blocking"
+
+    -- The two combat roles are independent in BOTH directions, which is
+    -- why Labyrinth of Skophos' "attacking or blocking" needs two atoms
+    -- rather than one: CR 508.1k confers the first at the attacker
+    -- declaration and CR 509.1g the second at the blocker declaration,
+    -- and neither says anything about the other.
+    Spec.it s "is not implied by attacking" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attacking = True}) (Filter.Type.IsBlocking Nothing))) "attacking does not imply blocking"
+
+    Spec.it s "does not imply attacking" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.blocking = True}) (Filter.Type.IsAttacking Nothing))) "blocking does not imply attacking"
+
+    -- Labyrinth of Skophos' own filter, over each role in turn.
+    Spec.it s "Or [IsAttacking, IsBlocking] admits either role and rejects a creature in neither" $ do
+      let both = Filter.Type.Or [Filter.Type.IsAttacking Nothing, Filter.Type.IsBlocking Nothing]
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.attacking = True}) both) "attacker"
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.blocking = True}) both) "blocker"
+      Spec.assertBool s (not (Filter.matches self blackCreature both)) "neither"
+
+    -- CR 509.1a: only a creature can be chosen to block, and a player is
+    -- not one.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.IsBlocking Nothing))) "player"
+
+  -- CR 612.1: a text-changing effect applies to "any words or symbols
+  -- printed on that object", and HasSubtype is the only atom that can
+  -- carry a basic land type. Threaded into effects by Resolve.rewriteEffect.
+  Spec.describe s "rewrite" $ do
+    Spec.it s "swaps the named subtype word" $ do
+      Spec.assertEqWith
+        s
+        "Island became Forest"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasSubtype Subtype.Island))
+        (Filter.Type.HasSubtype Subtype.Forest)
+
+    Spec.it s "leaves an unnamed subtype word alone" $ do
+      Spec.assertEqWith
+        s
+        "Wall untouched"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasSubtype Subtype.Wall))
+        (Filter.Type.HasSubtype Subtype.Wall)
+
+    Spec.it s "recurses through And, Or and Not" $ do
+      let before = Filter.Type.And [Filter.Type.Not (Filter.Type.HasSubtype Subtype.Island), Filter.Type.Or [Filter.Type.HasSubtype Subtype.Island, Filter.Type.IsAttacking Nothing]]
+          after = Filter.Type.And [Filter.Type.Not (Filter.Type.HasSubtype Subtype.Forest), Filter.Type.Or [Filter.Type.HasSubtype Subtype.Forest, Filter.Type.IsAttacking Nothing]]
+      Spec.assertEqWith s "every occurrence" (Filter.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] before) after
+
+    -- CR 612.2: Baron Helmut Zemo's "black cards with fifteen or more black
+    -- mana symbols" holds the colour word twice, once outside the Filter.
+    Spec.it s "swaps a threshold exile's colour word in its filter and its tally" $ do
+      let exile c = CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed 15) Comparison.AtLeast 0 (CardTally.ManaSymbolsOf c) (Filter.Type.HasColor c) Zone.Graveyard)
+      Spec.assertEqWith
+        s
+        "black became white twice"
+        (Filter.rewriteComponent [(TextWord.ColorWord Color.Black, TextWord.ColorWord Color.White)] (exile Color.Black))
+        (exile Color.White)
+
+    -- CR 612.1 changes WORDS, and a card type is not a subtype word.
+    Spec.it s "leaves an atom that names no subtype alone" $ do
+      Spec.assertEqWith
+        s
+        "card type untouched"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasCardType CardType.Creature))
+        (Filter.Type.HasCardType CardType.Creature)
+
+    -- CR 702.14a: landwalk "appears within an object's rules text as
+    -- '[type]walk'", so "creature with islandwalk" holds a land-type word one
+    -- level down. No card in the pool filters by a landwalk yet; the
+    -- gameplay-level proof of the same descent is CombatSpec's
+    -- TextChangedLandwalk, which reaches rewriteKeyword through a GRANT.
+    Spec.it s "descends into a keyword's own land type" $ do
+      Spec.assertEqWith
+        s
+        "islandwalk became forestwalk"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Island))))
+        (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Forest)))
+
+    -- CR 702.14a's second clause: the [type] "can also be the card type land
+    -- plus any combination of land types, card types, and/or supertypes". Two
+    -- of CR 702.14c's four shapes carry no subtype word at all, and one carries
+    -- a subtype beside a supertype -- so the swap must reach the Swamp in snow
+    -- swampwalk and nothing in nonbasic landwalk.
+    Spec.it s "leaves a landwalk criterion that names no land type alone" $ do
+      Spec.assertEqWith
+        s
+        "nonbasic landwalk untouched"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Swamp, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.Not (Filter.Type.HasSupertype Supertype.Basic)))))
+        (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.Not (Filter.Type.HasSupertype Supertype.Basic))))
+    Spec.it s "swaps only the land type of a snow swampwalk" $ do
+      Spec.assertEqWith
+        s
+        "snow islandwalk"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Swamp, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.And [Filter.Type.HasSupertype Supertype.Snow, Filter.Type.HasSubtype Subtype.Swamp]))))
+        (Filter.Type.HasKeyword (Keyword.Landwalk (Filter.Type.And [Filter.Type.HasSupertype Supertype.Snow, Filter.Type.HasSubtype Subtype.Island])))
+
+    -- CR 702.29e's "[Type]cycling" is rule 702's OTHER "[type]", and the rule's
+    -- own example is a basic land type: "usually a subtype (as in
+    -- 'mountaincycling')". Nothing in the pool prints typecycling; the arm
+    -- exists because rewriteKeyword classifies every keyword by whether it holds
+    -- a word rather than naming landwalk.
+    Spec.it s "descends into a typecycling criterion too" $ do
+      let cost = Cost.MkCost {Cost.mana = Nothing, Cost.components = []}
+      Spec.assertEqWith
+        s
+        "mountaincycling became islandcycling"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Mountain, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.HasKeyword (Keyword.Cycling (Cycling.MkCycling cost (Just (Filter.Type.HasSubtype Subtype.Mountain))))))
+        (Filter.Type.HasKeyword (Keyword.Cycling (Cycling.MkCycling cost (Just (Filter.Type.HasSubtype Subtype.Island)))))
+
+    -- CR 702.11d's "[quality]" is rule 702's THIRD carrier of a word, and CR
+    -- 612.2 reaches it on the same terms as the two above: the rule changes "a
+    -- creature type word used as a creature type", and a quality naming a
+    -- creature type is one. The pool's one hexproof (Slippery Bogle) carries no
+    -- quality at all, so nothing here changes an answer a card can ask for
+    -- today; the arm exists because rewriteKeyword classifies a keyword by
+    -- whether it holds a word, and after #726 this one does (#733).
+    Spec.it s "descends into a hexproof quality" $ do
+      Spec.assertEqWith
+        s
+        "hexproof from Goblins became hexproof from Zombies"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Hexproof (Just (Filter.Type.HasSubtype Subtype.Goblin)))))
+        (Filter.Type.HasKeyword (Keyword.Hexproof (Just (Filter.Type.HasSubtype Subtype.Zombie))))
+
+    -- Elenda, Saint of Dusk's "hexproof from instants": a card type is not a
+    -- subtype word, so the swap reaches nothing inside it.
+    Spec.it s "leaves a hexproof quality that names no subtype alone" $ do
+      Spec.assertEqWith
+        s
+        "hexproof from instants untouched"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Hexproof (Just (Filter.Type.HasCardType CardType.Instant)))))
+        (Filter.Type.HasKeyword (Keyword.Hexproof (Just (Filter.Type.HasCardType CardType.Instant))))
+
+    -- CR 702.11b's plain hexproof carries no quality at all, which is the
+    -- Nothing the descent has to leave standing rather than invent a filter for.
+    Spec.it s "leaves an unqualified hexproof alone" $ do
+      Spec.assertEqWith
+        s
+        "plain hexproof untouched"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Hexproof Nothing)))
+        (Filter.Type.HasKeyword (Keyword.Hexproof Nothing))
+
+    -- CR 702.16a's "[quality]" is the same carrier one rule along, and CR 612.2
+    -- reaches it on the same terms. Apostle of Purifying Light's quality is a
+    -- colour, so nothing in the pool changes an answer here today; the arm exists
+    -- because rewriteKeyword classifies a keyword by whether it holds a word, and
+    -- this one does. It is a REGRESSION FENCE and not a proof: nothing else in the
+    -- tree observes it, which the PR that landed protection says outright.
+    Spec.it s "descends into a protection quality" $ do
+      Spec.assertEqWith
+        s
+        "protection from Goblins became protection from Zombies"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasSubtype Subtype.Goblin, Protection.spares = Nothing})))
+        (Filter.Type.HasKeyword (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasSubtype Subtype.Zombie, Protection.spares = Nothing}))
+
+    -- The colour Apostle of Purifying Light actually prints: no subtype word
+    -- inside it, so the swap reaches nothing.
+    Spec.it s "leaves a protection quality that names no subtype alone" $ do
+      Spec.assertEqWith
+        s
+        "protection from black untouched"
+        (Filter.rewrite [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Zombie)] (Filter.Type.HasKeyword (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasColor Color.Black, Protection.spares = Nothing})))
+        (Filter.Type.HasKeyword (Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasColor Color.Black, Protection.spares = Nothing}))
+
+  Spec.describe s "DeclaredThisTurn" $ do
+    Spec.it s "matches a view whose history says so" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing))) "attacked"
+
+    Spec.it s "asks one role, not the other" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Blocked Nothing)}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked Nothing))) "blocked"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Blocked Nothing)}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)))) "blocked does not imply attacked"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked Nothing)))) "attacked does not imply blocked"
+
+    -- CR 511.3: ThisCombat reaches only what the combat phase in progress logged.
+    Spec.it s "ThisCombat reaches this combat's declarations alone" $ do
+      let earlier = blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}
+          now = blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisCombat, DeclaredRole.Attacked Nothing)}
+      Spec.assertBool s (not (Filter.matches self earlier (Filter.Type.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Attacked Nothing)))) "an earlier combat's attack"
+      Spec.assertBool s (Filter.matches self now (Filter.Type.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Attacked Nothing))) "this combat's attack"
+      Spec.assertBool s (Filter.matches self now (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing))) "this combat is this turn"
+
+    Spec.it s "does not match a creature that never attacked" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)))) "did not attack"
+
+    -- The two axes are independent in BOTH directions, which is the whole
+    -- reason this atom exists. A creature attacking right now may not have
+    -- been declared this turn (CR 508.4 puts one onto the battlefield
+    -- attacking without it ever having attacked), and one that attacked
+    -- earlier this turn is no longer attacking once CR 511.3 has removed it
+    -- from combat -- which is Relentless Assault's whole case.
+    Spec.it s "is not implied by attacking right now" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attacking = True}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)))) "attacking does not imply attacked"
+
+    Spec.it s "does not imply attacking right now" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) (Filter.Type.IsAttacking Nothing))) "attacked does not imply attacking"
+
+    -- CR 506.3: only a creature can be declared as an attacker, and a
+    -- player is not one.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)))) "player"
+
+  Spec.describe s "DeclaredAttackerThisCombat" $ do
+    Spec.it s "matches a view whose combat record says so" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredAttackerThisCombat = True}) Filter.Type.DeclaredAttackerThisCombat) "declared"
+
+    Spec.it s "does not match a creature nobody declared" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.DeclaredAttackerThisCombat)) "not declared"
+
+    -- Independent of IsAttacking in BOTH directions, which is why the atom
+    -- exists rather than being spelled Not IsAttacking. CR 508.1k makes a
+    -- chosen creature attacking only after CR 508.1j's payment, so mid-payment
+    -- it is declared and not attacking; CR 508.4's creature put onto the
+    -- battlefield attacking is attacking and never declared, and so is one CR
+    -- 506.4 has not yet removed from combat.
+    Spec.it s "is not implied by attacking right now" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attacking = True}) Filter.Type.DeclaredAttackerThisCombat)) "attacking does not imply declared"
+
+    Spec.it s "does not imply attacking right now" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredAttackerThisCombat = True}) (Filter.Type.IsAttacking Nothing))) "declared does not imply attacking"
+
+    -- And independent of the TURN-scoped atom, the distinction CR 500.8's
+    -- additional combat phase makes observable: CR 511.3 empties the combat
+    -- record while the turn's event log stands.
+    Spec.it s "is not the same axis as DeclaredThisTurn" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) Filter.Type.DeclaredAttackerThisCombat)) "attacked this turn does not imply declared this combat"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredAttackerThisCombat = True}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)))) "and the other way round"
+
+    -- CR 506.3: only a creature is ever declared as an attacker.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.DeclaredAttackerThisCombat)) "player"
+
+  Spec.describe s "CountersMovedThisTurn" $ do
+    let putBy pid kind = blackCreature {Filter.countersMovedThisTurn = Map.singleton (Just (PlayerId.MkPlayerId pid), kind) 1}
+        yours = Filter.Type.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.You) (Just CounterKind.PlusOnePlusOne)
+    Spec.it s "CR 122.6a matches a candidate the perspective put the kind on" $ do
+      Spec.assertBool s (Filter.matches self (putBy 0 CounterKind.PlusOnePlusOne) yours) "you put one"
+    Spec.it s "CR 122.6a reads the putter against the perspective" $ do
+      Spec.assertBool s (not (Filter.matches self (putBy 1 CounterKind.PlusOnePlusOne) yours)) "an opponent put it"
+      Spec.assertBool s (Filter.matches self (putBy 1 CounterKind.PlusOnePlusOne) (Filter.Type.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.Opponent) (Just CounterKind.PlusOnePlusOne))) "an opponent's, asked so"
+    Spec.it s "CR 122.1 another kind is not the kind asked" $ do
+      Spec.assertBool s (not (Filter.matches self (putBy 0 CounterKind.MinusOneMinusOne) yours)) "-1/-1"
+    Spec.it s "CR 122.6 a kind of Nothing admits a counter of any kind" $ do
+      Spec.assertBool s (Filter.matches self (putBy 0 CounterKind.Stun) (Filter.Type.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.You) Nothing)) "stun"
+    Spec.it s "counters merely on it were not put this turn" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.counters = Map.singleton CounterKind.PlusOnePlusOne 1}) yours)) "carried in"
+    Spec.it s "is vacuously false with no perspective" $ do
+      Spec.assertBool s (not (Filter.matches noPerspective (putBy 0 CounterKind.PlusOnePlusOne) (Filter.Type.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.AnyPlayer) (Just CounterKind.PlusOnePlusOne)))) "no perspective"
+    Spec.it s "CR 122 a removal is no put, and a put no removal" $ do
+      let removed = blackCreature {Filter.countersMovedThisTurn = Map.singleton (Nothing, CounterKind.Time) 1}
+          timeRemoved = Filter.Type.CountersMovedThisTurn CounterMotion.Removed (Just CounterKind.Time)
+      Spec.assertBool s (Filter.matches noPerspective removed timeRemoved) "a time counter left it"
+      Spec.assertBool s (not (Filter.matches self removed (Filter.Type.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.AnyPlayer) Nothing))) "a removal asked as a put"
+      Spec.assertBool s (not (Filter.matches self (putBy 0 CounterKind.Time) timeRemoved)) "a put asked as a removal"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.countersMovedThisTurn = Map.singleton (Nothing, CounterKind.Stun) 1}) timeRemoved)) "another kind removed"
+
+  Spec.describe s "IsAttackingPlayer" $ do
+    -- A creature attacking the named PLAYER: Parun.Engine.Projection fills
+    -- attackingPlayer only from AttackTarget.OfPlayer, so this is the shape a
+    -- board produces for CR 508.1b's first subject.
+    let attackingPlayer pid = blackCreature {Filter.attacking = True, Filter.attackingPlayer = Just (PlayerId.MkPlayerId pid)}
+        -- CR 508.1b's SECOND subject, which viewOfCharacteristics fills the other
+        -- field for: attacking, attacking no player, and attacking a planeswalker
+        -- the perspective controls.
+        attackingPlaneswalker =
+          blackCreature
+            { Filter.attacking = True,
+              Filter.attackingPlayer = Nothing,
+              Filter.attackingPlaneswalkerController = Just (PlayerId.MkPlayerId 0)
+            }
+
+    Spec.it s "matches a creature attacking the perspective" $ do
+      Spec.assertBool s (Filter.matches self (attackingPlayer 0) (Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You))) "attacking you"
+
+    -- The whole point of the atom: CR 509.1a and CR 802.4a keep "attacking that
+    -- player" apart from "attacking a planeswalker they control", so a creature
+    -- attacking your planeswalker is IsAttacking and is NOT IsAttackingPlayer
+    -- You. Reaching for CR 508.5's defending player (Parun.Engine.Defender) here
+    -- would answer the first assertion the other way.
+    Spec.it s "does not match a creature attacking something other than a player" $ do
+      Spec.assertBool s (not (Filter.matches self attackingPlaneswalker (Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)))) "attacking a planeswalker is not attacking you"
+      Spec.assertBool s (not (Filter.matches self attackingPlaneswalker (Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.Opponent)))) "nor attacking an opponent"
+      Spec.assertBool s (Filter.matches self attackingPlaneswalker (Filter.Type.IsAttacking Nothing)) "but it is still attacking"
+
+    -- CR 109.5: the relation is measured against the perspective, so one board
+    -- answers both ways depending on who asks. `self` is player 0.
+    Spec.it s "reads the relation against the perspective" $ do
+      Spec.assertBool s (not (Filter.matches self (attackingPlayer 1) (Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)))) "attacking someone else is not attacking you"
+      Spec.assertBool s (Filter.matches self (attackingPlayer 1) (Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.Opponent))) "it is attacking an opponent"
+
+    -- HeldBy's posture, and demanded even of AnyPlayer for its reason: a
+    -- match nothing framed has no CR 109.5 "you" to relate the attacked player
+    -- to, and answering off the one relation that does not read one would make
+    -- the atom mean different things by relation.
+    Spec.it s "is vacuously false with no perspective" $ do
+      Spec.assertBool s (not (Filter.matches noPerspective (attackingPlayer 0) (Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)))) "no perspective"
+
+    Spec.it s "does not match a creature in no combat" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)))) "not attacking"
+
+    -- CR 506.3: a player attacks nothing, so Parun.Engine.Filter.playerView leaves
+    -- the field Nothing and this is vacuously false for a player candidate, as
+    -- IsAttacking is.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)))) "player"
+
+    -- CR 303.4b: NamedBySource Enchanted reads the player the context's source
+    -- enchants, not the perspective; unfilled, it names nobody.
+    Spec.it s "NamedBySource Enchanted reads the source's enchanted player" $ do
+      let enchanting n = self {Filter.sourcePlayers = Map.singleton SourcePlayer.Enchanted (Set.singleton (PlayerId.MkPlayerId n))}
+          atom = Filter.Type.IsAttackingPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted)
+      Spec.assertBool s (Filter.matches (enchanting 1) (attackingPlayer 1) atom) "attacking the enchanted player"
+      Spec.assertBool s (not (Filter.matches (enchanting 2) (attackingPlayer 1) atom)) "attacking another player"
+      Spec.assertBool s (not (Filter.matches self (attackingPlayer 1) atom)) "no enchanted player in the context"
+      Spec.assertBool s (not (Filter.matches (enchanting 0) attackingPlaneswalker atom)) "attacking the enchanted player's planeswalker"
+
+  Spec.describe s "IsAttackingPlaneswalker" $ do
+    -- CR 508.1b's second subject: attacking, attacking no PLAYER, and the
+    -- planeswalker it is attacking is controlled by `pid`. Parun.Engine.Projection
+    -- fills the two fields off the same map's arms, so they are never both Just.
+    let attackingPlaneswalkerOf pid =
+          blackCreature
+            { Filter.attacking = True,
+              Filter.attackingPlaneswalkerController = Just (PlayerId.MkPlayerId pid)
+            }
+        attackingPlayer pid = blackCreature {Filter.attacking = True, Filter.attackingPlayer = Just (PlayerId.MkPlayerId pid)}
+
+    Spec.it s "matches a creature attacking a planeswalker the perspective controls" $ do
+      Spec.assertBool s (Filter.matches self (attackingPlaneswalkerOf 0) (Filter.Type.IsAttackingPlaneswalker PlayerRelation.You)) "attacking your planeswalker"
+
+    -- The point of the atom's PlayerRelation, and the reading a defender-blind
+    -- implementation gets wrong: CR 508.1b names who CONTROLS the attacked
+    -- planeswalker, so the same attacking creature answers one way for its
+    -- controller's seat and the other way for a bystander's. `self` is player 0.
+    Spec.it s "reads the relation against the perspective" $ do
+      Spec.assertBool s (not (Filter.matches self (attackingPlaneswalkerOf 1) (Filter.Type.IsAttackingPlaneswalker PlayerRelation.You))) "someone else's planeswalker is not yours"
+      Spec.assertBool s (Filter.matches self (attackingPlaneswalkerOf 1) (Filter.Type.IsAttackingPlaneswalker PlayerRelation.Opponent)) "it is an opponent's"
+      Spec.assertBool s (Filter.matches self (attackingPlaneswalkerOf 1) (Filter.Type.IsAttacking Nothing)) "and it is attacking either way"
+
+    -- The other half of CR 509.1a's split, from this atom's side: the two subjects
+    -- are disjoint, so a creature attacking a PLAYER is not attacking a
+    -- planeswalker however squarely that player is its defending player (CR
+    -- 508.5).
+    Spec.it s "does not match a creature attacking a player" $ do
+      Spec.assertBool s (not (Filter.matches self (attackingPlayer 0) (Filter.Type.IsAttackingPlaneswalker PlayerRelation.You))) "attacking you is not attacking your planeswalker"
+      Spec.assertBool s (not (Filter.matches self (attackingPlayer 0) (Filter.Type.IsAttackingPlaneswalker PlayerRelation.AnyPlayer))) "nor anyone's"
+
+    -- IsAttackingPlayer's posture, and for its reason: CR 109.5's "you" is what
+    -- the match is framed by, so AnyPlayer demands one too.
+    Spec.it s "is vacuously false with no perspective" $ do
+      Spec.assertBool s (not (Filter.matches noPerspective (attackingPlaneswalkerOf 0) (Filter.Type.IsAttackingPlaneswalker PlayerRelation.AnyPlayer))) "no perspective"
+
+    -- CR 506.4c: a creature whose planeswalker left combat stays an attacking
+    -- creature attacking nothing, which is the view with both fields Nothing.
+    Spec.it s "does not match a creature attacking nothing at all" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attacking = True}) (Filter.Type.IsAttackingPlaneswalker PlayerRelation.AnyPlayer))) "attacking nothing"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.IsAttackingPlaneswalker PlayerRelation.AnyPlayer))) "not attacking"
+
+    -- CR 506.3: a player attacks nothing, so Parun.Engine.Filter.playerView leaves
+    -- the field Nothing, as it does for IsAttackingPlayer.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.IsAttackingPlaneswalker PlayerRelation.AnyPlayer))) "player"
+
+  Spec.describe s "IsAttackingBattle" $ do
+    -- CR 508.1b's third subject: attacking, attacking no PLAYER and no
+    -- PLANESWALKER, and the battle it is attacking is protected by `pid`.
+    -- Parun.Engine.Projection fills the three fields off the same map's three arms,
+    -- so no two of them are ever Just at once.
+    let attackingBattleOf pid =
+          blackCreature
+            { Filter.attacking = True,
+              Filter.attackingBattleProtector = Just (PlayerId.MkPlayerId pid)
+            }
+        attackingPlayer pid = blackCreature {Filter.attacking = True, Filter.attackingPlayer = Just (PlayerId.MkPlayerId pid)}
+        attackingPlaneswalkerOf pid = blackCreature {Filter.attacking = True, Filter.attackingPlaneswalkerController = Just (PlayerId.MkPlayerId pid)}
+
+    Spec.it s "matches a creature attacking a battle the perspective protects" $ do
+      Spec.assertBool s (Filter.matches self (attackingBattleOf 0) (Filter.Type.IsAttackingBattle PlayerRelation.You)) "attacking your battle"
+
+    -- CR 310.9d is what makes the seat compared the PROTECTOR: the same attacking
+    -- creature answers one way for the protector and the other for anybody else,
+    -- the battle's own controller included. `self` is player 0.
+    Spec.it s "reads the relation against the perspective" $ do
+      Spec.assertBool s (not (Filter.matches self (attackingBattleOf 1) (Filter.Type.IsAttackingBattle PlayerRelation.You))) "a battle someone else protects is not yours"
+      Spec.assertBool s (Filter.matches self (attackingBattleOf 1) (Filter.Type.IsAttackingBattle PlayerRelation.Opponent)) "it is an opponent's"
+      Spec.assertBool s (Filter.matches self (attackingBattleOf 1) (Filter.Type.IsAttacking Nothing)) "and it is attacking either way"
+
+    -- CR 509.1a's three subjects are disjoint, from this atom's side: neither of
+    -- the other two arms of AttackTarget answers this one.
+    Spec.it s "does not match a creature attacking a player or a planeswalker" $ do
+      Spec.assertBool s (not (Filter.matches self (attackingPlayer 0) (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "attacking you is not attacking your battle"
+      Spec.assertBool s (not (Filter.matches self (attackingPlaneswalkerOf 0) (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "nor is attacking your planeswalker"
+
+    -- IsAttackingPlayer's posture, and for its reason: CR 109.5's "you" is what
+    -- the match is framed by, so AnyPlayer demands one too.
+    Spec.it s "is vacuously false with no perspective" $ do
+      Spec.assertBool s (not (Filter.matches noPerspective (attackingBattleOf 0) (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "no perspective"
+
+    -- CR 506.4c for a battle, and CR 310.11's mid-repair designation: both leave
+    -- the field Nothing, and an attacking creature with nothing to read is not
+    -- attacking a battle anybody protects.
+    Spec.it s "does not match a creature attacking nothing at all" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attacking = True}) (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "attacking nothing"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "not attacking"
+
+    -- CR 506.3: a player attacks nothing, so Parun.Engine.Filter.playerView leaves
+    -- the field Nothing, as it does for the two atoms above.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "player"
+
+  Spec.describe s "DeclaredAttackedThisCombat" $ do
+    Spec.it s "matches a view whose combat record says so" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredAttackedBy = Set.singleton (PlayerId.MkPlayerId 1)}) (Filter.Type.DeclaredAttackedThisCombat Nothing)) "declared attacked"
+
+    Spec.it s "does not match a permanent nobody was declared attacking" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.DeclaredAttackedThisCombat Nothing))) "not declared attacked"
+
+    -- The two halves of Combat's declaration record, and independent in BOTH
+    -- directions: CR 508.1a's subject is the attacking creature and CR 508.3b's
+    -- is what it was declared attacking, and CR 508.1b lets no creature be both
+    -- at once.
+    Spec.it s "is not the attacker half of the same record" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredAttackerThisCombat = True}) (Filter.Type.DeclaredAttackedThisCombat Nothing))) "declared attacker does not imply declared attacked"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredAttackedBy = Set.singleton (PlayerId.MkPlayerId 1)}) Filter.Type.DeclaredAttackerThisCombat)) "and the other way round"
+
+    -- CR 508.3b's subject list is "a player, planeswalker, or battle", so unlike
+    -- every other combat atom this one really does answer for a player -- off the
+    -- field Parun.Engine.Count.playerView fills from the board, which this
+    -- hand-built view sets directly.
+    Spec.it s "a player candidate answers rather than being vacuously false" $ do
+      Spec.assertBool s (Filter.matches self (aPlayer {Filter.declaredAttackedBy = Set.singleton (PlayerId.MkPlayerId 1)}) (Filter.Type.DeclaredAttackedThisCombat Nothing)) "player attacked"
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.DeclaredAttackedThisCombat Nothing))) "player nobody attacked"
+
+    -- CR 805.10c: with a slot, only the attacking players it binds count, so a
+    -- teammate's declaration does not answer for the slot's player.
+    Spec.it s "a slot narrows it to the attacking players the slot binds" $ do
+      let byBob = blackCreature {Filter.declaredAttackedBy = Set.singleton (PlayerId.MkPlayerId 1)}
+          slot = SlotName.MkSlotName (Text.pack "thatAttackingPlayer")
+          binding pid = self {Filter.slotPlayers = Map.singleton slot (Set.singleton (PlayerId.MkPlayerId pid))}
+      Spec.assertBool s (Filter.matches (binding 1) byBob (Filter.Type.DeclaredAttackedThisCombat (Just slot))) "declared by the bound player"
+      Spec.assertBool s (not (Filter.matches (binding 2) byBob (Filter.Type.DeclaredAttackedThisCombat (Just slot)))) "declared by another attacking player"
+      Spec.assertBool s (not (Filter.matches self byBob (Filter.Type.DeclaredAttackedThisCombat (Just slot)))) "slot binds no one"
+
+  Spec.describe s "DeclaredBlockerThisCombat" $ do
+    Spec.it s "matches a view whose combat record says so" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredBlockerThisCombat = True}) Filter.Type.DeclaredBlockerThisCombat) "declared"
+
+    Spec.it s "does not match a creature nobody declared" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.DeclaredBlockerThisCombat)) "not declared"
+
+    -- CR 509.1g against CR 509.1f: the pair above's independence, on the
+    -- blocking side.
+    Spec.it s "is not implied by blocking right now" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.blocking = True}) Filter.Type.DeclaredBlockerThisCombat)) "blocking does not imply declared"
+
+    Spec.it s "does not imply blocking right now" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredBlockerThisCombat = True}) (Filter.Type.IsBlocking Nothing))) "declared does not imply blocking"
+
+    -- CR 508 and CR 509 are two turn-based actions, so the two atoms are two
+    -- axes -- which is what makes Hollow Warrior's criterion a conjunction of
+    -- two Nots rather than one atom meaning "in combat".
+    Spec.it s "is a separate axis from the attacking declaration" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredAttackerThisCombat = True}) Filter.Type.DeclaredBlockerThisCombat)) "attacker does not imply blocker"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredBlockerThisCombat = True}) Filter.Type.DeclaredAttackerThisCombat)) "and the other way round"
+
+    -- CR 506.3 again, for CR 509.1a's half.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.DeclaredBlockerThisCombat)) "player"
+
+  Spec.describe s "BeforeMove" $ do
+    let before = ObjectId.MkObjectId 1
+        now = ObjectId.MkObjectId 2
+        moved = blackCreature {Filter.identity = Just now, Filter.beforeMoveView = Just blackCreature {Filter.identity = Just before}}
+    Spec.it s "asks the nest of what the candidate was, not of the candidate" $ do
+      Spec.assertBool s (Filter.matches self moved (Filter.Type.BeforeMove (Filter.Type.IsObject before))) "the earlier object"
+      Spec.assertBool s (not (Filter.matches self moved (Filter.Type.BeforeMove (Filter.Type.IsObject now)))) "not the object it is now"
+    Spec.it s "is false of a candidate no move made" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.BeforeMove (Filter.Type.And [])))) "no earlier object"
+    Spec.it s "reaches a slot and a word inside the nest" $ do
+      let slot = SlotName.MkSlotName (Text.pack "sacrificed")
+          nested = Filter.Type.BeforeMove (Filter.Type.IsBound slot)
+          swapped = Filter.rewrite [(TextWord.SubtypeWord Subtype.Aura, TextWord.SubtypeWord Subtype.Equipment)] (Filter.Type.BeforeMove (Filter.Type.HasSubtype Subtype.Aura))
+      Spec.assertEqWith s "the slot the nest names" (Filter.boundSlots nested) (Set.singleton slot)
+      Spec.assertEqWith s "baked in place" (Filter.bakeBound Map.empty (Map.singleton slot (Set.singleton before)) Map.empty (const Nothing) nested) (Filter.Type.BeforeMove (Filter.Type.Or [Filter.Type.IsObject before]))
+      Spec.assertEqWith s "the subtype word is swapped" swapped (Filter.Type.BeforeMove (Filter.Type.HasSubtype Subtype.Equipment))
+
+  Spec.describe s "LeftLibraryThisTurn" $ do
+    Spec.it s "matches a view whose history says so" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.leftLibraryThisTurn = Set.singleton LibraryDeparture.Milled}) (Filter.Type.LeftLibraryThisTurn LibraryDeparture.Milled)) "milled"
+
+    Spec.it s "does not match a card that reached the graveyard another way" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.LeftLibraryThisTurn LibraryDeparture.Milled))) "not milled"
+
+    -- The parameter is read: a card drawn this turn was not milled, and the reverse.
+    Spec.it s "tells a draw from a mill" $ do
+      let drawn = blackCreature {Filter.leftLibraryThisTurn = Set.singleton LibraryDeparture.Drawn}
+          milled = blackCreature {Filter.leftLibraryThisTurn = Set.singleton LibraryDeparture.Milled}
+      Spec.assertBool s (Filter.matches self drawn (Filter.Type.LeftLibraryThisTurn LibraryDeparture.Drawn)) "drawn"
+      Spec.assertBool s (not (Filter.matches self drawn (Filter.Type.LeftLibraryThisTurn LibraryDeparture.Milled))) "drawn is not milled"
+      Spec.assertBool s (not (Filter.matches self milled (Filter.Type.LeftLibraryThisTurn LibraryDeparture.Drawn))) "milled is not drawn"
+
+    -- Independent of the OTHER look-back atom, which reads the same log for a
+    -- different entry: a milled card was never declared as an attacker.
+    Spec.it s "is not implied by having attacked" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) (Filter.Type.LeftLibraryThisTurn LibraryDeparture.Milled))) "attacked does not imply milled"
+
+    -- CR 701.17a mills CARDS, and a player is not one.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.LeftLibraryThisTurn LibraryDeparture.Milled))) "player"
+
+  -- CR 702.122d / 702.196b, the one atom answered off the CONTEXT's gathered
+  -- sets rather than off the candidate's own view: a prohibition is another
+  -- permanent's static ability, and Parun.Engine.Cost.tapCandidates is the one
+  -- caller that gathers it.
+  Spec.describe s "CantPayKeywordCost" $ do
+    let prohibiting part oid = self {Filter.cantPayKeywordCost = Map.singleton part (Set.singleton (ObjectId.MkObjectId oid))}
+    Spec.it s "matches a candidate the context's set names" $ do
+      Spec.assertBool s (Filter.matches (prohibiting KeywordCostPart.Crew 7) blackCreature (Filter.Type.CantPayKeywordCost KeywordCostPart.Crew)) "prohibited"
+
+    -- The set names ANOTHER object, so the atom is about which id it holds and
+    -- not about the set being non-empty.
+    Spec.it s "does not match a candidate the set does not name" $ do
+      Spec.assertBool s (not (Filter.matches (prohibiting KeywordCostPart.Crew 8) blackCreature (Filter.Type.CantPayKeywordCost KeywordCostPart.Crew))) "someone else is prohibited"
+
+    -- The part is asked too: a creature that can't crew can still be beamed up.
+    Spec.it s "does not match a candidate another part's set names" $ do
+      Spec.assertBool s (not (Filter.matches (prohibiting KeywordCostPart.Crew 7) blackCreature (Filter.Type.CantPayKeywordCost KeywordCostPart.BeamMeUp))) "another part"
+
+    -- The vacuous direction, which every caller but one takes: an unfilled set
+    -- leaves the atom False, so `Not (CantPayKeywordCost _)` admits the candidate.
+    Spec.it s "is vacuously false where the context gathered nothing" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.CantPayKeywordCost KeywordCostPart.Crew))) "nothing gathered"
+
+    -- Both rules prohibit a CREATURE, and a player is not one.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches (prohibiting KeywordCostPart.Crew 7) aPlayer (Filter.Type.CantPayKeywordCost KeywordCostPart.Crew))) "player"
+
+  -- CR 702.122c relates TWO objects, which is why this atom reads a view field
+  -- and the context together rather than one flag. Vehicle 11 is the source on
+  -- every case below and Vehicle 12 the one the candidate crewed instead, so
+  -- "crewed it" and "crewed a Vehicle" answer differently here.
+  Spec.describe s "CrewedThisTurn" $ do
+    let crewedBy ns = blackCreature {Filter.crewedThisTurn = Set.fromList (fmap ObjectId.MkObjectId ns)}
+        asked n = self {Filter.source = Just (ObjectId.MkObjectId n)}
+
+    Spec.it s "matches a creature that crewed the source this turn" $ do
+      Spec.assertBool s (Filter.matches (asked 11) (crewedBy [11]) (Filter.Type.CrewedThisTurn Actor.Candidate)) "crewed it"
+
+    Spec.it s "does not match a creature that crewed another Vehicle" $ do
+      Spec.assertBool s (not (Filter.matches (asked 11) (crewedBy [12]) (Filter.Type.CrewedThisTurn Actor.Candidate))) "crewed something else"
+
+    Spec.it s "does not match a creature that crewed nothing" $ do
+      Spec.assertBool s (not (Filter.matches (asked 11) blackCreature (Filter.Type.CrewedThisTurn Actor.Candidate))) "crewed nothing"
+
+    -- Membership and not one crewing: CR 702.122c's relation admits a creature
+    -- that paid for two crew abilities this turn, and each Vehicle asks for
+    -- itself.
+    Spec.it s "matches on any of several crewings" $ do
+      Spec.assertBool s (Filter.matches (asked 11) (crewedBy [11, 12]) (Filter.Type.CrewedThisTurn Actor.Candidate)) "the first Vehicle"
+      Spec.assertBool s (Filter.matches (asked 12) (crewedBy [11, 12]) (Filter.Type.CrewedThisTurn Actor.Candidate)) "and the second"
+
+    -- The vacuous direction: with no source there is no "it" for the relation's
+    -- other end, whatever the candidate crewed.
+    Spec.it s "is vacuously false where the context has no source" $ do
+      Spec.assertBool s (not (Filter.matches self (crewedBy [11]) (Filter.Type.CrewedThisTurn Actor.Candidate))) "no source"
+
+    -- CR 702.122b crews with a CREATURE, and a player is not one.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches (asked 11) aPlayer (Filter.Type.CrewedThisTurn Actor.Candidate))) "player"
+
+    -- The Source crewer turns the relation round: creature 11 is the source,
+    -- the candidate a Vehicle it crewed or not, read off the context.
+    Spec.it s "a Source crewer matches a Vehicle the source crewed this turn" $ do
+      let crewing ns = (asked 11) {Filter.sourceCrewed = Set.fromList (fmap ObjectId.MkObjectId ns)}
+          vehicle n = blackCreature {Filter.identity = Just (ObjectId.MkObjectId n)}
+          byIt = Filter.Type.CrewedThisTurn Actor.Source
+      Spec.assertBool s (Filter.matches (crewing [12]) (vehicle 12) byIt) "crewed by it"
+      Spec.assertBool s (not (Filter.matches (crewing [13]) (vehicle 12) byIt)) "it crewed another Vehicle"
+      Spec.assertBool s (not (Filter.matches (asked 11) (vehicle 12) byIt)) "it crewed nothing"
+      Spec.assertBool s (not (Filter.matches (crewing [12]) (crewedBy [11]) byIt)) "the candidate crewed it instead"
+
+  -- CR 702.51c relates TWO objects, the sibling above's shape: object 21 is the
+  -- source on every case below and object 22 the one the candidate convoked
+  -- instead, so "convoked it" and "convoked a spell" answer differently here.
+  -- The set holds both a spell and the permanent it became, which is what
+  -- Parun.Engine.Count.convokedThisTurn puts in it.
+  Spec.describe s "ConvokedSourceThisTurn" $ do
+    let convokedBy ns = blackCreature {Filter.convokedThisTurn = Set.fromList (fmap ObjectId.MkObjectId ns)}
+        asked n = self {Filter.source = Just (ObjectId.MkObjectId n)}
+
+    Spec.it s "matches a creature that convoked the source this turn" $ do
+      Spec.assertBool s (Filter.matches (asked 21) (convokedBy [21]) Filter.Type.ConvokedSourceThisTurn) "convoked it"
+
+    Spec.it s "does not match a creature that convoked another spell" $ do
+      Spec.assertBool s (not (Filter.matches (asked 21) (convokedBy [22]) Filter.Type.ConvokedSourceThisTurn)) "convoked something else"
+
+    Spec.it s "does not match a creature that convoked nothing" $ do
+      Spec.assertBool s (not (Filter.matches (asked 21) blackCreature Filter.Type.ConvokedSourceThisTurn)) "convoked nothing"
+
+    -- Membership and not one convoking: rule 702.51c's relation admits a
+    -- creature that convoked two spells this turn, and each asks for itself.
+    Spec.it s "matches on any of several convokings" $ do
+      Spec.assertBool s (Filter.matches (asked 21) (convokedBy [21, 22]) Filter.Type.ConvokedSourceThisTurn) "the first spell"
+      Spec.assertBool s (Filter.matches (asked 22) (convokedBy [21, 22]) Filter.Type.ConvokedSourceThisTurn) "and the second"
+
+    -- The vacuous direction: with no source there is no "it" for the relation's
+    -- other end, whatever the candidate convoked.
+    Spec.it s "is vacuously false where the context has no source" $ do
+      Spec.assertBool s (not (Filter.matches self (convokedBy [21]) Filter.Type.ConvokedSourceThisTurn)) "no source"
+
+    -- CR 702.51a taps a CREATURE, and a player is not one.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches (asked 21) aPlayer Filter.Type.ConvokedSourceThisTurn)) "player"
+
+  -- CR 702.171c, the CrewedThisTurn group's shape: Mount 31 is the source
+  -- and Mount 32 the one the candidate saddled instead. The last case is the
+  -- separation from crew, in both directions.
+  Spec.describe s "SaddledSourceThisTurn" $ do
+    let saddledBy ns = blackCreature {Filter.saddledThisTurn = Set.fromList (fmap ObjectId.MkObjectId ns)}
+        asked n = self {Filter.source = Just (ObjectId.MkObjectId n)}
+
+    Spec.it s "matches a creature that saddled the source this turn" $ do
+      Spec.assertBool s (Filter.matches (asked 31) (saddledBy [31]) Filter.Type.SaddledSourceThisTurn) "saddled it"
+
+    Spec.it s "does not match a creature that saddled another Mount" $ do
+      Spec.assertBool s (not (Filter.matches (asked 31) (saddledBy [32]) Filter.Type.SaddledSourceThisTurn)) "saddled something else"
+
+    Spec.it s "is vacuously false where the context has no source" $ do
+      Spec.assertBool s (not (Filter.matches self (saddledBy [31]) Filter.Type.SaddledSourceThisTurn)) "no source"
+
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches (asked 31) aPlayer Filter.Type.SaddledSourceThisTurn)) "player"
+
+    Spec.it s "saddling is not crewing, nor crewing saddling" $ do
+      Spec.assertBool s (not (Filter.matches (asked 31) (saddledBy [31]) (Filter.Type.CrewedThisTurn Actor.Candidate))) "a saddler did not crew it"
+      Spec.assertBool s (not (Filter.matches (asked 31) (blackCreature {Filter.crewedThisTurn = Set.singleton (ObjectId.MkObjectId 31)}) Filter.Type.SaddledSourceThisTurn)) "a crewer did not saddle it"
+
+  Spec.describe s "DealtDamageThisTurn" $ do
+    Spec.it s "matches a view whose history says so" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.dealtDamageThisTurn = [aDamage]}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1)) "damaged"
+
+    Spec.it s "does not match a creature nothing has damaged" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1))) "not damaged"
+
+    -- Independent of the two other look-back atoms, which read the same log for
+    -- different entries: CR 510.1a has an attacker deal combat damage, but being
+    -- declared as one is not being dealt any.
+    Spec.it s "is not implied by having attacked" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1))) "attacked does not imply damaged"
+
+    -- CR 120.1 lets a player be dealt damage, so this atom is not vacuous for a
+    -- player the way the two above are: the fold reads the same field for either
+    -- shape of candidate, and Filter.playerView's False is a default a caller
+    -- with a board overwrites (Parun.Engine.Count.playerView). Parun.DamageSpec's
+    -- Needle Drop case is where a real board fills it.
+    -- Aegar, the Freezing Flame's "a Giant, Wizard, or spell you controlled":
+    -- each source as it dealt the damage, off the event's riders, and "you"
+    -- the perspective's.
+    Spec.it s "a source filter reads the source as it dealt the damage" $ do
+      let byYourSpell = Filter.Type.DealtDamageThisTurn Nothing (Just (Filter.Type.And [Filter.Type.IsInZone Zone.Stack, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])) False 1
+          byWizard = Filter.Type.DealtDamageThisTurn Nothing (Just (Filter.Type.HasSubtype Subtype.Wizard)) False 1
+          dealt ev = blackCreature {Filter.dealtDamageThisTurn = [ev]}
+      Spec.assertBool s (Filter.matches self (dealt aDamage {DamageEvent.dealtFromZone = Just Zone.Stack}) byYourSpell) "your spell"
+      Spec.assertBool s (not (Filter.matches other (dealt aDamage {DamageEvent.dealtFromZone = Just Zone.Stack}) byYourSpell)) "someone else's spell"
+      Spec.assertBool s (not (Filter.matches self (dealt aDamage) byYourSpell)) "your creature"
+      Spec.assertBool s (Filter.matches self (dealt aDamage {DamageEvent.dealtByCreatureTypes = Set.singleton Subtype.Wizard}) byWizard) "a Wizard"
+      Spec.assertBool s (not (Filter.matches self (dealt aDamage) byWizard)) "not a Wizard"
+
+    -- CR 120.10: Maarika, Brutal Gladiator's "was dealt excess damage this turn".
+    Spec.it s "an excess flag admits only damage with an excess" $ do
+      let excess = Filter.Type.DealtDamageThisTurn Nothing Nothing True 1
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.dealtDamageThisTurn = [aDamage {DamageEvent.excess = 1}]}) excess) "excess"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.dealtDamageThisTurn = [aDamage]}) excess)) "no excess"
+
+    Spec.it s "reads the same field for a player candidate" $ do
+      Spec.assertBool s (Filter.matches self (aPlayer {Filter.dealtDamageThisTurn = [aDamage]}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1)) "a damaged player"
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1))) "and an undamaged one"
+
+    -- CR 120.1: Admiral Beckett Brass's "by three or more Pirates" counts
+    -- sources, each once however many events it dealt (a double striker).
+    Spec.it s "a source count counts distinct sources" $ do
+      let from n = aDamage {DamageEvent.source = ObjectId.MkObjectId n}
+          dealt = aPlayer {Filter.dealtDamageThisTurn = [from 31, from 31, from 33]}
+      Spec.assertBool s (Filter.matches self dealt (Filter.Type.DealtDamageThisTurn Nothing Nothing False 2)) "two sources"
+      Spec.assertBool s (not (Filter.matches self dealt (Filter.Type.DealtDamageThisTurn Nothing Nothing False 3))) "not three"
+
+  -- CR 110.2: the controller's own view, off the Context's playerViews.
+  Spec.describe s "HeldByMatching" $ do
+    Spec.it s "matches the holder's player view" $ do
+      let lost = Filter.Type.HeldByMatching Holder.Controller Filter.Type.LostLifeThisTurn
+          withViews v = self {Filter.playerViews = Map.singleton (PlayerId.MkPlayerId 0) v}
+          mine = blackCreature {Filter.controller = Just (PlayerId.MkPlayerId 0)}
+      Spec.assertBool s (Filter.matches (withViews aPlayer {Filter.lostLifeThisTurn = True}) mine lost) "a controller who lost life"
+      Spec.assertBool s (not (Filter.matches (withViews aPlayer) mine lost)) "one who did not"
+      Spec.assertBool s (not (Filter.matches self mine lost)) "no view of the controller"
+
+  -- CR 119.3: the field Parun.Engine.Count.playerView fills; the Rix Maadi
+  -- Guildmage and Papalymo Totolymo scenarios are where a real board fills it.
+  Spec.describe s "LostLifeThisTurn" $ do
+    Spec.it s "reads the player view's field" $ do
+      Spec.assertBool s (Filter.matches self (aPlayer {Filter.lostLifeThisTurn = True}) Filter.Type.LostLifeThisTurn) "a player who lost life"
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.LostLifeThisTurn)) "and one who did not"
+
+    Spec.it s "is not implied by being dealt damage" $ do
+      Spec.assertBool s (not (Filter.matches self (aPlayer {Filter.dealtDamageThisTurn = [aDamage]}) Filter.Type.LostLifeThisTurn)) "dealt damage"
+
+  -- CR 120.1, the CrewedThisTurn group's split: object 31 is the source,
+  -- player 0 the perspective, and player 1 someone else. Parun.DamageSpec's
+  -- Brine Hag and Reciprocate cases are where a real board fills the field.
+  Spec.describe s "DealtDamageTo" $ do
+    let damaged rs = blackCreature {Filter.dealtDamageTo = Set.fromList (fmap (\r -> (r, DamageKind.Noncombat, Set.empty, False)) rs)}
+        asked n = self {Filter.source = Just (ObjectId.MkObjectId n)}
+        to party = Filter.Type.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = party, DealtDamageTo.kind = Nothing, DealtDamageTo.window = Lookback.ThisTurn, DealtDamageTo.dealer = Actor.Candidate}
+        toSource = to DamagedParty.Source
+        toYou = to (DamagedParty.Related PlayerRelation.You)
+        toOpponent = to (DamagedParty.Related PlayerRelation.Opponent)
+        it_ = SlotName.MkSlotName (Text.pack "it")
+        toIt = to (DamagedParty.InSlot it_)
+        boundTo ns = self {Filter.slotObjects = Map.singleton it_ (Set.fromList (fmap ObjectId.MkObjectId ns))}
+        player n = Recipient.ToPlayer (PlayerId.MkPlayerId n)
+        creature n = Recipient.ToCreature (ObjectId.MkObjectId n)
+
+    -- CR 603.10a: the object a slot binds -- a dies trigger's departed creature.
+    Spec.it s "matches a creature that dealt damage to the object a slot binds" $ do
+      Spec.assertBool s (Filter.matches (boundTo [33]) (damaged [creature 33]) toIt) "damaged it"
+      Spec.assertBool s (not (Filter.matches (boundTo [33]) (damaged [creature 34]) toIt)) "damaged something else"
+      Spec.assertBool s (not (Filter.matches self (damaged [creature 33]) toIt)) "nothing bound"
+      Spec.assertBool s (not (Filter.matches (boundTo [33]) (damaged [player 0]) toIt)) "a player is not the bound object"
+
+    -- CR 510.2: combat damage alone, Witch-king of Angmar's narrowing.
+    Spec.it s "a combat kind admits only combat damage" $ do
+      let combatToYou = Filter.Type.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = DamagedParty.Related PlayerRelation.You, DealtDamageTo.kind = Just DamageKind.Combat, DealtDamageTo.window = Lookback.ThisTurn, DealtDamageTo.dealer = Actor.Candidate}
+          dealt k = blackCreature {Filter.dealtDamageTo = Set.singleton (player 0, k, Set.empty, False)}
+      Spec.assertBool s (Filter.matches self (dealt DamageKind.Combat) combatToYou) "combat damage"
+      Spec.assertBool s (not (Filter.matches self (dealt DamageKind.Noncombat) combatToYou)) "noncombat damage"
+      Spec.assertBool s (Filter.matches self (dealt DamageKind.Combat) toYou) "and any damage admits combat"
+
+    -- CR 120.1: Palladia-Mors, the Ruiner's "dealt damage", to anything at all.
+    Spec.it s "the Anyone party admits every recipient" $ do
+      let toAnyone = to DamagedParty.Anyone
+      Spec.assertBool s (Filter.matches self (damaged [creature 33]) toAnyone) "a creature"
+      Spec.assertBool s (Filter.matches self (damaged [player 1]) toAnyone) "a player"
+      Spec.assertBool s (not (Filter.matches self blackCreature toAnyone)) "nothing"
+
+    -- CR 400.7: an earlier turn's damage counts only as this object.
+    Spec.it s "AsThisObject adds the earlier turns' damage" $ do
+      let ever = Filter.Type.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = DamagedParty.Anyone, DealtDamageTo.kind = Nothing, DealtDamageTo.window = Lookback.AsThisObject, DealtDamageTo.dealer = Actor.Candidate}
+          earlier = blackCreature {Filter.dealtDamageEarlier = Set.singleton (player 1, DamageKind.Combat, Set.empty)}
+      Spec.assertBool s (Filter.matches self earlier ever) "an earlier turn's"
+      Spec.assertBool s (Filter.matches self (damaged [creature 33]) ever) "this turn's"
+      Spec.assertBool s (not (Filter.matches self earlier (to DamagedParty.Anyone))) "this turn only"
+
+    -- CR 506.1: Glen Elendra's "this combat", the combat phase's damage alone.
+    Spec.it s "ThisCombat admits only the combat phase's damage" $ do
+      let thisCombat = Filter.Type.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = DamagedParty.Anyone, DealtDamageTo.kind = Nothing, DealtDamageTo.window = Lookback.ThisCombat, DealtDamageTo.dealer = Actor.Candidate}
+          dealt during = blackCreature {Filter.dealtDamageTo = Set.singleton (player 1, DamageKind.Combat, Set.empty, during)}
+      Spec.assertBool s (Filter.matches self (dealt True) thisCombat) "this combat's"
+      Spec.assertBool s (not (Filter.matches self (dealt False) thisCombat)) "earlier this turn"
+      Spec.assertBool s (Filter.matches self (dealt False) (to DamagedParty.Anyone)) "and this turn admits both"
+
+    -- CR 120.1: Glen Elendra's "that player", the player the object a slot
+    -- binds dealt damage to. Its scenarios under data/scenarios/planechase fill
+    -- the context off a real log.
+    Spec.it s "an InSlot dealer reads the slot's objects' damage" $ do
+      let yours = SlotName.MkSlotName (Text.pack "yours")
+          bySlot = Filter.Type.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = DamagedParty.HolderOfCandidate Holder.Controller, DealtDamageTo.kind = Just DamageKind.Combat, DealtDamageTo.window = Lookback.ThisTurn, DealtDamageTo.dealer = Actor.InSlot yours}
+          slotHit r = self {Filter.slotDealtDamage = Map.singleton yours [(ObjectId.MkObjectId 33, Set.singleton (r, DamageKind.Combat, Set.empty, True), Set.empty)]}
+          quiet = self {Filter.slotDealtDamage = Map.singleton yours [(ObjectId.MkObjectId 33, Set.empty, Set.empty)]}
+      Spec.assertBool s (Filter.matches (slotHit (player 0)) blackCreature bySlot) "the slot's object hit the candidate's controller"
+      Spec.assertBool s (not (Filter.matches (slotHit (player 1)) blackCreature bySlot)) "another player"
+      Spec.assertBool s (not (Filter.matches quiet (blackCreature {Filter.dealtDamageTo = Set.singleton (player 0, DamageKind.Combat, Set.empty, True)}) bySlot)) "the candidate's own damage is not asked"
+      Spec.assertBool s (not (Filter.matches (quiet {Filter.sourceDealtDamage = Set.singleton (player 0, DamageKind.Combat, Set.empty, True)}) blackCreature bySlot)) "nor the source's"
+      -- The filler's own context: an answered slot naming no object refuses.
+      let framed slot = Projection.framedBySlots (Setup.emptyGame (PlayerId.MkPlayerId 0 :| [PlayerId.MkPlayerId 1])) (Map.singleton yours slot) self
+      Spec.assertBool s (not (Filter.matches (framed Set.empty) blackCreature bySlot)) "a slot answered with no target"
+      Spec.assertBool s (not (Filter.matches (framed (Set.singleton (player 0))) blackCreature bySlot)) "a slot holding only a player"
+      Spec.assertBool s (Filter.matches self blackCreature bySlot) "CR 601.2c: a slot not yet chosen constrains nothing"
+
+    -- CR 120.1: Steel Hellkite's "whose controller was dealt combat damage by this
+    -- creature". Its scenarios under data/scenarios/damage fill the context off a
+    -- real log; the earlier turns' half has no card, so this is its only proof.
+    Spec.describe s "the source's damage to the candidate's holder" $ do
+      let bySource party window = Filter.Type.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = party, DealtDamageTo.kind = Just DamageKind.Combat, DealtDamageTo.window = window, DealtDamageTo.dealer = Actor.Source}
+          controllerHit = bySource (DamagedParty.HolderOfCandidate Holder.Controller) Lookback.ThisTurn
+          ownerHit = bySource (DamagedParty.HolderOfCandidate Holder.Owner) Lookback.ThisTurn
+          hit r k = self {Filter.sourceDealtDamage = Set.singleton (r, k, Set.empty, False)}
+      Spec.it s "reads the source's damage, not the candidate's" $ do
+        Spec.assertBool s (Filter.matches (hit (player 0) DamageKind.Combat) blackCreature controllerHit) "the source hit its controller"
+        Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.dealtDamageTo = Set.singleton (player 0, DamageKind.Combat, Set.empty, False)}) controllerHit)) "the candidate's own damage is not asked"
+      Spec.it s "tells the holder apart from other players and objects" $ do
+        Spec.assertBool s (not (Filter.matches (hit (player 1) DamageKind.Combat) blackCreature controllerHit)) "another player"
+        Spec.assertBool s (not (Filter.matches (hit (creature 0) DamageKind.Combat) blackCreature controllerHit)) "an object is no player"
+        Spec.assertBool s (Filter.matches (hit (player 1) DamageKind.Combat) (blackCreature {Filter.owner = Just (PlayerId.MkPlayerId 1)}) ownerHit) "the owner, for an owner party"
+      Spec.it s "keeps the kind and the holderless candidate out" $ do
+        Spec.assertBool s (not (Filter.matches (hit (player 0) DamageKind.Noncombat) blackCreature controllerHit)) "noncombat damage"
+        Spec.assertBool s (not (Filter.matches (hit (player 0) DamageKind.Combat) aPlayer controllerHit)) "a player controls nothing"
+        Spec.assertBool s (not (Filter.matches (hit (creature 0) DamageKind.Combat) aPlayer controllerHit)) "nor is an object's damage a holderless candidate's"
+      Spec.it s "AsThisObject adds the source's earlier turns" $ do
+        let earlier = self {Filter.sourceDealtDamageEarlier = Set.singleton (player 0, DamageKind.Combat, Set.empty)}
+        Spec.assertBool s (Filter.matches earlier blackCreature (bySource (DamagedParty.HolderOfCandidate Holder.Controller) Lookback.AsThisObject)) "an earlier turn's"
+        Spec.assertBool s (not (Filter.matches earlier blackCreature controllerHit)) "this turn only"
+
+    -- CR 120.3: Wolverine, Best There Is's "another creature", read off the
+    -- card types the recipient had as it was dealt the damage.
+    Spec.it s "the Another party admits an object of the card type other than the dealer" $ do
+      let toAnother = to (DamagedParty.Another CardType.Creature)
+          dealtTo r types = blackCreature {Filter.identity = Just (ObjectId.MkObjectId 31), Filter.dealtDamageTo = Set.singleton (r, DamageKind.Noncombat, types, False)}
+      Spec.assertBool s (Filter.matches self (dealtTo (creature 33) (Set.singleton CardType.Creature)) toAnother) "another creature"
+      Spec.assertBool s (Filter.matches self (dealtTo (Recipient.ToPlaneswalker (ObjectId.MkObjectId 33)) (Set.fromList [CardType.Creature, CardType.Planeswalker])) toAnother) "a creature planeswalker, whatever its tag"
+      Spec.assertBool s (not (Filter.matches self (dealtTo (creature 33) (Set.singleton CardType.Planeswalker)) toAnother)) "no creature as it was dealt the damage"
+      Spec.assertBool s (not (Filter.matches self (dealtTo (creature 31) (Set.singleton CardType.Creature)) toAnother)) "itself"
+      Spec.assertBool s (not (Filter.matches self (dealtTo (player 1) Set.empty) toAnother)) "a player"
+
+    Spec.it s "matches a creature that dealt damage to the source" $ do
+      Spec.assertBool s (Filter.matches (asked 31) (damaged [creature 31]) toSource) "damaged it"
+      Spec.assertBool s (not (Filter.matches (asked 31) (damaged [creature 32]) toSource)) "damaged something else"
+      Spec.assertBool s (not (Filter.matches self (damaged [creature 31]) toSource)) "no source"
+
+    Spec.it s "matches a creature that dealt damage to a player in the relation" $ do
+      Spec.assertBool s (Filter.matches self (damaged [player 0]) toYou) "damaged you"
+      Spec.assertBool s (not (Filter.matches self (damaged [player 1]) toYou)) "damaged someone else"
+      Spec.assertBool s (Filter.matches self (damaged [player 1]) toOpponent) "damaged an opponent"
+      Spec.assertBool s (not (Filter.matches (self {Filter.perspective = Nothing}) (damaged [player 0]) toYou)) "no perspective"
+
+    -- CR 120.1 names a player and the permanents they control apart.
+    Spec.it s "damage to a creature is not damage to a player, nor the reverse" $ do
+      Spec.assertBool s (not (Filter.matches (asked 31) (damaged [player 0]) toSource)) "a player is not the source"
+      Spec.assertBool s (not (Filter.matches (asked 31) (damaged [creature 31]) toYou)) "the source is not you"
+
+    Spec.it s "being dealt damage is not dealing it" $ do
+      Spec.assertBool s (not (Filter.matches (asked 31) (blackCreature {Filter.dealtDamageThisTurn = [aDamage]}) toSource)) "was dealt damage"
+
+  Spec.describe s "ControlledSinceTurnBegan" $ do
+    Spec.it s "matches a view whose controller settled it" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.controlledSinceTurnBegan = True}) Filter.Type.ControlledSinceTurnBegan) "settled"
+
+    Spec.it s "does not match one their control of began this turn" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.ControlledSinceTurnBegan)) "not settled"
+
+    -- Not the look-back axis: CR 302.6's continuity is a present state read off
+    -- Object.sickness, where CR 608.2i's atoms fold the turn's event log.
+    Spec.it s "is not the same axis as DeclaredThisTurn" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) Filter.Type.ControlledSinceTurnBegan)) "attacked does not imply settled"
+
+    -- CR 302.6's subject is a creature a player CONTROLS, and a player is not one.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.ControlledSinceTurnBegan)) "player"
+
+  Spec.describe s "AttachedTo" $ do
+    -- Miracle Worker's "target Aura attached to a creature you control", which is
+    -- the composition no nullary atom expresses (CR 109.5, CR 303.4b).
+    let onYourCreature =
+          Filter.Type.AttachedTo
+            (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
+        -- Crown of the Ages' "attached to a creature" and Aura Graft's "attached
+        -- to a permanent" respectively, both spelled in the general form.
+        onACreature = Filter.Type.AttachedTo (Filter.Type.HasCardType CardType.Creature)
+        onAPermanent = Filter.Type.AttachedTo (Filter.Type.And [])
+
+    Spec.it s "matches an attachment whose host satisfies the nest" $ do
+      Spec.assertBool s (Filter.matches self (onHost aHost) onYourCreature) "on a creature you control"
+
+    -- The pair that makes the CONTROL conjunct do work: one candidate, one nest,
+    -- two hosts differing in controller and in nothing else. CR 109.5 makes "you"
+    -- the perspective, so the SAME board answers the other way from the other
+    -- seat -- without that a nest reading the CANDIDATE's controller would pass
+    -- the positive above, the candidate being player 0's too.
+    Spec.it s "does not match when the host is an opponent's" $ do
+      Spec.assertBool s (not (Filter.matches self (onHost theirHost) onYourCreature)) "on their creature"
+      Spec.assertBool s (Filter.matches other (onHost theirHost) onYourCreature) "and the other way round from their seat"
+
+    -- The pair that makes the CARD TYPE conjunct do work, on a host the
+    -- perspective does control.
+    Spec.it s "does not match when the host is not a creature" $ do
+      Spec.assertBool s (not (Filter.matches self (onHost aLandHost) onYourCreature)) "on a land you control"
+      Spec.assertBool s (Filter.matches self (onHost aLandHost) onAPermanent) "but it IS attached to something"
+
+    -- CR 109.3 names "what an Aura enchants" among the things that are not
+    -- characteristics, so no characteristic axis can stand in for it: being an
+    -- Aura by subtype says nothing about whether it is on anything.
+    Spec.it s "is independent of every characteristic axis" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.subtypes = Set.singleton Subtype.Aura}) onACreature)) "subtype does not imply attachment"
+
+    -- CR 110.1: the host view is filled only for an object ON THE BATTLEFIELD, so
+    -- even the trivial nest is False for a candidate attached to nothing. This is
+    -- what makes `AttachedTo (And [])` Aura Graft's "attached to a permanent"
+    -- rather than "attached to anything".
+    Spec.it s "does not match a candidate attached to nothing" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature onACreature)) "unattached"
+      Spec.assertBool s (not (Filter.matches self blackCreature onAPermanent)) "not even the trivial nest"
+
+    -- The old nullary pair's discriminating case, kept in the general form: CR
+    -- 303.4 attaches an Aura to an object or a player, so "on a permanent" is
+    -- strictly wider than "on a creature" and the implication runs one way only.
+    Spec.it s "on a permanent is a wider question than on a creature" $ do
+      Spec.assertBool s (Filter.matches self (onHost aLandHost) onAPermanent) "on a land: attached to a permanent"
+      Spec.assertBool s (not (Filter.matches self (onHost aLandHost) onACreature)) "but not to a creature"
+
+    -- CR 303.4b: a player is enchanted BY an Aura and is not itself attached to
+    -- anything -- Object.attachedTo is a field of the attached permanent, and a
+    -- player is not one. Curse of Death's Hold is therefore not a legal target for
+    -- Aura Graft.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer onYourCreature)) "player, narrow nest"
+      Spec.assertBool s (not (Filter.matches self aPlayer onAPermanent)) "player, trivial nest"
+
+    -- The nest reads the HOST and never the candidate: the candidate is black and
+    -- the host is not, so an evaluator that forgot to switch views would answer
+    -- the other way.
+    Spec.it s "reads the host and not the candidate" $ do
+      let colorlessHost = aHost {Filter.colors = Set.empty}
+      Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.HasColor Color.Black)) "the candidate is black"
+      Spec.assertBool s (not (Filter.matches self (onHost colorlessHost) (Filter.Type.AttachedTo (Filter.Type.HasColor Color.Black)))) "its host is not"
+
+    -- Parun.Engine.Filter.boundSlots must pair with bakeBound, both of which descend
+    -- into the nest. Nothing in the pool nests a HeldByBound under an
+    -- attachment, so this unit case is the only observer that arm has.
+    Spec.it s "reports a bound slot nested under the attachment" $ do
+      let slot = SlotName.MkSlotName (Text.pack "victim")
+      Spec.assertEqWith s "the slot the host's description names" (Filter.boundSlots (Filter.Type.AttachedTo (Filter.Type.HeldByBound Holder.Controller slot))) (Set.singleton slot)
+
+    -- CR 612.1's word swap reaches the host's description too, and nothing in
+    -- data/cards/ observes it: grep the corpus for ChangeWord and it is
+    -- absent, so no card drives Filter.rewrite at all. This is that arm's only
+    -- observer.
+    Spec.it s "CR 612.1 rewrites a subtype inside the nest" $ do
+      let swapped = Filter.rewrite [(TextWord.SubtypeWord Subtype.Swamp, TextWord.SubtypeWord Subtype.Island)] (Filter.Type.AttachedTo (Filter.Type.HasSubtype Subtype.Swamp))
+      Spec.assertEqWith s "the host's subtype word is swapped" swapped (Filter.Type.AttachedTo (Filter.Type.HasSubtype Subtype.Island))
+
+  Spec.describe s "HasAttached" $ do
+    -- A Tale for the Ages' "enchanted creatures", which CR 303.4b makes a
+    -- question about an AURA specifically, plus the trivial nest and the control
+    -- conjunct Archon of the Wild Rose adds to it.
+    let anAura = aHost {Filter.subtypes = Set.singleton Subtype.Aura, Filter.cardTypes = Set.singleton CardType.Enchantment}
+        theirAura = anAura {Filter.controller = Just (PlayerId.MkPlayerId 1)}
+        someGear = anAura {Filter.subtypes = Set.singleton Subtype.Equipment, Filter.cardTypes = Set.singleton CardType.Artifact}
+        carrying attachers = blackCreature {Filter.attachedViews = attachers}
+        byAnAura = Filter.Type.HasAttached (Filter.Type.HasSubtype Subtype.Aura)
+        byAnything = Filter.Type.HasAttached (Filter.Type.And [])
+        byYourAura = Filter.Type.HasAttached (Filter.Type.And [Filter.Type.HasSubtype Subtype.Aura, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
+
+    Spec.it s "matches a candidate something matching the nest is attached to" $ do
+      Spec.assertBool s (Filter.matches self (carrying [anAura]) byAnAura) "an Aura is on it"
+
+    -- CR 303.4b's shape, stated on its own: a creature is enchanted once an Aura
+    -- is attached to it, whatever else is attached alongside. An `all` would
+    -- answer False here.
+    Spec.it s "asks ANY of what is attached, not all" $ do
+      Spec.assertBool s (Filter.matches self (carrying [someGear, anAura]) byAnAura) "an Equipment as well as an Aura"
+
+    -- The pair that makes the nest do work, and the pair CR 303.4b and CR 301.5a
+    -- keep apart: an equipped creature is not an enchanted one.
+    Spec.it s "does not match when nothing attached satisfies the nest" $ do
+      Spec.assertBool s (not (Filter.matches self (carrying [someGear]) byAnAura)) "only an Equipment"
+      Spec.assertBool s (Filter.matches self (carrying [someGear]) byAnything) "but it DOES have something attached"
+
+    Spec.it s "does not match a candidate carrying nothing" $ do
+      Spec.assertBool s (not (Filter.matches self (carrying []) byAnAura)) "nothing attached"
+      Spec.assertBool s (not (Filter.matches self (carrying []) byAnything)) "not even the trivial nest"
+
+    -- The MIRROR stated as a pair: one view is attached to an Aura and the other
+    -- has an Aura attached, and each atom answers for exactly one of them. Neither
+    -- atom expresses the other, which is the whole reason both exist.
+    Spec.it s "is not AttachedTo with the nest rewritten" $ do
+      Spec.assertBool s (Filter.matches self (onHost anAura) (Filter.Type.AttachedTo (Filter.Type.HasSubtype Subtype.Aura))) "on an Aura"
+      Spec.assertBool s (not (Filter.matches self (onHost anAura) byAnAura)) "but nothing is attached to it"
+      Spec.assertBool s (not (Filter.matches self (carrying [anAura]) (Filter.Type.AttachedTo (Filter.Type.HasSubtype Subtype.Aura)))) "and the enchanted creature is on nothing"
+
+    -- CR 109.5 makes the nest's "you" the ability's controller and never the
+    -- candidate's: the candidate belongs to player 0 in both readings, so an
+    -- evaluator reading the CANDIDATE's controller would answer the same way
+    -- twice.
+    Spec.it s "the nest's you is the perspective, not the candidate's controller" $ do
+      Spec.assertBool s (not (Filter.matches self (carrying [theirAura]) byYourAura)) "their Aura, from your seat"
+      Spec.assertBool s (Filter.matches other (carrying [theirAura]) byYourAura) "and the other way round from their seat"
+
+    -- The nest reads the ATTACHER and never the candidate: the candidate is black
+    -- and the Aura on it is not, so an evaluator that forgot to switch views would
+    -- answer the other way.
+    Spec.it s "reads the attacher and not the candidate" $ do
+      let colorlessAura = anAura {Filter.colors = Set.empty}
+      Spec.assertBool s (Filter.matches self (carrying [colorlessAura]) (Filter.Type.HasColor Color.Black)) "the candidate is black"
+      Spec.assertBool s (not (Filter.matches self (carrying [colorlessAura]) (Filter.Type.HasAttached (Filter.Type.HasColor Color.Black)))) "the Aura on it is not"
+
+    -- CR 109.3 keeps attachment off the characteristics, so no characteristic axis
+    -- stands in for it -- being an Aura says nothing about carrying one.
+    Spec.it s "is independent of every characteristic axis" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.subtypes = Set.singleton Subtype.Aura}) byAnAura)) "subtype does not imply carrying one"
+
+    -- CR 303.4b does let an Aura enchant a PLAYER, so unlike AttachedTo's player
+    -- case this False is Controls' posture rather than the rule:
+    -- answered by rewriting at Parun.Engine.Count.bakePerspective, and vacuously
+    -- False wherever it reaches a match unbaked. Parun.CountSpec's Census of the
+    -- Cursed group proves the baked answer.
+    Spec.it s "a player candidate is False unbaked" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer byAnAura)) "player, narrow nest"
+      Spec.assertBool s (not (Filter.matches self aPlayer byAnything)) "player, trivial nest"
+
+    -- boundSlots pairs with bakeBound here for AttachedTo's reason, and nothing in
+    -- the pool nests a HeldByBound under this atom either.
+    Spec.it s "reports a bound slot nested under the attachment" $ do
+      let slot = SlotName.MkSlotName (Text.pack "victim")
+      Spec.assertEqWith s "the slot the attacher's description names" (Filter.boundSlots (Filter.Type.HasAttached (Filter.Type.HeldByBound Holder.Controller slot))) (Set.singleton slot)
+
+    -- CR 612.1's word swap reaches the attacher's description, and A Tale for
+    -- the Ages does narrow the atom by a subtype for one to reach -- but this
+    -- stays the arm's only observer, for the reason the AttachedTo case above
+    -- gives.
+    Spec.it s "CR 612.1 rewrites a subtype inside the nest" $ do
+      let swapped = Filter.rewrite [(TextWord.SubtypeWord Subtype.Aura, TextWord.SubtypeWord Subtype.Equipment)] byAnAura
+      Spec.assertEqWith s "the attacher's subtype word is swapped" swapped (Filter.Type.HasAttached (Filter.Type.HasSubtype Subtype.Equipment))
+
+  Spec.describe s "IsAttachedTo Source" $ do
+    -- CR 701.3a / 301.5a: the candidate's HOST against the match's source. Object
+    -- 7 is the source throughout, so the three cases below differ only in what the
+    -- candidate is attached to.
+    let framed = Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 7))
+    Spec.it s "matches a candidate attached to the source" $ do
+      Spec.assertBool s (Filter.matches framed (blackCreature {Filter.attachedTo = Just (Recipient.ToObject (ObjectId.MkObjectId 7))}) (Filter.Type.IsAttachedTo Anchor.Source)) "on the source"
+
+    -- The discriminating case, and the whole reason the field is an id rather than
+    -- a Bool: an Equipment attached to SOME creature is not one attached to this
+    -- creature, so Kemba's Legion does not count the Bonesplitter on another
+    -- creature.
+    Spec.it s "does not match a candidate attached to another object" $ do
+      let elsewhere = (onHost aHost) {Filter.attachedTo = Just (Recipient.ToObject (ObjectId.MkObjectId 8))}
+      Spec.assertBool s (not (Filter.matches framed elsewhere (Filter.Type.IsAttachedTo Anchor.Source))) "on another creature"
+      Spec.assertBool s (Filter.matches framed elsewhere (Filter.Type.AttachedTo (Filter.Type.HasCardType CardType.Creature))) "still attached to a creature"
+
+    Spec.it s "does not match a candidate attached to nothing" $ do
+      Spec.assertBool s (not (Filter.matches framed blackCreature (Filter.Type.IsAttachedTo Anchor.Source))) "unattached"
+
+    -- Vacuously False where nothing frames the match, IsSource's own posture.
+    Spec.it s "no source in context is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attachedTo = Just (Recipient.ToObject (ObjectId.MkObjectId 7))}) (Filter.Type.IsAttachedTo Anchor.Source))) "no source"
+
+    -- CR 303.4b: a player is enchanted BY an attachment and is attached to
+    -- nothing itself, so there is no host id to compare.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches framed aPlayer (Filter.Type.IsAttachedTo Anchor.Source))) "player"
+
+  -- CR 303.4b: a candidate attached to a PLAYER, against the player a slot holds
+  -- (Curse of Surveillance's "Curses attached to that player").
+  Spec.describe s "IsAttachedTo Bound at a player" $ do
+    let slot = SlotName.MkSlotName (Text.pack "thatPlayer")
+        holding pid = self {Filter.slotPlayers = Map.singleton slot (Set.singleton (PlayerId.MkPlayerId pid))}
+        cursing pid = blackCreature {Filter.attachedTo = Just (Recipient.ToPlayer (PlayerId.MkPlayerId pid))}
+        atom = Filter.Type.IsAttachedTo (Anchor.Bound Nothing slot)
+    Spec.it s "matches a candidate attached to the bound player" $ do
+      Spec.assertBool s (Filter.matches (holding 1) (cursing 1) atom) "that player"
+    Spec.it s "does not match one attached to another player" $ do
+      Spec.assertBool s (not (Filter.matches (holding 1) (cursing 2) atom)) "another player"
+    Spec.it s "does not match one attached to an object" $ do
+      let objectSlotted = (holding 1) {Filter.slotControllers = Map.singleton slot Set.empty}
+      Spec.assertBool s (not (Filter.matches objectSlotted (blackCreature {Filter.attachedTo = Just (Recipient.ToObject (ObjectId.MkObjectId 1))}) atom)) "an object"
+    Spec.it s "does not match against the source" $ do
+      Spec.assertBool s (not (Filter.matches (holding 1) (cursing 1) (Filter.Type.IsAttachedTo Anchor.Source))) "no source is a player"
+
+  Spec.describe s "IsHostOfSource" $ do
+    -- CR 303.4b: the SOURCE's host against the candidate, the direction the two
+    -- atoms above cannot say. `blackCreature` is object 7 and `aHost` is object 8,
+    -- so the cases below differ only in which id the context reports the source as
+    -- attached to.
+    let enchanting oid = (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 9))) {Filter.sourceAttachedTo = Just (ObjectId.MkObjectId oid)}
+    Spec.it s "matches the object the source is attached to" $ do
+      Spec.assertBool s (Filter.matches (enchanting 7) blackCreature Filter.Type.IsHostOfSource) "the host itself"
+
+    -- The discriminating case: an atom answering "is the source attached to
+    -- anything" rather than "to THIS" would admit both candidates here.
+    Spec.it s "does not match another object" $ do
+      Spec.assertBool s (not (Filter.matches (enchanting 8) blackCreature Filter.Type.IsHostOfSource)) "not the host"
+      Spec.assertBool s (Filter.matches (enchanting 8) aHost Filter.Type.IsHostOfSource) "the host is"
+
+    -- The direction it is NOT: object 7 is attached to nothing, and the source is
+    -- attached to object 7, so IsAttachedTo Source and this atom disagree on the
+    -- same board -- which is what makes the third direction a third atom.
+    Spec.it s "is not IsAttachedTo Source in disguise" $ do
+      Spec.assertBool s (not (Filter.matches (enchanting 7) blackCreature (Filter.Type.IsAttachedTo Anchor.Source))) "the candidate's own host is not the source"
+
+    -- Vacuously False wherever the position does not supply the field, which is
+    -- every context but the four -- contextFor's own posture.
+    Spec.it s "an unsupplied host is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches (Filter.contextFor Teams.none (Just (PlayerId.MkPlayerId 0)) (Just (ObjectId.MkObjectId 9))) blackCreature Filter.Type.IsHostOfSource)) "no host supplied"
+
+    -- CR 303.4's other destination: a source attached to a PLAYER names no object,
+    -- and a player candidate has no id to be named, so both ends answer False.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches (enchanting 7) aPlayer Filter.Type.IsHostOfSource)) "player"
+
+  Spec.describe s "CanHostSubject" $ do
+    Spec.it s "matches a view the caller marked as a legal destination" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.canHostSubject = True}) Filter.Type.CanHostSubject) "can host"
+
+    -- CR 701.3a asks about the SUBJECT, so no fact about the candidate can
+    -- settle it: a creature is exactly what an Aura usually enchants and
+    -- still answers False until the caller that knows what is moving says
+    -- otherwise.
+    Spec.it s "is independent of every characteristic axis" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.CanHostSubject)) "being a creature does not make it a legal host"
+
+    -- Vacuously False wherever no attach frames the match, which is every
+    -- view but the ones Parun.Engine.Resolve's AttachTarget arm builds.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.CanHostSubject)) "player"
+
+  -- CR 701.3a's other side, whose fixed object is the HOST rather than the
+  -- permanent being moved. Structurally the atom above -- a Bool the caller that
+  -- knows the fixed object supplies -- which is why the three cases mirror it.
+  Spec.describe s "CanAttachToSubject" $ do
+    Spec.it s "matches a view the caller marked as attachable to the fixed host" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.canAttachToSubject = True}) Filter.Type.CanAttachToSubject) "can attach"
+
+    -- The two halves of rule 701.3a are INDEPENDENT: a view the caller framed as
+    -- a legal destination says nothing about whether the candidate could itself
+    -- be attached to something else, so neither field may be read for the other.
+    Spec.it s "is independent of CanHostSubject" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.canHostSubject = True}) Filter.Type.CanAttachToSubject)) "hosting is not attaching"
+
+    -- Vacuously False wherever no search frames the match, which is every view
+    -- but the ones Parun.Engine.Resolve's Effect.Search arm builds.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.CanAttachToSubject)) "player"
+
+  -- CR 205.2a with CR 303.4b: the third atom an attach frames, and the one that
+  -- reads the Context rather than the candidate's view.
+  Spec.describe s "HostOfSubjectHasCardType" $ do
+    let hostTypes types = self {Filter.subjectHostCardTypes = Set.fromList types}
+        creature = Filter.Type.HostOfSubjectHasCardType CardType.Creature
+        land = Filter.Type.HostOfSubjectHasCardType CardType.Land
+    Spec.it s "matches when the subject's host has the card type" $
+      Spec.assertBool s (Filter.matches (hostTypes [CardType.Land]) blackCreature land) "a land host"
+
+    Spec.it s "does not match another card type the host lacks" $
+      Spec.assertBool s (not (Filter.matches (hostTypes [CardType.Land]) blackCreature creature)) "a land host is not a creature host"
+
+    -- The atom says nothing about the CANDIDATE, which is what makes the card's
+    -- pairing with HasCardType do the work: a creature candidate answers False
+    -- while the host is a land, and a player candidate answers True while it is
+    -- not.
+    Spec.it s "is independent of every characteristic of the candidate" $ do
+      Spec.assertBool s (not (Filter.matches (hostTypes [CardType.Land]) blackCreature creature)) "being a creature does not answer for the host"
+      Spec.assertBool s (Filter.matches (hostTypes [CardType.Land]) aPlayer land) "and a player candidate does not refuse it"
+
+    -- Vacuously False wherever no attach frames the match: outside
+    -- Parun.Engine.Attach.hostsFor the set is empty, and it is empty inside one
+    -- too for a subject attached to nothing or to a player (CR 303.4b).
+    Spec.it s "an unfilled context admits nothing" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature creature)) "no host at all"
+      Spec.assertBool s (not (Filter.matches (hostTypes []) blackCreature creature)) "a host with no card types"
+
+    -- Both card types at once, which is the board Dryad Arbor makes: "of that
+    -- type" then admits either reading, and the card's two disjuncts both hold.
+    Spec.it s "CR 205.1a a host with both card types answers both" $ do
+      Spec.assertBool s (Filter.matches (hostTypes [CardType.Creature, CardType.Land]) blackCreature creature) "creature"
+      Spec.assertBool s (Filter.matches (hostTypes [CardType.Creature, CardType.Land]) blackCreature land) "land"
+
+  -- CR 400.1. The gameplay-level proof that this is the zone a spell is CAST
+  -- FROM -- CR 601.2's "from where it is" -- is Parun.CastSpec's Drannith
+  -- Magistrate group; these cases pin the atom itself.
+  Spec.describe s "IsInZone" $ do
+    Spec.it s "matches the zone the candidate is in and no other" $ do
+      Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.IsInZone Zone.Battlefield)) "the view's own zone"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.IsInZone Zone.Graveyard))) "and not a different one"
+
+    -- Drannith Magistrate's "from anywhere other than their hands" is spelled
+    -- `Not (IsInZone Hand)`, the one-relation-one-spelling posture IsToken's
+    -- cases below state (#163). The pair is what makes it discriminating: the
+    -- negation must be true of the battlefield view and false of a hand one, off
+    -- boards differing in the zone alone.
+    Spec.it s "Not IsInZone is how 'anywhere other than' is written" $ do
+      Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.Not (Filter.Type.IsInZone Zone.Hand))) "a battlefield card is somewhere other than a hand"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.zone = Just Zone.Hand}) (Filter.Type.Not (Filter.Type.IsInZone Zone.Hand)))) "and a card in a hand is not"
+
+    -- Vacuously False with no object to ask: CR 400.1 puts OBJECTS in zones, and
+    -- CR 109.1 makes a player none. `Not` is then vacuously TRUE there, which is
+    -- why the prohibition reading it is asked only of a spell's own object.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.IsInZone Zone.Hand))) "player"
+      Spec.assertBool s (not (Filter.matches self devoidBigCreature (Filter.Type.IsInZone Zone.Hand))) "and so is a view with no zone recorded"
+
+  -- CR 601.2a. The gameplay-level proof is Parun.CastSpec's Aven Interrupter group
+  -- and Parun.PlayerEffectSpec's Patrician Geist one -- a spell taxed and one
+  -- discounted at CR 601.2f by where it was cast from; these cases pin the atom
+  -- itself.
+  Spec.describe s "WasCastFrom" $ do
+    Spec.it s "matches the zone the candidate was cast from and no other" $ do
+      Spec.assertBool s (Filter.matches self castFromGraveyard (Filter.Type.WasCastFrom (Just Zone.Graveyard))) "the view's own cast-from zone"
+      Spec.assertBool s (not (Filter.matches self castFromGraveyard (Filter.Type.WasCastFrom (Just Zone.Exile)))) "and not a different one"
+
+    -- The whole reason the atom exists, on one view: the spell IS on the stack
+    -- (CR 601.2a has moved it) and was cast FROM a graveyard, so IsInZone and
+    -- WasCastFrom answer opposite ways about the same two zones. A board where
+    -- the two agreed would satisfy either reading.
+    Spec.it s "reads a different axis from IsInZone" $ do
+      Spec.assertBool s (not (Filter.matches self castFromGraveyard (Filter.Type.IsInZone Zone.Graveyard))) "the spell is not in the graveyard it came from"
+      Spec.assertBool s (Filter.matches self castFromGraveyard (Filter.Type.IsInZone Zone.Stack)) "it is on the stack"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.WasCastFrom (Just Zone.Battlefield)))) "and a permanent sitting in a zone was cast from none"
+
+    -- Aven Interrupter's own spelling, and the pair is what makes it
+    -- discriminating: the Or must be true of the exile view and false of a hand
+    -- one, off views differing in the cast-from zone alone.
+    Spec.it s "an Or is how 'from graveyards or from exile' is written" $ do
+      let orFilter = Filter.Type.Or [Filter.Type.WasCastFrom (Just Zone.Graveyard), Filter.Type.WasCastFrom (Just Zone.Exile)]
+      Spec.assertBool s (Filter.matches self (castFromGraveyard {Filter.castFrom = Just (CastOrigin.FromZone Zone.Exile)}) orFilter) "a spell cast from exile"
+      Spec.assertBool s (not (Filter.matches self (castFromGraveyard {Filter.castFrom = Just (CastOrigin.FromZone Zone.Hand)}) orFilter)) "and not one cast from a hand"
+
+    -- A bare "if you cast it": any zone, and outside the game (CR
+    -- 400.11), which no Or over zones can name; still nothing for an uncast object.
+    Spec.it s "Nothing asks whether the candidate was cast at all" $ do
+      Spec.assertBool s (Filter.matches self castFromGraveyard (Filter.Type.WasCastFrom Nothing)) "cast from a zone"
+      Spec.assertBool s (Filter.matches self (castFromGraveyard {Filter.castFrom = Just CastOrigin.OutsideTheGame}) (Filter.Type.WasCastFrom Nothing)) "cast from outside the game"
+      Spec.assertBool s (not (Filter.matches self (castFromGraveyard {Filter.castFrom = Just CastOrigin.OutsideTheGame}) (Filter.Type.WasCastFrom (Just Zone.Graveyard)))) "which names no zone"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.WasCastFrom Nothing))) "and not an object nothing cast"
+
+    -- Vacuously False with nothing to ask: a player is not an object (CR 109.1)
+    -- and an object that was never cast carries no answer (CR 400.7 leaves the
+    -- field Nothing), so `Not` is vacuously TRUE for both.
+    Spec.it s "a player candidate and an uncast object are vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.WasCastFrom (Just Zone.Graveyard)))) "player"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.WasCastFrom (Just Zone.Graveyard)))) "and a permanent nothing cast"
+
+  -- CR 601.2h. The gameplay-level proof is Parun.SplitSecondSpec's Shadow the
+  -- Hedgehog group -- a spell that stops an opponent's cast when artifact mana
+  -- paid for it and does not when land mana did; these cases pin the atom itself.
+  Spec.describe s "TagWasSpent" $ do
+    Spec.it s "matches a tag the candidate's payment carried and no other" $ do
+      Spec.assertBool s (Filter.matches self paidWithArtifactMana (Filter.Type.TagWasSpent (ProductionTag.CardType CardType.Artifact))) "the view's own recorded tag"
+      Spec.assertBool s (not (Filter.matches self paidWithArtifactMana (Filter.Type.TagWasSpent (ProductionTag.Subtype Subtype.Treasure)))) "and not a different one"
+
+    -- The pair that makes the atom discriminating: two views differing in the
+    -- recorded tag set alone, so neither answer can come from anything else.
+    Spec.it s "a payment that carried no tag does not match" $
+      Spec.assertBool s (not (Filter.matches self (paidWithArtifactMana {Filter.manaSpentTagColors = Map.empty}) (Filter.Type.TagWasSpent (ProductionTag.CardType CardType.Artifact)))) "the same spell, paid off an untagged source"
+
+    -- Vacuously False with nothing to ask: a player is not an object (CR 109.1)
+    -- and an object nothing was paid for carries an empty record.
+    Spec.it s "a player candidate and an unpaid-for object are vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.TagWasSpent (ProductionTag.CardType CardType.Artifact)))) "player"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.TagWasSpent (ProductionTag.CardType CardType.Artifact)))) "and a permanent nothing paid for"
+
+  -- CR 702.33d / 702.33h. The gameplay-level proof is Parun.StickerSpec's Hallar,
+  -- the Firefletcher case; these pin the atom over each kicker kind.
+  Spec.describe s "Paid" $ do
+    let one = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
+        paid keyword n = blackCreature {Filter.paidCosts = Map.singleton keyword (Map.singleton (KeywordInstance.Own 1) n)}
+        kicked = Filter.Type.Paid (KeywordDesignator.OfFamily KeywordFamily.Kicker)
+    Spec.it s "a kicker, multikicker or sticker kicker payment kicks; a declined one or a squad payment does not" $ do
+      Spec.assertBool s (all (\k -> Filter.matches self (paid k 1) kicked) [Keyword.Kicker one, Keyword.Multikicker one, Keyword.StickerKicker one]) "each kicker kind"
+      Spec.assertBool s (not (Filter.matches self (paid (Keyword.Kicker one) 0) kicked)) "and not when declined"
+      Spec.assertBool s (not (Filter.matches self (paid (Keyword.Squad one) 1) kicked)) "nor squad"
+
+  Spec.describe s "IsToken" $ do
+    Spec.it s "matches a view whose object is a token" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.token = True}) Filter.Type.IsToken) "token"
+
+    -- Ashaya's "nontoken creatures you control" is spelled `Not IsToken`, the
+    -- way a printed "another" is spelled `Not IsSource` (#163).
+    Spec.it s "Not IsToken is how 'nontoken' is written" $ do
+      Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.Not Filter.Type.IsToken)) "a card permanent is nontoken"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.token = True}) (Filter.Type.Not Filter.Type.IsToken))) "a token is not"
+
+    -- CR 111.3: a token's characteristics are effect-defined and are
+    -- "functionally equivalent" to printed ones, so no characteristic axis
+    -- distinguishes a token from the card it copies.
+    Spec.it s "is independent of every characteristic axis" $ do
+      Spec.assertBool s (not (Filter.matches self devoidBigCreature Filter.Type.IsToken)) "power does not imply token"
+
+    -- CR 111.1: a token is a marker used to represent a PERMANENT; a player
+    -- is not one.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.IsToken)) "player"
+
+  -- CR 113.3b against CR 113.3c. A bare field read like IsToken above: the
+  -- builder (Parun.Engine.Projection.View.viewOfCharacteristics, through
+  -- Parun.Engine.Game.activatedAbilityFacts) is where the zone and the facts are
+  -- decided, so the gameplay-level proof is Parun.CounterspellSpec's Squelch
+  -- group.
+  Spec.describe s "IsActivatedAbility" $ do
+    Spec.it s "matches a view whose object is an activated ability" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.activatedAbility = Just (stackedFacts Nothing LoyaltyKind.NonLoyaltyAbility)}) (Filter.Type.IsActivatedAbility everyActivation)) "activated ability"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.IsActivatedAbility everyActivation))) "and a permanent is not one"
+
+    -- CR 606.2: given a kind, only that side of the loyaltyCriteria division.
+    Spec.it s "given a kind, matches only an activated ability of that kind" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.activatedAbility = Just (stackedFacts Nothing LoyaltyKind.LoyaltyAbility)}) (Filter.Type.IsActivatedAbility (loyaltyCriteria LoyaltyKind.LoyaltyAbility))) "loyalty ability"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.activatedAbility = Just (stackedFacts Nothing LoyaltyKind.NonLoyaltyAbility)}) (Filter.Type.IsActivatedAbility (loyaltyCriteria LoyaltyKind.LoyaltyAbility)))) "and a non-loyalty one is not"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.IsActivatedAbility (loyaltyCriteria LoyaltyKind.NonLoyaltyAbility)))) "nor is a permanent of either kind"
+
+    -- CR 702.142b: given a keyword, only an ability stamped with it.
+    Spec.it s "given a keyword, matches only an activated ability under it" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.activatedAbility = Just (stackedFacts (Just Keyword.Boast) LoyaltyKind.NonLoyaltyAbility)}) (Filter.Type.IsActivatedAbility boastCriteria)) "boast ability"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.activatedAbility = Just (stackedFacts (Just Keyword.Exhaust) LoyaltyKind.NonLoyaltyAbility)}) (Filter.Type.IsActivatedAbility boastCriteria))) "and an exhaust one is not"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.activatedAbility = Just (stackedFacts Nothing LoyaltyKind.NonLoyaltyAbility)}) (Filter.Type.IsActivatedAbility boastCriteria))) "nor an unstamped one"
+
+    -- CR 113.9: neither kind is a spell and neither contains the other, so a
+    -- player -- who is no object at all -- is vacuously false, IsToken's posture.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.IsActivatedAbility everyActivation))) "player"
+
+  -- CR 110.5. The atom is a bare field read, Transformed's shape below: the
+  -- battlefield scoping CR 110.5d demands lives in the BUILDER that fills the
+  -- field (Parun.Engine.Projection.View.viewOfCharacteristics), so the gameplay-level
+  -- proof is Parun.FaceDownSpec's Break Open group.
+  Spec.describe s "IsFaceDown" $ do
+    Spec.it s "matches a view whose permanent is face down" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.faceDown = True}) Filter.Type.IsFaceDown) "face down"
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.IsFaceDown)) "face up"
+
+    -- CR 110.5a says status is not a characteristic in as many words, so nothing
+    -- on the characteristic axes implies it -- and in particular CR 708.2a's 2/2
+    -- with no name is the CONSEQUENCE of the status rather than the status.
+    Spec.it s "is independent of every characteristic axis" $ do
+      Spec.assertBool s (not (Filter.matches self devoidBigCreature Filter.Type.IsFaceDown)) "power does not imply face down"
+
+    -- CR 110.5d: only permanents have status, and CR 109.1 makes a player none.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.IsFaceDown)) "player"
+
+  -- CR 406.3. A bare field read like IsFaceDown above, and a DIFFERENT field:
+  -- CR 110.5d says a card exiled face down has no correlation to the face-down
+  -- status of a permanent. The gameplay-level proof is Parun.ExileSpec's Augury
+  -- Raven group, where Riftsweeper's printed qualifier refuses a foretold card
+  -- that CR 406.4 offers.
+  Spec.describe s "IsExiledFaceDown" $ do
+    Spec.it s "matches a view whose card was exiled face down" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.exiledFaceDown = True}) Filter.Type.IsExiledFaceDown) "exiled face down"
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.IsExiledFaceDown)) "face up"
+
+    -- CR 110.5d in as many words: the two are separate fields, so neither
+    -- implies the other in either direction.
+    Spec.it s "is independent of the face-down status of a permanent" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.faceDown = True}) Filter.Type.IsExiledFaceDown)) "face-down permanent"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.exiledFaceDown = True}) Filter.Type.IsFaceDown)) "face-down exiled card"
+
+    -- CR 406.2's exiled card is a card, and CR 109.1 makes a player none.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.IsExiledFaceDown)) "player"
+
+  -- CR 712.1. A bare field read; data/scenarios/overgrown-pest-* and
+  -- invasion-of-pyrulea-* prove the builder.
+  Spec.describe s "IsDoubleFaced" $ do
+    Spec.it s "matches a view represented by a double-faced card" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.doubleFaced = True}) Filter.Type.IsDoubleFaced) "double-faced"
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.IsDoubleFaced)) "one-faced"
+
+  -- CR 701.27h. The atom itself is a bare field read; both of the rule's
+  -- exclusions live in the BUILDER that fills the field, so the gameplay-level
+  -- proof is the transform/cr-701-27h-* scenarios.
+  Spec.describe s "Transformed" $ do
+    Spec.it s "matches a view whose permanent has its back face up" $ do
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.transformed = True}) Filter.Type.Transformed) "transformed"
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.Transformed)) "front face up"
+
+    -- CR 712.6c/e: which face is up is what the characteristics are read OFF,
+    -- not one of them, so nothing on the characteristic axes implies it.
+    Spec.it s "is independent of every characteristic axis" $ do
+      Spec.assertBool s (not (Filter.matches self devoidBigCreature Filter.Type.Transformed)) "power does not imply transformed"
+
+    -- CR 701.27h asks about a PERMANENT, and CR 109.1 makes a player none.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.Transformed)) "player"
+
+  -- CR 701.54e's designation conjunct. Context-relative, so the same VIEW answers
+  -- differently under `self` and `other`, which is the pair that pins "YOUR
+  -- Ring-bearer" apart from "a Ring-bearer".
+  Spec.describe s "IsRingBearer" $ do
+    Spec.it s "matches a permanent designated for the perspective player" $ do
+      Spec.assertBool s (Filter.matches self ringBearer Filter.Type.IsRingBearer) "designated for player 0"
+
+    -- CR 701.54a's "YOUR Ring-bearer": the designation names a player, and an
+    -- opponent's Ring-bearer is not yours. The discriminating case -- an atom that
+    -- ignored the perspective and only asked "is anything designated" passes the
+    -- case above and fails this one.
+    Spec.it s "does not match another player's Ring-bearer" $ do
+      Spec.assertBool s (not (Filter.matches other ringBearer Filter.Type.IsRingBearer)) "designated for someone else"
+
+    Spec.it s "does not match an undesignated permanent" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.IsRingBearer)) "no designation"
+
+    -- The posture HeldBy and IsPlayer take: "your Ring-bearer" is
+    -- unanswerable where there is no "you" (an off-battlefield search).
+    Spec.it s "is vacuously false with no perspective" $ do
+      Spec.assertBool s (not (Filter.matches noPerspective ringBearer Filter.Type.IsRingBearer)) "no perspective"
+
+    -- CR 701.54b: Ring-bearer is a designation A PERMANENT can have.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.IsRingBearer)) "player"
+
+  -- CR 702.112b's designation asked of a CANDIDATE. Perspective-free, unlike the
+  -- atom above: rule 702.112b's marker names no player, so `self` and `other`
+  -- must answer alike.
+  Spec.describe s "HasDesignation Renowned" $ do
+    Spec.it s "matches a renowned permanent" $ do
+      Spec.assertBool s (Filter.matches self renownedCreature (Filter.Type.HasDesignation Designation.Renowned)) "renowned"
+
+    Spec.it s "does not match an undesignated permanent" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HasDesignation Designation.Renowned))) "no designation"
+
+    -- The discriminating pair for "asks nothing of the perspective": an atom
+    -- written on IsRingBearer's model would answer False here.
+    Spec.it s "answers the same for another player's perspective" $ do
+      Spec.assertBool s (Filter.matches other renownedCreature (Filter.Type.HasDesignation Designation.Renowned)) "not yours, still renowned"
+
+    Spec.it s "and with no perspective at all" $ do
+      Spec.assertBool s (Filter.matches noPerspective renownedCreature (Filter.Type.HasDesignation Designation.Renowned)) "no perspective"
+
+    -- CR 702.112b: "only permanents can be or become renowned".
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.HasDesignation Designation.Renowned))) "player"
+
+  -- CR 701.60b's designation asked of a CANDIDATE, renowned's shape above.
+  Spec.describe s "HasDesignation Suspected" $ do
+    Spec.it s "matches a suspected permanent" $ do
+      Spec.assertBool s (Filter.matches self suspectedCreature (Filter.Type.HasDesignation Designation.Suspected)) "suspected"
+
+    Spec.it s "does not match an undesignated permanent" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HasDesignation Designation.Suspected))) "no designation"
+
+    -- The pair that separates the designation from what CR 701.60c hangs off it:
+    -- an atom reading the menace grant instead of Object.designations passes the
+    -- positive above and this one.
+    Spec.it s "does not match a permanent that merely has menace" $ do
+      Spec.assertBool s (not (Filter.matches self (withKeyword Keyword.Menace) (Filter.Type.HasDesignation Designation.Suspected))) "menace is not the designation"
+
+    -- And the pair that separates it from the OTHER designation on the same view
+    -- record, which an arm ignoring the designation payload would read.
+    Spec.it s "does not match a renowned permanent" $ do
+      Spec.assertBool s (not (Filter.matches self renownedCreature (Filter.Type.HasDesignation Designation.Suspected))) "renowned is a different designation"
+
+    -- Perspective-free for renowned's reason: rule 701.60b's marker names no
+    -- player.
+    Spec.it s "answers the same for another player's perspective, and for none" $ do
+      Spec.assertBool s (Filter.matches other suspectedCreature (Filter.Type.HasDesignation Designation.Suspected)) "not yours, still suspected"
+      Spec.assertBool s (Filter.matches noPerspective suspectedCreature (Filter.Type.HasDesignation Designation.Suspected)) "no perspective"
+
+    -- CR 701.60b: "only permanents can have the suspected designation".
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.HasDesignation Designation.Suspected))) "player"
+
+  -- CR 122.1's presence read, per KIND. Perspective-free for HasDesignation's reason:
+  -- a counter belongs to no player.
+  Spec.describe s "HasCounters" $ do
+    Spec.it s "matches a permanent bearing that kind" $ do
+      Spec.assertBool s (Filter.matches self counteredCreature (Filter.Type.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.PlusOnePlusOne)) "+1/+1"
+
+    -- The kind is not decoration: the same view bears lore counters and no -1/-1.
+    Spec.it s "does not match on a kind it does not bear" $ do
+      Spec.assertBool s (not (Filter.matches self counteredCreature (Filter.Type.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.MinusOneMinusOne))) "-1/-1"
+
+    Spec.it s "does not match a permanent with no counters at all" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.PlusOnePlusOne))) "none"
+
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.PlusOnePlusOne))) "player"
+
+  -- CR 122.1 again with no kind to look up. The gameplay-level proof is
+  -- Parun.TargetSpec's Razorfin Abolisher group; these cases are the plumbing
+  -- around it.
+  Spec.describe s "HasCountersOfAnyKind" $ do
+    -- The kind is what the atom above reads and this one does not: the same view
+    -- bears no -1/-1 counter, so a HasCounters MinusOneMinusOne written by
+    -- mistake would answer False here.
+    Spec.it s "matches a permanent bearing counters of any kind at all" $ do
+      Spec.assertBool s (Filter.matches self counteredCreature Filter.Type.HasCountersOfAnyKind) "any kind"
+      Spec.assertBool s (not (Filter.matches self counteredCreature (Filter.Type.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.MinusOneMinusOne))) "not that kind"
+
+    Spec.it s "does not match a permanent with no counters at all" $ do
+      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.HasCountersOfAnyKind)) "none"
+
+    -- The `any (> 0)` half, which `not . Map.null` would get wrong. A REGRESSION
+    -- FENCE and not a proved behaviour: no door in the engine writes a
+    -- zero-valued key today (Parun.Engine.Event's settleCounters declines a zero
+    -- placement, its removeCounters deletes the key), so no board reaches this
+    -- and the mutation to Map.null reddens here and nowhere else.
+    Spec.it s "does not match a permanent whose counter map is keyed at zero" $ do
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.counters = Map.fromList [(CounterKind.Stun, 0)]}) Filter.Type.HasCountersOfAnyKind)) "zero"
+
+    -- CR 122.1 puts counters on a player too, but Player.counters is the other
+    -- half and Quantity.PlayerCounters is what reads it -- see Filter.playerView.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.HasCountersOfAnyKind)) "player"
+
+  -- CR 602.1 / 605.1a, read off the one field the builders fill. Whether an
+  -- ability is a mana ability is decided there, not here, so these cases are the
+  -- atom's plumbing; Parun.UntapRestrictionSpec is where the classification itself
+  -- is proved against two real lands.
+  --
+  -- Nothing is CR 602.1 without rule 605.1a's classification. A candidate whose
+  -- ONLY activated ability is a mana ability -- Birds of Paradise, and the reason
+  -- Zirda, the Dawnwaker's condition asks Nothing -- matches Nothing and
+  -- ManaAbility and not NonManaAbility.
+  Spec.describe s "HasActivatedAbility" $ do
+    let has kinds = blackCreature {Filter.activatedAbilityKinds = kinds}
+        asks view kind = Filter.matches self view (Filter.Type.HasActivatedAbility kind)
+    Spec.it s "matches a permanent whose view records a non-mana ability" $ do
+      Spec.assertBool s (asks (has [AbilityKind.NonManaAbility]) (Just AbilityKind.NonManaAbility)) "has one"
+      Spec.assertBool s (not (asks (has [AbilityKind.NonManaAbility]) (Just AbilityKind.ManaAbility))) "and no mana ability"
+
+    Spec.it s "matches a permanent whose only activated ability is a mana ability" $ do
+      let birds = has [AbilityKind.ManaAbility]
+      Spec.assertBool s (asks birds Nothing) "has one"
+      Spec.assertBool s (asks birds (Just AbilityKind.ManaAbility)) "and it is a mana ability"
+      Spec.assertBool s (not (asks birds (Just AbilityKind.NonManaAbility))) "and rule 605.1a excludes it from NonManaAbility"
+
+    Spec.it s "does not match one whose view records none" $ do
+      Spec.assertBool s (not (any (asks blackCreature) [Nothing, Just AbilityKind.ManaAbility, Just AbilityKind.NonManaAbility])) "vanilla"
+
+    -- CR 109.1: a player is not an object and has no abilities.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (any (asks aPlayer) [Nothing, Just AbilityKind.ManaAbility, Just AbilityKind.NonManaAbility])) "player"
+
+-- Void Winnower's "even mana values".
+evenManaValue :: Filter.Type.Filter keyword
+evenManaValue = Filter.Type.ManaValueParity (ParityOperand.Printed Parity.Even)

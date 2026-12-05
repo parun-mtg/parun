@@ -1,0 +1,156 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Codec.ObjectViewSpec where
+
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
+import qualified Parun.Codec.ObjectView as ObjectView
+import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
+import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.AbilityView as AbilityView
+import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.ClassLevel as ClassLevel
+import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectLink as ObjectLink
+import qualified Parun.Types.ObjectView as ObjectView
+import qualified Parun.Types.PlayerChoice as PlayerChoice
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RoomHalf as RoomHalf
+import qualified Parun.Types.RoomIndex as RoomIndex
+import qualified Parun.Types.StackedAbility as StackedAbility
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TapState as TapState
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
+  Spec.it s "a seen object" $
+    Common.assertCodec
+      s
+      ObjectView.codec
+      (hidden {ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics})
+      ( "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":"
+          <> ProjectedCharacteristicsSpec.testCharacteristicsJson
+          <> ",\"face\":null,\"foretellCostReduction\":null,\"ability\":null,\"targets\":[]}"
+      )
+  Spec.it s "an ability on the stack" $
+    Common.assertCodec
+      s
+      ObjectView.codec
+      (hidden {ObjectView.ability = Just (AbilityView.MkAbilityView (Just (ObjectId.MkObjectId 5)) (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability))})
+      "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":null,\"face\":null,\"foretellCostReduction\":null,\"ability\":{\"source\":5,\"ability\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}},\"targets\":[]}"
+  Spec.it s "a spell on the stack with a target" $
+    Common.assertCodec
+      s
+      ObjectView.codec
+      (hidden {ObjectView.targets = [Recipient.ToCreature (ObjectId.MkObjectId 3)]})
+      "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":null,\"face\":null,\"foretellCostReduction\":null,\"ability\":null,\"targets\":[{\"type\":\"ToCreature\",\"value\":3}]}"
+  -- CR 302.6: a creature that came under its controller's control this turn.
+  Spec.it s "a summoning-sick creature" $
+    Common.assertCodec s ObjectView.codec hidden {ObjectView.summoningSick = True} (Common.withMembers hiddenJson "\"summoningSick\":true")
+  Spec.it s "a hidden object" $
+    Common.assertCodec
+      s
+      ObjectView.codec
+      hidden
+      hiddenJson
+  Spec.it s "a face-down object its seat may look at" $
+    Common.assertCodec
+      s
+      ObjectView.codec
+      (hidden {ObjectView.face = Just ProjectedCharacteristicsSpec.testCharacteristics})
+      ( "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":null,\"face\":"
+          <> ProjectedCharacteristicsSpec.testCharacteristicsJson
+          <> ",\"foretellCostReduction\":null,\"ability\":null,\"targets\":[]}"
+      )
+  Spec.it s "a foretold card given a foretell cost" $
+    Common.assertCodec
+      s
+      ObjectView.codec
+      (hidden {ObjectView.foretellCostReduction = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])})
+      "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":null,\"face\":null,\"foretellCostReduction\":[{\"type\":\"Generic\",\"value\":2}],\"ability\":null,\"targets\":[]}"
+  Spec.it s "an object with a secret choice" $
+    Common.assertCodec
+      s
+      ObjectView.codec
+      ( hidden
+          { ObjectView.chosenSubtype = Map.singleton Acquisition.Own (NonEmpty.singleton Subtype.Merfolk),
+            ObjectView.chosenPlayers = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.SecretChooser (PlayerId.MkPlayerId 0))
+          }
+      )
+      (Common.withMembers hiddenJson "\"chosenSubtype\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Merfolk\"]}],\"chosenPlayers\":[{\"key\":{\"type\":\"Own\"},\"value\":[{\"key\":{\"type\":\"SecretChooser\"},\"value\":0}]}]")
+  -- CR 701.54b / 310.9 / 717.2b / 709.5c / 720.3b / 309.4.
+  Spec.it s "a permanent's designations" $
+    Common.assertCodec
+      s
+      ObjectView.codec
+      hidden {ObjectView.ringBearerFor = Just (PlayerId.MkPlayerId 1), ObjectView.protector = Just (PlayerId.MkPlayerId 0), ObjectView.classLevel = Just (ClassLevel.MkClassLevel 2), ObjectView.unlockedHalves = Set.singleton RoomHalf.LeftHalf, ObjectView.designations = Set.singleton Designation.Solved, ObjectView.ventureRoom = Just (RoomIndex.MkRoomIndex 3)}
+      (Common.withMembers hiddenJson "\"ringBearerFor\":1,\"protector\":0,\"classLevel\":2,\"unlockedHalves\":[\"LeftHalf\"],\"designations\":[\"Solved\"],\"ventureRoom\":3")
+  -- CR 716.3d: a card exiled as its Adventure resolved.
+  Spec.it s "a card on an adventure" $
+    Common.assertCodec s ObjectView.codec hidden {ObjectView.onAdventure = True} (Common.withMembers hiddenJson "\"onAdventure\":true")
+  Spec.it s "an object its own static abilities affect" $
+    Common.assertCodec s ObjectView.codec hidden {ObjectView.ownEffects = Just ProjectedCharacteristicsSpec.testCharacteristics} (Common.withMembers hiddenJson ("\"ownEffects\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson))
+  -- CR 731.2 / 708.5: a card merged under it and a face-down one the seat may not look at.
+  Spec.it s "a merged permanent" $
+    Common.assertCodec s ObjectView.codec hidden {ObjectView.merged = Seq.fromList [Just (CardName.MkCardName (Text.pack "Silent Arbiter")), Nothing]} (Common.withMembers hiddenJson "\"merged\":[\"Silent Arbiter\",null]")
+  Spec.it s "CR 707.2 a permanent a copy effect changed" $
+    Common.assertCodec s ObjectView.codec hidden {ObjectView.beneathCopy = Just (CardName.MkCardName (Text.pack "Shore Leave Planet"))} (Common.withMembers hiddenJson "\"beneathCopy\":\"Shore Leave Planet\"")
+  Spec.it s "CR 607.2a a card exiled with a permanent" $
+    Common.assertCodec s ObjectView.codec hidden {ObjectView.links = Seq.singleton (ObjectLink.ExiledWith (ObjectId.MkObjectId 3))} (Common.withMembers hiddenJson "\"links\":[{\"type\":\"ExiledWith\",\"value\":3}]")
+  Spec.it s "CR 903.8 a commander's tax" $
+    Common.assertCodec s ObjectView.codec hidden {ObjectView.commanderTax = 4} (Common.withMembers hiddenJson "\"commanderTax\":4")
+  Spec.it s "has a schema" $ Common.assertHasSchema s ObjectView.codec
+
+-- Tapped and damaged, so neither status key encodes a default.
+hidden :: ObjectView.ObjectView
+hidden =
+  ObjectView.MkObjectView
+    { ObjectView.object = ObjectId.MkObjectId 7,
+      ObjectView.owner = PlayerId.MkPlayerId 0,
+      ObjectView.controller = Just (PlayerId.MkPlayerId 1),
+      ObjectView.tapped = TapState.Tapped,
+      ObjectView.damage = 2,
+      ObjectView.counters = Map.empty,
+      ObjectView.attachedTo = Nothing,
+      ObjectView.characteristics = Nothing,
+      ObjectView.face = Nothing,
+      ObjectView.foretellCostReduction = Nothing,
+      ObjectView.ownEffects = Nothing,
+      ObjectView.merged = Seq.empty,
+      ObjectView.beneathCopy = Nothing,
+      ObjectView.links = Seq.empty,
+      ObjectView.ability = Nothing,
+      ObjectView.targets = [],
+      ObjectView.summoningSick = False,
+      ObjectView.ringBearerFor = Nothing,
+      ObjectView.protector = Nothing,
+      ObjectView.classLevel = Nothing,
+      ObjectView.unlockedHalves = Set.empty,
+      ObjectView.designations = Set.empty,
+      ObjectView.onAdventure = False,
+      ObjectView.ventureRoom = Nothing,
+      ObjectView.chosenColors = Map.empty,
+      ObjectView.chosenColorless = Map.empty,
+      ObjectView.chosenSubtype = Map.empty,
+      ObjectView.chosenCardType = Map.empty,
+      ObjectView.chosenNames = Map.empty,
+      ObjectView.chosenPlayers = Map.empty,
+      ObjectView.chosenNumber = Map.empty,
+      ObjectView.chosenNumberBy = Map.empty,
+      ObjectView.chosenObjects = Map.empty,
+      ObjectView.commanderTax = 0
+    }
+
+hiddenJson :: String
+hiddenJson = "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":null,\"face\":null,\"foretellCostReduction\":null,\"ability\":null,\"targets\":[]}"
