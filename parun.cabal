@@ -2148,6 +2148,15 @@ library
     Parun.Codec.ZoneScopeSpec
     Parun.Codec.ZoneSpec
     Parun.CodecIntegrationSpec
+    Parun.CodecSpec
+    Parun.CodecSpec.AToB
+    Parun.CodecSpec.C
+    Parun.CodecSpec.DToE
+    Parun.CodecSpec.FToL
+    Parun.CodecSpec.MToO
+    Parun.CodecSpec.PToQ
+    Parun.CodecSpec.RToS
+    Parun.CodecSpec.TToZ
     Parun.CoinSpec
     Parun.ColorSpec
     Parun.CombatCostSpec
