@@ -114,10 +114,8 @@
       "player": "alice",
       "refuse": {
         "Answer": {
-          "prompt": "ChoosePile",
-          "with": [
-            "$mine"
-          ]
+          "prompt": "ChoosePermanent",
+          "with": "$mine"
         }
       },
       "step": "PrecombatMain",
@@ -126,10 +124,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChoosePile",
-          "with": [
-            "$bw"
-          ]
+          "prompt": "ChoosePermanent",
+          "with": "$bw"
         }
       },
       "player": "alice",
@@ -139,10 +135,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChoosePile",
-          "with": [
-            "$ci"
-          ]
+          "prompt": "ChoosePermanent",
+          "with": "$ci"
         }
       },
       "player": "alice",

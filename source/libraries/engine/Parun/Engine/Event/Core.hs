@@ -64,7 +64,6 @@ import qualified Parun.Engine.Event.Reveal as Reveal
 import qualified Parun.Engine.Event.Status as Status
 import qualified Parun.Engine.Event.Step as Step
 import qualified Parun.Engine.Event.Trigger as Trigger
-import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -1733,7 +1732,7 @@ apply settle batch applied batchPrevented candidate event =
                   Game.pickCounted
                     True
                     (pure (Just controller))
-                    (\decider asked candidates -> Prompt.ChooseCardInGraveyard decider asked oid candidates Seq.empty)
+                    (Game.chooseAmong (\decider asked candidates -> Prompt.ChooseCardInGraveyard decider asked oid candidates Seq.empty))
                     (\decider asked candidates ceiling_ -> Prompt.ChooseAnyNumber decider asked oid AnyNumberOf.ToExile candidates ceiling_ Seq.empty)
                     amount
                     count
@@ -2311,14 +2310,13 @@ apply settle batch applied batchPrevented candidate event =
                 _ -> declined
             -- CR 406.4 with CR 614.1c: offered only where enough cards are in
             -- exile -- below the count, declining is the only legal answer, so
-            -- nothing is asked -- and then picked through Target.pickPiled, the
-            -- resolution-time choice's, so a face-down card is chosen by pile
-            -- and drawn at random. Every card is picked before any moves, so
-            -- one card can't pay twice where a replacement exiles it again; the
-            -- counters are bought by the picks, not the arrivals, per Ulamog's
-            -- Despoiler's rulings. Where the candidates are exactly the count
-            -- and the controller may look at each, the picks are forced and
-            -- nothing is asked. data/scenarios/*ulamogs-despoiler-* prove it.
+            -- nothing is asked -- and then picked through Game.pickCounted with
+            -- Target.onePiled, the resolution-time choice's, so a face-down card
+            -- is chosen by pile and drawn at random, and exactly the count is
+            -- taken unasked. Every card is picked before any moves, so one card
+            -- can't pay twice where a replacement exiles it again; the counters
+            -- are bought by the picks, not the arrivals, per Ulamog's
+            -- Despoiler's rulings. data/scenarios/*ulamogs-despoiler-* prove it.
             EntryPrice.PutExiledIntoGraveyard (ExiledToGraveyard.MkExiledToGraveyard count filter_) -> do
               let candidates = Replacement.exiledOnEntry controller filter_ gs
               answer <-
@@ -2328,10 +2326,16 @@ apply settle batch applied batchPrevented candidate event =
               case answer of
                 OptionalDecision.Declines -> declined
                 OptionalDecision.Exercises -> do
-                  chosen <-
-                    if Natural.length candidates == count && all (\card -> Exile.mayChoose (Just controller) card gs) candidates
-                      then pure candidates
-                      else Target.pickPiled oid controller Seq.empty count candidates
+                  (_, chosen) <-
+                    Game.pickCounted
+                      True
+                      (pure (Just controller))
+                      (Target.onePiled oid Seq.empty (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing))
+                      (\decider who pool ceiling_ -> Prompt.ChooseAnyNumber decider who oid AnyNumberOf.Permanents pool ceiling_ Seq.empty)
+                      (const count)
+                      (HowMany.Exactly (Quantity.Type.Literal (toInteger count)))
+                      Nothing
+                      candidates
                   _ <- changeZonesTogether settle (fmap (\card -> (card, Zone.Graveyard)) chosen)
                   if Natural.length chosen == count then bought else declined
         pure (Just event)

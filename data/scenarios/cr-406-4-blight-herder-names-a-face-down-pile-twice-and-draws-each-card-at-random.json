@@ -213,6 +213,31 @@
       "turn": 1
     },
     {
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChoosePile",
+            "offer": {
+              "source": "Blight Herder",
+              "earlier": [],
+              "options": [
+                [
+                  "$up"
+                ],
+                [
+                  "Wastes"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChoosePile",

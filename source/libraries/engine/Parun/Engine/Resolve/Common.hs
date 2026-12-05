@@ -45,7 +45,6 @@ import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Status as Event
-import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Forage as Forage
@@ -779,16 +778,9 @@ chosenPermanents purpose legal resolving controller source choice = do
     -- draws and how many; Parun.EffectLintSpec's "no random permanent pick
     -- names a chooser or an up-to count" keeps it out of card data.
     CardSelection.AtRandom -> (,) Nothing <$> Game.drawDistinct Prompt.RandomObject (maybe (List.genericLength candidates) amount (HowMany.quantity count)) candidates
-    -- CR 406.4: a face-down exiled candidate is offered by pile (Target.pickPiled);
+    -- CR 406.4: a face-down exiled candidate is offered by pile (Target.onePiled);
     -- the scenario "CR 406.4 Blight Herder names bob's face-down pile twice"
     -- proves it.
-    CardSelection.ByChoice
-      | HowMany.Exactly q <- count,
-        Maybe.isNothing admits,
-        any (`facedDown` gs) candidates ->
-          if namesChooser legal resolving source controller gs chooser
-            then askedChooser resolving source controller legal chooser >>= maybe (pure (Nothing, [])) (\who -> (,) (Just who) <$> Target.pickPiled source who earlier (amount q) candidates)
-            else pure (Nothing, [])
     CardSelection.ByChoice ->
       pickByChooser
         resolving
@@ -796,17 +788,12 @@ chosenPermanents purpose legal resolving controller source choice = do
         controller
         legal
         chooser
-        (\decider who pool -> Prompt.ChoosePermanent decider who source pool earlier Nothing)
+        (Target.onePiled source earlier (\decider who pool -> Prompt.ChoosePermanent decider who source pool earlier Nothing))
         (\decider who pool ceiling_ -> Prompt.ChooseAnyNumber decider who source purpose pool ceiling_ earlier)
         amount
         count
         admits
         candidates
-
--- Is this candidate a face-down card in exile, the one kind CR 406.4 may offer
--- as a pile rather than by name?
-facedDown :: ObjectId.ObjectId -> GameState.GameState -> Bool
-facedDown oid gs = Maybe.isJust (Exile.pileOf oid gs)
 
 -- CR 608.2d: may a candidate join the picks so far under a TotalCap? Each is
 -- weighed against its own projection, a negative weight counting as it is (CR
@@ -837,7 +824,7 @@ pickByChooser ::
   PlayerId.PlayerId ->
   Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) ->
   PlayerRef.PlayerRef ->
-  (Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt.Prompt ObjectId.ObjectId) ->
+  (PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game (Maybe ObjectId.ObjectId)) ->
   (Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Maybe Natural.Type.Natural -> Prompt.Prompt (Set.Set ObjectId.ObjectId)) ->
   (Quantity.Type.Quantity -> Natural.Type.Natural) ->
   HowMany.HowMany ->
@@ -952,16 +939,13 @@ askingObjects offered forKind resolving source controller legal chosen ref = cas
   -- drawn from it. The pool's InSlot reads `legal`, so a target CR 608.2b made
   -- illegal is not among them. Zack Fair's "an Equipment that was attached to
   -- Zack Fair" is the controller's pick instead (CR 608.2d), unasked at one,
-  -- and a pool holding a face-down exiled card is offered by pile (Target.pickPiled):
+  -- and a pool holding a face-down exiled card is offered by pile (Target.onePiled):
   -- the scenario "CR 406.4 Mind Raker names bob's face-down pile" proves it.
   ObjectRef.OneAmong selection inner -> do
     pool <- askingObjects offered Nothing resolving source controller legal chosen inner
-    gs <- State.get
     Maybe.maybeToList <$> case selection of
       CardSelection.AtRandom -> Game.drawAmong Prompt.RandomObject pool
-      CardSelection.ByChoice
-        | any (`facedDown` gs) pool -> Maybe.listToMaybe <$> Target.pickPiled source controller Seq.empty 1 pool
-        | otherwise -> Game.chooseAmong (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
+      CardSelection.ByChoice -> Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
   -- Tovolar's "any number of Human Werewolves you control", read off a board CR
   -- 702.145c has already turned him over on.
   ObjectRef.ChosenPermanents choice -> snd <$> chosenPermanents AnyNumberOf.Permanents legal resolving controller source choice
@@ -1227,7 +1211,7 @@ chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.
             <$> Game.pickCounted
               True
               (pure (Just asked))
-              (\decider who pool -> Prompt.ChooseCardInGraveyard decider who source pool made)
+              (Game.chooseAmong (\decider who pool -> Prompt.ChooseCardInGraveyard decider who source pool made))
               (\decider who pool ceiling_ -> Prompt.ChooseAnyNumber decider who source AnyNumberOf.CardsInGraveyards pool ceiling_ (byChooser made))
               amount
               count
@@ -2428,7 +2412,7 @@ chooseCardsInHand resolving source controller legal (ChosenCardInHand.MkChosenCa
           <$> Game.pickCounted
             True
             (pure (Just pid))
-            (\decider who -> Prompt.ChooseCardInHand decider who source)
+            (Game.chooseAmong (\decider who -> Prompt.ChooseCardInHand decider who source))
             (\decider who pool ceiling_ -> Prompt.ChooseAnyNumber decider who source AnyNumberOf.CardsInHand pool ceiling_ Seq.empty)
             amount
             count
@@ -2540,7 +2524,7 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
             controller
             legal
             chooser
-            (\decider who -> Prompt.ChooseCardFromAmong decider who source)
+            (Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who source))
             (\decider who pool ceiling_ -> Prompt.ChooseAnyNumber decider who source purpose pool ceiling_ Seq.empty)
             amount
             count
