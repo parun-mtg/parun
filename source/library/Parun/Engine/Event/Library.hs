@@ -65,8 +65,8 @@ shuffleAroundArrivals pid = do
       tops = placedAt LibraryPosition.Top
       bottoms = placedAt LibraryPosition.Bottom
       regroup pile =
-        let (top, rest) = Seq.partition (`Set.member` tops) pile
-            (bottom, middle) = Seq.partition (`Set.member` bottoms) rest
+        let (top, rest) = Seq.partition (\x -> Set.member x tops) pile
+            (bottom, middle) = Seq.partition (\x -> Set.member x bottoms) rest
          in top <> middle <> bottom
   shuffleLibraryExcept (tops <> bottoms) pid
   State.modify' (\g -> g {GameState.library = Map.adjust regroup pid (GameState.library g)})
@@ -78,7 +78,7 @@ shuffleLibraryExcept :: Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> Game.T
 shuffleLibraryExcept leftOut pid = do
   gs <- State.get
   let whole = Game.zoneMembers Zone.Library pid gs
-      ids = filter (`Set.notMember` leftOut) whole
+      ids = filter (\x -> Set.notMember x leftOut) whole
   answer <- Game.ask (Prompt.Shuffle ids)
   let mixed = Game.honourShuffle ids answer
       refill remaining oid
@@ -115,7 +115,7 @@ reorderLibrary pid placed order gs =
 topCards :: Integer -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId])
 topCards n pid gs =
   let looked = List.genericTake n (Game.cardsIn Zone.Library pid gs)
-   in (looked, filter (`List.notElem` looked) (Game.zoneMembers Zone.Library pid gs))
+   in (looked, filter (\x -> List.notElem x looked) (Game.zoneMembers Zone.Library pid gs))
 
 -- CR 701.22a: one player's scry DECISION, answered with the cards looked at,
 -- the library order it makes and how many went to the bottom -- Nothing where

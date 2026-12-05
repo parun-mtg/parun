@@ -179,7 +179,7 @@ overPlayerRefSlots f ref = case ref of
   PlayerRef.AttackedByBound during slot -> fmap (PlayerRef.AttackedByBound during) (f slot)
   PlayerRef.Together refs -> fmap PlayerRef.Together (traverse (overPlayerRefSlots f) refs)
   -- The arm above's namespace, one record over.
-  PlayerRef.ChosenPlayerOfBound slot choice -> fmap (`PlayerRef.ChosenPlayerOfBound` choice) (f slot)
+  PlayerRef.ChosenPlayerOfBound slot choice -> fmap (\x -> PlayerRef.ChosenPlayerOfBound x choice) (f slot)
   -- The granting resolution's slots, which are the namespace of the effect
   -- holding the grant.
   PlayerRef.AtGrant inner -> fmap PlayerRef.AtGrant (overPlayerRefSlots f inner)

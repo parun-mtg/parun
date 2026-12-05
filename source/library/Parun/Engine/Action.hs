@@ -508,5 +508,5 @@ lapsing pid gs offered =
           | Turn.grantsPriority (TurnRegisters.phase registers),
             null (TurnRegisters.stack registers) ->
               let there = Set.fromList (legalActions pid gs {GameState.turn = registers {TurnRegisters.phase = next, TurnRegisters.remaining = rest}})
-               in Set.fromList (filter (`Set.notMember` there) offered)
+               in Set.fromList (filter (\x -> Set.notMember x there) offered)
         _ -> Set.empty

@@ -332,7 +332,7 @@ objectsBound resolving mSlot named = case (mSlot, named) of
 creatingIntoCombat :: Maybe AttackChoice.AttackChoice -> Maybe BlockChoice.BlockChoice -> Game.Type.Game [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 creatingIntoCombat attacking blocking create = do
   (made, deferred) <- Event.deferringRiders attacking blocking create
-  intoCombat attacking blocking (filter (`Set.notMember` deferred) made)
+  intoCombat attacking blocking (filter (\x -> Set.notMember x deferred) made)
   pure made
 
 -- Event.enteringAtOnce's `afterEntry`: a deferred lot's riders over its tokens
@@ -355,11 +355,11 @@ withoutObjects :: Set.Set ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding
 withoutObjects gone
   | Set.null gone = id
   | otherwise = Map.mapMaybe $ \binding ->
-      let kept = Set.filter (maybe True (`Set.notMember` gone) . Recipient.objectOf)
+      let kept = Set.filter (maybe True (\x -> Set.notMember x gone) . Recipient.objectOf)
           scrubbed =
             binding
               { Binding.Type.targets = Monad.mfilter (not . Set.null) (fmap kept (Binding.Type.targets binding)),
-                Binding.Type.objects = Monad.mfilter (not . Seq.null) (fmap (Seq.filter (`Set.notMember` gone)) (Binding.Type.objects binding))
+                Binding.Type.objects = Monad.mfilter (not . Seq.null) (fmap (Seq.filter (\x -> Set.notMember x gone)) (Binding.Type.objects binding))
               }
        in if scrubbed == Binding.Type.empty then Nothing else Just scrubbed
 
@@ -625,7 +625,7 @@ happenedBetween before after =
   let tallyless :: Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
       tallyless = Map.filter (/= Binding.Type.empty) . Map.map (\binding -> binding {Binding.Type.amount = Nothing})
       groups = Bookkeeping.loopGroups (GameState.bookkeeping after)
-      groupless oid = (`Map.withoutKeys` Map.findWithDefault Set.empty oid groups)
+      groupless oid x = Map.withoutKeys x (Map.findWithDefault Set.empty oid groups)
       objectTallyless :: Map.Map ObjectId.ObjectId Object.Object -> Map.Map ObjectId.ObjectId Object.Object
       objectTallyless = Map.mapWithKey (\oid obj -> obj {Object.bindings = tallyless (groupless oid (Object.bindings obj)), Object.controlClock = Map.empty})
       comparable gs =
@@ -1248,7 +1248,7 @@ chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.
 handChoosers :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> [PlayerId.PlayerId]
 handChoosers legal resolving source controller gs player =
   let named = Slots.playerRefPlayers legal resolving source controller gs player
-   in filter (`elem` named) (Game.apnapOrder gs)
+   in filter (\x -> elem x named) (Game.apnapOrder gs)
 
 -- CR 608.2d and CR 401.4: turn the effect's LibraryPlacement into the END each
 -- moving object arrives at, and hand back the batch in the order the moves must
@@ -1460,7 +1460,7 @@ objectRefRecipients legal resolving controller source gs ref = case ref of
 forEachOrder :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> (Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId) -> [Recipient.Recipient] -> Game.Type.Game [Recipient.Recipient]
 forEachOrder resolving start chooserFor recipients = do
   gs <- State.get
-  let order = maybe (Game.apnapOrder gs) (`Game.turnOrderFrom` gs) start
+  let order = maybe (Game.apnapOrder gs) (\x -> Game.turnOrderFrom x gs) start
       last_ = length order
       seatOf = recipientSeat gs
       rank recipient = maybe last_ (\pid -> Maybe.fromMaybe last_ (List.elemIndex pid order)) (seatOf recipient)
@@ -2534,7 +2534,7 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
             admits
       -- The matching members the pick leaves out where the ref names the
       -- rest: Deliver Unto Evil's scenarios prove it.
-      named picked = if rest then filter (`notElem` picked) matching else picked
+      named picked = if rest then filter (\x -> notElem x picked) matching else picked
   fmap named $ case pileChooser of
     Nothing -> pick AnyNumberOf.CardsFromAmong matching
     -- CR 700.3: the chooser separates and the pile chooser takes a pile --
@@ -2650,9 +2650,9 @@ randomCardsInGraveyard resolving source controller legal (RandomCardInGraveyard.
 linkCraftMaterials :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 linkCraftMaterials resolving entered gs =
   let paid = foldMap Set.toList (Map.lookup Binding.craftMaterials (Binding.targetsOf (Slots.slotBindings resolving gs)))
-      materials = filter (`Set.member` GameState.exile gs) (Maybe.mapMaybe Recipient.objectOf paid)
+      materials = filter (\x -> Set.member x (GameState.exile gs)) (Maybe.mapMaybe Recipient.objectOf paid)
       link = ExileLink.MkExileLink {ExileLink.source = entered, ExileLink.ability = Just Binding.craftLink, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Projection.controllerWithLastKnown resolving gs, ExileLink.tokens = Set.empty}
-   in gs {GameState.exiledWith = foldr (`Map.insert` link) (GameState.exiledWith gs) materials}
+   in gs {GameState.exiledWith = foldr (\x -> Map.insert x link) (GameState.exiledWith gs) materials}
 
 -- CR 607.1: the counters this instruction's effect put on or removed from each
 -- object, filed against `source` off the counter events it logged after the
@@ -2988,7 +2988,7 @@ copyStackSubjects legal resolving controller source gs ref =
         ObjectRef.EachOnStack filter_ -> named filter_
         ObjectRef.EachSpell filter_ -> named filter_
         _ -> []
-   in if source `elem` live then live else stated <> live
+   in if elem source live then live else stated <> live
 
 -- CR 707.10d: the copies' targets, one map per candidate, in the order their
 -- controller chose. Answers the empty list where nothing is copied at all.
@@ -3295,7 +3295,7 @@ changeTargetsFor count onto source chooser controller oid = do
           [only] -> rebind (reaimDivisions chooser oid Map.empty) only
           first : _ -> do
             answer <- Game.choose (Prompt.ChooseTargets (Decide.deciderFor chooser gs) chooser oid asked)
-            rebind (reaimDivisions chooser oid Map.empty) (if answer `elem` options then answer else first)
+            rebind (reaimDivisions chooser oid Map.empty) (if elem answer options then answer else first)
       ChangeCount.Every -> do
         let -- CR 406.4's draws capped at the slot's count, chooseNewTargetsFor's
             -- cap. A REGRESSION FENCE: no test drives a pile through this road.
@@ -3539,7 +3539,7 @@ clauseIsImpossible asked resolving source controller legal gs clause =
       definedBefore = List.scanl (\defined effect -> Set.union defined (Slots.boundSlots effect)) Set.empty effects
       readsOnly defined ref = case ref of
         ObjectRef.InSlot slot -> Set.member slot defined
-        ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere slot among _) -> all (`Set.member` defined) (slot : Foldable.toList among)
+        ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere slot among _) -> all (\x -> Set.member x defined) (slot : Foldable.toList among)
         ObjectRef.AllOf refs -> all (readsOnly defined) refs
         _ -> False
       dependent defined effect =
@@ -3659,7 +3659,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
       -- A read that names objects, none of them exchangeable.
       namesOnlyTheGone ref =
         let named = Slots.objectRefObjects legal resolving controller source gs ref
-         in not (null named) && not (any (`exchangeable` gs) named)
+         in not (null named) && not (any (\x -> exchangeable x gs) named)
       positive quantity = maybe False (> 0) (Quantity.evaluateFor viewOf context gs resolving source quantity)
       -- An exact count of at least one; "up to" is satisfied by the empty answer.
       mustPick count = case count of
@@ -4010,7 +4010,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- offered a blight Solemnity forbids" proves it.
         Effect.Blight blight_ ->
           let blighters = Slots.playerRefPlayers legal resolving source controller gs (Blight.Type.player blight_)
-           in not (null blighters) && not (any (`Blight.canBlight` gs) blighters)
+           in not (null blighters) && not (any (\x -> Blight.canBlight x gs) blighters)
         Effect.Earthbend {} -> False
         Effect.Airbend {} -> False
         -- CR 608.2d: Effect.MoveToZone's reading, the reference asking as that one's does.
@@ -4247,7 +4247,7 @@ giveAnotherOfEachKind source controller before permanents players = do
   let pick done (pid, kind)
         | any (\(given, k) -> k == kind && List.elem pid (Game.counterSharers kind given before)) done = pure done
         | otherwise = do
-            let chosen = filter (`List.elem` Game.counterSharers kind pid before) players
+            let chosen = filter (\x -> List.elem x (Game.counterSharers kind pid before)) players
             picked <- Players.chooseOne controller source Nothing chosen
             pure (done <> [(Maybe.fromMaybe pid picked, kind)])
   given <-
@@ -4672,7 +4672,7 @@ distributes :: Natural.Type.Natural -> NonEmpty.NonEmpty ObjectId.ObjectId -> Ma
 distributes total offered answer =
   sum answer == total
     && all (> 0) answer
-    && all (`elem` offered) (Map.keys answer)
+    && all (\x -> elem x offered) (Map.keys answer)
 
 -- The objects a RemoveCountersAmong names that carry the kind, with how many
 -- each carries: Parun.Engine.Cost.spreadRemovalCandidates' shape.
@@ -5136,7 +5136,7 @@ fatesealOne source n pid = do
     let (looked, beneath) = Event.topCards n owner chosen
         decided = case looked of
           [] -> False
-          [_] -> any (`Game.isCardObject` chosen) beneath
+          [_] -> any (\x -> Game.isCardObject x chosen) beneath
           _ -> True
     Monad.mapM_ (Event.look pid) looked
     Monad.when decided $ do
@@ -5422,7 +5422,7 @@ installControl legal resolving controller source recipient duration ref mSlot gs
 -- keeps only the seats that announced it, in the APNAP order the caller already
 -- imposed.
 announcedOnly :: Maybe (Set.Set PlayerId.PlayerId) -> [PlayerId.PlayerId] -> [PlayerId.PlayerId]
-announcedOnly = maybe id (\winners -> filter (`Set.member` winners))
+announcedOnly = maybe id (\winners -> filter (\x -> Set.member x winners))
 
 -- Which players a CR 118.12 branch selects from the offer's answers, off the
 -- classification a card states -- never off what the payment DID. IfPaid and
@@ -5541,7 +5541,7 @@ causablyPaid controller payer gs cost =
 payGateAgreed :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> PlayerId.PlayerId -> PayGate.PayGate -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Cost.Type.Cost Keyword.Type.Keyword) -> NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword) -> Game.Type.Game (Maybe (Cost.Type.Cost Keyword.Type.Keyword))
 payGateAgreed resolving source controller offer earlier payer gate slots owed options = do
   gs <- State.get
-  let total cost = maybe cost (`Cost.plus` cost) owed
+  let total cost = maybe cost (\x -> Cost.plus x cost) owed
       payable = filter (\cost -> causablyPaid controller payer gs (total cost) && Cost.canPayReading slots PaymentSubject.ForNeither payer source (total cost) gs) (NonEmpty.toList options)
   if notElem payer (Game.stillPlaying gs)
     then pure Nothing

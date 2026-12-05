@@ -1,0 +1,6 @@
+id: no-backtick-infix
+language: haskell
+severity: error
+message: Apply a function prefix (elem x xs), not infix in backticks.
+rule:
+  kind: infix_id

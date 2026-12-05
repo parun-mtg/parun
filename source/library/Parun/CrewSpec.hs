@@ -230,7 +230,7 @@ carriedPowerSpec s registry = Spec.it s "CR 702.122a the crew prompt carries eac
   let (vehicleId, crewIds, gs) = board dreadnought [blindSpot, hillGiant, bears]
       crewed = crewWith strongest vehicleId gs
   Spec.assertBool s (isCreature vehicleId crewed) "crewed by the two Giants"
-  Spec.assertEqWith s "the Giants tapped, the Bears not" (fmap (`Game.isTapped` crewed) crewIds) [True, True, False]
+  Spec.assertEqWith s "the Giants tapped, the Bears not" (fmap (\x -> Game.isTapped x crewed) crewIds) [True, True, False]
 
 -- The crew candidates the prompt says have power 3 or more.
 strongest :: Prompt.Prompt r -> r

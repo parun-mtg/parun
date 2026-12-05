@@ -169,7 +169,7 @@ spec s registry = Spec.describe s "Protocol" $ do
           (_, gs) <- Engine.runGameAsked (Answerer.unwrap checking) (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)
           Driver.drive [] checking 100000 (pure . (>= 10) . (TurnRegisters.turnNumber . GameState.turn)) gs
         checks = State.execState played []
-    Spec.assertBool s (Set.fromList (fmap Text.pack ["Concede", "DeclareMulligan", "ChooseAction", "ChooseManaSource", "ChooseDiscard"]) `Set.isSubsetOf` Set.fromList (fmap fst checks)) "reached"
+    Spec.assertBool s (Set.isSubsetOf (Set.fromList (fmap Text.pack ["Concede", "DeclareMulligan", "ChooseAction", "ChooseManaSource", "ChooseDiscard"])) (Set.fromList (fmap fst checks))) "reached"
     Spec.assertEqWith
       s
       "all survive"
@@ -355,7 +355,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         gs = Event.forgetObject (S.runPure S.identityAnswer g3 (Event.destroy Settle.none Regenerability.Regenerable [dead])) held
         offer among = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCardFromAmong (Decider.MkDecider S.alice) S.alice live among)
         gone = offer (live :| [dead, held])
-    Spec.assertEqWith s "the Piker and the hand card have left the game" (fmap (`Map.member` GameState.objects gs) [live, dead, held]) [True, False, False]
+    Spec.assertEqWith s "the Piker and the hand card have left the game" (fmap (\x -> Map.member x (GameState.objects gs)) [live, dead, held]) [True, False, False]
     Spec.assertEqWith s "every candidate is an option" (field "options" gone) (Just (R.Array (fmap (PromptOffer.object Protocol.namer) [live, dead, held])))
     Spec.assertEqWith s "CR 400.2 the permanent's name, and not the hidden hand card's" (field "departed" gone) (Just (R.Object [(Text.pack ("$" <> show (ObjectId.unwrap dead)), R.Text (Text.pack "Goblin Piker"))]))
     Spec.assertEqWith s "nothing where every option is in the game" (field "departed" (offer (pure live))) Nothing
@@ -641,9 +641,9 @@ spec s registry = Spec.describe s "Protocol" $ do
         to pid = filter (\(_, line) -> fmap (Question.seat . Request.question) (requestOf line) == Just pid) sent
         leaks (at, line) =
           let hidden = hiddenOf S.alice at
-              names = Set.unions (fmap (`Projection.namesOf` at) hidden) `Set.difference` seenBy S.bob at
-           in any (\name -> Text.unpack (CardName.unwrap name) `List.isInfixOf` line) (Set.toList names)
-                || any (\oid -> ("\"$" <> show (ObjectId.unwrap oid) <> "\"") `List.isInfixOf` line) hidden
+              names = Set.difference (Set.unions (fmap (\x -> Projection.namesOf x at) hidden)) (seenBy S.bob at)
+           in any (\name -> List.isInfixOf (Text.unpack (CardName.unwrap name)) line) (Set.toList names)
+                || any (\oid -> List.isInfixOf ("\"$" <> show (ObjectId.unwrap oid) <> "\"") line) hidden
     Spec.assertBool s (not (null (to S.alice))) "alice asked"
     Spec.assertBool s (not (null (to S.bob))) "bob asked"
     Spec.assertBool s (not (any leaks (to S.bob))) "no leak"
@@ -808,7 +808,7 @@ spec s registry = Spec.describe s "Protocol" $ do
           Monad.guard (Maybe.isJust (Question.withdraw (Request.question request)))
           pure (Question.offer (Request.question request))
     Spec.assertEqWith s "the withdrawal is offered at the count" (take 1 withdrawnAt >>= Maybe.maybeToList . field "variable") [R.Text (Text.pack "exiledCount")]
-    Spec.assertEqWith s "and the black card stays in hand" (fmap (\(_, (final, _)) -> Game.zoneMembers Zone.Hand S.alice final `List.intersect` [exilable]) (List.unsnoc (linesWithState logged))) (Just [exilable])
+    Spec.assertEqWith s "and the black card stays in hand" (fmap (\(_, (final, _)) -> List.intersect (Game.zoneMembers Zone.Hand S.alice final) [exilable]) (List.unsnoc (linesWithState logged))) (Just [exilable])
   Spec.it s "CR 734.1 no withdrawal is offered at a mana ability's X its payment asks" $ do
     gs <- started s registry
     rockets <- S.printingOf s registry "Wizard's Rockets"
@@ -1070,9 +1070,9 @@ assertWithdrawn s kind card lands board = do
         pure gs'
   case (filter (withdrawable . snd) sent, after) of
     (_ : _, next : _) -> do
-      Spec.assertEqWith s "the card is back in alice's hand" (Game.zoneMembers Zone.Hand S.alice next `List.intersect` [card]) [card]
+      Spec.assertEqWith s "the card is back in alice's hand" (List.intersect (Game.zoneMembers Zone.Hand S.alice next) [card]) [card]
       Spec.assertEqWith s "and nothing is on the stack" (Game.zoneMembers Zone.Stack S.alice next) []
-      Spec.assertEqWith s "and no land is tapped" (filter (`Game.isTapped` next) lands) []
+      Spec.assertEqWith s "and no land is tapped" (filter (\x -> Game.isTapped x next) lands) []
     _ -> Spec.assertFailure s ("alice was offered a withdrawal, at " <> kind <> ", and then an action")
 
 -- Casts `card` the first time it is offered and withdraws it at the first
@@ -1186,7 +1186,7 @@ seenBy pid gs =
         owner <- [S.alice, S.bob]
         zone <- [Zone.Battlefield, Zone.Graveyard, Zone.Exile, Zone.Stack]
         pure (Game.zoneMembers zone owner gs)
-   in Set.unions (fmap (`Projection.namesOf` gs) (Game.zoneMembers Zone.Hand pid gs <> concat public))
+   in Set.unions (fmap (\x -> Projection.namesOf x gs) (Game.zoneMembers Zone.Hand pid gs <> concat public))
 
 redGreen :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 redGreen s registry = do

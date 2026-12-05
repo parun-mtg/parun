@@ -142,7 +142,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
           answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least (Just most))
           pure (max least (min most answer))
     let pick (chosen, colorless) _ = do
-          let remaining = filter (`Set.notMember` chosen) [minBound .. maxBound :: Color.Color]
+          let remaining = filter (\x -> Set.notMember x chosen) [minBound .. maxBound :: Color.Color]
           case (offered, colorless) of
             (ColorlessOption.OrColorless, Nothing) -> do
               picked <- Game.chooseAmong (\decider who -> Prompt.ChooseManaType decider who oid) chooser (ManaType.Colorless : fmap ManaType.Colored remaining)
@@ -152,7 +152,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
                 Nothing -> (chosen, colorless)
             _ -> do
               picked <- Game.chooseAmong (\decider who -> Prompt.ChooseColor decider who oid) chooser remaining
-              pure (maybe chosen (`Set.insert` chosen) picked, colorless)
+              pure (maybe chosen (\x -> Set.insert x chosen) picked, colorless)
     (picked, colorless) <- Monad.foldM pick (Set.empty, Nothing) [1 .. count]
     State.modify' (Game.recordChoice Chosen.Colors acquisition (const (Just picked)) oid . Game.recordChoice Chosen.Colorless acquisition (const colorless) oid)
     pure
@@ -174,12 +174,12 @@ chooseQuality quality chooser reader acquisition oid = case quality of
         | null excluded -> Just <$> Game.choose (Prompt.ChooseSubtype (Decide.deciderFor chooser gs) chooser oid family Nothing)
         | otherwise -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\subtype -> Subtype.Engine.offered family Nothing subtype && notElem subtype excluded) [minBound .. maxBound])
       -- CR 612.1: a text change can leave the list naming one type twice, which is one option.
-      Just listed -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (`notElem` excluded) (ListUtils.nubOrd (NonEmpty.toList listed)))
+      Just listed -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\x -> notElem x excluded) (ListUtils.nubOrd (NonEmpty.toList listed)))
     Foldable.for_ picked $ \subtype -> State.modify' (Game.recordChoice Chosen.Subtype acquisition (Just . ChoiceOrdinal.chooseAt ordinal subtype) oid)
     pure (fmap AnnouncedChoice.MkSubtype (Maybe.maybeToList picked))
   ChosenQuality.CardType except among -> do
     let listed = maybe [minBound .. maxBound] NonEmpty.toList among
-    picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseCardType decider who oid offered) chooser (filter (`notElem` except) listed)
+    picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseCardType decider who oid offered) chooser (filter (\x -> notElem x except) listed)
     Foldable.for_ picked $ \cardType -> State.modify' (Game.recordChoice Chosen.CardType acquisition (const (Just cardType)) oid)
     pure (fmap AnnouncedChoice.MkCardType (Maybe.maybeToList picked))
   ChosenQuality.Number least most selection -> do
@@ -242,10 +242,10 @@ chooseWordEach table distinct offered acquisition oid = do
   gs <- State.get
   let earlier = Maybe.fromMaybe Map.empty (Game.choiceWithLastKnown Chosen.NumberBy acquisition oid gs)
       numbered = zip [1 :: Natural.Type.Natural ..] (NonEmpty.toList offered)
-      seated = filter (`elem` table) (Game.apnapOrder gs)
+      seated = filter (\x -> elem x table) (Game.apnapOrder gs)
       choosers = case distinct of
         ChoiceDistinct.MayRepeat -> seated
-        ChoiceDistinct.Distinct -> filter (`Map.member` earlier) seated
+        ChoiceDistinct.Distinct -> filter (\x -> Map.member x earlier) seated
       open chooser = case distinct of
         ChoiceDistinct.MayRepeat -> numbered
         ChoiceDistinct.Distinct -> filter (\(n, _) -> Just n /= Map.lookup chooser earlier) numbered

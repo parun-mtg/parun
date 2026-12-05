@@ -239,7 +239,7 @@ paying tapped request =
           oid <- Offer.objectOf source
           Monad.guard (Just oid == (Protocol.field "source" offer >>= Offer.objectOf))
           yields <- Protocol.field "yields" offer >>= Offer.decoded (Common.list (Common.list Codec.ManaType.codec))
-          let counted units = let (towards, others) = List.partition (`Set.member` wanted) units in (length towards, negate (length others))
+          let counted units = let (towards, others) = List.partition (\x -> Set.member x wanted) units in (length towards, negate (length others))
           (i, _) <- Maybe.listToMaybe (List.sortOn (Ord.Down . counted . snd) (zip [0 :: Integer ..] yields))
           Just (R.Number i)
         _ -> auto request
@@ -312,7 +312,7 @@ initial request =
                     | cost <= remaining = kill (remaining - cost) (Map.insert g cost killed) rest
                     | otherwise = (remaining, killed)
                   (left, killedAt) = kill total Map.empty cheapest
-                  survivors = filter (`Map.notMember` killedAt) (zipWith const [0 ..] hint)
+                  survivors = filter (\x -> Map.notMember x killedAt) (zipWith const [0 ..] hint)
                   extra = case survivors of
                     g : _ -> g
                     [] -> length hint - 1
@@ -715,7 +715,7 @@ cues naming request chosen focused =
           )
       sources = case Text.unpack (Question.kind question) of
         kind
-          | kind `elem` ["ChooseManaSource", "ChooseExtraManaSource"] ->
+          | elem kind ["ChooseManaSource", "ChooseExtraManaSource"] ->
               Map.fromList
                 ( do
                     (source, _) <- foldMap (Maybe.mapMaybe Offer.manaSource) (Protocol.field "sources" offer >>= Protocol.arrayOf)
@@ -754,11 +754,12 @@ cues naming request chosen focused =
         let gn = Int.toNaturalSaturating g
             assigned = any ((== gn) . fst) (Set.toList chosen)
         pure
-          ( Card.MkCue [if focused == Just gn then "focused" else "choosable"] (MkFocus gn) Nothing
-              `withMark` ( do
-                             Monad.guard assigned
-                             ["blocking"]
-                         )
+          ( withMark
+              (Card.MkCue [if focused == Just gn then "focused" else "choosable"] (MkFocus gn) Nothing)
+              ( do
+                  Monad.guard assigned
+                  ["blocking"]
+              )
           )
       -- CR 509.1b: only the attackers the focused blocker may block are
       -- choosable, a group's options being that blocker's.
@@ -839,7 +840,7 @@ handOff naming request =
 -- its asking alone would reveal.
 asking :: Text.Text -> Text.Text
 asking kind
-  | Text.unpack kind `elem` ["ChooseCompanion", "MulliganAction", "OpeningHandAction", "OfferedMiracleReveal"] = Text.pack "decide"
+  | elem (Text.unpack kind) ["ChooseCompanion", "MulliganAction", "OpeningHandAction", "OfferedMiracleReveal"] = Text.pack "decide"
   | otherwise = verbOf kind
 
 -- | A question's kind as what its seat does: "ChooseTargets" as
@@ -863,7 +864,7 @@ verbOf kind = case Text.unpack kind of
 -- (handOff): it last faced another seat, unless the one person at the
 -- screen plays both, and so hides neither's hand (`yours`).
 handsOver :: Set.Set PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
-handsOver yours facing seat = facing /= Just seat && not (Set.member seat yours && any (`Set.member` yours) facing)
+handsOver yours facing seat = facing /= Just seat && not (Set.member seat yours && any (\x -> Set.member x yours) facing)
 
 -- | Whether conceding while this request is pending decides the game, so
 -- it ends at once, whoever is asked: a main game seated with two, which
@@ -894,13 +895,13 @@ step naming request picked event typed = case event of
     -- An item placed is taken out again, those after it moving up.
     | Just _ <- ordering naming request ->
         let placed = fmap snd (Set.toAscList picked)
-         in MkPicking . Set.fromList . zip [0 ..] $ if i `elem` placed then filter (/= i) placed else placed <> [i]
+         in MkPicking . Set.fromList . zip [0 ..] $ if elem i placed then filter (/= i) placed else placed <> [i]
     -- A card put where it is taken out again; put in the other pile, it
     -- moves there, last.
     | Just _ <- piles request ->
-        let placed = fmap (\(k, j) -> (k `mod` 2, j)) (Set.toAscList picked)
+        let placed = fmap (\(k, j) -> (mod k 2, j)) (Set.toAscList picked)
             others = filter ((/= i) . snd) placed
-            kept = if (g, i) `elem` placed then others else others <> [(g, i)]
+            kept = if elem (g, i) placed then others else others <> [(g, i)]
          in MkPicking $
               Set.fromList
                 ( do
@@ -915,10 +916,10 @@ step naming request picked event typed = case event of
   MkSubmit
     | Just (_, items) <- ordering naming request ->
         let placed = fmap snd (Set.toAscList picked)
-         in MkReplied . R.Array . fmap (R.Number . toInteger) $ placed <> filter (`notElem` placed) [0 .. Natural.length items - 1]
+         in MkReplied . R.Array . fmap (R.Number . toInteger) $ placed <> filter (\x -> notElem x placed) [0 .. Natural.length items - 1]
     | Just (_, from) <- piles request ->
         let placed = Set.toAscList picked
-            rest = filter (\j -> j `notElem` fmap snd placed) [0 .. Natural.length from - 1]
+            rest = filter (\j -> notElem j (fmap snd placed)) [0 .. Natural.length from - 1]
             pile js = R.Array (fmap (List.genericIndex from) js)
          in MkReplied $
               R.Array
@@ -1012,7 +1013,7 @@ picker naming request =
             -- Cards to pick from, in a stated order (arranged).
             cards heading' labelled least' most' = let (sorted, note) = arranged shown labelled in MkGroup heading' sorted least' most' False note
         case Text.unpack (Question.kind question) of
-          kind | kind `elem` ["Bottom", "ChooseDiscard"] -> do
+          kind | elem kind ["Bottom", "ChooseDiscard"] -> do
             from <- Protocol.field "from" offer >>= Protocol.arrayOf
             wanted <- min (Natural.length from) <$> (Protocol.field "count" offer >>= Protocol.naturalOf)
             let purpose = if kind == "Bottom" then " to put on the bottom of your library" else " to discard"
@@ -1091,7 +1092,7 @@ picker naming request =
                 (fmap (\p -> MkGroup (if Offer.playerOf p == Just (PlayerView.viewer shown) then Text.pack "You take the life total of" else Offer.playerName naming p <> Text.pack " takes the life total of") (fmap (\(giver, life) -> (giver, asSeat naming shown (Offer.playerOf giver) (Offer.playerName naming giver) <> Text.pack (" (" <> show life <> ")"))) totals) 1 1 True Nothing) players)
                 ( \chosen ->
                     let givers = concat chosen
-                     in if length givers == length players && all (`elem` givers) players
+                     in if length givers == length players && all (\x -> elem x givers) players
                           then
                             Right
                               ( R.Array
@@ -1217,7 +1218,7 @@ totalBounds offer = Text.pack $ case (Protocol.field "least" offer >>= Protocol.
 amounted :: Request.Request -> Bool
 amounted request =
   let question = Request.question request
-   in Text.unpack (Question.kind question) `elem` ["AssignCombatDamage", "ChooseDivision"] || Maybe.isJust (Protocol.field "amounts" (Question.offer question))
+   in elem (Text.unpack (Question.kind question)) ["AssignCombatDamage", "ChooseDivision"] || Maybe.isJust (Protocol.field "amounts" (Question.offer question))
 
 -- | What a question orders, first to last, answered as a permutation of its
 -- items' indices (Parun.Engine.Game.permute): triggered abilities put on the
@@ -1417,7 +1418,7 @@ form naming request texts picked focused typed =
                                 <> [control ["quiet"] [] (MkSkip MkStacked) [Element.string "Pass until a spell or ability"]]
                           )
         kind
-          | kind `elem` ["ChooseManaSource", "ChooseExtraManaSource"],
+          | elem kind ["ChooseManaSource", "ChooseExtraManaSource"],
             Just shown <- Request.view request,
             Just sources <- Protocol.field "sources" offer >>= Protocol.arrayOf >>= traverse Offer.manaSource ->
               -- What the pool leaves owed, beside the whole cost once some is paid
@@ -1447,7 +1448,7 @@ form naming request texts picked focused typed =
                              else maybe (button (MkAnswer R.Null) (Text.pack "Stop paying")) cancel (Question.withdraw question)
                          ]
         kind
-          | kind `elem` ["ChooseOptional", "ReverseManaAbilities"],
+          | elem kind ["ChooseOptional", "ReverseManaAbilities"],
             Just shown <- Request.view request ->
               heading
                 ( Text.unpack $
@@ -1468,7 +1469,7 @@ form naming request texts picked focused typed =
             Nothing <- Protocol.field "amounts" offer,
             Just least' <- Protocol.field "least" offer >>= Protocol.naturalOf,
             Maybe.isNothing (Protocol.field "options" offer),
-            kind `notElem` ["ChooseDistribution", "ChooseExilesTotalling"] ->
+            notElem kind ["ChooseDistribution", "ChooseExilesTotalling"] ->
               let greatest = Protocol.field "greatest" offer >>= Protocol.naturalOf
                   self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
                   what
@@ -1505,7 +1506,7 @@ form naming request texts picked focused typed =
         _
           | Just ((title', other), from) <- piles request,
             Just shown <- Request.view request ->
-              let placed = fmap (\(k, j) -> (k `mod` 2, j)) (Set.toAscList picked)
+              let placed = fmap (\(k, j) -> (mod k 2, j)) (Set.toAscList picked)
                   -- The card's place in its pile, counted from 1 in the order chosen.
                   at j =
                     lookup
@@ -1572,12 +1573,14 @@ form naming request texts picked focused typed =
                               naming
                               shown
                               among
-                              ( `lookup`
-                                  ( do
-                                      option <- options'
-                                      Just oid <- [Offer.objectOf option]
-                                      pure (oid, option)
-                                  )
+                              ( \x ->
+                                  lookup
+                                    x
+                                    ( do
+                                        option <- options'
+                                        Just oid <- [Offer.objectOf option]
+                                        pure (oid, option)
+                                    )
                               )
                           ]
                       )
@@ -1599,7 +1602,7 @@ form naming request texts picked focused typed =
                         <> (Monad.guard (count < length attackers) *> [pendingAs attacking (shortcut [] "A" (MkAnswer (R.Array attackers)) (Text.pack "Attack with all"))])
                   ]
         kind
-          | amounted request || kind `elem` ["ChooseRedistribution", "DividePiles"] || (kind == "ChooseWordSwap" && maybe False (all ((<= 12) . length . options) . groups) (picker naming request)),
+          | amounted request || elem kind ["ChooseRedistribution", "DividePiles"] || (kind == "ChooseWordSwap" && maybe False (all ((<= 12) . length . options) . groups) (picker naming request)),
             Just shown <- Request.view request,
             Just chooser <- picker naming request ->
               let self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
@@ -1622,7 +1625,7 @@ form naming request texts picked focused typed =
                   inAll = case totalBounds offer of
                     b | Text.null b -> Text.empty
                     b -> Text.pack "," <> b
-                  context = if Maybe.isJust (Protocol.field "amounts" offer) then filter (\line -> not (any ((`Text.isPrefixOf` line) . Text.pack) ["Off:", "Onto:"])) (Offer.told naming shown self offer) else []
+                  context = if Maybe.isJust (Protocol.field "amounts" offer) then filter (\line -> not (any ((\x -> Text.isPrefixOf x line) . Text.pack) ["Off:", "Onto:"])) (Offer.told naming shown self offer) else []
                   -- Nested amounts (a kind of counter on each permanent) under a
                   -- heading per permanent.
                   sections = case Protocol.field "amounts" offer of
@@ -1913,8 +1916,8 @@ arranged :: PlayerView.PlayerView -> [(R.Reply, Text.Text)] -> ([(R.Reply, Text.
 arranged shown labelled = case traverse (Offer.objectOf . fst) labelled of
   Just oids@(_ : _ : _) -> case latestLook shown of
     Just (looked, _)
-      | all (`elem` looked) oids ->
-          (List.sortOn (\(option, _) -> Offer.objectOf option >>= (`List.elemIndex` looked)) labelled, Just (Text.pack "In the order you looked at them."))
+      | all (\x -> elem x looked) oids ->
+          (List.sortOn (\(option, _) -> Offer.objectOf option >>= (\x -> List.elemIndex x looked)) labelled, Just (Text.pack "In the order you looked at them."))
     _ -> (List.sortOn (Text.toCaseFold . snd) labelled, Just (Text.pack "Sorted by name."))
   _ -> (labelled, Nothing)
 
@@ -1951,9 +1954,9 @@ latestLook shown =
 amongCards :: PlayerView.PlayerView -> [R.Reply] -> Maybe [ObjectId.ObjectId]
 amongCards shown options' = do
   oids <- traverse Offer.objectOf options'
-  Monad.guard (not (null oids) && all (maybe True ((`notElem` [Zone.Battlefield, Zone.Stack]) . fst) . Wording.located shown) oids)
+  Monad.guard (not (null oids) && all (maybe True ((\x -> notElem x [Zone.Battlefield, Zone.Stack]) . fst) . Wording.located shown) oids)
   pure $ case latestLook shown of
-    Just (looked, _) | all (`elem` looked) oids -> looked
+    Just (looked, _) | all (\x -> elem x looked) oids -> looked
     _ -> oids
 
 -- | Cards as tiles beside a question: each answering with the reply given

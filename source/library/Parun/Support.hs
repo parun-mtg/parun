@@ -591,7 +591,7 @@ redRed fetch = do
 shortRedRed :: (Monad m) => Cards.Fetch m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 shortRedRed fetch = do
   deck <- Cards.redDeck fetch
-  pure (Setup.mirror deck {Deck.cards = fmap (`div` 2) (Deck.cards deck)} bothPlayers)
+  pure (Setup.mirror deck {Deck.cards = fmap (\x -> div x 2) (Deck.cards deck)} bothPlayers)
 
 greenBlack :: (Monad m) => Cards.Fetch m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 greenBlack fetch = do
@@ -605,7 +605,7 @@ shortGreenBlack :: (Monad m) => Cards.Fetch m -> m (NonEmpty.NonEmpty (PlayerId.
 shortGreenBlack fetch = do
   green <- Cards.greenDeck fetch
   black <- Cards.blackDeck fetch
-  let halve deck = deck {Deck.cards = fmap (`div` 2) (Deck.cards deck)}
+  let halve deck = deck {Deck.cards = fmap (\x -> div x 2) (Deck.cards deck)}
   pure ((alice, halve green) :| [(bob, halve black)])
 
 -- An eight-basic-land mirror: no spell can be cast and no creature can attack, so

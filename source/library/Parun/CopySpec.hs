@@ -257,7 +257,7 @@ aimByFiltering oid p = case p of
 
 -- The tokens on the battlefield (CR 111.6), newest first.
 tokensOnBattlefield :: GameState.GameState -> [ObjectId.ObjectId]
-tokensOnBattlefield gs = List.sortOn Ord.Down (filter (`Game.isToken` gs) (Set.toList (GameState.battlefield gs)))
+tokensOnBattlefield gs = List.sortOn Ord.Down (filter (\x -> Game.isToken x gs) (Set.toList (GameState.battlefield gs)))
 
 -- alice casts `spell` (paying from lands already in play) and the stack top
 -- resolves, then the board settles. Cast and resolution run under the same
@@ -1653,7 +1653,7 @@ ivySpec s registry =
               -- out of the offered set.
               aimed :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
               aimed victims p = case p of
-                Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, offered) -> Set.filter (maybe False (`elem` victims) . Recipient.objectOf) offered) asked
+                Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, offered) -> Set.filter (maybe False (\x -> elem x victims) . Recipient.objectOf) offered) asked
                 Prompt.ChooseOptional {} -> OptionalDecision.Exercises
                 _ -> S.identityAnswer p
               cast =
@@ -2044,9 +2044,9 @@ metamorphicAlterationSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
         cloned = resolveAndSettle (copyNamed pikerId) staged
         cloneId = newest (printedOnBattlefield "Clone" cloned)
         auraGone = S.runPure S.identityAnswer cloned (Event.destroy Settle.none Regenerability.Regenerable (Maybe.maybeToList auraId))
-    Spec.assertEqWith s "the Clone is named War Mammoth" (fmap (`Projection.namesOf` cloned) cloneId) (Just (named "War Mammoth"))
-    Spec.assertEqWith s "and is 3/3, with no counter of the Piker's" (cloneId >>= (`S.powerToughnessOf` cloned)) (Just (3, 3))
-    Spec.assertEqWith s "the Aura destroyed, the Clone is still a War Mammoth" (fmap (`Projection.namesOf` auraGone) cloneId) (Just (named "War Mammoth"))
+    Spec.assertEqWith s "the Clone is named War Mammoth" (fmap (\x -> Projection.namesOf x cloned) cloneId) (Just (named "War Mammoth"))
+    Spec.assertEqWith s "and is 3/3, with no counter of the Piker's" (cloneId >>= (\x -> S.powerToughnessOf x cloned)) (Just (3, 3))
+    Spec.assertEqWith s "the Aura destroyed, the Clone is still a War Mammoth" (fmap (\x -> Projection.namesOf x auraGone) cloneId) (Just (named "War Mammoth"))
     Spec.assertEqWith s "while the Piker is itself" (Projection.namesOf pikerId auraGone) (named "Goblin Piker")
 
   -- CR 613.7e: a copy effect stored after the Aura's outranks it, until the

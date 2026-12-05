@@ -150,7 +150,7 @@ losing asOf replacing reason named = do
   -- CR 101.2 / 104.3i: a general an effect says can't lose the game stays in
   -- when their emperor's team loses; data/scenarios/emperor/cr-104-3i-* proves it.
   let keeps (why, pid) = why /= Departure.Lost || not (PlayerEffect.precludes GameOutcome.Lose pid before)
-      falling = filter (`Set.notMember` replacedNamed) named
+      falling = filter (\x -> Set.notMember x replacedNamed) named
       fallen = filter keeps (Emperor.fallsWith reason falling before)
       team = teamFallsWith reason falling before
   -- A general falling with their emperor loses (CR 104.3i) and is proposed. A
@@ -161,7 +161,7 @@ losing asOf replacing reason named = do
   replacedFallen <-
     propose
       ( filter
-          (`Set.notMember` replacedNamed)
+          (\x -> Set.notMember x replacedNamed)
           ( ( do
                 (Departure.Lost, pid) <- fallen
                 pure pid
@@ -673,7 +673,7 @@ controlledBy pid gs =
 -- A phased-out victim goes by exilePhasedOut instead of the funnel.
 exileAll :: GameState.GameState -> [ObjectId.ObjectId] -> Game.Type.Game ()
 exileAll gs victims =
-  let (hidden, seen) = List.partition (`Map.member` GameState.phasedOut gs) victims
+  let (hidden, seen) = List.partition (\x -> Map.member x (GameState.phasedOut gs)) victims
    in Event.simultaneously $ do
         Monad.mapM_ (\oid -> Event.changeZoneInBatch Settle.none gs oid Zone.Exile) seen
         Monad.mapM_ (exilePhasedOut gs) hidden
@@ -863,7 +863,7 @@ checkMandatoryLoop passes = do
   Monad.when (Maybe.isNothing (GameState.result gs) && (gap >= mandatoryLoopLimit || passes >= mandatoryLoopLimit)) $
     if ranged && not (Set.null drawn)
       then do
-        leaveGameTogether True Departure.Drew (filter (`Set.member` drawn) (Game.apnapOrder gs))
+        leaveGameTogether True Departure.Drew (filter (\x -> Set.member x drawn) (Game.apnapOrder gs))
         State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.lastChoice = Bookkeeping.nextTimestamp (GameState.bookkeeping g)}})
       else settle (Just Result.Drawn)
 

@@ -98,7 +98,7 @@ display page html = do
   before <- IORef.readIORef $ shown page
   let version = maybe 1 ((+ 1) . fst) before
   IORef.writeIORef (shown page) $ Just (version, html)
-  json <- Exception.evaluate . Wire.patches version $ maybe (Seq.singleton $ Patch.MkReplace Seq.empty html) ((`Diff.diff` html) . snd) before
+  json <- Exception.evaluate . Wire.patches version $ maybe (Seq.singleton $ Patch.MkReplace Seq.empty html) ((\x -> Diff.diff x html) . snd) before
   applyJson $ Prim.toJSString json
 
 -- | The next event the shown view's handlers take, waiting for one.
@@ -262,7 +262,7 @@ nextLinked page n =
 meanwhile :: Page msg -> ((msg, Text.Text) -> IO ()) -> IO a -> IO a
 meanwhile page handle action = do
   before <- IORef.atomicModifyIORef' (tapped page) $ \h -> (Just handle, h)
-  action `Exception.finally` IORef.writeIORef (tapped page) before
+  Exception.finally action (IORef.writeIORef (tapped page) before)
 
 -- | Runs `action` with a game set aside: what every data channel says is
 -- held for the game (takeLinked), and no tap goes to its waiting
@@ -271,7 +271,7 @@ aside :: Page msg -> IO a -> IO a
 aside page action = do
   before <- IORef.atomicModifyIORef' (held page) (\h -> (True, h))
   waiter <- IORef.atomicModifyIORef' (tapped page) (\h -> (Nothing, h))
-  action `Exception.finally` (IORef.writeIORef (held page) before >> IORef.writeIORef (tapped page) waiter)
+  Exception.finally action (IORef.writeIORef (held page) before >> IORef.writeIORef (tapped page) waiter)
 
 takeLinkedWith :: Page msg -> (Linked -> Bool) -> IO (Maybe Linked)
 takeLinkedWith page wanted = do
@@ -386,7 +386,7 @@ within page deadline action = do
   before <- IORef.atomicModifyIORef' (due page) (\d -> (Just deadline, d))
   -- A little after, so the wait it wakes finds the deadline passed.
   timer <- armJs (max 0 (deadline - now) * 1000 + 10)
-  Exception.handle (\Expired.MkExpired -> pure Nothing) (fmap Just action) `Exception.finally` (disarmJs timer >> IORef.writeIORef (due page) before)
+  Exception.finally (Exception.handle (\Expired.MkExpired -> pure Nothing) (fmap Just action)) (disarmJs timer >> IORef.writeIORef (due page) before)
 
 -- | Runs `action`, Nothing once data channel `n` says something while it
 -- waits on the page (waitOn), what it said kept for its next read; not
@@ -394,7 +394,7 @@ within page deadline action = do
 heeding :: Page msg -> Int -> IO a -> IO (Maybe a)
 heeding page n action = do
   before <- IORef.atomicModifyIORef' (heeded page) (\h -> (Just n, h))
-  Exception.handle (\Interrupted.MkInterrupted -> pure Nothing) (fmap Just action) `Exception.finally` IORef.writeIORef (heeded page) before
+  Exception.finally (Exception.handle (\Interrupted.MkInterrupted -> pure Nothing) (fmap Just action)) (IORef.writeIORef (heeded page) before)
 
 -- | Runs `action`, `hear` run to read what data channel `n` says each time
 -- it says something while the page waits (hearNow), but where `action` is
@@ -402,14 +402,14 @@ heeding page n action = do
 hearing :: Page msg -> Int -> IO () -> IO a -> IO a
 hearing page n hear action = do
   before <- IORef.atomicModifyIORef' (hearers page) (\h -> (Map.insert n hear h, h))
-  action `Exception.finally` IORef.writeIORef (hearers page) before
+  Exception.finally action (IORef.writeIORef (hearers page) before)
 
 -- | Runs `action`, data channel `n` not heard meanwhile (hearing): what
 -- `action` waits on reads it.
 deaf :: Page msg -> Int -> IO a -> IO a
 deaf page n action = do
   before <- IORef.atomicModifyIORef' (hearers page) (\h -> (Map.delete n h, h))
-  action `Exception.finally` IORef.writeIORef (hearers page) before
+  Exception.finally action (IORef.writeIORef (hearers page) before)
 
 -- | Each data channel heard (hearing) that said a line or closed since,
 -- read by its hearer, without waiting; not while a game is set aside
@@ -421,7 +421,7 @@ hearNow page = do
     gather page
     listening <- IORef.readIORef (hearers page)
     said' <- IORef.readIORef (heard page)
-    let spoke n = any (\l -> link l == n && kind l `elem` [Text.pack "message", Text.pack "closed"]) said'
+    let spoke n = any (\l -> link l == n && elem (kind l) [Text.pack "message", Text.pack "closed"]) said'
     Monad.forM_ (Map.toList listening) $ \(n, hear) -> Monad.when (spoke n) (deaf page n hear)
 
 -- | Waits as 'wait' does, giving up (Expired) where the deadline 'within'

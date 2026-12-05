@@ -160,7 +160,7 @@ settle :: [(Natural.Type.Natural, Set.Set ObjectId.ObjectId)] -> Set.Set ObjectI
 settle caps elective offered chosen =
   let fits taken oid = all (\(n, counted) -> not (Set.member oid counted) || Natural.length (Set.intersection counted taken) < n) caps
       add taken oid = if fits taken oid then Set.insert oid taken else taken
-      kept = List.foldl' add Set.empty (filter (`Set.member` chosen) offered)
+      kept = List.foldl' add Set.empty (filter (\x -> Set.member x chosen) offered)
    in List.foldl' add kept (filter (\oid -> not (Set.member oid elective) && not (Set.member oid kept)) offered)
 
 -- CR 701.26b with CR 101.2: does an effect in force say `oid` can't become

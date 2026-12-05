@@ -71,7 +71,7 @@ within formats command =
       -- argument it awaits in the next word, if any.
       awaiting word = case word of
         '-' : '-' : long
-          | '=' `elem` long -> Just Nothing
+          | elem '=' long -> Just Nothing
           | otherwise -> Just (fmap valueOf (Monad.mfilter requires (longOption long)))
         '-' : shorts@(_ : _) -> Just (clustered shorts)
         _ -> Nothing
@@ -100,7 +100,7 @@ within formats command =
                    ) of
           [option] -> Just option
           _ -> Nothing
-      valueOf (GetOpt.Option _ ls _ _) = Maybe.fromMaybe Value.MkOpaque (Maybe.listToMaybe (Maybe.mapMaybe (`lookup` Command.values command) ls))
+      valueOf (GetOpt.Option _ ls _ _) = Maybe.fromMaybe Value.MkOpaque (Maybe.listToMaybe (Maybe.mapMaybe (\x -> lookup x (Command.values command)) ls))
       optionWords = do
         GetOpt.Option cs ls _ _ <- Command.options command
         fmap (\c -> ['-', c]) cs <> fmap ("--" <>) ls

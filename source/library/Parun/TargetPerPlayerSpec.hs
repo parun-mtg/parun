@@ -212,14 +212,14 @@ aiming picks p = case p of
   Prompt.AnnounceTargets _ _ _ offers -> do
     State.modify (<> [fmap (objectsOf . snd) (Map.elems offers)])
     pure (fmap (\(_, legal) -> if Set.null (Set.intersection picks (objectsOf legal)) then 0 else 1 :: Natural.Type.Natural) offers)
-  Prompt.ChooseTargets _ _ _ asked -> pure (fmap (Set.filter (maybe False (`Set.member` picks) . Recipient.objectOf) . snd) asked)
+  Prompt.ChooseTargets _ _ _ asked -> pure (fmap (Set.filter (maybe False (\x -> Set.member x picks) . Recipient.objectOf) . snd) asked)
   _ -> pure (S.identityAnswer p)
 
 -- `aiming picks`, and CR 608.2d's per-member "you may" answered with `takes`,
 -- FILTERED from the swept members.
 taking :: Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> Prompt.Prompt r -> State.State [[Set.Set ObjectId.ObjectId]] r
 taking takes picks p = case p of
-  Prompt.ChooseLoopMembers _ _ _ _ swept -> pure (Set.fromList (filter (maybe False (`Set.member` takes) . Recipient.objectOf) swept))
+  Prompt.ChooseLoopMembers _ _ _ _ swept -> pure (Set.fromList (filter (maybe False (\x -> Set.member x takes) . Recipient.objectOf) swept))
   _ -> aiming picks p
 
 objectsOf :: Set.Set Recipient.Recipient -> Set.Set ObjectId.ObjectId
@@ -227,4 +227,4 @@ objectsOf = Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList
 
 -- Every card in a zone, by name, top first for a library.
 namesIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]
-namesIn zone pid gs = fmap (fmap S.nameOf . (`Game.cardOf` gs)) (Game.zoneMembers zone pid gs)
+namesIn zone pid gs = fmap (fmap S.nameOf . (\x -> Game.cardOf x gs)) (Game.zoneMembers zone pid gs)

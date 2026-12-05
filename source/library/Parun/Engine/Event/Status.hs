@@ -252,7 +252,7 @@ revealsInsteadOfTurningUp oid gs =
       components = foldMap (Seq.filter (not . Game.componentIsToken) . Game.componentsOf . Object.source) object
       merged =
         maybe False (Facing.isFaceDown . Object.facing) object
-          && any (maybe False (isInstantOrSorcery . TypeLine.types . Face.typeLine . Card.combined) . (`Game.cardOfPrinting` gs) . Game.printingOfComponent) components
+          && any (maybe False (isInstantOrSorcery . TypeLine.types . Face.typeLine . Card.combined) . (\x -> Game.cardOfPrinting x gs) . Game.printingOfComponent) components
    in manifested || merged
 
 -- CR 101.2 / 508.1f: may `cause` tap `oid` past the TapExceptAttacking
@@ -328,7 +328,7 @@ unlockHalves actor oid halves = do
   -- it. The chosen names become CR 709.5c's positions against them.
   case (Game.lookupObject oid gs, Game.halvesOf oid gs) of
     (Just obj, Just card) -> do
-      let chosen = Set.fromList (Maybe.mapMaybe (`Card.halfPositionOf` card) (Set.toList halves))
+      let chosen = Set.fromList (Maybe.mapMaybe (\x -> Card.halfPositionOf x card) (Set.toList halves))
           given = Set.difference chosen (Object.unlockedHalves obj)
           opened = Set.union (Object.unlockedHalves obj) given
       Monad.unless (Set.null given) $ do

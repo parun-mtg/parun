@@ -2229,7 +2229,7 @@ archfiendOfDepravitySpec s registry =
           Spec.assertEqWith
             s
             "bob's first and third creatures, carol's three and the Archfiend are left; bob's second is sacrificed"
-            (fmap (`S.onBattlefield` after) (bobs <> carols <> [archfiendId]))
+            (fmap (\x -> S.onBattlefield x after) (bobs <> carols <> [archfiendId]))
             [True, False, True, True, True, True, True]
           Spec.assertEqWith s "bob alone was asked, offered his three, at most two" asked [(S.bob, bobs, Just 2)]
 
@@ -2281,7 +2281,7 @@ covetousElegySpec s registry =
           Spec.assertEqWith
             s
             "survivors, then who was asked over what, then alice's tapped Treasures"
-            (fmap (`S.onBattlefield` after) (alices <> bobs <> carols), fmap (\(who, offered, _) -> (who, offered)) asked, tappedTokens after)
+            (fmap (\x -> S.onBattlefield x after) (alices <> bobs <> carols), fmap (\(who, offered, _) -> (who, offered)) asked, tappedTokens after)
             ([True, True, False, True, True, False, True], [(S.alice, alices), (S.bob, bobs), (S.carol, carols)], 4)
         Spec.it s "CR 101.4b each player is told the earlier players' picks" $ do
           (alices, bobs, _, _, asked) <- run
@@ -2335,7 +2335,7 @@ summonValeforSpec s registry =
             "carol alone is asked, over her two, and told bob's unasked Air Elemental"
             asked
             [(S.carol, carols, [(S.bob, Set.fromList (take 1 bobs))])]
-          Spec.assertEqWith s "and bob's Air Elemental and carol's Angel went back to hand" (fmap (`S.onBattlefield` after) (bobs <> carols)) [False, True, True, False]
+          Spec.assertEqWith s "and bob's Air Elemental and carol's Angel went back to hand" (fmap (\x -> S.onBattlefield x after) (bobs <> carols)) [False, True, True, False]
 
 -- Stand or Fall {3}{R} Enchantment: "At the beginning of combat on your turn,
 -- for each defending player, separate all creatures that player controls into
@@ -2413,7 +2413,7 @@ spawnbrokerRun s registry measuredByWraith = do
       wanted = [yours, bobWraith]
       answer :: Prompt.Prompt r -> r
       answer p = case p of
-        Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, offered) -> Set.filter (maybe False (`elem` wanted) . Recipient.objectOf) offered) sets
+        Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, offered) -> Set.filter (maybe False (\x -> elem x wanted) . Recipient.objectOf) offered) sets
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         _ -> S.identityAnswer p
       placed = S.runPure answer entered (Engine.placePendingTriggers [])

@@ -226,7 +226,7 @@ aimedAtAll :: Set.Set ObjectId.ObjectId -> Prompt.Prompt r -> r
 aimedAtAll oids p = case p of
   Prompt.AnnounceTargets _ _ _ offers -> fmap (const (Natural.length oids)) offers
   Prompt.ChooseTargets _ _ _ sets ->
-    fmap (\(_, legal) -> Set.filter (maybe False (`Set.member` oids) . Recipient.objectOf) legal) sets
+    fmap (\(_, legal) -> Set.filter (maybe False (\x -> Set.member x oids) . Recipient.objectOf) legal) sets
   _ -> S.aggressiveAnswer p
 
 -- alice casts `spell` naming every one of `oids` and resolves it.
@@ -369,8 +369,8 @@ indirectSpec s registry = Spec.describe s "Indirect" $ do
     pacifism <- S.printingOf s registry "Pacifism"
     let (crocId, auraId, board) = enchantedCrocodile crocodile pacifism S.alice S.alice (Setup.emptyGame S.bothPlayers)
         after = untapStep S.alice board
-    Spec.assertEqWith s "both were on the battlefield before the step" (fmap (`onBattlefield` board) [crocId, auraId]) [True, True]
-    Spec.assertEqWith s "and neither is afterwards" (fmap (`onBattlefield` after) [crocId, auraId]) [False, False]
+    Spec.assertEqWith s "both were on the battlefield before the step" (fmap (\x -> onBattlefield x board) [crocId, auraId]) [True, True]
+    Spec.assertEqWith s "and neither is afterwards" (fmap (\x -> onBattlefield x after) [crocId, auraId]) [False, False]
     -- The Crocodile phased out on CR 702.26a's own schedule; the Aura, which has
     -- no phasing of its own, phased out because rule 702.26g dragged it.
     Spec.assertEqWith s "the Crocodile phased out directly" (Phasing.phasedOutStatus crocId after) (Just (PhasedOut.Directly S.alice))
@@ -422,8 +422,8 @@ indirectSpec s registry = Spec.describe s "Indirect" $ do
         (garrisonId, withGarrison) = S.addPermanent garrison S.alice withIsle
         board = S.attachTo garrisonId (Recipient.ToObject isleId) withGarrison
         after = S.settleSba (untapStep S.alice board)
-    Spec.assertEqWith s "both were on the battlefield before the step" (fmap (`onBattlefield` board) [isleId, garrisonId]) [True, True]
-    Spec.assertEqWith s "and neither is afterwards" (fmap (`onBattlefield` after) [isleId, garrisonId]) [False, False]
+    Spec.assertEqWith s "both were on the battlefield before the step" (fmap (\x -> onBattlefield x board) [isleId, garrisonId]) [True, True]
+    Spec.assertEqWith s "and neither is afterwards" (fmap (\x -> onBattlefield x after) [isleId, garrisonId]) [False, False]
     Spec.assertEqWith s "the land phased out directly" (Phasing.phasedOutStatus isleId after) (Just (PhasedOut.Directly S.alice))
     Spec.assertEqWith s "and the Fortification indirectly" (Phasing.phasedOutStatus garrisonId after) (Just (PhasedOut.Indirectly S.alice))
     -- CR 704.5n did not reach it, which is the whole point of rule 702.26g's
@@ -449,13 +449,13 @@ indirectSpec s registry = Spec.describe s "Indirect" $ do
         gone = untapStep S.bob board
         alices = untapStep S.alice gone
         bobs = untapStep S.bob alices
-    Spec.assertEqWith s "bob's untap step took both" (fmap (`onBattlefield` gone) [crocId, auraId]) [False, False]
+    Spec.assertEqWith s "bob's untap step took both" (fmap (\x -> onBattlefield x gone) [crocId, auraId]) [False, False]
     -- The SCHEDULE assertions come before the row one, and the order is the
     -- point: a sweep that wrote a direct row for the Aura is a phase-in defect,
     -- so it has to be a phase-in assertion that falls. With the row read first,
     -- the row assertion absorbed the mutation and the schedule went unproved.
-    Spec.assertEqWith s "alice's untap step brings back neither" (fmap (`onBattlefield` alices) [crocId, auraId]) [False, False]
-    Spec.assertEqWith s "and bob's brings back both" (fmap (`onBattlefield` bobs) [crocId, auraId]) [True, True]
+    Spec.assertEqWith s "alice's untap step brings back neither" (fmap (\x -> onBattlefield x alices) [crocId, auraId]) [False, False]
+    Spec.assertEqWith s "and bob's brings back both" (fmap (\x -> onBattlefield x bobs) [crocId, auraId]) [True, True]
     Spec.assertEqWith s "with the Aura still on the Crocodile" (attachedHostOf auraId bobs) (Just (Recipient.ToCreature crocId))
     Spec.assertEqWith s "the Aura phased out under alice, who controls it" (Phasing.phasedOutStatus auraId gone) (Just (PhasedOut.Indirectly S.alice))
   -- CR 702.26j: "abilities that trigger when a permanent becomes attached or
@@ -821,7 +821,7 @@ risenAndRippled :: (Stack.HasCallStack) => RisenFixture -> (ObjectId.ObjectId, G
 risenAndRippled fixture =
   let risen :: GameState.GameState
       risen = S.runPure S.identityAnswer (rfBoard fixture) (S.cast S.alice (rfRise fixture) >> Monad.void Stack.resolveTop)
-      victim = Maybe.fromMaybe (ObjectId.MkObjectId 0) (List.find (`onBattlefield` risen) (namedIn (rfPiker fixture) risen))
+      victim = Maybe.fromMaybe (ObjectId.MkObjectId 0) (List.find (\x -> onBattlefield x risen) (namedIn (rfPiker fixture) risen))
    in (victim, risen, castBy S.carol victim (rfRipple fixture) risen)
 
 -- `pid` casts `spell` at `victim` and it resolves.
@@ -902,7 +902,7 @@ attachedSpec s registry = Spec.describe s "Attached" $ do
     Spec.assertEqWith s "and its host stayed" (onBattlefield host atEquip) True
     Spec.assertEqWith s "aimed at the host, the Equipment phased out INDIRECTLY" (Phasing.phasedOutStatus equip atHost) (Just (PhasedOut.Indirectly S.alice))
     Spec.assertEqWith s "the host itself directly" (Phasing.phasedOutStatus host atHost) (Just (PhasedOut.Directly S.alice))
-    Spec.assertEqWith s "and both are gone" (fmap (`onBattlefield` atHost) [host, equip]) [False, False]
+    Spec.assertEqWith s "and both are gone" (fmap (\x -> onBattlefield x atHost) [host, equip]) [False, False]
   -- CR 702.26h: an object that would phase out DIRECTLY (the effect names it) and
   -- INDIRECTLY (its host is leaving in the same event) "just phases out
   -- indirectly". Clever Concealment's "any number of target nonland permanents you
@@ -939,11 +939,11 @@ attachedSpec s registry = Spec.describe s "Attached" $ do
     -- the two ways an object came to be in `leaving`.
     Spec.assertEqWith s "the Equipment, named AND dragged, phased out INDIRECTLY" (Phasing.phasedOutStatus equip both) (Just (PhasedOut.Indirectly S.alice))
     Spec.assertEqWith s "the host, named only, directly" (Phasing.phasedOutStatus host both) (Just (PhasedOut.Directly S.alice))
-    Spec.assertEqWith s "and both left the battlefield" (fmap (`onBattlefield` both) [host, equip]) [False, False]
+    Spec.assertEqWith s "and both left the battlefield" (fmap (\x -> onBattlefield x both) [host, equip]) [False, False]
     -- CR 702.26c: both come back at alice's untap step, which is what says the
     -- Indirectly row is rule 702.26g's ride-along and not a dead row.
     let back = untapStep S.alice both
-    Spec.assertEqWith s "both phase in" (fmap (`onBattlefield` back) [host, equip]) [True, True]
+    Spec.assertEqWith s "both phase in" (fmap (\x -> onBattlefield x back) [host, equip]) [True, True]
     Spec.assertEqWith s "still attached" (attachedHostOf equip back) (Just (Recipient.ToCreature host))
     Spec.assertEqWith s "and the Piker is 4/1 again" (Projection.powerOf host back) (Just 4)
   -- CR 702.26i's first sentence: a directly phased-out Equipment "will phase in

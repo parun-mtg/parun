@@ -80,7 +80,7 @@ payOut = do
   let ante = Set.toList (GameState.ante gs)
       payTo oid winner = State.modify' (Game.setOwner oid winner)
   case GameState.result gs of
-    Just (Result.Won winner) -> Foldable.traverse_ (`payTo` winner) ante
+    Just (Result.Won winner) -> Foldable.traverse_ (\x -> payTo x winner) ante
     Just (Result.TeamWon team) -> do
       let onTeam pid = Teams.teamOf (Game.teams gs) pid == Just team
           winners = filter onTeam (GameState.seating gs)

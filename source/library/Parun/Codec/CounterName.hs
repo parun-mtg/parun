@@ -169,7 +169,7 @@ familyOf kind = case kind of
 powerToughnessSpelling :: Text.Text -> Bool
 powerToughnessSpelling text =
   let signed part = case Text.uncons part of
-        Just (sign, digits) -> elem sign "+-" && not (Text.null digits) && Text.all (`elem` "0123456789") digits
+        Just (sign, digits) -> elem sign "+-" && not (Text.null digits) && Text.all (\x -> elem x "0123456789") digits
         Nothing -> False
    in case Text.Extra.splitOn (pure '/') text of
         [power, toughness] -> signed power && signed toughness

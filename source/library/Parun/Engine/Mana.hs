@@ -376,10 +376,10 @@ producedVisiting bound visited acquisition oid gs poolBoard production =
                 Set.toList (latestTapProduced tapped gs)
             )
         ManaProduction.InCommanderIdentity ->
-          among (foldMap (fmap ManaType.Colored . Set.toList) (Projection.controllerOf oid gs >>= (`Commander.commanderColorIdentity` gs)))
+          among (foldMap (fmap ManaType.Colored . Set.toList) (Projection.controllerOf oid gs >>= (\x -> Commander.commanderColorIdentity x gs)))
         ManaProduction.Circled -> among (fmap ManaType.Colored (Set.toList (PC.circled (Projection.project oid gs))))
         ManaProduction.DraftNoted card ->
-          let noted = maybe Seq.empty (Map.findWithDefault Seq.empty card . Player.draftNotes) (Projection.controllerOf oid gs >>= (`Map.lookup` GameState.players gs))
+          let noted = maybe Seq.empty (Map.findWithDefault Seq.empty card . Player.draftNotes) (Projection.controllerOf oid gs >>= (\x -> Map.lookup x (GameState.players gs)))
            in among
                 ( fmap
                     ManaType.Colored
@@ -398,7 +398,7 @@ producedVisiting bound visited acquisition oid gs poolBoard production =
           let context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Projection.controllerOf oid gs) oid)
               colorsOf other = maybe Set.empty (\view -> if Filter.matches context view matching then Filter.colors view else Set.empty) (Projection.fullView gs other)
               colors = fmap ManaType.Colored (Set.toList (foldMap colorsOf (Map.keys (GameState.objects gs))))
-           in maybe (Settles colors) (`amongSpread` colors) spread
+           in maybe (Settles colors) (\x -> amongSpread x colors) spread
         ManaProduction.ManaCostOf matching ->
           let context = Projection.sourceContext gs (Projection.controllerOf oid gs) oid
               costOf other = foldMap (\view -> if Filter.matches context view matching then foldMap ManaCost.unwrap (Filter.manaCost view) else []) (Projection.fullView gs other)
@@ -1067,7 +1067,7 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
           Map.union
             (Binding.targetsOf (PendingTrigger.bindings pending))
             (Map.fromList [(Binding.triggerSource, Set.singleton (Recipient.ToObject source)), (Binding.you, Set.singleton (Recipient.ToPlayer controller))])
-        resolutionReads = Players.resolution (`Projection.controllerWithLastKnown` gs) (`Game.ownerWithLastKnown` gs) (`Game.acquisitionOf` gs) bound (Plane.rangePerspective source controller gs) controller gs
+        resolutionReads = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Game.acquisitionOf x gs) bound (Plane.rangePerspective source controller gs) controller gs
         context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Just controller) source)
         sourceHere = Projection.project source gs
         unitOf addition manaType =
@@ -1530,7 +1530,7 @@ producerOf :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.Game
 producerOf here oid gs =
   let readsOwnMana = any (triggerReadsProducer . TriggeredAbility.condition) . PC.triggeredAbilities
    in case Game.lookupObject oid gs of
-        Just _ | readsOwnMana here || any (readsOwnMana . (`Projection.copiableCharacteristics` gs)) (Map.keys (GameState.objects gs)) -> Just oid
+        Just _ | readsOwnMana here || any (readsOwnMana . (\x -> Projection.copiableCharacteristics x gs)) (Map.keys (GameState.objects gs)) -> Just oid
         _ -> Nothing
 
 -- Does a trigger condition, nested ones included, carry
@@ -2017,7 +2017,7 @@ candidatesGiven grants pcs off pid gs =
       offBoard = Game.activationZoneMembers pid gs
    in MkCandidates
         { candidatesOwn = own,
-          candidatesOthers = filter (`Set.notMember` mine) (Set.toList (GameState.battlefield gs)),
+          candidatesOthers = filter (\x -> Set.notMember x mine) (Set.toList (GameState.battlefield gs)),
           candidatesOffBoard = offBoard,
           candidatesBoard = Map.union pcs off
         }
@@ -2069,7 +2069,7 @@ namesAnother = maybe False ((/= Activator.Related PlayerRelation.You) . Activate
 mayTakeRoute :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Activator.Activator -> Bool
 mayTakeRoute controls pid oid gs activator
   | activator == Activator.Related PlayerRelation.You = controls
-  | otherwise = maybe False (\usual -> Players.activatorPermits (`Projection.controllerOf` gs) activator usual oid pid gs) (Projection.controllerOf oid gs)
+  | otherwise = maybe False (\usual -> Players.activatorPermits (\x -> Projection.controllerOf x gs) activator usual oid pid gs) (Projection.controllerOf oid gs)
 
 -- What ONE mana must be to satisfy one typed symbol of a cost: one of these mana
 -- types, carrying at least these production-time tags.
@@ -3269,7 +3269,7 @@ plainPayable subject spending costClauses swept pid committed committedEnergy cl
             couldServe subset =
               sum
                 (fmap snd (filter (\(supply, _) -> any (servesCost supply) subset) supplies))
-            demandedIn subset = Natural.length (filter (`elem` subset) wanted_)
+            demandedIn subset = Natural.length (filter (\x -> elem x subset) wanted_)
          in sourceLifePayable swept (committed + life)
               && all (\subset -> demandedIn subset <= couldServe subset) (List.subsequences (Set.toList (Set.fromList wanted_)))
    in narrowingOf subject == ManaNarrowing.none
@@ -3397,7 +3397,7 @@ ceilingAdmits spending costClauses swept pid cost gs =
             -- into the demands at hand.
             made = couldServe (Set.singleton anyTypeDemand)
             converted subset = any (servesAny subset) (ceilingConverters ceiling_)
-            demandedIn subset = Natural.length (filter (`elem` subset) wanted_)
+            demandedIn subset = Natural.length (filter (\x -> elem x subset) wanted_)
             met subset
               | any (servesAny subset) unbounded = True
               | converted subset = not (null unbounded) || demandedIn subset <= made
@@ -3567,7 +3567,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
               let types = Set.unions (fmap Set.fromList (Set.toList multisets))
                in List.genericReplicate n (rewriteSupply clauses MkSupply {supplyTypes = types, supplyMade = types, supplyTags = ManaUnit.tags unit, supplyAdmits = admits, supplyGeneric = paysGeneric unit})
             spreads = Map.filterWithKey complete families
-            apart = fmap (fmap (rewriteSupply clauses . supplyOf admitting)) (filter (maybe True (`Map.notMember` spreads) . alike) wide)
+            apart = fmap (fmap (rewriteSupply clauses . supplyOf admitting)) (filter (maybe True (\z -> Map.notMember z spreads) . alike) wide)
          in case ListUtils.nubOrd (filter (not . null) (unions <> fmap spread (Map.toList spreads) <> apart)) of
               [] -> [[]]
               some -> some
@@ -3591,7 +3591,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
             exclusive = any ((/= activations) . snd) entries
             -- Each alternative carries the mana cost ITS activation eats: the
             -- group's, or for an announced X the printed cost at that X.
-            eatenAt = maybe manaCost (`substituteX` manaCost)
+            eatenAt = maybe manaCost (\z -> substituteX z manaCost)
             byX = Map.toList (Map.fromListWith (flip (<>)) (fmap (\(units, _, x) -> (x, [units])) xEntries))
             alternatives =
               if exclusive
@@ -3808,7 +3808,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                       pure (fmap (\i -> (i, Just manaType)) chosen <> more)
                   blockOf blocks (i, colour) = case Maybe.listToMaybe (drop i blocks) of
                     Nothing -> ([], [])
-                    Just (_, own, colours, _) -> case (`served` colours) =<< colour of
+                    Just (_, own, colours, _) -> case (\z -> served z colours) =<< colour of
                       Just (_, units) -> (units, own)
                       Nothing -> (foldMap snd (Maybe.listToMaybe (Map.toList colours)), own)
                   option blocks assignment =
@@ -3861,7 +3861,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                 && case (uniform better, uniform worse) of
                   (Just (typesB, anyB, tagsB, admitsB), Just (typesW, anyW, tagsW, admitsW)) -> anyB == anyW && tagsB == tagsW && admitsB == admitsW && Set.isProperSubsetOf typesW typesB
                   _ -> False
-         in fmap (\alternative -> (alternative, Claim.repeats (snd alternative))) (filter (\alternative -> not (any (`dominates` alternative) merged)) merged)
+         in fmap (\alternative -> (alternative, Claim.repeats (snd alternative))) (filter (\alternative -> not (any (\z -> dominates z alternative) merged)) merged)
       collapsed (admits, generic) units =
         if null units
           then []
@@ -3918,7 +3918,7 @@ boardClaims claimed suppliesPer =
 -- How many multisets of `n` elements a set of `types` elements has: C(n +
 -- types - 1, n).
 multichoose :: Integer -> Integer -> Integer
-multichoose types n = product [types .. types + n - 1] `div` product [1 .. n]
+multichoose types n = div (product [types .. types + n - 1]) (product [1 .. n])
 
 -- Every multiset of `k` elements drawn from `xs`, each taken at most its own
 -- number of times, as a list in `xs`' order, the most of each first: C(k + m -
@@ -4189,7 +4189,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       unnarrowed = Set.fromList unnarrowedList
       admitting unit =
         if Set.null (ManaUnit.restrictions unit)
-          then foldr Set.insert unnarrowed (filter (`subjectAllows` unit) narrowed)
+          then foldr Set.insert unnarrowed (filter (\y -> subjectAllows y unit) narrowed)
           else Set.fromList (fmap fst (filter (\(_, ok) -> ok unit) admittedBy))
       -- CR 609.4b, resolved ONCE for this whole question and applied to both
       -- halves of the board: a rewrite reaching the pool but not the untapped
@@ -4457,7 +4457,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                   admits (from, supply) (wantedAt, demand) =
                     (if wantedAt == costPosition then servesCost else servesAt subjectAt wantedAt) supply demand
                       && from < wantedAt
-                      && maybe False ((`Set.member` supplyAdmits supply) . fst) (Map.lookup wantedAt subjectAt)
+                      && maybe False ((\y -> Set.member y (supplyAdmits supply)) . fst) (Map.lookup wantedAt subjectAt)
                   -- Hall's condition, asked as the matching it is equivalent to
                   -- (Claim.fillable): every eating option's demands sit at a
                   -- position of their own, so asking every subset of them is
@@ -4508,8 +4508,8 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                   count :: [a] -> Integer
                   count = toInteger . length
                   admits supply subset = Set.member subject (supplyAdmits supply) && any (servesCost supply) subset
-                  servedBy subset = count . filter (`admits` subset)
-                  demandedIn subset = count (filter (`elem` subset) wanted_)
+                  servedBy subset = count . filter (\y -> admits y subset)
+                  demandedIn subset = count (filter (\y -> elem y subset) wanted_)
                   hallBound subset = maybe False (\most -> demandedIn subset <= servedBy subset pooled + most) (best (servedBy subset . optionSupplies))
                   net option = count (optionSupplies option) - count (optionDemands option)
                in maybe False (\most -> count wanted_ <= count pooled + most) (best net)
@@ -4534,7 +4534,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
             walked supplies eaten costPosition subjectAt doublings =
               let wanted_ = demands <> List.genericReplicate generic anyTypeDemand
                   named = Set.unions (fmap demandTypes (filter (/= anyTypeDemand) (wanted_ <> fmap snd eaten)))
-                  admitsAt k supply = maybe False ((`Set.member` supplyAdmits supply) . fst) (Map.lookup k subjectAt)
+                  admitsAt k supply = maybe False ((\y -> Set.member y (supplyAdmits supply)) . fst) (Map.lookup k subjectAt)
                   serve k pools demand =
                     Set.fromList
                       ( do
@@ -4546,7 +4546,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                       )
                   settle doubling supply =
                     let (naming, unnamed) = List.partition (not . Set.disjoint named . spendableAs clauses (supplyTags supply)) (Set.toList (supplyMade supply))
-                        other = take 1 (List.sortOn (`Map.notMember` doubling) unnamed)
+                        other = take 1 (List.sortOn (\y -> Map.notMember y doubling) unnamed)
                      in if Set.size (supplyMade supply) <= 1 then [supply] else fmap (\manaType -> supply {supplyTypes = spendableAs clauses (supplyTags supply) manaType, supplyMade = Set.singleton manaType}) (naming <> other)
                   double pool doubling = do
                     settled <- traverse (settle doubling) pool
@@ -4579,7 +4579,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                           )
                       )
                   left = List.foldl' step start [1 .. costPosition - 1]
-                  hallHolds pool subset = length (filter (`elem` subset) wanted_) <= length (filter (\supply -> admitsAt costPosition supply && any (servesCost supply) subset) pool)
+                  hallHolds pool subset = length (filter (\y -> elem y subset) wanted_) <= length (filter (\supply -> admitsAt costPosition supply && any (servesCost supply) subset) pool)
                in any (\pool -> all (hallHolds pool) (List.subsequences (Set.toList (Set.fromList wanted_)))) left
          in (not searching || doubles || bounded) && any fits boards
    in filter payable costResolutions

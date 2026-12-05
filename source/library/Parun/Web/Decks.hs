@@ -78,7 +78,7 @@ browsed f screen = screen {browser = f (browser screen)}
 -- longer held is dropped.
 withDecks :: Seq.Seq Text.Text -> Map.Map Text.Text Text.Text -> Map.Map Text.Text Text.Text -> Decks -> Decks
 withDecks names named titled screen =
-  let held = Monad.mfilter (`Foldable.elem` names) (selected screen)
+  let held = Monad.mfilter (\x -> Foldable.elem x names) (selected screen)
       shelf read'
         | not (DeckBrowser.reading (browser screen)) = DeckBrowser.shelf read'
         | Just name <- held = DeckBrowser.shelfOf name

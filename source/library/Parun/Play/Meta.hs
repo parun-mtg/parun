@@ -73,7 +73,7 @@ metaAndDecks files = case files of
 -- | `parun match`'s flags but `--save` and `--positions`, seat 1 being the
 -- deck tried and seat 2 the meta's.
 flags :: [GetOpt.OptDescr Flag.Flag]
-flags = filter (\(GetOpt.Option _ long _ _) -> all (`notElem` ["save", "positions"]) long) Flag.flags
+flags = filter (\(GetOpt.Option _ long _ _) -> all (\x -> notElem x ["save", "positions"]) long) Flag.flags
 
 usage :: String
 usage = GetOpt.usageInfo "usage: parun meta [OPTION...] META DECK [DECK]" flags

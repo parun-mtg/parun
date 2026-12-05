@@ -658,7 +658,7 @@ corpusResolver s corpus = do
           p <- ps
           face <- NonEmpty.toList (Card.Type.faces (Printing.Type.card p))
           pure (Face.name face, Printing.Type.card p)
-  pure (`Map.lookup` cards)
+  pure (\x -> Map.lookup x cards)
 
 -- | Every key Parun.Codec.GameState writes for S.oneMountainState. Spelled out so
 -- that the ABSENCE of every other field is asserted rather than assumed: the

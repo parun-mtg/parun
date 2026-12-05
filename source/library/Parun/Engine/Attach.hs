@@ -397,7 +397,7 @@ hostsAmong candidates context subject filter_ gs =
       -- Filter.Context's own note draws, and off the PROJECTION (CR 613), so a
       -- host animated into a creature answers as one. Empty for a subject
       -- attached to nothing or to a player, and LAZY like the field it fills.
-      subjectContext = context {Filter.subjectHostCardTypes = maybe Set.empty (`Projection.cardTypesOf` gs) host}
+      subjectContext = context {Filter.subjectHostCardTypes = maybe Set.empty (\x -> Projection.cardTypesOf x gs) host}
    in List.sort
         ( filter
             (\oid -> Just oid /= host && Filter.matches subjectContext (viewOf oid) filter_)

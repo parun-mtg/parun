@@ -81,7 +81,7 @@ intrinsicManaOf pc =
 -- | CR 205.3a: the subtypes `pc` gives an object, those its copiable type line
 -- prints first (PC.printedSubtypes), as printed, then the rest ascending.
 inPrintedOrder :: PC.ProjectedCharacteristics -> [Subtype.Subtype]
-inPrintedOrder pc = filter (`Set.member` PC.subtypes pc) (PC.printedSubtypes pc) <> Set.toAscList (Set.difference (PC.subtypes pc) (Set.fromList (PC.printedSubtypes pc)))
+inPrintedOrder pc = filter (\x -> Set.member x (PC.subtypes pc)) (PC.printedSubtypes pc) <> Set.toAscList (Set.difference (PC.subtypes pc) (Set.fromList (PC.printedSubtypes pc)))
 
 -- | CR 205.3i / 305.6: Forest, Island, Mountain, Plains or Swamp -- the five
 -- `subtypeMana` names, so the list exists once.
@@ -115,7 +115,7 @@ printedOnly = Set.fromList [Subtype.Clamfolk, Subtype.Die, Subtype.LasVegas]
 
 -- | CR 205.3: does some CR 205.3 list name this subtype.
 inRules :: Subtype.Subtype -> Bool
-inRules = (`Set.notMember` printedOnly)
+inRules x = Set.notMember x printedOnly
 
 -- | CR 205.3: every subtype some CR 205.3 list names, what enumerating a
 -- family ranges over.

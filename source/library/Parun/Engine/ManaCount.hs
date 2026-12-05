@@ -44,4 +44,4 @@ units viewOf context gs count = do
   -- Scope.InZone uses answers WHOSE pool -- one resolution of the reference for
   -- both, which is what keeps the two from disagreeing.
   pids <- Count.playersFor viewOf context gs (ManaCount.player count)
-  pure (concatMap (filter (ManaFilter.matches (ManaCount.filter count)) . Mana.unwrap . (`Game.poolOf` gs)) pids)
+  pure (concatMap (filter (ManaFilter.matches (ManaCount.filter count)) . Mana.unwrap . (\x -> Game.poolOf x gs)) pids)

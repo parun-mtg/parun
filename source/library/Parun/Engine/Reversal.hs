@@ -879,7 +879,7 @@ libraryOrder before entry closed =
 -- caller. Where the membership is unchanged this is `since` itself.
 restoredOrder :: (Eq a) => [a] -> [a] -> [a]
 restoredOrder snapshot since =
-  putBackAt (filter (`elem` snapshot) since) (filter (\(_, x) -> notElem x since) (zip [0 :: Int ..] snapshot))
+  putBackAt (filter (\y -> elem y snapshot) since) (filter (\(_, x) -> notElem x since) (zip [0 :: Int ..] snapshot))
 
 -- Each card at its index, in ascending order of index.
 putBackAt :: [a] -> [(Int, a)] -> [a]

@@ -116,7 +116,7 @@ conjureOntoBattlefield settle controller card copied count tapped = do
     else do
       printingId <- State.state (Game.intern (Printing.ofCard card))
       ids <- Monad.replicateM (Natural.toIntSaturating count) (State.state (Mint.mintCard controller (Just controller) printingId Zone.Battlefield LibraryPosition.defaultValue tapped))
-      Monad.forM_ copied (\snapshot -> Monad.mapM_ (`Mint.markDuplicate` snapshot) ids)
+      Monad.forM_ copied (\snapshot -> Monad.mapM_ (\x -> Mint.markDuplicate x snapshot) ids)
       let siblingsOf oid = Set.delete oid (Set.fromList ids)
       refusals <- traverse (\oid -> (,) oid <$> Core.runEntry settle (Just Zone.Battlefield) Nothing (siblingsOf oid) oid) ids
       let entered = do
@@ -321,9 +321,9 @@ createTokens settle controller shapes die n tapped entering attached marks = do
           -- passed above, and a replacement only scales it, so what this unmakes
           -- is an appended one -- Parun.EntryRestrictionSpec's Chatterfang case,
           -- whose Squirrel is a Forest land beside a Treasure that is not.
-          barred <- State.gets (`barredIn` ids)
+          barred <- State.gets (\x -> barredIn x ids)
           Monad.mapM_ Mint.unmake barred
-          let kept = filter (`notElem` barred) ids
+          let kept = filter (\x -> notElem x barred) ids
           minted <- State.get
 
           -- CR 303.4i, and CR 303.4g's last sentence with it: what the effect named
@@ -395,8 +395,8 @@ createTokens settle controller shapes die n tapped entering attached marks = do
               -- counters whenever they were written. What CR 614.12 does rest on is
               -- `Mint.placeObject` having materialized every token first, which is what
               -- enterLots' `siblingsOf` then hands each entry loop.
-              Monad.mapM_ (`Counters.placeRiderCounters` entering) kept
-              let keptLots = filter (not . null) (fmap (filter (`elem` kept)) byLot)
+              Monad.mapM_ (\x -> Counters.placeRiderCounters x entering) kept
+              let keptLots = filter (not . null) (fmap (filter (\x -> elem x kept)) byLot)
               -- Inside enteringAtOnce the lots wait for the action's other
               -- creations, and enter with them as it ends.
               deferring <- State.gets (Scratch.deferredLots . GameState.scratch)
@@ -436,7 +436,7 @@ enterLots settle start lots = do
   -- made first.
   let enterLot :: [ObjectId.ObjectId] -> Game.Type.Game [(ObjectId.ObjectId, Maybe EntryRefusal.EntryRefusal)]
       enterLot = traverse (\oid -> (,) oid <$> Core.runEntry settle (Just Zone.Battlefield) Nothing (siblingsOf oid) oid)
-      inOrder = Maybe.mapMaybe (`List.lookup` firsts) orderedFirsts
+      inOrder = Maybe.mapMaybe (\x -> List.lookup x firsts) orderedFirsts
   refusals <- concat <$> traverse (\(i, lot) -> enterLot lot <* Monad.when (i < length inOrder) (Settle.entryEffects settle)) (zip [1 :: Int ..] inOrder)
   let entered = filter (\oid -> Just Nothing == List.lookup oid refusals) kept
   Monad.mapM_
@@ -470,7 +470,7 @@ enteringAtOnce settle afterEntry body = do
       State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.deferredLots = Nothing}})
       let minted = concatMap DeferredLot.tokens lots
       entered <- enterLots settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (fmap DeferredLot.tokens (Foldable.toList lots))
-      Monad.forM_ lots (\lot -> afterEntry lot (filter (`elem` entered) (DeferredLot.tokens lot)))
+      Monad.forM_ lots (\lot -> afterEntry lot (filter (\x -> elem x entered) (DeferredLot.tokens lot)))
       pure (result, Set.difference (Set.fromList minted) (Set.fromList entered))
 
 -- The tail createTokens and conjureOntoBattlefield share, run after every entry

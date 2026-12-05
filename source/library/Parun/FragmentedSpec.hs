@@ -631,7 +631,7 @@ paying freedId islandId asked = case Asked.prompt asked of
   -- Pinned to the scripted source, never the head of the offer.
   Prompt.ChooseManaSource _ _ _ candidates _ -> do
     (_, source, _, _) <- State.get
-    pure (List.find (`elem` NonEmpty.toList candidates) source)
+    pure (List.find (\x -> elem x (NonEmpty.toList candidates)) source)
   Prompt.ChooseExtraManaSource {} -> pure Nothing
   Prompt.ChooseManaYield _ _ _ candidates -> pure (yielding (ManaType.Colored Color.Blue) candidates)
   Prompt.ReverseManaAbilities {} -> pure OptionalDecision.Exercises

@@ -65,7 +65,7 @@ policy gs owed hand =
 -- nonland cards: as close to 40% of `size` as they allow, rounded up.
 keptLands :: Integer -> Integer -> Integer -> Integer
 keptLands size lands spells =
-  let target = (2 * size + 4) `div` 5
+  let target = div (2 * size + 4) 5
    in max (max 0 (size - spells)) (min (min lands size) target)
 
 -- | Whether a card is a land (CR 205.2a).
@@ -86,7 +86,7 @@ symbolsOf = foldMap ManaCost.unwrap . PC.manaCost
 castable :: Set.Set Color.Color -> PC.ProjectedCharacteristics -> Bool
 castable colours pc =
   manaValueOf pc <= 3
-    && all (\symbol -> let wanted = ManaSymbolText.symbolColors symbol in null wanted || any (`Set.member` colours) wanted) (symbolsOf pc)
+    && all (\symbol -> let wanted = ManaSymbolText.symbolColors symbol in null wanted || any (\x -> Set.member x colours) wanted) (symbolsOf pc)
 
 -- | The colours the card `oid` on `gs` could add: its basic land types' (CR
 -- 305.6) and its mana abilities' (CR 605.1a), each production read as

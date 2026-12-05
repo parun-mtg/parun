@@ -970,7 +970,7 @@ atPosition position source zone pid gs =
           Zone.Library -> Maybe.maybeToList (shownTop pid gs)
           _ -> take 1 pile
         ZonePosition.AboveSource -> case source of
-          Just oid | oid `elem` pile -> takeWhile (/= oid) pile
+          Just oid | elem oid pile -> takeWhile (/= oid) pile
           _ -> []
 
 -- Each library's top card, by its player; a player with an empty library is
@@ -2368,7 +2368,7 @@ cardsOfWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> [Card.Type.C
 cardsOfWithLastKnown oid gs =
   Maybe.maybeToList (cardOfWithLastKnown oid gs)
     <> Maybe.mapMaybe
-      (`cardOfPrinting` gs)
+      (\x -> cardOfPrinting x gs)
       (drop 1 (Foldable.toList (foldMap mergeComponentsOf (sourceOfWithLastKnown oid gs))))
 
 -- `cardOfWithLastKnown`'s own lookup, stopping at the Source: the live object's
@@ -3225,7 +3225,7 @@ isDoubleFacedCard oid gs = maybe False Card.isDoubleFaced (cardOf oid gs)
 -- superior-spider-man-copies-no-token-polymorph-destroyed and
 -- recoil-discards-no-token-it-returned prove it.
 cardsIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-cardsIn zone pid gs = filter (`isCardObject` gs) (zoneMembers zone pid gs)
+cardsIn zone pid gs = filter (\x -> isCardObject x gs) (zoneMembers zone pid gs)
 
 -- isCardObject's question of a bare Source.
 sourceIsCard :: Source.Source -> Bool
@@ -3433,7 +3433,7 @@ removePlayerCounters kind pid n gs =
 adjustLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameState
 adjustLife pid delta gs =
   let sharers = lifeSharers pid gs
-   in gs {GameState.players = Map.mapWithKey (\other p -> if other `elem` sharers then p {Player.life = Player.life p + delta} else p) (GameState.players gs)}
+   in gs {GameState.players = Map.mapWithKey (\other p -> if elem other sharers then p {Player.life = Player.life p + delta} else p) (GameState.players gs)}
 
 -- CR 801.2 / CR 801.2b: is @candidate@ within @you@'s range of influence --
 -- within that many seats of them, counted either way round the table? Always
@@ -4277,7 +4277,7 @@ dies change = ZoneChange.from change == Zone.Battlefield && ZoneChange.to change
 currentIncarnations :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 currentIncarnations oid gs
   | Map.member oid (GameState.objects gs) = [oid]
-  | otherwise = concatMap (`currentIncarnations` gs) (arrivalsOf oid gs)
+  | otherwise = concatMap (\x -> currentIncarnations x gs) (arrivalsOf oid gs)
 
 -- CR 400.7j with no "from anywhere": the object this id is, or what its one
 -- logged zone change made of it where that change put it into a public zone
@@ -4667,7 +4667,7 @@ wasDealtDamage which perspective kind by gs pid =
 -- and `by`. Nothing admits every event.
 damageCounts :: Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> DamageEvent.DamageEvent -> Bool
 damageCounts kind by ev =
-  all (== DamageEvent.kind ev) kind && all (`Set.member` DamageEvent.dealtByCardTypes ev) by
+  all (== DamageEvent.kind ev) kind && all (\x -> Set.member x (DamageEvent.dealtByCardTypes ev)) by
 
 -- damageCounts over the log, where only a damage event has a kind or a source.
 eventCounts :: Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> GameEvent.GameEvent -> Bool
@@ -5065,7 +5065,7 @@ chooseUpTo :: Maybe Natural.Type.Natural -> [ObjectId.ObjectId] -> Prompt.Prompt
 chooseUpTo ceiling_ candidates prompt =
   let again rejected = do
         answer <- choose prompt
-        let given = filter (`Set.member` answer) candidates
+        let given = filter (\x -> Set.member x answer) candidates
         if maybe True (Natural.length given <=) ceiling_ || Set.member given rejected
           then pure (maybe id (take . Natural.toIntSaturating) ceiling_ given)
           else again (Set.insert given rejected)

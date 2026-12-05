@@ -128,7 +128,7 @@ isReady screen = Maybe.fromMaybe False (List.find Link.yours (places screen) >>=
 -- name than the one you would send, as after a Rematch or a game played on
 -- again, whose lobby the host builds anew.
 retell :: Join -> Bool
-retell screen = stage screen `elem` [Route.MkGathering, Route.MkSeated] && any (\p -> Link.yours p && Link.who p /= (yourName screen >>= Name.onWire)) (places screen)
+retell screen = elem (stage screen) [Route.MkGathering, Route.MkSeated] && any (\p -> Link.yours p && Link.who p /= (yourName screen >>= Name.onWire)) (places screen)
 
 view :: Join -> Html.Html Event
 view screen =

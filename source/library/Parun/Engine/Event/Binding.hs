@@ -648,19 +648,19 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- declined every event whose host is a player, so Recipient.objectOf answers
   -- Just for every event that reaches here and the Map.empty branch is dead.
   (TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger AttachmentEnd.Attachment AttachDirection.Attaches _), GameEvent.BecameAttached (BecameAttached.MkBecameAttached {BecameAttached.host = host})) ->
-    maybe Map.empty (`Binding.setAttachedHost` Map.empty) (Recipient.objectOf host)
+    maybe Map.empty (\y -> Binding.setAttachedHost y Map.empty) (Recipient.objectOf host)
   -- CR 701.3d's "that permanent": the host the bearer came OFF, which Grafted
   -- Wargear sacrifices. The arm above's mirror off the other event, guaranteed
   -- for the same reason.
   (TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger AttachmentEnd.Attachment AttachDirection.Unattaches _), GameEvent.BecameUnattached (BecameUnattached.MkBecameUnattached {BecameUnattached.host = host})) ->
-    maybe Map.empty (`Binding.setUnattachedHost` Map.empty) (Recipient.objectOf host)
+    maybe Map.empty (\y -> Binding.setUnattachedHost y Map.empty) (Recipient.objectOf host)
   -- CR 603.2 read by a bystander: both ends earn a name, Eriette, the
   -- Beguiler's "that permanent" and "that Aura". Guaranteed given a match for
   -- the arms above' reason: matchesTrigger declines a player host here too.
   (TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger (AttachmentEnd.Neither _) AttachDirection.Attaches _), GameEvent.BecameAttached (BecameAttached.MkBecameAttached {BecameAttached.attachment = attachment, BecameAttached.host = host})) ->
-    Binding.setAttachingObject attachment (maybe Map.empty (`Binding.setAttachedHost` Map.empty) (Recipient.objectOf host))
+    Binding.setAttachingObject attachment (maybe Map.empty (\y -> Binding.setAttachedHost y Map.empty) (Recipient.objectOf host))
   (TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger (AttachmentEnd.Neither _) AttachDirection.Unattaches _), GameEvent.BecameUnattached (BecameUnattached.MkBecameUnattached {BecameUnattached.attachment = attachment, BecameUnattached.host = host})) ->
-    Binding.setAttachingObject attachment (maybe Map.empty (`Binding.setUnattachedHost` Map.empty) (Recipient.objectOf host))
+    Binding.setAttachingObject attachment (maybe Map.empty (\y -> Binding.setUnattachedHost y Map.empty) (Recipient.objectOf host))
   -- CR 702.134c's "that creature": the creature that was mentored, the event's
   -- second id -- Aegis of the Legion's shield counter goes on it. The MENTOR gets no
   -- slot: matchesTrigger has just proved it is the bearer's host, and no printed
@@ -1034,7 +1034,7 @@ batchPartition cond bindings =
         TriggerCondition.BecomesTargeted c | BecomesTargetedTrigger.batching c == Batching.OneOrMore -> object Binding.targetingObject
         -- The branch that matched is the one that stamped, eventBindings' AnyOf arm's
         -- reading.
-        TriggerCondition.AnyOf conditions -> Maybe.fromMaybe Seq.empty (List.find (not . Seq.null) (fmap (`batchPartition` bindings) conditions))
+        TriggerCondition.AnyOf conditions -> Maybe.fromMaybe Seq.empty (List.find (not . Seq.null) (fmap (\x -> batchPartition x bindings) conditions))
         TriggerCondition.CausedBy narrowed -> batchPartition (CausedBy.condition narrowed) bindings
         -- CR 508.3b / 603.2c: one occurrence per attacked player, however many
         -- attacking players' BecameAttacked name them -- Garruk, Curse Breaker's
@@ -1368,7 +1368,7 @@ entersBindings :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCan
 entersBindings board gs t zc =
   let entrant = ZoneChange.object zc
    in case EntersTrigger.permanent t of
-        ActingPermanent.Self -> maybe Map.empty (`Binding.setAttachedHost` Map.empty) (Game.hostWithLastKnown entrant gs)
+        ActingPermanent.Self -> maybe Map.empty (\x -> Binding.setAttachedHost x Map.empty) (Game.hostWithLastKnown entrant gs)
         ActingPermanent.Matching f -> case EntersTrigger.batching t of
           Batching.EachOccurrence ->
             maybe id Binding.setTriggerPlayer (Filter.controller =<< postEventView board gs entrant)
@@ -1427,7 +1427,7 @@ becomesTargetedBindings c t = Binding.setTargetingObject (BecameTarget.source t)
   (Batching.OneOrMore, _) -> Binding.setTriggerPlayer (BecameTarget.controller t) Map.empty
   (Batching.EachOccurrence, Nothing) -> Map.empty
   (Batching.EachOccurrence, Just ActingPermanent.Self) -> Map.empty
-  (Batching.EachOccurrence, Just (ActingPermanent.Matching _)) -> maybe Map.empty (`Binding.setBecame` Map.empty) (Recipient.objectOf (BecameTarget.targeted t))
+  (Batching.EachOccurrence, Just (ActingPermanent.Matching _)) -> maybe Map.empty (\x -> Binding.setBecame x Map.empty) (Recipient.objectOf (BecameTarget.targeted t))
 
 -- CR 708.7 through CR 603.2: which slots a turned-face-up trigger binds on
 -- every match (eventBindingSlots' floor) and which only sometimes.
@@ -1533,7 +1533,7 @@ leavesSlots t =
 -- the trigger admitted.
 leavesBindings :: GameState.GameState -> Maybe ObjectId.ObjectId -> LeavesTrigger.LeavesTrigger -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
 leavesBindings gs bearerBecame t event =
-  let aura = maybe Map.empty (`Binding.setBecame` Map.empty) bearerBecame
+  let aura = maybe Map.empty (\x -> Binding.setBecame x Map.empty) bearerBecame
       arrival slot m
         | Game.isHiddenZone (ZoneChange.to (Moved.change m)) = id
         | otherwise = setArrivals slot m

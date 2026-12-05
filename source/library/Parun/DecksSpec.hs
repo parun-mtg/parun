@@ -55,7 +55,7 @@ spec s dataRoot registry =
         decks <- MonadIO.liftIO (Decks.listRoot root)
         Spec.describe s "Decks" $ do
           Spec.it s "the listing reaches a set's own directory" $
-            Spec.assertEqWith s "sets/m15/all.txt listed" ((root <> "/sets/m15/all.txt") `elem` decks) True
+            Spec.assertEqWith s "sets/m15/all.txt listed" (elem (root <> "/sets/m15/all.txt") decks) True
 
           -- The web client's deck browser names a precon's set from it.
           Spec.it s "sets.json names and dates every set a directory holds decks for, and no other" $ do

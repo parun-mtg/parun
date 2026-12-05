@@ -310,7 +310,7 @@ amountsIn :: R.Reply -> R.Reply -> Maybe [Natural.Type.Natural]
 amountsIn caps answer =
   let paths = fmap fst (amountLeaves caps)
       given = amountLeaves answer
-   in if all ((`elem` paths) . fst) given then Just (fmap (\path -> Maybe.fromMaybe 0 (lookup path given)) paths) else Nothing
+   in if all ((\x -> elem x paths) . fst) given then Just (fmap (\path -> Maybe.fromMaybe 0 (lookup path given)) paths) else Nothing
 
 -- | Whether amounts, one per item of the offer's @"amounts"@ in amountLeaves'
 -- order, fit the offer (amounts): each at most its cap and at least its floor,

@@ -43,5 +43,5 @@ codec keywordCodec = Fields.objectWith zoneIsPrinted $ do
 
 zoneIsPrinted :: ExileCardsTotalling.ExileCardsTotalling keyword -> Either Text.Text (ExileCardsTotalling.ExileCardsTotalling keyword)
 zoneIsPrinted exile
-  | ExileCardsTotalling.zone exile `elem` [Zone.Type.Graveyard, Zone.Type.Battlefield] = Right exile
+  | elem (ExileCardsTotalling.zone exile) [Zone.Type.Graveyard, Zone.Type.Battlefield] = Right exile
   | otherwise = Left (Text.pack "ExileCardsTotalling: a zone other than Graveyard or Battlefield is unprinted and not supported")

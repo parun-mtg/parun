@@ -1039,7 +1039,7 @@ promisesByGift p = case p of
 floodMaws :: Natural.Type.Natural -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 floodMaws times victim p = case p of
   Prompt.ChooseKicker {} -> KickerDecision.Pays times
-  Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter (`elem` [Recipient.ToCreature victim, Recipient.ToObject victim]) . snd) sets
+  Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter (\x -> elem x [Recipient.ToCreature victim, Recipient.ToObject victim]) . snd) sets
   _ -> S.identityAnswer p
 
 -- Jilt in alice's hand with two Islands and `mountains` Mountains, her Grizzly
@@ -1703,7 +1703,7 @@ splicing ::
   Prompt.Prompt r ->
   r
 splicing wanted aim p = case p of
-  Prompt.ChooseSplice _ _ _ offers -> filter (`elem` fmap fst offers) wanted
+  Prompt.ChooseSplice _ _ _ offers -> filter (\x -> elem x (fmap fst offers)) wanted
   Prompt.ChooseTargets _ _ _ sets -> Map.mapMaybeWithKey (\slot (_, offered) -> fmap Set.singleton (List.find (aim slot) (Set.toList offered))) sets
   _ -> S.identityAnswer p
 
@@ -4470,7 +4470,7 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
     Spec.assertEqWith s "and the enumeration offers what the plain one does" (Cast.castableSpells S.alice quiet) (plain quiet)
     Spec.assertEqWith s "Viral Spawning is not ruled out" (fmap (Cast.unpermittedInGraveyard (PlayerEffect.printedRows corrupted) corrupted) spawningIds) [False]
     Spec.assertEqWith s "and the enumeration offers what the plain one does" (Cast.castableSpells S.alice corrupted) (plain corrupted)
-    Spec.assertBool s (any (\(oid, _, _) -> oid `elem` spawningIds) (plain corrupted)) "Viral Spawning's flashback is offered"
+    Spec.assertBool s (any (\(oid, _, _) -> elem oid spawningIds) (plain corrupted)) "Viral Spawning's flashback is offered"
 
 -- CR 613.1f / 113.6e: Patriar's Humiliation's perpetual "loses all abilities"
 -- follows the card Unsummon returns to alice's hand
@@ -4546,7 +4546,7 @@ announcedTopSpec s registry = Spec.describe s "CR 401.5" $ do
       idOf alias built = maybe (Spec.assertFailure s ("no " <> alias)) pure (Map.lookup (Label.MkLabel (Text.pack alias)) (Staged.objects built))
       answerer :: (Stack.HasCallStack) => ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       answerer snoop other p = case p of
-        Prompt.ChooseManaSource _ _ _ sources _ -> Just (if snoop `elem` sources then snoop else NonEmpty.head (NonEmpty.fromList (filter (/= other) (NonEmpty.toList sources))))
+        Prompt.ChooseManaSource _ _ _ sources _ -> Just (if elem snoop sources then snoop else NonEmpty.head (NonEmpty.fromList (filter (/= other) (NonEmpty.toList sources))))
         Prompt.ChooseExtraManaSource {} -> Nothing
         _ -> S.identityAnswer p
       cast :: (Stack.HasCallStack) => [(String, String)] -> [(String, String)] -> m ([ObjectId.ObjectId], GameState.GameState)
@@ -4579,7 +4579,7 @@ announcedTopSpec s registry = Spec.describe s "CR 401.5" $ do
          in S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
       leafkinFirst :: ObjectId.ObjectId -> Prompt.Prompt r -> r
       leafkinFirst leafkin p = case p of
-        Prompt.ChooseManaSource _ _ _ sources _ -> Just (if leafkin `elem` sources then leafkin else NonEmpty.head sources)
+        Prompt.ChooseManaSource _ _ _ sources _ -> Just (if elem leafkin sources then leafkin else NonEmpty.head sources)
         Prompt.ChooseExtraManaSource {} -> Nothing
         _ -> S.identityAnswer p
       castBears library held = do
@@ -4621,7 +4621,7 @@ keptFaceDownSpec s registry = Spec.describe s "KeptFaceDown" $ do
       -- mana abilities of a reversed cast whenever it is asked.
       answerer :: ObjectId.ObjectId -> (ObjectId.ObjectId -> Bool) -> Prompt.Prompt r -> r
       answerer source pick p = case p of
-        Prompt.ChooseManaSource _ _ _ sources _ -> if source `elem` sources then Just source else Nothing
+        Prompt.ChooseManaSource _ _ _ sources _ -> if elem source sources then Just source else Nothing
         Prompt.ChooseDiscard _ _ cards n _ -> take (Natural.toIntSaturating n) (filter pick cards <> filter (not . pick) cards)
         Prompt.ChooseTargets _ _ _ slots -> fmap (Set.take 1 . snd) slots
         Prompt.OfferedMiracleReveal {} -> OptionalDecision.Exercises

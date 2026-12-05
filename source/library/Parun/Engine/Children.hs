@@ -1406,7 +1406,7 @@ effectChildren c effect = case effect of
   Effect.Note {} -> pure effect
   Effect.Proliferate targeted ->
     let anotherCounter x = case x of
-          AnotherCounter.EachKind (EachKind.MkEachKind named step) -> AnotherCounter.EachKind . (`EachKind.MkEachKind` step) <$> onSlot c named
+          AnotherCounter.EachKind (EachKind.MkEachKind named step) -> AnotherCounter.EachKind . (\y -> EachKind.MkEachKind y step) <$> onSlot c named
           AnotherCounter.ChosenKind named -> AnotherCounter.ChosenKind <$> onSlot c named
      in fmap Effect.Proliferate (traverse anotherCounter targeted)
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection) ->
@@ -1815,7 +1815,7 @@ triggerConditionChildren c condition = case condition of
           <*> pure motion
           <*> ( case holder of
                   CounterHolder.Self -> pure holder
-                  CounterHolder.Permanent filter_ players -> fmap (`CounterHolder.Permanent` players) (triggerFilter c filter_)
+                  CounterHolder.Permanent filter_ players -> fmap (\x -> CounterHolder.Permanent x players) (triggerFilter c filter_)
               )
           <*> pure threshold
           <*> pure grouping
@@ -3017,7 +3017,7 @@ activatedAbilityChildren c (ActivatedAbility.MkActivatedAbility cost costChoices
     <*> traverse (fmap CostChoice.MkCostChoice . traverse (abilityCost c) . CostChoice.unwrap) costChoices
     <*> traverse (abilityQuantity c) maximumX
     -- CR 607.2a's pile is a relation on the board, named by no slot.
-    <*> traverse (\(DefinedX.MkDefinedX quantity choice) -> fmap (`DefinedX.MkDefinedX` choice) (abilityQuantity c quantity)) definedX
+    <*> traverse (\(DefinedX.MkDefinedX quantity choice) -> fmap (\x -> DefinedX.MkDefinedX x choice) (abilityQuantity c quantity)) definedX
     <*> abilityModal c modal
     <*> traverse (abilityRestriction c) restrictions
     <*> ( case activator of
@@ -3186,7 +3186,7 @@ clauseChildren c (Clause.MkClause ifTaken condition orElse optionality payGate e
 optionalityChildren :: (Applicative f) => ModalChildren card ability f -> Optionality.Optionality -> f Optionality.Optionality
 optionalityChildren c optionality = case optionality of
   Optionality.Mandatory -> pure optionality
-  Optionality.Optional who pass -> (`Optionality.Optional` pass) <$> modalPlayer c who
+  Optionality.Optional who pass -> (\x -> Optionality.Optional x pass) <$> modalPlayer c who
 
 -- | One visitor per kind of child a face holds (CR 712.6): its keywords (CR
 -- 702), its abilities (CR 113.1), its spell (CR 700.2), its costs (CR 118.8, 118.9) and
@@ -3890,7 +3890,7 @@ modificationLeaves =
 modificationDesignator :: (Applicative f) => ModificationChildren ability f -> KeywordDesignator.KeywordDesignator Keyword.Keyword -> f (KeywordDesignator.KeywordDesignator Keyword.Keyword)
 modificationDesignator c designator = case designator of
   KeywordDesignator.OfKeyword k -> KeywordDesignator.OfKeyword <$> modificationKeyword c k
-  KeywordDesignator.OfInstance k n -> (`KeywordDesignator.OfInstance` n) <$> modificationKeyword c k
+  KeywordDesignator.OfInstance k n -> (\x -> KeywordDesignator.OfInstance x n) <$> modificationKeyword c k
   KeywordDesignator.OfFamily _ -> pure designator
   KeywordDesignator.Printed _ -> pure designator
 
@@ -3967,7 +3967,7 @@ modificationChildren c modification = case modification of
   Modification.AssignCombatDamage _ -> pure modification
   Modification.AssignCombatDamageAs {} -> pure modification
   Modification.GrantsController _ -> pure modification
-  Modification.TapsCounting keywords count -> (`Modification.TapsCounting` count) <$> traverse (modificationFilter c) keywords
+  Modification.TapsCounting keywords count -> (\x -> Modification.TapsCounting x count) <$> traverse (modificationFilter c) keywords
   Modification.LoyaltyIsToughness -> pure modification
   Modification.LethalDamageByPower -> pure modification
   Modification.Goaded _ -> pure modification

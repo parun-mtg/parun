@@ -427,8 +427,8 @@ printedHasAbility activated face =
         || not (null (Face.gameStartActions face))
         || Face.counterability face /= Counterability.Counterable
         || Face.copyability face /= Copyability.Copyable
-        || any (`Set.member` types) [CardType.Planeswalker, CardType.Battle]
-        || (any (`Set.member` types) [CardType.Instant, CardType.Sorcery] && not (null (Modal.Type.modes (Face.spell face))))
+        || any (\x -> Set.member x types) [CardType.Planeswalker, CardType.Battle]
+        || (any (\x -> Set.member x types) [CardType.Instant, CardType.Sorcery] && not (null (Modal.Type.modes (Face.spell face))))
 
 -- viewOfCard's activated-ability roster: the face's own list and rule 702's.
 printedAbilitiesOf :: Face.Face Card.Type.Card -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
@@ -1049,7 +1049,7 @@ attackingAloneAmong oid attackers = case Map.lookup oid attackers of
         alone among = case among of
           AloneAmong.EveryAttacker -> Map.null others
           AloneAmong.AttackersOfItsPlayer -> case attacked of
-            AttackTarget.OfPlayer _ -> attacked `notElem` Map.elems others
+            AttackTarget.OfPlayer _ -> notElem attacked (Map.elems others)
             _ -> False
      in Set.fromList (filter alone [minBound .. maxBound])
 
@@ -3001,7 +3001,7 @@ layerTwo grants gs =
             named = if holdsIn ctrl e then controlNames ctrl gs (ceSource e) (ceAffected e) else Set.empty
          in (named, Foldable.asum [cePlayer e, ctrl (ceSource e)])
       apply table e = case outcome table e of
-        (named, Just pid) -> Set.foldr (`Map.insert` pid) table named
+        (named, Just pid) -> Set.foldr (\y -> Map.insert y pid) table named
         (_, Nothing) -> table
       -- A stored effect's set is fixed at creation (CR 611.2c) and its player
       -- named, so nothing can change what it does.

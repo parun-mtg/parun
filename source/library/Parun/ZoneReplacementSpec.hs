@@ -166,7 +166,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         discarding oid = S.runPure reversingShuffle gs (Event.discard Settle.none DiscardCause.Ordinary S.alice oid)
         after = discarding nexusId
         control = discarding pikerId
-    Spec.assertEqWith s "CR 701.24a the arriving card is on TOP, which only a shuffle of the library it was put at the bottom of could do" (fmap (`List.elem` stock) (Game.zoneMembers Zone.Library S.alice after)) [False, True, True, True]
+    Spec.assertEqWith s "CR 701.24a the arriving card is on TOP, which only a shuffle of the library it was put at the bottom of could do" (fmap (\x -> List.elem x stock) (Game.zoneMembers Zone.Library S.alice after)) [False, True, True, True]
     Spec.assertEqWith s "and the three cards already there are in the order the interpreter's permutation named" (drop 1 (Game.zoneMembers Zone.Library S.alice after)) (reverse stock)
     Spec.assertEqWith s "the control: a card with no such row is discarded, and that library keeps the order it had" (Game.zoneMembers Zone.Library S.alice control) stock
     Spec.assertEqWith s "the fixture really stocked three cards for the reversal to move" (length stock) 3
@@ -186,7 +186,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         (zombieId, g2) = S.addPermanent zombie S.bob g1
         (progenitusId, gs) = S.addPermanent progenitus S.bob g2
         destroying order = S.runPure reversingShuffle gs (Event.destroy Settle.none Regenerability.Regenerable order)
-        library after = fmap (`S.soleFaceName` after) (Game.zoneMembers Zone.Library S.bob after)
+        library after = fmap (\x -> S.soleFaceName x after) (Game.zoneMembers Zone.Library S.bob after)
         shuffles after =
           length
             ( do
@@ -252,6 +252,6 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
           _ -> S.identityAnswer p
         drawn gs =
           let after = S.runPure dredging gs (Event.drawCard Settle.none S.alice)
-           in (buried `elem` Game.zoneMembers Zone.Graveyard S.alice after, length (Game.zoneMembers Zone.Library S.alice after))
+           in (elem buried (Game.zoneMembers Zone.Graveyard S.alice after), length (Game.zoneMembers Zone.Library S.alice after))
     Spec.assertEqWith s "CR 702.52a under The Necrobloom the Forest leaves the graveyard and two cards are milled" (drawn withBloom) (False, 2)
     Spec.assertEqWith s "CR 613.1f without it she draws, and the Forest stays buried" (drawn without) (True, 3)

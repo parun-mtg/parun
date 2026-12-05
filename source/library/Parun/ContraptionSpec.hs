@@ -111,7 +111,7 @@ driving sprockets crank targets gs game =
           State.modify' (\(pending, asked) -> (pending, asked {cranksOffered = cranksOffered asked <> [offered]}))
           pure (Set.fromList (crank offered))
         -- FILTERED, NOT BUILT: the offered recipients among `targets`.
-        Prompt.ChooseTargets _ _ _ slots -> pure (fmap (Set.filter (maybe False (`elem` targets) . Recipient.objectOf) . snd) slots)
+        Prompt.ChooseTargets _ _ _ slots -> pure (fmap (Set.filter (maybe False (\x -> elem x targets) . Recipient.objectOf) . snd) slots)
         Prompt.DeclareAttackers {} -> pure (S.aggressiveAnswer p)
         _ -> pure (S.identityAnswer p)
       ((_, after), (_, asked')) = State.runState (Engine.runGame answering gs game) (sprockets, MkAsked [] [])
@@ -124,7 +124,7 @@ depotsOn gs =
     oid <- Set.toList (GameState.battlefield gs)
     Monad.guard (Projection.namesOf oid gs == Set.singleton armsDepot)
     obj <- Maybe.maybeToList (Game.lookupObject oid gs)
-    pure (Set.filter (`elem` [Designation.Sprocket1, Designation.Sprocket2, Designation.Sprocket3]) (Object.designations obj))
+    pure (Set.filter (\x -> elem x [Designation.Sprocket1, Designation.Sprocket2, Designation.Sprocket3]) (Object.designations obj))
 
 plusCounters :: ObjectId.ObjectId -> GameState.GameState -> Integer
 plusCounters oid gs = maybe 0 (toInteger . Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)

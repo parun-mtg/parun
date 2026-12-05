@@ -180,7 +180,7 @@ invitedFor lobby = case playingOn lobby of
           Monad.guard (Link.fillingAt game pid == Link.MkFilledByInvite)
           pure place
         kept = Map.restrictKeys (invites lobby) (Set.fromList wanted)
-        added = filter (`Map.notMember` kept) wanted
+        added = filter (\x -> Map.notMember x kept) wanted
      in lobby {invites = kept <> Map.fromList (zip added (fmap newInvite [nextLink lobby ..])), nextLink = nextLink lobby + length added}
 
 -- | The game to play on, with the lobby's names and clock; Nothing for a
@@ -346,7 +346,7 @@ archenemyGame = Maybe.isJust . archenemy . options
 -- | Whether the game is played between teams (CR 808.1), so each seat
 -- chooses one: every variant but Free-for-All and Grand Melee (CR 807.1).
 teamed :: Lobby -> Bool
-teamed lobby = variantOf lobby `notElem` [MkFreeForAll, MkGrandMelee]
+teamed lobby = notElem (variantOf lobby) [MkFreeForAll, MkGrandMelee]
 
 -- | Whether the game may choose the deploy creatures option: it is played
 -- between teams, and not as Emperor, which always uses it (CR 804.1).
@@ -358,7 +358,7 @@ deployOffered lobby = teamed lobby && variantOf lobby /= MkEmperor
 -- Two-Headed Giant always uses it (CR 810.2), and Alternating Teams seats no
 -- teammates together (CR 811.3).
 sharedTurnsOffered :: Lobby -> Bool
-sharedTurnsOffered lobby = variantOf lobby `elem` [MkTeamVsTeam, MkEmperor]
+sharedTurnsOffered lobby = elem (variantOf lobby) [MkTeamVsTeam, MkEmperor]
 
 -- | Whether the game uses the shared team turns option ('sharedTurnsOffered').
 sharesTurns :: Lobby -> Bool
@@ -377,9 +377,9 @@ teamChoices lobby = if variantOf lobby == MkTwoHeadedGiant then 2 else seatCount
 -- splits evenly and one seat each otherwise.
 defaultTeam :: Variant -> Natural.Type.Natural -> Int -> Natural.Type.Natural
 defaultTeam variant' count place = case variant' of
-  MkAlternatingTeams -> Int.toNaturalSaturating place `mod` (if even count then 2 else count)
-  MkEmperor -> Int.toNaturalSaturating place * max 2 (count `div` 3) `div` max 1 count
-  _ -> Int.toNaturalSaturating place * 2 `div` max 1 count
+  MkAlternatingTeams -> mod (Int.toNaturalSaturating place) (if even count then 2 else count)
+  MkEmperor -> div (Int.toNaturalSaturating place * max 2 (div count 3)) (max 1 count)
+  _ -> div (Int.toNaturalSaturating place * 2) (max 1 count)
 
 -- | The team the seat at this place at the table is on, yours first.
 teamAt :: Lobby -> Int -> Natural.Type.Natural
@@ -395,7 +395,7 @@ membersOf lobby team = filter ((== team) . teamAt lobby) [0 .. Natural.toIntSatu
 emperorOf :: Lobby -> Natural.Type.Natural -> Maybe Int
 emperorOf lobby team =
   let members = membersOf lobby team
-   in Foldable.asum [Monad.mfilter (`elem` members) (Map.lookup team (emperors lobby)), Maybe.listToMaybe (drop (length members `div` 2) members)]
+   in Foldable.asum [Monad.mfilter (\x -> elem x members) (Map.lookup team (emperors lobby)), Maybe.listToMaybe (drop (div (length members) 2) members)]
 
 -- | The teams some seat is on, in order.
 teamsSeated :: Lobby -> [Natural.Type.Natural]
@@ -446,7 +446,7 @@ multiplayer count = count >= 3
 -- own (CR 809.3, 807.2), and in an Archenemy game, which uses no option but
 -- CR 904.2's.
 chosesAttacks :: Lobby -> Bool
-chosesAttacks lobby = multiplayer (seatCount lobby) && variantOf lobby `notElem` [MkTwoHeadedGiant, MkEmperor, MkGrandMelee] && not (archenemyGame lobby)
+chosesAttacks lobby = multiplayer (seatCount lobby) && notElem (variantOf lobby) [MkTwoHeadedGiant, MkEmperor, MkGrandMelee] && not (archenemyGame lobby)
 
 -- | How many seats the game has: yours and each other.
 seatCount :: Lobby -> Natural.Type.Natural
@@ -1102,7 +1102,7 @@ newGameUpdated event typed lobby =
           | place >= 0 && Int.toNaturalSaturating place < seatCount lobby, Just n <- Read.readMaybe (Text.unpack typed), Just team <- Integer.toNatural n, team < teamChoices lobby -> lobby {teams = Map.insert place team (teams lobby)}
           | otherwise -> lobby
         MkEmperorSeat team
-          | variantOf lobby == MkEmperor, Just place <- Read.readMaybe (Text.unpack typed), place `elem` membersOf lobby team -> lobby {emperors = Map.insert team place (emperors lobby)}
+          | variantOf lobby == MkEmperor, Just place <- Read.readMaybe (Text.unpack typed), elem place (membersOf lobby team) -> lobby {emperors = Map.insert team place (emperors lobby)}
           | otherwise -> lobby
 
 -- | Whether the seat at this place at the table is named here: yours
@@ -1143,7 +1143,7 @@ botsNamed draw lobby =
         let held = seatNames current
         r <- draw (length (Name.free held))
         pure (maybe current (\named -> current {naming = Map.insert place named (naming current)}) (Name.drawn r held))
-   in Monad.foldM name lobby (filter (`Map.notMember` naming lobby) botPlaces)
+   in Monad.foldM name lobby (filter (\x -> Map.notMember x (naming lobby)) botPlaces)
 
 -- | Each seat's name, by its place at the table: an invited player's their
 -- invite's, every other's 'naming'.

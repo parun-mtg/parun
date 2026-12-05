@@ -154,11 +154,11 @@ spec s registry = Spec.describe s "PlayerView" $ do
     gs <- started s registry
     let rendered = Text.unpack (Common.render (Codec.encode Codec.PlayerView.codec (PlayerView.viewFor S.bob gs)))
         hidden = hiddenOf S.alice gs
-        own = Set.unions (fmap (`Projection.namesOf` gs) (Game.zoneMembers Zone.Hand S.bob gs <> Game.zoneMembers Zone.Library S.bob gs))
-        theirs = Set.unions (fmap (`Projection.namesOf` gs) hidden) `Set.difference` own
-        bobsHand = Set.unions (fmap (`Projection.namesOf` gs) (Game.zoneMembers Zone.Hand S.bob gs))
-        named name = Text.unpack (CardName.unwrap name) `List.isInfixOf` rendered
-        idOf oid = any (\key -> ("\"" <> key <> "\":" <> show (ObjectId.unwrap oid) <> ",") `List.isInfixOf` rendered) ["object", "card"]
+        own = Set.unions (fmap (\x -> Projection.namesOf x gs) (Game.zoneMembers Zone.Hand S.bob gs <> Game.zoneMembers Zone.Library S.bob gs))
+        theirs = Set.difference (Set.unions (fmap (\x -> Projection.namesOf x gs) hidden)) own
+        bobsHand = Set.unions (fmap (\x -> Projection.namesOf x gs) (Game.zoneMembers Zone.Hand S.bob gs))
+        named name = List.isInfixOf (Text.unpack (CardName.unwrap name)) rendered
+        idOf oid = any (\key -> List.isInfixOf ("\"" <> key <> "\":" <> show (ObjectId.unwrap oid) <> ",") rendered) ["object", "card"]
     Spec.assertBool s (not (Set.null theirs)) "alice holds cards bob's deck lacks"
     Spec.assertBool s (not (any named (Set.toList theirs))) "no name"
     Spec.assertBool s (not (any idOf hidden)) "no id"
@@ -426,7 +426,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         aimed = (== Just victim) . Recipient.objectOf
         exiled = S.runPure (aimedAt aimed) (S.runPure (aimedAt aimed) (primedMain staged) (S.cast S.alice spell)) Engine.priorityLoop
         plain = Web.Board.MkMarks (\o -> Web.Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
-        priest = List.find ((== Just (S.printingName priestCard)) . fmap S.nameOf . (`Game.cardOf` exiled)) (Set.toList (GameState.battlefield exiled))
+        priest = List.find ((== Just (S.printingName priestCard)) . fmap S.nameOf . (\x -> Game.cardOf x exiled)) (Set.toList (GameState.battlefield exiled))
     case priest of
       Nothing -> Spec.assertFailure s "the Priest should be on the battlefield"
       Just priestId -> do
@@ -453,7 +453,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         (spell, staged) = S.addHandCard ring S.alice (S.landsFor plains S.alice 3 withGiant)
         aimed = (== Just victim) . Recipient.objectOf
         exiled = S.runPure (aimedAt aimed) (S.runPure (aimedAt aimed) (primedMain staged) (S.cast S.alice spell)) Engine.priorityLoop
-        ringId = List.find ((== Just (S.printingName ring)) . fmap S.nameOf . (`Game.cardOf` exiled)) (Set.toList (GameState.battlefield exiled))
+        ringId = List.find ((== Just (S.printingName ring)) . fmap S.nameOf . (\x -> Game.cardOf x exiled)) (Set.toList (GameState.battlefield exiled))
         held gs = foldMap SeatView.exile (seatOf S.bob (PlayerView.viewFor S.bob gs))
     case ringId of
       Nothing -> Spec.assertFailure s "the Ring should be on the battlefield"
@@ -473,7 +473,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
           Prompt.ChooseCardFromAmong _ _ _ offered -> NonEmpty.head offered
           _ -> S.playLandAnswer p
         played = S.runPure hiding (primedMain staged) Engine.priorityLoop
-        land = List.find ((== Just (S.printingName heights)) . fmap S.nameOf . (`Game.cardOf` played)) (Set.toList (GameState.battlefield played))
+        land = List.find ((== Just (S.printingName heights)) . fmap S.nameOf . (\x -> Game.cardOf x played)) (Set.toList (GameState.battlefield played))
     case land of
       Nothing -> Spec.assertFailure s "Windbrisk Heights should be on the battlefield"
       Just landId -> do
@@ -737,7 +737,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
             pure (LifeChange.amount l)
         )
         ([3], [4])
-      Spec.assertEqWith s (seat <> "drawn") (List.sort (filter (`elem` sentences) (drawnFor pid gs))) (List.sort sentences)
+      Spec.assertEqWith s (seat <> "drawn") (List.sort (filter (\x -> elem x sentences) (drawnFor pid gs))) (List.sort sentences)
     Spec.assertEqWith s "CR 601.2g the lands paying for a spell, told to its caster's opponent as one line beside the cast" (take 2 (loggedFor S.bob gs)) (fmap Text.pack ["Player 1 gets mana from Swamp, Swamp and Swamp.", "Player 1 casts Mind Rot."])
     Spec.assertEqWith s "CR 120.3a / 700.13 / 700.14 logged, life lost to damage told by the damage, the crime and the mana spent not told" (loggedFor S.alice gs) (fmap Text.pack ["You get mana from Swamp, Swamp and Swamp.", "You cast Mind Rot.", "Mind Rot targets Player 2.", "Player 2 discards Hill Giant.", "Player 2 discards Grizzly Bears.", "Mind Rot is put into your graveyard from the stack.", "You get mana from Mountain and Mountain.", "You cast Volcanic Hammer.", "Volcanic Hammer targets Player 2.", "Volcanic Hammer deals 3 damage to Player 2.", "Volcanic Hammer is put into your graveyard from the stack.", "You get mana from Plains and Plains.", "You cast Sacred Nectar.", "You gain 4 life.", "Sacred Nectar is put into your graveyard from the stack.", "You play Forest."])
   Spec.it s "CR 508.1 / 509.1 / 510.2 attackers, blockers, combat damage and the creatures that died are witnessed by both seats, by name" $ do
@@ -799,7 +799,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         )
         [2, 3, 4]
       Spec.assertEqWith s (seat <> "CR 704.5g both creatures that died") (Set.fromList died) (Set.fromList (fmap (Set.singleton . CardName.MkCardName . Text.pack) ["Grizzly Bears", "Lizard Warrior"]))
-      Spec.assertEqWith s (seat <> "drawn") (List.sort (filter (`elem` sentences) (drawnFor pid gs))) (List.sort sentences)
+      Spec.assertEqWith s (seat <> "drawn") (List.sort (filter (\x -> elem x sentences) (drawnFor pid gs))) (List.sort sentences)
   Spec.it s "CR 603.10a a permanent put from the battlefield into a library is witnessed by both seats, by name" $ do
     let mine =
           (S.battlefield S.alice (fmap (uncurry S.settled) [("i1", "Island"), ("i2", "Island"), ("i3", "Island")]))
@@ -820,7 +820,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
             pure (ProjectedCharacteristics.names (Moved.characteristics m))
         )
         [Set.singleton (CardName.MkCardName (Text.pack "Hill Giant"))]
-      Spec.assertBool s (Text.pack "Hill Giant moves from the battlefield to Player 2's library." `elem` drawnFor pid gs) (seat <> "drawn")
+      Spec.assertBool s (elem (Text.pack "Hill Giant moves from the battlefield to Player 2's library.") (drawnFor pid gs)) (seat <> "drawn")
   Spec.it s "CR 701.23a a search is logged as one line, not a line per card looked at" $ do
     let mine =
           (S.battlefield S.alice (fmap (uncurry S.settled) [("f1", "Forest"), ("f2", "Forest"), ("f3", "Forest")]))
@@ -871,15 +871,15 @@ spec s registry = Spec.describe s "PlayerView" $ do
             pure (ProjectedCharacteristics.names (Moved.characteristics m))
         )
         [Set.singleton (CardName.MkCardName (Text.pack "Plains"))]
-      Spec.assertBool s (Text.pack "Plains moves from Player 1's library to the battlefield." `elem` drawnFor pid gs) (seat <> "drawn")
-    Spec.assertBool s (not ("Hill Giant" `List.isInfixOf` encodedFor S.bob gs)) "CR 701.23a the card alice saw searching reaches no part of bob's view"
+      Spec.assertBool s (elem (Text.pack "Plains moves from Player 1's library to the battlefield.") (drawnFor pid gs)) (seat <> "drawn")
+    Spec.assertBool s (not (List.isInfixOf "Hill Giant" (encodedFor S.bob gs))) "CR 701.23a the card alice saw searching reaches no part of bob's view"
   -- Beacon of Destruction's shuffle keeps the Giant on top, where alice sees it
   -- before and after through Vizier of the Menagerie, a look no event logs; the
   -- Bears reached no seat.
   Spec.it s "CR 701.24a a library card whose id reached a seat comes out of the shuffle a new object" $ do
     let mountains = fmap (\n -> "m" <> show n) [1 :: Int .. 5]
         mine =
-          (S.battlefield S.alice (S.settled "vizier" "Vizier of the Menagerie" : fmap (`S.settled` "Mountain") mountains))
+          (S.battlefield S.alice (S.settled "vizier" "Vizier of the Menagerie" : fmap (\x -> S.settled x "Mountain") mountains))
             { Seat.hand = Seq.singleton (S.aliased "beacon" (S.cardSetup "Beacon of Destruction")),
               Seat.library = Seq.fromList [S.aliased "giant" (S.cardSetup "Hill Giant"), S.aliased "bears" (S.cardSetup "Grizzly Bears")]
             }
@@ -919,13 +919,13 @@ spec s registry = Spec.describe s "PlayerView" $ do
         heldByBob = do
           GameEvent.Revealed r <- fmap LoggedEvent.event (PlayerView.Type.witnessedLastTurn (PlayerView.viewFor S.bob after))
           pure (Revealed.card r)
-    Spec.assertEqWith s "CR 701.24a no card in alice's library carries the id bob holds from last turn's reveal" (filter (`elem` Game.zoneMembers Zone.Library S.alice after) heldByBob) []
+    Spec.assertEqWith s "CR 701.24a no card in alice's library carries the id bob holds from last turn's reveal" (filter (\x -> elem x (Game.zoneMembers Zone.Library S.alice after)) heldByBob) []
     Spec.assertEqWith s "bob holds the Giant's id from last turn's reveal" heldByBob [giant]
     Spec.assertEqWith s "the Bears no seat saw keeps its id" (Game.zoneOf bears after) (Just Zone.Library)
   Spec.it s "CR 700.3 Curator of Destinies's face-up pile is seen moving to the hand, and its face-down pile is not" $ do
     let islands = fmap (\n -> "i" <> show n) [1 :: Int .. 6]
         mine =
-          (S.battlefield S.alice (fmap (`S.settled` "Island") islands))
+          (S.battlefield S.alice (fmap (\x -> S.settled x "Island") islands))
             { Seat.hand = Seq.singleton (S.aliased "curator" (S.cardSetup "Curator of Destinies")),
               Seat.library = Seq.fromList [S.aliased "piker" (S.cardSetup "Goblin Piker"), S.aliased "giant" (S.cardSetup "Hill Giant")]
             }
@@ -953,7 +953,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     faceDownTaken <- S.play s registry setup (taking "$giant") S.priorityGame
     Spec.assertEqWith s "bob did not see the face-down pile reach alice's hand" (movedTo Zone.Hand faceDownTaken) []
     Spec.assertEqWith s "bob saw the face-up pile land in her graveyard" (movedTo Zone.Graveyard faceDownTaken) [nameOf "Goblin Piker"]
-    Spec.assertBool s (not ("Hill Giant" `List.isInfixOf` encodedFor S.bob faceDownTaken)) "the face-down card reaches no part of bob's view"
+    Spec.assertBool s (not (List.isInfixOf "Hill Giant" (encodedFor S.bob faceDownTaken))) "the face-down card reaches no part of bob's view"
   Spec.it s "CR 305.1 / 701.8a a land played this turn and then destroyed is drawn leaving the battlefield like every other" $ do
     let lands = [("p1", "Plains"), ("p2", "Plains"), ("p3", "Plains"), ("p4", "Plains")]
         mine =
@@ -977,7 +977,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
       Spec.assertEqWith s (seat <> "every Plains, the one played this turn too") (length (filter (== died "Plains" "Player 1") drawn)) 5
       Spec.assertEqWith s (seat <> "bob's Forest") (length (filter (== died "Forest" "Player 2") drawn)) 1
       Spec.assertEqWith s (seat <> "the land play, once") (filter (Text.isInfixOf (Text.pack "Plains moves")) drawn <> filter (== Text.pack "Player 1 plays Plains.") drawn) [Text.pack "Player 1 plays Plains."]
-      Spec.assertBool s (Text.pack "Armageddon is put into Player 1's graveyard from the stack." `elem` drawn) (seat <> "CR 608.2n the spell's own move, told by no other entry")
+      Spec.assertBool s (elem (Text.pack "Armageddon is put into Player 1's graveyard from the stack.") drawn) (seat <> "CR 608.2n the spell's own move, told by no other entry")
       Spec.assertEqWith s (seat <> "CR 601.2a the cast's move, told by the cast") (filter (Text.isInfixOf (Text.pack "to the stack")) drawn) []
   Spec.it s "CR 121.1 / 401.2 a draw is witnessed by both seats as the act alone, never the card" $ do
     let mine = (S.playerSetup S.alice) {Seat.library = Seq.fromList [S.cardSetup "Lava Axe", S.cardSetup "Forest"]}
@@ -985,8 +985,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
         -- CR 103.8a: turn 2, since the first turn's draw is skipped.
         setup = (S.board (mine :| [theirs]) S.alice (Phase.Beginning BeginningStep.DrawStep)) {Board.turn = 2}
     gs <- S.play s registry setup Seq.empty S.drawStep
-    Spec.assertBool s (not ("Lava Axe" `List.isInfixOf` encodedFor S.bob gs)) "CR 401.2 bob's view names no card alice drew"
-    Spec.assertBool s ("Lava Axe" `List.isInfixOf` encodedFor S.alice gs) "the control: alice's own view names it, in her hand"
+    Spec.assertBool s (not (List.isInfixOf "Lava Axe" (encodedFor S.bob gs))) "CR 401.2 bob's view names no card alice drew"
+    Spec.assertBool s (List.isInfixOf "Lava Axe" (encodedFor S.alice gs)) "the control: alice's own view names it, in her hand"
     Monad.forM_ [S.alice, S.bob] $ \pid -> do
       let seen = witnessedBy pid gs
           seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
@@ -1008,7 +1008,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
             )
         )
         0
-      Spec.assertBool s (Text.pack "Player 1 draws a card." `elem` drawnFor pid gs) (seat <> "drawn")
+      Spec.assertBool s (elem (Text.pack "Player 1 draws a card.") (drawnFor pid gs)) (seat <> "drawn")
   Spec.it s "CR 708.4 a spell cast face down is witnessed by both seats as a face-down spell" $ do
     let mine =
           (S.battlefield S.alice (fmap (uncurry S.settled) [("m1", "Mountain"), ("m2", "Mountain"), ("m3", "Mountain")]))
@@ -1027,8 +1027,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
             pure (ProjectedCharacteristics.names (SpellWasCast.characteristics c))
         )
         [Set.empty]
-    Spec.assertBool s (not ("Ainok Tracker" `List.isInfixOf` encodedFor S.bob gs)) "CR 708.5 no name in bob's encoded view"
-    Spec.assertBool s (Text.pack "Player 1 casts a face-down card." `elem` drawnFor S.bob gs) "drawn"
+    Spec.assertBool s (not (List.isInfixOf "Ainok Tracker" (encodedFor S.bob gs))) "CR 708.5 no name in bob's encoded view"
+    Spec.assertBool s (elem (Text.pack "Player 1 casts a face-down card.") (drawnFor S.bob gs)) "drawn"
 
 -- Alice's face-down Ainok Tracker, read off the zone `zoneOf` lists from both
 -- seats: the CR 708.2a values to each, the card to alice alone, no name of it
@@ -1047,7 +1047,7 @@ faceDownViews s tracker other gs zoneOf = do
   Spec.assertEqWith s "CR 708.5 alice looks at the card" (card S.alice) [Just (Set.singleton name, Just 3)]
   Spec.assertEqWith s "CR 708.5 bob may not" (card S.bob) [Nothing]
   Spec.assertEqWith s "CR 708.2 alice's permanent is the 2/2 all the same" (shown S.alice) [nameless]
-  Spec.assertBool s (not (Text.unpack (CardName.unwrap name) `List.isInfixOf` rendered)) "no name in bob's encoded view"
+  Spec.assertBool s (not (List.isInfixOf (Text.unpack (CardName.unwrap name)) rendered)) "no name in bob's encoded view"
   Spec.assertEqWith s "bob's drawing" (fmap (Wording.describe Wording.unnamed (PlayerView.viewFor S.bob gs)) (viewOf S.bob)) [Text.pack "a face-down card 2/2"]
   Spec.assertEqWith s "alice's drawing" (fmap (Wording.describe Wording.unnamed (PlayerView.viewFor S.alice gs)) (viewOf S.alice)) [Text.pack "a face-down card (Ainok Tracker) 2/2"]
   Spec.assertEqWith s "CR 708.5 bob's view does not move as the card behind it changes" (snd (leaks other gs)) []

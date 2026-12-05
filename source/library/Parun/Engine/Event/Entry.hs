@@ -147,7 +147,7 @@ showsInstantBackFace :: ObjectId.ObjectId -> GameState.GameState -> Bool
 showsInstantBackFace oid gs = Maybe.fromMaybe False $ do
   shown <- Game.lookupObject oid gs >>= Object.face
   back <- Game.cardOf oid gs >>= Card.backFace
-  pure (Face.name back == shown && any (`Set.member` TypeLine.types (Face.typeLine back)) [CardType.Instant, CardType.Sorcery])
+  pure (Face.name back == shown && any (\x -> Set.member x (TypeLine.types (Face.typeLine back))) [CardType.Instant, CardType.Sorcery])
 
 -- CR 310.9a: "as a battle enters the battlefield, its controller chooses a player
 -- to be its protector." Run for every entering object, and a no-op for all but a

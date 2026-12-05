@@ -287,8 +287,8 @@ spec s registry =
               fourCast = S.runPure S.identityAnswer withFour (S.cast (seat 4) fourShock)
               (counterId, staged) = S.addHandCard counterspell (seat 3) (S.landsFor island (seat 3) 2 fourCast)
               ((_, countered), offered) = State.runState (Engine.runGame recordTargets staged (S.cast (seat 3) counterId)) []
-              counterspells = filter (Set.member (CardName.MkCardName (Text.pack "Counterspell")) . (`Projection.namesOf` countered)) (Game.allStacks countered)
-              aimed = foldMap (Foldable.fold . (`Slots.targetsOnStack` countered)) counterspells
+              counterspells = filter (Set.member (CardName.MkCardName (Text.pack "Counterspell")) . (\x -> Projection.namesOf x countered)) (Game.allStacks countered)
+              aimed = foldMap (Foldable.fold . (\x -> Slots.targetsOnStack x countered)) counterspells
           Spec.assertEqWith s "a Shock is on each stack" (fmap length [TurnRegisters.stack (GameState.turn zeroCast), TurnRegisters.stack (GameState.turn fourCast), Game.allStacks staged]) [1, 1, 2]
           Spec.assertEqWith s "CR 807.5b nobody was asked for a target" offered []
           Spec.assertEqWith s "CR 807.5b the Counterspell aims at seat 4's Shock" aimed (Set.fromList (fmap Recipient.ToObject (TurnRegisters.stack (GameState.turn fourCast))))
@@ -647,5 +647,5 @@ lapping laps p =
                 _ -> pure Action.Pass
             [] -> pure Action.Pass
         -- Each Rouser reaches only the tapper beside it (CR 807.2a).
-        Prompt.ChooseTargets _ _ _ sets -> pure (fmap (Set.filter (`elem` fmap (\(_, tapperId) -> Recipient.ToCreature tapperId) (Map.elems laps)) . snd) sets)
+        Prompt.ChooseTargets _ _ _ sets -> pure (fmap (Set.filter (\x -> elem x (fmap (\(_, tapperId) -> Recipient.ToCreature tapperId) (Map.elems laps))) . snd) sets)
         _ -> pure (S.identityAnswer p)

@@ -346,7 +346,7 @@ barsHadSpec s registry = Spec.describe s "Bars the Class has" $ do
       "the same board without the Class: the audit counts nothing and the Piker is its printed 2/1"
       (S.powerToughnessOf lonePiker loneBoard)
       (Just (2, 1))
-    Spec.assertEqWith s "CR 717.2b: the first board's Class is at level 3" (fmap (`levelOf` topBoard) topClass) (Just (Just (ClassLevel.MkClassLevel 3)))
+    Spec.assertEqWith s "CR 717.2b: the first board's Class is at level 3" (fmap (\x -> levelOf x topBoard) topClass) (Just (Just (ClassLevel.MkClassLevel 3)))
 
 -- alice's audit and bob's Piker, plus alice's Class at the given level when there
 -- is one. The three boards differ in exactly one thing apiece: whether the Class

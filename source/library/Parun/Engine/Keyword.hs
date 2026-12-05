@@ -2817,7 +2817,7 @@ tapsCounted counts power toughness =
         TapCount.GreaterBy k -> n + toInteger k
         TapCount.Multiplied k -> n * toInteger k
         TapCount.UsingToughness -> n
-   in if TapCount.UsingToughness `elem` counts
+   in if elem TapCount.UsingToughness counts
         then toughness
         else fmap (\p -> List.foldl' step p counts) power
 
@@ -4947,7 +4947,7 @@ withChoices chosen colorless subtype cardType number keyword =
           | readsChosenNumber (Protection.quality protection) ->
               Keyword.Protection
                 protection
-                  { Protection.quality = maybe (Filter.Or []) (`numberWritten` Protection.quality protection) number
+                  { Protection.quality = maybe (Filter.Or []) (\x -> numberWritten x (Protection.quality protection)) number
                   }
         Keyword.Hexproof (Just Filter.HasChosenColor) -> Keyword.Hexproof (Just baked)
         Keyword.Landwalk criterion -> Keyword.Landwalk (landOf criterion)
@@ -8046,7 +8046,7 @@ stackAbilitiesFor keyword count = case keyword of
   Keyword.Demonstrate -> List.genericReplicate count demonstrate
   -- One per instance paid, squad's and offspring's reading in abilitiesFor
   -- (perPayment, CR 702.56b, 702.78b, 702.153b).
-  _ -> foldMap (`perPayment` count) (stackCopyTrigger keyword)
+  _ -> foldMap (\x -> perPayment x count) (stackCopyTrigger keyword)
 
 -- The arm of `stackTriggeredAbilitiesOf` above that reads a keyword's PAYLOAD,
 -- so it cannot be a membership test: rule 702.56a counts the payments made for

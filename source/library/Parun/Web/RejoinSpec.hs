@@ -19,7 +19,7 @@ spec s = Spec.describe s "Parun.Web.Rejoin" $ do
   Spec.describe s "view" $ do
     Spec.it s "shows the host the new link to send and a box for the code that comes back" $ do
       let shown = Html.toText (Rejoin.view (Rejoin.host (Text.pack "Player 2")) {Rejoin.code = Just (Text.pack "https://parun.example/#xyz")})
-      Spec.assertBool s (all ((`Text.isInfixOf` shown) . Text.pack) ["Player 2", "#xyz", "id=\"rejoin-reply\"", "data-copy=\"rejoin-link\""]) "the link, its Copy button and the reply box"
+      Spec.assertBool s (all ((\x -> Text.isInfixOf x shown) . Text.pack) ["Player 2", "#xyz", "id=\"rejoin-reply\"", "data-copy=\"rejoin-link\""]) "the link, its Copy button and the reply box"
 
     Spec.it s "shows the guest a box for the host's new link, then the code to send back" $ do
       let asking = Html.toText (Rejoin.view Rejoin.guest)

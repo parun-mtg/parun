@@ -205,7 +205,7 @@ inScopeWithin source reach pid controller gs scope = case scope of
   -- 102.3's opponents are every player not on the controller's team, and
   -- AnyPlayer includes the controller (Thalia's ruling: "including your own").
   -- CR 901.12c: a planar row's "you" is the planar team (Plane.readsYouAsTeam).
-  PlayerScope.Related relation -> PlayerRelation.holds (Game.teams gs) (if any (`Plane.readsYouAsTeam` gs) source then PlayerRelation.asPlanarTeam relation else relation) controller pid
+  PlayerScope.Related relation -> PlayerRelation.holds (Game.teams gs) (if any (\x -> Plane.readsYouAsTeam x gs) source then PlayerRelation.asPlanarTeam relation else relation) controller pid
   PlayerScope.Superlative leading -> maybe False (List.elem pid) (leaders reach (Just controller) gs leading)
   PlayerScope.InRole role -> List.elem pid (Turn.roleHolders role gs)
   PlayerScope.NamedBySource which -> any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) source
@@ -266,7 +266,7 @@ playersInScope :: Maybe ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Maybe Pl
 playersInScope source reach perspective gs scope = case scope of
   PlayerScope.Related relation -> Players.relatedAmong (Players.table reach gs) perspective gs relation
   PlayerScope.Superlative leading -> leaders reach perspective gs leading
-  PlayerScope.InRole role -> Just (filter (`List.elem` Turn.roleHolders role gs) (Players.table reach gs))
+  PlayerScope.InRole role -> Just (filter (\x -> List.elem x (Turn.roleHolders role gs)) (Players.table reach gs))
   -- CR 508.5: Drana, the Last Bloodchief's "defending player" is the one it
   -- attacks. Proved by the scenario
   -- drana-the-last-bloodchief-asks-only-the-player-it-attacks.
@@ -486,7 +486,7 @@ functionsIn oid gs ability =
   let zones = PlayerStaticAbility.functionsFrom ability
    in if Set.null zones
         then printedCarrier oid gs
-        else any (`Set.member` zones) (Game.zoneOf oid gs)
+        else any (\x -> Set.member x zones) (Game.zoneOf oid gs)
 
 -- CR 113.6m / 602.2b: an activated ability's own "this ability costs less to
 -- activate" rider on an object printedRows does not walk (Razorlash
@@ -2655,7 +2655,7 @@ mayForetellDuringAnyTurn pid gs = any ((== PlayerEffect.MayForetellDuringAnyTurn
 -- `effects` is `pid`'s `applying` list on `gs`.
 playAsCopyPermissions :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, PlayAsCopy.PlayAsCopy)]
 playAsCopyPermissions effects pid oid gs
-  | oid `notElem` Game.zoneMembers Zone.Hand pid gs = []
+  | notElem oid (Game.zoneMembers Zone.Hand pid gs) = []
   | otherwise = do
       (source, PlayerEffect.PlayAsCopy permission) <- effects
       Monad.guard (matchesObjectFrom source (PlayAsCopy.cards permission) oid gs)
@@ -2954,9 +2954,9 @@ zoneOwners pid ref gs =
           Players.slotPlayers = const Nothing,
           Players.slotObject = const Nothing,
           Players.slotObjects = const Nothing,
-          Players.controllerOf = (`Projection.controllerOf` gs),
-          Players.ownerOf = fmap Object.owner . (`Game.lookupObject` gs),
-          Players.acquisitionOf = (`Game.acquisitionOf` gs),
+          Players.controllerOf = \x -> Projection.controllerOf x gs,
+          Players.ownerOf = fmap Object.owner . (\x -> Game.lookupObject x gs),
+          Players.acquisitionOf = \x -> Game.acquisitionOf x gs,
           Players.roster = Game.stillPlaying gs,
           Players.reaches = const True
         }
@@ -3838,7 +3838,7 @@ protectedFromGiven rows aimer view gs =
         -- data/scenarios/cast-prohibition prove the targeting and Aura halves.
         PlayerEffect.HasProtectionFrom quality ->
           Filter.matches
-            ((contextFor (RowSource.object source >>= (`Projection.controllerOf` gs)) source gs) {Filter.aimingController = aimer})
+            ((contextFor (RowSource.object source >>= (\x -> Projection.controllerOf x gs)) source gs) {Filter.aimingController = aimer})
             view
             quality
         -- CR 702.18a and CR 702.11c are a different immunity, and a narrower
@@ -6194,7 +6194,7 @@ adaptUse effect = case effect of
 -- Drop the rows spentByCast / spentByLandPlay / adaptIgnoringCounters named,
 -- once the play or adapt they were asked about has happened.
 consume :: [ActivePlayerEffect.ActivePlayerEffect] -> GameState.GameState -> GameState.GameState
-consume rows gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.playerEffects = filter (`notElem` rows) (StoredEffects.playerEffects (GameState.stored gs))}}
+consume rows gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.playerEffects = filter (\x -> notElem x rows) (StoredEffects.playerEffects (GameState.stored gs))}}
 
 -- Every PlayerRef this effect holds, traversed rather than read: CR 400.1's zone
 -- references live inside the two permission payloads, and both a READER (the slot
@@ -6348,7 +6348,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.TargetPastHexproof _ -> pure effect
   PlayerEffect.DamageCantBePrevented pattern_ -> fmap PlayerEffect.DamageCantBePrevented (f pattern_)
   PlayerEffect.DamageCantBeRedirected pattern_ -> fmap PlayerEffect.DamageCantBeRedirected (f pattern_)
-  PlayerEffect.DamageAsThoughSourceHad pattern_ keyword -> fmap (`PlayerEffect.DamageAsThoughSourceHad` keyword) (f pattern_)
+  PlayerEffect.DamageAsThoughSourceHad pattern_ keyword -> fmap (\x -> PlayerEffect.DamageAsThoughSourceHad x keyword) (f pattern_)
   PlayerEffect.CantSearchLibraries _ -> pure effect
   PlayerEffect.SearchesTopOfLibraries _ -> pure effect
   PlayerEffect.StateBasedActionDoesntApply _ _ -> pure effect

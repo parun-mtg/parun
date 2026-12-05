@@ -2389,7 +2389,7 @@ operandValue context view operand = case operand of
   Operand.OfEachOtherCandidate _ -> Nothing
   -- A perspective player absent from the map is an unfilled Context, not 0.
   Operand.Yours measure -> do
-    you <- perspective context >>= (`Map.lookup` playerRecords context)
+    you <- perspective context >>= (\x -> Map.lookup x (playerRecords context))
     case measure of
       PlayerMeasure.CountersOf kind -> Just (toInteger (Map.findWithDefault 0 kind (Player.counters you)))
       PlayerMeasure.LifeTotal -> Just (Player.life you)
@@ -2459,7 +2459,7 @@ someSubsetMeets comparison t fewest values =
           ( Set.fromList
               (fmap (\(total, count) -> (total + value, min fewest (count + 1))) (filter (\(total, _) -> total + value <= t) (Set.toList seen)))
           )
-   in if comparison `elem` [Comparison.AtLeast, Comparison.GreaterThan]
+   in if elem comparison [Comparison.AtLeast, Comparison.GreaterThan]
         then compares comparison (sum values) t && List.genericLength values >= fewest
         else any (\(total, count) -> count >= fewest && compares comparison total t) (Set.toList (List.foldl' step (Set.singleton (0, 0)) values))
 
@@ -2467,7 +2467,7 @@ someSubsetMeets comparison t fewest values =
 -- taking an item listed before one leaving it.
 meetingSubsets :: Comparison.Comparison -> Integer -> Natural.Natural -> [(a, Integer)] -> [[a]]
 meetingSubsets comparison t fewest =
-  let bounded = comparison `notElem` [Comparison.AtLeast, Comparison.GreaterThan]
+  let bounded = notElem comparison [Comparison.AtLeast, Comparison.GreaterThan]
       go total count items = case items of
         [] -> Monad.guard ((count >= fewest) && compares comparison total t) *> [[]]
         (item, value) : later ->
@@ -2883,7 +2883,7 @@ matches context view predicate = case predicate of
   -- where the candidate has no holder or the Context holds no view of it. A
   -- player-shaped atom Parun.Engine.Count.bakePerspective bakes (Controls, say)
   -- answers False in the nest, as it does wherever nothing bakes it.
-  Filter.HeldByMatching holder f -> maybe False (\holderView -> matches context holderView f) (heldBy holder view >>= (`Map.lookup` playerViews context))
+  Filter.HeldByMatching holder f -> maybe False (\holderView -> matches context holderView f) (heldBy holder view >>= (\x -> Map.lookup x (playerViews context)))
   Filter.IsSource -> case (identity view, source context) of
     (Just oid, Just src) -> oid == src
     _ -> False
@@ -3010,7 +3010,7 @@ matches context view predicate = case predicate of
   -- name is HasName's membership and a noted creature type HasSubtype's; a
   -- number or a player names nothing a candidate has. No perspective, no notes.
   Filter.Noted card ->
-    let noted = maybe Seq.empty (Map.findWithDefault Seq.empty card) (perspective context >>= (`Map.lookup` draftNotes context))
+    let noted = maybe Seq.empty (Map.findWithDefault Seq.empty card) (perspective context >>= (\x -> Map.lookup x (draftNotes context)))
         asked note = case note of
           DraftNote.Name name -> Just (Filter.HasName name)
           DraftNote.Color color -> Just (Filter.HasColor color)
@@ -3022,21 +3022,21 @@ matches context view predicate = case predicate of
   -- arriving on the Context: whatever CR 613.1d's layer left the candidate
   -- wearing is what CR 607.2d's link is compared against. A source that has
   -- chosen none matches nothing.
-  Filter.HasChosenSubtype ordinal -> maybe False (`Set.member` subtypes view) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenSubtype context)
+  Filter.HasChosenSubtype ordinal -> maybe False (\x -> Set.member x (subtypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenSubtype context)
   -- CR 205.2a, HasChosenSubtype's arm one characteristic over.
-  Filter.HasChosenCardType -> maybe False (`Set.member` cardTypes view) (sourceChosenCardType context)
+  Filter.HasChosenCardType -> maybe False (\x -> Set.member x (cardTypes view)) (sourceChosenCardType context)
   -- CR 607.2d by identity: what the source chose names an object, not a quality.
-  Filter.IsChosenObject -> maybe False (`Set.member` sourceChosenObjects context) (identity view)
+  Filter.IsChosenObject -> maybe False (\x -> Set.member x (sourceChosenObjects context)) (identity view)
   -- CR 607.2n's pile is the candidate's own row and no link to the source:
   -- the perspective player's cards (CR 108.3) exiled with cards of the name.
-  Filter.IsExiledWithSource (ExiledPile.WithCardsNamed name) -> Maybe.isJust (perspective context) && owner view == perspective context && (identity view >>= (`Map.lookup` exiledBeforeGame context)) == Just name
+  Filter.IsExiledWithSource (ExiledPile.WithCardsNamed name) -> Maybe.isJust (perspective context) && owner view == perspective context && (identity view >>= (\x -> Map.lookup x (exiledBeforeGame context))) == Just name
   -- CR 607.2a off the Context: the candidate's link to the source, judged as
   -- the reading ability reads it (Binding.isLinkedExile). A candidate outside
   -- that pile matches nothing. The reader is a REGRESSION FENCE: the one
   -- ability in data/cards/ an object can acquire that states this atom
   -- (Mimeoplasm, Revered One's, through Patchwork Crawler) names the
   -- AsItEntered pile, which no reader changes.
-  Filter.IsExiledWithSource pile -> maybe False (\link -> Binding.isLinkedExile (reader context) (Maybe.fromMaybe Acquisition.Own (sourceAcquisition context)) pile (ExileLink.source link) link) (identity view >>= (`Map.lookup` sourceExiled context))
+  Filter.IsExiledWithSource pile -> maybe False (\link -> Binding.isLinkedExile (reader context) (Maybe.fromMaybe Acquisition.Own (sourceAcquisition context)) pile (ExileLink.source link) link) (identity view >>= (\x -> Map.lookup x (sourceExiled context)))
   -- CR 607.2a off the Context, which the mana-spending road alone fills: no
   -- card exiled with the source matches nothing.
   Filter.IsLastExiledWithSource -> maybe False (\card -> identity view == Just card) (sourceLastExiled context)
@@ -3069,7 +3069,7 @@ matches context view predicate = case predicate of
                 Just letter <- [NameWords.initialLetter word]
                 pure letter
             )
-     in any (maybe False (`Set.member` stickered) . NameWords.initialLetter . CardName.unwrap) (Set.toList (names view))
+     in any (maybe False (\x -> Set.member x stickered) . NameWords.initialLetter . CardName.unwrap) (Set.toList (names view))
   -- Rule 702.16k's reading per player, for rule 702.16i's "each of your
   -- opponents" (Absolute Virtue): the relation stands in for the chosen player,
   -- read against the perspective, the protection carrier's controller.
@@ -3367,7 +3367,7 @@ matches context view predicate = case predicate of
     Actor.Candidate -> case source context of
       Just src -> Set.member src (crewedThisTurn view)
       Nothing -> False
-    Actor.Source -> Maybe.isJust (source context) && maybe False (`Set.member` sourceCrewed context) (identity view)
+    Actor.Source -> Maybe.isJust (source context) && maybe False (\x -> Set.member x (sourceCrewed context)) (identity view)
     -- Unprinted: a crewer naming a slot. Parun.FilterPositionLintSpec's "CR
     -- 702.122c no card names a slot as a crewer" keeps it out of card data.
     Actor.InSlot _ -> False
@@ -3430,7 +3430,7 @@ matches context view predicate = case predicate of
   Filter.IsHostOfSource -> case (identity view, sourceAttachedTo context) of
     (Just oid, Just host) -> oid == host
     _ -> False
-  Filter.EnteredWithSource -> maybe False (`Set.member` sourceEntrants context) (identity view)
+  Filter.EnteredWithSource -> maybe False (\x -> Set.member x (sourceEntrants context)) (identity view)
   Filter.CounterLinkedToSource moved -> maybe False (Set.member moved . (\oid -> Map.findWithDefault Set.empty oid (sourceCountered context))) (identity view)
   -- CR 702.16p's moment is not in any view; Parun.Engine.Keyword.grantedBy
   -- bakes the atom out of the one position that asks it.
@@ -3492,7 +3492,7 @@ matches context view predicate = case predicate of
   -- the abilities. A live read: the projection is re-asked on every match, so a
   -- land Humility has stripped stops matching at once, and CR 702.29b's and CR
   -- 702.77b's abilities are in the list the builder measured.
-  Filter.HasActivatedAbility kind -> maybe (not (null (activatedAbilityKinds view))) (`elem` activatedAbilityKinds view) kind
+  Filter.HasActivatedAbility kind -> maybe (not (null (activatedAbilityKinds view))) (\x -> elem x (activatedAbilityKinds view)) kind
   -- CR 113.1a, applied by the builder that holds the abilities, the arm above's
   -- posture.
   Filter.HasAbility -> hasAbility view
@@ -3548,8 +3548,8 @@ matches context view predicate = case predicate of
   -- among the attackers the candidate blocks (Blocker). Vacuously False where
   -- no source frames the match.
   Filter.BlockPartnerOfSource role -> case role of
-    BlockRole.Attacker -> maybe False (`Set.member` blockers view) (source context)
-    BlockRole.Blocker -> maybe False (`Set.member` blocked view) (source context)
+    BlockRole.Attacker -> maybe False (\x -> Set.member x (blockers view)) (source context)
+    BlockRole.Blocker -> maybe False (\x -> Set.member x (blocked view)) (source context)
   -- The designation, asked of the CANDIDATE. A live read of Object.designations,
   -- never a stamp on the candidate: every rule here ends its designation when the
   -- permanent leaves the battlefield, and CR 400.7's new incarnation simply arrives

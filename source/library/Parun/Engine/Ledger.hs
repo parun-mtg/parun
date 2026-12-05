@@ -157,7 +157,7 @@ counting before after logged =
       (replayed, breaks) = Foldable.foldl' step (countsOf before, Seq.empty) logged
       actual = countsOf after
       shared = Map.keysSet (Map.intersection (GameState.objects before) (GameState.objects after))
-      keys = Set.filter ((`Set.member` shared) . fst) (Map.keysSet replayed <> Map.keysSet actual)
+      keys = Set.filter ((\x -> Set.member x shared) . fst) (Map.keysSet replayed <> Map.keysSet actual)
       pairs = fmap (\key -> (key, Map.findWithDefault 0 key replayed, Map.findWithDefault 0 key actual)) (Set.toList keys)
    in Foldable.toList breaks
         <> do

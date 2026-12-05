@@ -71,15 +71,15 @@ spec s =
         Spec.describe s "actions" $ do
           Spec.it s "offers a saved deck's Play, Edit, Rename, Duplicate, Export and Delete" $ do
             let shown' = screen (Just mine)
-            Spec.assertEq s (fmap (`tapping` shown') ["Play", "Edit", "Rename", "Duplicate", "Export", "Delete"]) (fmap Just [Decks.MkPlay mine, Decks.MkEdit mine, Decks.MkRename, Decks.MkDuplicate mine, Decks.MkBrowse (DeckBrowser.MkExport mine), Decks.MkAskDelete mine])
+            Spec.assertEq s (fmap (\x -> tapping x shown') ["Play", "Edit", "Rename", "Duplicate", "Export", "Delete"]) (fmap Just [Decks.MkPlay mine, Decks.MkEdit mine, Decks.MkRename, Decks.MkDuplicate mine, Decks.MkBrowse (DeckBrowser.MkExport mine), Decks.MkAskDelete mine])
 
           Spec.it s "offers a precon's Play, Edit a copy and Export, and nothing to rename or delete" $ do
             let shown' = screen (Just webs)
-            Spec.assertEqWith s "offered" (fmap (`tapping` shown') ["Play", "Edit a copy", "Export"]) (fmap Just [Decks.MkPlay webs, Decks.MkEdit webs, Decks.MkBrowse (DeckBrowser.MkExport webs)])
-            Spec.assertEqWith s "not offered" (fmap (`tapping` shown') ["Rename", "Duplicate", "Delete"]) [Nothing, Nothing, Nothing]
+            Spec.assertEqWith s "offered" (fmap (\x -> tapping x shown') ["Play", "Edit a copy", "Export"]) (fmap Just [Decks.MkPlay webs, Decks.MkEdit webs, Decks.MkBrowse (DeckBrowser.MkExport webs)])
+            Spec.assertEqWith s "not offered" (fmap (\x -> tapping x shown') ["Rename", "Duplicate", "Delete"]) [Nothing, Nothing, Nothing]
 
           Spec.it s "offers New deck and Import a deck" $ do
-            Spec.assertEq s (fmap (`tapping` screen Nothing) ["New deck", "Import a deck"]) [Just Decks.MkNewDeck, Just (Decks.MkBrowse DeckBrowser.MkOpenImport)]
+            Spec.assertEq s (fmap (\x -> tapping x (screen Nothing)) ["New deck", "Import a deck"]) [Just Decks.MkNewDeck, Just (Decks.MkBrowse DeckBrowser.MkOpenImport)]
 
           Spec.it s "shows a deck's list to copy under it" $ do
             let exported = Decks.browsed (\b -> b {DeckBrowser.exporting = Just (mine, Text.pack "4 Exported Card")}) (screen (Just mine))
@@ -104,7 +104,7 @@ spec s =
         Spec.describe s "empty" $ do
           Spec.it s "says no deck is saved yet, with New deck and Import a deck" $ do
             let none = Decks.update (Decks.MkBrowse (DeckBrowser.MkShelf DeckBrowser.MkSaved)) Text.empty (Decks.withDecks (Seq.fromList [webs]) Map.empty Map.empty (Decks.new Nothing))
-                shelfPage = Maybe.fromMaybe (Html.text Text.empty) (Html.search (Text.isPrefixOf (Text.pack "<div class=\"empty-shelf\"") . Html.toText) (Decks.view none) >>= (`Html.at` Decks.view none))
+                shelfPage = Maybe.fromMaybe (Html.text Text.empty) (Html.search (Text.isPrefixOf (Text.pack "<div class=\"empty-shelf\"") . Html.toText) (Decks.view none) >>= (\x -> Html.at x (Decks.view none)))
             Spec.assertEqWith s "the line" (has "No decks saved in this browser yet." none) True
             Spec.assertEqWith s "its buttons" (fmap (\label -> Html.labelled (Text.pack "button") (Text.pack label) shelfPage >>= \path -> Html.handler (Text.pack "click") path shelfPage) ["New deck", "Import a deck"]) [Just Decks.MkNewDeck, Just (Decks.MkBrowse DeckBrowser.MkOpenImport)]
             Spec.assertEqWith s "not while one is saved" (has "No decks saved in this browser yet." (screen Nothing)) False

@@ -171,7 +171,7 @@ spec s registry = Spec.describe s "Record" $ do
     let (_, timeline) = recorded bots matchup
         scenario = saved matchup timeline
         count = Natural.length timeline
-        positions = [0, count `div` 2, count `div` 2 + 1, count `div` 4, count, count + 1, 1, count - 1]
+        positions = [0, div count 2, div count 2 + 1, div count 4, count, count + 1, 1, count - 1]
         reached :: [Either e Stop.Stop] -> [Either e GameState.GameState]
         reached = fmap (fmap Stop.state)
         visit (before, stops) at = do
@@ -190,14 +190,14 @@ spec s registry = Spec.describe s "Record" $ do
     let (_, timeline) = recorded bots matchup
         scenario = saved matchup timeline
         count = Natural.length timeline
-        half = count `div` 2
+        half = div count 2
         reached :: Either e Stop.Stop -> Either e GameState.GameState
         reached = fmap Stop.state
         fresh at = reached . snd <$> Scenario.replay registry Scenario.unkept (Just at) scenario
     (held, _) <- Scenario.replay registry Scenario.keeping (Just half) scenario
     -- With no step start kept and no timeline to read, every later position
     -- is reached only by going on from the pause.
-    Monad.forM_ [half + 1, half + 2, half + 5, (half + count) `div` 2, count, count + 1] $ \at -> do
+    Monad.forM_ [half + 1, half + 2, half + 5, div (half + count) 2, count, count + 1] $ \at -> do
       (_, went) <- Scenario.replay registry held {Scenario.keptSteps = Map.empty} (Just at) scenario {Scenario.Type.timeline = Seq.empty}
       expected <- fresh at
       Spec.assertEqWith s ("position " <> show at <> ", gone on from the pause and fresh") (reached went) expected
@@ -216,7 +216,7 @@ spec s registry = Spec.describe s "Record" $ do
     let (_, timeline) = recorded bots matchup
         scenario = saved matchup timeline
         count = Natural.length timeline
-        half = count `div` 2
+        half = div count 2
         reached :: Either e Stop.Stop -> Either e GameState.GameState
         reached = fmap Stop.state
         fresh at = reached . snd <$> Scenario.replay registry Scenario.unkept (Just at) scenario
@@ -224,11 +224,11 @@ spec s registry = Spec.describe s "Record" $ do
     -- marks the way past it.
     (halfway, _) <- Scenario.replay registry Scenario.keeping (Just half) scenario
     (held, _) <- Scenario.replay registry halfway {Scenario.keptSteps = Map.empty} (Just count) scenario
-    Spec.assertEqWith s "the span of markEvery entries each mark is in" (fmap (`div` Scenario.markEvery) (Map.keys (Scenario.keptMarks held))) [0 .. (count - 1) `div` Scenario.markEvery]
+    Spec.assertEqWith s "the span of markEvery entries each mark is in" (fmap (\x -> div x Scenario.markEvery) (Map.keys (Scenario.keptMarks held))) [0 .. div (count - 1) Scenario.markEvery]
     -- With no step start or recent pause kept and no timeline to read, every
     -- position is reached only by going on from a mark.
     let marksOnly = held {Scenario.keptSteps = Map.empty, Scenario.keptPauses = []}
-    Monad.forM_ [1, half `div` 2, half - 1, half + 1, (half + count) `div` 2, count - 1] $ \at -> do
+    Monad.forM_ [1, div half 2, half - 1, half + 1, div (half + count) 2, count - 1] $ \at -> do
       (_, went) <- Scenario.replay registry marksOnly (Just at) scenario {Scenario.Type.timeline = Seq.empty}
       expected <- fresh at
       Spec.assertEqWith s ("position " <> show at <> ", gone on from a mark and fresh") (reached went) expected
@@ -303,7 +303,7 @@ spec s registry = Spec.describe s "Record" $ do
     matchup <- BotSpec.bears s registry
     -- Seed 3's game attacks on turn 5.
     let (_, (timeline, _)) = watched (Just 6) 3 GameSettings.plain bots Map.empty matchup
-        half = Seq.length timeline `div` 2
+        half = div (Seq.length timeline) 2
     -- An attack from the second half on: a passed priority left out replays
     -- the same, the runner passing for a seat with nothing scheduled.
     missing <- maybe (Spec.assertFailure s "no attack to leave out") (pure . (+ half)) (Seq.findIndexL attacks (Seq.drop half timeline))

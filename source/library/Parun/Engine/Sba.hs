@@ -1047,7 +1047,7 @@ checkOnce instead boards = do
   -- sacrifice, umbra armor's destruction of its Aura -- runs with the losses'
   -- below.
   queued <- State.gets (Seq.length . (StoredEffects.pendingReplacementEffects . GameState.stored))
-  standing <- Event.destructionsStanding gs DestructionCause.ByRule Regenerability.Regenerable (filter (`notElem` buried) toDestroy)
+  standing <- Event.destructionsStanding gs DestructionCause.ByRule Regenerability.Regenerable (filter (\item -> notElem item buried) toDestroy)
   replaced <- State.gets (Seq.length . (StoredEffects.pendingReplacementEffects . GameState.stored))
   -- CR 104.3 / 614.1a: each loss is offered to the replacements that watch it
   -- BEFORE anything below moves, in REVERSE of `leaving` -- the order the
@@ -1221,7 +1221,7 @@ checkOnce instead boards = do
           -- that half.
           Source.OfCardCopy _
             | Object.zone obj == Zone.Exile -> not (Prepare.copyStands obj departed)
-            | otherwise -> Object.zone obj `notElem` [Zone.Stack, Zone.Battlefield]
+            | otherwise -> notElem (Object.zone obj) [Zone.Stack, Zone.Battlefield]
           _ -> False
       vanishing = filter isVanishing (Map.keys (GameState.objects departed))
       -- CR 603.10a / 608.2h: each files its record as it ceases, so a trigger
@@ -1279,6 +1279,6 @@ checkOnce instead boards = do
   -- (Plane.planarControllerOf).
   Monad.unless (null spentPhenomena) $ do
     settled <- State.get
-    let walkers = ListUtils.nubOrd (Maybe.mapMaybe (`Planechase.controllerOfFaceUp` settled) spentPhenomena)
+    let walkers = ListUtils.nubOrd (Maybe.mapMaybe (\item -> Planechase.controllerOfFaceUp item settled) spentPhenomena)
     Monad.forM_ walkers (Planechase.planeswalk PlaneswalkCause.Phenomenon PlaneswalkAway.FromEveryCard Nothing)
   pure (acted, (snapshot, gs), thenExile)

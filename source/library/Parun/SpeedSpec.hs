@@ -326,7 +326,7 @@ increaseSpec s registry = Spec.describe s "Increase" $ do
         (gs0, spellId) = S.handOne signInBlood (stock S.carol (stock S.bob (stock S.alice withRaceway)))
         gs = atSpeed 1 S.alice gs0 {GameState.players = Map.adjust (\p -> p {Player.life = 2}) S.bob (GameState.players gs0)}
         after = castResolveSettle atBob S.alice spellId gs
-    Spec.assertBool s (S.bob `notElem` Game.stillPlaying after) "bob left the game"
+    Spec.assertBool s (notElem S.bob (Game.stillPlaying after)) "bob left the game"
     Spec.assertEqWith s "and the game goes on" (GameState.result after) Nothing
     Spec.assertEqWith s "alice's speed rose from 1 to 2" (speedOf S.alice after) (Just (Just 2))
   -- The same rider on an ability GAINED after the turn's first matching event.

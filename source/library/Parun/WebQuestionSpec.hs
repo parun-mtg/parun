@@ -160,21 +160,21 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         view = Question.Web.view Wording.unnamed request Question.Web.blank
         page = Html.toText view
         tap label = Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
-    Spec.assertBool s (Text.pack "<button class=\"primary\" type=\"button\" data-pending=\"Passing\x2026\">Pass</button>" `Text.isInfixOf` page) "pass"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<button class=\"primary\" type=\"button\" data-pending=\"Passing\x2026\">Pass</button>") page) "pass"
     Spec.assertEqWith s "tap" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (tap "Play Mountain")) (Just (Question.Web.MkReplied (R.Number 1)))
     Spec.assertEqWith s "skip" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (tap "End turn")) (Just (Question.Web.MkReplied (R.Number 0)))
     Spec.assertEqWith s "not automatic" (Question.Web.automatic Question.Web.MkStandard request) Nothing
-    Spec.assertBool s (Text.pack "<button class=\"turn\" type=\"button\" aria-keyshortcuts=\"E\" data-pending=\"Passing\x2026\">End turn</button>" `Text.isInfixOf` page) "E ends the turn, a button in the turn's colour"
-    Spec.assertBool s (Text.pack "<h3 class=\"subhead\">Gone once you pass or end the turn</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button>" `Text.isInfixOf` page) "the land play lapses, under its heading, and keeps its name's case"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<button class=\"turn\" type=\"button\" aria-keyshortcuts=\"E\" data-pending=\"Passing\x2026\">End turn</button>") page) "E ends the turn, a button in the turn's colour"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<h3 class=\"subhead\">Gone once you pass or end the turn</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button>") page) "the land play lapses, under its heading, and keeps its name's case"
     -- The hand's Mountain is lit, since the seat may play it, and tapping it reads it.
-    Spec.assertBool s (Text.pack "<section class=\"hand\"" `Text.isInfixOf` page) "hand"
-    Spec.assertBool s (Text.pack "class=\"card c-land playable reads\"" `Text.isInfixOf` page) "playable"
-    Spec.assertBool s (Text.pack "<span class=\"type\">Land</span><span class=\"keywords\"></span>" `Text.isInfixOf` page) "a land's tile has a spell's lines"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<section class=\"hand\"") page) "hand"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"card c-land playable reads\"") page) "playable"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"type\">Land</span><span class=\"keywords\"></span>") page) "a land's tile has a spell's lines"
     Spec.assertEqWith s "a card in hand is tapped to read it" (Html.search isCard view >>= \path -> Html.handler (Text.pack "click") path view) (Just (Question.Web.MkRead land))
     -- Reading it opens its sheet, whose button plays it.
     let reading = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land [Text.pack "({T}: Add {R}.)"] True)}
-        sheet = Html.search (\html -> Text.pack "<section class=\"sheet" `Text.isPrefixOf` Html.toText html) reading
-    Spec.assertBool s (Text.pack "<span class=\"ms\" title=\"{R}\" role=\"img\" aria-label=\"red\"><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><circle class=\"bg-r\" cx=\"16\" cy=\"16\" r=\"16\"></circle><use class=\"fg-r\" href=\"#ms-r\"" `Text.isInfixOf` Html.toText reading) "oracle"
+        sheet = Html.search (Text.isPrefixOf (Text.pack "<section class=\"sheet") . Html.toText) reading
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"ms\" title=\"{R}\" role=\"img\" aria-label=\"red\"><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><circle class=\"bg-r\" cx=\"16\" cy=\"16\" r=\"16\"></circle><use class=\"fg-r\" href=\"#ms-r\"") (Html.toText reading)) "oracle"
     let action = do
           at <- sheet
           inner <- Html.at at reading
@@ -183,19 +183,19 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "sheet action" action (Just (Question.Web.MkAnswer (R.Number 1)))
     -- The card tapped is the side column's inspector, after the prompt; one
     -- previewed floats outside it, which stays empty, as with none read.
-    let inspector html = Html.search (\node -> Text.pack "<section class=\"inspector" `Text.isPrefixOf` Html.toText node) html >>= \path -> Html.at path html
+    let inspector html = Html.search (Text.isPrefixOf (Text.pack "<section class=\"inspector") . Html.toText) html >>= \path -> Html.at path html
         previewed = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land [] False)}
-        inspected html = maybe False (\i -> Text.pack "<section class=\"sheet c-land\"><header><h2>Mountain</h2>" `Text.isInfixOf` Html.toText i) (inspector html)
+        inspected html = maybe False (Text.isInfixOf (Text.pack "<section class=\"sheet c-land\"><header><h2>Mountain</h2>") . Html.toText) (inspector html)
     Spec.assertBool s (inspected reading) "the card tapped, in the inspector"
     Spec.assertBool s (not (inspected previewed)) "the card previewed, not in the inspector"
-    Spec.assertBool s (Text.pack "<div class=\"sheet-backdrop peek\"" `Text.isInfixOf` Html.toText previewed) "the card previewed, shown"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<div class=\"sheet-backdrop peek\"") (Html.toText previewed)) "the card previewed, shown"
     Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<section class=\"inspector empty\"") . Html.toText) (inspector previewed)) "empty while one is previewed"
-    Spec.assertBool s (Text.pack "<section class=\"prompt\"" `Text.isInfixOf` fst (Text.Extra.breakOn (Text.pack "<section class=\"inspector") (Html.toText reading))) "under the prompt"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<section class=\"prompt\"") (fst (Text.Extra.breakOn (Text.pack "<section class=\"inspector") (Html.toText reading)))) "under the prompt"
     Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<section class=\"inspector empty\"") . Html.toText) (inspector view)) "empty while none is read"
     -- The seat's zones are chips in words, its turn too.
-    Spec.assertBool s (Text.pack "title=\"Cards in hand\"><span class=\"k\">Hand</span>1</span>" `Text.isInfixOf` page) "Hand 1"
-    Spec.assertBool s (Text.pack "title=\"Cards in library\"><span class=\"k\">Library</span>0</span>" `Text.isInfixOf` page) "Library 0"
-    Spec.assertBool s (Text.pack "<span class=\"k\">Your turn</span>" `Text.isInfixOf` page) "your turn"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in hand\"><span class=\"k\">Hand</span>1</span>") page) "Hand 1"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in library\"><span class=\"k\">Library</span>0</span>") page) "Library 0"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"k\">Your turn</span>") page) "your turn"
 
   Spec.it s "CR 702.21a a permanent's sheet lists a keyword too long for its tile" $ do
     dragon <- S.printingOf s registry "Archive Dragon"
@@ -203,10 +203,10 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         request = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         board = Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank)
         reading = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading oid [] True)}
-        sheet = maybe Text.empty Html.toText (Html.search (\html -> Text.pack "<section class=\"sheet" `Text.isPrefixOf` Html.toText html) reading >>= (`Html.at` reading))
-    Spec.assertBool s (Text.pack "Keyword abilities: Flying, Ward <span class=\"ms ms-generic\" title=\"{2}\"" `Text.isInfixOf` sheet) "the sheet lists ward"
-    Spec.assertBool s (not (Text.pack "Ward {2}" `Text.isInfixOf` board)) "the tile leaves it out"
-    Spec.assertBool s (Text.pack "<span class=\"type\">Dragon Wizard</span><span class=\"keywords\">Flying</span>" `Text.isInfixOf` board) "the tile's keywords are a line of their own, under its type"
+        sheet = maybe Text.empty Html.toText (Html.search (Text.isPrefixOf (Text.pack "<section class=\"sheet") . Html.toText) reading >>= (\x -> Html.at x reading))
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Keyword abilities: Flying, Ward <span class=\"ms ms-generic\" title=\"{2}\"") sheet) "the sheet lists ward"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "Ward {2}") board)) "the tile leaves it out"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"type\">Dragon Wizard</span><span class=\"keywords\">Flying</span>") board) "the tile's keywords are a line of their own, under its type"
 
   Spec.it s "CR 601.2d a division starts one to each target and the rest to the first, and reads as the engine's" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -224,7 +224,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         withdrawing = request {Request.question = (Request.question request) {Question.withdraw = Just withdrawal}}
         cancel = let view = Question.Web.view Wording.unnamed withdrawing Question.Web.blank in Html.labelled (Text.pack "button") (Text.pack "Cancel") view >>= \path -> Html.handler (Text.pack "click") path view
     Spec.assertEqWith s "Cancel withdraws" cancel (Just (Question.Web.MkAnswer withdrawal))
-    Spec.assertBool s (not (Text.pack ">Cancel</button>" `Text.isInfixOf` Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "no Cancel without a withdrawal"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack ">Cancel</button>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank)))) "no Cancel without a withdrawal"
     -- The board updating mid-choice, the question asked again, keeps the
     -- split made so far and the card read; a new question, or the same one
     -- once answered, starts afresh, and a card the board no longer shows
@@ -238,7 +238,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         cleared = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
     Spec.assertEqWith s "the split kept" (Question.Web.selected kept) split
     Spec.assertEqWith s "the card read kept" (Question.Web.reading kept) (Question.Web.reading mid)
-    Spec.assertBool s (Text.pack "<section class=\"sheet c-g\"><header><h2>Grizzly Bears</h2>" `Text.isInfixOf` Html.toText (Question.Web.view Wording.unnamed again kept)) "its sheet still open"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<section class=\"sheet c-g\"><header><h2>Grizzly Bears</h2>") (Html.toText (Question.Web.view Wording.unnamed again kept))) "its sheet still open"
     Spec.assertEqWith s "answered, the split starts afresh" (Question.Web.selected (Question.Web.replaced Nothing again mid)) (Question.Web.initial again)
     Spec.assertEqWith s "a new question starts afresh" (Question.Web.selected (Question.Web.replaced (Just request) cleared mid)) Set.empty
     Spec.assertEqWith s "a card gone closes" (Question.Web.reading (Question.Web.replaced (Just request) cleared mid)) Nothing
@@ -395,7 +395,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "You're deciding for Player 2, whom you control.") page) "banner"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Player 2's turn, which you control.") page) "the turn is the seat's to play"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Pass the screen to Player 1 to take an action, deciding for Player 2.") (Html.content (Question.Web.handOff Wording.unnamed request))) "the hand-off says so"
-    Spec.assertBool s (Text.pack "<main class=\"handoff\"><div class=\"handoff-bar\"><button class=\"settings-button\"" `Text.isPrefixOf` Html.toText (Question.Web.handOff Wording.unnamed request)) "the hand-off's settings head it, as a bar's do"
+    Spec.assertBool s (Text.isPrefixOf (Text.pack "<main class=\"handoff\"><div class=\"handoff-bar\"><button class=\"settings-button\"") (Html.toText (Question.Web.handOff Wording.unnamed request))) "the hand-off's settings head it, as a bar's do"
     -- Odric, Master Tactician's chooser decides blocks for a player it does
     -- not control.
     Spec.assertEqWith s "chosen for, not controlled" (Question.for (Request.question (requestFor gs0 (Prompt.DeclareBlockers (Decider.MkDecider S.alice) S.bob [] [])))) Nothing
@@ -572,7 +572,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let request = requestFor S.threePlayerGame (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         asked = Question.Web.view Wording.unnamed request Question.Web.blank
         watched = Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [] False request Question.Web.blank)
-        within prefix = Html.search (\node -> Text.pack prefix `Text.isPrefixOf` Html.toText node)
+        within prefix = Html.search (Text.isPrefixOf (Text.pack prefix) . Html.toText)
         conceding html = within "<button class=\"settings-button\"" html >>= \path -> Html.handler (Text.pack "concede") path html
         bar html = within "<div class=\"turn-bar" html >>= \path -> Html.at path html
         prompt = within "<section class=\"prompt\"" asked >>= \path -> Html.at path asked
@@ -585,11 +585,11 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "the level is chosen in the turn bar" (level asked) (Just (Question.Web.MkLevel Question.Web.MkAutoPass))
     Spec.assertEqWith s "and while watching" (level watched) (Just (Question.Web.MkLevel Question.Web.MkAutoPass))
     Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "aria-pressed=\"false\">Auto</button>") . Html.toText) (bar watched)) "not disabled while watching"
-    Spec.assertBool s (maybe False (\p -> not (any (`Text.isInfixOf` Html.content p) [Text.pack "Auto-pass", Text.pack "Concede"])) prompt) "the prompt carries neither"
+    Spec.assertBool s (maybe False (\p -> not (any (\x -> Text.isInfixOf x (Html.content p)) [Text.pack "Auto-pass", Text.pack "Concede"])) prompt) "the prompt carries neither"
 
   Spec.it s "CR 104.3a / 104.2a in a game of two the menu concedes at once at any question, which ends the game" $ do
     let choosing gs = requestFor gs (Prompt.DeclareMulligan (Decider.MkDecider S.alice) S.alice (MulliganOffer.MkMulliganOffer 0 1))
-        menu = Html.search (\node -> Text.pack "<button class=\"settings-button\"" `Text.isPrefixOf` Html.toText node)
+        menu = Html.search (Text.isPrefixOf (Text.pack "<button class=\"settings-button\"") . Html.toText)
         conceding request = let html = Question.Web.view Wording.unnamed request Question.Web.blank in menu html >>= \path -> Html.handler (Text.pack "concede") path html
         stepped request = fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (conceding request)
         waiting gs conceded = maybe Text.empty Html.toText (Question.Web.watching Wording.unnamed (Just S.alice) [S.bob] conceded (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank)
@@ -614,14 +614,14 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         watched = maybe Text.empty Html.toText (Question.Web.watching Wording.unnamed (Just S.alice) [] False request Question.Web.blank)
     Spec.assertBool s (Text.isInfixOf (Text.pack "<p class=\"turn-label\"><strong>Before the first turn</strong></p>") page) ("the turn bar: " <> Text.unpack page)
     Spec.assertBool s (Text.isInfixOf (Text.pack "<p class=\"eyebrow moment\">Before the first turn</p>") page) "above the prompt"
-    Spec.assertBool s (not (any (`Text.isInfixOf` page) [Text.pack "untap step", Text.pack "aria-current=\"step\"", Text.pack "Your turn"])) "no step, no turn"
+    Spec.assertBool s (not (any (\x -> Text.isInfixOf x page) [Text.pack "untap step", Text.pack "aria-current=\"step\"", Text.pack "Your turn"])) "no step, no turn"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Waiting for the game to begin") watched) "watching"
 
   Spec.it s "the turn bar's menu leaves the game while the seat is asked, and while the engine moves on" $ do
     let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         asked = Question.Web.view Wording.unnamed request Question.Web.blank
         watched = Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [] False request Question.Web.blank)
-        menu = Html.search (\node -> Text.pack "<button class=\"settings-button\"" `Text.isPrefixOf` Html.toText node)
+        menu = Html.search (Text.isPrefixOf (Text.pack "<button class=\"settings-button\"") . Html.toText)
         home html = menu html >>= \path -> Html.handler (Text.pack "home") path html
     Spec.assertEqWith s "asked" (home asked) (Just Question.Web.MkHome)
     Spec.assertEqWith s "watching" (home watched) (Just Question.Web.MkHome)
@@ -640,7 +640,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
   Spec.it s "CR 104.3a while another browser's seat decides, the menu leaves the game and concedes" $ do
     let request = requestFor S.threePlayerGame (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         waiting conceded = Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [S.bob] conceded request Question.Web.blank)
-        menu = Html.search (\node -> Text.pack "<button class=\"settings-button\"" `Text.isPrefixOf` Html.toText node)
+        menu = Html.search (Text.isPrefixOf (Text.pack "<button class=\"settings-button\"") . Html.toText)
         on name html = menu html >>= \path -> Html.handler (Text.pack name) path html
     Spec.assertEqWith s "leaves" (on "home" (waiting False)) (Just Question.Web.MkHome)
     Spec.assertEqWith s "concedes" (on "concede" (waiting False)) (Just Question.Web.MkConcede)
@@ -664,9 +664,9 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let (oid, gs) = S.addPermanent sorcerer S.alice (inMain (Setup.emptyGame S.bothPlayers))
         request = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice (Action.Pass : fmap (Action.Activate oid) (Projection.abilitiesOf oid gs)))
     -- The tap symbol is drawn, so the text around it is matched.
-    Spec.assertBool s (Text.pack ": Prodigal Sorcerer deals 1 damage to any target." `Text.isInfixOf` Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)) "labelled"
+    Spec.assertBool s (Text.isInfixOf (Text.pack ": Prodigal Sorcerer deals 1 damage to any target.") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank))) "labelled"
     -- CR 117.4: the next step offers it again, so passing gives nothing up.
-    Spec.assertBool s (not (Text.pack "Gone once you pass or end the turn" `Text.isInfixOf` Html.content (Question.Web.view Wording.unnamed request Question.Web.blank))) "not reminded"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "Gone once you pass or end the turn") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))) "not reminded"
 
   Spec.it s "CR 602.1a / 700.7 an ability's button, sheet and stack entry word it alike, \"This creature\" as its card does" $ do
     brigade <- S.printingOf s registry "Goblin Balloon Brigade"
@@ -712,10 +712,10 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         (land, gs) = S.addObjectIn Zone.Hand mountain S.alice g2
         reminder menu = Html.toText (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice (Action.Pass : menu))) Question.Web.blank)
         cast = Action.Cast bolt (CardName.MkCardName (Text.pack "Shock")) Facing.FaceUp
-    Spec.assertBool s (not (Text.pack "Gone once you pass or end the turn" `Text.isInfixOf` reminder [cast])) "CR 117.1a: an instant is castable in the next step too"
-    Spec.assertBool s (not (Text.pack "Still yours after you pass" `Text.isInfixOf` reminder [cast])) "and with nothing lapsing, nothing is headed"
-    Spec.assertBool s (Text.pack "Gone once you pass or end the turn</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button></div><h3 class=\"subhead\">Still yours after you pass</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Casting\x2026\">Cast Shock</button>" `Text.isInfixOf` reminder [cast, Action.Play land Nothing]) "CR 305.1: the land play lapses, the instant under the other heading"
-    Spec.assertBool s (not (Text.pack "you can still" `Text.isInfixOf` reminder [cast, Action.Play land Nothing])) "the buttons are the reminder: no banner repeats them"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "Gone once you pass or end the turn") (reminder [cast]))) "CR 117.1a: an instant is castable in the next step too"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "Still yours after you pass") (reminder [cast]))) "and with nothing lapsing, nothing is headed"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Gone once you pass or end the turn</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button></div><h3 class=\"subhead\">Still yours after you pass</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Casting\x2026\">Cast Shock</button>") (reminder [cast, Action.Play land Nothing])) "CR 305.1: the land play lapses, the instant under the other heading"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "you can still") (reminder [cast, Action.Play land Nothing]))) "the buttons are the reminder: no banner repeats them"
 
   Spec.it s "an answering button says what it does while the engine works: Casting, Activating, Passing" $ do
     shock <- S.printingOf s registry "Shock"
@@ -727,7 +727,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         view = Question.Web.view Wording.unnamed request Question.Web.blank
         -- The first button whose text opens so, the tap symbol being drawn.
         pendingOf label = do
-          path <- Html.search (\html -> case html of Html.MkElement node -> Html.tag node == Text.pack "button" && Text.pack label `Text.isPrefixOf` Html.content html; Html.MkText _ -> False) view
+          path <- Html.search (\html -> case html of Html.MkElement node -> Html.tag node == Text.pack "button" && Text.isPrefixOf (Text.pack label) (Html.content html); Html.MkText _ -> False) view
           Html.at path view >>= \html -> case html of Html.MkElement node -> Html.propertyOf (Text.pack "data-pending") node; Html.MkText _ -> Nothing
     Spec.assertEqWith s "a cast" (pendingOf "Cast Shock") (Just (Text.pack "Casting\x2026"))
     Spec.assertEqWith s "an activation" (pendingOf "Prodigal Sorcerer: ") (Just (Text.pack "Activating\x2026"))
@@ -737,7 +737,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     shock <- S.printingOf s registry "Shock"
     let (card, gs) = S.addObjectIn Zone.Hand shock S.alice (inMain (Setup.emptyGame S.bothPlayers))
         page = Html.toText (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass, Action.Suspend card])) Question.Web.blank)
-    Spec.assertBool s (Text.pack "<button type=\"button\" data-pending=\"Working\x2026\">Suspend Shock</button>" `Text.isInfixOf` page) "the fallthrough label capitalises its first word"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" data-pending=\"Working\x2026\">Suspend Shock</button>") page) "the fallthrough label capitalises its first word"
 
   -- CR 601.3: The Holodeck's and Wish's permissions both reach a card outside
   -- the game, and each option says where its permission opens.
@@ -752,8 +752,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         graveyard = Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))
         request = requestFor gs (Prompt.ChoosePlayPermission (Decider.MkDecider S.alice) S.alice bearsId (Just (holodeckId, grant graveyard) :| [Just (wishId, grant Nothing)]))
         content = Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)
-    Spec.assertBool s (Text.pack "The Holodeck, from outside the game or the graveyard" `Text.isInfixOf` content) "The Holodeck's, by both places"
-    Spec.assertBool s (Text.pack "Your Wish, in a graveyard, from outside the game" `Text.isInfixOf` content) "Wish's, by outside the game"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "The Holodeck, from outside the game or the graveyard") content) "The Holodeck's, by both places"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Your Wish, in a graveyard, from outside the game") content) "Wish's, by outside the game"
 
   -- Grave Endeavor's d10s under two Walls of Fortune: each offer names the die
   -- it reaches, and each result what tells it apart.
@@ -770,10 +770,10 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (button "Your Wall of Fortune 0/4: die 2, showing 2" modifiers) "the second die, showing the same number"
     Spec.assertBool s (button "A rule: the whole roll" modifiers) "the whole roll"
     let rethrow = shown (Prompt.Rethrow alice S.alice (ThrowResult.DieCameUp 2 :| [ThrowResult.DieCameUp 3]) 1 Nothing)
-    Spec.assertBool s (Text.pack "Reroll die 2 of 2, showing 3? The roll: 2, 3." `Text.isInfixOf` Html.content rethrow) "a reroll names its die and the roll"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Reroll die 2 of 2, showing 3? The roll: 2, 3.") (Html.content rethrow)) "a reroll names its die and the roll"
     Spec.assertBool s (button "Reroll" rethrow && button "Keep it" rethrow) "a reroll is a yes or no"
     let reflip = shown (Prompt.Rethrow alice S.alice (ThrowResult.CoinCameUp CoinFace.Tails :| [ThrowResult.CoinCameUp CoinFace.Heads]) 1 Nothing)
-    Spec.assertBool s (Text.pack "Reflip coin 2 of 2, showing heads? The coins: tails, heads." `Text.isInfixOf` Html.content reflip) "a reflip names its coin and every coin of its unit"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Reflip coin 2 of 2, showing heads? The coins: tails, heads.") (Html.content reflip)) "a reflip names its coin and every coin of its unit"
     Spec.assertBool s (button "Reflip" reflip && button "Keep it" reflip) "a reflip is a yes or no"
     let results = shown (Prompt.ChooseDieResult alice S.alice Nothing ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 3], [])]))
     Spec.assertBool s (button "5 (thrown by Player 2)" results) "a result another player threw"
@@ -798,7 +798,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "no minus before a pick" (fewer Set.empty) Nothing
     Spec.assertEqWith s "from one, none" (down (Set.singleton (0, 0))) (Just Set.empty)
     Spec.assertEqWith s "from two, one, then none" (down (Set.fromList [(0, 0), (0, 1)]) >>= down) (Just Set.empty)
-    Spec.assertBool s (Text.pack "aria-keyshortcuts=\"A\" data-pending=\"Attacking\x2026\">Attack with all</button>" `Text.isInfixOf` Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank)) "A attacks with all"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "aria-keyshortcuts=\"A\" data-pending=\"Attacking\x2026\">Attack with all</button>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "A attacks with all"
     let alone = request {Request.question = (Request.question request) {Question.offer = R.Array [PromptOffer.object Protocol.namer one]}}
         attackAll = Html.labelled (Text.pack "button") (Text.pack "Attack with all") (Question.Web.view Wording.unnamed alone Question.Web.blank)
     Spec.assertBool s (Maybe.isJust attackAll) "offered for a lone attacker too"
@@ -814,7 +814,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "a tap picks it" (on "click") (Just (Question.Web.MkToggle 0 0))
     Spec.assertEqWith s "a long press reads it" (on "read") (Just (Question.Web.MkRead one))
     Spec.assertEqWith s "and picks nothing" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (on "read")) (Just (Question.Web.MkPicking Set.empty))
-    Spec.assertBool s (Text.pack "data-read=\"\"" `Text.isInfixOf` Html.toText view) "the tile is marked for page.js"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "data-read=\"\"") (Html.toText view)) "the tile is marked for page.js"
 
   Spec.it s "a shared button at the group's most drops a pick, and Start over drops them all" $ do
     forest <- S.printingOf s registry "Forest"
@@ -855,7 +855,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         (hand, g2) = into Zone.Hand g1
         (source, gs) = S.addPermanent bridge S.alice g2
         card n = List.genericIndex library (n :: Natural.Type.Natural)
-        labels request = fmap Html.content (filter (\b -> Html.content b `elem` fmap Text.pack ["Shock", "Air Elemental", "Mountain"]) (Html.elements (Text.pack "button") (Question.Web.view Wording.unnamed request Question.Web.blank)))
+        labels request = fmap Html.content (filter (\b -> elem (Html.content b) (fmap Text.pack ["Shock", "Air Elemental", "Mountain"])) (Html.elements (Text.pack "button") (Question.Web.view Wording.unnamed request Question.Web.blank)))
         says request note = Text.isInfixOf (Text.pack note) (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank))
         search = requestFor gs (Prompt.Search (Decider.MkDecider S.alice) S.alice library 1)
         discard = requestFor gs (Prompt.ChooseDiscard (Decider.MkDecider S.alice) S.alice hand 1 Seq.empty)
@@ -882,7 +882,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         asked = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
     -- In the side column, each turn under its own heading, newest first.
     let turns = Question.Web.blank {Question.Web.logged = Seq.fromList [turn 1, event "a", event "b", Log.MkTurn 2 S.bob, event "c", turn 3], Question.Web.fresh = 2}
-        within cls html = Html.search (\node -> Text.pack ("<" <> cls) `Text.isPrefixOf` Html.toText node) html >>= \path -> Html.at path html
+        within cls html = Html.search (Text.isPrefixOf (Text.pack ("<" <> cls)) . Html.toText) html >>= \path -> Html.at path html
         recent = within "div class=\"log-recent\"" (Question.Web.view Wording.unnamed asked turns)
     Spec.assertEqWith
       s
@@ -970,22 +970,22 @@ spec s registry = Spec.describe s "WebQuestion" $ do
             }
         said seat phase = Html.content (Question.Web.view Wording.unnamed (requestFor (fought phase) (Prompt.ChooseAction (Decider.MkDecider seat) seat [Action.Pass])) Question.Web.blank)
         blocking = Phase.Combat CombatStep.DeclareBlockers
-    Spec.assertBool s (Text.pack "Your Grizzly Bears 2/2 is blocked by Player 2's Llanowar Elves 1/1." `Text.isInfixOf` said S.alice blocking) "the first pairing"
-    Spec.assertBool s (Text.pack "Your Prodigal Sorcerer 1/1 is blocked by Player 2's Grizzly Bears 2/2." `Text.isInfixOf` said S.alice blocking) "the second pairing"
-    Spec.assertBool s (Text.pack "Your Wall of Fortune 0/4 is unblocked." `Text.isInfixOf` said S.alice blocking) "an unblocked attacker"
-    Spec.assertBool s (Text.pack "Player 1's Grizzly Bears 2/2 is blocked by your Llanowar Elves 1/1." `Text.isInfixOf` said S.bob blocking) "the defender sees it too"
-    Spec.assertBool s (Text.pack "Blocks are declared." `Text.isInfixOf` said S.bob blocking) "the stop says why it stops"
-    Spec.assertBool s (Text.pack "is blocked by" `Text.isInfixOf` said S.alice (Phase.Combat CombatStep.CombatDamage)) "until combat ends"
-    Spec.assertBool s (not (Text.pack "is unblocked" `Text.isInfixOf` said S.alice (Phase.Combat CombatStep.DeclareAttackers))) "but not before blocks are declared"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Your Grizzly Bears 2/2 is blocked by Player 2's Llanowar Elves 1/1.") (said S.alice blocking)) "the first pairing"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Your Prodigal Sorcerer 1/1 is blocked by Player 2's Grizzly Bears 2/2.") (said S.alice blocking)) "the second pairing"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Your Wall of Fortune 0/4 is unblocked.") (said S.alice blocking)) "an unblocked attacker"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Player 1's Grizzly Bears 2/2 is blocked by your Llanowar Elves 1/1.") (said S.bob blocking)) "the defender sees it too"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Blocks are declared.") (said S.bob blocking)) "the stop says why it stops"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "is blocked by") (said S.alice (Phase.Combat CombatStep.CombatDamage))) "until combat ends"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "is unblocked") (said S.alice (Phase.Combat CombatStep.DeclareAttackers)))) "but not before blocks are declared"
 
   Spec.it s "a turn begun since the seat last decided is said above the prompt" $ do
     let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         turns = Seq.fromList [Log.MkTurn 1 S.bob, Log.MkTurn 2 S.alice, Log.MkTurn 3 S.bob]
         said fresh' = Html.content (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.logged = turns, Question.Web.fresh = fresh'})
-    Spec.assertBool s (Text.pack "Turn 3 began. It's Player 2's turn." `Text.isInfixOf` said 2) "the newest turn begun"
-    Spec.assertBool s (not (Text.pack "Turn 2 began." `Text.isInfixOf` said 2)) "only the newest"
-    Spec.assertBool s (not (Text.pack "began." `Text.isInfixOf` said 0)) "none since"
-    Spec.assertBool s (not (Text.pack "began." `Text.isInfixOf` said 3)) "nor before the seat ever decided"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Turn 3 began. It's Player 2's turn.") (said 2)) "the newest turn begun"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "Turn 2 began.") (said 2))) "only the newest"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "began.") (said 0))) "none since"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "began.") (said 3))) "nor before the seat ever decided"
 
   Spec.it s "CR 103.1 full control asks who of three seats takes the first turn, each seat a button" $ do
     let asked = bare (Text.pack "ChooseStarter") starters
@@ -1068,9 +1068,9 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         shown = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         request = shown {Request.question = Question.MkQuestion S.alice (Text.pack "ChooseManaSource") (R.Object [(Text.pack "sources", R.Array [source])]) Nothing Nothing}
         page = Question.Web.view Wording.unnamed request Question.Web.blank
-    Spec.assertBool s (Text.pack "<h2>Choose a source.</h2>" `Text.isInfixOf` Html.toText page) "heading"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<h2>Choose a source.</h2>") (Html.toText page)) "heading"
     Spec.assertEqWith s "tap" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (Html.labelled (Text.pack "button") (Text.pack "Your Mountain (makes )") page >>= \path -> Html.handler (Text.pack "click") path page)) (Just (Question.Web.MkReplied (PromptOffer.object Protocol.namer land)))
-    Spec.assertBool s (Text.pack "Your Mountain (makes <span class=\"ms\" title=\"{R}\"" `Text.isInfixOf` Html.toText page) "what it makes, drawn"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Your Mountain (makes <span class=\"ms\" title=\"{R}\"") (Html.toText page)) "what it makes, drawn"
     Spec.assertEqWith s "what it makes, read aloud" (fmap Html.spoken (filter ((== Text.pack "Your Mountain (makes )") . Html.content) (Html.elements (Text.pack "button") page))) [Text.pack "Your Mountain (makes red)"]
     -- The Mountain's tile on the battlefield pays too.
     Spec.assertEqWith s "tile" (Html.search isCard page >>= \path -> Html.handler (Text.pack "click") path page) (Just (Question.Web.MkAnswer (PromptOffer.object Protocol.namer land)))
@@ -1169,7 +1169,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
            in foldMap Html.spoken (Html.elements (Text.pack "h2") page)
         red = ManaType.Colored Color.Red
     Spec.assertEqWith s "Sol Ring paid two of four" (heading [ManaType.Colorless, ManaType.Colorless] [ManaSymbol.Generic 4]) (Text.pack "Paying 4 generic (need 2 generic). Choose a source.")
-    Spec.assertBool s (Text.pack " (need red). " `Text.isInfixOf` heading [ManaType.Colorless] [ManaSymbol.Generic 1, ManaSymbol.OfType red]) "a color still owed"
+    Spec.assertBool s (Text.isInfixOf (Text.pack " (need red). ") (heading [ManaType.Colorless] [ManaSymbol.Generic 1, ManaSymbol.OfType red])) "a color still owed"
     Spec.assertEqWith s "nothing paid yet" (heading [] [ManaSymbol.Generic 4]) (Text.pack "Paying 4 generic. Choose a source.")
 
   Spec.it s "a bottom pick toggles cards and answers with exactly the count picked" $ do
@@ -1220,8 +1220,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     -- what is missing; a slot named "target" adds nothing to it.
     let refused = Html.toText (Question.Web.view Wording.unnamed request {Request.problem = Just (Text.pack "Pick 1 first.")} Question.Web.blank)
     Spec.assertEqWith s "stated once" (Text.count (Text.pack "Choose 1 target for object 9") refused) 1
-    Spec.assertBool s (Text.pack "<h2>Choose 1 target for object 9</h2>" `Text.isInfixOf` refused) ("its heading: " <> Text.unpack refused)
-    Spec.assertBool s (Text.pack "role=\"alert\">Pick 1 first.</p>" `Text.isInfixOf` refused) "the banner"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<h2>Choose 1 target for object 9</h2>") refused) ("its heading: " <> Text.unpack refused)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "role=\"alert\">Pick 1 first.</p>") refused) "the banner"
     Spec.assertEqWith s "one" (Question.Web.step Wording.unnamed request (picking request [Question.Web.MkToggle 0 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Array [slot, R.Array [R.Text (Text.pack "$1")]]]))
     -- Done waits on a pick; a withdrawal, where the question carries one, is
     -- a Cancel answering it (CR 734.1).
@@ -1229,18 +1229,18 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         withdrawing = request {Request.question = (Request.question request) {Question.withdraw = Just withdrawal}}
         page picks = Html.toText (Question.Web.view Wording.unnamed withdrawing Question.Web.blank {Question.Web.selected = picks})
         cancel = let view = Question.Web.view Wording.unnamed withdrawing Question.Web.blank in Html.labelled (Text.pack "button") (Text.pack "Cancel") view >>= \path -> Html.handler (Text.pack "click") path view
-    Spec.assertBool s (Text.pack "disabled=\"\" data-pending=\"Working\x2026\">Done</button>" `Text.isInfixOf` page Set.empty) "Done is disabled with nothing picked"
-    Spec.assertBool s (not (Text.pack "disabled=\"\">Done</button>" `Text.isInfixOf` page (Set.singleton (0, 0)))) "and enabled with the target picked"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "disabled=\"\" data-pending=\"Working\x2026\">Done</button>") (page Set.empty)) "Done is disabled with nothing picked"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "disabled=\"\">Done</button>") (page (Set.singleton (0, 0))))) "and enabled with the target picked"
     Spec.assertEqWith s "Cancel withdraws" cancel (Just (Question.Web.MkAnswer withdrawal))
-    Spec.assertBool s (not (Text.pack ">Cancel</button>" `Text.isInfixOf` Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "no Cancel without a withdrawal"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack ">Cancel</button>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank)))) "no Cancel without a withdrawal"
 
   Spec.it s "CR 603.5 a slot only a may reads says its may is chosen as it resolves" $ do
     let slot = R.Text (Text.pack "target")
         offer optional = R.Object ([(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "slots", R.Array [R.Array [slot, R.Array [R.Number 1, R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")]]]])] <> optional)
         heading optional = Html.toText (Question.Web.view Wording.unnamed (asking (Text.pack "ChooseTargets") (offer optional)) Question.Web.blank)
         said = Text.pack "<h2>Choose 1 target for object 9, whether to do it chosen as it resolves</h2>"
-    Spec.assertBool s (said `Text.isInfixOf` heading [(Text.pack "optional", R.Array [slot])]) "an optional slot says so"
-    Spec.assertBool s (not (said `Text.isInfixOf` heading [])) "a mandatory one does not"
+    Spec.assertBool s (Text.isInfixOf said (heading [(Text.pack "optional", R.Array [slot])])) "an optional slot says so"
+    Spec.assertBool s (not (Text.isInfixOf said (heading []))) "a mandatory one does not"
 
   Spec.it s "CR 734.1 a number the seat announces offers a Cancel where the question carries a withdrawal" $ do
     let request = asking (Text.pack "ChooseKicker") (R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "least", R.Number 0), (Text.pack "greatest", R.Number 1)])
@@ -1248,7 +1248,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         withdrawing = request {Request.question = (Request.question request) {Question.withdraw = Just withdrawal}}
         cancel = let view = Question.Web.view Wording.unnamed withdrawing Question.Web.blank in Html.labelled (Text.pack "button") (Text.pack "Cancel") view >>= \path -> Html.handler (Text.pack "click") path view
     Spec.assertEqWith s "Cancel withdraws" cancel (Just (Question.Web.MkAnswer withdrawal))
-    Spec.assertBool s (not (Text.pack ">Cancel</button>" `Text.isInfixOf` Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "no Cancel without a withdrawal"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack ">Cancel</button>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank)))) "no Cancel without a withdrawal"
 
   Spec.it s "a player offered as a target is labelled with their life total" $ do
     let bob = R.Array [R.Text (Text.pack "Player"), R.Text (Text.pack "1")]
@@ -1339,7 +1339,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
 
   Spec.it s "CR 701.23b a search finds up to its count, none included" $ do
     let request = asking (Text.pack "Search") (R.Object [(Text.pack "from", R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")]), (Text.pack "names", R.Array [R.Text (Text.pack "Forest"), R.Text (Text.pack "Plains")]), (Text.pack "count", R.Number 1)])
-    Spec.assertBool s (Text.pack "<button type=\"button\" aria-pressed=\"false\">Forest</button><button type=\"button\" aria-pressed=\"false\">Plains</button><div class=\"passes\"><button class=\"primary\" type=\"button\" data-pending=\"Working\x2026\">Find</button></div>" `Text.isInfixOf` Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank)) "names"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" aria-pressed=\"false\">Forest</button><button type=\"button\" aria-pressed=\"false\">Plains</button><div class=\"passes\"><button class=\"primary\" type=\"button\" data-pending=\"Working\x2026\">Find</button></div>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "names"
     Spec.assertEqWith s "none" (Question.Web.step Wording.unnamed request Set.empty Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array []))
     Spec.assertBool s (case Question.Web.step Wording.unnamed request (picking request [Question.Web.MkToggle 0 0, Question.Web.MkToggle 0 1]) Question.Web.MkSubmit Text.empty of Question.Web.MkRefused _ -> True; _ -> False) "too many"
 
@@ -1366,9 +1366,9 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           row <- Html.search (\html -> case html of Html.MkElement node -> Html.propertyOf (Text.pack "aria-label") node == Just (Text.pack card); _ -> False) (page picked)
           within <- Html.at row (page picked) >>= Html.labelled (Text.pack "button") (Text.pack label)
           Html.handler (Text.pack "click") (row <> within) (page picked)
-        pressed picked card label = Text.pack ("aria-pressed=\"true\">" <> label <> "</button>") `Text.isInfixOf` foldMap Html.toText (Html.search (\html -> case html of Html.MkElement node -> Html.propertyOf (Text.pack "aria-label") node == Just (Text.pack card); _ -> False) (page picked) >>= (`Html.at` page picked))
-    Spec.assertBool s (Text.pack "Scry 2: put each card on the top or the bottom of your library." `Text.isInfixOf` Html.toText (page Set.empty)) "the heading"
-    Spec.assertBool s (not (Text.pack "tap" `Text.isInfixOf` Text.toLower (Html.content (Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed request Map.empty Set.empty Nothing Text.empty))))) "no tap"
+        pressed picked card label = Text.isInfixOf (Text.pack ("aria-pressed=\"true\">" <> label <> "</button>")) (foldMap Html.toText (Html.search (\html -> case html of Html.MkElement node -> Html.propertyOf (Text.pack "aria-label") node == Just (Text.pack card); _ -> False) (page picked) >>= (\x -> Html.at x (page picked))))
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Scry 2: put each card on the top or the bottom of your library.") (Html.toText (page Set.empty))) "the heading"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "tap") (Text.toLower (Html.content (Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed request Map.empty Set.empty Nothing Text.empty)))))) "no tap"
     Spec.assertEqWith s "top" (side Set.empty "Mountain" "Top") (Just (Question.Web.MkToggle 0 1))
     Spec.assertEqWith s "bottom" (side Set.empty "Grizzly Bears" "Bottom") (Just (Question.Web.MkToggle 1 0))
     Spec.assertEqWith s "nothing placed keeps all on top" (Html.labelled (Text.pack "button") (Text.pack "Keep all on top") (page Set.empty) >>= \path -> Html.handler (Text.pack "click") path (page Set.empty)) (Just Question.Web.MkSubmit)
@@ -1381,8 +1381,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         listed = asking (Text.pack "ChooseWhatever") (R.Object [(Text.pack "options", R.Array [R.Text (Text.pack "Up"), R.Text (Text.pack "Down")])])
         ranged = asking (Text.pack "ChooseNumber") (R.Object [(Text.pack "least", R.Number 1), (Text.pack "greatest", R.Number 3)])
     Spec.assertEqWith s "ordered" (Question.Web.step Wording.unnamed ordered (picking ordered [Question.Web.MkToggle 0 1, Question.Web.MkToggle 0 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Number 1, R.Number 0]))
-    Spec.assertBool s (Text.pack "<button type=\"button\" data-pending=\"Working\x2026\">Up</button><button type=\"button\" data-pending=\"Working\x2026\">Down</button>" `Text.isInfixOf` Html.toText (Question.Web.view Wording.unnamed listed Question.Web.blank)) "listed"
-    Spec.assertBool s (Text.pack "<button type=\"button\" data-pending=\"Working\x2026\">1</button><button type=\"button\" data-pending=\"Working\x2026\">2</button><button type=\"button\" data-pending=\"Working\x2026\">3</button>" `Text.isInfixOf` Html.toText (Question.Web.view Wording.unnamed ranged Question.Web.blank)) "ranged"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" data-pending=\"Working\x2026\">Up</button><button type=\"button\" data-pending=\"Working\x2026\">Down</button>") (Html.toText (Question.Web.view Wording.unnamed listed Question.Web.blank))) "listed"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" data-pending=\"Working\x2026\">1</button><button type=\"button\" data-pending=\"Working\x2026\">2</button><button type=\"button\" data-pending=\"Working\x2026\">3</button>") (Html.toText (Question.Web.view Wording.unnamed ranged Question.Web.blank))) "ranged"
 
   Spec.it s "CR 701.20e library cards looked at are listed, linked and read by name while arranged" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1396,7 +1396,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "listed by name" (tap Set.empty "Mountain") (Just (Question.Web.MkToggle 0 1))
     Spec.assertEqWith s "placed, then Done" (tap (Set.singleton (0, 1)) "Done") (Just Question.Web.MkSubmit)
     Spec.assertEqWith s "linked" (fmap (Map.lookup (Text.pack "Grizzly Bears") . Log.linkable) (Request.view request)) (Just (Just one))
-    Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "Grizzly Bears") . Html.toText) (Html.search (\html -> Text.pack "<section class=\"sheet" `Text.isPrefixOf` Html.toText html) reading >>= \path -> Html.at path reading)) "read"
+    Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "Grizzly Bears") . Html.toText) (Html.search (Text.isPrefixOf (Text.pack "<section class=\"sheet") . Html.toText) reading >>= \path -> Html.at path reading)) "read"
 
   Spec.it s "a card name is typed as itself" $ do
     let request = asking (Text.pack "ChooseCardName") R.Null
@@ -1405,19 +1405,19 @@ spec s registry = Spec.describe s "WebQuestion" $ do
 
   Spec.it s "any other question shows its offer and reads a reply typed as JSON" $ do
     let request = bare (Text.pack "ChooseX") (R.Object [(Text.pack "least", R.Number 0)])
-    Spec.assertBool s (Text.pack "<pre>{&quot;least&quot;:0}</pre>" `Text.isInfixOf` Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank)) "offer"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<pre>{&quot;least&quot;:0}</pre>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "offer"
     Spec.assertEqWith s "read" (Question.Web.step Wording.unnamed request Set.empty Question.Web.MkTyped (Text.pack "3")) (Question.Web.MkReplied (R.Number 3))
     Spec.assertBool s (case Question.Web.step Wording.unnamed request Set.empty Question.Web.MkTyped (Text.pack "{") of Question.Web.MkRefused _ -> True; _ -> False) "refused"
 
 -- | The cards' tiles a question shows beside its answers (CR 701.20e).
 amongTiles :: Html.Html msg -> [Html.Html msg]
-amongTiles page = case Html.search (\html -> Text.pack "<div class=\"seen among\">" `Text.isPrefixOf` Html.toText html) page >>= \path -> Html.at path page of
+amongTiles page = case Html.search (Text.isPrefixOf (Text.pack "<div class=\"seen among\">") . Html.toText) page >>= \path -> Html.at path page of
   Just (Html.MkElement node) -> filter isCard (Foldable.toList (Html.childList (Html.children node)))
   _ -> []
 
 -- | Whether a node is a card's tile.
 isCard :: Html.Html msg -> Bool
-isCard html = Text.pack "<button class=\"card " `Text.isPrefixOf` Html.toText html
+isCard html = Text.isPrefixOf (Text.pack "<button class=\"card ") (Html.toText html)
 
 -- | CR 103.8: the game in the first turn's precombat main phase, past the
 -- untap step a fresh game waits at before it begins.
@@ -1583,7 +1583,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         printedOf = foldMap Text.lines . Face.oracleText . NonEmpty.head . Card.Type.faces . Printing.card
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
         table = Board.view Wording.unnamed marks texts board
-        lane = maybe Text.empty Html.toText (Html.search (\html -> Text.pack "<div class=\"stack-lane\"" `Text.isPrefixOf` Html.toText html) table >>= (`Html.at` table))
+        lane = maybe Text.empty Html.toText (Html.search (Text.isPrefixOf (Text.pack "<div class=\"stack-lane\"") . Html.toText) table >>= (\x -> Html.at x table))
         detail = fmap (\o -> (Wording.nameOf board o, Card.stackDetail Wording.unnamed texts board o)) (PlayerView.Type.stack board)
     Spec.assertEqWith s "the entries" (fmap fst detail) (fmap Text.pack ["Canopy Spider", "Commune with Nature", "Civic Wayfinder's ability"])
     case fmap snd detail of
@@ -1592,7 +1592,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         Spec.assertEqWith s "the sorcery's rules text" communeSays (printedOf commune)
         Spec.assertBool s (any (Text.isInfixOf (Text.pack "search your library for a basic land card")) trigger) ("the trigger's: " <> show trigger)
       other -> Spec.assertFailure s ("expected three entries: " <> show other)
-    Spec.assertBool s (all (\(_, says) -> all ((`Text.isInfixOf` lane) . Text.takeWhile (/= '(')) says) (take 2 detail)) ("the lane shows the spells' text: " <> Text.unpack lane)
+    Spec.assertBool s (all (\(_, says) -> all ((\x -> Text.isInfixOf x lane) . Text.takeWhile (/= '(')) says) (take 2 detail)) ("the lane shows the spells' text: " <> Text.unpack lane)
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "Keyword abilities:") lane)) "and no keyword line"
 
   Spec.it s "CR 701.20e Commune with Nature's choices show the five cards looked at" $ do
@@ -1677,7 +1677,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         Spec.assertEqWith s "the tile leads with the printed subtype" (take 1 (Text.words (Card.typeLine o))) [Text.pack "Shapeshifter"]
         Spec.assertEqWith s "the tile counts the rest" (drop 4 (Text.words (Card.typeLine o))) [Text.pack ("+" <> show (every - 4)), Text.pack "more"]
         Spec.assertEqWith s "the sheet spells out four" (Text.words (Card.fullType o)) (Text.words (Text.pack "Creature \8212") <> take 4 (Text.words (Card.typeLine o)))
-        Spec.assertBool s (held (every - 4) `Text.isInfixOf` sheetOf o) ("the sheet discloses the rest: " <> Text.unpack (sheetOf o))
+        Spec.assertBool s (Text.isInfixOf (held (every - 4)) (sheetOf o)) ("the sheet discloses the rest: " <> Text.unpack (sheetOf o))
         let lost = withSubtypes (Set.delete Subtype.Advisor) o
         Spec.assertEqWith s "one lost type still counts the rest" (drop 4 (Text.words (Card.typeLine lost))) [Text.pack ("+" <> show (every - 5)), Text.pack "more"]
         let five = withSubtypes (const (Set.fromList [Subtype.Shapeshifter, Subtype.Elf, Subtype.Druid, Subtype.Ally, Subtype.Wizard])) o
@@ -1763,7 +1763,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     Spec.assertEqWith s "alice" (mergedFor S.alice) [Seq.singleton (Just (CardName.MkCardName (Text.pack "Misthoof Kirin")))]
     Spec.assertEqWith s "bob" (mergedFor S.bob) [Seq.singleton Nothing]
     sheet <- sheetText s registry stop "Cubwarden"
-    Spec.assertBool s (Text.pack "Misthoof Kirin (merged under it):" `elem` sheet) ("alice's sheet: " <> show sheet)
+    Spec.assertBool s (elem (Text.pack "Misthoof Kirin (merged under it):") sheet) ("alice's sheet: " <> show sheet)
 
   Spec.it s "CR 707.2 Shore Leave Planet copying Isamaru is marked a copy to every seat, naming the Planet beneath" $ do
     -- Entry 5 follows the Planet's copy ability resolving.
@@ -1964,7 +1964,7 @@ turnBarOf stop = fst (Text.Extra.breakOn (Text.pack "<div class=\"play-area\"") 
 phaseOf :: Stop.Stop -> String -> Maybe (Text.Text, Text.Text)
 phaseOf stop full = do
   let page = Replay.view Wording.unnamed (frameAt stop)
-  li <- Html.search (\node -> Text.pack "<li" `Text.isPrefixOf` Html.toText node && Html.spoken node == Text.pack full) page >>= \path -> Html.at path page
+  li <- Html.search (\node -> Text.isPrefixOf (Text.pack "<li") (Html.toText node) && Html.spoken node == Text.pack full) page >>= \path -> Html.at path page
   let markup = Html.toText li
   pure (Text.takeWhile (/= '>') markup <> Text.pack ">", Text.takeWhile (/= '"') (snd (Text.Extra.breakOnEnd (Text.pack "href=\"#") markup)))
 

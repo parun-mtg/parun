@@ -1401,7 +1401,7 @@ defaultAnswer p = case p of
   -- total) the first subset meeting it, or none. A deterministic fallback, not a
   -- recommendation.
   Prompt.ChooseExilesTotalling _ _ _ _ candidates comparison total fewest
-    | comparison `elem` [Comparison.AtLeast, Comparison.GreaterThan] -> Set.fromList (fmap fst candidates)
+    | elem comparison [Comparison.AtLeast, Comparison.GreaterThan] -> Set.fromList (fmap fst candidates)
     | otherwise -> Set.fromList (concat (take 1 (Filter.meetingSubsets comparison (toInteger total) fewest candidates)))
   -- CR 608.2d: the head of the offer, ChooseCardInGraveyard's fallback. Every
   -- candidate was pre-filtered by the engine, so the head is a legal answer. A

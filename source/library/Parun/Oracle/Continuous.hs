@@ -304,7 +304,7 @@ static context attached enchants a =
       quality f = case f of
         Filter.Type.HasSupertype s -> Just (Filter.supertype s)
         Filter.Type.HasColor c -> Just (Filter.color c)
-        Filter.Type.HasSubtype s -> let word = Subtype.subtypeWord s in Just ((if Text.take 1 word `elem` fmap Text.pack ["A", "E", "I", "O", "U"] then Text.pack "an " else Text.pack "a ") <> word)
+        Filter.Type.HasSubtype s -> let word = Subtype.subtypeWord s in Just ((if elem (Text.take 1 word) (fmap Text.pack ["A", "E", "I", "O", "U"]) then Text.pack "an " else Text.pack "a ") <> word)
         _ -> Nothing
    in if Set.null (StaticAbility.functionsFrom a) && Maybe.isNothing (StaticAbility.lingers a) && Maybe.isNothing (StaticAbility.name a)
         then

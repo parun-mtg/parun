@@ -20,7 +20,7 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.nullary "Self" CounterHolder.Self,
-      Arm.payload "Permanent" (Filter.codec Keyword.codec) (`CounterHolder.Permanent` Nothing) (\x -> case x of CounterHolder.Permanent y Nothing -> Just y; _ -> Nothing),
+      Arm.payload "Permanent" (Filter.codec Keyword.codec) (\z -> CounterHolder.Permanent z Nothing) (\x -> case x of CounterHolder.Permanent y Nothing -> Just y; _ -> Nothing),
       Arm.payload "PermanentOrPlayer" permanentOrPlayer (\(f, r) -> CounterHolder.Permanent f (Just r)) (\x -> case x of CounterHolder.Permanent f (Just r) -> Just (f, r); _ -> Nothing)
     ]
 

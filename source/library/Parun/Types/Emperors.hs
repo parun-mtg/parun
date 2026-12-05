@@ -22,4 +22,4 @@ none = MkEmperors Map.empty
 
 -- | Is this player their team's emperor?
 isEmperor :: Emperors -> PlayerId.PlayerId -> Bool
-isEmperor emperors pid = pid `elem` Map.elems (unwrap emperors)
+isEmperor emperors pid = elem pid (Map.elems (unwrap emperors))

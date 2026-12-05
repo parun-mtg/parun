@@ -741,7 +741,7 @@ spec s registry =
               prefers = [(S.alice, [bobs]), (S.bob, [daves]), (S.carol, [daves]), (S.dave, [daves])]
               outcome gs =
                 let after = S.runPure (votingAs [] prefers) (onMain gs) (S.cast S.alice spell >> Stack.resolveTop)
-                 in fmap (`S.onBattlefield` after) [bobs, daves, carols]
+                 in fmap (\x -> S.onBattlefield x after) [bobs, daves, carols]
           Spec.assertEqWith s "CR 801.5a at range 1 bob votes for his own Piker, which alice's vote makes the one exiled" (outcome (S.withRange 1 board)) [False, True, True]
           Spec.assertEqWith s "at an unlimited range bob, carol and dave exile the Rats" (outcome board) [True, False, True]
 
@@ -761,7 +761,7 @@ spec s registry =
               (board, spell) = S.handOne judgment g2
               prefers = [(S.alice, [pikerId]), (S.dave, [ratsId])]
               after = S.runPure (votingAs [] prefers) (onMain (S.withRange 1 board)) (S.cast S.alice spell >> Stack.resolveTop)
-          Spec.assertEqWith s "CR 101.3 the Rats and the Piker tie on one vote each, so both are exiled" (fmap (`S.onBattlefield` after) [ratsId, pikerId]) [False, False]
+          Spec.assertEqWith s "CR 101.3 the Rats and the Piker tie on one vote each, so both are exiled" (fmap (\x -> S.onBattlefield x after) [ratsId, pikerId]) [False, False]
 
         -- CR 801.5a for a new target chosen for another player's spell: dave's
         -- Lightning Bolt at alice, then alice's Deflection ("Change the target of
@@ -811,11 +811,11 @@ spec s registry =
               (spell, board) = S.addHandCard clone S.alice g1
               copying :: Prompt.Prompt r -> r
               copying p = case p of
-                Prompt.ChooseCopyTarget _ _ _ offered -> List.find (`elem` offered) [giantId, pikerId]
+                Prompt.ChooseCopyTarget _ _ _ offered -> List.find (\x -> elem x offered) [giantId, pikerId]
                 _ -> S.identityAnswer p
               cloned gs =
                 let after = S.runPure copying (onMain gs) (S.cast S.alice spell >> Stack.resolveTop)
-                 in fmap (`S.powerToughnessOf` after) (filter (`notElem` Game.zoneMembers Zone.Battlefield S.alice board) (Game.zoneMembers Zone.Battlefield S.alice after))
+                 in fmap (\x -> S.powerToughnessOf x after) (filter (\x -> notElem x (Game.zoneMembers Zone.Battlefield S.alice board)) (Game.zoneMembers Zone.Battlefield S.alice after))
           Spec.assertEqWith s "CR 801.5a at range 1 the Clone enters as a copy of bob's Piker" (cloned (S.withRange 1 board)) [Just (2, 1)]
           Spec.assertEqWith s "at an unlimited range it copies carol's Giant" (cloned board) [Just (3, 3)]
 
@@ -840,11 +840,11 @@ spec s registry =
               (spell, board) = S.addHandCard fumble S.alice (S.attach auraId pikerId g3)
               moving :: Prompt.Prompt r -> r
               moving p = case p of
-                Prompt.ChoosePermanent _ _ _ offered _ _ -> Maybe.fromMaybe (NonEmpty.head offered) (List.find (`elem` offered) [giantId, ratsId])
+                Prompt.ChoosePermanent _ _ _ offered _ _ -> Maybe.fromMaybe (NonEmpty.head offered) (List.find (\x -> elem x offered) [giantId, ratsId])
                 _ -> aimingFirst [(S.alice, [(== Just pikerId) . Recipient.objectOf])] p
               hosts gs =
                 let after = S.runPure moving (onMain gs) (S.cast S.alice spell >> Stack.resolveTop)
-                 in fmap (`S.powerToughnessOf` after) [ratsId, giantId]
+                 in fmap (\x -> S.powerToughnessOf x after) [ratsId, giantId]
           Spec.assertEqWith s "CR 801.5a at range 1 the Aura goes to dave's Rats and not carol's Giant" (hosts (S.withRange 1 board)) [Just (3, 2), Just (3, 3)]
           Spec.assertEqWith s "at an unlimited range it goes to the Giant" (hosts board) [Just (1, 1), Just (5, 4)]
 
@@ -1002,7 +1002,7 @@ spec s registry =
 votingAs :: [(PlayerId.PlayerId, [PlayerId.PlayerId])] -> [(PlayerId.PlayerId, [ObjectId.ObjectId])] -> Prompt.Prompt r -> r
 votingAs players objects p =
   let preferred :: (Eq a) => Maybe [a] -> NonEmpty.NonEmpty a -> a
-      preferred prefs offered = Maybe.fromMaybe (NonEmpty.head offered) (List.find (`elem` offered) (concat prefs))
+      preferred prefs offered = Maybe.fromMaybe (NonEmpty.head offered) (List.find (\x -> elem x offered) (concat prefs))
    in case p of
         Prompt.ChooseVote _ who _ offered _ -> Just $ preferred (fmap (fmap BallotChoice.ForPlayer) (lookup who players) <> fmap (fmap BallotChoice.ForObject) (lookup who objects)) offered
         _ -> S.identityAnswer p
@@ -1031,7 +1031,7 @@ retargetBolt s registry name base = do
 aimingFirst :: [(PlayerId.PlayerId, [Recipient.Recipient -> Bool])] -> Prompt.Prompt r -> r
 aimingFirst prefs p = case p of
   Prompt.ChooseTargets _ who _ asked ->
-    let pick offered = case filter (not . Set.null) (fmap (`Set.filter` offered) (Maybe.fromMaybe [] (lookup who prefs))) of
+    let pick offered = case filter (not . Set.null) (fmap (\x -> Set.filter x offered) (Maybe.fromMaybe [] (lookup who prefs))) of
           hits : _ -> Set.take 1 hits
           [] -> Set.empty
      in fmap (pick . snd) asked

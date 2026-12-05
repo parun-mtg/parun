@@ -1187,14 +1187,14 @@ zoneScopePlayers reach perspective bindings scope gs =
       named = case scope of
         ZoneScope.Scoped playerScope -> Maybe.fromMaybe [] (PlayerEffect.playersInScope Nothing reach perspective gs playerScope)
         ZoneScope.InSlot slot ->
-          filter (`elem` reached) (Maybe.mapMaybe Recipient.playerOf (Set.toList (Map.findWithDefault Set.empty slot bindings)))
+          filter (\x -> elem x reached) (Maybe.mapMaybe Recipient.playerOf (Set.toList (Map.findWithDefault Set.empty slot bindings)))
         ZoneScope.ControllerOfBound slot ->
-          filter (`elem` reached) $
+          filter (\x -> elem x reached) $
             Maybe.mapMaybe
               (Recipient.objectOf >=> \oid -> Projection.controllerWithLastKnown oid gs)
               (Set.toList (Map.findWithDefault Set.empty slot bindings))
-        ZoneScope.BoundPlayer pid -> filter (`elem` reached) [pid]
-   in filter (`elem` named) (Game.apnapOrder gs)
+        ZoneScope.BoundPlayer pid -> filter (\x -> elem x reached) [pid]
+   in filter (\x -> elem x named) (Game.apnapOrder gs)
 
 -- CR 404.1 over a list of players, deduplicated by the Set the caller gets back.
 graveyardsOf :: [PlayerId.PlayerId] -> GameState.GameState -> Set.Set Recipient.Recipient
@@ -1350,7 +1350,7 @@ aimingsBy referent signature ranges slots =
                 j <- [0 .. min k n]
                 m <- split (k - j) rest
                 pure (if j == 0 then m else Map.insert i j m)
-         in concatMap (`split` open) [Natural.toIntSaturating lo .. Natural.toIntSaturating hi]
+         in concatMap (\x -> split x open) [Natural.toIntSaturating lo .. Natural.toIntSaturating hi]
       realise drawn =
         let demands i = do
               (name, m) <- drawn
@@ -1369,7 +1369,7 @@ aimingsBy referent signature ranges slots =
                 Just u ->
                   let chosen = take u members
                       go _ [] = []
-                      go at ((name, j) : rest) = fmap ((,) name) (foldMap (take j . drop (at `mod` u) . NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty chosen)) <> go (at + j) rest
+                      go at ((name, j) : rest) = fmap ((,) name) (foldMap (take j . drop (mod at u) . NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty chosen)) <> go (at + j) rest
                    in go
                         0
                         ( do
@@ -1407,7 +1407,7 @@ poolSplits legalUnder ranges slots sets =
       narrowed chosen =
         let bindings = fmap Binding.toRecipients (Map.filter (not . Set.null) chosen)
             narrow name legal = case Map.lookup name slots of
-              Just slot | maybe False (`Set.member` split) (namedBy slot), poolOnly slot -> Set.intersection legal (legalUnder bindings slot)
+              Just slot | maybe False (\x -> Set.member x split) (namedBy slot), poolOnly slot -> Set.intersection legal (legalUnder bindings slot)
               _ -> legal
          in Map.union chosen (Map.mapWithKey narrow sets)
    in (split, fmap (narrowed . Map.fromList) (traverse (\name -> fmap ((,) name) (answers name)) (Set.toList split)))
@@ -1763,14 +1763,14 @@ legalSetsGiven kind reader pools perspective unannounced seed source slots gs =
             sizesOf sibling =
               let candidates = Map.findWithDefault Set.empty sibling independent
                in fmap (\sizes -> (sibling, candidates, sizes)) (Map.lookup sibling slots >>= finiteRange counting announcedX (Natural.length candidates) . TargetSlot.count)
-            options (sibling, candidates, sizes) = fmap (\subset -> (sibling, Binding.toRecipients subset)) (concatMap (`subsetsOfSize` candidates) sizes)
+            options (sibling, candidates, sizes) = fmap (\subset -> (sibling, Binding.toRecipients subset)) (concatMap (\x -> subsetsOfSize x candidates) sizes)
             assignments ranges = fmap (\assigned -> Map.union (Map.fromList assigned) widened) (traverse options ranges)
             -- Where the slot's pool and filter read none of those siblings, its
             -- answer turns on the binding only through the bound's VALUE, so one
             -- answer per distinct value is the whole union: the subsets are many on
             -- a wide board, the values few.
             readsOtherwise =
-              maybe False (`Set.member` siblings) (scopeSlot (TargetSlot.pool slot))
+              maybe False (\x -> Set.member x siblings) (scopeSlot (TargetSlot.pool slot))
                 || not (Set.disjoint siblings (foldMap BoundSlots.boundSlots (TargetSlot.filter slot)))
             boundValue = boundValueUnder reader perspective unannounced source gs slot
             representatives bindingsList =
@@ -1778,7 +1778,7 @@ legalSetsGiven kind reader pools perspective unannounced seed source slots gs =
                 then bindingsList
                 else Map.elems (Map.fromListWith (\_ firstSeen -> firstSeen) (fmap (\bindings -> (boundValue bindings, bindings)) bindingsList))
          in case traverse sizesOf (Set.toList siblings) of
-              Just ranges -> Set.unions (fmap (`answer` slot) (representatives (assignments ranges)))
+              Just ranges -> Set.unions (fmap (\x -> answer x slot) (representatives (assignments ranges)))
               Nothing
                 | Just values <- membersBoundValues counting announcedX boundValue widened declared slots independent slot ->
                     Set.unions (fmap (\k -> answer widened slot {TargetSlot.amount = Just (Quantity.Type.Literal k)}) values)
@@ -1885,7 +1885,7 @@ openSlot = SlotName.MkSlotName (Text.pack "openBound")
 choose :: Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural
 choose n k
   | k > n = 0
-  | otherwise = product [n - k + 1 .. n] `div` product [1 .. k]
+  | otherwise = div (product [n - k + 1 .. n]) (product [1 .. k])
 
 -- Which slots the second pass re-answers. The POOL's dependency is one half; the
 -- CR 202.3 computed BOUND's is the other, and it is here for the pool's reason
@@ -2281,7 +2281,7 @@ chooseTargets reader pid oid source seed x slots sets = do
 chooserOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe PlayerRef.PlayerRef -> Game.Type.Game (Maybe PlayerId.PlayerId)
 chooserOf controller oid source seed chooser = do
   gs <- State.get
-  let given = Players.resolution (`Projection.controllerWithLastKnown` gs) (`Game.ownerWithLastKnown` gs) (`Game.acquisitionOf` gs) (Binding.targetsOf seed) (Plane.rangePerspective source controller gs) controller gs
+  let given = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Game.acquisitionOf x gs) (Binding.targetsOf seed) (Plane.rangePerspective source controller gs) controller gs
   case chooser of
     Nothing -> pure (Just controller)
     Just (PlayerRef.Relative r) -> Players.chooseOne controller oid Nothing (Players.chooserOffer controller gs r)

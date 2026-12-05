@@ -609,7 +609,7 @@ whisperingWizardSpec s registry =
           Spec.assertEqWith s "alice drew from all three spells" (S.handSize S.alice after) 5
           Spec.assertEqWith s "and only Vision Skeins reached bob" (S.handSize S.bob after) 2
           Spec.assertEqWith s "and carol alike" (S.handSize S.carol after) 2
-          Spec.assertEqWith s "the ability triggered exactly once" (fmap (`firedBy` after) bearers) [1]
+          Spec.assertEqWith s "the ability triggered exactly once" (fmap (\x -> firedBy x after) bearers) [1]
           Spec.assertEqWith s "so exactly one Spirit token" (spiritsOf S.alice after) 1
         -- The same three casts against the UNLIMITED twin. One creature apart
         -- from the case above, and the only thing it can prove is that the board
@@ -623,7 +623,7 @@ whisperingWizardSpec s registry =
           skeins <- S.printingOf s registry "Vision Skeins"
           let (bearers, gs) = board island pyromancer 1
               after = threeCasts think divine skeins gs
-          Spec.assertEqWith s "the unlimited ability triggered three times" (fmap (`firedBy` after) bearers) [3]
+          Spec.assertEqWith s "the unlimited ability triggered three times" (fmap (\x -> firedBy x after) bearers) [3]
           Spec.assertEqWith s "so three Elemental tokens" (S.countOnBattlefieldByName elemental S.alice after) 3
         -- The other half of "more than once in a turn": three trigger events in
         -- ONE batch, where no event is in the log yet when the batch is filtered.
@@ -640,9 +640,9 @@ whisperingWizardSpec s registry =
               (twins, twinBoard) = board island pyromancer 1
               twinAfter = threeAtOnce think skeins twinBoard
           Spec.assertEqWith s "all three spells resolved" (S.handSize S.alice after) 4
-          Spec.assertEqWith s "the ability triggered exactly once" (fmap (`firedBy` after) bearers) [1]
+          Spec.assertEqWith s "the ability triggered exactly once" (fmap (\x -> firedBy x after) bearers) [1]
           Spec.assertEqWith s "so exactly one Spirit token" (spiritsOf S.alice after) 1
-          Spec.assertEqWith s "the unlimited twin saw three events in that batch" (fmap (`firedBy` twinAfter) twins) [3]
+          Spec.assertEqWith s "the unlimited twin saw three events in that batch" (fmap (\x -> firedBy x twinAfter) twins) [3]
           Spec.assertEqWith s "and made three Elementals" (S.countOnBattlefieldByName elemental S.alice twinAfter) 3
 
 -- The other printed rider, "This ability triggers only once" -- once per GAME

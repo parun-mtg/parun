@@ -38,7 +38,7 @@ import qualified Parun.Types.Result as Result
 -- included, goes to the fallback.
 bySeat :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) m) -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Answerer.Answerer (Asked.Asked GameState.GameState) m
 bySeat seats fallback = Answerer.MkAnswerer $ \asked ->
-  let answerer = Maybe.fromMaybe fallback (deciderOf (Asked.prompt asked) >>= (`Map.lookup` seats))
+  let answerer = Maybe.fromMaybe fallback (deciderOf (Asked.prompt asked) >>= (\x -> Map.lookup x seats))
    in Answerer.unwrap answerer asked
 
 -- | CR 400.2 / 724.4: a prompt some seat decides goes to `answerer` as that

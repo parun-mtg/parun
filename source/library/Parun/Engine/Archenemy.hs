@@ -97,7 +97,7 @@ lifeBonus = 20
 
 -- | CR 314.4: the face-up scheme cards.
 faceUp :: GameState.GameState -> [ObjectId.ObjectId]
-faceUp gs = filter (`Scheme.isScheme` gs) (Set.toAscList (GameState.command gs))
+faceUp gs = filter (\x -> Scheme.isScheme x gs) (Set.toAscList (GameState.command gs))
 
 -- | CR 701.32 / 904.9: this archenemy sets a scheme in motion -- the one
 -- named (My Laughter Echoes' "that scheme"), or the top card of their scheme

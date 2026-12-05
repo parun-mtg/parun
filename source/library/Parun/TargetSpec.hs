@@ -279,7 +279,7 @@ castVerdict x gauges victim board verdictId =
           Map.mapWithKey
             ( \slot (_, offered) ->
                 let wanted = if slot == SlotName.MkSlotName (Text.pack "gauge") then gauges else [victim]
-                 in Set.filter (maybe False (`elem` wanted) . Recipient.objectOf) offered
+                 in Set.filter (maybe False (\y -> elem y wanted) . Recipient.objectOf) offered
             )
             asked
         _ -> S.identityAnswer p
@@ -2323,7 +2323,7 @@ warsingerSpec s registry =
 warsingerPlan :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 warsingerPlan bait p = case p of
   Prompt.ChooseDefender {} -> S.bob
-  Prompt.ChooseTargets _ _ _ asked -> S.preferring (maybe False (`elem` bait) . Recipient.objectOf) asked
+  Prompt.ChooseTargets _ _ _ asked -> S.preferring (maybe False (\x -> elem x bait) . Recipient.objectOf) asked
   Prompt.ChooseOptional {} -> OptionalDecision.Exercises
   _ -> S.aggressiveAnswer p
 
@@ -2741,7 +2741,7 @@ deflectionSpec s registry =
         -- only by the change being made without asking.
         Spec.it s "CR 115.7a with one other legal target the change is made, unasked" $ do
           (pikerId, otherIds, after) <- run [(S.bob, "Hill Giant")]
-          Spec.assertEqWith s "CR 115.7a Giant Growth pumped the Giant" (traverse (`S.powerToughnessOf` after) otherIds) (Just [(6, 6)])
+          Spec.assertEqWith s "CR 115.7a Giant Growth pumped the Giant" (traverse (\x -> S.powerToughnessOf x after) otherIds) (Just [(6, 6)])
           Spec.assertEqWith s "and not the Piker" (S.powerToughnessOf pikerId after) (Just (2, 1))
         -- A REGRESSION FENCE rather than a proven line: no mutation of
         -- changeTargetsFor reaches this board, since with nothing offered every
@@ -2784,7 +2784,7 @@ flectomancerSpec s registry =
             changed = S.runPure (namingCreatures [bearsId, elvesId]) activated Stack.resolveTop
             after = S.runPure S.identityAnswer changed Stack.resolveTop
         -- THE GAMEPLAY ASSERTION.
-        Spec.assertEqWith s "CR 115.7e Frost Breath tapped the Bears and the Elves, not the Giant" (traverse (`tapped` after) [giantId, bearsId, elvesId]) (Just [False, True, True])
+        Spec.assertEqWith s "CR 115.7e Frost Breath tapped the Bears and the Elves, not the Giant" (traverse (\x -> tapped x after) [giantId, bearsId, elvesId]) (Just [False, True, True])
       _ -> Spec.assertFailure s "Frost Breath should be on the stack and Goblin Flectomancer hold one ability"
 
 -- Every target slot answered with exactly `ids`' creatures, offered or not, and

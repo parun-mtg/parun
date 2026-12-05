@@ -1344,7 +1344,7 @@ gogglesAnswer wanted p = case p of
 -- after a mutation.
 tapsOnly :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 tapsOnly wanted p = case p of
-  Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (`elem` NonEmpty.toList candidates) wanted
+  Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (\x -> elem x (NonEmpty.toList candidates)) wanted
   Prompt.ChooseExtraManaSource {} -> Nothing
   _ -> S.identityAnswer p
 
@@ -1711,7 +1711,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         board = S.withEffect (NonEmpty.head elves) nothingMore armed
         (offers, paid, after) = greenWindow board
     Spec.assertEqWith s "asked once, with the named Elf beside the two that are alike" (fmap length offers) [2]
-    Spec.assertEqWith s "and the three Elves project identically" (fmap (`S.powerToughnessOf` board) (NonEmpty.toList elves)) (replicate 3 (Just (1, 1)))
+    Spec.assertEqWith s "and the three Elves project identically" (fmap (\z -> S.powerToughnessOf z board) (NonEmpty.toList elves)) (replicate 3 (Just (1, 1)))
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -1819,9 +1819,9 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     Spec.assertEqWith s "asked once, with each damaged Elf a candidate of its own beside the untouched one" (fmap length offers) [3]
     Spec.assertEqWith s "and damaged by the same Bears, the two are one candidate" (fmap length alike) [2]
     -- The premises, after the assertions above.
-    Spec.assertEqWith s "CR 120.3e: one damage on each damaged Elf" (fmap (`S.damageOf` apart) [elfA, elfB]) [Just 1, Just 1]
-    Spec.assertEqWith s "and the same on the other board" (fmap (`S.damageOf` together) [elfA, elfB]) [Just 1, Just 1]
-    Spec.assertEqWith s "the Anthem keeps all three Elves 2/2" (fmap (`S.powerToughnessOf` apart) (NonEmpty.toList elves)) (replicate 3 (Just (2, 2)))
+    Spec.assertEqWith s "CR 120.3e: one damage on each damaged Elf" (fmap (\z -> S.damageOf z apart) [elfA, elfB]) [Just 1, Just 1]
+    Spec.assertEqWith s "and the same on the other board" (fmap (\z -> S.damageOf z together) [elfA, elfB]) [Just 1, Just 1]
+    Spec.assertEqWith s "the Anthem keeps all three Elves 2/2" (fmap (\z -> S.powerToughnessOf z apart) (NonEmpty.toList elves)) (replicate 3 (Just (2, 2)))
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -1850,7 +1850,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     -- The premises, after the assertions above.
     Spec.assertEqWith s "the handoff cleared the log of the damage" (fmap damageLogged [apart, together]) [0, 0]
     Spec.assertEqWith s "and filed it under the finished turn" (fmap (length . Game.damageBeforeThisTurn) [apart, together]) [2, 2]
-    Spec.assertEqWith s "the same damage still marked on each damaged Elf, either board" (fmap (`S.damageOf` apart) [elfA, elfB]) (fmap (`S.damageOf` together) [elfA, elfB])
+    Spec.assertEqWith s "the same damage still marked on each damaged Elf, either board" (fmap (\z -> S.damageOf z apart) [elfA, elfB]) (fmap (\z -> S.damageOf z together) [elfA, elfB])
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -2072,7 +2072,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         board = inCombat bear (Just (NonEmpty.head elves)) withBears
         (offers, paid, after) = greenWindow board
     Spec.assertEqWith s "asked once, with the blocking Elf beside the two that are alike" (fmap length offers) [2]
-    Spec.assertEqWith s "and the three Elves project identically" (fmap (`S.powerToughnessOf` board) (NonEmpty.toList elves)) (replicate 3 (Just (1, 1)))
+    Spec.assertEqWith s "and the three Elves project identically" (fmap (\z -> S.powerToughnessOf z board) (NonEmpty.toList elves)) (replicate 3 (Just (1, 1)))
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -2132,8 +2132,8 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     Spec.assertEqWith s "asked nothing, the three Elves one candidate" (fmap length offers) [1]
     -- The premises, after the assertion above.
     Spec.assertEqWith s "the Priest exiled the first Elf" (Set.member first (GameState.battlefield cast), fmap length (Just (elvesOf cast))) (False, Just 2)
-    Spec.assertBool s (Maybe.isJust priestOnField && maybe True (`Set.notMember` GameState.battlefield killed) priestOnField) "the Priest died"
-    Spec.assertEqWith s "and the Elf came back to bob beside the other two" (length (elvesOf board), all (`Set.member` GameState.battlefield board) [second, third]) (3, True)
+    Spec.assertBool s (Maybe.isJust priestOnField && maybe True (\z -> Set.notMember z (GameState.battlefield killed)) priestOnField) "the Priest died"
+    Spec.assertEqWith s "and the Elf came back to bob beside the other two" (length (elvesOf board), all (\z -> Set.member z (GameState.battlefield board)) [second, third]) (3, True)
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (elvesOf board) after) 1
 
@@ -2230,7 +2230,7 @@ castResolving lands spell aimed board =
       answer :: Prompt.Prompt r -> r
       answer p = case p of
         Prompt.ChooseTargets _ _ _ offer -> S.preferring ((==) (Just aimed) . Recipient.objectOf) offer
-        Prompt.ChooseManaSource _ _ _ candidates _ -> Just (Maybe.fromMaybe (NonEmpty.head candidates) (List.find (`Set.member` lands) (NonEmpty.toList candidates)))
+        Prompt.ChooseManaSource _ _ _ candidates _ -> Just (Maybe.fromMaybe (NonEmpty.head candidates) (List.find (\x -> Set.member x lands) (NonEmpty.toList candidates)))
         _ -> S.identityAnswer p
    in S.runPure answer (S.runPure answer inHand (S.cast S.alice card)) Stack.resolveTop
 

@@ -127,7 +127,7 @@ exhumeCase s registry = do
     Spec.assertEqWith s "the sorcery resolved into alice's graveyard (CR 608.2n)" (elem (S.printingName exhume) (namesIn Zone.Graveyard S.alice after)) True
     Spec.assertEqWith s "both players were asked" (asked responses) 2
     Spec.assertEqWith s "one creature per seat is on the battlefield" (length (arrivals before after)) 2
-    Spec.assertEqWith s "and two of the four buried cards left their graveyards (CR 400.7)" (length (filter ((== (Nothing, Nothing)) . (`whereIs` after)) graves)) 2
+    Spec.assertEqWith s "and two of the four buried cards left their graveyards (CR 400.7)" (length (filter ((== (Nothing, Nothing)) . (\x -> whereIs x after)) graves)) 2
   -- CR 604.2 / CR 613.1f: a Cage that has LOST its abilities prohibits nothing.
   -- Titania's Song gives every noncreature artifact LoseAllAbilities, so the same
   -- board with the Cage still on the battlefield behaves like the leg above --
@@ -160,7 +160,7 @@ exhumeCase s registry = do
     Spec.assertEqWith
       s
       "CR 400.4a each card remains in its previous zone, as the same object"
-      (fmap (`whereIs` after) graves)
+      (fmap (\x -> whereIs x after) graves)
       (fmap (\(printing, _) -> (Just Zone.Graveyard, Just (S.printingName printing))) buried)
 
 -- CR 111.5: "if a spell or ability would create a token, but a rule or effect

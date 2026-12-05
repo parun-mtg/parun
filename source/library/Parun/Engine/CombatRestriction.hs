@@ -131,7 +131,7 @@ cantAttack candidates gs =
           attackProhibited candidates gs,
           -- CR 508.1c: a player who can't attack with creatures (Angelic
           -- Arbiter) attacks with none of those they control, at every seat.
-          Set.fromList (filter (\oid -> any (`PlayerEffect.prohibitsAttackingWithCreatures` gs) (Projection.controllerOf oid gs)) candidates)
+          Set.fromList (filter (\oid -> any (\x -> PlayerEffect.prohibitsAttackingWithCreatures x gs) (Projection.controllerOf oid gs)) candidates)
         ]
 
 -- CR 802.3a: which (creature, defending player) pairs a CR 508.1c restriction
@@ -286,7 +286,7 @@ blockProhibited = RestrictedCreatures.prohibited Prohibition.Block
 -- Parun.Types.Affected: rule 701.35a's subject is one permanent the resolution
 -- already chose, and Parun.Engine.Detain records it on that permanent.
 detained :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
-detained candidates gs = Set.fromList (filter (`Detain.detained` gs) candidates)
+detained candidates gs = Set.fromList (filter (\x -> Detain.detained x gs) candidates)
 
 -- What one "alone" effect demands of the declaration holding its creature:
 -- how many of these OTHER creatures it must, or must not, hold.

@@ -527,7 +527,7 @@ selfBlocksCreatureSpec s registry =
               Spec.assertEqWith
                 s
                 "the same two cards with the Sentry blocking do trigger"
-                (fmap (`S.onBattlefield` controlStruck) (otherPikers <> otherSentries))
+                (fmap (\x -> S.onBattlefield x controlStruck) (otherPikers <> otherSentries))
                 [False, False]
             _ -> Spec.assertFailure s "fixture should give each seat one creature"
         -- CR 509.3b's FILTER, which narrows the printed "a creature" to Netcaster
@@ -1332,7 +1332,7 @@ casualtySpec s registry = Spec.describe s "Casualty" $ do
         answer :: Natural.Natural -> Prompt.Prompt r -> r
         answer times p = case p of
           Prompt.ChooseKicker {} -> KickerDecision.Pays times
-          Prompt.ChooseSacrifices _ _ _ candidates n _ -> Set.fromList (List.genericTake n (filter (`elem` [jeditId, giantId]) candidates))
+          Prompt.ChooseSacrifices _ _ _ candidates n _ -> Set.fromList (List.genericTake n (filter (\x -> elem x [jeditId, giantId]) candidates))
           _ -> S.identityAnswer p
         step times gs action = snd (Engine.runGamePure (answer times) gs (action >> Engine.settleForPriority))
         resolveAll times gs = if null (TurnRegisters.stack (GameState.turn gs)) then gs else resolveAll times (step times gs Stack.resolveTop)
@@ -2073,7 +2073,7 @@ soulbondSpec s registry =
                 _ -> S.identityAnswer p
               resolved = Soulbond.pair S.bob wolfirId pikerId (S.runPure copying staged (Stack.resolveTop >> Engine.settleForPriority >> Stack.resolveTop >> Engine.settleForPriority))
               alices = Set.toList (Set.filter (\oid -> Projection.View.controllerOf oid resolved == Just S.alice) (GameState.battlefield resolved))
-          case filter (`notElem` [lumberknotId, giantId]) alices of
+          case filter (\x -> notElem x [lumberknotId, giantId]) alices of
             [cloneId] -> do
               let withClone = Soulbond.pair S.alice lumberknotId cloneId resolved
                   withGiantPartner = Soulbond.pair S.alice lumberknotId giantId resolved
@@ -2272,7 +2272,7 @@ backupSpec s registry =
               _ -> targeting victim p
          in S.runPure answer gs (Event.changeZone Settle.none card Zone.Battlefield >> Engine.settleForPriority >> Stack.resolveTop)
       -- The permanent alice gained between two states, CR 400.7's new object.
-      newcomer before after = List.find (`notElem` Game.zoneMembers Zone.Battlefield S.alice before) (Game.zoneMembers Zone.Battlefield S.alice after)
+      newcomer before after = List.find (\x -> notElem x (Game.zoneMembers Zone.Battlefield S.alice before)) (Game.zoneMembers Zone.Battlefield S.alice after)
       -- alice attacks with everything, then CR 509.1b's question: may bob's
       -- `blocker` alone block `attacker`?
       attacked gs = snd (Engine.runGamePure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice))
@@ -2437,7 +2437,7 @@ backupSpec s registry =
                   (murderId, armed) = S.addHandCard murder S.alice staged
                   before = Game.zoneMembers Zone.Battlefield S.alice armed
                   placed = S.runPure (targeting pikerId) armed (Event.changeZone Settle.none card Zone.Battlefield >> Engine.settleForPriority)
-                  archId = List.find (`notElem` before) (Game.zoneMembers Zone.Battlefield S.alice placed)
+                  archId = List.find (\x -> notElem x before) (Game.zoneMembers Zone.Battlefield S.alice placed)
               case archId of
                 Nothing -> Spec.assertFailure s "the Archpriest did not reach the battlefield"
                 Just selfId -> do
@@ -2462,7 +2462,7 @@ backupSpec s registry =
               let (card, staged) = S.addHandCard archpriest S.alice gs0
                   before = Game.zoneMembers Zone.Battlefield S.alice staged
                   entered = S.runPure S.identityAnswer staged (Event.changeZone Settle.none card Zone.Battlefield)
-                  archId = List.find (`notElem` before) (Game.zoneMembers Zone.Battlefield S.alice entered)
+                  archId = List.find (\x -> notElem x before) (Game.zoneMembers Zone.Battlefield S.alice entered)
               case archId of
                 Nothing -> Spec.assertFailure s "the Archpriest did not reach the battlefield"
                 Just selfId -> do
@@ -2489,7 +2489,7 @@ backupSpec s registry =
                   (weaveId, armed) = S.addHandCard mirrorweave S.alice staged
                   before = Game.zoneMembers Zone.Battlefield S.alice armed
                   placed = S.runPure (targeting pikerId) armed (Event.changeZone Settle.none card Zone.Battlefield >> Engine.settleForPriority)
-                  archId = List.find (`notElem` before) (Game.zoneMembers Zone.Battlefield S.alice placed)
+                  archId = List.find (\x -> notElem x before) (Game.zoneMembers Zone.Battlefield S.alice placed)
               case archId of
                 Nothing -> Spec.assertFailure s "the Archpriest did not reach the battlefield"
                 Just selfId -> do

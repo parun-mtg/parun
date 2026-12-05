@@ -122,8 +122,8 @@ subcommands =
     MkSubcommand Parun.Play.Match.Config.command Parun.Play.Match.main,
     MkSubcommand Parun.Play.Meta.command Parun.Play.Meta.main,
     MkSubcommand Parun.Play.Fit.command Parun.Play.Fit.main,
-    MkSubcommand Parun.Benchmark.Config.command (`Environment.withArgs` Parun.Benchmark.main),
-    MkSubcommand Parun.Test.Config.command (`Environment.withArgs` Parun.Test.main),
+    MkSubcommand Parun.Benchmark.Config.command (\x -> Environment.withArgs x Parun.Benchmark.main),
+    MkSubcommand Parun.Test.Config.command (\x -> Environment.withArgs x Parun.Test.main),
     MkSubcommand ((Command.new "completion" Bare.Flag.flags) {Command.positionals = [Completion.Value.MkChoices (fmap fst Shim.shells)]}) completionCommand
   ]
 
@@ -145,9 +145,9 @@ completionCommand :: (Stack.HasCallStack) => [String] -> IO ()
 completionCommand arguments = do
   config <- CommandLine.configured Shim.usage Bare.Config.help $ do
     config <- Bare.Flag.fromArguments Bare.Flag.flags arguments >>= uncurry (Bare.Config.fromFlags ["SHELL"] (Just 1))
-    Monad.unless (Bare.Config.help config) . mapM_ (Exception.Extra.throw . InvalidOption.MkInvalidOption . ("not a shell, bash, zsh or fish: " <>)) $ filter (`notElem` fmap fst Shim.shells) (Bare.Config.arguments config)
+    Monad.unless (Bare.Config.help config) . mapM_ (Exception.Extra.throw . InvalidOption.MkInvalidOption . ("not a shell, bash, zsh or fish: " <>)) $ filter (\x -> notElem x (fmap fst Shim.shells)) (Bare.Config.arguments config)
     pure config
-  mapM_ putStr (Maybe.listToMaybe (Bare.Config.arguments config) >>= (`lookup` Shim.shells))
+  mapM_ putStr (Maybe.listToMaybe (Bare.Config.arguments config) >>= (\x -> lookup x Shim.shells))
 
 -- | `parun __complete INDEX WORD...`: the reply for the word at INDEX
 -- (Parun.CommandLine.Completion), or a failed exit for an INDEX that is not
@@ -573,7 +573,7 @@ schemaCommand arguments = do
   let usage = Bare.Flag.usage Bare.Flag.flags "schema" "[scenario]"
   config <- CommandLine.configured usage Bare.Config.help $ do
     config <- Bare.Flag.fromArguments Bare.Flag.flags arguments >>= uncurry (Bare.Config.fromFlags [] (Just 1))
-    Monad.unless (Bare.Config.help config) $ mapM_ (Exception.Extra.throw . UnexpectedArgument.MkUnexpectedArgument) (filter (`notElem` schemaArguments) (Bare.Config.arguments config))
+    Monad.unless (Bare.Config.help config) $ mapM_ (Exception.Extra.throw . UnexpectedArgument.MkUnexpectedArgument) (filter (\x -> notElem x schemaArguments) (Bare.Config.arguments config))
     pure config
   if null (Bare.Config.arguments config) then schema else scenarioSchema
 

@@ -55,24 +55,24 @@ arrive chunk loading = case chunk of
 
 -- | Whether every chunk of the need has arrived.
 ready :: Need -> Loading -> Bool
-ready need loading = all (`Set.member` arrived loading) (chunksOf need)
+ready need loading = all (\x -> Set.member x (arrived loading)) (chunksOf need)
 
 -- | The first chunk of the need that failed, if any.
 blocked :: Need -> Loading -> Maybe Text.Text
-blocked need loading = List.find (`Set.member` failed loading) (chunksOf need)
+blocked need loading = List.find (\x -> Set.member x (failed loading)) (chunksOf need)
 
 -- | The need recorded as wanted, and its chunks yet to arrive, to ask the
 -- worker for.
 demand :: Need -> Loading -> (Loading, [Text.Text])
 demand need loading =
-  ( loading {wanted = if need `elem` wanted loading then wanted loading else wanted loading <> [need]},
-    filter (`Set.notMember` arrived loading) (chunksOf need)
+  ( loading {wanted = if elem need (wanted loading) then wanted loading else wanted loading <> [need]},
+    filter (\x -> Set.notMember x (arrived loading)) (chunksOf need)
   )
 
 -- | Why the first need that cannot load did not, said for the screen
 -- waiting on it.
 problem :: Loading -> Maybe Text.Text
-problem loading = Maybe.listToMaybe (Maybe.mapMaybe (`problemFor` loading) [minBound .. maxBound])
+problem loading = Maybe.listToMaybe (Maybe.mapMaybe (\x -> problemFor x loading) [minBound .. maxBound])
 
 -- | Why this need did not load, if it cannot.
 problemFor :: Need -> Loading -> Maybe Text.Text
@@ -99,7 +99,7 @@ data Step
 steps :: Loading -> [(String, Step)]
 steps loading =
   let cards = chunksOf MkCards
-      fetched = length (filter (`Set.member` arrived loading) cards)
+      fetched = length (filter (\x -> Set.member x (arrived loading)) cards)
    in [ ("Fetching the engine and the cards", if ready MkCards loading then MkDone else MkDoing (Just (Int.toNaturalSaturating (div (100 * fetched) (length cards))))),
         ("Setting the table", if ready MkCards loading then MkDoing Nothing else MkWaiting)
       ]

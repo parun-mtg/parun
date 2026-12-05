@@ -490,7 +490,7 @@ commandersOf pid gs =
 commanderColorIdentity :: PlayerId.PlayerId -> GameState.GameState -> Maybe (Set.Set Color.Color)
 commanderColorIdentity pid gs = case Maybe.mapMaybe (\oid -> commanderCardOf oid gs) (commandersOf pid gs) of
   [] -> Nothing
-  cards -> Just (foldMap (maybe Set.empty colorIdentity . (`Game.printingOf` gs) . fst) cards)
+  cards -> Just (foldMap (maybe Set.empty colorIdentity . (\x -> Game.printingOf x gs) . fst) cards)
 
 -- | CR 903.4: a card's colour identity, the colours of the mana symbols in its
 -- mana cost and rules text, of its colour indicator and of its colour-defining
@@ -519,7 +519,7 @@ definedColors chosen defined =
 -- designated card is, so a copy of a commander and another deck's copy of its
 -- card made no choice (CR 607.5a).
 chosenColorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Color.Color
-chosenColorOf oid gs = commanderCardOf oid gs >>= (`Game.printingOf` gs) . fst >>= Printing.chosenColor
+chosenColorOf oid gs = commanderCardOf oid gs >>= (\x -> Game.printingOf x gs) . fst >>= Printing.chosenColor
 
 -- | CR 903.10a / CR 704.6c: "a player who's been dealt 21 or more combat damage
 -- by the same commander over the course of the game loses the game". The

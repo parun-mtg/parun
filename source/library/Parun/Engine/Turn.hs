@@ -261,7 +261,7 @@ hasTurnRunning gs pid = any (\(active, _) -> sharesTurn gs active pid) (runningT
 -- means"); `own` is turnScopeAdmits' own.
 duringRunningTurn :: (PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]) -> GameState.GameState -> Maybe PhaseSelector.PhaseSelector -> TurnScope.TurnScope -> PlayerId.PlayerId -> Bool
 duringRunningTurn named gs window scope own =
-  any (\(active, phase) -> maybe True (`inWindow` phase) window && turnScopeAdmits named gs scope active own) (runningTurns gs)
+  any (\(active, phase) -> maybe True (\x -> inWindow x phase) window && turnScopeAdmits named gs scope active own) (runningTurns gs)
 
 -- | CR 103.1 / glossary "Starting Player": is the turn being worked the game's
 -- first, the starting player's, numbered 1 at setup? In Grand Melee the other

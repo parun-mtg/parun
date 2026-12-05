@@ -674,8 +674,8 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         stickered = stickerOn pikerId parent
         placed = foldMap (Foldable.toList . fmap StickerPlacement.sticker . Object.stickers) (Game.lookupObject pikerId stickered)
         sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice stickered) (Setup.startGameFromCards S.performer Set.empty)
-    Spec.assertEqWith s "the main game has one sticker on the Piker, used up" (fmap (`List.elem` Sticker.available S.alice art stickered) placed) [False]
-    Spec.assertEqWith s "CR 730.4 the subgame offers it again" (fmap (`List.elem` Sticker.available S.alice art sub) placed) [True]
+    Spec.assertEqWith s "the main game has one sticker on the Piker, used up" (fmap (\x -> List.elem x (Sticker.available S.alice art stickered)) placed) [False]
+    Spec.assertEqWith s "CR 730.4 the subgame offers it again" (fmap (\x -> List.elem x (Sticker.available S.alice art sub)) placed) [True]
   Spec.it s "CR 123.3 a stickered card changing owners frees its sticker for its first owner" $ do
     sheets <- committedSheets dataRoot
     piker <- S.printingOf s registry "Goblin Piker"
@@ -684,9 +684,9 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         stickered = stickerOn pikerId board
         placed = foldMap (Foldable.toList . fmap StickerPlacement.sticker . Object.stickers) (Game.lookupObject pikerId stickered)
         changed = Game.setOwner pikerId S.bob stickered
-    Spec.assertEqWith s "on alice's card, it is used up" (fmap (`List.elem` Sticker.available S.alice art stickered) placed) [False]
+    Spec.assertEqWith s "on alice's card, it is used up" (fmap (\x -> List.elem x (Sticker.available S.alice art stickered)) placed) [False]
     Spec.assertEqWith s "the Piker keeps it" (stickerKindsOn pikerId changed) [StickerKind.Art]
-    Spec.assertEqWith s "CR 123.3 on bob's card, alice may choose it again" (fmap (`List.elem` Sticker.available S.alice art changed) placed) [True]
+    Spec.assertEqWith s "CR 123.3 on bob's card, alice may choose it again" (fmap (\x -> List.elem x (Sticker.available S.alice art changed)) placed) [True]
   -- Tug of War's rulings (2022-10-07) over CR 123.5: its owner "removes all
   -- stickers from it" going in, and "No counters, stickers, or other effects
   -- from the subgame move back into the main game".
@@ -708,7 +708,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         Spec.assertEqWith s "the commander took a sticker in the main game" (stickerKindsOn commander stickered) [StickerKind.Art]
         Spec.assertEqWith s "CR 730.2c it is in the subgame's command zone" (Set.toList (GameState.command sub)) [commander]
         Spec.assertEqWith s "with no sticker" (stickerKindsOn commander sub) []
-        Spec.assertEqWith s "CR 123.3 which is free to use again there" (fmap (`List.elem` Sticker.available S.alice art sub) placed) [True]
+        Spec.assertEqWith s "CR 123.3 which is free to use again there" (fmap (\x -> List.elem x (Sticker.available S.alice art sub)) placed) [True]
         Spec.assertEqWith s "it took a sticker in the subgame" (stickerKindsOn commander stickeredInSub) [StickerKind.Art]
         Spec.assertEqWith s "CR 730.5c it is back in the main game's command zone" (Set.toList (GameState.command back)) [commander]
         Spec.assertEqWith s "with neither game's sticker" (stickerKindsOn commander back) []
@@ -1351,7 +1351,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
                 slot <- S.spellTargetSlot printing
                 knightId <- Maybe.listToMaybe (arrivals board after)
                 pure (Set.member (Recipient.ToCreature knightId) (Target.legalRecipients StackObjectKind.Spell (Just S.bob) spellId slot after))
-           in (aimable shockId shock, aimable boltId bolt, foldMap (`stickerKindsOn` after) (arrivals board after), asked)
+           in (aimable shockId shock, aimable boltId bolt, foldMap (\x -> stickerKindsOn x after) (arrivals board after), asked)
     Spec.assertEqWith s "CR 702.16b Slimy: Shock can't target it, Lightning Bolt can" (entered (Just slimy)) (Just False, Just True, [StickerKind.Name], 1)
     Spec.assertEqWith s "CR 123.3 declined: no sticker, and Shock can target it" (entered Nothing) (Just True, Just True, [], 1)
   -- Inferno's I against Illusion's and Night's, both sharing the board's
@@ -1703,7 +1703,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         ((_, after), offered) = State.runState (Engine.runGame recording board (S.cast S.alice spellId >> Stack.resolveTop)) []
         graveyard = Game.zoneMembers Zone.Graveyard S.alice after
     Spec.assertEqWith s "CR 123.8 only the Hill Giant card is a target, so nobody was asked" offered []
-    Spec.assertEqWith s "CR 123.8 the Giant left the graveyard and the Bears did not" (giantCard `elem` graveyard, bearsCard `elem` graveyard) (False, True)
+    Spec.assertEqWith s "CR 123.8 the Giant left the graveyard and the Bears did not" (elem giantCard graveyard, elem bearsCard graveyard) (False, True)
   -- Review Focus 5's second half; CLAUDE.md's Clone tripwire for both grants.
   Spec.it s "CR 123.1/707.2 a Clone of a stickered Grizzly Bears is a 2/2 that does not fly" $ do
     sheets <- committedSheets dataRoot
@@ -2161,7 +2161,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
               slot = SlotName.MkSlotName (Text.pack "melding")
               bound = Map.singleton slot (Set.fromList [Recipient.ToObject rId, Recipient.ToObject vId])
               after = S.runPure S.identityAnswer placed (Resolve.applyEffect S.noSource S.noSource S.alice bound Map.empty (Effect.Meld (Meld.MkMeld (ObjectRef.InSlot slot) (Printing.card giant) EntryRiders.defaultValue)))
-           in (List.find (`Set.notMember` GameState.battlefield placed) (Set.toList (GameState.battlefield after)), after)
+           in (List.find (\x -> Set.notMember x (GameState.battlefield placed)) (Set.toList (GameState.battlefield after)), after)
         pt (mHost, g) = fmap (\h -> (Projection.powerOf h g, Projection.toughnessOf h g)) mHost
         -- Rats then Scavengers, the later on the Scavengers: 1/4.
         bNumbers = Just (Just 1, Just 4) :: Maybe (Maybe Integer, Maybe Integer)
@@ -2170,7 +2170,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.5a Chittering Host has both stickers" (fmap (\h -> length (stickerKindsOn h melded_)) hosts) [2]
     Spec.assertEqWith s "CR 613.7k the later sticker sets its P/T" (pt (meldExiled (True, otterFiveOne) (False, minotaurOneFour))) bNumbers
     Spec.assertEqWith s "and the other way round" (pt (meldExiled (False, minotaurOneFour) (True, otterFiveOne))) aNumbers
-    Spec.assertEqWith s "the Rats and the Scavengers left the battlefield" (filter (`Set.member` GameState.battlefield melded_) [ratsId, scavId]) []
+    Spec.assertEqWith s "the Rats and the Scavengers left the battlefield" (filter (\x -> Set.member x (GameState.battlefield melded_)) [ratsId, scavId]) []
   -- Wicker Picker; alice casts Cubwarden for its mutate cost onto her Grizzly
   -- Bears, sticker-kicking it with Otter's 5/1.
   Spec.it s "CR 123.5b the mutating Cubwarden spell's P/T sticker is on the merged permanent" $ do

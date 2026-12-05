@@ -1396,7 +1396,7 @@ suturedGhoulSpec s registry = Spec.describe s "Sutured Ghoul" $ do
     swamp <- S.printingOf s registry "Swamp"
     let (gs, held) = S.handOne ghoul (snd (S.addGraveyardCard bear S.alice (S.landsInPlay swamp 7)))
         after = S.runPure exilingEveryOffer gs (S.cast S.alice held >> Stack.resolveTop >> Engine.settleForPriority)
-    Spec.assertEqWith s "the Ghoul is a 2/2 off the exiled Bear" (fmap (`S.powerToughnessOf` after) (newestNamed "Sutured Ghoul" after)) (Just (Just (2, 2)))
+    Spec.assertEqWith s "the Ghoul is a 2/2 off the exiled Bear" (fmap (\x -> S.powerToughnessOf x after) (newestNamed "Sutured Ghoul" after)) (Just (Just (2, 2)))
     Spec.assertEqWith s "and the Bear is in exile" (length (exiledNamed "Runeclaw Bear" after)) 1
 
 -- Answer the as-enters exile with every card offered, so what was offered is
@@ -1411,7 +1411,7 @@ exilingEveryOffer p = case p of
 -- assertion also says HOW MANY such objects there were: a doubling that somehow
 -- left two is a different failure from one that doubled wrong.
 boxesOfNamed :: String -> GameState.GameState -> [Maybe (Integer, Integer)]
-boxesOfNamed name gs = fmap (`S.powerToughnessOf` gs) (Scenario.namedObjects Existence.Live (CardName.MkCardName (Text.pack name)) gs)
+boxesOfNamed name gs = fmap (\x -> S.powerToughnessOf x gs) (Scenario.namedObjects Existence.Live (CardName.MkCardName (Text.pack name)) gs)
 
 -- Unleash Fury ({1}{R} Instant -- "Double the power of target creature until end
 -- of turn", Oracle text verified against Scryfall 2026-09-10).

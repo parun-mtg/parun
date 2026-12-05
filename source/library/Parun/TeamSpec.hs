@@ -437,7 +437,7 @@ sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
               (_, withAlice) = S.addPermanent piker S.alice (S.attachTo aura (Recipient.ToPlayer S.carol) withCurse)
               (_, board) = S.addPermanent piker S.bob withAlice
               after = S.runCombat (S.attackTo S.carol) board
-           in fmap (`S.lifeOf` after) [S.alice, S.bob, S.carol, S.dave]
+           in fmap (\x -> S.lifeOf x after) [S.alice, S.bob, S.carol, S.dave]
     Spec.assertEqWith s "CR 508.3b one trigger: dave, alice and bob each gained 2" (run sharedTurns) [Just 22, Just 22, Just 16, Just 22]
     Spec.assertEqWith s "without the option only alice attacked" (run id) [Just 22, Just 20, Just 18, Just 22]
   -- CR 727.4 / 805.2: the same choice for the initiative, and the taker ventures
@@ -448,7 +448,7 @@ sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
           let board = S.withInitiative S.carol (InitiativeSpec.owningUndercity undercity [S.alice, S.bob, S.carol, S.dave] (option (daveAliceTeams S.fourPlayerGame)))
               (chosen, gone) = departNaming S.dave S.carol board
               settled = InitiativeSpec.resolveAll InitiativeSpec.answering gone
-           in (fmap (`InitiativeSpec.dungeonNamesOf` settled) [S.alice, S.dave], GameState.initiative gone, chosen)
+           in (fmap (\x -> InitiativeSpec.dungeonNamesOf x settled) [S.alice, S.dave], GameState.initiative gone, chosen)
         (dungeons, holder, asked) = run sharedTurns
         (dungeonsAlone, holderAlone, askedAlone) = run id
     Spec.assertEqWith s "dave ventured into Undercity, alice did not" dungeons [[], ["\"Undercity\""]]

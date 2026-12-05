@@ -763,7 +763,7 @@ spec s registry = Spec.describe s "Mutate" $ do
           Prompt.OrderTimestamps _ pid oids | Just pid == who -> reverse (zipWith const [0 ..] oids)
           _ -> S.identityAnswer p
         dead who = S.runPure (reversingFor who) withLeyline (Event.destroy Settle.none Regenerability.Regenerable [cat] >> Engine.settleForPriority)
-        stamps gs = fmap Object.timestamp (Maybe.mapMaybe (`Game.lookupObject` gs) (Set.toAscList (GameState.exile gs)))
+        stamps gs = fmap Object.timestamp (Maybe.mapMaybe (\x -> Game.lookupObject x gs) (Set.toAscList (GameState.exile gs)))
         canonical = dead Nothing
         reversed = dead (Just S.bob)
     Spec.assertEqWith s "setup: both Cubwardens sit under the Cat" (length (filter (== CardName.MkCardName (Text.pack "Cubwarden")) (componentNames cat withLeyline))) 2
@@ -1061,7 +1061,7 @@ mergingWith answer board spellId =
 mutatingAt :: MutateSide.MutateSide -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 mutatingAt side host p = case p of
   Prompt.ChooseCost _ _ _ candidates _ _ ->
-    Maybe.fromMaybe (Cost.firstOffered candidates) (List.find ((`elem` [Just mutateCost, Just graftCost]) . Cost.Type.mana . CandidateCost.cost) candidates)
+    Maybe.fromMaybe (Cost.firstOffered candidates) (List.find ((\x -> elem x [Just mutateCost, Just graftCost]) . Cost.Type.mana . CandidateCost.cost) candidates)
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just host) . Recipient.objectOf) . snd) sets
   Prompt.ChooseMutateSide {} -> side
   _ -> S.identityAnswer p
@@ -1184,7 +1184,7 @@ departureRevealNames :: GameState.GameState -> [Set.Set CardName.CardName]
 departureRevealNames gs =
   do
     GameEvent.Revealed r <- S.eventsOf gs
-    Monad.guard (Revealed.cause r `elem` [RevealCause.LeavingFaceDown, RevealCause.LeavingFaceDownComponent])
+    Monad.guard (elem (Revealed.cause r) [RevealCause.LeavingFaceDown, RevealCause.LeavingFaceDownComponent])
     pure (PC.names (Revealed.characteristics r))
 
 -- Each CR 708.9 departure reveal on the log: revealer, object, and cause.
@@ -1192,5 +1192,5 @@ departureReveals :: GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectI
 departureReveals gs =
   do
     GameEvent.Revealed r <- S.eventsOf gs
-    Monad.guard (Revealed.cause r `elem` [RevealCause.LeavingFaceDown, RevealCause.LeavingFaceDownComponent])
+    Monad.guard (elem (Revealed.cause r) [RevealCause.LeavingFaceDown, RevealCause.LeavingFaceDownComponent])
     pure (Revealed.player r, Revealed.card r, Revealed.cause r)

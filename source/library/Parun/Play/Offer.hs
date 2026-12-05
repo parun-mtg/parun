@@ -148,7 +148,7 @@ optionName naming view reply = case reply of
   R.Text t
     | Maybe.isJust (objectOf reply) -> listedName naming view reply
     | otherwise -> tagName t
-  R.Array [R.Text tag, _] | tag `elem` fmap Text.pack ["Player", "Planeswalker", "Battle"] -> recipientName naming view reply
+  R.Array [R.Text tag, _] | elem tag (fmap Text.pack ["Player", "Planeswalker", "Battle"]) -> recipientName naming view reply
   R.Array xs -> Text.intercalate (Text.pack ", ") (fmap (optionName naming view) xs)
   -- A damage event (Parun.Play.PromptOffer.damageEvent Protocol.namer).
   R.Object _
@@ -213,7 +213,7 @@ plainName reply =
         R.Array xs -> concatMap go xs
         R.Object pairs
           | Just (R.Text tag) <- lookup (Text.pack "type") pairs ->
-              (Monad.guard (tag `notElem` fmap Text.pack ["Fixed", "And", "Literal", "Exactly"]) *> [Text.toLower (Wording.spaced tag)])
+              (Monad.guard (notElem tag (fmap Text.pack ["Fixed", "And", "Literal", "Exactly"])) *> [Text.toLower (Wording.spaced tag)])
                 <> foldMap go (lookup (Text.pack "value") pairs)
           | otherwise -> concatMap (go . snd) pairs
    in Text.unwords (filter (not . Text.null) (go reply))
@@ -263,7 +263,7 @@ actionSubject view action = Monad.mplus (Protocol.field "name" action >>= textOf
 distinct :: PlayerView.PlayerView -> [R.Reply] -> [(Integer, R.Reply)]
 distinct view =
   let keep (keys, kept) (i, option) = case key option of
-        Just k | k `elem` keys -> (keys, kept)
+        Just k | elem k keys -> (keys, kept)
         k -> (maybe keys (: keys) k, (i, option) : kept)
       held =
         Map.fromList
@@ -275,8 +275,8 @@ distinct view =
           )
       key option = do
         kind <- Protocol.field "action" option >>= textOf
-        Monad.guard (kind `elem` fmap Text.pack ["PlayLand", "Cast", "Plot"])
-        o <- Protocol.field "object" option >>= objectOf >>= (`Map.lookup` held)
+        Monad.guard (elem kind (fmap Text.pack ["PlayLand", "Cast", "Plot"]))
+        o <- Protocol.field "object" option >>= objectOf >>= (\x -> Map.lookup x held)
         pairs <- case option of
           R.Object pairs -> Just pairs
           _ -> Nothing
@@ -316,7 +316,7 @@ manaSource reply = do
 onlyPass :: R.Reply -> Maybe Integer
 onlyPass offer = do
   kinds <- Protocol.arrayOf offer >>= mapM (Protocol.field "action" >=> textOf)
-  Monad.guard (all (`elem` [Text.pack "Pass", Text.pack "ActivateManaAbility"]) kinds)
+  Monad.guard (all (\x -> elem x [Text.pack "Pass", Text.pack "ActivateManaAbility"]) kinds)
   fmap toInteger (List.elemIndex (Text.pack "Pass") kinds)
 
 -- | CR 601.2g: the next source auto taps, and the colors it is tapped for
@@ -337,7 +337,7 @@ autoSource view offer = do
   let wanted = Set.fromList colored
       makes (_, yields) = Set.fromList (concat yields)
       fewest by = Maybe.listToMaybe . List.sortOn by
-      aimed (source, _) = maybe False (`Set.member` aimedAt view) (objectOf source)
+      aimed (source, _) = maybe False (\x -> Set.member x (aimedAt view)) (objectOf source)
   source <-
     if not (Set.null wanted)
       then fewest (\s -> (Set.size (Set.intersection wanted (makes s)), Set.size (makes s), aimed s, forgone view (fst s))) (filter (not . Set.disjoint wanted . makes) sources)
@@ -358,7 +358,7 @@ aimedAt view = Set.fromList (foldMap (Maybe.mapMaybe Recipient.objectOf . Object
 -- and how many of its activated abilities are not mana abilities (CR 605.1a).
 -- A source the view does not show gives up nothing it can tell.
 forgone :: PlayerView.PlayerView -> R.Reply -> (Bool, Bool, Int)
-forgone view source = case objectOf source >>= (`Map.lookup` Wording.objects view) of
+forgone view source = case objectOf source >>= (\x -> Map.lookup x (Wording.objects view)) of
   Nothing -> (False, False, 0)
   Just o ->
     ( Wording.isA CardType.Creature o,
@@ -465,7 +465,7 @@ unitName unit =
                  [Text.pack "restricted"]
              )
           <> (Monad.guard (Maybe.isJust (ManaUnit.rider unit) || Maybe.isJust (ManaUnit.spendTrigger unit)) *> [Text.pack "with an effect when spent"])
-      article noun = (if Text.take 1 noun `elem` fmap Text.singleton "aeiou" then Text.pack "an " else Text.pack "a ") <> noun
+      article noun = (if elem (Text.take 1 noun) (fmap Text.singleton "aeiou") then Text.pack "an " else Text.pack "a ") <> noun
    in Text.pack "{" <> Wording.manaType (ManaUnit.manaType unit) <> Text.pack "}" <> (if null notes then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") notes <> Text.pack ")")
 
 -- | A mana source as an offer names it, beside the mana types of each yield.
@@ -579,7 +579,7 @@ fillAmounts caps =
       entry item typed = case item of
         R.Array [key, value] ->
           let (filled, rest) = go value typed
-           in (if filled `elem` [R.Number 0, R.Array []] then Nothing else Just (R.Array [key, filled]), rest)
+           in (if elem filled [R.Number 0, R.Array []] then Nothing else Just (R.Array [key, filled]), rest)
         _ -> (Nothing, typed)
       swap (a, b) = (b, a)
    in fst . go caps
@@ -613,7 +613,7 @@ told naming view self offer =
         _ -> Nothing
    in case offer of
         R.Object pairs ->
-          fmap (\(key, reply) -> label key <> Text.pack ": " <> value key reply) (filter (\(key, reply) -> (key `notElem` fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind"]) && (reply /= R.Array [])) pairs)
+          fmap (\(key, reply) -> label key <> Text.pack ": " <> value key reply) (filter (\(key, reply) -> notElem key (fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind"]) && (reply /= R.Array [])) pairs)
         _ -> []
 
 -- | A value as an offer spells it.
@@ -627,9 +627,9 @@ wordSwap :: R.Reply -> Maybe ([(R.Reply, Text.Text)], [(R.Reply, Text.Text)])
 wordSwap offer = do
   families <- Protocol.field "families" offer >>= decoded (Common.set Codec.WordFamily.codec)
   let forbidden = Maybe.fromMaybe Set.empty (Protocol.field "forbidden" offer >>= decoded (Common.set Codec.TextWord.codec))
-      words' = filter (\w -> any (`TextWord.Engine.choosable` w) families) TextWord.Engine.everyWord
+      words' = filter (\w -> any (\x -> TextWord.Engine.choosable x w) families) TextWord.Engine.everyWord
       option w = (encoded Codec.TextWord.codec w, wordName w)
-  pure (fmap option words', fmap option (filter (`Set.notMember` forbidden) words'))
+  pure (fmap option words', fmap option (filter (\x -> Set.notMember x forbidden) words'))
 
 -- | Whether a ChooseWordSwap offer lets this pair stand (CR 612.2): both words
 -- one family's, and the new one not forbidden (Parun.Engine.TextWord.swappable).

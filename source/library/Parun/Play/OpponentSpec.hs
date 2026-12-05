@@ -27,7 +27,7 @@ spec s = Spec.describe s "Parun.Play.Opponent" $ do
           rising xs = and (zipWith (<) xs (drop 1 xs))
           ordered :: (Stack.HasCallStack) => SearchBudget.SearchBudget -> m ()
           ordered base = do
-            let budgets = fmap (`Opponent.budgetAt` base) levels
+            let budgets = fmap (\z -> Opponent.budgetAt z base) levels
             Spec.assertBool s (rising (fmap (negate . toInteger . SearchBudget.mistakes) budgets)) ("fewer mistakes each level up: " <> show (fmap SearchBudget.mistakes budgets))
             Spec.assertEq s (fmap SearchBudget.samples budgets) (List.sort (fmap SearchBudget.samples budgets))
       ordered PlayOptions.budget
@@ -36,7 +36,7 @@ spec s = Spec.describe s "Parun.Play.Opponent" $ do
     Spec.it s "keeps how far a playout looks" $ do
       let base = PlayOptions.budget
           reach b = (SearchBudget.turns b, SearchBudget.prompts b, SearchBudget.candidates b, SearchBudget.playout b)
-      Spec.assertEq s (fmap (reach . (`Opponent.budgetAt` base)) [minBound .. maxBound :: Difficulty.Difficulty]) (reach base <$ [minBound .. maxBound :: Difficulty.Difficulty])
+      Spec.assertEq s (fmap (reach . (\z -> Opponent.budgetAt z base)) [minBound .. maxBound :: Difficulty.Difficulty]) (reach base <$ [minBound .. maxBound :: Difficulty.Difficulty])
 
     Spec.it s "plays the hardest as parun play's bot and parun match's search bot play unless told otherwise" $ do
       Spec.assertEq s (Opponent.budgetAt Difficulty.MkHard PlayOptions.budget) PlayOptions.budget
@@ -44,11 +44,11 @@ spec s = Spec.describe s "Parun.Play.Opponent" $ do
 
     Spec.it s "plays out every level by the polar policy unless told otherwise" $ do
       let levels = [minBound .. maxBound] :: [Difficulty.Difficulty]
-      Spec.assertEq s (fmap (SearchBudget.playout . (`Opponent.budgetAt` PlayOptions.budget)) levels) (Playout.Polar <$ levels)
-      Spec.assertEq s (fmap (SearchBudget.playout . (`Opponent.budgetAt` MatchOptions.budget)) levels) (Playout.Polar <$ levels)
+      Spec.assertEq s (fmap (SearchBudget.playout . (\z -> Opponent.budgetAt z PlayOptions.budget)) levels) (Playout.Polar <$ levels)
+      Spec.assertEq s (fmap (SearchBudget.playout . (\z -> Opponent.budgetAt z MatchOptions.budget)) levels) (Playout.Polar <$ levels)
 
     Spec.it s "sets every mistake rate a percent" $ do
-      Spec.assertBool s (all ((<= (100 :: Natural.Natural)) . SearchBudget.mistakes . (`Opponent.budgetAt` MatchOptions.budget)) [minBound .. maxBound :: Difficulty.Difficulty]) "every rate a percent"
+      Spec.assertBool s (all ((<= (100 :: Natural.Natural)) . SearchBudget.mistakes . (\z -> Opponent.budgetAt z MatchOptions.budget)) [minBound .. maxBound :: Difficulty.Difficulty]) "every rate a percent"
 
   Spec.describe s "weightsOf" $ do
     Spec.it s "weighs balanced as the neutral weights, every persona apart" $ do

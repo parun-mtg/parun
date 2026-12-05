@@ -246,7 +246,7 @@ card value = do
   case Text.unpack oracleCard of
     -- A scheme card (CR 314) is one face too, as is a plane or phenomenon
     -- card (CR 311, CR 312), which mtgish calls planar.
-    kind | kind `elem` ["Card", "Scheme", "Planar"] -> do
+    kind | elem kind ["Card", "Scheme", "Planar"] -> do
       f <- readFace [] pairs
       pure Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = f :| []}
     -- Its modifiers are CANDIDATES' ('Ingest.reprint'), as its type line is.
@@ -810,7 +810,7 @@ trigger n =
               else
                 if elem Oracle.Target.selfSlot slots
                   then Nothing
-                  else Just (NonEmpty.appendList a (NonEmpty.filter (`notElem` a) b))
+                  else Just (NonEmpty.appendList a (NonEmpty.filter (\x -> notElem x a) b))
       rollsPlanarDie face = do
         relation <- Node.argument n >>= players
         Monad.unless (relation == PlayerRelation.You) (Node.untranslated n)

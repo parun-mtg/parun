@@ -95,7 +95,7 @@ looksAt pid oid gs looker = case looker of
 -- nothing else, so it asks `exiledWith`, which answers only one on the
 -- battlefield.
 exilerController :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
-exilerController oid gs = exiledWith oid gs >>= (`View.controllerOf` gs)
+exilerController oid gs = exiledWith oid gs >>= (\x -> View.controllerOf x gs)
 
 -- | CR 607.2a: the permanent a card is exiled with, while that permanent is
 -- still on the battlefield as the object that exiled it (CR 400.7); a spell's

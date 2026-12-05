@@ -346,7 +346,7 @@ untapAll actives = do
               (UntapHold.DuringOthersSteps _, named) <- UntapRestriction.gathered (Projection.projectAll gs) others gs
               pure named
           )
-      untapping = concatMap fst determined <> filter (`Set.member` extended) others
+      untapping = concatMap fst determined <> filter (\x -> Set.member x extended) others
       held = concatMap snd determined
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
       unexert obj = obj {Object.exertedBy = foldr Set.delete (Object.exertedBy obj) actives}
@@ -373,7 +373,7 @@ untapAll actives = do
       let untapped = foldr (Map.adjust countDown) (foldr Event.writeUntappedIn (GameState.objects live) survivors) held
        in live
             { GameState.objects =
-                if any (\obj -> any (`Set.member` Object.exertedBy obj) actives) untapped
+                if any (\obj -> any (\x -> Set.member x (Object.exertedBy obj)) actives) untapped
                   then Map.map unexert untapped
                   else untapped
             }
@@ -434,18 +434,18 @@ determineUntap pid = do
   -- no source of its own to name (Contraption.crank's reading).
   let capped oid = any (Set.member oid . snd) caps
       offered = filter (\oid -> tapped oid && (Set.member oid elective || capped oid)) allowed
-      overflows = any (\(n, counted) -> Natural.length (filter (`Set.member` counted) offered) > n) caps
+      overflows = any (\(n, counted) -> Natural.length (filter (\x -> Set.member x counted) offered) > n) caps
       -- The tightest cap counting every offered permanent bounds any answer.
       ceiling_ = case ( do
                           (n, counted) <- caps
-                          Monad.guard (all (`Set.member` counted) offered)
+                          Monad.guard (all (\x -> Set.member x counted) offered)
                           pure n
                       ) of
         [] -> Nothing
         ns -> Just (minimum ns)
   untapping <- case offered of
     first : _
-      | overflows || any (`Set.member` elective) offered -> do
+      | overflows || any (\x -> Set.member x elective) offered -> do
           chosen <- Game.choose (Prompt.ChooseAnyNumber (Decide.deciderFor pid gs) pid first AnyNumberOf.ToUntap offered ceiling_ Seq.empty)
           let settled = UntapRestriction.settle caps elective offered chosen
           pure (filter (\oid -> List.notElem oid offered || Set.member oid settled) allowed)
@@ -573,8 +573,8 @@ discardToHandSize pid = do
         chosen <- Game.choose (Prompt.ChooseDiscard decider pid held (Int.toNaturalSaturating excess) Seq.empty)
         -- Filtered, deduplicated and completed from the hand, the CR 701.9b
         -- discard's posture: a short answer still discards down (CR 514.1).
-        let valid = ListUtils.nubOrd (filter (`List.elem` held) chosen)
-            filler = filter (`List.notElem` valid) held
+        let valid = ListUtils.nubOrd (filter (\x -> List.elem x held) chosen)
+            filler = filter (\x -> List.notElem x valid) held
             toDiscard = take excess (valid <> filler)
         -- CR 701.9a, through the shared discard funnel, so it records a discard
         -- for a rule 701.9a trigger -- then a trigger waiting during the cleanup
@@ -629,7 +629,7 @@ runTurnBasedActions phase = do
   -- CR 805.6 lets the team order its members' untap and discard choices; seat
   -- order stands in, since each chooses only among their own objects and the
   -- actions happen together.
-  primary <- State.gets (`Game.primaryOf` active)
+  primary <- State.gets (\x -> Game.primaryOf x active)
   live <- State.gets (\gs -> filter (\pid -> List.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs))
   case phase of
     Phase.Beginning BeginningStep.Untap -> do
@@ -669,7 +669,7 @@ runTurnBasedActions phase = do
       others <- State.gets (\gs -> filter (not . Turn.isActive gs) (Game.apnapOrder gs))
       let settle = Resolve.settleWith playSubgame
           draw pid = do
-            isActive <- State.gets (`Turn.isActive` pid)
+            isActive <- State.gets (\x -> Turn.isActive x pid)
             if isActive
               then Event.drawForTurn settle (DrawKind.TurnBased pid) pid
               else do
@@ -1013,7 +1013,7 @@ placeChosen pending = do
   let controller = PendingTrigger.controller pending
       holding r = TurnRegisters.turnResume r == TurnResume.InWindow && TurnRegisters.priority r == Just controller
       held = Map.keys (Map.filter holding (GameState.parkedTurns gs))
-      caused = any ((`Set.member` TurnRegisters.stackCaused (GameState.turn gs)) . LoggedEvent.group) (PendingTrigger.firedBy pending)
+      caused = any ((\x -> Set.member x (TurnRegisters.stackCaused (GameState.turn gs))) . LoggedEvent.group) (PendingTrigger.firedBy pending)
   case Turn.workedMarker gs of
     Just n
       | not (null held) && not caused && List.elem controller (Game.stillPlaying gs) -> do
@@ -1245,7 +1245,7 @@ placeBorne srcId pending = do
         if Modal.selectionSatisfiedBy legal selection answer && all (elem answer) announceable
           then pure (Just answer)
           else
-            let key = Seq.take (Natural.toIntSaturating (Maybe.fromMaybe (Natural.length legal) (Modal.mostOf selection) + 1)) (Seq.filter (`Set.member` legal) answer)
+            let key = Seq.take (Natural.toIntSaturating (Maybe.fromMaybe (Natural.length legal) (Modal.mostOf selection) + 1)) (Seq.filter (\y -> Set.member y legal) answer)
              in if Set.member key rejected
                   then pure Nothing
                   else askModes (Set.insert key rejected)
@@ -1481,7 +1481,7 @@ entryOf pending =
 learnReferenceNames :: Game.Type.Game ()
 learnReferenceNames = do
   gs <- State.get
-  let unasked = Set.filter (`Map.notMember` Bookkeeping.referenceNames (GameState.bookkeeping gs)) (Projection.referenceQueries gs)
+  let unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceNames (GameState.bookkeeping gs))) (Projection.referenceQueries gs)
   Monad.forM_ unasked $ \predicate -> do
     names <- Game.ask (Prompt.ReferenceNames NameReading.OffStack predicate)
     State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.referenceNames = Map.insert predicate (Set.fromList names) (Bookkeeping.referenceNames (GameState.bookkeeping g))}})
@@ -1918,7 +1918,7 @@ priorityDecision handed trail = do
                       -- succession once every still-playing player has, a
                       -- team passing only when all its players do.
                       let passed = Set.insert p (TurnRegisters.passed (GameState.turn gs))
-                          everyone = all (`Set.member` passed) (filter (GrandMelee.eligible gs) (Game.stillPlaying gs))
+                          everyone = all (\x -> Set.member x passed) (filter (GrandMelee.eligible gs) (Game.stillPlaying gs))
                       case chosen of
                         Action.Type.Pass -> do
                           -- modify' over `State.put gs {...}`: `gs` predates
@@ -2516,7 +2516,7 @@ runUnit alone =
                       else resumeAt TurnResume.AtStepEnd
           TurnResume.InWindow
             | alone -> do
-                State.gets (TurnRegisters.loopTrail . GameState.turn) >>= (`priorityDecisions` Nothing)
+                State.gets (TurnRegisters.loopTrail . GameState.turn) >>= (\x -> priorityDecisions x Nothing)
                 keepTrail LoopTrail.empty
                 finishStep
             | otherwise -> do
@@ -3340,7 +3340,7 @@ playSubgame = do
   seated <- State.gets Game.stillPlayingInOrder
   Monad.forM_ seated Event.shuffleLibrary
   -- CR 730.5a: and their supplementary decks.
-  Monad.forM_ seated (\pid -> Monad.forM_ [minBound .. maxBound] (`Game.shuffleSideDeck` pid))
+  Monad.forM_ seated (\pid -> Monad.forM_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
   pure result
 
 -- CR 405.6c / 605.4a: the mana-ability performer every payment the live loop

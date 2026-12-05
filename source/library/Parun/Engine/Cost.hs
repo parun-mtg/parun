@@ -1559,7 +1559,7 @@ permissionKeywords pid oid gs = foldMap ExilePlayPermission.keywords (castPermis
 castPermission :: [Zone.Zone] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe ExilePlayPermission.ExilePlayPermission
 castPermission zones pid oid gs = case Game.lookupObject oid gs of
   Just obj
-    | Object.zone obj `elem` zones,
+    | elem (Object.zone obj) zones,
       permission : _ <- Expiry.openPermissions pid oid gs ->
         Just permission
   _ -> Nothing
@@ -1692,7 +1692,7 @@ readsTargets spell pid oid gs =
 conditionReadsTarget :: ObjectId.ObjectId -> GameState.GameState -> CostReduction.CostReduction -> Bool
 conditionReadsTarget oid gs =
   let targets = foldMap (Map.keysSet . Card.allTargetSlots) (faceCast oid gs)
-   in not . all (Map.null . (`Map.restrictKeys` targets) . Slots.conditionSlots) . CostReduction.condition
+   in not . all (Map.null . (\x -> Map.restrictKeys x targets) . Slots.conditionSlots) . CostReduction.condition
 
 -- The spell's own CR 601.2f cost sentences (selfSentences), as aimingSignature
 -- takes them on the cast road.
@@ -1835,7 +1835,7 @@ plusComponents adjustments cost =
 totalManas :: CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [ManaCost.ManaCost]
 totalManas adjustments =
   let resolutions = adjustmentResolutions adjustments
-   in \manaCost -> concatMap (NonEmpty.toList . fmap snd . (`reductionOrders` manaCost)) resolutions
+   in \manaCost -> concatMap (NonEmpty.toList . fmap snd . (\x -> reductionOrders x manaCost)) resolutions
 
 -- CR 601.2h: Consume Spirit's "Spend only black mana on X", laid onto a cost
 -- `totalled` from `untotalled` (X substituted, CR 601.2f not yet applied): as much
@@ -2333,7 +2333,7 @@ componentDemandGrowsWith slot component =
   let announced = CostAmount.Announced slot
       -- A criterion requiring a measure to reach the variable, which past every
       -- object's measure no choice meets.
-      criterionBounds = any ((`elem` [Comparison.Exactly, Comparison.AtLeast, Comparison.GreaterThan]) . Measures.comparison) (CostAmount.Engine.criterionReads slot component)
+      criterionBounds = any ((\x -> elem x [Comparison.Exactly, Comparison.AtLeast, Comparison.GreaterThan]) . Measures.comparison) (CostAmount.Engine.criterionReads slot component)
    in case component of
         -- CR 119.4: payable only out of a life total at least that large, so a big
         -- enough X refuses.
@@ -2404,7 +2404,7 @@ componentDemandGrowsWith slot component =
         CostComponent.CollectEvidenceOfTargets -> False
         -- A finite pool's total refuses a big enough X, unless the total is a
         -- ceiling.
-        CostComponent.ExileCardsTotalling exile -> ExileCardsTotalling.threshold exile == announced && ExileCardsTotalling.comparison exile `elem` [Comparison.AtLeast, Comparison.Exactly, Comparison.GreaterThan]
+        CostComponent.ExileCardsTotalling exile -> ExileCardsTotalling.threshold exile == announced && elem (ExileCardsTotalling.comparison exile) [Comparison.AtLeast, Comparison.Exactly, Comparison.GreaterThan]
         -- One card per exile out of a finite hand, Sacrifice's reason, criterion
         -- included (Sickening Shoal's "a black card with mana value X").
         CostComponent.ExileCardsFromHand exile -> CardsFromHand.count exile == announced || criterionBounds
@@ -3004,7 +3004,7 @@ pickDistinct question pid pool =
   let go chosen owed
         | owed == 0 = pure (Just (reverse chosen))
         | otherwise = do
-            let left = filter (`notElem` chosen) pool
+            let left = filter (\x -> notElem x chosen) pool
             picked <- case compare (Natural.length left) owed of
               LT -> pure Nothing
               EQ -> pure (Maybe.listToMaybe left)
@@ -3193,8 +3193,7 @@ totallingXs pid oid gs cost =
 -- floor, so that payability is not monotone in X (`totallingXs`)?
 totalReadsX :: ExileCardsTotalling.ExileCardsTotalling keyword -> Bool
 totalReadsX exile =
-  ExileCardsTotalling.threshold exile == CostAmount.Announced Binding.variableX
-    && ExileCardsTotalling.comparison exile `notElem` [Comparison.AtLeast, Comparison.GreaterThan]
+  ExileCardsTotalling.threshold exile == CostAmount.Announced Binding.variableX && notElem (ExileCardsTotalling.comparison exile) [Comparison.AtLeast, Comparison.GreaterThan]
 
 -- Does any component's total (`totalReadsX`)?
 costTotalReadsX :: Cost.Cost Keyword.Type.Keyword -> Bool
@@ -3303,7 +3302,7 @@ linkSubstitutedExiles pid paidFor oid substitutes arrived = do
         s@(Keyword.ExileFromGraveyard _) <- substitutes
         pure s
       printed = foldMap (Keyword.manaSubstitutesFor (ManaSymbol.Generic 0) . Map.keysSet . Face.keywords) (faceCast oid gs)
-  Monad.when (paidFor == Just oid && not (null exiling) && all (`elem` printed) exiling) (linkExiles oid (printedLink pid oid) arrived)
+  Monad.when (paidFor == Just oid && not (null exiling) && all (\x -> elem x printed) exiling) (linkExiles oid (printedLink pid oid) arrived)
 
 -- The link an ability printed on the spell `oid` that `pid` pays for makes (CR
 -- 607.2q).
@@ -3321,8 +3320,8 @@ exileLink pid oid ability acquisition = ExileLink.MkExileLink {ExileLink.source 
 linkExiles :: ObjectId.ObjectId -> ExileLink.ExileLink -> [ObjectId.ObjectId] -> Game.Type.Game ()
 linkExiles oid link arrived = do
   gs <- State.get
-  let exiled = filter (`Set.member` GameState.exile gs) arrived
-  Monad.unless (null exiled) (State.put (Expiry.sweep (Expiry.ExiledWith oid) gs {GameState.exiledWith = foldr (`Map.insert` link) (GameState.exiledWith gs) exiled}))
+  let exiled = filter (\x -> Set.member x (GameState.exile gs)) arrived
+  Monad.unless (null exiled) (State.put (Expiry.sweep (Expiry.ExiledWith oid) gs {GameState.exiledWith = foldr (\x -> Map.insert x link) (GameState.exiledWith gs) exiled}))
 
 -- CR 607.2q: whether a cost component paid for the spell `oid` is one an ability
 -- printed on its card states -- an additional cost, a choice, an alternative
@@ -3634,7 +3633,7 @@ tapCreatureTypes candidate gs = Set.filter Subtype.isCreatureType (Filter.subtyp
 -- CR 205.3m: do these permanents hold one creature type in common? False for
 -- none at all, since no type is held.
 shareACreatureType :: [ObjectId.ObjectId] -> GameState.GameState -> Bool
-shareACreatureType chosen gs = case fmap (`tapCreatureTypes` gs) chosen of
+shareACreatureType chosen gs = case fmap (\x -> tapCreatureTypes x gs) chosen of
   [] -> False
   first : rest -> not (Set.null (List.foldl' Set.intersection first rest))
 
@@ -4951,7 +4950,7 @@ fixComputed :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameSt
 fixComputed slots gs component
   | targetComputed component =
       let permanents = Set.filter (\candidate -> Game.zoneOf candidate gs == Just Zone.Battlefield) (Set.unions (Map.elems (Binding.objectsOfSlots slots)))
-       in CostComponent.CollectEvidence (CostAmount.Fixed (Integer.toNaturalSaturating (sum (fmap (`evidenceValue` gs) (Set.toList permanents)))))
+       in CostComponent.CollectEvidence (CostAmount.Fixed (Integer.toNaturalSaturating (sum (fmap (\x -> evidenceValue x gs) (Set.toList permanents)))))
   | otherwise = component
 
 -- fixComputed over a whole cost. Urgent Necropsy's ruling locks its X in once
@@ -5769,8 +5768,8 @@ aimingSignature sentences pid oid gs cost =
               computed = any targetComputed (Cost.components cost)
               ofObject r f = maybe 0 f (Recipient.objectOf r)
               self r = fmap (\w -> ofObject r (\o -> toInteger (fromEnum (Filter.matches context (Projection.viewOfObject o gs) w)))) wanted
-              claimed r = concatMap (\c -> [ofObject r (toInteger . fromEnum . (`Set.member` Claim.Type.pool c)), maybe 0 (\t -> ofObject r (\o -> Map.findWithDefault 0 o (Threshold.amounts t))) (Claim.thresholdOf c)]) claims
-              evidence r = if computed then [ofObject r (\o -> toInteger (fromEnum (Game.zoneOf o gs == Just Zone.Battlefield))), ofObject r (`evidenceValue` gs)] else []
+              claimed r = concatMap (\c -> [ofObject r (toInteger . fromEnum . (\x -> Set.member x (Claim.Type.pool c))), maybe 0 (\t -> ofObject r (\o -> Map.findWithDefault 0 o (Threshold.amounts t))) (Claim.thresholdOf c)]) claims
+              evidence r = if computed then [ofObject r (\o -> toInteger (fromEnum (Game.zoneOf o gs == Just Zone.Battlefield))), ofObject r (\x -> evidenceValue x gs)] else []
               axes = Set.fromList (fmap Claim.Type.axis claims)
               effects = PlayerEffect.applying pid gs
               capacity = Mana.supplyCapacity (midPayment (manaActivationsGiven effects))
@@ -5789,7 +5788,7 @@ aimingSignature sentences pid oid gs cost =
                     pure (source, supply)
               -- The yield's OWN claims, narrowed per sacrifice candidate where the
               -- supply prices one (Mana.manaSuppliesGiven's fourth element).
-              relevant (_, _, _, own) = filter ((`Set.member` axes) . Claim.Type.axis) (Activations.claims own)
+              relevant (_, _, _, own) = filter ((\x -> Set.member x axes) . Claim.Type.axis) (Activations.claims own)
               -- Is the target in each source's claim pool, one entry per claim for
               -- every target alike, so the lists line up by source. A pool of the
               -- source alone is left out: only that source is in it, and its routes
@@ -6283,7 +6282,7 @@ keepingLibraryActions since snapshot =
                 },
             GameState.bookkeeping = (GameState.bookkeeping snapshot) {Bookkeeping.nextEventGroup = Bookkeeping.nextEventGroup (GameState.bookkeeping since)}
           }
-   in Foldable.foldl' (\g logged -> maybe g (`Event.expose` g) (shownCard logged)) restored kept
+   in Foldable.foldl' (\g logged -> maybe g (\x -> Event.expose x g) (shownCard logged)) restored kept
 
 -- The restore every caller that reverts a failed payment to its own snapshot
 -- performs: `before` with what CR 734.1's last sentence keeps standing, read off
@@ -6595,7 +6594,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
           paySubstitutes substitutes = do
             before <- State.gets GameState.exile
             paid <- payComponents perform moment Nothing slots pid oid (substituteComponents substitutes)
-            arrived <- State.gets (Set.toAscList . (`Set.difference` before) . GameState.exile)
+            arrived <- State.gets (Set.toAscList . (\x -> Set.difference x before) . GameState.exile)
             linkSubstitutedExiles pid announced oid (fmap fst substitutes) arrived
             pure paid
       -- CR 601.2g / 605.3a: no window where the total cost holds no mana payment
@@ -7530,7 +7529,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
       -- the pool. Taken AHEAD of `substituting`, since CR 702.132a's assisting
       -- player pays there and CR 734.1 cancels that payment too, and as the
       -- window shuts, so another payer's window run before `settle` is not in it.
-      shut activated = fmap (`settle` activated) State.get
+      shut activated = fmap (\x -> settle x activated) State.get
       settle :: GameState.GameState -> ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment]) -> Game.Type.Game (Bool, [(Keyword.Substitute, Natural.Type.Natural)], ManaWindow.ManaWindow)
       settle closed (activated, segments) = do
         -- CR 601.2g then the reminder text: the substitutes are offered HERE,
@@ -8330,7 +8329,7 @@ nextPromise oid printed gs =
       -- Past every instance the object can have, for a payment no instance is
       -- left to take.
       spare = PlayerChoice.Promised gift (KeywordInstance.Own (Natural.length paid + Natural.length promised + 1))
-   in Maybe.fromMaybe spare (List.find (`notElem` promised) owed)
+   in Maybe.fromMaybe spare (List.find (\x -> notElem x promised) owed)
 
 -- CR 118.3 asked AGAIN as each component is paid, and not only at the gate: CR
 -- 601.2g's window activates mana abilities before any part is paid and CR 601.2h
@@ -8707,7 +8706,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- this one's duration, so paying spends nothing (Keyword.ninjutsu's reading).
   CostComponent.RevealThis -> pure (Payment.Paid Map.empty)
   CostComponent.DiscardThis cause -> do
-    announcedX <- State.gets (\g -> paidFor >>= (`Game.lookupObject` g) >>= Binding.amountOf Binding.variableX . Object.bindings)
+    announcedX <- State.gets (\g -> paidFor >>= (\x -> Game.lookupObject x g) >>= Binding.amountOf Binding.variableX . Object.bindings)
     arrived <- Event.discardReturning (ManaAbilityPerformer.settle perform) cause announcedX pid oid
     State.gets (\gs -> bindFindable Binding.discardedCard gs arrived)
   -- CR 118.12's hand-to-battlefield cost. The candidates are re-read HERE rather

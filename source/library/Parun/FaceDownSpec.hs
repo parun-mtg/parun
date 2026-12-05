@@ -549,7 +549,7 @@ asEntersSpec s registry = Spec.describe s "As-enters inside a resolution (CR 614
         (after, _) = entering ixidron board
     Spec.assertEqWith s "CR 603.10 only the face-up token Warden saw Ixidron enter" (length (TurnRegisters.stack (GameState.turn after))) 1
     Spec.assertEqWith s "CR 708.2a the sweep turned the card Warden face down and not the token" (faceDownIds after) (Set.singleton wardenId)
-    Spec.assertBool s (tokenId `Set.member` GameState.battlefield after) "the token Warden is still on the battlefield"
+    Spec.assertBool s (Set.member tokenId (GameState.battlefield after)) "the token Warden is still on the battlefield"
 
   -- CR 614.12 and Ixidron's ruling ("If Ixidron and another creature are entering
   -- at the same time, the other creature enters face up"), on one MoveToZone
@@ -582,7 +582,7 @@ asEntersSpec s registry = Spec.describe s "As-enters inside a resolution (CR 614
     -- THE assertion, gameplay level and first: only the Giant was turned over.
     Spec.assertEqWith s "CR 614.12 the sweep turned over the Giant and not the Warden entering beside Ixidron" (faceDownIds after) (Set.singleton giantId)
     Spec.assertEqWith s "both creature cards entered" (Set.size (named "Ixidron") + Set.size (named "Soul Warden")) 2
-    Spec.assertEqWith s "Ixidron is a 1/1, counting the Giant alone" (fmap (`S.powerToughnessOf` after) (Set.toList (named "Ixidron"))) [Just (1, 1)]
+    Spec.assertEqWith s "Ixidron is a 1/1, counting the Giant alone" (fmap (\x -> S.powerToughnessOf x after) (Set.toList (named "Ixidron"))) [Just (1, 1)]
     Spec.assertEqWith s "CR 603.6a the face-up Warden saw Ixidron enter" (length (TurnRegisters.stack (GameState.turn after))) 1
 
 -- alice attacks with one Goblin Piker into bob's suspect, a second Piker beside it
@@ -2694,7 +2694,7 @@ turnedUpXSpec s registry =
             Nothing -> Spec.assertFailure s "the disguise cast did not reach the battlefield"
             Just permanent -> do
               let up = S.runPure (choosingX 2) down (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Disguise permanent >> Engine.priorityLoop)
-              Spec.assertEqWith s "CR 702.168e two of bob's three Giants exiled: up to X, and X was 2" (length (filter (`S.onBattlefield` up) giants)) 1
+              Spec.assertEqWith s "CR 702.168e two of bob's three Giants exiled: up to X, and X was 2" (length (filter (\x -> S.onBattlefield x up) giants)) 1
               Spec.assertEqWith s "CR 702.168d {3} and {2}{3}{W}: nine mana in all" (S.tappedCount S.alice up) 9
               Spec.assertEqWith s "CR 708.8 the printed 4/2" (S.powerToughnessOf permanent up) (Just (4, 2))
 

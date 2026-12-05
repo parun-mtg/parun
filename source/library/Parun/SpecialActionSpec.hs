@@ -917,7 +917,7 @@ twiceWanted s registry = Spec.describe s "CR 702.170a Synthetic Twice-Wanted Out
     Spec.assertEqWith s "the Island paid" (S.tappedCount S.alice onIsland) 1
     Spec.assertBool
       s
-      (all (`List.elem` plotsOf bothId (Action.legalActions S.alice both)) [Action.Type.Plot bothId (costOf Color.Red), Action.Type.Plot bothId (costOf Color.Blue)])
+      (all (\x -> List.elem x (plotsOf bothId (Action.legalActions S.alice both))) [Action.Type.Plot bothId (costOf Color.Red), Action.Type.Plot bothId (costOf Color.Blue)])
       "with both lands, both actions are offered"
 
 -- THE PROVING TEST for a card's every foretell cost, CR 702.143a's "any foretell
@@ -1206,7 +1206,7 @@ suspendHaste s registry = Spec.describe s "CR 702.62a Durkwood Baloth" $ do
     Spec.assertEqWith
       s
       "the control: the Baloth arrived under alice, who took the spell back"
-      (fmap (`Projection.controllerOf` played) (balothsIn baloth played))
+      (fmap (\x -> Projection.controllerOf x played) (balothsIn baloth played))
       [Just S.alice]
 
 -- balothBoard's exiled Baloth, with an Aethersnatch and the six Islands that

@@ -447,7 +447,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             -- CR 510.1b and 506.4c (CR 101.1), and two players have one defending
             -- player (CR 506.2). With several, see docs/decisions.md, "Which
             -- defending player Cunning Giant attacking nothing reads".
-            defendingCreatures = foldMap (\pid -> filter (`Projection.isCreatureOf` gs) (Projection.controls pid gs)) defending
+            defendingCreatures = foldMap (\pid -> filter (\y -> Projection.isCreatureOf y gs) (Projection.controls pid gs)) defending
             unblocked = case Projection.controllerOf attacker gs of
               Just pid
                 | Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature attacker gs,
@@ -547,7 +547,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
 blockerChooser :: GameState.GameState -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
 blockerChooser gs attackers controller =
   let banding = filter (\attacker -> Projection.hasKeyword Keyword.Banding attacker gs) attackers <> Combat.bandingWithOther attackers gs
-   in case (banding, ListUtils.nubOrd (Maybe.mapMaybe (`Projection.controllerOf` gs) banding)) of
+   in case (banding, ListUtils.nubOrd (Maybe.mapMaybe (\x -> Projection.controllerOf x gs) banding)) of
         ([], _) -> pure controller
         (source : _, controllers) ->
           let chooser = case controllers of
@@ -720,7 +720,7 @@ gatherCombatDamage assigns = do
               (Left _, (_, division, _)) <- others
               pure (divisionEvents division)
           )
-      choosing group (_, (chooser, _, _)) = maybe False (`elem` group) chooser
+      choosing group (_, (chooser, _, _)) = maybe False (\z -> elem z group) chooser
       -- CR 510.1e: the choosers whose assignment the total makes illegal --
       -- a division that is not one, or an attacking creature's that fails a
       -- CR 702.19b-c gate over every attacking creature's announcement so far,
@@ -748,12 +748,12 @@ gatherCombatDamage assigns = do
       settle rejected current =
         let answersOf group = do
               (_, (Just chooser, division, _)) <- current
-              Monad.guard (chooser `elem` group)
+              Monad.guard (elem chooser group)
               pure division
             due =
               do
                 pid <- seats
-                Monad.guard (pid `elem` illegal current)
+                Monad.guard (elem pid (illegal current))
                 let group = rewound pid
                 Monad.guard (Set.notMember (group, answersOf group) rejected)
                 pure (group, answersOf group)
@@ -820,13 +820,13 @@ wouldAssign gs entry =
         Left (attacker, target) ->
           let attacked = Maybe.isJust (combatRecipient gs attacker target)
               trample = Projection.hasKeyword Keyword.Trample attacker gs || Projection.hasKeyword Keyword.TrampleOverPlaneswalkers attacker gs
-              blocking = any (`onBattlefield` gs) (Combat.blockersOf attacker gs)
+              blocking = any (\x -> onBattlefield x gs) (Combat.blockersOf attacker gs)
               asThoughUnblocked = Projection.hasCombatDamageOption CombatDamageOption.AsThoughUnblocked attacker gs
               toCreature =
                 Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature attacker gs
-                  && any (\pid -> any (`Projection.isCreatureOf` gs) (Projection.controls pid gs)) (Defender.defenderOfAttack Projection.viewWithLastKnownAnywhere attacker target gs)
+                  && any (\pid -> any (\x -> Projection.isCreatureOf x gs) (Projection.controls pid gs)) (Defender.defenderOfAttack Projection.viewWithLastKnownAnywhere attacker target gs)
            in if Combat.isBlocked attacker gs then blocking || ((trample || asThoughUnblocked) && attacked) else attacked || toCreature
-        Right (_, blocked) -> any (`onBattlefield` gs) blocked
+        Right (_, blocked) -> any (\x -> onBattlefield x gs) blocked
 
 -- Can any OTHER attacking creature assigning damage this step pay part of a bar
 -- this one is gated by? The ways CR 702.19b and CR 702.19c let that happen -- a
@@ -1149,7 +1149,7 @@ processDamage settle events = do
       -- CR 120.3's recipient card types and controller stamped too, read off
       -- the same board, so a later "dealt damage to another creature" or "an
       -- opponent controlled" reads what it was.
-      survivors = fmap (\ev -> ev {DamageEvent.recipientCardTypes = Projection.damagedCardTypes board (DamageEvent.target ev), DamageEvent.recipientController = Recipient.objectOf (DamageEvent.target ev) >>= (`Projection.controllerOf` board)}) (settleExcess board resolved)
+      survivors = fmap (\ev -> ev {DamageEvent.recipientCardTypes = Projection.damagedCardTypes board (DamageEvent.target ev), DamageEvent.recipientController = Recipient.objectOf (DamageEvent.target ev) >>= (\x -> Projection.controllerOf x board)}) (settleExcess board resolved)
       -- CR 120.3e: mark the damage. CR 120.3d's alternative -- the -1/-1 counters
       -- a wither and/or infect source's damage causes instead -- is in
       -- `counterResults` below rather than here, since it goes through

@@ -403,7 +403,7 @@ quantitySlots quantity =
         (Map.fromSet (const SlotArity.One) (Quantity.objectSlots quantity))
         (Map.fromSet (const SlotArity.Amount) (QuantitySlot.slots quantity))
         : fmap (filterSlotsOf . Count.Type.filter) (QuantitySlot.nestedCounts quantity)
-          <> fmap (either playerRefSlots (`Map.singleton` SlotArity.Many)) (Set.toList (QuantitySlot.nestedRefs quantity))
+          <> fmap (either playerRefSlots (\x -> Map.singleton x SlotArity.Many)) (Set.toList (QuantitySlot.nestedRefs quantity))
     )
 
 -- The slots a CR 608.2g repetition's budget reads, Rod of Absorption's X.
@@ -1278,7 +1278,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
       (maybe Map.empty oneSlot subject)
   Effect.ExileAllGraveyards -> Map.empty
   -- The whole set: the arm gives every recipient in the slot its counters.
-  Effect.Proliferate targeted -> foldMap ((`Map.singleton` SlotArity.Many) . AnotherCounter.slotOf) targeted
+  Effect.Proliferate targeted -> foldMap ((\y -> Map.singleton y SlotArity.Many) . AnotherCounter.slotOf) targeted
   Effect.Rethrow -> Map.empty
   -- A READ: the slot names the permanent whose stored results are rerolled.
   Effect.RerollStoredResults slot -> oneSlot slot
@@ -1288,7 +1288,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- CHOOSER's slot is effectPlayerRefs' half, joined at the head above (Petra
   -- Sphinx's "target player").
   -- The group the names are drawn from, ChosenCardFromAmong's read.
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _) -> foldMap (`Map.singleton` SlotArity.Many) among
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _) -> foldMap (\y -> Map.singleton y SlotArity.Many) among
   Effect.ChooseQuality _ -> Map.empty
   -- No slot: the card comes from outside the game, where CR 400.11c lets nothing
   -- target and so nothing was announced (CR 601.2c).
@@ -1417,7 +1417,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Conjure conjure -> joinSlots (fmap quantitySlots (conjureQuantities conjure))
   -- CR 607.1d: the exiled cards whose links move to the token, a read of
   -- every card the slot holds (CR 607.3).
-  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ _ _ _ linkExiled) -> joinSlots [quantitySlots quantity, joinSlots (fmap quantitySlots (riderQuantities riders <> originalQuantities original)), riderSlots riders, foldMap (`Map.singleton` SlotArity.Many) linkExiled]
+  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ _ _ _ linkExiled) -> joinSlots [quantitySlots quantity, joinSlots (fmap quantitySlots (riderQuantities riders <> originalQuantities original)), riderSlots riders, foldMap (\y -> Map.singleton y SlotArity.Many) linkExiled]
   -- The DURATION reads slots, ModifyTarget's arm above; the two refs are
   -- effectObjectRefs' half.
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration _ _) -> joinSlots (foldMap durationSlots duration : fmap quantitySlots (originalQuantities original))
@@ -3183,7 +3183,7 @@ playerRefPlayers legal resolving source controller gs =
 resolutionReads :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Players.Reads
 resolutionReads legal resolving source controller gs =
   let groups = Binding.objectsBySlot legal (slotBindings resolving gs)
-   in (Players.resolution (`Projection.controllerWithLastKnown` gs) (`Game.ownerWithLastKnown` gs) (Game.readingAcquisition resolving source gs) legal (Plane.rangePerspective source controller gs) controller gs)
+   in (Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (Game.readingAcquisition resolving source gs) legal (Plane.rangePerspective source controller gs) controller gs)
         { Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot groups)
         }
 
@@ -3203,14 +3203,14 @@ chosenCandidates legal resolving controller source gs choice =
       -- it can't name the entering subject (Scratch.enteringSubjects; Scheming
       -- Fence's scenario).
       shared = case ChosenPermanents.zone choice of
-        Zone.Battlefield -> filter (`Map.notMember` Scratch.enteringSubjects (GameState.scratch gs)) (battlefieldMatching legal resolving controller source gs (ChosenPermanents.filter choice))
+        Zone.Battlefield -> filter (\x -> Map.notMember x (Scratch.enteringSubjects (GameState.scratch gs))) (battlefieldMatching legal resolving controller source gs (ChosenPermanents.filter choice))
         zone -> concatMap (inZoneOf zone) (Game.apnapOrder gs)
       context = effectContext gs resolving controller source legal (slotBindings resolving gs)
       viewOf = Projection.viewsOf gs
       baked = Filter.bakeBound (Binding.playerSlots (slotBindings resolving gs)) Map.empty Map.empty (const Nothing) (ChosenPermanents.filter choice)
       inZoneOf zone pid = List.sort (filter (\oid -> Filter.matches context (viewOf oid) baked) (Game.zoneMembers zone pid gs))
    in shared <> case playerRefPlayers legal resolving source controller gs (ChosenPermanents.chooser choice) of
-        [pid] -> concatMap (`inZoneOf` pid) (Set.toList (ChosenPermanents.ownZones choice))
+        [pid] -> concatMap (\x -> inZoneOf x pid) (Set.toList (ChosenPermanents.ownZones choice))
         _ -> []
 
 -- CR 109.2's battlefield, narrowed by an effect-borne Filter and sorted into CR
@@ -3269,7 +3269,7 @@ battlefieldMatching legal resolving controller source gs filter_ =
 -- A creature attacking nothing (CR 506.4c) names nothing.
 attackedBy :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> [AttackTarget.AttackTarget]
 attackedBy legal resolving controller source gs slot =
-  ListUtils.nubOrd (Maybe.mapMaybe (`Game.attackTargetWithLastKnown` gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
+  ListUtils.nubOrd (Maybe.mapMaybe (\x -> Game.attackTargetWithLastKnown x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
 
 -- The objects an ObjectRef names DURING a resolution, for every arm whose answer
 -- is a READ. The arms that are a CR 608.2d QUESTION answer [] here and are
@@ -3345,7 +3345,7 @@ objectRefObjects legal resolving controller source gs ref = case ref of
                 viewOf = Projection.viewsOf gs
                 buried arrival = Game.zoneOf arrival gs == Just Zone.Graveyard && Filter.matches context (viewOf arrival) filter_
              in concatMap (\oid -> filter buried (Game.arrivalsOf oid gs)) (Set.toList (foldMap departedWith hosts))
-          _ -> filter (`Set.member` attached) (battlefieldMatching legal resolving controller source gs filter_)
+          _ -> filter (\x -> Set.member x attached) (battlefieldMatching legal resolving controller source gs filter_)
   -- The attacked planeswalkers and battles; an attacked player is no object, so
   -- only objectRefRecipients names one.
   ObjectRef.AttackedBy slot ->
@@ -3378,8 +3378,8 @@ objectRefObjects legal resolving controller source gs ref = case ref of
         follow = case reach of
           Reach.PublicZone -> Game.publicIncarnations
           Reach.AnyZone -> Game.currentIncarnations
-        followed = concatMap (`follow` gs) (held slot)
-     in maybe followed (\named -> filter (`elem` held named) followed) among
+        followed = concatMap (\x -> follow x gs) (held slot)
+     in maybe followed (\named -> filter (\x -> elem x (held named)) followed) among
   -- Each ref's objects in the order written, an object two refs name once.
   ObjectRef.AllOf refs -> ListUtils.nubOrd (concatMap (objectRefObjects legal resolving controller source gs) refs)
   -- EachMatching's sweep with CR 109.2's battlefield default switched off by the
@@ -3559,7 +3559,7 @@ objectRefObjects legal resolving controller source gs ref = case ref of
           LibraryPosition.Bottom -> List.reverse . List.genericTake (depth pid) . List.reverse
      in concatMap
           (\pid -> fromEnd pid (deckCards deck pid gs))
-          (filter (`elem` named) (Game.apnapOrder gs))
+          (filter (\x -> elem x named) (Game.apnapOrder gs))
   -- The arm above's walk with its Quantity counting MATCHES rather than cards:
   -- the same prefix of CR 401.2's ordered pile taken from its head (CR 121.1),
   -- ended by the card whose match brings the tally up to the count instead of by
@@ -3599,7 +3599,7 @@ objectRefObjects legal resolving controller source gs ref = case ref of
               [] -> []
               oid : rest -> oid : walkDown (if matches oid then remaining - min remaining (weighs oid) else remaining) rest
         walk pid = walkDown wanted (deckCards deck pid gs)
-     in concatMap walk (filter (`elem` named) (Game.apnapOrder gs))
+     in concatMap walk (filter (\x -> elem x named) (Game.apnapOrder gs))
   -- CR 404.1's ordered pile, whose top is the NEWEST arrival -- the LAST member,
   -- the opposite end from the two library walks above, because
   -- Game.insertIntoZone appends a graveyard arrival where it prepends a library
@@ -3610,8 +3610,8 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   ObjectRef.TopOfGraveyard player ->
     let named = playerRefPlayers legal resolving source controller gs player
      in Maybe.mapMaybe
-          (`Game.topOfGraveyard` gs)
-          (filter (`elem` named) (Game.apnapOrder gs))
+          (\x -> Game.topOfGraveyard x gs)
+          (filter (\x -> elem x named) (Game.apnapOrder gs))
   -- A card somebody CHOOSES is a QUESTION, and this function cannot ask one;
   -- Resolve.Effect.askingObjects does, ChosenPermanents' note above.
   ObjectRef.ChosenCardInGraveyard {} -> []
@@ -3707,7 +3707,7 @@ hiddenCardsOf zone = case zone of
 -- Less a phased-out member (CR 702.26b), which every reader of a group owes:
 -- thatcher-revolt-phased-out-token-outlives-the-sacrifice is the board.
 slotGroup :: SlotName.SlotName -> ObjectId.ObjectId -> GameState.GameState -> Maybe (Seq.Seq ObjectId.ObjectId)
-slotGroup slot resolving gs = Seq.filter (`Map.notMember` GameState.phasedOut gs) <$> Binding.objectsOf slot (resolvingBindings resolving gs)
+slotGroup slot resolving gs = Seq.filter (\x -> Map.notMember x (GameState.phasedOut gs)) <$> Binding.objectsOf slot (resolvingBindings resolving gs)
 
 -- The bindings of the object whose own resolution this is, live while it is still
 -- on the stack and CR 608.2h's last known information once it is not.

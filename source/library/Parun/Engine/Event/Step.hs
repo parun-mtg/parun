@@ -75,7 +75,7 @@ freshCandidates asOf gs batch allowances applied prevented split event =
       notSibling candidate = not (Set.member (ReplacementCandidate.source candidate) batch)
       -- CR 731.3e: once every card component is split off, a row reaching only
       -- them has nothing left to move.
-      cardsLeft candidate = Map.null split || not (all (`Map.member` split) (cardPrintings gs event) && Replacement.cardComponentsOnly asOf gs event candidate)
+      cardsLeft candidate = Map.null split || not (all (\x -> Map.member x split) (cardPrintings gs event) && Replacement.cardComponentsOnly asOf gs event candidate)
    in filter (\candidate -> unused candidate && notSibling candidate && cardsLeft candidate && not (Replacement.allocatedOut allowances candidate) && Replacement.ceilingLeft gs prevented candidate event /= Just 0) (Replacement.applicable asOf gs event)
 
 -- CR 616.1 / 608.2f: one action creating through several createTokens calls

@@ -407,7 +407,7 @@ littjaraKinseekersSpec s registry =
                     }
                 onStack = S.runPure S.identityAnswer ready (S.cast S.alice kid)
              in S.runPure S.identityAnswer onStack Engine.priorityLoop
-          counters after = fmap (\oid -> S.counterOf CounterKind.PlusOnePlusOne oid after) (filter (`S.onBattlefield` after) (Scenario.namedObjects Existence.Live (S.printingName kinseekers) after))
+          counters after = fmap (\oid -> S.counterOf CounterKind.PlusOnePlusOne oid after) (filter (\x -> S.onBattlefield x after) (Scenario.namedObjects Existence.Live (S.printingName kinseekers) after))
       Spec.assertEqWith s "with two Giants, three Giants: the trigger put a +1/+1 counter" (counters (cast giant)) [1]
       Spec.assertEqWith s "with a Giant and a Goblin, no type is held three ways: the Kinseekers entered without one" (counters (cast piker)) [0]
 
@@ -752,7 +752,7 @@ luluSpec s registry =
       answering :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       answering defender attackers victim p = case p of
         Prompt.ChooseDefender _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== defender) (NonEmpty.toList options))
-        Prompt.DeclareAttackers _ _ ids -> filter (`elem` attackers) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
         Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options))
         Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just victim) . Recipient.objectOf) . snd) sets
         _ -> S.aggressiveAnswer p
@@ -807,7 +807,7 @@ nornsDecreeSpec s registry =
       answering :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
       answering defender attackers p = case p of
         Prompt.ChooseDefender _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== defender) (NonEmpty.toList options))
-        Prompt.DeclareAttackers _ _ ids -> filter (`elem` attackers) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
         Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options))
         _ -> S.aggressiveAnswer p
       atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
@@ -902,7 +902,7 @@ mirkwoodTrapperSpec s registry =
       answering :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
       answering defender attackers p = case p of
         Prompt.ChooseDefender _ _ options -> pure (Maybe.fromMaybe (NonEmpty.head options) (List.find (== defender) (NonEmpty.toList options)))
-        Prompt.DeclareAttackers _ _ ids -> pure (filter (`elem` attackers) ids)
+        Prompt.DeclareAttackers _ _ ids -> pure (filter (\x -> elem x attackers) ids)
         Prompt.ChooseAttackTarget _ _ _ options -> pure (Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options)))
         Prompt.ChoosePermanent _ chooser _ options _ _ -> do
           State.modify' (<> [chooser])
@@ -911,7 +911,7 @@ mirkwoodTrapperSpec s registry =
       -- CR 507 and CR 508 in full: the beginning of combat step, then the
       -- declare attackers step with its triggers resolved.
       throughDeclaration defender attackers gs = State.runState (Engine.runGame (answering defender attackers) gs (Engine.runStep >> Engine.runStep)) []
-      powers ids gs = fmap (`Projection.powerOf` gs) ids
+      powers ids gs = fmap (\x -> Projection.powerOf x gs) ids
       fixture = do
         piker <- S.printingOf s registry "Goblin Piker"
         trapper <- S.printingOf s registry "Mirkwood Trapper"
@@ -955,7 +955,7 @@ archnemesisSpec s registry =
   let answering :: [(ObjectId.ObjectId, PlayerId.PlayerId)] -> Prompt.Prompt r -> r
       answering aims p = case p of
         Prompt.ChooseAttackTarget _ _ attacker options -> Maybe.fromMaybe (NonEmpty.head options) (do defender <- lookup attacker aims; List.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options))
-        Prompt.DeclareAttackers _ _ ids -> filter (`elem` fmap fst aims) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x (fmap fst aims)) ids
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         _ -> S.aggressiveAnswer p
       lives gs = (S.lifeOf S.alice gs, S.lifeOf S.bob gs, S.lifeOf S.carol gs)
@@ -2469,7 +2469,7 @@ deeprootPilgrimageSpec s registry =
         after = S.runCombat (S.attackTo S.bob) gs
     Spec.assertEqWith s "CR 603.2c one Merfolk token, not the two two events would make" (length (S.tokensOf after)) 1
     -- The precondition, AFTER the assertion above.
-    Spec.assertEqWith s "CR 508.1f both Spies really became tapped" (fmap (`tapStatusOf` after) attackers) [Just TapState.Tapped, Just TapState.Tapped]
+    Spec.assertEqWith s "CR 508.1f both Spies really became tapped" (fmap (\x -> tapStatusOf x after) attackers) [Just TapState.Tapped, Just TapState.Tapped]
 
 betrayalBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m ([ObjectId.ObjectId], ObjectId.ObjectId, GameState.GameState)
 betrayalBoard s registry attached = do
@@ -2805,7 +2805,7 @@ fireLordZukoSpec s registry =
               Spec.assertEqWith
                 s
                 "the cast from exile gave Zuko one counter, and the Knight none"
-                (S.powerToughnessOf zukoId after, fmap (`S.powerToughnessOf` after) (named "Embereth Shieldbreaker" after))
+                (S.powerToughnessOf zukoId after, fmap (\x -> S.powerToughnessOf x after) (named "Embereth Shieldbreaker" after))
                 (Just (3, 5), [Just (2, 1)])
             other -> Spec.assertFailure s ("expected one card on an adventure, got " <> show (length other))
 
@@ -2903,7 +2903,7 @@ massacreGirlSpec s registry = Spec.describe s "Massacre Girl, Most Wanted" $ do
               )
               S.alice
               S.precombatMain
-      lives gs = fmap (`S.lifeOf` gs) [S.alice, S.bob, S.carol]
+      lives gs = fmap (\x -> S.lifeOf x gs) [S.alice, S.bob, S.carol]
   Spec.it s "CR 603.10a another creature alice controls dying pings an opponent" $ do
     built <- S.buildBoardOrFail s registry (girlBoard False)
     let settled = S.runPure S.identityAnswer (Staged.state built) Engine.settleForPriority

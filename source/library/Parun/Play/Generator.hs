@@ -112,7 +112,7 @@ between least greatest
 below :: (Monad m) => Word.Word64 -> State.StateT Generator.Generator m Word.Word64
 below size = do
   x <- next
-  if x < negate size `mod` size then below size else pure (x `mod` size)
+  if x < mod (negate size) size then below size else pure (mod x size)
 
 -- | One of the options, each equally likely.
 pick :: (Monad m) => NonEmpty.NonEmpty a -> State.StateT Generator.Generator m a

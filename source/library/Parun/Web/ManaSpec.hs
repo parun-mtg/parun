@@ -26,7 +26,7 @@ spec s = Spec.describe s "Parun.Web.Mana" $ do
             ( do
                 rest <- drop 1 (Text.Extra.splitOn ('<' :| "symbol id=\"") page)
                 let name = Text.takeWhile (/= '"') rest
-                Monad.guard (Text.pack "ms-" `Text.isPrefixOf` name)
+                Monad.guard (Text.isPrefixOf (Text.pack "ms-") name)
                 pure name
             )
     Spec.assertEq s drawn (Set.fromList (fmap Mana.motifId [minBound .. maxBound]))
@@ -62,14 +62,14 @@ spec s = Spec.describe s "Parun.Web.Mana" $ do
     let page = foldMap Html.toText . Mana.rich . Text.pack
     Spec.it s "draws a hybrid symbol's two halves from the sprite" $ do
       let drawn = page "{W/U}"
-      Spec.assertBool s (all ((`Text.isInfixOf` drawn) . Text.pack) ["class=\"bg-w\"", "class=\"bg-u\"", "href=\"#ms-w\"", "href=\"#ms-u\"", "aria-label=\"white or blue\""]) (Text.unpack drawn)
+      Spec.assertBool s (all ((\x -> Text.isInfixOf x drawn) . Text.pack) ["class=\"bg-w\"", "class=\"bg-u\"", "href=\"#ms-w\"", "href=\"#ms-u\"", "aria-label=\"white or blue\""]) (Text.unpack drawn)
     Spec.it s "CR 107.7 draws a loyalty cost by its direction" $ do
-      Spec.assertBool s (Text.pack "<span class=\"loyalty-cost up\" title=\"[+2]\" role=\"img\" aria-label=\"loyalty plus 2\">+2</span>: Draw a card." `Text.isPrefixOf` page "[+2]: Draw a card.") "gain"
-      Spec.assertBool s (Text.pack "<span class=\"loyalty-cost down\" title=\"[\x2212X]\" role=\"img\" aria-label=\"loyalty minus X\">\x2212X</span>" `Text.isPrefixOf` page "[\x2212X]: Destroy it.") "loss"
-      Spec.assertBool s (Text.pack "<span class=\"loyalty-cost level\"" `Text.isPrefixOf` page "[0]: Scry 1.") "zero"
+      Spec.assertBool s (Text.isPrefixOf (Text.pack "<span class=\"loyalty-cost up\" title=\"[+2]\" role=\"img\" aria-label=\"loyalty plus 2\">+2</span>: Draw a card.") (page "[+2]: Draw a card.")) "gain"
+      Spec.assertBool s (Text.isPrefixOf (Text.pack "<span class=\"loyalty-cost down\" title=\"[\x2212X]\" role=\"img\" aria-label=\"loyalty minus X\">\x2212X</span>") (page "[\x2212X]: Destroy it.")) "loss"
+      Spec.assertBool s (Text.isPrefixOf (Text.pack "<span class=\"loyalty-cost level\"") (page "[0]: Scry 1.")) "zero"
     Spec.it s "leaves other brackets and braces as text" $
       Spec.assertEq s (page "[X] and [+] and {} and { G}") (Text.pack "[X] and [+] and {} and { G}")
 
     Spec.it s "CR 107.11 and 107.12 the log draws the planar die's symbols" $ do
-      Spec.assertBool s (Text.pack "href=\"#ms-chaos\"" `Text.isInfixOf` page (Text.unpack (Wording.planarFace PlanarDieFace.Chaos))) "chaos"
-      Spec.assertBool s (Text.pack "href=\"#ms-planeswalker\"" `Text.isInfixOf` page (Text.unpack (Wording.planarFace PlanarDieFace.Planeswalker))) "planeswalker"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "href=\"#ms-chaos\"") (page (Text.unpack (Wording.planarFace PlanarDieFace.Chaos)))) "chaos"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "href=\"#ms-planeswalker\"") (page (Text.unpack (Wording.planarFace PlanarDieFace.Planeswalker)))) "planeswalker"

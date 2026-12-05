@@ -379,7 +379,7 @@ divide resolving source controller legal (Divide.MkDivide quantity among chooser
             -- regression fence, not a proved behaviour: the scenario runner
             -- refuses an unoffered answer before it reaches here.
             pure (if Common.distributes total offered answer then answer else fallback)
-        let members = filter (`Map.member` division) candidates
+        let members = filter (\x -> Map.member x division) candidates
             binding = (Binding.toObjects (Seq.fromList members)) {Binding.Type.division = Just (Map.mapKeys Recipient.ToObject division)}
         State.modify' (Common.overHolderBindings resolving (Map.insert slot binding))
     _ -> pure ()
@@ -502,7 +502,7 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
     g <- State.get
     let context = Slots.effectContext g resolving controller source legal (Slots.slotBindings resolving g)
         nameable card = fmap Face.name (filter (\face -> Filter.matches context ((Projection.viewOfCard face) {Filter.doubleFaced = Card.isDoubleFaced card}) restriction) (NonEmpty.toList (Card.Type.faces card)))
-    pure (Set.toList (Set.fromList (foldMap nameable (Maybe.mapMaybe (`Game.cardOf` g) (Common.stillPresent g members)))))
+    pure (Set.toList (Set.fromList (foldMap nameable (Maybe.mapMaybe (\x -> Game.cardOf x g) (Common.stillPresent g members)))))
   -- CR 101.4b: each chooser is told the names the choosers before them chose.
   -- Conundrum Sphinx drives three choosers through this arm, but no test reads
   -- the payload here; Null Chamber's entry twin in Parun.Engine.Event.Core is the
@@ -935,7 +935,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                               -- Through Game.chooseAmong: one kind on the object
                               -- leaves nothing to decide.
                               picked <- Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.MovedBetween from to)) controller (Map.keys onFrom)
-                              maybe (pure Map.empty) (`move` asked) picked
+                              maybe (pure Map.empty) (\x -> move x asked) picked
                     -- Resourceful Defense's "move any number of counters": the card
                     -- settles neither the kind nor the count, so ONE prompt asks for
                     -- both and the answer may spread across kinds -- which is the
@@ -1041,7 +1041,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                     MovedKinds.EachAbsentKind ->
                       let onTo = Map.filter (> 0) (maybe Map.empty Object.counters (Game.lookupObject to gs))
                           absent = Map.keys (Map.withoutKeys onFrom (Map.keysSet onTo))
-                       in fmap (Map.unionsWith (+)) (mapM (`move` 1) absent)
+                       in fmap (Map.unionsWith (+)) (mapM (\x -> move x 1) absent)
                     -- Takesies' "move up to one counter from each permanent":
                     -- Chosen's question -- which kind, out of the kinds this
                     -- first object actually has -- with declining added, and
@@ -1059,7 +1059,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                       -- itself legal -- there the answer had to fall back to a
                       -- kind, since rule 122.5 moves a counter wherever it can.
                       Game.mayChooseAmong (\decider who -> Prompt.ChooseMovedCounterOrNone decider who from to) controller (Map.keys onFrom)
-                        >>= maybe (pure Map.empty) (`move` 1)
+                        >>= maybe (pure Map.empty) (\x -> move x 1)
         -- Rule 122.5's impossibilities above: THIS pair moves nothing and the
         -- others in the sweep are untouched, the rule's all-or-nothing being
         -- stated about one pair. A destination that resolves to no object at
@@ -1216,7 +1216,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                                           Nothing -> Map.empty
                                           Just (kind, _) ->
                                             let owed = min n (Map.findWithDefault 0 kind offered)
-                                                kept = capAt owed (Map.filter (not . Map.null) (fmap (`Map.restrictKeys` Set.singleton kind) filtered))
+                                                kept = capAt owed (Map.filter (not . Map.null) (fmap (\x -> Map.restrictKeys x (Set.singleton kind)) filtered))
                                              in topUp (Map.singleton kind (owed - sum (fmap sum kept))) kept
                                       MoveSpread.UpToOne -> capAt 1 filtered
                               -- The REMOVAL half, once per kind for this first
@@ -1561,7 +1561,7 @@ assimilate applyEffectWith runSubgame resolving source controller legal chosen r
       run = applyEffectWith runSubgame resolving source controller assimilating chosen
   Monad.unless (null permanents) $ do
     Monad.forM_ Assimilate.permanentInstructions run
-    State.modify' (\g -> foldr (Common.linkEntrant resolving source) g (filter (`Set.member` GameState.battlefield g) permanents))
+    State.modify' (\g -> foldr (Common.linkEntrant resolving source) g (filter (\x -> Set.member x (GameState.battlefield g)) permanents))
   Monad.unless (null cards) (run Assimilate.cardInstruction)
 
 -- CR 702.189a's mana through AddMana's own arm, then CR 702.189b's marker:
@@ -1583,7 +1583,7 @@ amass settle resolving source controller legal (Amass.Type.MkAmass ref quantity 
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       named = Slots.playerRefPlayers legal resolving source controller gs ref
-      amassers = filter (`List.elem` named) (Game.apnapOrder gs)
+      amassers = filter (\x -> List.elem x named) (Game.apnapOrder gs)
   case Quantity.evaluateFor viewOf context gs resolving source quantity of
     Nothing -> pure () -- unevaluable quantity: no-op (the powerOf posture)
     Just n -> do
@@ -1770,7 +1770,7 @@ cloak settle resolving source controller legal chosen (Cloak.Type.MkCloak who ca
   gs <- State.get
   let inApnapOrder ref =
         let named = Set.fromList (Slots.playerRefPlayers legal resolving source controller gs ref)
-         in filter (`Set.member` named) (Game.apnapOrder gs)
+         in filter (\x -> Set.member x named) (Game.apnapOrder gs)
   asked <- traverse (Common.askingObjects Common.Present Nothing resolving source controller legal chosen) cards
   ordered <- case asked of
     Just batch@(_ : _ : _) | shuffled -> Just . Game.honourShuffle batch <$> Game.ask (Prompt.Shuffle batch)
@@ -1796,7 +1796,7 @@ manifestDread settle resolving source controller legal (ManifestDread.Type.MkMan
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       named = Set.fromList (Slots.playerRefPlayers legal resolving source controller gs ref)
-  manifested <- Monad.forM (filter (`Set.member` named) (Game.apnapOrder gs)) $ \pid ->
+  manifested <- Monad.forM (filter (\x -> Set.member x named) (Game.apnapOrder gs)) $ \pid ->
     case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
       Nothing -> pure [] -- unevaluable quantity: no-op (the powerOf posture)
       Just n -> concat <$> Monad.replicateM (Integer.toIntSaturating (max 0 n)) (ManifestDread.manifestDread settle source pid)
@@ -2136,7 +2136,7 @@ meld settle resolving source controller legal (Meld.MkMeld ref resultCard riders
   -- no-op cases, and CR 508.3a's attack triggers see nothing.
   let mAttack = Common.entryAttack legal resolving riders gs
   melded <- Event.meld settle controller (Slots.objectRefObjects legal resolving controller source gs ref) resultCard (EntryRiders.tapped riders)
-  Monad.forM_ melded (\newId -> Monad.forM_ mAttack (`Combat.putOntoBattlefieldAttacking` newId))
+  Monad.forM_ melded (\newId -> Monad.forM_ mAttack (\x -> Combat.putOntoBattlefieldAttacking x newId))
 
 phaseOut :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PhaseOut.PhaseOut -> Game.Type.Game ()
 phaseOut resolving source controller legal payload = do

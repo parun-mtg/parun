@@ -737,7 +737,7 @@ keepName shell name = do
 
 -- | One of these decks at random.
 randomOf :: (Stack.HasCallStack) => Seq.Seq Text.Text -> IO (Maybe Text.Text)
-randomOf among = (`Seq.lookup` among) <$> randomBelow (Seq.length among)
+randomOf among = (\x -> Seq.lookup x among) <$> randomBelow (Seq.length among)
 
 -- | A number from zero to one less than this, at random; zero for none.
 randomBelow :: (Stack.HasCallStack) => Int -> IO Int
@@ -789,7 +789,7 @@ untilBuilt shell waiting needs built = do
         case done of
           Just a -> pure (Right a)
           Nothing
-            | problem : _ <- Maybe.mapMaybe (`Loading.problemFor` now) needs -> pure (Left problem)
+            | problem : _ <- Maybe.mapMaybe (\x -> Loading.problemFor x now) needs -> pure (Left problem)
             | otherwise -> do
                 Monad.when (before /= Just now) (waiting now)
                 progressed <- awaitWork shell
@@ -1345,7 +1345,7 @@ opened shell source continue = do
           pure Loading.MkScenarios
   built <- untilBuilt shell (loadingScreen shell) needs $ do
     now <- IORef.readIORef (loaded shell)
-    pure (if all (`Loading.ready` loading now) needs then registry now else Nothing)
+    pure (if all (\x -> Loading.ready x (loading now)) needs then registry now else Nothing)
   case built of
     Left problem -> notice shell [problem]
     Right reg -> case source of
@@ -1460,7 +1460,7 @@ work shell =
    in do
         now <- IORef.readIORef (loaded shell)
         let ready n = Loading.ready n (loading now)
-            gameWaits = Loading.MkRules `elem` Loading.wanted (loading now)
+            gameWaits = elem Loading.MkRules (Loading.wanted (loading now))
             buildRegistry = case cards now of
               Just byFile
                 | ready Loading.MkRules,

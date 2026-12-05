@@ -24,7 +24,7 @@ spec s = Spec.describe s "Parun.Web.Icon"
             ( do
                 rest <- drop 1 (Text.Extra.splitOn ('<' :| "symbol id=\"") page)
                 let name = Text.takeWhile (/= '"') rest
-                Monad.guard (Text.pack "ui-" `Text.isPrefixOf` name)
+                Monad.guard (Text.isPrefixOf (Text.pack "ui-") name)
                 pure name
             )
     Spec.assertEq s drawn (Set.fromList (fmap Icon.iconId [minBound .. maxBound]))

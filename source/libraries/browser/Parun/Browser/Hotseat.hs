@@ -133,7 +133,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
         MkDealt _ seats -> Natural.length seats
         MkBranched scenario _ -> Natural.length (Scenario.seatsOf scenario)
       options = (Lobby.playOptions bots count host (people <> goldfish)) {PlayOptions.goldfish = Set.map ((+ 1) . PlayerId.unwrap) goldfish}
-  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Set.insert host (Map.keysSet (Map.filter (== Link.MkYours) locals)), Seat.handed = Link.MkHandedOver `elem` locals, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) running}) . Seat.newSeat called host Ending.unseen =<< IORef.readIORef levelRef
+  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Set.insert host (Map.keysSet (Map.filter (== Link.MkYours) locals)), Seat.handed = elem Link.MkHandedOver locals, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) running}) . Seat.newSeat called host Ending.unseen =<< IORef.readIORef levelRef
   keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right Ending.MkAbandoned)) $ do
     -- The game's format, and how it is played from there: its outcome and
     -- the scenario a game dealt here replays as.
@@ -198,7 +198,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
               IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
               leaves seat
               (run, _) <- IORef.readIORef runRef
-              Monad.replicateM_ (length (filter (`Set.notMember` goldfish) (dropWhile (/= seat) run))) retract
+              Monad.replicateM_ (length (filter (\x -> Set.notMember x goldfish) (dropWhile (/= seat) run))) retract
               Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap seat))
             -- A seat conceding while `request` is pending leaves at once
             -- where that decides the game or the game rewinds at a
@@ -215,7 +215,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
               already <- Map.member seat <$> IORef.readIORef leftRef
               Monad.unless already $ do
                 pending <- IORef.readIORef pendingRef
-                left <- maybe (pure False) (`concedeAt` seat) pending
+                left <- maybe (pure False) (\x -> concedeAt x seat) pending
                 Monad.unless left (leaves seat)
             -- Each guest heard while another seat decides.
             hearingGuests play = foldr (\(seat, (n, heard)) -> Browser.hearing page n (heard >>= \said -> Monad.when said (concedeHeard seat))) play (Map.toList heeds)
@@ -290,7 +290,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
             endingFor seat = endingAs (Just seat) seat
             -- Another person plays at this screen, so its ending takes
             -- no seat's side.
-            shared = Link.MkHandedOver `elem` locals
+            shared = elem Link.MkHandedOver locals
         tell endingFor
         pure . Right . Ending.MkFinished $ endingAs (if shared then Nothing else Just host) host
 
@@ -306,7 +306,7 @@ moving seatRef breathRef mine bot seat gs depth = do
 
 -- | Runs a game, then keeps the auto-pass level its seat ended on.
 keepingLevel :: IORef.IORef Web.Question.Level -> IORef.IORef Seat.Seat -> IO a -> IO a
-keepingLevel levelRef seatRef run = run `Exception.finally` (IORef.readIORef seatRef >>= IORef.writeIORef levelRef . Seat.level)
+keepingLevel levelRef seatRef run = Exception.finally run (IORef.readIORef seatRef >>= IORef.writeIORef levelRef . Seat.level)
 
 -- | One request answered on the page, as values (Protocol.Exchange): a reply the seat is never asked
 -- for, or auto's next source or its mana once the seat chose auto for this payment, at
@@ -396,7 +396,7 @@ exchange lookUp page seatRef leave concede request =
               auto = if Map.member seat (Seat.paying state) || Seat.level state == Web.Question.MkAutoPass then Web.Question.paying (Map.lookup seat (Seat.paying state)) request else Nothing
               kind = Question.kind $ Request.question request
               -- The seat's own stop (Web.Question.passesFor).
-              (skipped, kept) = maybe (Nothing, Nothing) (`Web.Question.passesFor` request) (Map.lookup seat (Seat.skipping state))
+              (skipped, kept) = maybe (Nothing, Nothing) (\x -> Web.Question.passesFor x request) (Map.lookup seat (Seat.skipping state))
               -- Auto's source question, kept for the mana its source then makes.
               paid
                 | Maybe.isNothing auto = Map.delete seat
@@ -484,7 +484,7 @@ watcher lookUp page seatRef leave concede deciders =
         let board = do
               request <- Seat.current state
               shown <- Request.view request
-              Web.Question.watching (Seat.names state) (Seat.facing state) (deciders state) (any (`Set.member` Seat.conceding state) (Seat.facing state)) request (Seat.watchedScreen lookUp (Question.seat (Request.question request)) state shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request state}
+              Web.Question.watching (Seat.names state) (Seat.facing state) (deciders state) (any (\x -> Set.member x (Seat.conceding state)) (Seat.facing state)) request (Seat.watchedScreen lookUp (Question.seat (Request.question request)) state shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request state}
         Browser.display page (maybe (message [Text.pack (Web.Question.waitingOn (Seat.names state) (deciders state))]) (fmap Screen.MkQuestion) board)
       -- Every tap redraws the page, which a tap shows busy until then.
       tap (event, _) = heedTaps lookUp seatRef leave concede [event] >> draw

@@ -25,11 +25,11 @@ toWord32s w =
 -- the whole output, for hashing rather than for secrecy.
 mix :: Word.Word64 -> Word.Word64
 mix w0 =
-  let w1 = (w0 `Bits.xor` Bits.shiftR w0 30) * 0xbf58476d1ce4e5b9
-      w2 = (w1 `Bits.xor` Bits.shiftR w1 27) * 0x94d049bb133111eb
-   in w2 `Bits.xor` Bits.shiftR w2 31
+  let w1 = Bits.xor w0 (Bits.shiftR w0 30) * 0xbf58476d1ce4e5b9
+      w2 = Bits.xor w1 (Bits.shiftR w1 27) * 0x94d049bb133111eb
+   in Bits.xor w2 (Bits.shiftR w2 31)
 
 -- | Folds a word into a running hash, so the result depends on the order the
 -- words come in.
 combine :: Word.Word64 -> Word.Word64 -> Word.Word64
-combine h w = mix (h `Bits.xor` w)
+combine h w = mix (Bits.xor h w)

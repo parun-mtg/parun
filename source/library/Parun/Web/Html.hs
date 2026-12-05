@@ -86,7 +86,7 @@ inert html = case html of
                 pure (Attribute.MkProperty name value)
             )
         disabled = Text.pack "disabled"
-        control = tag node `elem` fmap Text.pack ["button", "input", "select", "textarea"]
+        control = elem (tag node) (fmap Text.pack ["button", "input", "select", "textarea"])
         already = any (\attribute -> case attribute of Attribute.MkProperty name _ -> name == disabled; Attribute.MkOn _ _ -> False) kept
         kids = case children node of
           MkUnkeyed items -> MkUnkeyed (fmap inert items)

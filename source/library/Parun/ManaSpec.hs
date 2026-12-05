@@ -302,10 +302,10 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         (cavernsId, gs) = S.addPermanent caverns S.alice base
         lucky = S.addCounter (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "luck"))) 1 cavernsId gs
     Spec.assertEqWith s "no counter: colorless and nothing else" (Mana.manaTypesOf cavernsId gs) [ManaType.Colorless]
-    Spec.assertBool s (ManaType.Colored Color.White `elem` Mana.manaTypesOf cavernsId lucky) "with a luck counter, white is available"
-    Spec.assertBool s (ManaType.Colored Color.Green `elem` Mana.manaTypesOf cavernsId lucky) "and so is green -- CR 105.4's whole five"
+    Spec.assertBool s (elem (ManaType.Colored Color.White) (Mana.manaTypesOf cavernsId lucky)) "with a luck counter, white is available"
+    Spec.assertBool s (elem (ManaType.Colored Color.Green) (Mana.manaTypesOf cavernsId lucky)) "and so is green -- CR 105.4's whole five"
     -- The "instead": the {C} clause adds nothing, not joined.
-    Spec.assertBool s (ManaType.Colorless `notElem` Mana.manaTypesOf cavernsId lucky) "and colorless is not"
+    Spec.assertBool s (notElem ManaType.Colorless (Mana.manaTypesOf cavernsId lucky)) "and colorless is not"
 
   Spec.it s "CR 305.6/305.7 an Urborg'd Mountain taps for black too" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -314,8 +314,8 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         (mountainId, g1) = S.addPermanent mountain S.alice base
         (_, gs) = S.addPermanent urborg S.alice g1
     -- Urborg adds Swamp to all lands, so the Mountain taps for black too.
-    Spec.assertBool s (ManaType.Colored Color.Black `elem` Mana.manaTypesOf mountainId gs) "black available"
-    Spec.assertBool s (ManaType.Colored Color.Red `elem` Mana.manaTypesOf mountainId gs) "red still available"
+    Spec.assertBool s (elem (ManaType.Colored Color.Black) (Mana.manaTypesOf mountainId gs)) "black available"
+    Spec.assertBool s (elem (ManaType.Colored Color.Red) (Mana.manaTypesOf mountainId gs)) "red still available"
 
   Spec.it s "CR 305.6/305.7 a Blood Moon'd Urborg taps for red only" $ do
     urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
@@ -323,8 +323,8 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     let base = Setup.emptyGame S.bothPlayers
         (urborgId, g1) = S.addPermanent urborg S.alice base
         (_, gs) = S.addPermanent bloodMoon S.alice g1
-    Spec.assertBool s (ManaType.Colored Color.Red `elem` Mana.manaTypesOf urborgId gs) "red available"
-    Spec.assertBool s (ManaType.Colored Color.Black `notElem` Mana.manaTypesOf urborgId gs) "black not available (stripped)"
+    Spec.assertBool s (elem (ManaType.Colored Color.Red) (Mana.manaTypesOf urborgId gs)) "red available"
+    Spec.assertBool s (notElem (ManaType.Colored Color.Black) (Mana.manaTypesOf urborgId gs)) "black not available (stripped)"
 
   -- CR 305.7 takes away the land's PRINTED mana ability and hands back the
   -- one its new basic land type carries: "It loses all abilities generated
@@ -339,8 +339,8 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     let base = Setup.emptyGame S.bothPlayers
         (towerId, g1) = S.addPermanent reliquaryTower S.alice base
         (_, gs) = S.addPermanent bloodMoon S.alice g1
-    Spec.assertBool s (ManaType.Colored Color.Red `elem` Mana.manaTypesOf towerId gs) "red available (CR 305.6, from the new Mountain type)"
-    Spec.assertBool s (ManaType.Colorless `notElem` Mana.manaTypesOf towerId gs) "colorless gone (the printed {T}: Add {C} was stripped)"
+    Spec.assertBool s (elem (ManaType.Colored Color.Red) (Mana.manaTypesOf towerId gs)) "red available (CR 305.6, from the new Mountain type)"
+    Spec.assertBool s (notElem ManaType.Colorless (Mana.manaTypesOf towerId gs)) "colorless gone (the printed {T}: Add {C} was stripped)"
 
   -- CR 604.2's "as long as" clause on the STRIPPER, end to end: the layer-4 set and
   -- the CR 305.7 strip that follows it both switch on with the clause, so the Tower
@@ -361,7 +361,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     reliquaryTower <- S.printingOf s registry "Reliquary Tower"
     let (towerId, gs) = zhaoBoard zhao reliquaryTower []
     Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneUnit ManaType.Colorless)
-    Spec.assertBool s (Subtype.Mountain `notElem` Set.toList (Projection.subtypesOf towerId gs)) "and the layer-4 set did not happen either"
+    Spec.assertBool s (notElem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId gs))) "and the layer-4 set did not happen either"
 
   -- The discriminating case: Zhao carries a counter, but of the WRONG KIND. An
   -- implementation that sums Object.counters instead of looking the kind up --
@@ -374,7 +374,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     reliquaryTower <- S.printingOf s registry "Reliquary Tower"
     let (towerId, gs) = zhaoBoard zhao reliquaryTower [CounterKind.PlusOnePlusOne]
     Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneUnit ManaType.Colorless)
-    Spec.assertBool s (Subtype.Mountain `notElem` Set.toList (Projection.subtypesOf towerId gs)) "and the layer-4 set did not happen either"
+    Spec.assertBool s (notElem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId gs))) "and the layer-4 set did not happen either"
 
   -- The same board with the clause satisfied, which is what keeps the two cases
   -- above from passing on a gate wired SHUT: one conqueror counter arrives,
@@ -385,7 +385,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     reliquaryTower <- S.printingOf s registry "Reliquary Tower"
     let (towerId, gs) = zhaoBoard zhao reliquaryTower [conquerorCounter]
     Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneUnit (ManaType.Colored Color.Red))
-    Spec.assertBool s (Subtype.Mountain `elem` Set.toList (Projection.subtypesOf towerId gs)) "the Tower is a Mountain (CR 305.7's set)"
+    Spec.assertBool s (elem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId gs))) "the Tower is a Mountain (CR 305.7's set)"
     Spec.assertEqWith s "and its printed ability is gone" (Projection.abilitiesOf towerId gs) []
 
   -- The counter arriving from the CARD rather than from S.addCounter: "{7}: Put a
@@ -417,8 +417,8 @@ manaSpec s registry = Spec.describe s "Mana" $ do
       Just ab -> do
         let activated = S.runPure S.identityAnswer gs (Activate.activateAbility S.alice zhaoId ab)
             after = S.runPure S.identityAnswer activated Stack.resolveTop
-        Spec.assertBool s (Subtype.Mountain `elem` Set.toList (Projection.subtypesOf towerId after)) "the Tower is a Mountain once the ability has resolved"
-        Spec.assertBool s (Subtype.Mountain `notElem` Set.toList (Projection.subtypesOf towerId activated)) "and was not one while the ability was still on the stack"
+        Spec.assertBool s (elem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId after))) "the Tower is a Mountain once the ability has resolved"
+        Spec.assertBool s (notElem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId activated))) "and was not one while the ability was still on the stack"
         Spec.assertEqWith s "one conqueror counter" (S.counterOf conquerorCounter zhaoId after) 1
         Spec.assertEqWith s "and no +1/+1 counter, so the kind is what was placed" (S.counterOf CounterKind.PlusOnePlusOne zhaoId after) 0
 
@@ -436,8 +436,8 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         (towerId, g1) = S.addPermanent reliquaryTower S.alice base
         (mirageId, g2) = S.addPermanent convincingMirage S.alice g1
         gs = S.withChosenSubtype Subtype.Plains mirageId (S.attach mirageId towerId g2)
-    Spec.assertBool s (ManaType.Colored Color.White `elem` Mana.manaTypesOf towerId gs) "white available (CR 305.6, from the chosen Plains)"
-    Spec.assertBool s (ManaType.Colorless `notElem` Mana.manaTypesOf towerId gs) "colorless gone (the printed {T}: Add {C} was stripped)"
+    Spec.assertBool s (elem (ManaType.Colored Color.White) (Mana.manaTypesOf towerId gs)) "white available (CR 305.6, from the chosen Plains)"
+    Spec.assertBool s (notElem ManaType.Colorless (Mana.manaTypesOf towerId gs)) "colorless gone (the printed {T}: Add {C} was stripped)"
 
   -- The same strip, on a land whose rules text is not a mana ability at all.
   Spec.it s "CR 305.7 a Blood Moon'd Evolving Wilds has no activated ability left" $ do
@@ -447,7 +447,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         (wildsId, g1) = S.addPermanent evolvingWilds S.alice base
         (_, gs) = S.addPermanent bloodMoon S.alice g1
     Spec.assertEqWith s "the fetch ability is gone" (Projection.abilitiesOf wildsId gs) []
-    Spec.assertBool s (ManaType.Colored Color.Red `elem` Mana.manaTypesOf wildsId gs) "and it taps for red instead"
+    Spec.assertBool s (elem (ManaType.Colored Color.Red) (Mana.manaTypesOf wildsId gs)) "and it taps for red instead"
 
   -- CR 305.6: the intrinsic mana ability comes with the land TYPE, whether
   -- the type was printed or added at layer 4 -- so an Ashaya-animated
@@ -459,8 +459,8 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     let base = Setup.emptyGame S.bothPlayers
         (pikerId, g1) = S.addPermanent piker S.alice base
         (_, gs) = S.addPermanent ashaya S.alice g1
-    Spec.assertBool s (ManaType.Colored Color.Green `elem` Mana.manaTypesOf pikerId gs) "green available"
-    Spec.assertBool s (pikerId `elem` Mana.manaSources Cost.manaActivations S.alice gs) "and it is a mana source"
+    Spec.assertBool s (elem (ManaType.Colored Color.Green) (Mana.manaTypesOf pikerId gs)) "green available"
+    Spec.assertBool s (elem pikerId (Mana.manaSources Cost.manaActivations S.alice gs)) "and it is a mana source"
 
   Spec.it s "CR 305.7 Blood Moon turns that same creature-land red" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -470,8 +470,8 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         (pikerId, g1) = S.addPermanent piker S.alice base
         (_, g2) = S.addPermanent bloodMoon S.alice g1
         (_, gs) = S.addPermanent ashaya S.alice g2
-    Spec.assertBool s (ManaType.Colored Color.Red `elem` Mana.manaTypesOf pikerId gs) "red available"
-    Spec.assertBool s (ManaType.Colored Color.Green `notElem` Mana.manaTypesOf pikerId gs) "green gone"
+    Spec.assertBool s (elem (ManaType.Colored Color.Red) (Mana.manaTypesOf pikerId gs)) "red available"
+    Spec.assertBool s (notElem (ManaType.Colored Color.Green) (Mana.manaTypesOf pikerId gs)) "green gone"
 
   -- Ashaya's reminder text: "(They're still affected by summoning sickness.)"
   -- CR 302.6 gates a CREATURE's {T} ability, and CR 205.1b's "in addition to
@@ -488,7 +488,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         sick = g2 {GameState.objects = Map.adjust (\o -> o {Object.sickness = Sickness.Sick}) pikerId (GameState.objects g2)}
     Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf pikerId sick)) "it is a land now"
     Spec.assertBool s (Projection.isCreatureOf pikerId sick) "and still a creature"
-    Spec.assertBool s (pikerId `notElem` Mana.manaSources Cost.manaActivations S.alice sick) "so the sick creature is no mana source"
+    Spec.assertBool s (notElem pikerId (Mana.manaSources Cost.manaActivations S.alice sick)) "so the sick creature is no mana source"
 
   -- CR 305.6 makes the intrinsic "{T}: Add {G}" an ability OF the land, so CR
   -- 613.1f's layer-6 "loses all abilities" takes it with the printed ones: bob's
@@ -511,7 +511,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice greenGreen gs)) "under Humility alice cannot pay {G}{G}"
     Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice greenGreen gone) "and can once Humility has left"
     Spec.assertEqWith s "the Arbor adds nothing under Humility" (Mana.manaTypesOf arborId gs) []
-    Spec.assertBool s (arborId `notElem` Mana.manaSources Cost.manaActivations S.alice gs) "so it is no mana source"
+    Spec.assertBool s (notElem arborId (Mana.manaSources Cost.manaActivations S.alice gs)) "so it is no mana source"
     Spec.assertEqWith s "the Forest is untouched -- Humility reaches creatures only" (Mana.manaTypesOf forestId gs) [ManaType.Colored Color.Green]
     Spec.assertEqWith s "and the Arbor taps for green again" (Mana.manaTypesOf arborId gone) [ManaType.Colored Color.Green]
 
@@ -709,7 +709,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         theForest = firstNamed "Forest"
         naming :: Prompt.Prompt r -> r
         naming p = case p of
-          Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (`elem` NonEmpty.toList candidates) [theForest, theIsland]
+          Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (\y -> elem y (NonEmpty.toList candidates)) [theForest, theIsland]
           _ -> S.identityAnswer p
         (paid, chosen) = S.runPureWith naming gs (Cost.payMana S.manaPerformer PaymentSubject.ForNeither ManaSpending.AsProduced S.alice cost)
         heading :: Prompt.Prompt r -> State.State (Set.Set ObjectId.ObjectId) r
@@ -1656,7 +1656,7 @@ circledSpec s registry = Spec.describe s "Mana of the circled colors (CR 207.5)"
           _ <- [1 .. n]
           pure printing
         board = List.foldl' (\gs printing -> snd (S.addPermanent printing S.alice gs)) (Setup.emptyGame S.bothPlayers) brought
-        tapsFor = List.sort (fmap (`Mana.manaTypesOf` board) (Game.zoneMembers Zone.Battlefield S.alice board))
+        tapsFor = List.sort (fmap (\x -> Mana.manaTypesOf x board) (Game.zoneMembers Zone.Battlefield S.alice board))
     -- THE GAMEPLAY ASSERTION: each copy taps for its own pair alone.
     Spec.assertEqWith s "white or blue, and black or red" tapsFor [[ManaType.Colored Color.White, ManaType.Colored Color.Blue], [ManaType.Colored Color.Black, ManaType.Colored Color.Red]]
     Spec.assertEqWith s "no problem" (DeckList.problems listed) []
@@ -3090,7 +3090,7 @@ plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
         green = ManaSymbol.OfType (ManaType.Colored Color.Green)
         black = ManaSymbol.OfType (ManaType.Colored Color.Black)
     Spec.assertEqWith s "lands, mana creatures and Sol Ring are plain; the Drum and the Ogre are not" (Map.keysSet (Mana.sourcePlain sources)) (Set.fromList [mountainId, forestId, birdsId, solRingId, elfId])
-    Spec.assertBool s (all (`elem` Mana.sourceIds sources) [drumId, ogreId]) "the Drum and the Ogre are still sources for the walk"
+    Spec.assertBool s (all (\x -> elem x (Mana.sourceIds sources)) [drumId, ogreId]) "the Drum and the Ogre are still sources for the walk"
     Spec.assertEqWith s "a red pays" (ask 0 0 [] [red]) (True, True)
     Spec.assertEqWith s "the Birds make the black beside the Forest's green" (ask 0 0 [] [green, black]) (True, True)
     Spec.assertEqWith s "a second black takes the Drum, which is the walk's" (ask 0 0 [] [black, black]) (False, True)
@@ -4261,7 +4261,7 @@ valleymakerSpec s registry = Spec.describe s "Valleymaker" $ do
           Prompt.ChoosePlayer _ _ _ offered -> Maybe.fromMaybe (NonEmpty.head offered) (List.find (== S.bob) (NonEmpty.toList offered))
           _ -> S.identityAnswer p
         tapped = S.runPure choosesBob board (S.tapForMana valleymakerId)
-    Spec.assertEqWith s "CR 608.2c bob, whom alice chose, adds {G}{G}{G}, and neither alice nor carol adds anything" (fmap (`poolTypes` tapped) [S.alice, S.bob, S.carol]) [[], replicate 3 (ManaType.Colored Color.Green), []]
+    Spec.assertEqWith s "CR 608.2c bob, whom alice chose, adds {G}{G}{G}, and neither alice nor carol adds anything" (fmap (\x -> poolTypes x tapped) [S.alice, S.bob, S.carol]) [[], replicate 3 (ManaType.Colored Color.Green), []]
 
 -- Spectral Searchlight ({3} Artifact, Commander Masters; Oracle text checked
 -- against Scryfall 2026-10-01): "{T}: Choose a player. That player adds one mana
@@ -4276,7 +4276,7 @@ spectralSearchlightSpec s registry = Spec.describe s "Spectral Searchlight" $ do
     searchlight <- S.printingOf s registry "Spectral Searchlight"
     let (searchlightId, board) = S.addPermanent searchlight S.alice S.threePlayerGame
         tapped = S.runPure (searchlightAnswer S.carol (\asked -> if asked == S.carol then Color.Blue else Color.Red) Nothing) board (S.tapForMana searchlightId)
-    Spec.assertEqWith s "CR 608.2d carol, whom alice chose, adds the blue she picked, and nobody else adds anything" (fmap (`poolTypes` tapped) [S.alice, S.bob, S.carol]) [[], [], [ManaType.Colored Color.Blue]]
+    Spec.assertEqWith s "CR 608.2d carol, whom alice chose, adds the blue she picked, and nobody else adds anything" (fmap (\x -> poolTypes x tapped) [S.alice, S.bob, S.carol]) [[], [], [ManaType.Colored Color.Blue]]
 
   -- CR 601.2g / 605.3a: alice may choose herself, so the Searchlight is a source
   -- of any colour for her own payment. The pair differs in exactly the
@@ -4297,7 +4297,7 @@ spectralSearchlightSpec s registry = Spec.describe s "Spectral Searchlight" $ do
         offers g = length (filter (S.isCastOf elvesId) (Action.legalActions S.alice g))
         cast = S.runPure (searchlightAnswer S.alice (const Color.Green) (Just searchlightId)) board (S.cast S.alice elvesId)
     Spec.assertEqWith s "CR 605.3a the Elves are castable with the Searchlight and not without it" (fmap offers [board, bare]) [1, 0]
-    Spec.assertEqWith s "CR 601.2h and alice pays for them by choosing herself and green" (fmap (`Projection.controllerOf` cast) (TurnRegisters.stack (GameState.turn cast))) [Just S.alice]
+    Spec.assertEqWith s "CR 601.2h and alice pays for them by choosing herself and green" (fmap (\x -> Projection.controllerOf x cast) (TurnRegisters.stack (GameState.turn cast))) [Just S.alice]
 
 -- Chooses `chosen` when a player is asked for, answers a yield prompt with the
 -- option adding the colour `colourFor` gives the seat ASKED, and taps `source`
@@ -4306,7 +4306,7 @@ searchlightAnswer :: PlayerId.PlayerId -> (PlayerId.PlayerId -> Color.Color) -> 
 searchlightAnswer chosen colourFor source p = case p of
   Prompt.ChoosePlayer _ _ _ offered -> Maybe.fromMaybe (NonEmpty.head offered) (List.find (== chosen) (NonEmpty.toList offered))
   Prompt.ChooseManaYield _ asked _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (List.find (\option -> fmap ManaUnit.manaType (Mana.yieldUnits option) == [ManaType.Colored (colourFor asked)]) (NonEmpty.toList candidates))
-  Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (`elem` NonEmpty.toList candidates) source
+  Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (\x -> elem x (NonEmpty.toList candidates)) source
   Prompt.ChooseExtraManaSource {} -> Nothing
   _ -> S.identityAnswer p
 
@@ -4678,7 +4678,7 @@ manaCacheSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Regi
 manaCacheSpec s registry = Spec.describe s "Mana Cache" $ do
   let charge = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))
       colorless n = replicate n ManaType.Colorless
-      pools gs = fmap (`poolTypes` gs) [S.alice, S.bob, S.carol]
+      pools gs = fmap (\x -> poolTypes x gs) [S.alice, S.bob, S.carol]
       floated active phase = do
         cache <- S.printingOf s registry "Mana Cache"
         let (cacheId, gs) = cacheBoard cache charge active phase

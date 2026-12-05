@@ -228,7 +228,7 @@ masterOfElementsCloneSpec s registry = Spec.describe s "Aang, Master of Elements
     Spec.assertEqWith s "and alice took no damage from bob's Clone, only gaining her own 4" (S.lifeOf S.alice after) (Just 24)
     -- The preconditions, after the behaviour: the Clone really copied the back
     -- face, and alice's real Aang really turned over.
-    Spec.assertEqWith s "the Clone copied Aang, Master of Elements" (fmap (`Projection.namesOf` after) (Game.zoneMembers Zone.Battlefield S.bob after)) [Set.singleton (CardName.MkCardName (Text.pack "Aang, Master of Elements"))]
+    Spec.assertEqWith s "the Clone copied Aang, Master of Elements" (fmap (\x -> Projection.namesOf x after) (Game.zoneMembers Zone.Battlefield S.bob after)) [Set.singleton (CardName.MkCardName (Text.pack "Aang, Master of Elements"))]
     Spec.assertEqWith s "alice's Aang turned back to Avatar Aang" (Projection.namesOf aangId after) (Set.singleton (CardName.MkCardName (Text.pack "Avatar Aang")))
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()

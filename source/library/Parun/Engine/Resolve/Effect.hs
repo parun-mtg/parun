@@ -278,7 +278,7 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice = 
               then token
               else Monad.when (Set.member CardType.Instant types || Set.member CardType.Sorcery types) (castAmong [copy])
   State.modify' $ \g ->
-    let uncast = filter (`Set.member` GameState.outsideCopies g) copyIds
+    let uncast = filter (\x -> Set.member x (GameState.outsideCopies g)) copyIds
      in g {GameState.objects = foldr Map.delete (GameState.objects g) uncast, GameState.outsideCopies = foldr Set.delete (GameState.outsideCopies g) uncast}
 
 -- CR 118.12 on an instruction's own gate (Parun.Types.OfferNamedCopy's
@@ -1101,7 +1101,7 @@ runDamageRewriteEffect runSubgame pending = do
       departed = do
         Recipient.ToObject oid <- Foldable.toList (Map.findWithDefault Set.empty Binding.departedPermanent carried)
         pure oid
-      arrivals = Set.fromList (Recipient.ToObject <$> concatMap (`Game.publicArrivalsOf` gs) departed)
+      arrivals = Set.fromList (Recipient.ToObject <$> concatMap (\x -> Game.publicArrivalsOf x gs) departed)
       targets
         | PendingReplacementEffect.origin pending == PendingOrigin.ZoneChangeRider && not (Set.null arrivals) = Map.insert Binding.became arrivals carried
         | otherwise = carried
@@ -1247,7 +1247,7 @@ replacingDie index new =
               (at'', rest') = places at' rest
            in (at'', slot' : rest')
       place at slot = case slot of
-        RerolledDice dice settle -> fmap (`RerolledDice` settle) (places at dice)
+        RerolledDice dice settle -> fmap (\x -> RerolledDice x settle) (places at dice)
         SharedDice key inner -> fmap (SharedDice key) (place at inner)
         TakenDie _ -> (at, slot)
         _ -> (at - 1, if at == 0 then new else slot)
@@ -2095,8 +2095,8 @@ runCarrying runSubgame holder controller fixed =
         let defined = Slots.boundSlots effect
             env = Map.union bound fixed
         State.modify' $ \gs ->
-          (Common.overHolderBindings holder (`Map.withoutKeys` defined) gs)
-            { GameState.detachedBindings = Map.adjust (`Map.withoutKeys` defined) holder (GameState.detachedBindings gs)
+          (Common.overHolderBindings holder (\x -> Map.withoutKeys x defined) gs)
+            { GameState.detachedBindings = Map.adjust (\x -> Map.withoutKeys x defined) holder (GameState.detachedBindings gs)
             }
         applyEffectWith runSubgame holder holder controller env env effect
         after <- State.get
@@ -2315,7 +2315,7 @@ payGatePaid runSubgame resolving source controller offer legal announced committ
           PayerGrouping.Severally ->
             payOffers runSubgame resolving source controller offer legal gate (fmap (\payer -> (payer, if Set.member payer committed then mandatory gate else gate)) named)
           PayerGrouping.Jointly -> do
-            let team = filter (`elem` Game.stillPlaying gs) named
+            let team = filter (\x -> elem x (Game.stillPlaying gs)) named
             shares <- jointOffer resolving source controller offer legal committed gate team
             paid <- maybe (pure Map.empty) (payOffers runSubgame resolving source controller offer legal gate) shares
             let together = Maybe.isJust shares && and paid
@@ -2399,7 +2399,7 @@ jointOffer resolving source controller offer legal committed gate team = do
       | Just component <- Common.jointComponent option -> do
           let asker = Maybe.fromMaybe first (List.find (== Game.primaryOf gs first) team)
               decider = Decide.deciderFor asker gs
-              forced = PayGate.obligation gate == PayObligation.Mandatory || all (`Set.member` committed) team
+              forced = PayGate.obligation gate == PayObligation.Mandatory || all (\x -> Set.member x committed) team
               among picked = Filter.Type.Or (fmap Filter.Type.IsObject (Set.toAscList picked))
               shareOf part = gate {PayGate.grouping = PayerGrouping.Severally, PayGate.cost = CostChoice.MkCostChoice (NonEmpty.singleton option {Cost.Type.components = [part]}), PayGate.obligation = PayObligation.Mandatory}
               split pools part chosen = do

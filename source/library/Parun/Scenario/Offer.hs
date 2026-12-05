@@ -54,7 +54,7 @@ offer namer gs action =
            in ( "Activate",
                 on oid
                   <> ( do
-                         Monad.guard (ability `elem` abilities)
+                         Monad.guard (elem ability abilities)
                          [("ability", natural (Natural.length (takeWhile (/= ability) abilities)))]
                      )
                   <> fmap (\text -> ("text", R.Text text)) (take 1 (Oracle.activated (Oracle.contextOf (nameOf oid) []) ability <> keyworded oid abilities ability))

@@ -180,12 +180,12 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
 
   Spec.it s "shippedFormats lists every format file by name, in order" $ do
     named <- Legality.shippedFormats dataRoot
-    Spec.assertEqWith s "constructed and limited among them, sorted" (all (`elem` named) [Text.pack "constructed", Text.pack "limited"], named == List.sort named) (True, True)
+    Spec.assertEqWith s "constructed and limited among them, sorted" (all (\x -> elem x named) [Text.pack "constructed", Text.pack "limited"], named == List.sort named) (True, True)
 
   Spec.it s "CR 100.2a / 100.2b: builtFormats lists the shipped formats but the drafted ones, in order" $ do
     named <- Legality.builtFormats dataRoot
     shipped <- Legality.shippedFormats dataRoot
-    Spec.assertEqWith s "the formats" named (filter (`notElem` [Text.pack "commanderdraft", Text.pack "limited"]) shipped)
+    Spec.assertEqWith s "the formats" named (filter (\x -> notElem x [Text.pack "commanderdraft", Text.pack "limited"]) shipped)
 
   Spec.it s "CR 100.2a / 903.5a: minimumFor gives each format's minimum and whether a commander counts toward it, and nothing for no format" $ do
     sizes <- traverse (Legality.minimumFor dataRoot . Text.pack) ["constructed", "commander", "nonsense"]
@@ -460,7 +460,7 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
         (traverse (Legality.loadFormat root) names)
     table <- Legality.loadTable (Legality.tablePath dataRoot) >>= either (Spec.assertFailure s . Text.unpack) pure
     let known = foldMap Map.keysSet (LegalityTable.cards table)
-    Spec.assertEqWith s "unknown pools" (filter (`Set.notMember` known) pools) []
+    Spec.assertEqWith s "unknown pools" (filter (\x -> Set.notMember x known) pools) []
 
   Spec.it s "the shipped table renders back to its own file" $ do
     let path = Legality.tablePath dataRoot

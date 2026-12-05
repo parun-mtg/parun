@@ -342,7 +342,7 @@ spec s registry = Spec.describe s "Parun.Conjure" $ do
     Spec.assertEqWith
       s
       "CR 605.1a neither conjured Mishra's Foundry can be tapped for mana, where the Island alice kept can"
-      (filter (`elem` foundries) manaOffers, filter (`elem` islands) manaOffers)
+      (filter (\x -> elem x foundries) manaOffers, filter (\x -> elem x islands) manaOffers)
       ([], islands)
     Spec.assertEqWith
       s
@@ -383,7 +383,7 @@ spec s registry = Spec.describe s "Parun.Conjure" $ do
     Spec.assertEqWith
       s
       "CR 601.3 the exiled Lightning Bolt is castable and the exiled Mountain is not playable"
-      (fmap (\oid -> castOffered oid lightningBolt boltGame) bolts, fmap (`playsLand` mountainGame) mountains)
+      (fmap (\oid -> castOffered oid lightningBolt boltGame) bolts, fmap (\x -> playsLand x mountainGame) mountains)
       ([True], [False])
   -- CR 707.2 / 113.6b: the abilities a card has off the battlefield are its
   -- copiable values' too. A Clone copying bob's Anger is duplicated and the
@@ -660,7 +660,7 @@ fearOfChangeRun s registry withPiker lying = do
       answer asked = case Asked.prompt asked of
         Prompt.RandomCard offered -> do
           State.modify' (NonEmpty.toList offered :)
-          pure (Maybe.fromMaybe (NonEmpty.head offered) (List.find (`elem` NonEmpty.toList offered) [goblinPiker, ancientVendetta, giantSpider]))
+          pure (Maybe.fromMaybe (NonEmpty.head offered) (List.find (\x -> elem x (NonEmpty.toList offered)) [goblinPiker, ancientVendetta, giantSpider]))
         p -> pure (S.identityAnswer p)
       asking :: (Stack.HasCallStack) => Asked.Asked GameState.GameState r -> State.State [[CardName.CardName]] r
       asking asked = case Asked.prompt asked of
@@ -689,7 +689,7 @@ aimingAtAll oids p = case p of
   -- FILTERED out of the offered recipients rather than built: CR 608.2b
   -- re-reads the targets at resolution, and a recipient assembled here would
   -- carry the wrong tag for the slot's pool.
-  Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, rs) -> Set.filter (maybe False (`elem` oids) . Recipient.objectOf) rs) asked
+  Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, rs) -> Set.filter (maybe False (\x -> elem x oids) . Recipient.objectOf) rs) asked
   _ -> S.identityAnswer p
 
 -- A Clone resolved as a copy of `original`, then duplicated into alice's hand

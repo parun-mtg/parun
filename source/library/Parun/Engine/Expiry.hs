@@ -326,7 +326,7 @@ seatOf acquisition targets controller gs ref = case fmap Set.toList (seatsOf acq
 -- duration never started".
 seatsOf :: (ObjectId.ObjectId -> Acquisition.Acquisition) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe (Set.Set PlayerId.PlayerId)
 seatsOf acquisition targets controller gs ref =
-  let given = Players.resolution (`Projection.controllerWithLastKnown` gs) (`Game.ownerWithLastKnown` gs) acquisition targets (Just controller) controller gs
+  let given = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) acquisition targets (Just controller) controller gs
    in case Players.named given {Players.reaches = const True} gs ref of
         Just pids@(_ : _) -> Just (Set.fromList pids)
         _ -> Nothing
@@ -528,7 +528,7 @@ endsAt gs moment source expiry =
         -- another named seat's step still can.
         Expiry.AtStepOf (StepOfSeats.MkStepOfSeats step seats) ->
           any (\pid -> moment == StepOf (StepBegan.MkStepBegan step pid)) seats
-            || (any departedTurnOf seats && not (any (`elem` Game.stillPlaying gs) seats))
+            || (any departedTurnOf seats && not (any (\x -> elem x (Game.stillPlaying gs)) seats))
         -- Read live, so the step of the object's controller then. A phased-out
         -- permanent is not under its controller's control (CR 702.26d), so its step
         -- waits, windowReached's guard. Dropped as hygiene once its object is gone,

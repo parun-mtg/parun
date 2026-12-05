@@ -103,7 +103,7 @@ viewer page moved registry name played scenario given = do
         before <- IORef.readIORef resumable
         (after, stop) <- Exception.evaluate (Identity.runIdentity $ Scenario.replay registry before (Just at) scenario)
         IORef.writeIORef resumable after
-        Monad.when (at `elem` starts) (either (const (pure ())) (IORef.modifyIORef' kept . Map.insert at . Stop.state) stop)
+        Monad.when (elem at starts) (either (const (pure ())) (IORef.modifyIORef' kept . Map.insert at . Stop.state) stop)
         -- A failure fails every later position too: none is left to run.
         IORef.modifyIORef' furthest (max (either (const count) (const at) stop))
         pure stop
@@ -175,7 +175,7 @@ viewer page moved registry name played scenario given = do
           _ -> go playing at stop viewing reading
       first = min count given
   stop <- reach first
-  go False first stop (maybe (PlayerId.MkPlayerId 0) fst (Maybe.listToMaybe (filter ((`elem` seen) . snd) labelled <> labelled))) Nothing
+  go False first stop (maybe (PlayerId.MkPlayerId 0) fst (Maybe.listToMaybe (filter ((\x -> elem x seen) . snd) labelled <> labelled))) Nothing
 
 -- | Saves the scenario file of the game finished here of this key to the
 -- player's device, named by when it ended (History.fileName).

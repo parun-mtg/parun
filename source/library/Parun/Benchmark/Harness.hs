@@ -79,7 +79,7 @@ resultCodec = Fields.object $ do
 -- | Whether the config selects the benchmark: its name holds one of the
 -- patterns, or there are none.
 selected :: Config.Config -> Benchmark -> Bool
-selected config benchmark = null (Config.patterns config) || any (`Text.isInfixOf` name benchmark) (Config.patterns config)
+selected config benchmark = null (Config.patterns config) || any (\x -> Text.isInfixOf x (name benchmark)) (Config.patterns config)
 
 -- | What the command line asks for, or the exit refusing it
 -- ('CommandLine.configured'), read before any benchmark's input is.

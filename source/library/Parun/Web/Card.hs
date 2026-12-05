@@ -123,7 +123,7 @@ sickNow :: PlayerView.PlayerView -> ObjectView.ObjectView -> Bool
 sickNow view o =
   let tapAbility c =
         not (null (Subtype.intrinsicManaOf c))
-          || any (any (`elem` [CostComponent.TapThis, CostComponent.UntapThis]) . Cost.components . ActivatedAbility.cost) (ProjectedCharacteristics.activatedAbilities c)
+          || any (any (\x -> elem x [CostComponent.TapThis, CostComponent.UntapThis]) . Cost.components . ActivatedAbility.cost) (ProjectedCharacteristics.activatedAbilities c)
    in ObjectView.summoningSick o
         && (ObjectView.controller o == Just (PlayerView.active view) || any tapAbility (ObjectView.characteristics o))
 
@@ -326,7 +326,7 @@ linkedTo view oid =
 
 -- | What on the stack targets the player, by name.
 targetingPlayer :: PlayerView.PlayerView -> PlayerId.PlayerId -> [Text.Text]
-targetingPlayer view pid = fmap (Wording.nameOf view) (filter (\item -> Recipient.ToPlayer pid `elem` ObjectView.targets item) (PlayerView.stack view))
+targetingPlayer view pid = fmap (Wording.nameOf view) (filter (elem (Recipient.ToPlayer pid) . ObjectView.targets) (PlayerView.stack view))
 
 -- | The keyword abilities the object has now, as Oracle text prints each;
 -- granted ones included.
@@ -526,7 +526,7 @@ oracle lookUp o = do
       -- door unlocked, or no name, which a Room has nowhere else (CR 709.3b,
       -- 709.4).
       placed = not (Set.null (ObjectView.unlockedHalves o)) || null had
-      locked f = placed && any (any (`Set.notMember` ObjectView.unlockedHalves o) . Engine.Card.halfPositionOf (Face.name f)) room
+      locked f = placed && any (any (\x -> Set.notMember x (ObjectView.unlockedHalves o)) . Engine.Card.halfPositionOf (Face.name f)) room
       whole = case (now, had) of
         (Just c, one : more@(_ : _)) -> Just (wordingOf own c (one :| more))
         -- A Room with no door unlocked has neither door's rules text (CR 709.5).
@@ -547,7 +547,7 @@ oracle lookUp o = do
         Just (MkWorded worded) ->
           (Monad.guard (not (null had)) *> [Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) had) <> Text.pack ":"])
             <> said (MkWorded worded) []
-            <> concatMap lines' (filter (`notElem` had) faces)
+            <> concatMap lines' (filter (\x -> notElem x had) faces)
         Just MkUnworded -> said MkUnworded (concatMap lines' faces)
         _ -> concatMap lines' faces
       -- A merged card's face it shows (CR 731.2), as printed.
@@ -604,7 +604,7 @@ wording own c face =
       printedLine = Face.typeLine face
       intrinsicPrinted = Subtype.intrinsicMana (TypeLine.types printedLine) (Set.fromList (TypeLine.subtypes printedLine))
       intrinsicNow = Subtype.intrinsicManaOf c
-      baseline = maybe face (`current` face) own
+      baseline = maybe face (\x -> current x face) own
       intrinsicBaseline = maybe intrinsicPrinted Subtype.intrinsicManaOf own
       -- What `current` leaves out.
       extras p = (ProjectedCharacteristics.lentKeywords p, ProjectedCharacteristics.grantedSpendManaAsThough p, ProjectedCharacteristics.characteristicPT p)
@@ -808,7 +808,7 @@ asShown texts view source rendered = Maybe.fromMaybe rendered $ do
   o <- Map.lookup source (Wording.objects view)
   lines' <- Map.lookup source texts
   let alike name line = Normalise.normalise name line == Normalise.normalise name rendered
-  List.find (\line -> any (`alike` line) (Wording.cardNames o)) lines'
+  List.find (\line -> any (\x -> alike x line) (Wording.cardNames o)) lines'
 
 -- | An ability's text, quoted, as its source's text words it (asShown).
 quoted :: Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]

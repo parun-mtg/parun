@@ -1431,7 +1431,7 @@ arrivalsIfRead ability =
         TriggerCondition.CausedBy narrowed -> leavesOnly (CausedBy.condition narrowed)
         _ -> False
    in if leavesOnly (TriggeredAbility.condition ability) && all Slots.slotsAreExhaustive (Modal.allEffects (TriggeredAbility.modal ability))
-        then \bindings -> foldr Map.delete bindings (filter (`Map.notMember` Slots.triggeredAbilitySlots ability) [Binding.became, Binding.departedCard])
+        then \bindings -> foldr Map.delete bindings (filter (\x -> Map.notMember x (Slots.triggeredAbilitySlots ability)) [Binding.became, Binding.departedCard])
         else id
 
 -- CR 805.4d: the players a step beginning triggers this ability once each for,
@@ -2954,7 +2954,7 @@ conditionPutsSelfInto condition zone = case condition of
     | way /= DiscardWay.ExiledForMadness -> zone == Zone.Graveyard
   -- CR 603.6's arrival forms, whatever the origin or CR 608.2n's cause.
   TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger ActingPermanent.Self _ to _ _ _) -> zone == to
-  TriggerCondition.AnyOf conditions -> any (`conditionPutsSelfInto` zone) conditions
+  TriggerCondition.AnyOf conditions -> any (\x -> conditionPutsSelfInto x zone) conditions
   TriggerCondition.CausedBy narrowed -> conditionPutsSelfInto (CausedBy.condition narrowed) zone
   _ -> False
 
@@ -4149,7 +4149,7 @@ loopShapers pending gs =
         TriggerSource.OfObject oid -> [oid]
         TriggerSource.Sourceless -> []
       subjects = bearer <> concatMap Set.toList (Map.elems (Binding.slotObjects (PendingTrigger.bindings pending)))
-      (direct, open) = List.partition (`List.elem` subjects) (Projection.effectSourcesOn subjects gs)
+      (direct, open) = List.partition (\x -> List.elem x subjects) (Projection.effectSourcesOn subjects gs)
       named src = case Projection.controllerWithLastKnown src gs of
         Just pid | pid /= PendingTrigger.controller pending -> Just pid
         _ -> Nothing
@@ -4174,7 +4174,7 @@ neededAmong open pending gs
           step found k =
             found
               <> filter
-                (\set -> not (any (`Set.isSubsetOf` set) found) && firesWithout (Set.difference open set) pending gs)
+                (\set -> not (any (\y -> Set.isSubsetOf y set) found) && firesWithout (Set.difference open set) pending gs)
                 (subsetsOf k members)
        in Set.unions (List.foldl' step [] [1 .. length members])
 

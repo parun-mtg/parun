@@ -235,7 +235,7 @@ payloaded line =
 -- "Urza's" is Urzas.
 enumWord :: (Bounded a, Enum a, Show a) => String -> Text.Text -> Either Text.Text a
 enumWord kind word =
-  let spelled = concatMap (filter Char.isAlpha . capitalise . Text.unpack) (Text.split (`elem` " -") word)
+  let spelled = concatMap (filter Char.isAlpha . capitalise . Text.unpack) (Text.split (\y -> elem y " -") word)
       capitalise s = case s of
         c : rest -> Char.toUpper c : rest
         [] -> []
