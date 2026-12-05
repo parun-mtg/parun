@@ -1494,7 +1494,8 @@ moveTo zone ref =
       MoveToZone.slot = Nothing,
       MoveToZone.origin = Nothing,
       MoveToZone.placement = LibraryPlacement.defaultValue,
-      MoveToZone.duration = Nothing
+      MoveToZone.duration = Nothing,
+      MoveToZone.shuffled = False
     }
 
 -- | A player's search of their library for one card (CR 701.23a), and where

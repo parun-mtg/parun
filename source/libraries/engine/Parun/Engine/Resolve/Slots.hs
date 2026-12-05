@@ -1353,7 +1353,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- the word "target" exactly two recipients and resolution reads both.
   Effect.SwitchBlockers slot -> Map.singleton slot SlotArity.Many
   Effect.ExchangeBlocks (ExchangeBlocks.MkExchangeBlocks firstSlot secondSlot) -> insertOne firstSlot (oneSlot secondSlot)
-  Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement duration) -> joinTwo (joinTwo (joinSlots (fmap quantitySlots (riderQuantities riders <> placementQuantities placement))) (riderSlots riders)) (foldMap moveDurationSlots duration)
+  Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement duration _) -> joinTwo (joinTwo (joinSlots (fmap quantitySlots (riderQuantities riders <> placementQuantities placement))) (riderSlots riders)) (foldMap moveDurationSlots duration)
   -- CR 121.1's bound slot is a DEFINITION, not a read: see boundSlots below.
   Effect.Draw (Draw.MkDraw _ quantity _ _) -> quantitySlots quantity
   -- The tally's slot and CR 701.17c's are DEFINITIONS, not reads: see boundSlots
@@ -1452,7 +1452,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The same reads, minus the shield size this opcode does not carry and plus CR
   -- 609.7b's printed source properties, the one field only this opcode spells
   -- out; they ride the row and are rechecked at the damage event (CR 615.9).
-  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ _ whatRecipient _ _ chosenSource whatSource rider) ->
+  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ _ whatRecipient _ _ chosenSource whatSource rider _) ->
     joinSlots
       [ durationSlots duration,
         joinSlots (fmap filterSlotsOf (Maybe.maybeToList whatRecipient <> Maybe.maybeToList chosenSource <> [whatSource])),
@@ -2349,7 +2349,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ExchangeBlocks _ -> True
   -- The entry rider nests a Quantity of its own, CR 122.6's count per kind; the
   -- ref's is effectObjectRefs' above.
-  Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement _) -> all Quantity.slotsAreExhaustive (riderQuantities riders <> placementQuantities placement)
+  Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement _ _) -> all Quantity.slotsAreExhaustive (riderQuantities riders <> placementQuantities placement)
   Effect.Draw (Draw.MkDraw _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Mill (Mill.MkMill _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Reveal {} -> True
@@ -2415,7 +2415,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ effects) -> durationSlotsAreExhaustive duration && all slotsAreExhaustive effects
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration _ _ _ _ _ quantity rider) ->
     durationSlotsAreExhaustive duration && Quantity.slotsAreExhaustive quantity && all slotsAreExhaustive rider
-  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ _ _ _ _ _ _ rider) ->
+  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ _ _ _ _ _ _ rider _) ->
     durationSlotsAreExhaustive duration && all slotsAreExhaustive rider
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance duration _ _ _ _ _ _ _ rider _) ->
     durationSlotsAreExhaustive duration && all slotsAreExhaustive rider
@@ -2675,7 +2675,7 @@ hasRead wanted =
         Effect.ExchangeBlocks _ -> False
         -- The entry rider is a nested position of its own, CR 122.6's count per
         -- kind, and no ObjectRef holds it.
-        Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement _) -> any (Quantity.hasRead wanted) (riderQuantities riders <> placementQuantities placement)
+        Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement _ _) -> any (Quantity.hasRead wanted) (riderQuantities riders <> placementQuantities placement)
         Effect.Draw (Draw.MkDraw _ quantity _ _) -> Quantity.hasRead wanted quantity
         Effect.Mill (Mill.MkMill _ quantity _ _) -> Quantity.hasRead wanted quantity
         Effect.Reveal {} -> False
@@ -2726,7 +2726,7 @@ hasRead wanted =
         -- CR 601.2b's X reaches the rider too.
         Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ _ _ _ _ quantity rider) -> Quantity.hasRead wanted quantity || hasRead wanted (Foldable.toList rider)
         Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ effects) -> hasRead wanted (Foldable.toList effects)
-        Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider) -> hasRead wanted (Foldable.toList rider)
+        Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
         Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
         Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ amount _ _ _ _ _ _ _) -> any (Quantity.hasRead wanted) amount
         Effect.Counter {} -> False
@@ -2844,7 +2844,7 @@ hasRead wanted =
 boundSlots :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
 boundSlots effect = case effect of
   -- CR 400.7: the incarnation minted at the destination.
-  Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ _ mSlot _ _ _) -> foldMap Set.singleton mSlot
+  Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ _ mSlot _ _ _ _) -> foldMap Set.singleton mSlot
   -- MoveToZone's reason: the anted incarnations (CR 400.7).
   Effect.Ante (Ante.MkAnte _ _ mSlot) -> foldMap Set.singleton mSlot
   -- MoveToZone's reason: the shuffled-in incarnations (CR 400.7).
@@ -3050,7 +3050,7 @@ boundSlots effect = case effect of
   -- name IT authors is a name this card authors. All three shields.
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ _ _ _ _ _ rider) -> foldMap boundSlots rider
   Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ effects) -> foldMap boundSlots effects
-  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider) -> foldMap boundSlots rider
+  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
   Effect.RedirectDamage {} -> Set.empty
   -- How many spells this countering ACTUALLY countered, for a "for each spell

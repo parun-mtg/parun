@@ -17,6 +17,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PreventAllDamage as PreventAllDamage
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 
@@ -43,12 +44,14 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
             PreventAllDamage.direction = DamageDirection.DealtTo,
             PreventAllDamage.chosenSource = Nothing,
             PreventAllDamage.whatSource = Filter.And [],
-            PreventAllDamage.riders = Seq.empty
+            PreventAllDamage.riders = Seq.empty,
+            PreventAllDamage.riderObligation = RiderObligation.Mandatory
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"you\"}} "
   -- Inkshield's "all COMBAT damage", Brace for Impact's CR 615.5 clause and
-  -- Dovin, Hand of Control's "dealt BY target permanent", together: every
+  -- Dovin, Hand of Control's "dealt BY target permanent", with Channel Harm's
+  -- optional rider, together: every
   -- defaulted key written.
   Spec.it s "MkPreventAllDamage, kind, direction and riders written" $
     Common.assertCodec
@@ -63,10 +66,11 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
             PreventAllDamage.direction = DamageDirection.DealtBy,
             PreventAllDamage.chosenSource = Nothing,
             PreventAllDamage.whatSource = Filter.And [],
-            PreventAllDamage.riders = Seq.singleton (Text.pack "a rider")
+            PreventAllDamage.riders = Seq.singleton (Text.pack "a rider"),
+            PreventAllDamage.riderObligation = RiderObligation.Optional
           }
       )
-      " {\"direction\":\"DealtBy\",\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"riders\":[\"a rider\"]} "
+      " {\"direction\":\"DealtBy\",\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"riderObligation\":\"Optional\",\"riders\":[\"a rider\"]} "
   -- CR 609.7a's "by a source of your choice" on the UNBOUNDED shield, which is
   -- Auriok Replica: the key is WRITTEN and its Filter is the trivial one, since
   -- the card names no property the chosen source must have. Elided and
@@ -85,7 +89,8 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
             PreventAllDamage.direction = DamageDirection.DealtTo,
             PreventAllDamage.chosenSource = Just (Filter.And []),
             PreventAllDamage.whatSource = Filter.And [],
-            PreventAllDamage.riders = Seq.empty
+            PreventAllDamage.riders = Seq.empty,
+            PreventAllDamage.riderObligation = RiderObligation.Mandatory
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"you\"},\"chosenSource\":{\"type\":\"And\",\"value\":[]}} "
@@ -107,7 +112,8 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
             PreventAllDamage.direction = DamageDirection.DealtTo,
             PreventAllDamage.chosenSource = Nothing,
             PreventAllDamage.whatSource = Filter.HasKeyword Keyword.Flying,
-            PreventAllDamage.riders = Seq.empty
+            PreventAllDamage.riders = Seq.empty,
+            PreventAllDamage.riderObligation = RiderObligation.Mandatory
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"you\"},\"whatSource\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}} "
@@ -127,7 +133,8 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
             PreventAllDamage.direction = DamageDirection.DealtTo,
             PreventAllDamage.chosenSource = Nothing,
             PreventAllDamage.whatSource = Filter.And [],
-            PreventAllDamage.riders = Seq.empty
+            PreventAllDamage.riders = Seq.empty,
+            PreventAllDamage.riderObligation = RiderObligation.Mandatory
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"whatRecipient\":{\"type\":\"HasSubtype\",\"value\":\"Dog\"}} "
@@ -147,7 +154,8 @@ spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
             PreventAllDamage.direction = DamageDirection.DealtTo,
             PreventAllDamage.chosenSource = Nothing,
             PreventAllDamage.whatSource = Filter.And [],
-            PreventAllDamage.riders = Seq.empty
+            PreventAllDamage.riders = Seq.empty,
+            PreventAllDamage.riderObligation = RiderObligation.Mandatory
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"whatRecipient\":{\"type\":\"HasSubtype\",\"value\":\"Dog\"},\"whoRecipient\":\"You\"} "

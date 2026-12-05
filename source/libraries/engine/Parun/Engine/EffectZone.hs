@@ -122,7 +122,7 @@ zonesFunctionedAgainst itself delayed effect =
         -- answer empty however the card file states the origin -- the same inert
         -- card-data error the note above describes for a move of somebody else's
         -- permanent.
-        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ origin _ _) -> case ref of
+        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ origin _ _ _) -> case ref of
           ObjectRef.InSlot slot -> if Set.member slot itself then foldMap Set.singleton origin else Set.empty
           ObjectRef.EachMatching _ -> Set.empty
           ObjectRef.EachCardInGraveyard {} -> Set.empty

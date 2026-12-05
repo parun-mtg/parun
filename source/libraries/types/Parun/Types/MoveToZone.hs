@@ -12,12 +12,13 @@ import qualified Parun.Types.Zone as Zone
 
 -- | The payload of Parun.Types.Effect's MoveToZone arm (#1305).
 --
--- Five of the seven fields are optional in the sense that a card stating nothing
+-- Six of the eight fields are optional in the sense that a card stating nothing
 -- about them writes nothing: the riders when they are CR 110.5b's default, the
 -- bound slot when nothing looks back at the move, the origin zone when the
 -- effect names none (CR 113.6m), the placement when it is the default end (CR
--- 401.2), and the duration when the move is CR 610.1's plain one, which is every
--- move but the handful rule 610.3 covers. On the wire those are absent KEYS. Before #1305 they were a
+-- 401.2), the duration when the move is CR 610.1's plain one, which is every
+-- move but the handful rule 610.3 covers, and the shuffle when no pile is
+-- shuffled (CR 701.24a). On the wire those are absent KEYS. Before #1305 they were a
 -- variable-length array tail, and which element was which had to be recovered
 -- from each one's JSON type.
 --
@@ -54,6 +55,10 @@ data MoveToZone ability = MkMoveToZone
     slot :: Maybe SlotName.SlotName,
     origin :: Maybe Zone.Zone,
     placement :: LibraryPlacement.LibraryPlacement,
-    duration :: Maybe MoveDuration.MoveDuration
+    duration :: Maybe MoveDuration.MoveDuration,
+    -- | CR 701.24a: the objects move as a shuffled face-down pile, in the order
+    -- Prompt.Shuffle answers (Ghastly Conscription). Never into a library,
+    -- where LibraryPlacement.RandomOrder says it; Parun.EffectLintSpec fences it.
+    shuffled :: Bool
   }
   deriving (Eq, Ord, Show)

@@ -15,6 +15,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 
@@ -24,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.PreventionRider" $ do
   -- snapshotted target map is what makes "that creature" nameable turns later,
   -- so it is on the wire rather than re-derived -- CR 400.7 has replaced the
   -- installing spell by then.
-  Spec.it s "a rider, its snapshotted targets, who performs it, and what installed it" $
+  Spec.it s "a rider, its snapshotted targets, who performs it, what installed it, and whether it is optional" $
     Common.assertCodec
       s
       PreventionRider.codec
@@ -36,8 +37,9 @@ spec s = Spec.describe s "Parun.Codec.PreventionRider" $ do
               (Set.singleton (Recipient.ToCreature (ObjectId.MkObjectId 4))),
           PreventionRider.controller = PlayerId.MkPlayerId 1,
           PreventionRider.source = ObjectId.MkObjectId 9,
-          PreventionRider.kind = Just StackObjectKind.Spell
+          PreventionRider.kind = Just StackObjectKind.Spell,
+          PreventionRider.obligation = RiderObligation.Optional
         }
-      " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":4}]},\"controller\":1,\"source\":9,\"kind\":\"Spell\"} "
+      " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":4}]},\"controller\":1,\"source\":9,\"kind\":\"Spell\",\"obligation\":\"Optional\"} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s PreventionRider.codec

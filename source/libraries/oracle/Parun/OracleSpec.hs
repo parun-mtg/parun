@@ -1281,7 +1281,7 @@ ptBy p t = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPower
 
 -- A move of these objects to this zone, with nothing else said.
 move :: ObjectRef.ObjectRef -> Zone.Zone -> MoveToZone.MoveToZone (GrantedAbility.GrantedAbility Card.Card)
-move ref zone = MoveToZone.MkMoveToZone ref zone EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing
+move ref zone = MoveToZone.MkMoveToZone ref zone EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing False
 
 -- A target slot of cards in your graveyard, or a player's, matching the filter.
 graveyard :: PlayerRelation.PlayerRelation -> Maybe (Filter.Filter Keyword.Keyword) -> TargetSlot.TargetSlot

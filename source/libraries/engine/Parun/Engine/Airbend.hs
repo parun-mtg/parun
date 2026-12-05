@@ -69,7 +69,8 @@ exile ref =
         MoveToZone.slot = Just Binding.airbentObjects,
         MoveToZone.origin = Nothing,
         MoveToZone.placement = LibraryPlacement.defaultValue,
-        MoveToZone.duration = Nothing
+        MoveToZone.duration = Nothing,
+        MoveToZone.shuffled = False
       }
 
 -- | CR 701.65a's second sentence: "for as long as it remains exiled, its owner

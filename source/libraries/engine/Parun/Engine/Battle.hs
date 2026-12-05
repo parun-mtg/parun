@@ -305,6 +305,7 @@ siegeDefeat =
               Nothing
               LibraryPlacement.defaultValue
               Nothing
+              False
           )
       -- "then you may cast it transformed without paying its mana cost": CR 608.2g's
       -- cast during a resolution, with CR 712.8a's face rider and CR 118.9's

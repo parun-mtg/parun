@@ -177,6 +177,7 @@ import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
@@ -1312,7 +1313,8 @@ laterPayment resolving source controller legal (LaterPayment.MkLaterPayment dura
                       PreventionRider.targets = legal,
                       PreventionRider.controller = controller,
                       PreventionRider.source = source,
-                      PreventionRider.kind = Common.onStackKind resolving gs
+                      PreventionRider.kind = Common.onStackKind resolving gs,
+                      PreventionRider.obligation = RiderObligation.Mandatory
                     },
                 ActiveLaterPayment.createdAt = createdAt,
                 ActiveLaterPayment.expiry = expiry
@@ -1349,7 +1351,7 @@ preventNextDamage resolving source controller legal chosen (PreventNextDamage.Mk
       rows = if described then [Nothing] else fmap Just recipients
       -- CR 615.5: the additional effect, BAKED onto the row with this
       -- resolution's chosen targets and CR 109.5's "you".
-      rider = Common.preventionRider chosen controller source (Common.onStackKind resolving gs) riderEffects
+      rider = Common.preventionRider chosen controller source (Common.onStackKind resolving gs) RiderObligation.Mandatory riderEffects
       -- HOW MUCH, read once per row, so a named row is handed its recipient's
       -- part of CR 601.2d's division (Quantity.Share), DealDamage's posture. A
       -- target CR 608.2b found illegal has no row, so its part shields nobody:
@@ -1383,7 +1385,7 @@ preventNextDamage resolving source controller legal chosen (PreventNextDamage.Mk
           List.foldl' (\g (row, amount) -> Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind (DamageRewrite.PreventNext amount) Uses.Unlimited rider (Filter.Type.And []) describedRecipient g (row, sourceChoice)) g0 shields
 
 preventAllDamage :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PreventAllDamage.PreventAllDamage (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction sourceFilter printedSource riderEffects) = do
+preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction sourceFilter printedSource riderEffects riderObligation) = do
   -- CR 615.1 / 615.3: one floating shield per object the ref names, with no
   -- amount to count down. PreventNextDamage's row but for its rewrite, hence
   -- the shared `installDamageRow`; CR 615.7's "reduced to 0" terminator does
@@ -1418,7 +1420,7 @@ preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPr
       rows = if Maybe.isJust whatRecipient || Maybe.isJust whoRecipient || Maybe.isNothing ref then [Nothing] else fmap Just recipients
       -- CR 615.5's additional effect. With no amount to count down, "this way"
       -- is what THIS application prevented, which Prevention.amounts carries.
-      rider = Common.preventionRider chosen controller source (Common.onStackKind resolving gs) riderEffects
+      rider = Common.preventionRider chosen controller source (Common.onStackKind resolving gs) riderObligation riderEffects
   -- Which SIDE of the damage event the ref's objects sit on, and which
   -- question the source half of the row answers.
   case direction of
@@ -1504,7 +1506,7 @@ nextDamageInstance resolving source controller legal chosen (NextDamageInstance.
       -- CR 615.5's additional effect, run as part of the prevention rather
       -- than put on the stack: Reverse Damage's life, Deflecting Palm's damage
       -- back.
-      rider = Common.preventionRider chosen controller source (Common.onStackKind resolving gs) riderEffects
+      rider = Common.preventionRider chosen controller source (Common.onStackKind resolving gs) RiderObligation.Mandatory riderEffects
       rewrite = case outcome of
         NextDamageOutcome.Prevented -> DamageRewrite.PreventAll
         -- CR 615.1's partial prevention of the one instance: Forcefield's

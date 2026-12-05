@@ -11,6 +11,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 
@@ -56,6 +57,9 @@ data PreventionRider = MkPreventionRider
     targets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),
     controller :: PlayerId.PlayerId,
     source :: ObjectId.ObjectId,
-    kind :: Maybe StackObjectKind.StackObjectKind
+    kind :: Maybe StackObjectKind.StackObjectKind,
+    -- | Parun.Types.PreventAllDamage.riderObligation, asked of `controller`
+    -- once per run (Parun.Engine.Resolve.Effect.runPreventionRider).
+    obligation :: RiderObligation.RiderObligation
   }
   deriving (Eq, Ord, Show)

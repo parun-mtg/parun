@@ -1808,6 +1808,8 @@ library
     Parun.Codec.RevealWindowSpec
     Parun.Codec.RiderClause
     Parun.Codec.RiderClauseSpec
+    Parun.Codec.RiderObligation
+    Parun.Codec.RiderObligationSpec
     Parun.Codec.RollDie
     Parun.Codec.RollDieSpec
     Parun.Codec.RollEnd
@@ -3649,6 +3651,7 @@ library
     Parun.Types.RevealTiming
     Parun.Types.RevealWindow
     Parun.Types.RiderClause
+    Parun.Types.RiderObligation
     Parun.Types.RollAdjustment
     Parun.Types.RollDie
     Parun.Types.RollEnd

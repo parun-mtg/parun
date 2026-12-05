@@ -10,6 +10,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.RiderObligation as RiderObligation
 
 -- | CR 615.1 / 615.3's UNBOUNDED prevention shield: over whom, of what kind,
 -- for how long, and CR 615.5's additional effect riding it.
@@ -114,6 +115,9 @@ data PreventAllDamage effect = MkPreventAllDamage
     -- prevented this way" is per APPLICATION rather than a running total. Empty
     -- for a shield with no such clause, so the key is elided rather than written
     -- as an empty array.
-    riders :: Seq.Seq effect
+    riders :: Seq.Seq effect,
+    -- | Whether @riders@ is instructed or allowed (CR 615.5, 608.2d) --
+    -- Channel Harm's "you may". Mandatory is elided.
+    riderObligation :: RiderObligation.RiderObligation
   }
   deriving (Eq, Ord, Show)

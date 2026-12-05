@@ -106,5 +106,6 @@ cardInstruction =
         MoveToZone.slot = Nothing,
         MoveToZone.origin = Nothing,
         MoveToZone.placement = LibraryPlacement.defaultValue,
-        MoveToZone.duration = Nothing
+        MoveToZone.duration = Nothing,
+        MoveToZone.shuffled = False
       }

@@ -1188,8 +1188,8 @@ effectChildren c effect = case effect of
   Effect.AttachBound (AttachBound.MkAttachBound subject destination) -> fmap Effect.AttachBound (AttachBound.MkAttachBound <$> onSlot c subject <*> onSlot c destination)
   Effect.AttachAll (AttachAll.MkAttachAll subjects destination) -> fmap Effect.AttachAll (AttachAll.MkAttachAll <$> onObjectRef c subjects <*> onFilter c destination)
   Effect.Unattach ref -> fmap Effect.Unattach (onObjectRef c ref)
-  Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone riders named origin placement duration) ->
-    fmap Effect.MoveToZone (MoveToZone.MkMoveToZone <$> onObjectRef c ref <*> pure zone <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> pure origin <*> onPlacement c placement <*> traverse (onMoveDuration c) duration)
+  Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone riders named origin placement duration shuffled) ->
+    fmap Effect.MoveToZone (MoveToZone.MkMoveToZone <$> onObjectRef c ref <*> pure zone <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> pure origin <*> onPlacement c placement <*> traverse (onMoveDuration c) duration <*> pure shuffled)
   Effect.Draw (Draw.MkDraw who quantity named drawers) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers)
   Effect.Mill (Mill.MkMill who quantity tally named) -> fmap Effect.Mill (Mill.MkMill <$> onPlayer c who <*> onQuantity c quantity <*> traverse (millTallyChildren c) tally <*> traverse (onSlot c) named)
   Effect.Reveal (Reveal.MkReveal ref named revealer) -> fmap Effect.Reveal (Reveal.MkReveal <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onPlayer c) revealer)
@@ -1252,7 +1252,7 @@ effectChildren c effect = case effect of
           <*> traverse (onEffect c) riders
       )
   Effect.LaterPayment (LaterPayment.MkLaterPayment duration cost effects) -> fmap Effect.LaterPayment (LaterPayment.MkLaterPayment <$> onDuration c duration <*> onCost c cost <*> traverse (onEffect c) effects)
-  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction chosenSource whatSource riders) ->
+  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction chosenSource whatSource riders riderObligation) ->
     fmap
       Effect.PreventAllDamage
       ( PreventAllDamage.MkPreventAllDamage
@@ -1265,6 +1265,7 @@ effectChildren c effect = case effect of
           <*> traverse (onFilter c) chosenSource
           <*> onFilter c whatSource
           <*> traverse (onEffect c) riders
+          <*> pure riderObligation
       )
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance duration kind ref whatRecipient whoRecipient direction chosenSource whatSource riders outcome) ->
     fmap
@@ -3498,13 +3499,14 @@ preventionChildren c (Prevention.MkPrevention by amounts rider) =
 
 -- | A prevention rider's children: what it runs, in its environment (CR 608.2c).
 preventionRiderChildren :: (Applicative f) => StoredChildren f -> PreventionRider.PreventionRider -> f PreventionRider.PreventionRider
-preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets controller source kind) =
+preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets controller source kind obligation) =
   PreventionRider.MkPreventionRider
     <$> traverse (storedEffect c) effects
     <*> traverseSlots c (traverseSet (storedRecipient c)) targets
     <*> pure controller
     <*> storedObject c source
     <*> pure kind
+    <*> pure obligation
 
 -- | A pending entry effect's children: the entering object and what it runs.
 pendingEntryEffectChildren :: (Applicative f) => StoredChildren f -> PendingEntryEffect.PendingEntryEffect -> f PendingEntryEffect.PendingEntryEffect

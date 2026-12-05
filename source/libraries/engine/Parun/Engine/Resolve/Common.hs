@@ -135,9 +135,11 @@ import qualified Parun.Types.CounterLinked as CounterLinked
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
+import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageRewrite as DamageRewrite
+import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DeferredLot as DeferredLot
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
@@ -252,6 +254,7 @@ import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Sacrificer as Sacrificer
@@ -1649,10 +1652,10 @@ castableCopy caster original = do
 
 -- CR 615.5: a shield's additional effect, baked with the installing
 -- resolution's chosen targets, CR 109.5's "you", CR 113.7's source and what
--- it resolves as, the environment the rider runs in long after that
--- resolution is gone. Nothing for a shield with no rider.
-preventionRider :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe StackObjectKind.StackObjectKind -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Maybe PreventionRider.PreventionRider
-preventionRider chosen controller source kind riderEffects =
+-- it resolves as, and whether it is optional, the environment the rider runs
+-- in long after that resolution is gone. Nothing for a shield with no rider.
+preventionRider :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe StackObjectKind.StackObjectKind -> RiderObligation.RiderObligation -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Maybe PreventionRider.PreventionRider
+preventionRider chosen controller source kind obligation riderEffects =
   if Seq.null riderEffects
     then Nothing
     else
@@ -1662,7 +1665,8 @@ preventionRider chosen controller source kind riderEffects =
             PreventionRider.targets = chosen,
             PreventionRider.controller = controller,
             PreventionRider.source = source,
-            PreventionRider.kind = kind
+            PreventionRider.kind = kind,
+            PreventionRider.obligation = obligation
           }
 
 -- CR 615.3: install one floating damage row, for a duration. Shared by
@@ -3669,7 +3673,15 @@ effectIsImpossible asked resolving source controller legal gs effect =
           | Map.member slot legal -> Just (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal))
           | otherwise -> fmap (: []) (slotOne slot resolving gs)
    in case effect of
-        Effect.DealDamage {} -> False
+        -- Every clause names recipients, all of them objects that have left:
+        -- Channel Harm's optional rider, its target gone since the shield was
+        -- made. A player always takes damage, so one named keeps it possible.
+        Effect.DealDamage payload ->
+          let gone recipient = maybe False (\oid -> null (frozenAffected gs [oid])) (Recipient.objectOf recipient)
+              onlyTheGone part =
+                let named = objectRefRecipients legal resolving controller source gs (DamagePart.ref part)
+                 in not (null named) && all gone named
+           in not (null (DealDamage.parts payload)) && all onlyTheGone (DealDamage.parts payload)
         Effect.Fight {} -> False
         -- Cloak of Confusion's "you may have it assign no combat damage" and Orcish
         -- Squatters' "you may gain control": neither can be had of what has gone, nor
@@ -3739,7 +3751,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.Unattach ref ->
           let named = Slots.objectRefObjects legal resolving controller source gs ref
            in not (null named) && all ((== Just Nothing) . fmap Object.attachedTo . flip Game.lookupObject gs) named
-        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _) -> choosesFromNothing ref
+        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _ _) -> choosesFromNothing ref
         -- CR 121.3's second sentence and CR 121.2b: a player an effect says can't
         -- draw can't choose an offered draw, nor one of more cards than a limit
         -- leaves. The drawers are the executing arm's own read.

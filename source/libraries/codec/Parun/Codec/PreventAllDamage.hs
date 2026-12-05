@@ -12,12 +12,14 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
+import qualified Parun.Codec.RiderObligation as RiderObligation
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PreventAllDamage as PreventAllDamage
+import qualified Parun.Types.RiderObligation as RiderObligation
 
 -- | A bare object keyed by the record's field names, as
 -- Parun.Codec.PreventNextDamage writes the countdown shield's.
@@ -43,6 +45,7 @@ codec effectCodec = Fields.object $ do
   chosenSource <- Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) PreventAllDamage.chosenSource
   whatSource <- Fields.defaulted "whatSource" (Filter.And []) (Filter.codec Keyword.codec) PreventAllDamage.whatSource
   riders <- Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) PreventAllDamage.riders
+  riderObligation <- Fields.defaulted "riderObligation" RiderObligation.Mandatory RiderObligation.codec PreventAllDamage.riderObligation
   pure
     PreventAllDamage.MkPreventAllDamage
       { PreventAllDamage.duration = duration,
@@ -53,5 +56,6 @@ codec effectCodec = Fields.object $ do
         PreventAllDamage.direction = direction,
         PreventAllDamage.chosenSource = chosenSource,
         PreventAllDamage.whatSource = whatSource,
-        PreventAllDamage.riders = riders
+        PreventAllDamage.riders = riders,
+        PreventAllDamage.riderObligation = riderObligation
       }

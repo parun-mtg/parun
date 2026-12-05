@@ -17,9 +17,9 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.MoveToZone as MoveToZone
 
--- | Five independently elided keys, each omitted when it is its default: the
+-- | Six independently elided keys, each omitted when it is its default: the
 -- riders (CR 110.5b), the bound slot, CR 113.6m's origin zone, CR 401.2's
--- library placement and CR 610.3's duration.
+-- library placement, CR 610.3's duration and CR 701.24a's shuffle.
 --
 -- This is what retires @moveTail@. That function read a VARIABLE-LENGTH array
 -- tail and recovered which element was which from each one's JSON type, in a
@@ -36,6 +36,7 @@ codec abilityCodec = Fields.object $ do
   origin <- Fields.defaulted "origin" Nothing (Common.maybe Zone.codec) MoveToZone.origin
   placement <- Fields.defaulted "placement" LibraryPlacement.defaultValue LibraryPlacement.codec MoveToZone.placement
   duration <- Fields.defaulted "duration" Nothing (Common.maybe MoveDuration.codec) MoveToZone.duration
+  shuffled <- Fields.defaulted "shuffled" False Common.boolean MoveToZone.shuffled
   pure
     MoveToZone.MkMoveToZone
       { MoveToZone.ref = ref,
@@ -44,5 +45,6 @@ codec abilityCodec = Fields.object $ do
         MoveToZone.slot = slot,
         MoveToZone.origin = origin,
         MoveToZone.placement = placement,
-        MoveToZone.duration = duration
+        MoveToZone.duration = duration,
+        MoveToZone.shuffled = shuffled
       }

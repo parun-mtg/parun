@@ -1191,7 +1191,7 @@ shieldNamingNothingOffends effect = case effect of
   -- IS one, but only beside DealtTo: that branch installs the source-only
   -- shield's lone row, where the by-direction branch folds over the ids the ref
   -- named and has nothing to fold.
-  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref whatRecipient whoRecipient direction chosenSource _ _) ->
+  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref whatRecipient whoRecipient direction chosenSource _ _ _) ->
     Maybe.isNothing ref && case direction of
       DamageDirection.DealtBy -> True
       DamageDirection.DealtTo -> Maybe.isNothing whatRecipient && Maybe.isNothing whoRecipient && Maybe.isNothing chosenSource
@@ -1223,7 +1223,7 @@ isPreventionShield effect = case effect of
 -- than isPreventionShield.
 isByDirectionShield :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 isByDirectionShield effect = case effect of
-  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ direction _ _ _) -> direction == DamageDirection.DealtBy
+  Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ direction _ _ _ _) -> direction == DamageDirection.DealtBy
   _ -> False
 
 -- Every PlayerRef a CLAUSE of this face holds: CR 118.12a's payer and CR 603.5's
@@ -1765,7 +1765,7 @@ effectObjectRefs effect =
         -- the Gates' seek, Glorious Protector and Hanweir Battlements ask here.
         -- ChosenAmong: the scenario
         -- memory-leak-exiles-the-chosen-nonland-card-of-the-targets-graveyard-or-revealed-hand.
-        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _) -> [(ChosenAmong : movedQuestions, ref)]
+        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _ _) -> [(ChosenAmong : movedQuestions, ref)]
         Effect.Draw {} -> []
         Effect.Mill {} -> []
         -- Blackmail's "target player reveals three cards from their hand" asks
@@ -1843,7 +1843,7 @@ effectObjectRefs effect =
         Effect.SkipPhase {} -> []
         Effect.LaterPayment {} -> []
         Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ ref _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
-        Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
+        Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref _ _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
         Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ ref _ _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
         Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ _ srcRef _ _ destRef _ _ _) -> read_ (Maybe.maybeToList srcRef <> [destRef])
         -- A READ and not an ask: CR 708.2's turning-over takes no choice of its own, and
@@ -2383,7 +2383,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> EntryRiders.transformed riders
           _ -> False
         moves effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> EntryRiders.transformed riders
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> EntryRiders.transformed riders
           _ -> False
         offenders = fmap fst (filter (any (any creates . CardSpec.surveyedResolutionEffects) . snd) pool)
     -- Guards against a vacuous sweep: with no transformed rider in the pool at
@@ -2587,7 +2587,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         faceClashes card = clashesIn (CardSpec.cardResolutionEffects card) (fmap TriggeredAbility.condition (CardSpec.delayedDeclarations card)) (faceClausePlayerRefs card)
         offenders = filter (CardSpec.anyFace faceClashes . Printing.card) ps
         binds effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ mSlot _ _ _) -> Maybe.isJust mSlot && not (movesAtMostOne ref)
+          Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ mSlot _ _ _ _) -> Maybe.isJust mSlot && not (movesAtMostOne ref)
           _ -> False
         bindsDiscarded effect = case effect of
           Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded)) -> Maybe.isJust mDiscarded
@@ -2677,7 +2677,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool
       s
       ( clashes
-          [ Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Zone.Exile EntryRiders.defaultValue (Just exiledSlot) Nothing LibraryPlacement.defaultValue Nothing),
+          [ Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Zone.Exile EntryRiders.defaultValue (Just exiledSlot) Nothing LibraryPlacement.defaultValue Nothing False),
             Effect.TurnFaceUp exiledSlot
           ]
       )
@@ -2843,10 +2843,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- gets a lint of its own.
   Spec.it s "no MoveToZone leaves the end to an owner off a library" $ do
     let offends effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone _ _ _ placement _) -> endAsked placement && zone /= Zone.Library
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone _ _ _ placement _ _) -> endAsked placement && zone /= Zone.Library
           _ -> False
         asks effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ _ _ _ placement _) -> endAsked placement
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ _ _ _ placement _ _) -> endAsked placement
           _ -> False
         endAsked placement = case placement of
           LibraryPlacement.EndChosenBy _ -> True
@@ -2860,6 +2860,22 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- would pass whatever a card said. Aetherspouts is the card that prints one.
     Spec.assertBool s (any (any (any asks . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card leaving the end to each owner"
     Spec.assertEqWith s "only a library has ends" (fmap (S.nameOf . Printing.card) offenders) []
+  -- A shuffled pile into a library is LibraryPlacement.RandomOrder's to say:
+  -- MoveToZone.shuffled orders the batch before settleArrivals, where CR 401.4
+  -- hands any other placement's order to the owner anyway, so the shuffle
+  -- would ask a question nothing reads.
+  Spec.it s "no MoveToZone shuffles a pile into a library" $ do
+    let shuffledInto effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone _ _ _ _ _ shuffled) -> if shuffled then Just zone else Nothing
+          _ -> Nothing
+        offends effect = shuffledInto effect == Just Zone.Library
+        offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+        doctored = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "pile"))) Zone.Library EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing True)
+    -- Guards against a vacuous sweep: Ghastly Conscription shuffles its pile
+    -- onto the battlefield.
+    Spec.assertBool s (any (any (any (Maybe.isJust . shuffledInto) . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a shuffled pile"
+    Spec.assertBool s (offends doctored) "a shuffled pile into a library is rejected"
+    Spec.assertEqWith s "no shuffled pile into a library" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: a sacrifice trigger narrowed to SacrificeCause.Ordinary, and a
   -- card-written SacrificeAnyNumber under SacrificeCause.Devour, which only
   -- Parun.Engine.Keyword's CR 702.82a row may carry (CR 702.82b). The printed
@@ -2963,7 +2979,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         anyNumber = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
         onePermanent = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
         sourceAndOne = ObjectRef.AllOf (onePermanent :| [ObjectRef.EachMatching Filter.Type.IsSource])
-        moves ref = Effect.MoveToZone (MoveToZone.MkMoveToZone ref Zone.Battlefield EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing)
+        moves ref = Effect.MoveToZone (MoveToZone.MkMoveToZone ref Zone.Battlefield EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing False)
         reveals ref = Effect.Reveal (Reveal.MkReveal ref Nothing Nothing)
         inert :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [Bool]
         inert = fmap (not . null . inertChoosers)
@@ -3149,11 +3165,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- guarding the engine.
   Spec.it s "no effect exiles face down anywhere but exile" $ do
     let offends effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _) -> EntryRiders.exiledFaceDown riders && zone /= Zone.Exile
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> EntryRiders.exiledFaceDown riders && zone /= Zone.Exile
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> EntryRiders.exiledFaceDown riders
           _ -> False
         hides effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> EntryRiders.exiledFaceDown riders
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> EntryRiders.exiledFaceDown riders
           _ -> False
         offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     -- Guards against a vacuous sweep: with no face-down exile in the pool at all
@@ -3309,13 +3325,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- anywhere else cease to exist anyway.
   Spec.it s "no effect enters blocking anywhere but the battlefield" $ do
     let offends effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _) -> Maybe.isJust (EntryRiders.blocking riders) && zone /= Zone.Battlefield
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.blocking riders) && zone /= Zone.Battlefield
           _ -> False
         creates effect = case effect of
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.blocking riders)
           _ -> False
         moves effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> Maybe.isJust (EntryRiders.blocking riders)
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.blocking riders)
           _ -> False
         offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     -- Guards against a vacuous sweep, one per road, since a lint asserting an
@@ -3346,7 +3362,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Just (EntryHost.Chosen {}) -> True
           _ -> False
         offends effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _) -> (specified riders || chosenAmong riders) && zone /= Zone.Battlefield
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> (specified riders || chosenAmong riders) && zone /= Zone.Battlefield
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> chosenAmong riders
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ original riders _ _ _ _ _) -> case (EntryRiders.attachedTo riders, original) of
             (Nothing, _) -> False
@@ -3361,7 +3377,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> specified riders
           _ -> False
         moves effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> chosenAmong riders
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> chosenAmong riders
           _ -> False
         -- moveOne narrows only an Aura's host to what the slot names, so a
         -- Specified move is performed only for a card moving itself that
@@ -3371,7 +3387,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- returns as Strangling Grasp, and Radiant Grace as Radiant
         -- Restraints, which enchants a player.
         selfAuraMove card face effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ riders _ _ _ _)
+          Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ riders _ _ _ _ _)
             | specified riders ->
                 let entering = if EntryRiders.transformed riders then Maybe.fromMaybe face (Card.backFace card) else face
                  in not
@@ -3442,11 +3458,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- authoring mistake rather than guarding the engine.
   Spec.it s "no effect enters face down anywhere but the battlefield" $ do
     let offends effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _) -> Maybe.isJust (EntryRiders.faceDown riders) && zone /= Zone.Battlefield
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.faceDown riders) && zone /= Zone.Battlefield
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.faceDown riders)
           _ -> False
         entersFaceDown effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> Maybe.isJust (EntryRiders.faceDown riders)
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.faceDown riders)
           _ -> False
         offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     -- Guards against a vacuous sweep: with no face-down entry in the pool at all
@@ -3459,11 +3475,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- alone: the noted card is the one being moved, which a token is not.
   Spec.it s "only a move onto the battlefield notes a card" $ do
     let offends effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _) -> EntryRiders.noted riders && zone /= Zone.Battlefield
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> EntryRiders.noted riders && zone /= Zone.Battlefield
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> EntryRiders.noted riders
           _ -> False
         notes effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> EntryRiders.noted riders
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> EntryRiders.noted riders
           _ -> False
         offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     -- Guards against a vacuous sweep. Magar of the Magic Strings notes one.
@@ -3475,12 +3491,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "only a move onto the battlefield enters under CR 611.2e effects" $ do
     let carries riders = not (Seq.null (EntryRiders.characteristics riders))
         offends effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _) -> carries riders && zone /= Zone.Battlefield
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> carries riders && zone /= Zone.Battlefield
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> carries riders
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> carries riders
           _ -> False
         defines effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> carries riders
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> carries riders
           _ -> False
         offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     -- Guards against a vacuous sweep. Bronzehide Lion returns as an Aura.
@@ -5131,7 +5147,7 @@ namesOneSeat player = case player of
 -- one to Resolve means coming back here by hand.
 boundPlurally :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [SlotName.SlotName]
 boundPlurally effect = case effect of
-  Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ mSlot _ _ _) | not (movesAtMostOne ref) -> Maybe.maybeToList mSlot
+  Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ mSlot _ _ _ _) | not (movesAtMostOne ref) -> Maybe.maybeToList mSlot
   Effect.LookAt (LookAt.MkLookAt ref slot _) | not (movesAtMostOne ref) -> [slot]
   Effect.Reveal (Reveal.MkReveal ref mSlot _) | not (movesAtMostOne ref) -> Maybe.maybeToList mSlot
   -- CR 701.17c's slot, plural at every depth and every seat count: an

@@ -209,6 +209,7 @@ kindOf prompt = Text.pack $ case prompt of
   Prompt.ChooseLoopMembers {} -> "ChooseLoopMembers"
   Prompt.ChoosePile {} -> "ChoosePile"
   Prompt.ChooseRepeat {} -> "ChooseRepeat"
+  Prompt.ChoosePreventionRider {} -> "ChoosePreventionRider"
   Prompt.OrderTimestamps {} -> "OrderTimestamps"
   Prompt.OrderManaActivations {} -> "OrderManaActivations"
   Prompt.OrderEntries {} -> "OrderEntries"

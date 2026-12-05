@@ -18,6 +18,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Timestamp as Timestamp
 
@@ -66,7 +67,8 @@ spec s = Spec.describe s "Parun.Codec.Prevention" $ do
                       (Set.singleton (Recipient.ToCreature (ObjectId.MkObjectId 7))),
                   PreventionRider.controller = PlayerId.MkPlayerId 1,
                   PreventionRider.source = ObjectId.MkObjectId 9,
-                  PreventionRider.kind = Nothing
+                  PreventionRider.kind = Nothing,
+                  PreventionRider.obligation = RiderObligation.Mandatory
                 }
         }
       ( " {\"by\":{\"type\":\"OfFloating\",\"value\":{\"source\":5,\"timestamp\":6}}"
