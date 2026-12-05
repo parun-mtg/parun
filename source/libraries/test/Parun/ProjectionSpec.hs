@@ -32,7 +32,8 @@ import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana

@@ -24,9 +24,15 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Binding as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Damage as Event
+import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Match as Event
+import qualified Parun.Engine.Event.Move as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Trigger as Event
 import qualified Parun.Engine.Foretell as Foretell
 import qualified Parun.Engine.Game as Game

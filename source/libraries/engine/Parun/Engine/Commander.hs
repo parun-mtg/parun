@@ -648,7 +648,7 @@ taxCandidates pid oid gs cost =
 -- departure is offered the command zone" is the proof.
 --
 -- Takes the unscanned events rather than reading them off the state, which is
--- what keeps this module free of Parun.Engine.Event: rule 903.9b's half is called
+-- what keeps this module free of Parun.Engine.Event.Core: rule 903.9b's half is called
 -- FROM that module, so the dependency runs the other way now. Parun.Engine.Sba
 -- passes Event.unscannedSbaEvents, the watermark it owns anyway.
 returnable :: [GameEvent.GameEvent] -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)]
@@ -670,7 +670,7 @@ returnable events gs =
 -- | CR 903.9b: "if a commander would be put into its owner's hand or library from
 -- anywhere, its owner may put it into the command zone instead". This is the
 -- CONDITION half -- the owner to ask, or Nothing when the rule has nothing to say
--- about this move -- and Parun.Engine.Event.offerCommandZone is the question.
+-- about this move -- and Parun.Engine.Event.CommandZone.offerCommandZone is the question.
 --
 -- Asked of ZoneChange.departed, the id that still exists: the proposed event has
 -- not moved anything yet, so `departed` and `object` are the same value there (see
@@ -692,8 +692,8 @@ returnable events gs =
 -- the-same-event.json is the proof, over Evacuation.
 --
 -- CR 903.9c's melded or merged commander is the ANSWER's other shape rather than
--- a second question, and Parun.Engine.Event.offerCommandZone is where it is read.
--- Its place in CR 616.1e's ordering is Parun.Engine.Event.offerCommandZoneFirst's.
+-- a second question, and Parun.Engine.Event.CommandZone.offerCommandZone is where it is read.
+-- Its place in CR 616.1e's ordering is Parun.Engine.Event.CommandZone.offerCommandZoneFirst's.
 commandZoneOffer :: ZoneChange.ZoneChange -> GameState.GameState -> Maybe PlayerId.PlayerId
 commandZoneOffer zc gs
   | notElem (ZoneChange.to zc) [Zone.Hand, Zone.Library] = Nothing

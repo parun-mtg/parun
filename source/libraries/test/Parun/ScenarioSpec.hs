@@ -26,7 +26,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.JsonCodec.Codec as Codec

@@ -24,7 +24,7 @@ import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Ledger as Ledger
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.Bookkeeping as Bookkeeping

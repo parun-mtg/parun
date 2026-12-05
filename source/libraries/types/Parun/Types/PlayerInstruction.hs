@@ -17,7 +17,7 @@ data PlayerInstruction
     -- CR 121.1's turn-based draw raises none, drawing one card, nor does CR
     -- 103.5's opening hand, which runs before any replacement can exist.
     DrawCards
-  | -- | CR 701.17a: mill this many cards. Raised by Parun.Engine.Event.millFrom,
+  | -- | CR 701.17a: mill this many cards. Raised by Parun.Engine.Event.Core.millFrom,
     -- the one funnel every mill goes through, for a positive count only. One
     -- event for the whole instruction, the cards being milled at once
     -- (Contaminated Drink's ruling); CR 701.17b's "as many as possible" is read
@@ -26,7 +26,7 @@ data PlayerInstruction
     MillCards
   | -- | CR 705.1: flip a coin. The one instruction no WouldPerform carries: an
     -- InstructionR naming it watches ProposedEvent's WouldThrow of coins, which
-    -- Parun.Engine.Event.flipOneCoin raises once per flip -- and which a d20
+    -- Parun.Engine.Event.Core.flipOneCoin raises once per flip -- and which a d20
     -- roll becomes when Pokey, the Scallywagg flips instead
     -- (DieRollRewrite.FlipCoinInstead).
     FlipCoin

@@ -111,7 +111,7 @@ extraStep gs =
 
 -- | CR 400.2: a hidden zone by its size and the members `pid` may see; a public
 -- one in full. A library card whose id reached a seat is re-minted when
--- shuffled (Parun.Engine.Event.forgetShown), so no seat follows it through.
+-- shuffled (Parun.Engine.Event.Reveal.forgetShown), so no seat follows it through.
 -- The draft notes and the commander damage go to every seat (CR 905.2b,
 -- 903.10a).
 seatView :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> Maybe SeatView.SeatView

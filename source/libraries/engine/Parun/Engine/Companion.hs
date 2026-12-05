@@ -7,7 +7,7 @@
 -- written to its shape -- a gate, an offer, and a performer that pays before it
 -- moves anything. What is different is the ZONE the card comes from: outside the
 -- game is not one (CR 400.11), so no object stands for the companion and
--- Parun.Engine.Event.bringChosen is the door rather than a zone change.
+-- Parun.Engine.Event.Outside.bringChosen is the door rather than a zone change.
 --
 -- THE INVARIANT: rule 702 is part of the rulebook, so reading Keyword.Companion
 -- here is the same closed-half act as reading a Phase. This module never asks
@@ -28,7 +28,7 @@ import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection.View as Projection
@@ -74,7 +74,7 @@ actionCost =
 -- CR 702.139a's condition, read off a printing's printed face, or Nothing for a
 -- printing with no companion ability.
 --
--- The PRINTED face, Parun.Engine.Event.eligible's reason: a card outside the game
+-- The PRINTED face, Parun.Engine.Event.Outside.eligible's reason: a card outside the game
 -- has no object to project (CR 400.11), and rule 702.139a says the ability
 -- "functions outside the game", so there is nothing else to read it from.
 conditionOf :: PrintingId.PrintingId -> GameState.GameState -> Maybe (CompanionCondition.CompanionCondition Keyword.Keyword)
@@ -116,7 +116,7 @@ conditionOf printingId gs = do
 -- commander was, not what is left after CR 103.5's opening hands.
 --
 -- Matched through a BARE Filter.contextFor with no source and no slot bindings,
--- Parun.Engine.Event.eligible's posture: nothing is resolving before the game
+-- Parun.Engine.Event.Outside.eligible's posture: nothing is resolving before the game
 -- begins, so no slot could be bound and no object could be the source.
 --
 -- Against the PRINTED face, though a starting-deck card does have a library
@@ -169,7 +169,7 @@ fulfilled condition pid gs =
 --
 -- In a subgame, CR 730.4's main-game objects (GameState.outsideObjects) are
 -- outside the game too, so each one this player owns is offered on the same
--- terms -- Parun.Engine.Event.eligible's two sources. A FACE-DOWN one is not:
+-- terms -- Parun.Engine.Event.Outside.eligible's two sources. A FACE-DOWN one is not:
 -- CR 708.2 leaves it no abilities, so it has no companion ability to reveal.
 revealable :: PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
 revealable pid gs =

@@ -11,13 +11,13 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- A CLASSIFICATION and not an effect. Parun.Types.Effect is the open half's
 -- vocabulary and grows forever; this type is the closed half's, and every arm
 -- names a question some rule in the rulebook already asks -- which is what lets
--- Parun.Engine.Event ask it without learning what a card says. Nothing here may
+-- Parun.Engine.Event.Core ask it without learning what a card says. Nothing here may
 -- ever mean "run these effects": that shape is CR 603.7a's delayed triggered
 -- ability, the third of rule 106.6's shapes, and it carries a whole ability
 -- rather than a word (Parun.Types.WhenSpent).
 --
 -- The interpreter is Parun.Engine.ManaRider, which is where the casing lives so
--- that Parun.Engine.Event.counterOne can ask one typed question --
+-- that Parun.Engine.Event.Counterspell.counterOne can ask one typed question --
 -- Parun.Engine.PlayerEffect.cantBeCountered's arrangement, and for its reason.
 --
 -- An arm is answered on one of two roads, and which one is a property of the
@@ -46,7 +46,7 @@ data ManaRiderEffect
     -- printings.
     --
     -- The grant rides CR 400.7a onto the permanent the spell becomes
-    -- (Parun.Engine.Event.carryOver), which is what makes it observable at all --
+    -- (Parun.Engine.Event.Carry.carryOver), which is what makes it observable at all --
     -- a haste on a spell is nothing.
     GainsKeyword Keyword.Keyword Duration.Duration
   | -- | CR 614.1d: the permanent the spell the mana paid for becomes enters

@@ -132,7 +132,7 @@ Entries are ordered by the first rule each cites.
 - **Rejected**: The player whose turn is being skipped: a skipped turn never
   begins (CR 500.11), so it is never theirs. Turn order from the starting
   player (CR 103.1): it ignores where the game has got to.
-- **Site**: `Parun.Engine.Event`'s `PhaseR` arm for `MaySkipFor`, proved by the
+- **Site**: `Parun.Engine.Event.Core`'s `PhaseR` arm for `MaySkipFor`, proved by the
   scenario `cr-733-3-two-time-vaults-skipping-each-turn-loop-and-alice-breaks-it`.
 - **Issue**: #6204.
 
@@ -325,7 +325,7 @@ Entries are ordered by the first rule each cites.
   aren't effects" to stop at costs paid before resolution. Splitting by moment
   (a resolution to hang an effect on): CR 118.12 already names the action a
   cost.
-- **Site**: `Parun.Engine.Event.resolvingCounterCause`, and
+- **Site**: `Parun.Engine.Event.Caused.resolvingCounterCause`, and
   `Parun.Engine.Cost`'s counter-placing arms, proved by the scenarios "CR
   118.12 Doubling Season does not double Grub's blight" and "CR 118.12
   Doubling Season does not double a blight paid as the trigger resolves".
@@ -357,9 +357,9 @@ Entries are ordered by the first rule each cites.
   CR 615.10's floor at `Parun.Engine.Replacement.floorLeft`, proved by
   `temple-altisaur-lets-1-of-earthquake-through-once-though-pariah-adds-to-it`;
   the redirect aimed back at its recipient at
-  `Parun.Engine.Event.chooseAndApply`, proved by the scenarios
+  `Parun.Engine.Event.Core.chooseAndApply`, proved by the scenarios
   `harms-way-back-onto-its-recipient-takes-pyromancers-gauntlet-once-*`; the
-  join before replacements at `Parun.Engine.Event.settleThreads`, proved by
+  join before replacements at `Parun.Engine.Event.Deal.settleThreads`, proved by
   `harms-way-twice-onto-one-recipient-takes-pyromancers-gauntlet-once`.
 - **Issue**: #2586, #6251, #6267.
 
@@ -385,7 +385,7 @@ Entries are ordered by the first rule each cites.
   nonactive player, would spend a shared shield ahead of alice by a choice
   nothing puts first. Expanding the batch up front: the amount depends on the
   choices.
-- **Site**: `Parun.Engine.Event.settlesFirst`, proved by the scenarios
+- **Site**: `Parun.Engine.Event.Damage.settlesFirst`, proved by the scenarios
   `eye-for-an-eye-damage-back-joins-a-division-over-two-hits`,
   `eye-for-an-eye-waits-its-apnap-turn-behind-a-shared-shield` and
   `eye-for-an-eye-waits-behind-an-earlier-seats-own-choice`; for a move,
@@ -425,7 +425,7 @@ Entries are ordered by the first rule each cites.
   Rows with no question first: whether an as-enters row asks anything
   depends on the effects it runs, where the damage entry's lone row is known
   by its event's shape alone.
-- **Site**: `Parun.Engine.Event.orderEntries`, proved by the scenarios "CR
+- **Site**: `Parun.Engine.Event.Record.orderEntries`, proved by the scenarios "CR
   616.1 / 101.4: Ixidron and a Clone of different players returning together
   on Ixidron's controller's turn apply in APNAP order" and its control, on
   Resolve's move by the two `cr-616-1` Exhume scenarios, and for a team by
@@ -475,7 +475,7 @@ Entries are ordered by the first rule each cites.
 - **Rejected**: 5, flooring the damage alone and then taking the loss, which
   ignores the event's other results as the example does not. 7, flooring the whole
   event, which affects a loss the rulings say it doesn't.
-- **Site**: `Parun.Engine.Replacement.breaches` and `Parun.Engine.Event`'s
+- **Site**: `Parun.Engine.Replacement.breaches` and `Parun.Engine.Event.Core`'s
   `LeaveAtLeast` arm, proved by the scenario
   `cr-120-4c-elderscale-wurm-reads-the-life-before-tainted-remedy-s-loss-from-the-same-damage`.
 - **Issue**: #5809.
@@ -532,7 +532,7 @@ Entries are ordered by the first rule each cites.
   gives.
 - **Rejected**: The 2 the cost charged, which would separate a payment's
   amount from the loss CR 119.4 says it is.
-- **Site**: `Parun.Engine.Event.payLife`, proved by the scenario
+- **Site**: `Parun.Engine.Event.Core.payLife`, proved by the scenario
   `font-of-agonies-counts-the-doubled-loss-bloodletter-of-aclazotz-makes-of-a-payment`.
 - **Issue**: #10424.
 
@@ -693,7 +693,7 @@ Entries are ordered by the first rule each cites.
   effect that creates multiple copies; and each further cast would copy the
   ability again, a loop the card's own "if you cast a spell this way" would
   not need to bound.
-- **Site**: `Parun.Engine.Event.castFromOutside`'s `spendRow`. Proved by the
+- **Site**: `Parun.Engine.Event.Move.castFromOutside`'s `spendRow`. Proved by the
   scenario
   `cr-601-3-discord-s-permission-outlives-it-is-spent-by-one-cast-and-copies-nothing-once-it-has`.
 - **Issue**: #5303.
@@ -1060,7 +1060,7 @@ Entries are ordered by the first rule each cites.
   616.1 loop and the CR 603.6a scan.
 - **Rejected**: A zone change, which needs a `from` zone a creation lacks and
   would announce a departure from a zone the card was never in.
-- **Site**: `Parun.Engine.Event.mintCard`, reached from
+- **Site**: `Parun.Engine.Event.Mint.mintCard`, reached from
   `Parun.Engine.Resolve.Arms.Objects`'s `Effect.Conjure` arm, proved by
   `Parun.ConjureSpec`'s "CR 603.6 a conjure into a graveyard is no zone change,
   so a graveyard trigger does not see it".
@@ -1170,7 +1170,7 @@ Entries are ordered by the first rule each cites.
   Aura: nothing in the text gives it a duration. Loyalty counters still
   counting beside toughness: the card says the toughness becomes the loyalty.
 - **Site**: `Parun.Engine.Projection.loyaltyOf`;
-  `Parun.Engine.Event.loyaltyAsToughness` and `moveToughness`, read by
+  `Parun.Engine.Event.Counters.loyaltyAsToughness` and `moveToughness`, read by
   `Event.putCountersWithin`, `Event.removeCountersPure` and
   `Parun.Engine.Damage`'s counter loss. Proved by the scenarios
   `planeswalkerificate-makes-toughness-the-loyalty-its-abilities-move` and
@@ -1245,7 +1245,7 @@ Entries are ordered by the first rule each cites.
 - **Rejected**: The pre-batch board that the batch's other members are judged
   against. CR 616.1g speaks only to the order the two events' effects are
   chosen in, not to which board each collects from.
-- **Site**: `Parun.Engine.Event.runEntry`, proved by the scenario "CR 614.12
+- **Site**: `Parun.Engine.Event.Core.runEntry`, proved by the scenario "CR 614.12
   a Clone reanimated by a sweep collects its own copy effect from the live
   board".
 - **Issue**: none.
@@ -1322,7 +1322,7 @@ Entries are ordered by the first rule each cites.
   611.2c.
 - **Rejected**: Reading "each noncreature artifact" live until end of turn: the
   words allow it, but the stored effect then has no permanent to read it from.
-- **Site**: `Parun.Engine.Event`'s departure handover and
+- **Site**: `Parun.Engine.Event.Core`'s departure handover and
   `Parun.Engine.Projection.frozenStaticParts`, proved by `Parun.ExpirySpec`'s "CR
   611.2a whole card: the animation outlives Titania's Song and ends at cleanup".
 - **Issue**: none.
@@ -1459,7 +1459,7 @@ Entries are ordered by the first rule each cites.
   permanent face up, and the ruling's "you" is that player. Nobody, the
   replacement turning it with no player acting, so Growing Dread never sees it:
   the ruling has a player turn it.
-- **Site**: `Parun.Engine.Event.turnFaceUpByStatus`, proved by the scenario
+- **Site**: `Parun.Engine.Event.Core.turnFaceUpByStatus`, proved by the scenario
   `cr-614-1a-growing-dread-counts-a-masked-craw-wurm-alice-s-mask-turns-face-up`;
   no scenario changes the creature's control.
 - **Issue**: #7904.
@@ -1533,7 +1533,7 @@ Entries are ordered by the first rule each cites.
   characteristics and CR 613.2b applying CR 708.2 to the permanent alone. It
   shows every player a hidden card's abilities, and lets the face-up permanent
   use them while the card stays face down.
-- **Site**: `Parun.Engine.Event.merge` and `Parun.Engine.Binding.setMergeCopy`,
+- **Site**: `Parun.Engine.Event.Merge.merge` and `Parun.Engine.Binding.setMergeCopy`,
   proved by data/scenarios/mutate's "CR 708.2 a face-down component gives its
   face-up pile none of its card's abilities" and "CR 731.2f a second merge
   over a pile keeps its face-down component's abilities for its turn".
@@ -1681,7 +1681,7 @@ Entries are ordered by the first rule each cites.
 - **Rejected**: Reading every entry through its printed face. That turns CR
   730.1b's bar on effects into a bar on what the object is, and it lets the
   wish name a card by a face the object does not have.
-- **Site**: `Parun.Engine.Event.eligible`, proved by
+- **Site**: `Parun.Engine.Event.Outside.eligible`, proved by
   `Parun.OutsideTheGameSpec`'s "CR 708.2/730.4 a manifested main-game sorcery
   is offered to a subgame's wish as a creature and not as a sorcery".
 - **Issue**: none.
@@ -1738,7 +1738,7 @@ Entries are ordered by the first rule each cites.
   would override the perpetual reading at this one zone change and no other.
   Following only the leading card, as `carryOver` does, because a spell melds
   into nothing. A game-long object id: a second identity model.
-- **Site**: `Parun.Engine.Event.perpetuate` and its call in `meld`, proved by
+- **Site**: `Parun.Engine.Event.Carry.perpetuate` and its call in `meld`, proved by
   the scenarios `data/scenarios/meld/cr-713-8c-a-perpetual-grant-on-a-melded-permanent-follows-both-cards-it-becomes*.json`
   and `data/scenarios/meld/a-perpetual-grant-naming-a-meld-component-follows-onto-the-permanent-the-pair-melds-into*.json`.
 - **Issue**: #2657.
@@ -1789,8 +1789,8 @@ Entries are ordered by the first rule each cites.
   team's primary player, so the team sees a draw's outcome first.
 - **Rejected**: One order named up front. Nothing in the rule asks the team
   to announce an order.
-- **Site**: `Parun.Engine.Event.inActiveTeamOrder`, for draws
-  (`Parun.Engine.Event.inDrawOrder`), under CR 805.6 a loop's choices
+- **Site**: `Parun.Engine.Event.Record.inActiveTeamOrder`, for draws
+  (`Parun.Engine.Event.Record.inDrawOrder`), under CR 805.6 a loop's choices
   and an individually processed loop's members
   (`Parun.Engine.Resolve.Arms.Zones.forEach`), and under CR 805.3b the
   starting team's opening-hand actions
@@ -1815,10 +1815,10 @@ Entries are ordered by the first rule each cites.
   as carrying the choice and "in turn order" as ordering the teams alone.
   CR 805.7's "do the same" does carry a choice, but there the choice is the
   action itself, ordering triggers.
-- **Site**: `Parun.Engine.Event.inActiveTeamOrder`, through
+- **Site**: `Parun.Engine.Event.Record.inActiveTeamOrder`, through
   `Parun.Engine.Resolve.Arms.Zones.forEach`,
-  `Parun.Engine.Event.inDrawOrder`, `Parun.Engine.Event.orderEntries` and
-  `Parun.Engine.Event.settleThreads`. The scenario "CR 805.6 a nonactive
+  `Parun.Engine.Event.Record.inDrawOrder`, `Parun.Engine.Event.Record.orderEntries` and
+  `Parun.Engine.Event.Deal.settleThreads`. The scenario "CR 805.6 a nonactive
   team's Hive Mind copies go in seat order, unasked" proves it.
 - **Issue**: #8206.
 
@@ -1860,7 +1860,7 @@ Entries are ordered by the first rule each cites.
 - **Rejected**: One component per card: "topmost" gets two heads and no
   tie-break. Refusing the merge: the CR states no exclusion.
 - **Site**: `Parun.Types.MergeComponent.OfMeld` and
-  `Parun.Engine.Event.mergeComponents`, proved by the scenario pair "CR
+  `Parun.Engine.Event.Merge.mergeComponents`, proved by the scenario pair "CR
   731.2a/713.5c Cubwarden merges with a melded permanent, over and under"
   (`data/scenarios/mutate/`).
 - **Issue**: PR #3456.
@@ -2458,7 +2458,7 @@ Entries are ordered by the first rule each cites.
   reroll: "reflip" names a coin already flipped, not an instruction to flip one,
   and CR 705.2 lets only the flipper win or lose, which a flip by another player
   could not satisfy for the original instruction.
-- **Site**: `Parun.Engine.Event.settleCoins`, through
+- **Site**: `Parun.Engine.Event.Flip.settleCoins`, through
   `Parun.Engine.Resolve.Effect.reflipWindow`. Proved by the scenarios
   `coin/cr-705-1-goblin-bookie-reflips-another-player-s-won-flip` and
   `coin/cr-705-1-goblin-bookie-reflips-one-of-krark-s-thumb-s-coins-before-the-flipper-keeps-one`.
@@ -2607,7 +2607,7 @@ Entries are ordered by the first rule each cites.
 - **Rejected**: Carrying the exception over the way "tapped and attacking"
   still reaches a substituted token (Draconic Visitor's ruling): that ruling
   is about what the creating effect does with its tokens, not what they are.
-- **Site**: `Parun.Engine.Event.apply`, the TokenR arm's InsteadCopies case.
+- **Site**: `Parun.Engine.Event.Core.apply`, the TokenR arm's InsteadCopies case.
   Proved by the scenario
   `mirrormind-crown-s-copies-of-a-legendary-creature-stay-legendary-under-multiversal-incursion`.
 - **Issue**: #7109.
@@ -2650,7 +2650,7 @@ Entries are ordered by the first rule each cites.
   CR 614.17c keeps every replacement off one that can't happen: the Crown
   already loses its turn to a creation it was not on the battlefield for
   (Esix's ruling), so being offered the event is not what spends it.
-- **Site**: `Parun.Engine.Event.noteWouldCreate`. Proved by the scenario
+- **Site**: `Parun.Engine.Event.Record.noteWouldCreate`. Proved by the scenario
   `mirrormind-crown-is-spent-by-a-land-token-that-cannot-be-created`.
 - **Issue**: #7171.
 
@@ -2909,8 +2909,9 @@ Entries are ordered by the first rule each cites.
   the row's ability's, which makes a chained gain's cause depend on the order
   CR 616.1 applies the replacements in, though CR 614.5 and 614.6 make the
   chain one modified event.
-- **Site**: `Parun.Engine.Event`'s `resolveLifeGain`, `candidateCause`,
-  `substitutedCause` and `lifeCause`, for a queued instruction
+- **Site**: `Parun.Engine.Event.Propose.resolveLifeGain`,
+  `Parun.Engine.Event.Caused`'s `candidateCause` and `substitutedCause`,
+  `Parun.Engine.Event.Life.lifeCause`, for a queued instruction
   `Parun.Engine.Resolve.Effect`'s `runDamageRewriteEffect`, and for a
   prevention's additional effect `Parun.Engine.Resolve.Effect`'s `runRider` and
   `Parun.Engine.Resolve.Common`'s `causeOf`, proved by the scenarios
@@ -2973,7 +2974,7 @@ Entries are ordered by the first rule each cites.
   land type" names two separate choices, so it may repeat one.
 - **Rejected**: Allowing the repeat, which reads "two basic land types" as
   one type named twice.
-- **Site**: `Parun.Engine.Event`'s `chooseQuality`, proved by the scenario
+- **Site**: `Parun.Engine.Event.Choice.chooseQuality`, proved by the scenario
   `illusionary-terrain-makes-every-basic-forest-an-island-including-one-played-later`.
 - **Issue**: #7637.
 
@@ -3116,7 +3117,7 @@ Entries are ordered by the first rule each cites.
   something CR 734.1's "no abilities trigger ... as a result of an undone
   action" reaches. The condition describes when the event happened, not what
   caused it, and the cause stands.
-- **Site**: `Parun.Engine.Event.activating` and `Parun.Engine.Event.casting`,
+- **Site**: `Parun.Engine.Event.Caused.activating` and `Parun.Engine.Event.Caused.casting`,
   proved by the scenarios
   "cr-734-1-market-gnome-exiled-by-a-kept-food-chain-during-a-reversed-craft-still-triggers"
   and
@@ -3158,7 +3159,7 @@ Entries are ordered by the first rule each cites.
   "except": CR 707.9e names the effect, not the wording, and the Saboteur's
   "If you do" ties the counters to the copy being made exactly as Altered
   Ego's "except" does.
-- **Site**: `Parun.Engine.Event.becomeCopyAs`, proved by the scenario
+- **Site**: `Parun.Engine.Event.Copy.becomeCopyAs`, proved by the scenario
   cr-707-9e-a-copy-effect-applied-after-dominion-saboteur-s-takes-back-its-copied-counters.
 - **Issue**: #8400.
 
@@ -3177,7 +3178,7 @@ Entries are ordered by the first rule each cites.
 - **Rejected**: Playing its topmost card or its combined face. The rest of
   the object would have to stay in the main game while CR 730.4a takes the
   object out of it, and a meld's combined face is no card to cast.
-- **Site**: `Parun.Engine.Event.offerOutside`, a FENCE: no scenario puts a
+- **Site**: `Parun.Engine.Event.Outside.offerOutside`, a FENCE: no scenario puts a
   merged permanent outside a subgame beside a Holodeck.
 - **Issue**: #8449.
 
@@ -3236,7 +3237,7 @@ Entries are ordered by the first rule each cites.
   Cytoshape) keeps its die: it is the same object, and CR 707.2 changes only
   its copiable values. A token created in its place by a replacement (CR 614.6)
   is a different token, never the die.
-- **Site**: `Parun.Engine.Event.apply`'s `TokenR` arm (`scaleLot` keeps the
+- **Site**: `Parun.Engine.Event.Core.apply`'s `TokenR` arm (`scaleLot` keeps the
   lot's die, `swapFor` drops it), proved by the scenarios
   `pippa-duchess-of-dice-s-die-creatures-doubled-by-doubling-season-are-each-their-own-die`
   and `pippa-duchess-of-dice-s-die-creature-replaced-by-holo-engineer-s-illusion-is-no-die`.
@@ -3264,7 +3265,7 @@ Entries are ordered by the first rule each cites.
   kept or ignored unit chosen across both kinds. The Thumb's ruling, the
   strongest evidence for it, is about an instruction's coins, which the
   engine already offers Pokey one by one.
-- **Site**: `Parun.Engine.Event.apply`'s `InstructionRewrite.RollD20Instead`
+- **Site**: `Parun.Engine.Event.Core.apply`'s `InstructionRewrite.RollD20Instead`
   and `DieRollRewrite.FlipCoinInstead` arms, proved by the scenarios
   `cr-616-2-pokey-after-krark-s-thumb-rolls-a-d20-for-each-coin-and-the-flipper-keeps-one`
   and `cr-616-2-pokey-after-pixie-guide-flips-a-coin-for-each-d20-and-ignores-the-lowest`.
@@ -3366,7 +3367,7 @@ Entries are ordered by the first rule each cites.
 - **Rejected**: The bar reaching only later events, so the team gets one from
   Melira and the teammate's in full. The ruling speaks of additional events
   without a time, and the one-player batch would then give two.
-- **Site**: `Parun.Engine.Event.putPlayerCounters`' second pass, proved by the
+- **Site**: `Parun.Engine.Event.Propose.putPlayerCounters`' second pass, proved by the
   scenarios
   `cr-810-10c-melira-the-living-cure-s-bar-stops-a-teammate-s-simultaneous-poison`
   and `...-simultaneous-infect-damage`, each with a `--bob` pair.
@@ -3702,7 +3703,7 @@ Entries are ordered by the first rule each cites.
   only from the first draw step's look, and paying 0 life would leave them no
   cards all game. The hand modifier does not decide it: it sets maximum hand
   size too (CR 313.6, 902.5b), and Maralen's is +0.
-- **Site**: `Parun.Engine.Event.drawCardSpentReturning`'s
+- **Site**: `Parun.Engine.Event.Core.drawCardSpentReturning`'s
   `DrawKind.OpeningHand`; `Parun.VanguardSpec`'s "a vanguard's
   at-the-beginning-of-the-game life payment sets how many cards Maralen looks
   at".

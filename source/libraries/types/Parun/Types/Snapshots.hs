@@ -35,7 +35,7 @@ data Snapshots state = MkSnapshots
     -- rather than making Effect.CopyStackObject case on which keyword armed it
     -- (Parun.Engine.Resolve.applyEpic) -- and the zone-change funnel files
     -- whatever is left unfiled as the object leaves the stack
-    -- (Parun.Engine.Event.changeZoneAttaching), which is CR 608.2h for a trigger
+    -- (Parun.Engine.Event.Core.changeZoneAttaching), which is CR 608.2h for a trigger
     -- whose spell was countered out from under it -- and Parun.Engine.Game.cease
     -- files an ability as it ceases, the same reading for "copy that ability".
     -- Grows for the whole game, as `lastKnown` does.
@@ -55,13 +55,13 @@ data Snapshots state = MkSnapshots
     -- controller or saw a player leave, keyed by group, the board a look-back
     -- ability reads; each entry's own copy of this field, of `boardAfterEvent`
     -- and of `boardAtControlSample` is empty. Written by
-    -- Parun.Engine.Event.fileBoardBefore, for Parun.Engine.Event.sampleControl,
-    -- Parun.Engine.Event.unattach, Parun.Engine.Phasing.phaseOutSet and
+    -- Parun.Engine.Event.Record.fileBoardBefore, for Parun.Engine.Event.Record.sampleControl,
+    -- Parun.Engine.Event.Caused.unattach, Parun.Engine.Phasing.phaseOutSet and
     -- Parun.Engine.Departure.leaveAll too, cleared with
     -- `battlefieldWhenTriggered`.
     boardBeforeEvent :: !(Map.Map EventGroup.EventGroup state),
     -- | Who controlled each permanent the last time
-    -- Parun.Engine.Event.sampleControl looked; diffing it against the live
+    -- Parun.Engine.Event.Record.sampleControl looked; diffing it against the live
     -- projection is what yields GameEvent.ControlChanged (CR 603.2). Rebuilt
     -- at every sample, so a first sighting is not a change.
     controlSample :: !(Map.Map ObjectId.ObjectId PlayerId.PlayerId),
@@ -84,7 +84,7 @@ data Snapshots state = MkSnapshots
     -- as `lastKnown` does.
     boardAsCast :: !(Map.Map ObjectId.ObjectId state),
     -- | CR 614.6 / 608.2f: the destruction whose replacement's queued effects
-    -- are running (Parun.Engine.Event.asPartOf), its board's own copy of this
+    -- are running (Parun.Engine.Event.Caused.asPartOf), its board's own copy of this
     -- field empty. Nothing outside that drain.
     replacedDestruction :: !(Maybe (ReplacedDestruction.ReplacedDestruction state)),
     -- | CR 611.2b: the rows a resolution stored whose "for as long as"

@@ -20,7 +20,10 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Move as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics

@@ -114,7 +114,7 @@ import qualified Parun.Types.SlotName as SlotName
 -- producer, and Parun.CardSpec's engineOnlyOffends keeps the corpus off it.
 --
 -- Not fixed for the row's life: CR 400.7c and CR 609.7a's last sentence follow a
--- chosen PERMANENT SPELL onto the battlefield, so Parun.Engine.Event.carryOver
+-- chosen PERMANENT SPELL onto the battlefield, so Parun.Engine.Event.Carry.carryOver
 -- re-keys this field to the permanent the spell became.
 --
 -- `boundRecipient` is the AUTHORED half of `whichRecipient`, and the two never

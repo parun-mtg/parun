@@ -16,7 +16,7 @@ import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
 -- | CR 603.3: an ability that has TRIGGERED but is not yet on the stack. Gathered
--- by Parun.Engine.Event (the rulebook-written ones by
+-- by Parun.Engine.Event.Core (the rulebook-written ones by
 -- Parun.Engine.Event.Trigger.inherentTriggers) at the CR 117.5 boundary, ordered
 -- and placed by Parun.Engine.Engine.
 --
@@ -64,7 +64,7 @@ data PendingTrigger = MkPendingTrigger
     -- | CR 113.2c: how many value-identical instances of `ability` the source
     -- bore as it triggered, 1 unless one printing or one granter repeats it
     -- (two granters' grants are unequal, Parun.Engine.Binding.acquiredFrom).
-    -- The allowance Parun.Engine.Event.withinTriggerLimit gives a "triggers
+    -- The allowance Parun.Engine.Event.Limit.withinTriggerLimit gives a "triggers
     -- only once" rider, since those instances are equal values.
     copies :: Natural.Natural,
     -- | CR 113.7a: the delayed abilities the source's rules text declared as

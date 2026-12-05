@@ -5,7 +5,7 @@
 -- seeds them and as Parun.Engine.Projection.gatherGiven's exile walk reads them,
 -- CR 406.3a's turn face up as the card is played
 -- (Parun.Engine.Cast.turnedUpForPlay), the EntryRiders.exiledFaceDown rider
--- Parun.Engine.Event.changeZoneEntering reads,
+-- Parun.Engine.Event.Move.changeZoneEntering reads,
 -- CR 406.3's instruction-given look permission -- Object.exileLookers as
 -- Effect.GrantLookAtExiled writes it, whether a spell's own effect writes it or
 -- CR 702.75a's hideaway does, and as Parun.Engine.Exile.accrueLookers samples rule
@@ -54,7 +54,7 @@ import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Foretell as Foretell
 import qualified Parun.Engine.Game as Game

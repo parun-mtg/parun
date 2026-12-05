@@ -5,7 +5,7 @@
 -- the Parun.Types.Prototype frame it carries, the candidate cost
 -- Parun.Engine.Cost.candidateCostsFor offers beside the printed one, the stamp
 -- Parun.Engine.Cast.stampPrototyped writes when CR 601.2b settles on it, the move
--- Parun.Engine.Event.changeZoneAttaching lets it cross, and the swap
+-- Parun.Engine.Event.Core.changeZoneAttaching lets it cross, and the swap
 -- Parun.Engine.Projection.View.withPrototype makes in the seed characteristics.
 --
 -- Gameplay-level throughout. Autonomous Assembler is the fixture: a {5} colourless
@@ -28,7 +28,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Cost as Cost
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Stack as Stack

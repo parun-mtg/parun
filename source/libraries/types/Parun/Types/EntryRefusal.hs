@@ -4,7 +4,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Zone as Zone
 
 -- | Why a permanent that was materialized for its entry loop did not enter
--- after all; each caller of Parun.Engine.Event.runEntry unmakes the entry and
+-- after all; each caller of Parun.Engine.Event.Core.runEntry unmakes the entry and
 -- then puts the object where the refusing rule says, except a minted Diverted
 -- one, which runEntry has put there.
 data EntryRefusal

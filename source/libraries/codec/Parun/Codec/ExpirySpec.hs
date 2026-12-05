@@ -51,7 +51,7 @@ spec s = Spec.describe s "Parun.Codec.Expiry" $ do
       Expiry.Never
       " {\"type\":\"Never\"} "
   -- Alchemy's "perpetually", stored. Distinct on the wire from Never above for
-  -- the reason WhenPaid below is: Parun.Engine.Event.perpetuate finds the effects
+  -- the reason WhenPaid below is: Parun.Engine.Event.Carry.perpetuate finds the effects
   -- a zone change re-anchors by this arm, so the two cannot be collapsed.
   Spec.it s "Perpetual" $ do
     Common.assertCodec

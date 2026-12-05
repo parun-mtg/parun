@@ -20,7 +20,7 @@ import qualified Parun.Types.Zone as Zone
 --
 -- Every field past the first four is a deal-time RIDER -- a fact about the
 -- source, captured as the damage is dealt because it may be unaskable later.
--- Parun.Engine.Event.damageEvent is where they are read.
+-- Parun.Engine.Event.Damage.damageEvent is where they are read.
 data DamageEvent = MkDamageEvent
   { source :: ObjectId.ObjectId,
     target :: Recipient.Recipient,

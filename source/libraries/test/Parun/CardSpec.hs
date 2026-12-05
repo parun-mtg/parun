@@ -823,7 +823,7 @@ cardSpec s = Spec.describe s "Card" $ do
     -- CR 709.4c reaches CR 113.6g's clause too -- "this spell can't be countered"
     -- is an ability in a half's text box -- and CR 702.102b hands the combined
     -- characteristics to a fused split spell, which is the object that reads this
-    -- field (Parun.Engine.Event.counterOne, through Game.faceOf). Only Wane prints
+    -- field (Parun.Engine.Event.Counterspell.counterOne, through Game.faceOf). Only Wane prints
     -- it. What this does NOT reach is that reader: no printing pairs fuse with a
     -- can't-be-countered clause, so the fold is what the suite holds.
     Spec.assertEqWith s "the right half's can't-be-countered clause" (Face.counterability c) (Counterability.CantBeCountered Nothing)
@@ -2309,7 +2309,7 @@ cardSilencesAttack = cardWritesEntriesTrigger $ \e ->
   EntriesTrigger.move e == TriggeringMove.Attacking && EntriesTrigger.triggering e == EntryTriggering.NoTrigger
 
 -- Unprinted: a CounterR's barsAdditional on a pattern reaching a permanent,
--- which Parun.Engine.Event.apply's object and entry arms never read; Melira,
+-- which Parun.Engine.Event.Core.apply's object and entry arms never read; Melira,
 -- the Living Cure bars only the player getting the counters.
 cardBarsPermanentCounters :: Face.Face Card.Type.Card -> Bool
 cardBarsPermanentCounters card =
@@ -4574,7 +4574,7 @@ triggerConditionFilters triggerCondition = case triggerCondition of
 -- (Resolve.playerRefSlots), nested conditions' included.
 --
 -- What makes the answer worth having is that the reader is SINGULAR.
--- Parun.Engine.Event matches CR 603.7's slot-named condition through
+-- Parun.Engine.Event.Core matches CR 603.7's slot-named condition through
 -- Binding.objectSlots, which is Binding.onlyOne and so declines a slot naming
 -- several objects rather than picking one of them, and which never consults
 -- Binding.groupsOf at all -- so a slot bound as a group is not merely declined
@@ -5443,7 +5443,7 @@ data Framing
     -- naming restriction, Effect.ChooseCardName's, and CR 702.85a's offer
     -- restriction, CastOffer.restriction's: the card-authored positions whose
     -- candidate is a printed FACE rather than an object in the game: matched by
-    -- Parun.Engine.Event.eligible, by Parun.Interpreter.legalCardName and by
+    -- Parun.Engine.Event.Outside.eligible, by Parun.Interpreter.legalCardName and by
     -- Parun.Engine.Resolve.Effect.offerCast, each against
     -- Parun.Engine.Projection.View.viewOfCard. Marked not because their
     -- evaluators FILL a field the others leave empty but because that candidate

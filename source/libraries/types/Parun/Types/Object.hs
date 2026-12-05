@@ -168,7 +168,7 @@ data Object = MkObject
     revealed :: Set.Set RevealWindow.RevealWindow,
     -- | CR 701.24a: whether this object's id has reached a seat -- a reveal or
     -- look of it, or a view showing it atop its library -- so a shuffle
-    -- re-mints it (Parun.Engine.Event.forgetShown) and no seat can
+    -- re-mints it (Parun.Engine.Event.Reveal.forgetShown) and no seat can
     -- follow it through.
     --
     -- Per-incarnation: reset by newIncarnation (CR 400.7), the new object's id
@@ -650,7 +650,7 @@ data Object = MkObject
     -- Per-incarnation, save for CR 400.7d's exception -- "an ability of a
     -- permanent can reference information about the spell that became that
     -- permanent as it resolved, including what costs were paid" -- which CR
-    -- 702.33e's payoff needs, so Parun.Engine.Event.changeZoneAttaching carries it
+    -- 702.33e's payoff needs, so Parun.Engine.Event.Core.changeZoneAttaching carries it
     -- across that one move, and Parun.Types.LastKnown keeps it for CR 608.2h.
     paidCosts :: Map.Map Keyword.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Natural),
     -- | CR 702.104b: was tribute paid -- did the opponent this permanent's
@@ -677,7 +677,7 @@ data Object = MkObject
     -- A Bool and not the effect's timestamp: CR 702.103a makes bestow a static
     -- ability, so CR 613.7a gives its effect the object's own timestamp, which
     -- bestowGathered reads instead. Carried across the stack-to-battlefield move
-    -- by Parun.Engine.Event.changeZoneAttaching, `paidCosts`'s route, for a stronger
+    -- by Parun.Engine.Event.Core.changeZoneAttaching, `paidCosts`'s route, for a stronger
     -- reason than rule 400.7d's: rule 702.103b's effects last until the permanent
     -- the spell becomes ceases to be bestowed.
     --
@@ -725,12 +725,12 @@ data Object = MkObject
     -- in Parun.Types.Keyword's Prototype arm, so nothing about them has to be
     -- copied onto the object. That also settles CR 719.2a -- the alternative set
     -- is a copiable value because the swap happens in the base characteristics,
-    -- which is what Parun.Engine.Event.copiedSnapshot freezes.
+    -- which is what Parun.Engine.Event.Copy.copiedSnapshot freezes.
     --
     -- CR 719.4 is the clearing rule: "in every zone except the stack or the
     -- battlefield ... a prototype card has only its normal characteristics". So
     -- this survives exactly the stack-to-battlefield move
-    -- (Parun.Engine.Event.changeZoneAttaching, `bestowed`'s line) and no other,
+    -- (Parun.Engine.Event.Core.changeZoneAttaching, `bestowed`'s line) and no other,
     -- CR 400.7's new incarnation taking it everywhere else.
     --
     -- Filter.IsPrototyped reads it, beside the copiable PC.prototyped that
@@ -825,7 +825,7 @@ data Object = MkObject
     -- Parun.Engine.Condition.inheritedX, and its effects (Pin Collection's cap),
     -- through placeBorne's enteredX.
     --
-    -- A SNAPSHOT copied across the move by Parun.Engine.Event.changeZoneAttaching
+    -- A SNAPSHOT copied across the move by Parun.Engine.Event.Core.changeZoneAttaching
     -- off the departing spell's own `bindings`, never a live read, CR 601.2b
     -- having fixed the number as the spell was cast. NOT the permanent's own X,
     -- which rule 107.3m puts at 0 -- which is why substituteAnnouncedX puts it
@@ -875,7 +875,7 @@ data Object = MkObject
     --
     -- Per-incarnation, save for CR 400.7d's exception -- the permanent a spell
     -- became may reference "what costs were paid" -- so
-    -- Parun.Engine.Event.changeZoneAttaching carries it across that one move,
+    -- Parun.Engine.Event.Core.changeZoneAttaching carries it across that one move,
     -- `paidCosts`'s route. NOT a copiable value (CR 707.2): a Clone of an evoked
     -- permanent was not cast for that cost. A copy of the SPELL copies the
     -- alternative cost (CR 707.10) but isn't cast, so it keeps evoke's, dash's
@@ -913,7 +913,7 @@ data Object = MkObject
     --
     -- NOT a copiable value (CR 707.2), and not per-permanent either: rule 400.7g
     -- carries the ability onto the STACK object, so newIncarnation below clears
-    -- it and Parun.Engine.Event.changeZoneAttaching does not write it back.
+    -- it and Parun.Engine.Event.Core.changeZoneAttaching does not write it back.
     castGrants :: [Keyword.Keyword],
     -- | CR 400.7h / 601.2f: the cost changes the CR 601.3 permission this SPELL
     -- was cast under applies to its total once its targets are announced -- Mavinda,
@@ -1040,7 +1040,7 @@ data Object = MkObject
     -- Read through Parun.Engine.Game.copyStampOf, beneath any copy stamp.
     duplicate :: Maybe ProjectedCharacteristics.ProjectedCharacteristics,
     -- | CR 123.1: the stickers on this object, oldest first. Per-incarnation,
-    -- save for CR 123.5's exception: Parun.Engine.Event.changeZoneWithCause's
+    -- save for CR 123.5's exception: Parun.Engine.Event.Core.changeZoneWithCause's
     -- mkObj carries them across a move into a public zone. Not copiable (CR
     -- 123.1): no ProjectedCharacteristics holds them.
     stickers :: Seq.Seq StickerPlacement.StickerPlacement
@@ -1123,7 +1123,7 @@ new o s z t =
       -- the incarnation the answer was stamped on.
       tributePaid = False,
       -- CR 702.103b's record is written back by
-      -- Parun.Engine.Event.changeZoneAttaching's mkObj for the one move that
+      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj for the one move that
       -- keeps it, `paidCosts` above's route.
       bestowed = False,
       -- CR 702.140a's record is written back by nothing: rule 702.140a's ability
@@ -1131,7 +1131,7 @@ new o s z t =
       -- no permanent for it to be true of.
       mutating = False,
       -- CR 719.3's record is written back by
-      -- Parun.Engine.Event.changeZoneAttaching's mkObj for the one move CR 719.4
+      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj for the one move CR 719.4
       -- keeps it across, `bestowed` above's route.
       prototyped = False,
       castPrepared = False,
@@ -1146,13 +1146,13 @@ new o s z t =
       -- stack for any reason", and nothing writes it back.
       spliced = Seq.empty,
       -- CR 601.2b's record is written back by
-      -- Parun.Engine.Event.changeZoneAttaching's mkObj.
+      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj.
       phyrexianLifePaid = 0,
       -- CR 400.7d's exception is written back by
-      -- Parun.Engine.Event.changeZoneAttaching's mkObj.
+      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj.
       manaSpent = Mana.MkMana [],
       -- CR 107.3m's exception is written back by the move that carries it, in
-      -- Parun.Engine.Event.changeZoneAttaching's mkObj.
+      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj.
       announcedX = Nothing,
       -- An ability object never changes zones, so nothing writes it back.
       manaSpentOnX = Nothing,
@@ -1160,7 +1160,7 @@ new o s z t =
       castFrom = Nothing,
       castBy = Nothing,
       -- CR 400.7d's exception is written back by
-      -- Parun.Engine.Event.changeZoneAttaching's mkObj.
+      -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj.
       castUsing = Nothing,
       enteredUsing = Nothing,
       -- CR 400.7g's carry ends with the spell: the rule names the object the
@@ -1189,7 +1189,7 @@ new o s z t =
       -- clears.
       paired = Nothing,
       -- CR 123.5's exception is written back by
-      -- Parun.Engine.Event.changeZoneWithCause's mkObj, for a public destination.
+      -- Parun.Engine.Event.Core.changeZoneWithCause's mkObj, for a public destination.
       stickers = Seq.empty
     }
 

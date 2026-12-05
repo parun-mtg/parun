@@ -64,7 +64,7 @@
 -- GameEvent.PermanentActed per permanent that phased (PermanentAction.PhaseOut
 -- and PhaseIn), for CR 603.2's "whenever this phases out", with the board before
 -- the phasing filed for CR 603.10b's look-back
--- (Parun.Engine.Event.fileBoardBefore).
+-- (Parun.Engine.Event.Record.fileBoardBefore).
 --
 -- CR 702.26n's second sentence is the third thing this module maintains, and the
 -- one schedule that is not read off the untap step's own player: a permanent
@@ -102,7 +102,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction

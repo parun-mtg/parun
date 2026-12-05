@@ -3,7 +3,7 @@
 -- rather than functions in Parun.Engine.Combat because unrelated halves of the
 -- engine ask them and several sit BELOW combat: Parun.Engine.Target narrows a
 -- target slot by CR 508.5 (CR 702.39a's "target creature defending player
--- controls") and Combat itself imports Parun.Engine.Event, which reaches Target,
+-- controls") and Combat itself imports Parun.Engine.Event.Core, which reaches Target,
 -- while Parun.Engine.Projection and Parun.Engine.CombatRestriction both read the
 -- designation and Combat imports both -- so the questions have to live under all
 -- of them.

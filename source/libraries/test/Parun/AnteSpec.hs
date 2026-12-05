@@ -19,7 +19,8 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable as Interchangeable
 import qualified Parun.Engine.Projection as Projection

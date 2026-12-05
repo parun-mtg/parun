@@ -1884,7 +1884,7 @@ entryRewriteReads rewrite = case rewrite of
   -- The destinations the entering permanent may arrive attached to, the arm
   -- above's shape one zone over: a Filter over battlefield permanents, reported
   -- here although an entry replacement has no resolution whose slots it could
-  -- name (Parun.Engine.Event evaluates it under a bare Filter.contextFor).
+  -- name (Parun.Engine.Event.Core evaluates it under a bare Filter.contextFor).
   EntryRewrite.EntersAttachedTo filter_ -> ([filter_], [])
   EntryRewrite.Riot -> ([], [])
   EntryRewrite.ReadAhead -> ([], [])
@@ -2137,7 +2137,7 @@ entryRewriteEffects :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility 
 entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.RunEffects effects -> Foldable.toList effects
   -- CR 707.9g's linked trigger is not run by the rewrite: it resolves as its own
-  -- ability, under the bindings Parun.Engine.Event.becomeCopyAs stamps on it, so
+  -- ability, under the bindings Parun.Engine.Event.Copy.becomeCopyAs stamps on it, so
   -- nothing it reads is the row's to capture.
   EntryRewrite.AsCopy _ -> []
   EntryRewrite.ChoiceOf _ -> []

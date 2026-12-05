@@ -1,4 +1,4 @@
--- Parun.Engine.Trigger's machinery, and the part of Parun.Engine.Event that
+-- Parun.Engine.Trigger's machinery, and the part of Parun.Engine.Event.Core that
 -- feeds it: the turn-scoped event log and its per-reader watermarks, the CR
 -- 603.2b step-beginning event, the CR 603.6a scan, CR 608.2i turn history, CR
 -- 603.7 delayed triggers and their object slots, the CR 603.3b ordering prompt,
@@ -29,8 +29,15 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Binding as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Create as Event
+import qualified Parun.Engine.Event.Damage as Event
+import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Limit as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Trigger as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
@@ -124,7 +131,7 @@ castWave tidalWave island =
       (gs, oid) = S.handOne tidalWave (S.landsInPlay island 3)
    in resolveAll (snd (Engine.runGamePure S.identityAnswer gs (S.cast S.alice oid)))
 
--- Parun.Engine.Event.gatherTriggers runs in Game since CR 603.7b's second
+-- Parun.Engine.Event.Limit.gatherTriggers runs in Game since CR 603.7b's second
 -- sentence became a question for the controller of a delayed entry that matched
 -- two SIMULTANEOUS occurrences. No board in this module puts two matches into
 -- one event group, so nothing here is ever asked and the answerer is never

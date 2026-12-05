@@ -35,7 +35,16 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Detain as Detain
 import qualified Parun.Engine.Dungeon as Dungeon
 import qualified Parun.Engine.Earthbend as Earthbend
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Caused as Event
+import qualified Parun.Engine.Event.Choice as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Counters as Event
+import qualified Parun.Engine.Event.Counterspell as Event
+import qualified Parun.Engine.Event.Life as Event
+import qualified Parun.Engine.Event.Meld as Event
+import qualified Parun.Engine.Event.Outside as Event
+import qualified Parun.Engine.Event.Propose as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Forage as Forage
@@ -494,7 +503,7 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
     pure (Set.toList (Set.fromList (foldMap nameable (Maybe.mapMaybe (`Game.cardOf` g) (Common.stillPresent g members)))))
   -- CR 101.4b: each chooser is told the names the choosers before them chose.
   -- Conundrum Sphinx drives three choosers through this arm, but no test reads
-  -- the payload here; Null Chamber's entry twin in Parun.Engine.Event is the
+  -- the payload here; Null Chamber's entry twin in Parun.Engine.Event.Core is the
   -- proven one.
   --
   -- At random, nobody chooses: the name is drawn among the names a choice
@@ -574,7 +583,7 @@ chooseQuality resolving source controller choice = do
 -- whose control was gained. The SOURCE goes along only for the filter's context
 -- (CR 113.7), the same pair the search arm's own context is built from.
 --
--- Parun.Engine.Event.bringInto is the whole of it, and this arm asks nothing about
+-- Parun.Engine.Event.Outside.bringInto is the whole of it, and this arm asks nothing about
 -- which effect the filter came from.
 fromOutsideTheGame :: ObjectId.ObjectId -> PlayerId.PlayerId -> FromOutsideTheGame.FromOutsideTheGame -> Game.Type.Game ()
 fromOutsideTheGame source controller payload = Event.bringInto payload source controller
@@ -1969,7 +1978,7 @@ bindLeaders resolving source controller legal (BindLeaders.MkBindLeaders among m
 -- so an illegal slot (CR 608.2b), a player recipient and a set that matched
 -- nothing all tap nothing.
 --
--- Through Parun.Engine.Event.tap rather than a direct write, which is what makes
+-- Through Parun.Engine.Event.Core.tap rather than a direct write, which is what makes
 -- each one a becomes-tapped event. Rule 701.26a's "only untapped permanents can
 -- be tapped" lives in that funnel, and it earns its keep now that an event rides
 -- on the write: the assignment was idempotent and the event is not.
@@ -2004,7 +2013,7 @@ tap resolving source controller legal (Tap.MkTap ref mTapped mTapper) = do
 -- is untapped, so an illegal slot (CR 608.2b), a player recipient and a set
 -- that matched nothing all untap nothing.
 --
--- Through Parun.Engine.Event.untap rather than a direct write, Effect.Tap's
+-- Through Parun.Engine.Event.Propose.untap rather than a direct write, Effect.Tap's
 -- reason one rule clause over: rule 701.26b's "only tapped permanents can be
 -- untapped" lives in that funnel, and CR 122.1d's replacement is offered the
 -- event there.

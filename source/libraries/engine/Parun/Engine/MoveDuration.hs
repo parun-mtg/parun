@@ -21,7 +21,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.Turn as Turn
@@ -202,7 +202,7 @@ dueIn ending gs = case ending of
 -- but it is a fence and not a proof: a ReturnWatch records no controller, so the
 -- other reading cannot be spelled here to mutate against.
 --
--- Parun.Engine.Event.leaveTheGame drops a watch whose KEY (the moved object)
+-- Parun.Engine.Event.Leave.leaveTheGame drops a watch whose KEY (the moved object)
 -- leaves the game, never one whose source or controller does, so either
 -- duration survives its controller's departure.
 returnDue :: Settle.Settle -> Game.Type.Game Bool

@@ -4,12 +4,12 @@
 -- Everything ELSE rule 708 says is arranged so that no module has to know this
 -- one exists. CR 708.2's substitution lives at Parun.Engine.Game.faceOf, so every
 -- characteristic read gets it for free; CR 708.3/708.4's turning-over-before-the-
--- move lives at Parun.Engine.Event.changeZoneFaceDown; CR 708.9's reveal is
+-- move lives at Parun.Engine.Event.Move.changeZoneFaceDown; CR 708.9's reveal is
 -- Object.newIncarnation putting the status back to FaceUp, and the Revealed
--- event Parun.Engine.Event.changeZoneAttaching and
+-- event Parun.Engine.Event.Core.changeZoneAttaching and
 -- Parun.Engine.Departure.objectsLeaveWith record; the turning-over itself, its
 -- CR 708.7 event and its CR 614.1e proposed event, is
--- Parun.Engine.Event.performTurnFaceUp, below this module because a CR 614.1a
+-- Parun.Engine.Event.Core.performTurnFaceUp, below this module because a CR 614.1a
 -- replacement (Illusionary Mask's) turns a permanent up from inside the CR 616.1
 -- loop. What is left is an action a player takes, and an action needs a place
 -- to be offered from and performed in.
@@ -41,7 +41,8 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction

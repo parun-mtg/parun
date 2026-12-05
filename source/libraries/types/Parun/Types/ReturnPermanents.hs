@@ -15,7 +15,7 @@ import qualified Parun.Types.Filter as Filter
 -- Parun.Types.TapPermanents' fields, and a record of its own for that type's
 -- reason: count is HOW MANY objects and must be matched exactly. The two are
 -- separate types because the ACTIONS differ -- Parun.Engine.Cost pays one with a
--- tap and this one through Parun.Engine.Event.changeZone.
+-- tap and this one through Parun.Engine.Event.Core.changeZone.
 data ReturnPermanents keyword = MkReturnPermanents
   { count :: Natural.Natural,
     whichPermanents :: Filter.Filter keyword

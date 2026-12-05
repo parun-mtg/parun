@@ -35,8 +35,19 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Dungeon as Dungeon
 import qualified Parun.Engine.EndEffect as EndEffect
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Binding as EventBinding
+import qualified Parun.Engine.Event.Caused as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Leave as Event
+import qualified Parun.Engine.Event.Library as Event
+import qualified Parun.Engine.Event.Limit as Event
+import qualified Parun.Engine.Event.Outside as Event
+import qualified Parun.Engine.Event.Propose as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
+import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
@@ -732,7 +743,7 @@ runTurnBasedActions phase = do
 -- CR 505.4 / 703.4f / 715.3c's ACTION half: one lore counter onto each Saga this
 -- player controls that has one or more chapter abilities and whose
 -- Saga.loreStepOf is `phase`. Here rather than in
--- Parun.Engine.Saga, which sits below Parun.Engine.Event in the import graph and so
+-- Parun.Engine.Saga, which sits below Parun.Engine.Event.Core in the import graph and so
 -- can classify which Sagas advance but cannot call the CR 122.6 placement funnel.
 -- Through Event.putCounters, so the placement records the event CR 715.2b's
 -- chapter abilities are gathered from.
@@ -1118,7 +1129,7 @@ placeBorne srcId pending = do
       -- permanent is 0" -- so the same permanent's other abilities keep reading
       -- zero, which is what makes the case on the CONDITION the rule's own
       -- boundary rather than a convenience. Object.announcedX carries the
-      -- number across the move (Parun.Engine.Event.changeZoneAttaching), and is
+      -- number across the move (Parun.Engine.Event.Core.changeZoneAttaching), and is
       -- Nothing for a permanent no cast X stands behind -- a token copy, or a
       -- permanent put onto the battlefield by an effect.
       --

@@ -28,7 +28,14 @@ import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Discover as Discover
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Create as Event
+import qualified Parun.Engine.Event.Library as Event
+import qualified Parun.Engine.Event.Life as Event
+import qualified Parun.Engine.Event.Move as Event
+import qualified Parun.Engine.Event.Propose as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Foretell as Foretell

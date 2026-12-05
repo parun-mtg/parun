@@ -9,7 +9,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.TurnWindow as TurnWindow
 
 -- | CR 603.7a: the STORED onset, which like Expiry beside it never appears in card
--- JSON -- a card carries an Onset and Parun.Engine.Event.armOnset turns it into
+-- JSON -- a card carries an Onset and Parun.Engine.Event.Delayed.armOnset turns it into
 -- this. The one thing that serialises a TurnWindow is a DelayedTrigger.
 codec :: Codec.Codec TurnWindow.TurnWindow
 codec =

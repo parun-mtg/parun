@@ -48,7 +48,7 @@ isConspiracy :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isConspiracy oid gs = maybe False isConspiracyFace (Game.faceUpFaceOf oid gs)
 
 -- | CR 315.2: the conspiracy cards in this player's sideboard pool, with how
--- many copies of each. Read off the printed face, Parun.Engine.Event.eligible's
+-- many copies of each. Read off the printed face, Parun.Engine.Event.Outside.eligible's
 -- reason: a card outside the game has no object to project (CR 400.11).
 inSideboard :: PlayerId.PlayerId -> GameState.GameState -> Map.Map PrintingId.PrintingId Natural.Natural
 inSideboard pid gs =

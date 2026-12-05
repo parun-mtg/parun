@@ -35,7 +35,7 @@ import qualified Parun.Types.Uses as Uses
 -- has nothing to count at all.
 --
 -- CR 615.7's multi-source choice is asked over
--- Parun.Engine.Event.resolveDamageBatch's batch: each DamageEvent still runs
+-- Parun.Engine.Event.Deal.resolveDamageBatch's batch: each DamageEvent still runs
 -- its own CR 616.1 loop, and what the shielded player (or the shielded
 -- permanent's controller) decides is how many of the shield's remaining POINTS
 -- go to each of the events it contests, which CR 616.1's APNAP clause has
@@ -136,7 +136,7 @@ data ActiveReplacement = MkActiveReplacement
     -- moves the name onto it, which is what makes "that spell" a claim about the
     -- spell rather than about the card that is no longer there. An EntryR
     -- row's is rewritten again as a spell it names resolves into a permanent
-    -- (Parun.Engine.Event.reenter, CR 614.1 / 608.3a): Boreal Outrider's "that
+    -- (Parun.Engine.Event.Carry.reenter, CR 614.1 / 608.3a): Boreal Outrider's "that
     -- creature enters with".
     slots :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),
     -- | CR 608.2h: the source's CR 607.2d choices, baked as the row is

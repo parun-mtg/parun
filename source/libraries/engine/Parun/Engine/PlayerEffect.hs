@@ -11,7 +11,7 @@
 -- This module is the only module that may case on Parun.Types.PlayerEffect and
 -- Parun.Types.PlayerScope for what an effect MEANS -- the standing
 -- Parun.Engine.Resolve has over Effect,
--- Parun.Engine.Projection over Modification, Parun.Engine.Event over
+-- Parun.Engine.Projection over Modification, Parun.Engine.Event.Core over
 -- TriggerCondition and Parun.Engine.Expiry over Expiry. Every consumer asks a
 -- TYPED QUESTION and never sees a constructor.
 --
@@ -1257,7 +1257,7 @@ exilersWhileSearching pid gs =
 -- Outcast's first.
 --
 -- The PLAYER twin of Parun.Engine.CounterRestriction.prohibited, and asked at the
--- same point in the same story: Parun.Engine.Event.putPlayerCounters, ahead of
+-- same point in the same story: Parun.Engine.Event.Propose.putPlayerCounters, ahead of
 -- CR 616.1's loop (CR 614.17c).
 --
 -- A DISJUNCTION for CR 101.2's reason: one effect saying it can't happen beats
@@ -3008,7 +3008,7 @@ mayCastFrom pid zone oid gs = not (null (castPermissionsFrom pid (CastOrigin.Fro
 
 -- CR 400.11: the objects granting a CastFrom row applying to `pid` that opens
 -- their cards outside the game (The Holodeck), for
--- Parun.Engine.Event.offerOutside.
+-- Parun.Engine.Event.Outside.offerOutside.
 outsideGrants :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 outsideGrants pid gs =
   do
@@ -3129,7 +3129,7 @@ castPermissionsFrom pid origin oid gs =
   let opens grant = case origin of
         CastOrigin.FromZone zone -> any (\inZone -> opensZoneOf pid zone oid inZone gs) (CastFromZone.from grant)
         -- CR 400.11: a card outside the game is offered as the object
-        -- Parun.Engine.Event.offerOutside stands in for it, owned by `from`'s
+        -- Parun.Engine.Event.Outside.offerOutside stands in for it, owned by `from`'s
         -- player, or by the holder where it names no zone (CR 400.11a: Wish's
         -- "a card you own").
         CastOrigin.OutsideTheGame ->
@@ -3222,7 +3222,7 @@ castPermissionOptions rides open own pid origin oid gs =
 -- them, then each permission, the unlimited ones before the budgeted ones and
 -- each group in timestamp order. Two ways are ONE where they spend the same
 -- budget, give the same rider (`rides` answers whether a source's permission
--- gives one, Parun.Engine.Event.permissionRiders), add the same costs (CR
+-- gives one, Parun.Engine.Event.Leave.permissionRiders), add the same costs (CR
 -- 118.8), take off the same reduction (CR 601.2f), offer the same alternative
 -- cost (CR 118.9), let mana be spent alike (CR 118.14) and give the same entry
 -- counters (CR 614.1d), exile rider (CR 614.1a) and creature types (CR
@@ -4854,7 +4854,7 @@ losesLifeForUnspentMana pid gs =
    in any (charges . snd) (applying pid gs)
 
 -- CR 119.7: does an effect say this player can't gain life? The typed question
--- Parun.Engine.Event.resolveLifeGain asks at CR 614.1's funnel, so that module
+-- Parun.Engine.Event.Propose.resolveLifeGain asks at CR 614.1's funnel, so that module
 -- never sees a PlayerEffect constructor.
 --
 -- A STATIC RESTRICTION rather than a replacement, which is why the answer is
@@ -4951,7 +4951,7 @@ forbids reaches pid gs =
    in any (prohibits . snd) (applying pid gs)
 
 -- CR 119.8: does an effect say this player can't lose life? prohibitsGainingLife
--- one direction over, read by Parun.Engine.Event.resolveLifeLoss ahead of its
+-- one direction over, read by Parun.Engine.Event.Core.resolveLifeLoss ahead of its
 -- proposal and by Event.canPayLife, which rule 119.8's last sentence makes
 -- refuse every amount but CR 119.4b's 0.
 --
@@ -4966,7 +4966,7 @@ prohibitsLosingLife :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsLosingLife pid gs = any (\member -> forbids (== ForbiddenAct.LoseLife) member gs) (Game.lifeSharers pid gs)
 
 -- CR 121.3 / 614.17: does an effect say this player can't draw another card?
--- Read by Parun.Engine.Event.drawCardSpentReturning AHEAD of its proposal, since
+-- Read by Parun.Engine.Event.Core.drawCardSpentReturning AHEAD of its proposal, since
 -- CR 614.17c lets no replacement effect modify an event that can't happen.
 -- data/scenarios/cant-draw proves each.
 prohibitsDrawing :: PlayerId.PlayerId -> GameState.GameState -> Bool
@@ -5334,7 +5334,7 @@ spendManaAsThoughActivating rows pid oid lender gs =
 
 -- CR 701.6a / 613.11: can this spell or ability on the stack be countered
 -- (Spider-Punk, Prowling Serpopard)? The typed question
--- Parun.Engine.Event.counter asks at its funnel, so that module never sees a
+-- Parun.Engine.Event.Counterspell.counter asks at its funnel, so that module never sees a
 -- PlayerEffect constructor.
 --
 -- Takes the player who controls the VICTIM, which CR 113.8 supplies for the
@@ -5633,7 +5633,7 @@ ignoresPlayerHexproof = any (HexproofExemption.players . snd)
 -- CR 615.12 / 613.11: every "damage can't be prevented" effect standing right
 -- now (Spider-Punk, Excruciator), each paired with the SOURCE of the ability
 -- that says it. The typed question Parun.Engine.Replacement.preventable asks, so
--- neither that module nor Parun.Engine.Event ever sees a PlayerEffect
+-- neither that module nor Parun.Engine.Event.Core ever sees a PlayerEffect
 -- constructor.
 --
 -- Hands back the PATTERNS rather than a yes/no, because CR 615.12's sentence is

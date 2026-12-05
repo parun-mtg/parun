@@ -103,7 +103,7 @@ prime n = n >= 2 && all (\d -> n `mod` d /= 0) (takeWhile (\d -> d * d <= n) [2 
 -- The CHANNEL is boundAmounts rather than the object, for the reason
 -- Parun.Engine.Quantity's InSlot arm gives: CR 400.7 mints the permanent with no
 -- bindings, so the announcement is off-object here. Object.announcedX is where it
--- landed instead (Parun.Engine.Event.changeZoneAttaching).
+-- landed instead (Parun.Engine.Event.Core.changeZoneAttaching).
 --
 -- ZERO and not an absent key where the permanent carries none -- a token copy, or
 -- one an effect put onto the battlefield -- which is rule 107.3m's own number and

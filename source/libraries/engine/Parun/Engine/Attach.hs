@@ -1,9 +1,9 @@
 -- Rule 701.3's LEGALITY READING, in one place because callers a library apart need
--- the same answer: Parun.Engine.Event.attach, which every CR 701.3 move goes
+-- the same answer: Parun.Engine.Event.Core.attach, which every CR 701.3 move goes
 -- through, Parun.Engine.Resolve's two attach-the-target opcodes, its Effect.Search
 -- arm and putFound -- CR 701.3a asked from the CANDIDATE's side, where the host is
 -- fixed and the Aura varies (Filter.CanAttachToSubject) -- and three arms of
--- Parun.Engine.Event -- the CR 303.4k rewrite for an Aura being turned face up,
+-- Parun.Engine.Event.Core -- the CR 303.4k rewrite for an Aura being turned face up,
 -- changeZoneAttaching's CR 303.4f host choice for an Aura entering the battlefield
 -- by any means other than resolving as an Aura spell, and the
 -- EntryRewrite.EntersAttachedTo row a card prints about its own entry (CR
@@ -11,7 +11,7 @@
 -- live in Resolve where it started.
 --
 -- WHAT MAY BE ATTACHED WHERE, and never the move itself: rule 701.3b's write is
--- Parun.Engine.Event.attach, beside the other funnels that record an event, since
+-- Parun.Engine.Event.Core.attach, beside the other funnels that record an event, since
 -- Event imports this module and the edge cannot run both ways. Everything here is
 -- a question with no answer written back to the board.
 --
@@ -423,7 +423,7 @@ groupHostsFor context subjects filter_ gs =
 -- The whole rule is in the two conjuncts and in when this is called. "The Aura's
 -- controller considers the characteristics of that Aura AS IT WOULD EXIST IF IT
 -- WERE FACE UP to determine what it may be attached to": there is no
--- counterfactual here because Parun.Engine.Event.performTurnFaceUp writes the
+-- counterfactual here because Parun.Engine.Event.Core.performTurnFaceUp writes the
 -- face-up status BEFORE it raises the event this answers, so every read below --
 -- the subtypes, the enchant ability, Filter.CanHostSubject -- already sees the
 -- face-up object. Raise the event first and CR 708.2a answers instead: a 2/2

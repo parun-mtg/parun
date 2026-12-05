@@ -118,7 +118,7 @@ scopeNames named gs scope own player = case scope of
 
 -- | CR 109.5 / 603.3a: is the scope "your turn" as such -- the controller's own,
 -- and no other seat's? The turn-scope classification
--- (Parun.Engine.Event.controllerTurnScoped) asks only this.
+-- (Parun.Engine.Event.Delayed.controllerTurnScoped) asks only this.
 isControllersTurn :: TurnScope.TurnScope -> Bool
 isControllersTurn scope = scope == TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)
 

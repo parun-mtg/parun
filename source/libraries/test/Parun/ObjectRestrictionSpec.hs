@@ -5,7 +5,7 @@
 -- SACRIFICE PROHIBITION -- Parun.Types.ObjectRestriction's Sacrifice action, the
 -- set Parun.Engine.ObjectRestriction answers, and the two places that set is
 -- subtracted (Parun.Engine.Replacement.sacrificeCandidates for every offer, and
--- Parun.Engine.Event.sacrifice for every instruction that names a victim without
+-- Parun.Engine.Event.Action.sacrifice for every instruction that names a victim without
 -- asking). Its TurnFaceUp action is proven by data/scenarios' Unable to Scream
 -- pair.
 --

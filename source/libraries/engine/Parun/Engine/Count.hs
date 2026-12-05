@@ -334,7 +334,7 @@ boundMember gs aggregation predicate oid =
 -- zone "without being revealed", so a revealed redirect leaves every Filter an
 -- honest answer and an unrevealed one leaves none.
 --
--- The reveal is read off the log: Parun.Engine.Event.apply's ZoneChangeR arm
+-- The reveal is read off the log: Parun.Engine.Event.Core.apply's ZoneChangeR arm
 -- reveals the DEPARTING id (CR 701.20a, shown in the zone it leaves), and the
 -- Moved entry the same change records pairs that id with the incarnation the
 -- binding holds, so the two are joined through Moved rather than by id.
@@ -871,7 +871,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.MovedFrom from ->
       if ZoneChange.from zc == from && Game.leftOrigin zc then Just (departedView viewOf gs zc snapshot) else Nothing
     -- CR 713.8e's second half, whose unit is the CARD: this event announces the
-    -- move's LEADING arrival (Parun.Engine.Event.changeZoneAttaching), so it is
+    -- move's LEADING arrival (Parun.Engine.Event.Core.changeZoneAttaching), so it is
     -- worth one card here and each arrival after it is worth another through the
     -- CardArrived arm below. An ordinary move has no arrival after the leading
     -- one, so the two shapes agree about everything but a melded permanent.
@@ -1726,7 +1726,7 @@ dealtDamageEarlier oid gs =
 -- CR 400.7d -- "an ability of a permanent can reference information about the
 -- spell that became that permanent as it resolved, including what costs were
 -- paid to cast that spell" -- and the becoming is read off the same log:
--- Parun.Engine.Event records the stack-to-battlefield move as a GameEvent.Moved
+-- Parun.Engine.Event.Core records the stack-to-battlefield move as a GameEvent.Moved
 -- whose `departed` is the spell.
 --
 -- Both ends are kept, so an effect that reads the relation while the spell is

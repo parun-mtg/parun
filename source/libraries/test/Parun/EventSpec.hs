@@ -9,7 +9,13 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Counterspell as Event
+import qualified Parun.Engine.Event.Create as Event
+import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Mint as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mint as Mint
@@ -326,7 +332,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
   -- controls rather than decoration: a redirect that fired for every zone change
   -- would pass the first case and fail all three of the last.
   --
-  -- Nothing here needs CR 608.2h. Parun.Engine.Event proposes the move BEFORE it
+  -- Nothing here needs CR 608.2h. Parun.Engine.Event.Core proposes the move BEFORE it
   -- performs one, so a creature that "would die" is still on the battlefield when
   -- Replacement.matchesFiltered reads it, which is CR 400.7's "as it last
   -- existed" reached structurally rather than through last known information.

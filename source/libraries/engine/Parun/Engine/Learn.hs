@@ -21,7 +21,9 @@ module Parun.Engine.Learn where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Set as Set
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Action as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Extra.Natural as Natural
@@ -42,7 +44,7 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
 
--- | CR 701.48a's third sentence, as the instruction Parun.Engine.Event.bringInto
+-- | CR 701.48a's third sentence, as the instruction Parun.Engine.Event.Outside.bringInto
 -- already performs: a Lesson card this player owns from outside the game,
 -- revealed and put into their hand.
 --
@@ -82,13 +84,13 @@ learn settle pid resolving source = do
 --
 -- The first ObjectId is the object the prompts name -- the spell or ability
 -- resolving. The second is what the Filter is matched against as
--- Parun.Engine.Event.bringInto scans the pool.
+-- Parun.Engine.Event.Outside.bringInto scans the pool.
 --
 -- THREE PROMPTS at most, each raised only where the rules leave something to
 -- ask. Which branch, wherever either can be carried out -- declining is an
 -- outcome rule 701.48a states, so a lone branch is still a question. Which card
 -- to discard, where the hand holds more than one. Which Lesson, which
--- Parun.Engine.Event.bringInto asks for itself.
+-- Parun.Engine.Event.Outside.bringInto asks for itself.
 --
 -- A branch that cannot be carried out is not offered: a player holding no card
 -- cannot discard one, and a player owning no Lesson out there has nothing to

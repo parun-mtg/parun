@@ -25,7 +25,9 @@ import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Damage as Event
+import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Modal as Modal
@@ -1473,7 +1475,7 @@ sbaSpec s =
 -- The Piker's own controller, creature types and color ride each event: CR
 -- 702.76a, CR 702.173a and CR 120.1 read them at deal time, as CR 120.3 does
 -- the recipient's card types and controller, and these two cases are where the whole
--- record is written out, so they are what holds Parun.Engine.Event.damageEvent
+-- record is written out, so they are what holds Parun.Engine.Event.Damage.damageEvent
 -- to filling them from the projection rather than leaving them blank.
 damageEventSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 damageEventSpec s registry =

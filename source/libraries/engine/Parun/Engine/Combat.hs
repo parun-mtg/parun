@@ -24,7 +24,10 @@ import qualified Parun.Engine.CombatRestriction as CombatRestriction
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Defender as Defender
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword.Engine
@@ -2911,7 +2914,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
             -- (CR 702.20b), which does not change WHETHER it attacks, only what
             -- attacking does to it.
             --
-            -- Through Parun.Engine.Event.tap, because rule 508.1f says outright that
+            -- Through Parun.Engine.Event.Core.tap, because rule 508.1f says outright that
             -- "attacking simply causes creatures to become tapped": it is not a
             -- cost, but it IS a tap, and a card watching for one must see it.
             -- Tapped by its own attacking player (CR 805.10a), not the turn's.

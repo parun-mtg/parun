@@ -9,7 +9,7 @@ module Parun.Types.Regenerability where
 -- CR 701.19c's LASTING prohibition (Hurr Jackal's "target creature can't be
 -- regenerated this turn") does not make this a property of the permanent either.
 -- It is a stored continuous effect (Parun.Types.ActiveObjectProhibition) that
--- Parun.Engine.Event.resolveDestruction converts into this value as it proposes
+-- Parun.Engine.Event.Destruction.resolveDestruction converts into this value as it proposes
 -- the event, so every reader downstream still asks one question of one
 -- destruction.
 --

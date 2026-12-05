@@ -18,14 +18,14 @@
 -- neither be OFFERED as a sacrifice (Parun.Engine.Replacement.sacrificeCandidates,
 -- which is what CR 118.3's payability count and every sacrifice prompt read)
 -- nor be sacrificed by an instruction that named it without asking
--- (Parun.Engine.Event.sacrificeIn, the CR 701.21 funnel). Gating only the first
+-- (Parun.Engine.Event.Core.sacrificeIn, the CR 701.21 funnel). Gating only the first
 -- would leave every targeted sacrifice in the pool going through. For turning
 -- face up, likewise: CR 116.2b's special action must not be offered
 -- (Parun.Engine.FaceDown.canTurnFaceUp) and an effect must not turn the
--- permanent over (Parun.Engine.Event.turnFaceUpByEffect). Gaining a designation
+-- permanent over (Parun.Engine.Event.Core.turnFaceUpByEffect). Gaining a designation
 -- is never offered, so its one place is the Effect.Designate arm
 -- (Parun.Engine.Resolve.Arms.Objects.designate). Transforming is never
--- offered either; Parun.Engine.Event.restrictsTransform gates every
+-- offered either; Parun.Engine.Event.Status.restrictsTransform gates every
 -- instruction, and Parun.Engine.Daytime.dueToTurn the CR 702.145c/f sweep.
 module Parun.Engine.ObjectRestriction where
 

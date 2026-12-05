@@ -22,7 +22,7 @@ import qualified Parun.Types.TapState as TapState
 -- Parun.Types.Sacrifice's fields, and deliberately -- this is that record's
 -- question asked about tapping rather than about sacrificing, which is why the
 -- field names agree. The two are still separate types because the ACTIONS
--- differ: Parun.Engine.Cost's arms pay one through Parun.Engine.Event.sacrificeAll
+-- differ: Parun.Engine.Cost's arms pay one through Parun.Engine.Event.Core.sacrificeAll
 -- and the other with a tap, and no reader wants to be told they are the same.
 data TapPermanents keyword = MkTapPermanents
   { count :: CostAmount.CostAmount,

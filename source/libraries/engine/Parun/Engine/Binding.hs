@@ -827,7 +827,7 @@ tapStatePermanent status = case status of
 
 -- CR 707.9g: the object a CR 707.5 entry copied, bound for the triggered ability
 -- linked to that replacement -- Wall of Stolen Identity's "the copied
--- creature". Stamped by Parun.Engine.Event.becomeCopyAs as it arms the ability,
+-- creature". Stamped by Parun.Engine.Event.Copy.becomeCopyAs as it arms the ability,
 -- and framed there for a clause's CR 707.9 condition too (Undercover
 -- Operative's "that creature"). Not a target, so the same "no card's
 -- targetSlots may name it" sweep as tappedPermanent above.
@@ -985,7 +985,7 @@ loyaltyRemoved = SlotName.MkSlotName (Text.pack "thatManyLoyaltyRemoved")
 
 -- CR 400.7d: the part of a spell's binding environment the permanent it
 -- becomes keeps -- "information about the spell ... including what costs were
--- paid to cast that spell". Parun.Engine.Event.changeZoneAttaching writes it
+-- paid to cast that spell". Parun.Engine.Event.Core.changeZoneAttaching writes it
 -- onto the permanent, and Parun.Engine.Event.Trigger stamps
 -- triggeredCostRecord below onto every ability that permanent triggers.
 -- Vitu-Ghazi Inspector is the reader.
@@ -1495,7 +1495,7 @@ attackingCreatures = SlotName.MkSlotName (Text.pack "thoseAttackingCreatures")
 --
 -- Not the ACTIVE player under another name, though CR 506.2 makes them the same
 -- seat on every board parun can build today: CR 508.1's declaration is what this
--- reads, and Parun.Engine.Event stamps it from the event rather than from
+-- reads, and Parun.Engine.Event.Core stamps it from the event rather than from
 -- TurnRegisters.activePlayer.
 --
 -- Not a target (nothing was chosen), so the same CR 608.2b posture and the same
@@ -2107,7 +2107,7 @@ setMergeCopy pc turnedPc upPc shownPc =
 -- current one. The turned reading takes it too: a pile holding the stash is face
 -- up, so its turn is face down, which CR 731.2j refuses a pile with a
 -- double-faced component, so a pile that turns has no turned reading of its own.
--- Parun.Engine.Game.withFacing and Parun.Engine.Event.merge's reading of such a
+-- Parun.Engine.Game.withFacing and Parun.Engine.Event.Merge.merge's reading of such a
 -- pile with its components turned up are the callers.
 unstashMergeCopy :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 unstashMergeCopy m = case Map.lookup upMergeSource m of

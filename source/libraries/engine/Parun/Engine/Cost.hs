@@ -49,7 +49,18 @@ import qualified Parun.Engine.CostAmount as CostAmount.Engine
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Detain as Detain
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Action as Event
+import qualified Parun.Engine.Event.Caused as Event
+import qualified Parun.Engine.Event.Choice as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Counters as Event
+import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Life as Event
+import qualified Parun.Engine.Event.Limit as Event
+import qualified Parun.Engine.Event.Propose as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
+import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
@@ -2690,7 +2701,7 @@ causedActOf component = case component of
   CostComponent.DiscardThis _ -> Just CausedAct.Discard
   CostComponent.RevealThis -> Nothing
   -- CR 701.61a's forage may sacrifice a Food, but may exile instead, so the
-  -- component is payable without the act; Parun.Engine.Event.sacrificeIn
+  -- component is payable without the act; Parun.Engine.Event.Core.sacrificeIn
   -- refuses the Food.
   CostComponent.Forage _ -> Nothing
   CostComponent.TapThis -> Nothing
@@ -8114,7 +8125,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                   -- immediately after the whole mana ability.
                   --
                   -- The events, not the board: a permanent tapped by {T} is also
-                  -- tapped by Icy Manipulator, and Parun.Engine.Event.tap has already
+                  -- tapped by Icy Manipulator, and Parun.Engine.Event.Core.tap has already
                   -- written GameEvent.BecameTapped for both.
                   -- Every unit produced and not the payer's share: CR 106.12a asks
                   -- whether the activation PRODUCED mana, which it did whoever's
@@ -8375,7 +8386,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.TapThis -> do
     tapObject pid oid
     pure bindsNothing
-  -- Through Parun.Engine.Event.untap, the CR 701.26b funnel, exactly as TapThis
+  -- Through Parun.Engine.Event.Propose.untap, the CR 701.26b funnel, exactly as TapThis
   -- above goes through Event.tap -- and rule 701.26b draws no such distinction
   -- between the two. A permanent with a stun counter therefore stays tapped and
   -- sheds a counter (CR 122.1d) when this cost is paid.
@@ -9074,7 +9085,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Written to Object.chosenPlayers rather than bound as a slot: CR 702.174b's
   -- payoff is a triggered ability of the PERMANENT the spell becomes, and CR
   -- 400.7 clears a spell's bindings on that move where
-  -- Parun.Engine.Event.changeZoneAttaching carries this field across it under CR
+  -- Parun.Engine.Event.Core.changeZoneAttaching carries this field across it under CR
   -- 400.7d. Parun.Types.PlayerRef's ChosenPlayerOfBound is what reads it back.
   --
   -- ALWAYS PAID where the gate allowed the offer at all: the payer has an

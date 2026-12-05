@@ -116,7 +116,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     --
     -- Beside manaValue below rather than replacing it: every other reader wants
     -- the derived number, and CR 202.3b/c's back-face and melded overrides
-    -- (Parun.Engine.Event.copiedSnapshot) rewrite the VALUE while leaving the cost
+    -- (Parun.Engine.Event.Copy.copiedSnapshot) rewrite the VALUE while leaving the cost
     -- the face gives.
     --
     -- Carried, not folded: no Modification writes a mana cost, so no layer
@@ -132,7 +132,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- Not redundant beside manaCost, and CR 202.3b/c is why: a copy of a
     -- back-face-up nonmodal double-faced permanent or of a melded one has mana
     -- value 0 whatever cost the snapshot carries, which
-    -- Parun.Engine.Event.copiedSnapshot writes here and nowhere else.
+    -- Parun.Engine.Event.Copy.copiedSnapshot writes here and nowhere else.
     --
     -- Copiable (CR 707.2 names mana cost in its list), which is what earns it a
     -- place here rather than a read of the printed card: a Clone entering as a
@@ -258,7 +258,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- the same projection posture as activatedAbilities: seeded from the card,
     -- added to by CR 613.1f's grant (Sixth Sense), emptied by the same two. CR
     -- 603.2's scan reads this field, so a granted trigger fires without
-    -- Parun.Engine.Event learning that it was granted.
+    -- Parun.Engine.Event.Core learning that it was granted.
     triggeredAbilities :: [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)],
     -- | CR 603.7 / 707.2: the delayed triggered abilities this object's rules
     -- text declares by name (Face.delayedAbilities), seeded with that text and
@@ -477,7 +477,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- | CR 719.2a / 719.3d: these copiable values are a prototyped spell's or
     -- permanent's, or a copy's of one. Set where
     -- Parun.Engine.Projection.View.withPrototype swaps the inset frame in, and
-    -- by Parun.Engine.Event.copiedReading off the copied object's own record.
+    -- by Parun.Engine.Event.Copy.copiedReading off the copied object's own record.
     prototyped :: Bool,
     -- | CR 707.2: the spell abilities of the face this object shows (CR 113.3a),
     -- copiable rules text, so a spell that becomes a copy resolves the copied
@@ -500,7 +500,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     definesChosenColor :: Bool,
     -- | CR 707.3 / 710.1b: a copy snapshot's reading once the copy is flipped,
     -- and Nothing for copiable values with no flip card's alternative half.
-    -- Stamped by Parun.Engine.Event.copiedSnapshot; a printed flip card's
+    -- Stamped by Parun.Engine.Event.Copy.copiedSnapshot; a printed flip card's
     -- alternative half is its card's (Parun.Engine.Card.flippedFace).
     flipped :: Maybe ProjectedCharacteristics
   }

@@ -36,7 +36,8 @@ import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Damage as Event
+import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Trigger as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game

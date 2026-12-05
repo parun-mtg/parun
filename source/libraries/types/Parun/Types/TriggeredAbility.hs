@@ -40,7 +40,7 @@ data TriggeredAbility card ability = MkTriggeredAbility
     -- occurrence, and the rider says the ability declines all but the first.
     -- Unlimited for every ability that prints no such rider.
     --
-    -- Enforced at Parun.Engine.Event.withinTriggerLimit, off the turn-scoped log
+    -- Enforced at Parun.Engine.Event.Limit.withinTriggerLimit, off the turn-scoped log
     -- for the per-turn rider, off Parun.Types.History.triggeredThisGame for
     -- the per-game one and off TurnRegisters.instructionsTakenThisTurn for CR
     -- 603.2h's.

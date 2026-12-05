@@ -50,7 +50,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 --
 -- WouldTurnFaceUp carries the object for WouldEnter's reason: CR 708.11 has the
 -- ability applied WHILE the permanent is turning over, and
--- Parun.Engine.Event.performTurnFaceUp has already written the face-up status
+-- Parun.Engine.Event.Core.performTurnFaceUp has already written the face-up status
 -- by the time it raises this -- so every property a CR 614.1e replacement can
 -- modify is read off, and written to, the object.
 --
@@ -125,17 +125,17 @@ data ProposedEvent
     -- first step of such a phase -- once for the phase, once for the step.
     WouldBeginPhase SkipWindow.SkipWindow PlayerId.PlayerId
   | -- | CR 614.1e / 708.11: a face-down permanent is being turned face up.
-    -- Raised by Parun.Engine.Event.performTurnFaceUp, the only place in the
+    -- Raised by Parun.Engine.Event.Core.performTurnFaceUp, the only place in the
     -- engine that turns anything face up -- the one funnel CR 116.2b's special
     -- action, Effect.TurnFaceUp and Illusionary Mask's replacement all go
     -- through.
     WouldTurnFaceUp ObjectId.ObjectId (Maybe (TurnUpProcedure.TurnUpProcedure, Cost.Cost Keyword.Keyword))
   | -- | CR 701.3a: a permanent is becoming attached to an object or player.
-    -- Raised by Parun.Engine.Event.attach, the CR 701.3 move's one funnel, once
+    -- Raised by Parun.Engine.Event.Core.attach, the CR 701.3 move's one funnel, once
     -- the attachment is written; nothing replaces the move itself.
     WouldBecomeAttached ObjectId.ObjectId
   | -- | CR 701.27i: a permanent is transforming. Raised by
-    -- Parun.Engine.Event.transformed, which every road that turns a permanent
+    -- Parun.Engine.Event.Core.transformed, which every road that turns a permanent
     -- over goes through, once the face is written; nothing replaces the turn
     -- itself.
     WouldTransform ObjectId.ObjectId
@@ -144,7 +144,7 @@ data ProposedEvent
     -- replaces setting it in motion itself.
     WouldSetInMotion ObjectId.ObjectId
   | -- | CR 701.26b / 122.1d: a permanent would become untapped. Raised by
-    -- Parun.Engine.Event.proposeUntap, the one funnel CR 502.3's turn-based
+    -- Parun.Engine.Event.Propose.proposeUntap, the one funnel CR 502.3's turn-based
     -- action, Effect.Untap and CR 107.6's untap symbol in a cost all go through.
     --
     -- The ObjectId and nothing else: rule 701.26b's action has no other content
@@ -178,7 +178,7 @@ data ProposedEvent
     -- result.
     WouldLoseCountersToDamage ObjectId.ObjectId (CounterKind.CounterKind Keyword.Keyword) Natural.Natural
   | -- | CR 119.3 / 119.10: a player would gain life. Raised by
-    -- Parun.Engine.Event.resolveLifeGain, the one funnel every gain goes through
+    -- Parun.Engine.Event.Propose.resolveLifeGain, the one funnel every gain goes through
     -- -- Parun.Engine.Resolve's Effect.GainLife arm and its changeLifeByDelta,
     -- CR 120.3f's lifelink gain, and the gain a DrawRewrite substitutes for a
     -- draw.
@@ -192,7 +192,7 @@ data ProposedEvent
     -- WouldLoseLife's currency and for its reason.
     WouldGainLife (Maybe Cause.Cause) PlayerId.PlayerId Natural.Natural
   | -- | CR 121.1 / 614.11: a player would draw a card. Raised by
-    -- Parun.Engine.Event.drawCardSpentReturning, the one funnel CR 121.1's turn-based
+    -- Parun.Engine.Event.Core.drawCardSpentReturning, the one funnel CR 121.1's turn-based
     -- draw, an opening hand and an Effect.Draw all go through -- and raised
     -- BEFORE the library is looked at, which is rule 614.11's "applied even if no
     -- cards could be drawn because there are no cards in the affected player's
@@ -223,8 +223,8 @@ data ProposedEvent
     WouldPerform PlayerInstruction.PlayerInstruction (Maybe ObjectId.ObjectId) PlayerId.PlayerId Natural.Natural
   | -- | CR 705.1 / 706.1 / 614.1a: this player would be instructed to flip
     -- coins or roll dice, as Parun.Types.Throw describes. Raised by
-    -- Parun.Engine.Event.flipOneCoin once per coin and by
-    -- Parun.Engine.Event.proposeDiceRoll once per roll instruction, the one
+    -- Parun.Engine.Event.Core.flipOneCoin once per coin and by
+    -- Parun.Engine.Event.Propose.proposeDiceRoll once per roll instruction, the one
     -- funnel each kind goes through.
     --
     -- ONE event for a whole roll INSTRUCTION, where a flip of several coins

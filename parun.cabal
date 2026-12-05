@@ -2269,9 +2269,38 @@ library engine
     Parun.Engine.EndEffect
     Parun.Engine.Engine
     Parun.Engine.EntryRestriction
-    Parun.Engine.Event
+    Parun.Engine.Event.Action
     Parun.Engine.Event.Binding
+    Parun.Engine.Event.Carry
+    Parun.Engine.Event.Caused
+    Parun.Engine.Event.Choice
+    Parun.Engine.Event.CommandZone
+    Parun.Engine.Event.Copy
+    Parun.Engine.Event.Core
+    Parun.Engine.Event.Counters
+    Parun.Engine.Event.Counterspell
+    Parun.Engine.Event.Create
+    Parun.Engine.Event.Damage
+    Parun.Engine.Event.Deal
+    Parun.Engine.Event.Delayed
+    Parun.Engine.Event.Destruction
+    Parun.Engine.Event.Entry
+    Parun.Engine.Event.Flip
+    Parun.Engine.Event.Leave
+    Parun.Engine.Event.Library
+    Parun.Engine.Event.Life
+    Parun.Engine.Event.Limit
     Parun.Engine.Event.Match
+    Parun.Engine.Event.Meld
+    Parun.Engine.Event.Merge
+    Parun.Engine.Event.Mint
+    Parun.Engine.Event.Move
+    Parun.Engine.Event.Outside
+    Parun.Engine.Event.Propose
+    Parun.Engine.Event.Record
+    Parun.Engine.Event.Reveal
+    Parun.Engine.Event.Status
+    Parun.Engine.Event.Step
     Parun.Engine.Event.Trigger
     Parun.Engine.Exile
     Parun.Engine.Expiry

@@ -98,7 +98,7 @@ data TurnRegisters = MkTurnRegisters
     couldAttackThisTurn :: Set.Set ObjectId.ObjectId,
     -- | CR 111.1 / 614.1a: the players an effect or cost would have created one
     -- or more tokens for this turn, whether or not any was created (CR 111.5);
-    -- cleared at turn handoff. Written by Parun.Engine.Event.createTokens as its
+    -- cleared at turn handoff. Written by Parun.Engine.Event.Create.createTokens as its
     -- CR 608.2f action ends, read by Parun.Types.TokenPattern.firstEachTurn.
     wouldCreateTokens :: Set.Set PlayerId.PlayerId,
     -- | CR 602.5b: which abilities of which objects have been activated this
@@ -146,7 +146,7 @@ data TurnRegisters = MkTurnRegisters
     -- "Do this only once each turn" instruction was taken
     -- (Parun.Types.SpentOn's TakingInstruction), as the record CR 603.3b's log
     -- carries; cleared at turn handoff. A sequence for triggeredThisGame's
-    -- reason: Parun.Engine.Event.withinTriggerLimit counts it.
+    -- reason: Parun.Engine.Event.Limit.withinTriggerLimit counts it.
     instructionsTakenThisTurn :: Seq.Seq AbilityTriggered.AbilityTriggered,
     -- | CR 706.1: each roll instruction an activated or triggered ability
     -- carried out this turn, oldest first, one entry per roller, for

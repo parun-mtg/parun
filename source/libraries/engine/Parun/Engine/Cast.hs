@@ -25,7 +25,16 @@ import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Carry as Event
+import qualified Parun.Engine.Event.Caused as Event
+import qualified Parun.Engine.Event.Create as Event
+import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Leave as Event
+import qualified Parun.Engine.Event.Mint as Event
+import qualified Parun.Engine.Event.Move as Event
+import qualified Parun.Engine.Event.Propose as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
@@ -3703,7 +3712,7 @@ installLandEntry pid oid gs = case Game.lookupObject oid gs of
 -- (`permission`, Nothing for one made under none) becomes a permanent that
 -- enters as ExilePlayPermission.spellEnters says -- Kaldring, the Rimestaff's
 -- "if you do, it enters tapped" -- through one floating EntryR row naming the
--- spell, which Parun.Engine.Event.reenter follows onto the permanent.
+-- spell, which Parun.Engine.Event.Carry.reenter follows onto the permanent.
 -- installLandEntry's "you", and installPermissionEntry's uses and expiry.
 -- kaldring-the-rimestaff-casts-a-snow-creature-from-the-graveyard-that-enters-tapped
 -- proves it.
@@ -3959,7 +3968,7 @@ armCastUnder caster sid name gs = case Projection.declaredDelayedAbility sid nam
 -- bound the slot yet, so two Summonings each bind their own rows to the same
 -- spell (its ruling) and a row already bound keeps its spell. The replacement
 -- row then follows the spell onto the permanent it becomes
--- (Parun.Engine.Event.reenter). data/scenarios/cast-permission's Savage
+-- (Parun.Engine.Event.Carry.reenter). data/scenarios/cast-permission's Savage
 -- Summoning scenarios prove both riders.
 -- Theorist's Proxy spends PlayerEffect.NextSpell instead, a marker with no
 -- effect of its own; its cast-permission scenario proves the binding.
@@ -3985,10 +3994,10 @@ bindUser spent spell gs =
 -- CR 614.1d / 400.7h: "If you cast a spell this way, that creature enters with
 -- a finality counter on it" (Leonardo, Sewer Samurai), the entry rider of the
 -- permission the cast of `spell` was made under: one floating EntryR row naming
--- the spell, which Parun.Engine.Event.reenter follows onto the permanent it
+-- the spell, which Parun.Engine.Event.Carry.reenter follows onto the permanent it
 -- becomes. Nothing for a cast made under no permission or one stating none.
 --
--- STORED as the spell is cast, as Parun.Engine.Event.permissionRiders' rows
+-- STORED as the spell is cast, as Parun.Engine.Event.Leave.permissionRiders' rows
 -- are, so the rider outlives its source: docs/decisions.md, "Does a
 -- permission's entry rider outlive its source?". Scenarios under
 -- data/scenarios/cast-permission prove it on Leonardo and on Mikey & Don,
@@ -4033,7 +4042,7 @@ installPermissionExile caster permission spell gs = case permission of
 -- CR 205.1b / 400.7a: "If you do, it ... is a Vampire in addition to its other
 -- types" (The Tomb of Aclazotz), the creature types the permission the cast of
 -- `spell` was made under adds: one stored effect per type naming the spell,
--- which Parun.Engine.Event.carryOver re-keys onto the permanent it becomes, so
+-- which Parun.Engine.Event.Carry.carryOver re-keys onto the permanent it becomes, so
 -- it is one on the stack too (the card's ruling). Nothing for a cast made under
 -- no permission or one stating none. Its expiry is Never: the rider states no
 -- duration. The scenarios under data/scenarios/cast-permission naming The Tomb
@@ -5020,7 +5029,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   (announcedCost, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid announcedBoard) (fmap assistedTotal . routeTotals)) totalledCost
                   -- CR 400.7d's cost record, stamped on the SPELL and carried
                   -- onto the permanent it becomes by
-                  -- Parun.Engine.Event.changeZoneAttaching, `Object.paidCosts`'s
+                  -- Parun.Engine.Event.Core.changeZoneAttaching, `Object.paidCosts`'s
                   -- route exactly. Rule 702.150a's compleated is the one reader.
                   State.modify' (\st -> st {GameState.objects = Map.adjust (\o -> o {Object.phyrexianLifePaid = phyrexianLifePaid}) sid (GameState.objects st)})
                   -- CR 601.2c, and the spell is on the stack for it: `bestowedGs`

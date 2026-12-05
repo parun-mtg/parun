@@ -10,7 +10,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- | CR 614.1c: the effects of an "as [this permanent] enters, [do something]"
 -- rewrite that has applied and not yet run -- Monstrous War-Leech's mill.
 -- Parun.Types.PreventionRider's twin one rule over, and queued for the same
--- reason: the module that applies the replacement (Parun.Engine.Event) is below
+-- reason: the module that applies the replacement (Parun.Engine.Event.Core) is below
 -- the module that can run a card's effects.
 --
 -- A program plus the environment it runs in, where the environment is READ AT

@@ -10,7 +10,7 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 -- | What a continuous effect applies to. CR 611.2c: a resolution effect's set is
 -- LOCKED when it begins (TheseObjects -- a bounced-and-returned creature is a new
 -- id the effect no longer names, unless the effect is Alchemy's "perpetually",
--- which Parun.Engine.Event.perpetuate re-anchors to every incarnation that
+-- which Parun.Engine.Event.Carry.perpetuate re-anchors to every incarnation that
 -- arrives -- CR 713.8c's two, where a melded permanent left the battlefield).
 -- A static ability's set is DYNAMIC, and so is CR 611.2c's class for a resolution
 -- effect modifying no characteristic and no controller, stored as Matching

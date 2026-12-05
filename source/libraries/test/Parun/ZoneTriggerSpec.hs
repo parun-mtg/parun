@@ -26,8 +26,13 @@ import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Event.Binding as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Destruction as Event
+import qualified Parun.Engine.Event.Life as Event
+import qualified Parun.Engine.Event.Limit as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Projection as Projection
@@ -264,7 +269,7 @@ import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- Parun.Engine.Event.gatherTriggers runs in Game since CR 603.7b's second
+-- Parun.Engine.Event.Limit.gatherTriggers runs in Game since CR 603.7b's second
 -- sentence became a question for the controller of a delayed entry that matched
 -- two SIMULTANEOUS occurrences. No board in this module arms a delayed entry at
 -- all, so nothing here is ever asked; Parun.EventTriggerSpec's Synthetic Singular

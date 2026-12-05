@@ -9,7 +9,7 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 -- | CR 601.2c: one object or player BECOMING A TARGET of a spell or ability --
 -- "the chosen objects and\/or players each become a target of that spell. (Any
 -- abilities that trigger when those objects and\/or players become the target of
--- a spell trigger at this point ...)". Recorded by Parun.Engine.Event.becameTarget,
+-- a spell trigger at this point ...)". Recorded by Parun.Engine.Event.Caused.becameTarget,
 -- the one funnel every announcement goes through, once per targeted recipient.
 -- CR 602.2b and CR 603.3d put an activated and a triggered ability through the
 -- same rule, and `kind` tells all three apart.

@@ -186,6 +186,6 @@ data Layout
     -- Parun.Engine.Card.turnedOver's permitted pair.
     --
     -- The keyword action itself (CR 701.42a) is Parun.Types.Effect's Meld, and
-    -- Parun.Engine.Event.meld reads this arm to answer CR 701.42b.
+    -- Parun.Engine.Event.Meld.meld reads this arm to answer CR 701.42b.
     Meld CardName.CardName
   deriving (Eq, Ord, Show)

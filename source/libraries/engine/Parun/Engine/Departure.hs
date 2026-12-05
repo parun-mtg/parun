@@ -5,9 +5,9 @@
 -- (concede) is IMMEDIATE and Parun.Engine.Engine reaches it directly.
 --
 -- The QUERY half -- Game.stillPlaying / Game.stillPlayingInOrder -- lives in
--- Parun.Engine.Game instead. This module imports Parun.Engine.Event, both directly
--- (CR 800.4a records events and files last known information of its own) and
--- through Parun.Engine.Monarch (CR 726.4 reassignment happens inside `depart`),
+-- Parun.Engine.Game instead. This module imports the event pipeline (Parun.Engine.Event.*),
+-- both directly (CR 800.4a records events and files last known information of
+-- its own) and through Parun.Engine.Monarch (CR 726.4 reassignment happens inside `depart`),
 -- so the event pipeline cannot reach the question through here.
 module Parun.Engine.Departure where
 
@@ -24,7 +24,11 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Emperor as Emperor
-import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Leave as Event
+import qualified Parun.Engine.Event.Mint as Event
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
 import qualified Parun.Engine.Initiative as Initiative

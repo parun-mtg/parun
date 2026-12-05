@@ -166,7 +166,7 @@ import qualified Parun.Types.ZonePosition as ZonePosition
 -- subgame, and does not have to.
 --
 -- Here in the lowest engine layer because every prompting module imports it,
--- down to Parun.Engine.Replacement, which must never import Parun.Engine.Event.
+-- down to Parun.Engine.Replacement, which must never import Parun.Engine.Event.Core.
 ask :: Prompt.Prompt r -> Game.Game r
 ask p = do
   gs <- State.get
@@ -232,7 +232,7 @@ markChosenExile pile card gs =
 -- with the latest timestamp -- Duplicant's "the last creature card exiled with
 -- it", Ice Cauldron's "the last card exiled with this artifact". CR 713.8b and
 -- 731.3b let the exiler order two cards exiled at once, and
--- Parun.Engine.Event.changeZoneAttaching asks for that order and stamps the
+-- Parun.Engine.Event.Core.changeZoneAttaching asks for that order and stamps the
 -- cards by it, so the latest stamp is "last" there too. Nothing for none.
 lastExiled :: [ObjectId.ObjectId] -> GameState.GameState -> Maybe ObjectId.ObjectId
 lastExiled cards gs =
@@ -258,13 +258,13 @@ zoneOf oid gs
   | Set.member oid (GameState.outsideCopies gs) = Nothing
   | otherwise = fmap Object.zone (lookupObject oid gs)
 
--- CR 400.11: the objects Parun.Engine.Event.offerOutside stood in for the cards
+-- CR 400.11: the objects Parun.Engine.Event.Outside.offerOutside stood in for the cards
 -- `pid` owns outside the game, and for the copies a StoredEffects.copyCasts row
 -- lets them cast, which a priority action may play or cast.
 standInsOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 standInsOf pid gs = filter (\oid -> fmap Object.owner (lookupObject oid gs) == Just pid) (Map.keys (GameState.outsideFinds gs) <> Map.keys (GameState.copyStandIns gs))
 
--- CR 601.3: the StoredEffects.copyCasts row a copy Parun.Engine.Event.offerOutside
+-- CR 601.3: the StoredEffects.copyCasts row a copy Parun.Engine.Event.Outside.offerOutside
 -- stood in for (GameState.copyStandIns) permits; Nothing for any other object
 -- and for a row no longer stored.
 copyCastOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe ActiveCopyCast.ActiveCopyCast
@@ -436,7 +436,7 @@ sheetContent sheet kind index = do
 -- rather than after the entry loop because CR 614.12 asks for the
 -- characteristics the permanent would have on the battlefield, and for this
 -- token those are the copy's from the instant it exists. The creation's own
--- status (CR 110.5b) is the caller's, Parun.Engine.Event.createTokens. A
+-- status (CR 110.5b) is the caller's, Parun.Engine.Event.Create.createTokens. A
 -- double-faced copy shows the face its original showed, and its other face is
 -- stamped beside it (CR 707.8a), which `turnedObject` swaps in when it turns.
 tokenOfLot :: PlayerId.PlayerId -> PrintingId.PrintingId -> TokenLot.TokenLot -> Timestamp.Timestamp -> Object.Object
@@ -717,7 +717,7 @@ isNontraditional card =
 -- "for each" groups (Parun.Engine.Resolve), CR 601.2h's cost components and the
 -- combat tolls beside them (Parun.Engine.Cost), and the arrangement of a melded
 -- permanent's component cards and CR 401.4 / 404.3's arrivals
--- (Parun.Engine.Event). Not every ordering prompt:
+-- (Parun.Engine.Event.Core). Not every ordering prompt:
 -- Prompt.OrderDamage spells this body out inline in
 -- Parun.Engine.Replacement.askOne, and Prompt.Shuffle -- the sibling branch of the
 -- CR 401.4 site named above -- answers with object ids and goes through
@@ -834,7 +834,7 @@ among put question candidates = case candidates of
 -- controllers of the continuous effects it would not have triggered without
 -- (Parun.Engine.Event.Trigger.loopShapers). Under limited range every recorded
 -- event names the controllers of the objects it acts on too
--- (Parun.Engine.Event.involveActedOn).
+-- (Parun.Engine.Event.Record.involveActedOn).
 involve :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 involve pid gs = gs {GameState.loopInvolvement = Map.insert pid (Bookkeeping.nextTimestamp (GameState.bookkeeping gs)) (GameState.loopInvolvement gs)}
 
@@ -873,7 +873,7 @@ lookUpCard name = do
 -- Exhaustive rather than a membership test against a two-element list, so a new
 -- Zone constructor cannot join the public side by default. It lives in this
 -- lowest layer because Parun.Engine.Activate (CR 602.2a's reveal) imports
--- Parun.Engine.Event (CR 400.7e's proviso), so the only home both callers can
+-- Parun.Engine.Event.Core (CR 400.7e's proviso), so the only home both callers can
 -- reach is one below them.
 isHiddenZone :: Zone.Zone -> Bool
 isHiddenZone zone = case zone of
@@ -892,9 +892,9 @@ isHiddenZone zone = case zone of
 -- CR 400.7: whether a logged move left the zone it names as its origin. A move
 -- between two zones did. One whose two ends are the same zone did only between
 -- two players' piles (CR 400.1: each has their own library, hand and graveyard;
--- Parun.Engine.Event.alreadyIn logs nothing within one pile). CR 400.8 and CR
+-- Parun.Engine.Event.Entry.alreadyIn logs nothing within one pile). CR 400.8 and CR
 -- 400.10's object "doesn't change zones" though it is a new one, and a token
--- created onto the battlefield (CR 701.7a, Parun.Engine.Event.recordMintedArrival)
+-- created onto the battlefield (CR 701.7a, Parun.Engine.Event.Record.recordMintedArrival)
 -- left nothing.
 leftOrigin :: ZoneChange.ZoneChange -> Bool
 leftOrigin zc
@@ -1006,7 +1006,7 @@ setGraveyardOrder pid order gs =
 -- removes it (Parun.Engine.Resolve), and the two derived clauses -- a controller
 -- change, and an attacking or blocking creature that stops being a creature
 -- (both Parun.Engine.Combat.removeChanged). It lives in this lowest layer because
--- Replacement needs it and must never import Parun.Engine.Event.
+-- Replacement needs it and must never import Parun.Engine.Event.Core.
 --
 -- `joinedUnder` loses its entry too: that map is CR 506.4's comparand for the
 -- creatures currently in combat, so an object that has left must not stay in it.
@@ -1070,7 +1070,7 @@ removeFromCombat oid gs =
         }
 
 -- CR 506.4's attacker half for an object that CEASES: a permanent that leaves
--- the battlefield, whose id Parun.Engine.Event.changeZoneAttaching deletes from
+-- the battlefield, whose id Parun.Engine.Event.Core.changeZoneAttaching deletes from
 -- GameState.objects in the same write. The rule's first clause -- "a permanent
 -- is removed from combat if it leaves the battlefield" -- so that CR 704.5x's
 -- "currently attacking" (Parun.Engine.Battle.isBeingAttacked) stops seeing it.
@@ -1401,7 +1401,7 @@ removeFromZones oid gs =
           -- permanents" -- so the battlefield line above does not reach them and this
           -- one has to. Rule 702.26k's second sentence ("this doesn't cause zone-change
           -- abilities to trigger") is free: nothing here funnels through
-          -- Parun.Engine.Event.
+          -- Parun.Engine.Event.Core.
           GameState.phasedOut = Map.delete oid (GameState.phasedOut gs),
           GameState.exile = Set.delete oid (GameState.exile gs),
           GameState.command = Set.delete oid (GameState.command gs),
@@ -1511,14 +1511,14 @@ sinkInLibrary depth pid oid gs = gs {GameState.library = Map.adjust (Seq.insertA
 
 -- CR 608.2n: an ability leaves the stack and CEASES TO EXIST. No graveyard --
 -- an ability is not a card -- so the removal is NOT a zone change and never
--- goes through Parun.Engine.Event.changeZone: nothing arrives, so CR 400.7 mints
+-- goes through Parun.Engine.Event.Core.changeZone: nothing arrives, so CR 400.7 mints
 -- no new incarnation and CR 614 has no destination to replace.
 --
 -- The one way a stack object not represented by a card ceases to exist, and
 -- here rather than with the resolution machinery because CR 608.2n's ending is
 -- not the only one that needs it: CR 603.3c (Engine.placeBorne), CR 608.2a's
 -- failed intervening "if" (Parun.Engine.Stack), CR 701.6a's countering
--- (Parun.Engine.Event.counter), which cannot import Parun.Engine.Resolve, CR
+-- (Parun.Engine.Event.Counterspell.counter), which cannot import Parun.Engine.Resolve, CR
 -- 800.4a's third clause (Parun.Engine.Departure) and CR 901.10a
 -- (Parun.Engine.Planechase).
 --
@@ -2174,7 +2174,7 @@ mergeComponentsOf source = case source of
   -- No copy of a card parun mints is on the battlefield to be merged INTO: CR
   -- 723.3c's stays in exile, and CR 707.12's producers in data/cards/ copy
   -- instant and sorcery cards alone. A card offering a copy of a PERMANENT card
-  -- would refute that. Parun.Engine.Event.mergeComponents' own arm for it.
+  -- would refute that. Parun.Engine.Event.Merge.mergeComponents' own arm for it.
   Source.OfCardCopy _ -> Seq.empty
   Source.OfCard _ -> Seq.empty
   Source.OfToken _ -> Seq.empty
@@ -2188,7 +2188,7 @@ mergeComponentsOf source = case source of
 -- permanent and nothing else: rule 202.3c is an exception to CR 202.3, and CR
 -- 731.2a states no such exception -- a merged permanent's mana value is its
 -- topmost component's like its every other characteristic. So the two readers of
--- rule 202.3c -- `manaCostFacesOf` above and Parun.Engine.Event.copiedSnapshot's
+-- rule 202.3c -- `manaCostFacesOf` above and Parun.Engine.Event.Copy.copiedSnapshot's
 -- zeroing -- take this one, where CR 713.8's and CR 731.3's shared departure
 -- takes `componentsOf`.
 --
@@ -2249,7 +2249,7 @@ referenceFaces gs =
 -- CR 202.3c's "the front faces of each card that represents it", one card at a
 -- time. Empty rather than an error for a printing the game does not know, the
 -- answer every other lookup here gives; a component the meld recorded is interned
--- by construction (Parun.Engine.Event.meld), so the empty case is unreachable and
+-- by construction (Parun.Engine.Event.Meld.meld), so the empty case is unreachable and
 -- is not the rule speaking.
 frontFaceOfPrinting :: GameState.GameState -> PrintingId.PrintingId -> Seq.Seq (Face.Face Card.Type.Card)
 frontFaceOfPrinting gs pid = maybe Seq.empty (Seq.singleton . Card.frontFace . Printing.card) (printingOf pid gs)
@@ -2437,7 +2437,7 @@ announcedXOf oid gs = Maybe.fromMaybe 0 (Monad.join (liveOrLastKnown Object.anno
 -- it CR 613.7f's new timestamp -- "a permanent receives a new timestamp each time
 -- it turns face up or face down". The primitive BOTH turning-over roads share,
 -- Parun.Engine.Resolve's Effect.TurnFaceDown arm and
--- Parun.Engine.Event.performTurnFaceUp, so neither can end up with the write
+-- Parun.Engine.Event.Core.performTurnFaceUp, so neither can end up with the write
 -- and without the stamp.
 --
 -- ONE object per call and one stamp per call, unlike turnFaceOver above: rule
@@ -2563,7 +2563,7 @@ takesTurnStamp oid gs = case fmap Object.source (lookupObject oid gs) of
 
 -- `turnFaceOver`'s write as a counterfactual board, with no battlefield gate and
 -- no stamp: this object with its double-faced card turned over, or the board
--- unchanged. Parun.Engine.Event.merge's CR 731.2i reading asks it of both sides.
+-- unchanged. Parun.Engine.Event.Merge.merge's CR 731.2i reading asks it of both sides.
 --
 -- Asked of the object FACE UP, the posture of the layer-1a read it feeds
 -- (Parun.Engine.Projection.View.copiableCharacteristicsFaceUp): a face-down
@@ -2572,7 +2572,7 @@ takesTurnStamp oid gs = case fmap Object.source (lookupObject oid gs) of
 -- Parun.MutateSpec's "CR 731.2i a merged permanent that was face down transforms
 -- once turned face up" proves it. A face-up pile's face-down component stays
 -- face down here and does not turn (`componentTurnsTo`); a target merged UNDER
--- a face-up card stays face down too, which Parun.Engine.Event.merge asks
+-- a face-up card stays face down too, which Parun.Engine.Event.Merge.merge asks
 -- without this reading.
 withFaceTurned :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withFaceTurned oid gs =
@@ -2584,7 +2584,7 @@ withFaceTurned oid gs =
 -- CR 731.2i under a stored copy row: a merge applied over the row turns with
 -- the permanent, so each row covering `oid` that carries a turned reading
 -- swaps it in, `Binding.turnCopy`'s swap one carrier over. Only a merge
--- writes that reading (Parun.Engine.Event.merge), on a row carved out for its
+-- writes that reading (Parun.Engine.Event.Merge.merge), on a row carved out for its
 -- permanent alone, so no other object's row is touched.
 turnStoredCopies :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 turnStoredCopies oid gs =
@@ -2597,7 +2597,7 @@ turnStoredCopies oid gs =
 -- face-down components up with the permanent, so each row covering `oid` that
 -- carries a face-up reading swaps it in, `Binding.unstashMergeCopy`'s swap one
 -- carrier over, the turned reading with it for that function's reason. Only a
--- merge writes that reading (Parun.Engine.Event.merge), on a row carved out for
+-- merge writes that reading (Parun.Engine.Event.Merge.merge), on a row carved out for
 -- its permanent alone. data/scenarios/mutate's "CR 731.2f a pile under
 -- Mirrorweave's copy gains its face-down component's abilities on its turn"
 -- proves it.
@@ -2664,7 +2664,7 @@ flipsOver oid gs = Set.member oid (GameState.battlefield gs) && hasFlipHalf oid 
 -- A row still covering an object always outranks that object's stamp, since
 -- `supersedeStoredCopies` below takes the object out of every row as a later
 -- stamp is written, and a merge re-reads each row it keeps with the merge
--- applied over it (Parun.Engine.Event.merge).
+-- applied over it (Parun.Engine.Event.Merge.merge).
 --
 -- HERE rather than beside its main caller
 -- (Parun.Engine.Projection.View.stampedSnapshotOf) so that `hasFlipHalf` below
@@ -2826,7 +2826,7 @@ hasFlipHalf oid gs = Maybe.isJust (faceUpCopiable flipHalf oid gs)
 
 -- CR 110.5: this board with `oid`'s flipped status set to `status`, and no other
 -- change. `flipPermanent`'s write, and the counterfactual board
--- Parun.Engine.Event.copiedSnapshot and
+-- Parun.Engine.Event.Copy.copiedSnapshot and
 -- Parun.Engine.Projection.View.copiableCharacteristicsFlipped read off.
 withFlipped :: Bool -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withFlipped status oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.flipped = status}) oid (GameState.objects gs)}
@@ -2867,7 +2867,7 @@ turnsTo oid gs
 -- permanent turns over on its own" proves it.
 --
 -- CR 707.8a for a double-faced token copy: its other face's values, stamped as
--- it was created (Parun.Engine.Event.copiedToken), become the current ones the
+-- it was created (Parun.Engine.Event.Copy.copiedToken), become the current ones the
 -- same way. data/scenarios'
 -- reflection-of-kiki-jiki-copy-of-enduring-angel-transforms-into-angelic-enforcer
 -- proves it.
@@ -3042,7 +3042,7 @@ isSpell oid gs = case lookupObject oid gs of
 --
 -- The two together are what countering needs: an effect that counters only
 -- spells must not reach an ability, and one that counters abilities must not
--- reach a spell. Parun.Engine.Event.counter branches on this to choose between
+-- reach a spell. Parun.Engine.Event.Counterspell.counter branches on this to choose between
 -- CR 701.6a's graveyard for a spell and its bare removal from the stack for an
 -- ability.
 --
@@ -3381,8 +3381,8 @@ tokenHasLeftTheBattlefield :: Object.Object -> Bool
 tokenHasLeftTheBattlefield obj = sourceIsToken (Object.source obj) && Object.zone obj /= Zone.Battlefield
 
 -- CR 104.2a: who is still in the game. Here rather than in
--- Parun.Engine.Departure because Departure imports Parun.Engine.Monarch, which
--- imports Parun.Engine.Event, so the event pipeline (Event.createTokens, for CR
+-- Parun.Engine.Departure because Departure imports the event pipeline
+-- (Parun.Engine.Event.*), so that pipeline (Event.createTokens, for CR
 -- 800.4b) could not ask the question through Departure without an import cycle.
 stillPlaying :: GameState.GameState -> [PlayerId.PlayerId]
 stillPlaying gs =
@@ -3666,7 +3666,7 @@ honourShuffle offered answer =
 --
 -- HERE rather than beside Parun.Engine.Event's other GameEvent classifiers, and
 -- only because of the import graph: Parun.Engine.PlayerEffect.castsThisTurn is a
--- caller, and Parun.Engine.Event now asks that module CR 701.6a's
+-- caller, and Parun.Engine.Event.Core now asks that module CR 701.6a's
 -- counterability question -- so an Event.castOf would put the two modules in a
 -- cycle. Nothing about GameEvent is owned by Event --
 -- Parun.Engine.Projection and Parun.Engine.Count already case on it too.
@@ -3781,7 +3781,7 @@ castsBefore spell gs =
 -- CR 601.2i / 400.7d: who cast `spell`, or the spell a permanent was --
 -- Object.castBy's stamp on the permanent, else the turn's log, which outlives
 -- the spell's leaving the stack -- what CR 603.10e's look-back needs once the
--- countered spell's id is dead (Parun.Engine.Event.counter's caller, Multani's
+-- countered spell's id is dead (Parun.Engine.Event.Counterspell.counter's caller, Multani's
 -- Presence). Holder.Caster's one reading.
 --
 -- Nothing for a spell that was never cast (CR 707.10's copy), and for one cast
@@ -4006,7 +4006,7 @@ abilityResolved event = case event of
 -- The discard an event describes, if it is one (CR 701.9a).
 --
 -- castOf's sibling, and here for its import-graph reason: the caller is
--- Parun.Engine.Quantity's CardsDiscarded arm, and Parun.Engine.Event
+-- Parun.Engine.Quantity's CardsDiscarded arm, and Parun.Engine.Event.Core
 -- imports that module's callers rather than the other way about.
 --
 -- The Moved event the same discard files is deliberately not an arm, and the zone
@@ -4156,7 +4156,7 @@ wouldCreateTokensThisTurn pid gs = Set.member pid (Turn.tallyThisTurn TurnRegist
 
 -- CR 110.2 / 608.2i: this turn's control changes of this permanent, oldest
 -- first. The first one's `before` is the player it entered under, if it
--- entered this turn: an entry mints none (Parun.Engine.Event.sampleControl).
+-- entered this turn: an entry mints none (Parun.Engine.Event.Record.sampleControl).
 controlChangesThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [ControlChanged.ControlChanged]
 controlChangesThisTurn oid gs =
   do
@@ -4574,7 +4574,7 @@ damagedObject event = damageRecipient event >>= Recipient.objectOf
 -- Parun.Engine.Engine.beginTurnOf clears at the handoff.
 --
 -- The id compared is the one the CR 400.7 funnel minted, which is what
--- Parun.Engine.Event.discardReturning records: the hand incarnation ceased as the
+-- Parun.Engine.Event.Core.discardReturning records: the hand incarnation ceased as the
 -- card was discarded, so the graveyard object asking this question is the only
 -- one either side can name. That is also what keeps rule 702.187b honest about a
 -- card that LEFT the graveyard and came back -- the return mints a third
@@ -4759,7 +4759,7 @@ damageDealtThisTurn direction admits gs oid =
 -- EVENTS, which is the right unit for a trigger and the wrong one for a total.
 --
 -- CR 119.9's zero is not fenced here, because nothing files one: the write every
--- gain goes through (Parun.Engine.Event.gainLifeTotal) skips a zero, and
+-- gain goes through (Parun.Engine.Event.Life.gainLifeTotal) skips a zero, and
 -- Parun.Engine.Damage's lifelink record guards its own amount.
 lifeChangeOf :: LifeDirection.LifeDirection -> GameEvent.GameEvent -> Maybe (PlayerId.PlayerId, Natural.Type.Natural)
 lifeChangeOf direction event = case event of
