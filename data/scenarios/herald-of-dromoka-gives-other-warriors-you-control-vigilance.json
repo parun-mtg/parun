@@ -1,0 +1,13 @@
+{
+  "board": {"active": "alice", "step": "BeginningOfCombat", "seats": [{"name": "alice", "battlefield": [{"card": "Herald of Dromoka", "label": "hd"}, {"card": "Goblin Piker", "label": "gp", "ready": true}, {"card": "Grizzly Bears", "label": "gb"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Goblin Piker", "label": "bp"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 613.1f / 702.20b Herald of Dromoka gives other Warrior creatures its controller controls vigilance",
+  "note": "Alice's Goblin Piker attacks without tapping; her Bears and bob's Goblin Piker have no vigilance.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$gp"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Tapped": {"object": "$gp", "tapped": false}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Keywords": {"object": "$gb", "keyword": {"type": "Vigilance"}, "count": 0}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Keywords": {"object": "$bp", "keyword": {"type": "Vigilance"}, "count": 0}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Keywords": {"object": "$hd", "keyword": {"type": "Vigilance"}, "count": 1}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {}}}
+  ]
+}

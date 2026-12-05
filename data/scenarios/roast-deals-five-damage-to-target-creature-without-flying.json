@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Mountain", "label": "m1"}, {"card": "Mountain", "label": "m2"}], "hand": [{"card": "Roast", "label": "ro"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Wind Drake", "label": "wd"}, {"card": "Siege Mastodon", "label": "sm"}, {"card": "Grizzly Bears", "label": "gb"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 115.1 / 120.3e / 704.5g Roast deals 5 damage to target creature without flying",
+  "note": "Bob's Wind Drake has flying and is refused as the target; his 3/5 Siege Mastodon takes 5 and dies, and his Bears, the other legal target, are untouched.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Cast": {"object": "$ro", "targets": ["$wd"], "mana": ["$m1", "$m2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$ro", "targets": ["$sm"], "mana": ["$m1", "$m2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Siege Mastodon", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Damage": {"object": "$wd", "damage": 0}}}
+  ]
+}
