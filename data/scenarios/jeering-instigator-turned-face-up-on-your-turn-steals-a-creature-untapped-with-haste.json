@@ -1,0 +1,155 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Jeering Instigator",
+      "label": "ji",
+      "faceDown": "Morphed",
+      "ready": true
+     },
+     {
+      "card": "Mountain",
+      "label": "m1"
+     },
+     {
+      "card": "Mountain",
+      "label": "m2"
+     },
+     {
+      "card": "Mountain",
+      "label": "m3"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "hg",
+      "tapped": true
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 702.37e / 603.4 Jeering Instigator turned face up during its controller's turn gains control of another target creature until end of turn, untaps it and gives it haste",
+ "note": "Bob's tapped Hill Giant is the only other creature; it ends up under Alice's control, untapped, with haste.",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "TurnFaceUp $ji",
+     "mana": [
+      "$m1",
+      "$m2",
+      "$m3"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Controller",
+     "object": "$hg",
+     "is": "alice"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$hg",
+     "tapped": false
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$hg",
+     "keyword": {
+      "type": "Haste"
+     },
+     "count": 1
+    }
+   }
+  }
+ ]
+}

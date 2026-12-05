@@ -1,0 +1,230 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Jeskai Charm",
+      "label": "c1"
+     },
+     {
+      "card": "Jeskai Charm",
+      "label": "c2"
+     },
+     {
+      "card": "Jeskai Charm",
+      "label": "c3"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "gb"
+     }
+    ],
+    "manaPool": "UUURRRWWW"
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "hg"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 700.2 Jeskai Charm: top of owner's library, 4 damage to target opponent, or +1/+1 and lifelink to creatures you control until end of turn",
+ "note": "Three Charms, one per mode. Hill Giant goes on top of Bob's library; Bob takes 4; Alice's Bears is 3/3 with lifelink.",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$c1",
+     "modes": [
+      0
+     ],
+     "targets": [
+      "$hg"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Battlefield",
+     "card": "Hill Giant",
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Zone",
+     "player": "bob",
+     "zone": "Library",
+     "is": [
+      "Hill Giant",
+      "Swamp",
+      "Swamp#2",
+      "Swamp#3",
+      "Swamp#4",
+      "Swamp#5",
+      "Swamp#6",
+      "Swamp#7",
+      "Swamp#8"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$c2",
+     "modes": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 16
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$c3",
+     "modes": [
+      2
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$gb",
+     "power": 3,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$gb",
+     "keyword": {
+      "type": "Lifelink"
+     },
+     "count": 1
+    }
+   }
+  }
+ ]
+}

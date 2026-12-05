@@ -1,0 +1,216 @@
+{
+ "board": {
+  "active": "bob",
+  "step": "EndStep",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Kheru Lich Lord",
+      "label": "kl"
+     },
+     {
+      "card": "Swamp",
+      "label": "s1"
+     },
+     {
+      "card": "Swamp",
+      "label": "s2"
+     },
+     {
+      "card": "Swamp",
+      "label": "s3"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Grizzly Bears",
+      "label": "gb"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 603.7 / 614.6 Kheru Lich Lord's upkeep trigger, if you pay {2}{B}, returns a creature card at random from your graveyard to the battlefield with flying, trample and haste, and exiles it at your end step",
+ "note": "The graveyard holds one creature, so the random pick is forced. It returns, then at the beginning of the end step it is exiled.",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "ChooseToPay": {
+     "decision": "Pays",
+     "mana": [
+      "$s1",
+      "$s2",
+      "$s3"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "Grizzly Bears",
+     "keyword": {
+      "type": "Flying"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "Grizzly Bears",
+     "keyword": {
+      "type": "Trample"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "Grizzly Bears",
+     "keyword": {
+      "type": "Haste"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": []
+   }
+  },
+  {
+   "turn": 2,
+   "step": "EndStep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 2,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Exile",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Grizzly Bears",
+     "count": 0
+    }
+   }
+  }
+ ]
+}

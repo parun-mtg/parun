@@ -1,0 +1,139 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Kheru Dreadmaw",
+      "label": "kd",
+      "ready": true
+     },
+     {
+      "card": "Wall of Stone",
+      "label": "ws"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "gb"
+     },
+     {
+      "card": "Forest",
+      "label": "f1"
+     },
+     {
+      "card": "Forest",
+      "label": "f2"
+     }
+    ],
+    "life": 20
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 701.21a / 608.2h Kheru Dreadmaw's ability gains life equal to the sacrificed creature's toughness",
+ "note": "Sacrificing Wall of Stone (toughness 8) takes Alice from 20 to 28; it has defender.",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseSacrifices",
+     "with": [
+      "$ws"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$kd",
+     "ability": 0,
+     "mana": [
+      "$f1",
+      "$f2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 28
+    }
+   }
+  }
+ ]
+}

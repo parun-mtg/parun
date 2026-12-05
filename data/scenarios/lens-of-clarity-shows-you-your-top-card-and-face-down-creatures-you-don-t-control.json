@@ -1,0 +1,145 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Plains",
+      "label": "atop"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Lens of Clarity",
+      "label": "lens"
+     },
+     {
+      "card": "Grizzly Bears",
+      "faceDown": "Manifested",
+      "label": "mine"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Swamp",
+      "label": "btop"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "faceDown": "Manifested",
+      "label": "bobs"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 401.5 / 708.5 Lens of Clarity lets you look at the top card of your library and at face-down creatures you don't control, but not an opponent's top card",
+ "note": "Alice sees her top Plains and Bob's face-down Giant; nobody sees Bob's top card; her own face-down Bears is seen by her alone as its controller.",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Seers",
+     "object": "$atop",
+     "is": [
+      "alice"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Seers",
+     "object": "$btop",
+     "is": []
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Seers",
+     "object": "$bobs",
+     "is": [
+      "alice",
+      "bob"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Seers",
+     "object": "$mine",
+     "is": [
+      "alice"
+     ]
+    }
+   }
+  }
+ ]
+}

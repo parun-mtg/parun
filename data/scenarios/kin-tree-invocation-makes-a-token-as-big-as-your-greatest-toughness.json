@@ -1,0 +1,155 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "gb"
+     },
+     {
+      "card": "Wall of Stone",
+      "label": "ws"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "hg"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Kin-Tree Invocation",
+      "label": "ki"
+     }
+    ],
+    "manaPool": "BG"
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Wall of Stone"
+     },
+     {
+      "card": "Wall of Stone"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 111.1 / 608.2h Kin-Tree Invocation makes a black and green Spirit Warrior with power and toughness equal to the greatest toughness among creatures you control",
+ "note": "Wall of Stone (toughness 8) is Alice's greatest; Bob's Walls do not count.",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$ki"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Spirit Warrior Token",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "Spirit Warrior Token",
+     "power": 8,
+     "toughness": 8
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Colors",
+     "object": "Spirit Warrior Token",
+     "is": [
+      "Black",
+      "Green"
+     ]
+    }
+   }
+  }
+ ]
+}
