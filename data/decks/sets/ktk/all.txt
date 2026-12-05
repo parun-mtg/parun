@@ -1,0 +1,254 @@
+1 Abomination of Gudul
+1 Abzan Ascendancy
+1 Abzan Banner
+1 Abzan Battle Priest
+1 Abzan Charm
+1 Abzan Falconer
+1 Abzan Guide
+1 Act of Treason
+1 Ainok Bond-Kin
+1 Ainok Tracker
+1 Alabaster Kirin
+1 Alpine Grizzly
+1 Altar of the Brood
+1 Anafenza, the Foremost
+1 Ankle Shanker
+1 Arc Lightning
+1 Archers' Parapet
+1 Armament Corps
+1 Arrow Storm
+1 Ashcloud Phoenix
+1 Avalanche Tusker
+1 Awaken the Bear
+1 Barrage of Boulders
+1 Bear's Companion
+1 Become Immense
+1 Bellowing Saddlebrute
+1 Bitter Revelation
+1 Blinding Spray
+1 Bloodfell Caves
+1 Bloodfire Expert
+1 Bloodfire Mentor
+1 Bloodsoaked Champion
+1 Bloodstained Mire
+1 Blossoming Sands
+1 Brave the Sands
+1 Briber's Purse
+1 Bring Low
+1 Burn Away
+1 Butcher of the Horde
+1 Cancel
+1 Canyon Lurkers
+1 Chief of the Edge
+1 Chief of the Scale
+1 Clever Impersonator
+1 Crackling Doom
+1 Cranial Archive
+1 Crater's Claws
+1 Crippling Chill
+1 Dazzling Ramparts
+1 Dead Drop
+1 Death Frenzy
+1 Debilitating Injury
+1 Defiant Strike
+1 Deflecting Palm
+1 Despise
+1 Dig Through Time
+1 Disdainful Stroke
+1 Dismal Backwater
+1 Disowned Ancestor
+1 Dragon Grip
+1 Dragon Throne of Tarkir
+1 Dragon's Eye Savants
+1 Dragon-Style Twins
+1 Dragonscale Boon
+1 Duneblast
+1 Dutiful Return
+1 Efreet Weaponmaster
+1 Embodiment of Spring
+1 Empty the Pits
+1 End Hostilities
+1 Erase
+1 Feat of Resistance
+1 Feed the Clan
+1 Firehoof Cavalry
+1 Flooded Strand
+1 Flying Crane Technique
+1 Force Away
+1 Forest
+1 Frontier Bivouac
+1 Ghostfire Blade
+1 Glacial Stalker
+1 Goblinslide
+1 Grim Haruspex
+1 Gurmag Swiftwing
+1 Hardened Scales
+1 Heart-Piercer Bow
+1 Heir of the Wilds
+1 Herald of Anafenza
+1 High Sentinels of Arashin
+1 Highland Game
+1 Highspire Mantis
+1 Hooded Hydra
+1 Hooting Mandrills
+1 Horde Ambusher
+1 Hordeling Outburst
+1 Howl of the Horde
+1 Icefeather Aven
+1 Icy Blast
+1 Incremental Growth
+1 Island
+1 Ivorytusk Fortress
+1 Jeering Instigator
+1 Jeskai Ascendancy
+1 Jeskai Banner
+1 Jeskai Charm
+1 Jeskai Elder
+1 Jeskai Student
+1 Jeskai Windscout
+1 Jungle Hollow
+1 Kheru Bloodsucker
+1 Kheru Dreadmaw
+1 Kheru Lich Lord
+1 Kheru Spellsnatcher
+1 Kill Shot
+1 Kin-Tree Invocation
+1 Kin-Tree Warden
+1 Krumar Bond-Kin
+1 Leaping Master
+1 Lens of Clarity
+1 Longshot Squad
+1 Mantis Rider
+1 Mardu Ascendancy
+1 Mardu Banner
+1 Mardu Blazebringer
+1 Mardu Charm
+1 Mardu Hateblade
+1 Mardu Heart-Piercer
+1 Mardu Hordechief
+1 Mardu Roughrider
+1 Mardu Skullhunter
+1 Mardu Warshrieker
+1 Master of Pearls
+1 Master the Way
+1 Meandering Towershell
+1 Mer-Ek Nightblade
+1 Mindswipe
+1 Mistfire Weaver
+1 Molting Snakeskin
+1 Monastery Flock
+1 Monastery Swiftspear
+1 Mountain
+1 Murderous Cut
+1 Mystic Monastery
+1 Mystic of the Hidden Way
+1 Narset, Enlightened Master
+1 Naturalize
+1 Necropolis Fiend
+1 Nomad Outpost
+1 Opulent Palace
+1 Pearl Lake Ancient
+1 Pine Walker
+1 Plains
+1 Polluted Delta
+1 Ponyback Brigade
+1 Quiet Contemplation
+1 Raiders' Spoils
+1 Rakshasa Deathdealer
+1 Rakshasa Vizier
+1 Rakshasa's Secret
+1 Rattleclaw Mystic
+1 Retribution of the Ancients
+1 Ride Down
+1 Rite of the Serpent
+1 Riverwheel Aerialists
+1 Roar of Challenge
+1 Rotting Mastodon
+1 Rugged Highlands
+1 Rush of Battle
+1 Ruthless Ripper
+1 Sage of the Inward Eye
+1 Sage-Eye Harrier
+1 Sagu Archer
+1 Sagu Mauler
+1 Salt Road Patrol
+1 Sandsteppe Citadel
+1 Sarkhan, the Dragonspeaker
+1 Savage Knuckleblade
+1 Savage Punch
+1 Scaldkin
+1 Scion of Glaciers
+1 Scoured Barrens
+1 Scout the Borders
+1 Secret Plans
+1 See the Unwritten
+1 Seek the Horizon
+1 Seeker of the Way
+1 Set Adrift
+1 Shambling Attendants
+1 Shatter
+1 Sidisi's Pet
+1 Sidisi, Brood Tyrant
+1 Siege Rhino
+1 Siegecraft
+1 Singing Bell Strike
+1 Smite the Monstrous
+1 Smoke Teller
+1 Snowhorn Rider
+1 Sorin, Solemn Visitor
+1 Stubborn Denial
+1 Sultai Ascendancy
+1 Sultai Banner
+1 Sultai Charm
+1 Sultai Flayer
+1 Sultai Scavenger
+1 Sultai Soothsayer
+1 Summit Prowler
+1 Surrak Dragonclaw
+1 Suspension Field
+1 Swamp
+1 Swarm of Bloodflies
+1 Swift Kick
+1 Swiftwater Cliffs
+1 Taigam's Scheming
+1 Take Up Arms
+1 Temur Ascendancy
+1 Temur Banner
+1 Temur Charger
+1 Temur Charm
+1 Thornwood Falls
+1 Thousand Winds
+1 Throttle
+1 Timely Hordemate
+1 Tomb of the Spirit Dragon
+1 Tormenting Voice
+1 Trail of Mystery
+1 Tranquil Cove
+1 Trap Essence
+1 Treasure Cruise
+1 Trumpet Blast
+1 Tusked Colossodon
+1 Tuskguard Captain
+1 Ugin's Nexus
+1 Unyielding Krumar
+1 Utter End
+1 Valley Dasher
+1 Venerable Lammasu
+1 Villainous Wealth
+1 War Behemoth
+1 War-Name Aspirant
+1 Warden of the Eye
+1 Watcher of the Roost
+1 Waterwhirl
+1 Weave Fate
+1 Wetland Sambar
+1 Whirlwind Adept
+1 Wind-Scarred Crag
+1 Windstorm
+1 Windswept Heath
+1 Wingmate Roc
+1 Winterflame
+1 Witness of the Ages
+1 Wooded Foothills
+1 Woolly Loxodon
+1 Zurgo Helmsmasher
