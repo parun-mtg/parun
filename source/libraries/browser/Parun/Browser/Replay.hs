@@ -121,8 +121,11 @@ viewer page moved registry name played scenario given = do
         waiting <- Browser.pending page
         ran <- if waiting then pure False else ahead
         if ran then Browser.pause >> awaiting else Browser.next page
-      stepOf event = case event of
+      stepOf (event, _) = case event of
         Screen.MkReplay (Web.Replay.MkStep way) -> Just way
+        _ -> Nothing
+      scrubOf (event, v) = case event of
+        Screen.MkReplay Web.Replay.MkScrub -> Just v
         _ -> Nothing
       -- The state at a position where a turn begins, unless the run failed first.
       stateAt s = do
@@ -155,7 +158,9 @@ viewer page moved registry name played scenario given = do
             Web.Replay.MkStep way -> do
               queued <- Browser.takeQueued page stepOf
               moveTo (Foldable.foldl' (Web.Replay.stepTo starts count) at (way : queued))
-            Web.Replay.MkScrub -> maybe (go playing at stop viewing reading) (moveTo . min count) (Read.readMaybe (Text.unpack value))
+            Web.Replay.MkScrub -> do
+              queued <- Browser.takeQueued page scrubOf
+              maybe (go playing at stop viewing reading) (moveTo . min count) (Web.Replay.scrubbedTo (value : queued))
             Web.Replay.MkPlay on -> go (on && at < count) at stop viewing reading
             Web.Replay.MkSeat pid -> go playing at stop pid reading
             Web.Replay.MkTable (Web.Question.MkRead object) -> go playing at stop viewing (Foldable.asum [readingOf object True, reading])

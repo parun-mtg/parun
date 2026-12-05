@@ -336,15 +336,15 @@ pending page = not . Seq.null <$> IORef.readIORef (taken page)
 pause :: IO ()
 pause = pausePromise >>= \() -> pure ()
 
--- | The events taken that `wanted` takes, from the first on until one it
--- does not, without waiting: the page given a turn first, so the taps sent
--- while the engine worked have arrived.
-takeQueued :: Page msg -> (msg -> Maybe a) -> IO [a]
+-- | The events taken that `wanted` takes (given each with its value), from
+-- the first on until one it does not, without waiting: the page given a turn
+-- first, so the taps sent while the engine worked have arrived.
+takeQueued :: Page msg -> ((msg, Text.Text) -> Maybe a) -> IO [a]
 takeQueued page wanted = do
   pause
   IORef.atomicModifyIORef' (taken page) $ \events ->
-    let (front, rest) = Seq.spanl (Maybe.isJust . wanted . fst) events
-     in (rest, Maybe.mapMaybe (wanted . fst) (Foldable.toList front))
+    let (front, rest) = Seq.spanl (Maybe.isJust . wanted) events
+     in (rest, Maybe.mapMaybe wanted (Foldable.toList front))
 
 -- | Each event taken that no one has waited for yet given to `handle`, in
 -- the order taken, without waiting.

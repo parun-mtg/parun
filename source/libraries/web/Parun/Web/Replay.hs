@@ -44,6 +44,7 @@ import qualified Parun.Web.Icon as Icon
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Mana as Mana
 import qualified Parun.Web.Question as Web.Question
+import qualified Text.Read
 
 -- | What the replay page sends.
 data Event
@@ -100,6 +101,11 @@ data Step
     MkTurnOn
   | MkToEnd
   deriving (Bounded, Enum, Eq, Show)
+
+-- | The position the newest scrubber value names, the earlier ones queued
+-- while the engine worked collapsing to it; a value naming none is skipped.
+scrubbedTo :: [Text.Text] -> Maybe Natural.Type.Natural
+scrubbedTo = Maybe.listToMaybe . reverse . Maybe.mapMaybe (Text.Read.readMaybe . Text.unpack)
 
 -- | The position a step goes to from `at`, of `count` positions, turns
 -- beginning at `starts`.
@@ -333,7 +339,7 @@ controls naming frame =
                 Element.attr "max" (Text.pack (show count)),
                 Element.attr "value" (Text.pack (show at)),
                 Element.attr "aria-label" (Text.pack "Position"),
-                Element.on "change" MkScrub
+                Element.on "input" MkScrub
               ]
               [],
             Element.el
