@@ -1,0 +1,163 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Longshot Squad",
+      "label": "ls",
+      "ready": true
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "gb",
+      "counters": [
+       {
+        "key": {
+         "type": "PlusOnePlusOne"
+        },
+        "value": 1
+       }
+      ]
+     },
+     {
+      "card": "Hill Giant",
+      "label": "hg"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "bg",
+      "counters": [
+       {
+        "key": {
+         "type": "PlusOnePlusOne"
+        },
+        "value": 1
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 613.1f Longshot Squad gives reach to each creature its controller controls with a +1/+1 counter, itself included only once it has one",
+ "note": "Bears (counter) has reach; Hill Giant (none), the Squad (none) and Bob's countered Giant do not.",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$gb",
+     "keyword": {
+      "type": "Reach"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$hg",
+     "keyword": {
+      "type": "Reach"
+     },
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$ls",
+     "keyword": {
+      "type": "Reach"
+     },
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$bg",
+     "keyword": {
+      "type": "Reach"
+     },
+     "count": 0
+    }
+   }
+  }
+ ]
+}

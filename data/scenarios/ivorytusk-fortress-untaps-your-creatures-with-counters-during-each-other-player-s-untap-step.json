@@ -1,0 +1,160 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "EndStep",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Ivorytusk Fortress",
+      "label": "if",
+      "tapped": true
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "gb",
+      "tapped": true,
+      "counters": [
+       {
+        "key": {
+         "type": "PlusOnePlusOne"
+        },
+        "value": 1
+       }
+      ]
+     },
+     {
+      "card": "Hill Giant",
+      "label": "hg",
+      "tapped": true
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bb",
+      "tapped": true,
+      "counters": [
+       {
+        "key": {
+         "type": "PlusOnePlusOne"
+        },
+        "value": 1
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 502.3 / 611.2 Ivorytusk Fortress untaps each creature its controller controls with a +1/+1 counter during each other player's untap step",
+ "note": "Alice's tapped Bears (counter) untaps in Bob's untap step; the Fortress and Hill Giant (no counter) stay tapped, and Bob's own Bears untaps normally.",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Tapped": {
+     "object": "$gb",
+     "tapped": false
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Tapped": {
+     "object": "$if",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Tapped": {
+     "object": "$hg",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Tapped": {
+     "object": "$bb",
+     "tapped": false
+    }
+   }
+  }
+ ]
+}

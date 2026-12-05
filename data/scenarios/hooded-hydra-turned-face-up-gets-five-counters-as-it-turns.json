@@ -1,0 +1,153 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Hooded Hydra",
+      "label": "hh",
+      "faceDown": "Morphed",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f1"
+     },
+     {
+      "card": "Forest",
+      "label": "f2"
+     },
+     {
+      "card": "Forest",
+      "label": "f3"
+     },
+     {
+      "card": "Forest",
+      "label": "f4"
+     },
+     {
+      "card": "Forest",
+      "label": "f5"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "description": "CR 702.37e / 614.1c Hooded Hydra gets five +1/+1 counters as it is turned face up, so it is 5/5 with no trigger to respond to",
+ "note": "A face-down 2/2 turns up for {3}{G}{G}: the counters arrive as part of the turning, leaving the stack empty.",
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$hh",
+     "power": 2,
+     "toughness": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "TurnFaceUp $hh",
+     "mana": [
+      "$f1",
+      "$f2",
+      "$f3",
+      "$f4",
+      "$f5"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Counters": {
+     "object": "$hh",
+     "kind": {
+      "type": "PlusOnePlusOne"
+     },
+     "count": 5
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$hh",
+     "power": 5,
+     "toughness": 5
+    }
+   }
+  }
+ ]
+}
