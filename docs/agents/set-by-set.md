@@ -348,9 +348,10 @@ so in the PR.
 You are read-only: no build, test, compiler, branch, checkout, edit or PR, and
 no issue comments or labels unless your prompt says those are the
 deliverable.
-Read other refs with `git show <ref>:<path>`. If `gh issue view` returns
-nothing, use `gh api repos/parun-mtg/parun/issues/N` and `.../comments`. Prior
-art is a lead, never a citation.
+Read other refs with `git show <ref>:<path>`. Read issues with `gh api
+repos/parun-mtg/parun/issues/N` and `.../comments`: a cloud session refuses
+GraphQL, so `gh issue view` returns nothing there, and the `script/` helpers
+read over REST alike. Prior art is a lead, never a citation.
 
 ### What a finding is
 

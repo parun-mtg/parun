@@ -5,14 +5,15 @@
 # Polls every four minutes and exits 0 as soon as one issue closes ("CLOSED
 # N") or, still open, loses its `claude*` label ("UNLABELLED N"): either way
 # the orchestrator has something to read. A failed reading is skipped and
-# retried on the next round.
+# retried on the next round. REST only, since a cloud session refuses GraphQL.
 set -euo pipefail
 [ "$#" -ge 1 ] || { echo "usage: $0 ISSUE..." >&2; exit 2; }
+slug=$(gh api 'repos/{owner}/{repo}' --jq .full_name)
 while :; do
   for n in "$@"; do
-    reading=$(gh issue view "$n" --json state,labels --jq '.state + " " + ([.labels[].name] | join(","))' 2>/dev/null) || continue
+    reading=$(gh api "repos/$slug/issues/$n" --jq '.state + " " + ([.labels[].name] | join(","))' 2>/dev/null) || continue
     case "$reading" in
-      CLOSED*) echo "CLOSED $n"; exit 0 ;;
+      closed*) echo "CLOSED $n"; exit 0 ;;
       *claude*) ;;
       *) echo "UNLABELLED $n ($reading)"; exit 0 ;;
     esac
