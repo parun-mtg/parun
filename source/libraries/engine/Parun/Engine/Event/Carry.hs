@@ -115,6 +115,10 @@ arrangeComponents pid dest components =
 -- Parun.Engine.Stack.carryGrants stores it against the spell just before the
 -- move, and this re-keys it. Parun.PlanechaseSpec's "CR 400.7b" group proves it.
 --
+-- CR 400.7d rides it too: the board the spell became cast on
+-- (Snapshots.boardAsCast) is re-keyed to the permanent, whose own abilities
+-- read "as you cast this spell" off it (`recast` below).
+--
 -- CR 400.7g is implemented on Parun.Engine.Cast.keywordsBefore and
 -- Parun.Types.Object.castGrants rather than here.
 --
@@ -129,8 +133,19 @@ carryOver carrying oldId newId = case carrying of
       gs {GameState.stored = (GameState.stored gs) {StoredEffects.replacements = fmap (reenter oldId newId) (StoredEffects.replacements (GameState.stored gs))}}
   CarryOver.Carried ->
     State.modify' $ \gs ->
-      let referred = referTo oldId newId gs
+      let referred = recast oldId newId (referTo oldId newId gs)
        in referred {GameState.stored = (GameState.stored referred) {StoredEffects.replacements = fmap (reenter oldId newId) (StoredEffects.replacements (GameState.stored referred))}}
+
+-- carryOver's CR 400.7d half for the board the spell became cast on: Orator of
+-- Ojutai's and Scaleguard Sentinels' "as you cast this spell". Their scenarios
+-- under data/scenarios prove it.
+recast :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+recast oldId newId gs =
+  let snapshots = GameState.snapshots gs
+      boards = Snapshots.boardAsCast snapshots
+   in case Map.lookup oldId boards of
+        Nothing -> gs
+        Just board -> gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.insert newId board (Map.delete oldId boards)}}
 
 -- CR 702.140f: an effect referring to or modifying a mutating creature spell
 -- refers to or modifies the permanent it merged with. carryOver's re-keying

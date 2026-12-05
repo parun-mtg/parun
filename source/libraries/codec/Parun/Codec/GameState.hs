@@ -165,7 +165,7 @@ codec resolve = Fields.object $ do
   controlSample <- Fields.defaulted "controlSample" Map.empty (Common.naturalMap ObjectId.codec PlayerId.codec) (Snapshots.controlSample . GameState.snapshots)
   boardAtControlSample <- Fields.defaulted "boardAtControlSample" Nothing (Common.maybe (codec resolve)) (Snapshots.boardAtControlSample . GameState.snapshots)
   heldBoards <- Fields.defaulted "heldBoards" [] (Common.list (codec resolve)) (Snapshots.heldBoards . GameState.snapshots)
-  boardAsCast <- Fields.defaulted "boardAsCast" Map.empty (Common.naturalMap ObjectId.codec (codec resolve)) (Snapshots.boardAsCast . GameState.snapshots)
+  boardAsCast <- Fields.defaulted "boardAsCast" Map.empty (Common.naturalMap ObjectId.codec (Common.tuple ObjectId.codec (codec resolve))) (Snapshots.boardAsCast . GameState.snapshots)
   replacedDestruction <- Fields.defaulted "replacedDestruction" Nothing (Common.maybe (ReplacedDestruction.codec (codec resolve))) (Snapshots.replacedDestruction . GameState.snapshots)
   unbegunRows <- Fields.defaulted "unbegunRows" Nothing (Common.maybe (codec resolve)) (Snapshots.unbegunRows . GameState.snapshots)
   delayedTriggers <- Fields.defaulted "delayedTriggers" Seq.empty (Common.seq DelayedTrigger.codec) (StoredEffects.delayedTriggers . GameState.stored)
