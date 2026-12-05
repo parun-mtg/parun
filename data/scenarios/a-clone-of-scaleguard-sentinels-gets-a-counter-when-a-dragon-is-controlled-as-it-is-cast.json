@@ -116,7 +116,7 @@
       "player": "alice",
       "do": {
         "Cast": {
-          "object": "$clone",
+          "object": "Clone",
           "mana": [
             "$u1",
             "$u2",
@@ -148,7 +148,7 @@
         "kind": {
           "type": "PlusOnePlusOne"
         },
-        "object": "$clone"
+        "object": "Clone"
       }
     },
     {
