@@ -76,13 +76,14 @@ data Snapshots state = MkSnapshots
     -- own copy of this field is empty.
     heldBoards :: ![state],
     -- | CR 601.2i: the whole game as each spell whose text holds a
-    -- Quantity.AsCast became cast, keyed by the spell's id, so that reading
+    -- Quantity.AsCast became cast, beside the spell's id on it, so that reading
     -- answers what its text says when it is read (CR 612.1) of the board its
-    -- caster cast it on. Written by Parun.Engine.Cast.fileCastBoard and read
-    -- through Parun.Engine.Projection's framing; each entry's own copy of this
-    -- field and of the other filed boards is empty. Grows for the whole game,
-    -- as `lastKnown` does.
-    boardAsCast :: !(Map.Map ObjectId.ObjectId state),
+    -- caster cast it on. Keyed by the spell's id, then by the permanent's it
+    -- became (CR 400.7d, Parun.Engine.Event.Carry.recast). Written by
+    -- Parun.Engine.Cast.fileCastBoard and read through Parun.Engine.Projection's
+    -- framing; each entry's own copy of this field and of the other filed
+    -- boards is empty. Grows for the whole game, as `lastKnown` does.
+    boardAsCast :: !(Map.Map ObjectId.ObjectId (ObjectId.ObjectId, state)),
     -- | CR 614.6 / 608.2f: the destruction whose replacement's queued effects
     -- are running (Parun.Engine.Event.Caused.asPartOf), its board's own copy of this
     -- field empty. Nothing outside that drain.

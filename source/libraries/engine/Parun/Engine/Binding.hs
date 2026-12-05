@@ -876,6 +876,10 @@ tappedForTotalPower = SlotName.MkSlotName (Text.pack "thatTappedForTotalPower")
 -- Every card the payment revealed; Living Destiny reveals one, so Binding.onlyOne
 -- answers its read.
 --
+-- Carried onto the permanent the spell becomes by paidCostRecord (CR 400.7d),
+-- where only Quantity.WasBound reads it: Orator of Ojutai's "if you revealed a
+-- Dragon card".
+--
 -- Also bound by Parun.Engine.Event.Binding.eventBindings for CR 607.2h's "that
 -- card" -- the card a TriggerCondition.RevealedThisWay trigger's linked static
 -- revealed (God-Eternal Kefnet). That card CAN leave the hand before the trigger
@@ -990,14 +994,15 @@ loyaltyRemoved = SlotName.MkSlotName (Text.pack "thatManyLoyaltyRemoved")
 -- triggeredCostRecord below onto every ability that permanent triggers.
 -- Vitu-Ghazi Inspector is the reader.
 --
--- collectedEvidence, waterbendCost (Katara, Seeking Revenge) and
--- returnedPermanent, which a permanent's own entry replacement reads through
+-- collectedEvidence, waterbendCost (Katara, Seeking Revenge), revealedCard
+-- (Orator of Ojutai, Scaleguard Sentinels) and returnedPermanent, which a
+-- permanent's own entry replacement reads through
 -- Parun.Engine.Replacement.collect (Scarlet Spider, Ben Reilly): beheldObject
 -- is the other slot a cost binds for a later "if" to read, and Scryfall
 -- `o:beheld -t:instant -t:sorcery`, 2026-09-25, returns no permanent that reads
 -- it. A permanent printing "if a [quality] was beheld" would want it here.
 paidCostRecord :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
-paidCostRecord bindings = Map.restrictKeys bindings (Set.fromList [collectedEvidence, waterbendCost, returnedPermanent])
+paidCostRecord bindings = Map.restrictKeys bindings (Set.fromList [collectedEvidence, waterbendCost, revealedCard, returnedPermanent])
 
 -- CR 400.7d / 609.7a: what of paidCostRecord an ability the permanent TRIGGERS
 -- carries. Not returnedPermanent: only the entry replacement reads it, and an

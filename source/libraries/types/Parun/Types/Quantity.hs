@@ -450,7 +450,8 @@ data Quantity
     -- grant (Modification.GrantsController), else 0. Engine-only:
     -- Parun.Engine.Speed mints it and no card should author it.
     ControllerGranted ControllerGrant.ControllerGrant
-  | -- | CR 601.2i: the inner quantity as this spell became cast, read on
-    -- GameState.snapshots' boardAsCast; 0 for an object never cast.
+  | -- | CR 601.2i: the inner quantity as this spell, or the spell this
+    -- permanent was (CR 400.7d), became cast, read on GameState.snapshots'
+    -- boardAsCast; 0 for an object never cast.
     AsCast Quantity
   deriving (Eq, Ord, Show)

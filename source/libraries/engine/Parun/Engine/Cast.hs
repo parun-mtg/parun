@@ -4133,16 +4133,40 @@ clauseAppliesAt pid sid gs clause = case Clause.condition clause of
     | otherwise -> True
 
 -- CR 601.2i: files the game as the spell becomes cast, if a Quantity.AsCast
--- in its clauses' conditions, effects or modifications (Lethal Exploit's
--- -1/-1 each) will read it -- after CR 601.2g's mana abilities, so a Dragon
--- sacrificed for mana is gone (Draconic Roar's ruling of 2015-02-25). The
--- whole board rather than the wrapped quantity's value, since a text change
--- (CR 612.1) can reword that quantity before it is read.
+-- will read it: in its clauses' conditions, effects or modifications (Lethal
+-- Exploit's -1/-1 each), or, CR 400.7d, in the triggered abilities' and
+-- printed replacements' conditions and effects of the permanent it becomes
+-- (Orator of Ojutai's intervening if, Scaleguard Sentinels' entry counter).
+-- After CR 601.2g's mana abilities, so a Dragon sacrificed for mana is gone
+-- (Draconic Roar's and Orator of Ojutai's rulings of 2015-02-25). The whole
+-- board rather than the wrapped quantity's value, since a text change (CR
+-- 612.1) can reword that quantity before it is read.
 -- Projection.withCastBoard reads it back.
+--
+-- Not implemented: a spell whose text holds none files nothing, so a permanent
+-- entering from it as a copy of one that reads the board (Clone of Orator of
+-- Ojutai) reads 0 (#11081).
 fileCastBoard :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 fileCastBoard sid gs =
-  let modal = PC.spell (Projection.project sid gs)
-      clauses = foldMap (Foldable.toList . Mode.clauses) (Modal.Type.modes modal) <> Foldable.toList (Modal.Type.shared modal)
+  let projected = Projection.project sid gs
+      clausesOf modal = foldMap (Foldable.toList . Mode.clauses) (Modal.Type.modes modal) <> Foldable.toList (Modal.Type.shared modal)
+      inClauses = foldMap (\clause -> foldMap inCondition (Clause.condition clause) <> foldMap inEffect (Clause.effects clause)) . clausesOf
+      inAbility =
+        Children.abilityLeaves
+          { Children.abilityQuantity = Const.Const . inQuantity,
+            Children.abilityCondition = Const.Const . inCondition,
+            Children.abilityModal = Const.Const . inClauses,
+            Children.abilityReplacement = Const.Const . Const.getConst . Children.replacementEffectChildren inReplacement
+          }
+      inReplacement =
+        Children.replacementLeaves
+          { Children.replacementQuantity = Const.Const . inQuantity,
+            Children.replacementCondition = Const.Const . inCondition,
+            Children.replacementEffect = Const.Const . inEffect
+          }
+      onPermanent =
+        foldMap (Const.getConst . Children.triggeredAbilityChildren inAbility) (PC.triggeredAbilities projected)
+          <> foldMap (Const.getConst . Children.printedReplacementChildren inAbility) (PC.replacementEffects projected)
       inQuantity q =
         let own = case q of
               Quantity.AsCast _ -> Monoid.Any True
@@ -4151,10 +4175,10 @@ fileCastBoard sid gs =
       inCondition = Const.getConst . Children.conditionChildren Children.conditionLeaves {Children.conditionQuantity = Const.Const . inQuantity, Children.conditionNested = Const.Const . inCondition}
       inEffect = Const.getConst . Children.effectChildren Children.effectLeaves {Children.onQuantity = Const.Const . inQuantity, Children.onCondition = Const.Const . inCondition, Children.onModification = Const.Const . inModification, Children.onEffect = Const.Const . inEffect}
       inModification = Const.getConst . Children.modificationChildren Children.modificationLeaves {Children.modificationQuantity = Const.Const . inQuantity}
-      wraps = Monoid.getAny (foldMap (\clause -> foldMap inCondition (Clause.condition clause) <> foldMap inEffect (Clause.effects clause)) clauses)
+      wraps = Monoid.getAny (inClauses (PC.spell projected) <> onPermanent)
       snapshots = GameState.snapshots gs
       board = gs {GameState.snapshots = snapshots {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing, Snapshots.heldBoards = [], Snapshots.boardAsCast = Map.empty}}
-   in if wraps then gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.insert sid board (Snapshots.boardAsCast snapshots)}} else gs
+   in if wraps then gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.insert sid (sid, board) (Snapshots.boardAsCast snapshots)}} else gs
 
 -- CR 702.33g/702.113b judged BEFORE CR 601.2b's cost is even announced, which is
 -- what Cast.targetable and Cast.castProposed's own CR 700.2a mode gate need: no

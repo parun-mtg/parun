@@ -1791,12 +1791,14 @@ framedWith choices source gs =
 -- an object never cast, a spell copy included (CR 707.10), and for a reader
 -- who did not cast it: CR 109.5 makes "you" the spell's controller now, who
 -- did not cast it once a control change moved it (Aethersnatch).
--- data/scenarios' Steer Clear cases prove each.
+-- data/scenarios' Steer Clear cases prove each. CR 400.7d: the permanent the
+-- spell became reads it too, Parun.Engine.Event.Carry.recast re-keying the
+-- board to it, framed by the spell's id on that board (Orator of Ojutai).
 withCastBoard :: ObjectId.ObjectId -> GameState.GameState -> Filter.Context -> Filter.Context
 withCastBoard source gs context =
   context
     { Filter.asCast = \inner -> case Map.lookup source (Snapshots.boardAsCast (GameState.snapshots gs)) of
-        Just board | Maybe.isJust (Filter.perspective context), Filter.perspective context == View.controllerOf source board -> Quantity.evaluate (fullView board) (sourceContext board (Filter.perspective context) source) board source inner
+        Just (spell, board) | Maybe.isJust (Filter.perspective context), Filter.perspective context == View.controllerOf spell board -> Quantity.evaluate (fullView board) (sourceContext board (Filter.perspective context) spell) board spell inner
         _ -> Just 0
     }
 
@@ -6803,13 +6805,20 @@ replacementsOfGiven pcs zone oid gs =
 -- CR 107.3m: an entry replacement's clause reads the X announced for the spell
 -- that became this permanent (Slumbering Trudge's "If X is 2 or less"), proved by
 -- data/scenarios/slumbering-trudge-enters-with-three-minus-x-stun-counters-and-tapped-if-x-is-two-or-less.json.
+-- CR 400.7d likewise for the objects that spell's costs bound
+-- (Binding.paidCostRecord): Scaleguard Sentinels' "if you revealed a Dragon
+-- card", proved by its scenarios under data/scenarios.
 printedRowLives :: ObjectId.ObjectId -> GameState.GameState -> PrintedReplacement.PrintedReplacement card ability effect -> Bool
 printedRowLives oid gs pr = case PrintedReplacement.condition pr of
   Nothing -> True
   Just cond -> Condition.holds (fullView gs) (entryX (sourceContext gs (View.controllerOf oid gs) oid)) (boardAsEntering gs) oid cond
   where
     entryX context = case PrintedReplacement.effect pr of
-      ReplacementEffect.EntryR _ -> context {Filter.boundAmounts = Map.singleton Binding.variableX (Game.announcedXOf oid gs)}
+      ReplacementEffect.EntryR _ ->
+        context
+          { Filter.boundAmounts = Map.singleton Binding.variableX (Game.announcedXOf oid gs),
+            Filter.slotObjects = foldMap (Binding.slotObjects . Binding.paidCostRecord . Object.bindings) (Game.lookupObject oid gs)
+          }
       _ -> context
 
 -- CR 113.6b: does this printed replacement row function from `zone`?
