@@ -118,7 +118,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 118.8, 701.21a: Blood-Chin Fanatic sacrifices another Warrior as a cost; target player loses X life and you gain X, X its power",
+  "description": "CR 602.2, 701.21a: Blood-Chin Fanatic sacrifices another Warrior as a cost; target player loses X life and you gain X, X its power",
   "note": "The Mardu Skullhunter (power 2) is the only Warrior but Bears is not a legal sacrifice: X is 2.",
   "timeline": [
     {
