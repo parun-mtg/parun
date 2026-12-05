@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 809's Emperor variant -- Parun.Engine.Emperor's setUp (CR 809.3,
 -- 809.6a; its seating refusal is Parun.SeatingSpec's), Parun.Engine.Setup.randomEmperorFirst (CR 809.4) and fallsWith (CR 809.5b, 809.5c, read by Parun.Engine.Departure's

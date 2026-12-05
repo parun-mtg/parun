@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ConjureDestination where
 
 import qualified Parun.Types.ConjureEntry as ConjureEntry

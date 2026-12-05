@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PendingReplacementEffect where
 
 import qualified Data.Map as Map

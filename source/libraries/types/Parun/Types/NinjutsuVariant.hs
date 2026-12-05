@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.NinjutsuVariant where
 
 -- | Which of CR 702.49's two ninjutsu abilities a printing has.

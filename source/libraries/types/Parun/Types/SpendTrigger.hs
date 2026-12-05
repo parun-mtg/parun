@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SpendTrigger where
 
 import qualified Parun.Types.Card as Card

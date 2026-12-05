@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Status where
 
 import qualified Parun.Types.Departure as Departure

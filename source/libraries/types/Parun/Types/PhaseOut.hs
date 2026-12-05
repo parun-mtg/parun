@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PhaseOut where
 
 import qualified Parun.Types.MoveDuration as MoveDuration

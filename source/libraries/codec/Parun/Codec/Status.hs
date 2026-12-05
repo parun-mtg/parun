@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Status where
 
 import qualified Parun.Codec.Departure as Departure

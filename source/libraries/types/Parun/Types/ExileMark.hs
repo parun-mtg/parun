@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ExileMark where
 
 -- | A status a keyword action stamps on a card it exiles, which a Filter reads

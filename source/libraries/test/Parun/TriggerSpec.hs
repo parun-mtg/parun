@@ -10,6 +10,8 @@
 -- the same describe name, so the split is invisible to a pattern.
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 module Parun.TriggerSpec where
 

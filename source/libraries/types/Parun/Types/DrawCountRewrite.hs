@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DrawCountRewrite where
 
 -- | CR 121.2a / 614.1a: how a replacement rewrites an instruction to draw cards,

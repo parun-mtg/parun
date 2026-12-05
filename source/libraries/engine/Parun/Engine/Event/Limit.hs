@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Gathering what has triggered, and the per-turn limits on how often an
 -- ability triggers or resolves (CR 603.2h).
 module Parun.Engine.Event.Limit where

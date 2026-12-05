@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.57, discover: the whole of the keyword action, written once.
 --
 -- Rule 701 is a keyword-action rule exactly as rule 702 is a keyword rule, so

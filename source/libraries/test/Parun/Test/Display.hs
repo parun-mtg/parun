@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 module Parun.Test.Display where
 
 -- | How a run shows its failures and progress: whether standard output is a

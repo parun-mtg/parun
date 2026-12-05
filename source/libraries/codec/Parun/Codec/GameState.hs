@@ -1,4 +1,5 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE Safe #-}
 
 -- | A game in progress, on the wire (#126).
 module Parun.Codec.GameState where
@@ -120,8 +121,8 @@ import qualified Parun.Types.TurnKind as TurnKind
 --
 -- The resolver goes to `printings` and nowhere else: Parun.Codec.Printing's
 -- 'Printing.reference' writes a card's NAME where the resolver reproduces it and
--- the whole record where none can. It is the caller's, because @parun:registry@
--- sits above @parun:codec@ and a decoder cannot reach one.
+-- the whole record where none can. It is the caller's, because the registry
+-- layer sits above the codec layer and a decoder cannot reach one.
 --
 -- Bookkeeping.printingIds is NOT written. It is `printings` read backwards, which
 -- Parun.Types.GameState says at the field itself, so writing it would put the

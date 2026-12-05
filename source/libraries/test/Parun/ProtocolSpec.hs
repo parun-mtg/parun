@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Play.Protocol: a seat's decisions as lines out and answers back,
 -- and that nothing a seat may not see reaches its lines.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.62, manifest dread: "Look at the top two cards of your library.
 -- Manifest one of them, then put the cards you looked at that were not
 -- manifested this way into your graveyard", and the whole of the keyword

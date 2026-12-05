@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 205.3's disjoint subtype families over Parun.Types.Subtype: which family a
 -- subtype belongs to. The printed words are Parun.Types.Subtype's, where the
 -- oracle library reaches them too.

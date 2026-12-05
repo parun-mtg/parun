@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Keyword's triggered abilities -- the CR 702 keywords whose rule
 -- text IS a trigger -- gathered by the same Parun.Engine.Event.Core scan a printed

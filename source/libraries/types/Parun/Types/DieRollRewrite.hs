@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DieRollRewrite where
 
 -- | CR 706.1 / 614.1a: how a replacement rewrites one instruction's die rolls.

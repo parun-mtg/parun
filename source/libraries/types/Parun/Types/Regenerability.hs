@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Regenerability where
 
 -- | CR 701.19c: whether a would-be-destroyed event admits a regeneration shield.

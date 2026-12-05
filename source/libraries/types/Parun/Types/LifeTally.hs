@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LifeTally where
 
 import qualified Parun.Types.LifeDirection as LifeDirection

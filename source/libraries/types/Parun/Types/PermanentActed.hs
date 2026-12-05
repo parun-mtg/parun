@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PermanentActed where
 
 import qualified Parun.Types.PermanentAction as PermanentAction

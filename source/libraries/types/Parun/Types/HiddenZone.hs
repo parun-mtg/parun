@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.HiddenZone where
 
 -- | CR 400.2: a hidden zone each player has their own of (CR 400.1), which

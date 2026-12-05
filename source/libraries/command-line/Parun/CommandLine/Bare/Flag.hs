@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The command line of a command that takes no option but the usage's, such
 -- as `parun schema`, or those and `--data`, such as `parun oracle`, loosely
 -- parsed.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.61, forage: "Exile three cards from your graveyard or sacrifice a
 -- Food", and the whole of the keyword action.
 --

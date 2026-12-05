@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Rad (CR 729, "Rad Counters"), PlayerCounterKind.Rad on
 -- Player.counters (CR 122.1i), Parun.Engine.Quantity's PlayerCounters arm, the

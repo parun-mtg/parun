@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EntryHost where
 
 import qualified Parun.Types.CardSelection as CardSelection

@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Count, Parun.Types.Count, Parun.Types.Scope, Parun.Types.PlayerRef,
 -- Parun.Types.EventShape and Parun.Types.Aggregation. Unit-level: the fold is driven

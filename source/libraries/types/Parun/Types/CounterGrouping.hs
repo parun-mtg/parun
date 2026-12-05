@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounterGrouping where
 
 -- | CR 603.2c: which occurrences a counter trigger counts in one event.

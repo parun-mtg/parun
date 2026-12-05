@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 801's limited range of influence option -- Parun.Types.RangeOfInfluence,
 -- the Parun.Types.GameSettings field that carries it, Parun.Engine.Game.inRangeOf,

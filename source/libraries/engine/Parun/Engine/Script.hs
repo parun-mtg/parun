@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 
 module Parun.Engine.Script where
 

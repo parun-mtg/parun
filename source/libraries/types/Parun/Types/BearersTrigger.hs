@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.BearersTrigger where
 
 import qualified Parun.Types.EntryTriggering as EntryTriggering

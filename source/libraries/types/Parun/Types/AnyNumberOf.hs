@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AnyNumberOf where
 
 -- | What a Parun.Types.Prompt.ChooseAnyNumber answer is for: which objects were

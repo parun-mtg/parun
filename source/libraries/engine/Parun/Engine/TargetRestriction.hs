@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 115 / 101.2 / 613.11: the continuous effects that FORBID targeting an
 -- object with one kind of spell or ability, other than shroud, hexproof and
 -- protection, which are keywords the object has (CR 702.18a, 702.11b, 702.16b)

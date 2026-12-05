@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Engine.LinkReaders where
 
 import qualified Data.Map.Strict as Map

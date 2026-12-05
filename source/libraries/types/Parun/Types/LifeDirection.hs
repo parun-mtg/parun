@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LifeDirection where
 
 -- | CR 119.3: which way a life total moved. Not a Bool, for

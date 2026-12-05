@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Reach where
 
 -- | CR 400.7j: how far Parun.Types.FromAnywhere follows the object a slot holds.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- What an instruction is about, as Oracle text names it: target slots (CR
 -- 115), the objects and players a reference names, and the numbers it reads.
 module Parun.Oracle.Target where
@@ -115,7 +117,7 @@ data Determiner
 
 -- | The slot the engine binds the object an instruction is on to, which CR
 -- 700.7 names "this" and CR 201.5 the card's name; the slot names are
--- Parun.Engine.Binding's, which this library cannot import.
+-- Parun.Engine.Binding's, which this layer cannot import.
 selfSlot :: SlotName.SlotName
 selfSlot = SlotName.MkSlotName (Text.pack "self")
 

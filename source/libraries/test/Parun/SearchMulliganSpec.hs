@@ -1,4 +1,6 @@
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Play.Mulligan, and Parun.Play.Search's mulligans by it: whether
 -- the search bot keeps a hand, and which of its cards it bottoms.

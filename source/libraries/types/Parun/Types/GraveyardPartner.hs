@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.GraveyardPartner where
 
 -- | The other half of a Parun.Types.Pool.CardsInGraveyardAnd slot: what one

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.AffectedPlayers where
 
 import qualified Data.Typeable as Typeable

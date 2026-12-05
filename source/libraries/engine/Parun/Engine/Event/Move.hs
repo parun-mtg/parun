@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The zone-change variants that say how an object enters, is shown or is cast,
 -- over Parun.Engine.Event.Core's funnel.
 module Parun.Engine.Event.Move where

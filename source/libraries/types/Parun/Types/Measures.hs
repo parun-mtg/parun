@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Measures where
 
 import qualified Parun.Types.Comparison as Comparison

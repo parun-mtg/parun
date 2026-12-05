@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Color where
 
 -- | CR 105.1: there are five colors. Closed and finite -- this enumeration is

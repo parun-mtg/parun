@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CandidateScope where
 
 -- | CR 608.2d: which other candidates a Parun.Types.OtherCandidates comparison

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Web.CardIndexSpec where
 
 import qualified Control.Monad as Monad

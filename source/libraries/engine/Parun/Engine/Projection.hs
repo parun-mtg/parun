@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The CR 613 layer system: gathering continuous effects, ordering them by
 -- layer, timestamp and dependency, and applying them over the base view from
 -- Parun.Engine.Projection.View. Text-changing rewrites are

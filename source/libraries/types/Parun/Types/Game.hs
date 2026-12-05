@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Game where
 
 import qualified Control.Monad.Trans.State.Strict as State

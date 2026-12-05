@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.View where
 
 -- | A rendering of part of the game state that a View check compares.

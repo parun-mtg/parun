@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Melding two cards onto the battlefield (CR 701.42).
 module Parun.Engine.Event.Meld where
 

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Rule 702.62's FIRST ability in the one voice the rest of the engine cannot
 -- supply for itself: CR 116.2f's special action that pays a card's suspend cost
 -- to exile it from a hand with time counters on it.

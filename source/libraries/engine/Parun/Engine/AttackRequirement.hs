@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 508.1d / 613.11: the continuous effects that REQUIRE an attack. The twin
 -- of Parun.Engine.BlockRequirement on the other side of the combat phase, and
 -- one of the modules on the axis CR 613.11 reaches past the layer system. None

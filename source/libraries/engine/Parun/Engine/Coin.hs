@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 705: flipping a coin -- rule 705.3's stated results, and the only place they
 -- are applied.
 --

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Which way an effect bears on what a target slot holds: the
 -- classification the polar playout policy (Parun.Play.Search.polar) chooses
 -- targets by. A heuristic, not a rule: nothing in the rules core reads it.

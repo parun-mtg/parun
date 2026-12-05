@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 310, battles: the defense a battle enters with (CR 310.4b), the protector
 -- designated as it enters (CR 310.9a / 310.12a) together with the state-based
 -- actions that repair that designation (CR 704.5x / 704.5y), the intrinsic ability

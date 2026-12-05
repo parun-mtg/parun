@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The destroy funnel (CR 701.8) and its CR 614.8 regeneration shields.
 module Parun.Engine.Event.Destruction where
 

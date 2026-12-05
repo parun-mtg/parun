@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TapPermanents where
 
 import qualified Parun.Types.CostAmount as CostAmount

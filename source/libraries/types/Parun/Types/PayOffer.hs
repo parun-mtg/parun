@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PayOffer where
 
 import qualified Parun.Types.ClauseIndex as ClauseIndex

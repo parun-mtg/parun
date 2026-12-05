@@ -3,6 +3,8 @@
 -- replenishSpec's `run` takes an ANSWERER, which is polymorphic in the prompt's
 -- answer type -- Parun.CostSpec's reason for the same pragma.
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Stack's Aura branch and Parun.Engine.Resolve.targetsAllIllegal -- a
 -- resolving Aura spell either fizzles (CR 608.2b) or enters the battlefield

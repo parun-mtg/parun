@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Trigger over one printed trigger per card, from Curse of Vitality
 -- to Betrayal: attacks, the monarch, keyword actions, becoming attached and

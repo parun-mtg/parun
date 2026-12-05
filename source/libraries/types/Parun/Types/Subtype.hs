@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Subtype where
 
 import qualified Data.Maybe as Maybe

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 718 and CR 701.51: a player's Attraction deck and opening an Attraction
 -- from it, and the move off the top of a supplementary deck that the Unstable
 -- FAQ's assemble shares with it (Parun.Engine.Contraption). Rolling to visit (CR

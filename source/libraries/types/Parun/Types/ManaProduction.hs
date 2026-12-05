@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ManaProduction where
 
 import qualified Parun.Types.CardName as CardName

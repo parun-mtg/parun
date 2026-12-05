@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.FreeCast where
 
 import qualified Parun.Types.CostComponent as CostComponent

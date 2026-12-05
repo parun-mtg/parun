@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SetX where
 
 import qualified Parun.Types.NewX as NewX

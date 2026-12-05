@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CostOffer where
 
 import qualified Parun.Codec.Keyword as Keyword

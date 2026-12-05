@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ExiledPile where
 
 import qualified Parun.Types.AbilityName as AbilityName

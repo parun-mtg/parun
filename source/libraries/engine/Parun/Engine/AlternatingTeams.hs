@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 811: the Alternating Teams variant -- its options, set over a seating
 -- it checks.
 module Parun.Engine.AlternatingTeams where

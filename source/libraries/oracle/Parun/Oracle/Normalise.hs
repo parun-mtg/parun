@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The one comparison both sides of the Oracle check go through: a card's
 -- stamped text and what Parun.Oracle renders for it. Everything this absorbs
 -- goes unchecked, so it absorbs only what the DSL does not record: reminder

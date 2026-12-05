@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ReturnWatch where
 
 import qualified Parun.Types.EntryLink as EntryLink

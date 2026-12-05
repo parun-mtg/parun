@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CounterLinked where
 
 import qualified Data.Typeable as Typeable

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.JsonCodec.Codec where
 
 import qualified Data.Text as Text

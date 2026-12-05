@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | How a bot plays, as the page chooses it: its difficulty and its
 -- persona (Parun.Play.Opponent), shared by the lobby (Parun.Web.Lobby) and
 -- a replay played on (Parun.Web.Replay).

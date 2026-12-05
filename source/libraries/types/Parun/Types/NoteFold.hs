@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.NoteFold where
 
 -- | How Parun.Types.DraftNoteTally folds the numbers a player recorded during

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ProjectedCharacteristicsSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -75,7 +77,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- `minimalCharacteristics` below is its counterpart with everything but the two
 -- required keys defaulted.
 --
--- No registry here: like Parun.Codec.CardSpec, this sublibrary sits above
+-- No registry here: like Parun.Codec.CardSpec, this layer sits above
 -- Parun.Registry and cannot reach a real snapshot. Round trips over an
 -- engine-built snapshot stay in Parun.CodecIntegrationSpec.
 

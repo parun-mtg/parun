@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Holder where
 
 -- | Which of a candidate's players a Parun.Types.Filter holder atom reads.

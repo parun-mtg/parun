@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 702.95: soulbond, the keyword ability that pairs two creatures and the
 -- record that pairing leaves on both of them.
 --

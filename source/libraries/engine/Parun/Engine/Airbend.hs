@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.65, "airbend": the whole of the keyword action, as the two
 -- instructions rule 701.65a spells it out as.
 --

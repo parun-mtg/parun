@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The search bot's mulligan policy (CR 103.5): whether to keep a hand, and
 -- which of its cards to put on the bottom, read off the hand's projected
 -- characteristics alone.

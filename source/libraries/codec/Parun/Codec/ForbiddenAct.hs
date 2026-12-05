@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ForbiddenAct where
 
 import qualified Parun.Codec.AbilityKind as AbilityKind

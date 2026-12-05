@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A JSON schema, restricted to the shapes this project's codecs write. Each
 -- constructor is what one combinator below builds, and 'keywords' is the one
 -- place that spells it as JSON Schema keywords.
@@ -117,9 +119,9 @@ object = Object
 
 -- | An object used as a MAP: every value shares one shape and the keys are
 -- unconstrained, e.g. @Parun.JsonCodec.Common.textMap@ -- named rather than
--- linked, since parun:json-schema does not depend on parun:json-codec. Distinct from
--- 'object', which names its properties and requires some of them; this names
--- none.
+-- linked, since the json-schema layer does not import the json-codec layer.
+-- Distinct from 'object', which names its properties and requires some of
+-- them; this names none.
 --
 -- No @propertyNames@. The decoder accepts any string as a key, so constraining
 -- keys here would make the schema claim more than the decoder guarantees --- the

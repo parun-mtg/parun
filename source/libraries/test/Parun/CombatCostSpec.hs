@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Combat over costs and requirements to attack or block (CR 508.1,
 -- CR 509.1): attack and block costs, entering blocking, Alluring Siren, Public

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.FaceSpec where
 
 import qualified Control.Monad as Monad
@@ -112,7 +114,7 @@ import qualified Parun.Types.Zone as Zone
 
 -- Fixtures --------------------------------------------------------------------
 --
--- No registry here: the codec sublibrary sits above the test suite in the
+-- No registry here: the codec layer sits above the test suite in the
 -- dependency table, so it cannot reach Parun.Registry or a real Printing. Every
 -- fixture below is a synthetic Face built by hand.
 
@@ -517,7 +519,7 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
       v <- Common.assertJson s baseFaceJson
       Spec.assertEq s (Face.costReductions <$> decodeFace v) (Right [])
     -- The registry-backed pair lives in Parun.CodecIntegrationSpec, which can
-    -- reach real Printings; this sublibrary cannot.
+    -- reach real Printings; this layer cannot.
     Spec.it s "counterability (CR 113.6g) defaults to Counterable" $ do
       v <- Common.assertJson s baseFaceJson
       Spec.assertEq s (Face.counterability <$> decodeFace v) (Right Counterability.Counterable)

@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 
 -- | `parun match`: many seeded games between two decks, each seat played by
 -- the random bot or the search bot, and how often each seat won.

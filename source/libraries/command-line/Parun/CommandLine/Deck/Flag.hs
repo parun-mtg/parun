@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | `parun deck`'s command line, loosely parsed: each flag with its argument
 -- as given, checked only as 'Parun.CommandLine.Deck.Config.fromFlags' reads
 -- it.

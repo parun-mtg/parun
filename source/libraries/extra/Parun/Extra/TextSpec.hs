@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.TextSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))

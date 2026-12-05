@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 123.3: the stickers a player has access to, and putting one on an
 -- object. Availability is computed, never stored: a move to a hidden zone frees
 -- a sticker with no bookkeeping (CR 123.5).

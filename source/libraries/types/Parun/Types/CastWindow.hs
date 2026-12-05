@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CastWindow where
 
 -- | Which casts a count over EventShape.SpellCast folds. Bounded and Enum for

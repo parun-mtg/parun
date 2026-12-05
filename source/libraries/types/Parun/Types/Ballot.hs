@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Ballot where
 
 import qualified Parun.Types.BallotChoice as BallotChoice

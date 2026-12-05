@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.RollExtremeSpec where
 
 import qualified Data.Text as Text

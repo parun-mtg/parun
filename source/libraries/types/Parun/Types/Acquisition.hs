@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Acquisition where
 
 import qualified Parun.Types.Timestamp as Timestamp

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RequiredBlockers where
 
 -- | CR 509.1c: how many creatures blocking an attacker obey a group blocking

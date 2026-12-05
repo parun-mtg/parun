@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Facing where
 
 import qualified Parun.Codec.Card as Card

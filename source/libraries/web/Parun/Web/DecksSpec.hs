@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Web.DecksSpec where
 
 import qualified Data.Either as Either

@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Alchemy's conjure keyword action -- Parun.Types.Conjure,
 -- Parun.Types.ConjureDestination and Parun.Types.CardSelection,

@@ -1,4 +1,5 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE Safe #-}
 
 module Parun.Codec.GrantLookAtExiled where
 

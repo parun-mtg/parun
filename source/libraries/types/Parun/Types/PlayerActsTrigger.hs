@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerActsTrigger where
 
 import qualified Parun.Types.PlayerActed as PlayerActed

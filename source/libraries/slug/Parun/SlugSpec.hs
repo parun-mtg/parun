@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.SlugSpec where
 
 import qualified Data.Text as Text

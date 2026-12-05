@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.MoveCounters where
 
 import qualified Parun.Types.MovedKinds as MovedKinds

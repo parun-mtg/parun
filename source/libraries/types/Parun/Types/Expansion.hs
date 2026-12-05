@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Expansion where
 
 import qualified Data.Map as Map
@@ -30,7 +32,7 @@ names expansion = Map.lookup expansion catalog
 -- | CR 206.3a-c, and the only copy: Parun.Codec.Expansion reads it to refuse an
 -- unresolved code, and Parun.Engine.Filter reads it to answer
 -- 'Parun.Types.Filter.HasNameOriginallyPrintedIn'. It sits beside the type
--- because those two sublibraries share only this one.
+-- because those two layers share only this one.
 --
 -- The rule DEFINES these sets, so they belong to the rulebook rather than to a
 -- card, and no card enumerates them -- CR 205.3m's every-creature-type list is

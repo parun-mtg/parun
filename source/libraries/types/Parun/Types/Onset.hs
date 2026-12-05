@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Onset where
 
 import qualified Parun.Types.PhaseAnchor as PhaseAnchor

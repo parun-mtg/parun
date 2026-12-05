@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LifeGainCause where
 
 -- | CR 119.10 / 609.1: which life gains a Parun.Types.LifeGainR row narrows to

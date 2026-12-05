@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The names rule abilities carry, read below the projection so that both
 -- Parun.Engine.Projection's layer fold and the restriction gatherers
 -- (Parun.Engine.CombatRestriction and its siblings) can ask them.

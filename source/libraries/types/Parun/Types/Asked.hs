@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Asked where
 
 import qualified Parun.Types.Prompt as Prompt

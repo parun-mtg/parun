@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.CommandLine.CompletionSpec where
 
 import qualified GHC.Stack as Stack

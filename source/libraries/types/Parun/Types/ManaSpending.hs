@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ManaSpending where
 
 import qualified Parun.Types.ManaFilter as ManaFilter

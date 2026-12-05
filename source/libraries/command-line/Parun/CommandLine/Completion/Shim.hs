@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The script each shell runs to complete a `parun` command line: a shim
 -- passing the words typed to `parun __complete` and the answer back to the
 -- shell, on the wire Parun.CommandLine.Completion describes.

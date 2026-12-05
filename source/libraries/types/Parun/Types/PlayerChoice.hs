@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerChoice where
 
 import qualified Parun.Types.Gift as Gift

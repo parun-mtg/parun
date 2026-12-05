@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Speed (CR 702.179, "start your engines!"), the CR 704.5aa
 -- arm Parun.Engine.Sba runs from it, Parun.Types.Player's speed field,

@@ -1,5 +1,7 @@
+{-# LANGUAGE Safe #-}
+
 -- Card-agnostic classifications only (CR 110.1 / 305.6, the closed half). The
--- engine library cannot name a card -- the hand-written card values live in the
+-- engine layer cannot name a card -- the hand-written card values live in the
 -- test suite's Parun.Cards -- so design.md §1's invariant is enforced by the
 -- module graph.
 --

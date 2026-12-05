@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerDesignationTally where
 
 import qualified Parun.Types.PlayerDesignation as PlayerDesignation

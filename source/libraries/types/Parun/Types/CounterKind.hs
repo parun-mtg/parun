@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounterKind where
 
 import qualified Parun.Types.CounterName as CounterName

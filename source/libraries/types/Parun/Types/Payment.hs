@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Payment where
 
 import qualified Data.Map.Strict as Strict

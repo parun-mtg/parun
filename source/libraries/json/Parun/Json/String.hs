@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Json.String where
 
 import qualified Control.Applicative as Applicative

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | `parun meta`: a deck, or two versions of one, played against every deck
 -- of a meta, and how often it won each matchup and overall, weighted by each
 -- deck's share, with 95% confidence intervals.

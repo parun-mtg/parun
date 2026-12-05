@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.Word64 where
 
 import Data.Bits ((.&.))

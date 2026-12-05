@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PowerToughnessIs where
 
 import qualified Parun.Types.Reference as Reference

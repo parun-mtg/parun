@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.NameInsertion where
 
 import qualified Data.Text as Text

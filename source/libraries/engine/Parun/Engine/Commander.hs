@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 903, the Commander variant, as far as a commander in the command zone
 -- reaches it: CR 903.3's designation, CR 903.4's colour identity, CR 903.6's
 -- starting zone, CR 903.8's cost increase, CR 903.9's return to the command

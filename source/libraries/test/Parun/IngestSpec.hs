@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Ingest, and Parun.Oracle against the pool and the keyword codec:
 -- every card file Parun.Oracle renders against its Oracle text (#9, #5477).
 -- Parun.OracleSpec covers Parun.Oracle on hand-built cards.

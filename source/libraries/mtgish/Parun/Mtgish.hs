@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- mtgish's typed card ASTs translated into card data (#5478), so a card the
 -- DSL can already express need not be written by hand. A node translated
 -- here maps onto exactly one DSL constructor; a node that does not, or that

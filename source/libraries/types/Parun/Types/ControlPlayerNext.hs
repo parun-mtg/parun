@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ControlPlayerNext where
 
 import qualified Parun.Types.ControlSpan as ControlSpan

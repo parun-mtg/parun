@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DifferentIn where
 
 -- | A characteristic no two cards a search finds may share (CR 701.23a's

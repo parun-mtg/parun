@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Times where
 
 -- | The payload of Parun.Types.Arithmetic's Times arm: one quantity times

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 509.1a / 613.11: the continuous effects that let a creature block MORE
 -- than the one creature CR 509.1a gives it. The fourth module on the axis CR
 -- 613.11 reaches past the layer system, alongside Parun.Engine.PlayerEffect,

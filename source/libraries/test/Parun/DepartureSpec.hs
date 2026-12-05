@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Departure: who is still in the game, and the CR 104.2a/104.3
 -- consequences of leaving it.

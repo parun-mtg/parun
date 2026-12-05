@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.OfferCast where
 
 import qualified Parun.Types.CastObligation as CastObligation

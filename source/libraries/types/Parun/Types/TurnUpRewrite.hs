@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TurnUpRewrite where
 
 import qualified Parun.Types.AsCopy as AsCopy

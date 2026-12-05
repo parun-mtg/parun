@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 702.158: space sculptor, the keyword that sorts creatures into CR
 -- 702.158b's sectors, and the two rules that bracket a sector's life: CR
 -- 704.5u's state-based action, which assigns one (`assign`), and CR 702.158b's

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.EntryRewriteSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))

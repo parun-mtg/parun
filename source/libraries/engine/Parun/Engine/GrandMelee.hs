@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 807: the Grand Melee variant -- its options, CR 807.4's turn markers and
 -- CR 807.5a's priority over each marker's stack. Parun.Engine.Engine runs the
 -- markers' turns at once (CR 807.4b), each over its own stack (CR 807.5).

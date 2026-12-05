@@ -1,4 +1,5 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE Safe #-}
 
 -- | @Face@ is the entry point to the rest of @Parun.Codec@: the transitive
 -- closure of @Face@'s fields is one module per type, each exposing a 'Codec.Codec'

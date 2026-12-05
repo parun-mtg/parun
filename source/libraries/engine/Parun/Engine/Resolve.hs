@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Resolving a spell or ability (CR 608): modes, targets re-checked, the
 -- clause-by-clause drive of Parun.Engine.Resolve.Effect, and the static slot
 -- reading in Parun.Engine.Resolve.Slots. Both siblings are imported by callers

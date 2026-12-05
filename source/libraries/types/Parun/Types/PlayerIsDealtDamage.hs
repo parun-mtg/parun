@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerIsDealtDamage where
 
 import qualified Parun.Types.Batching as Batching

@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Resolve over counters, proliferate, the library-order effects
 -- (scry, surveil, fateseal, explore, look at), and the designations a

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackWindow where
 
 -- | Which declarations a count over EventShape.AttackerDeclared,

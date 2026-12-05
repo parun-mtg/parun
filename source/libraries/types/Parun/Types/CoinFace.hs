@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CoinFace where
 
 -- | CR 705.1: which side of a flipped coin landed face up. The rule allows any

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 729, "Rad Counters": the inherent triggered ability rule 729.1 writes out
 -- in full, and nothing else -- the counters themselves are
 -- PlayerCounterKind.Rad on Player.counters, where every other player counter

@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 
 -- | The line protocol: each prompt a seat answers goes out as one JSON line
 -- (a 'Request.Request') and its answer comes back as one, read through

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 702.158b's vocabulary: which of Parun.Types.Designation's marks are the
 -- sectors, and the Unstable FAQ's: which are the sprockets. Apart from Parun.Engine.SpaceSculptor, which holds the rules, so that
 -- Parun.Engine.Filter can read it without importing the projection.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Covers CR 613.7m: the relative order of the timestamps several objects receive
 -- at the same moment. One function, shared by every road that restamps a batch.
 module Parun.Engine.Restamp where

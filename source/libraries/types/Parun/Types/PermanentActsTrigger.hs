@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PermanentActsTrigger where
 
 import qualified Parun.Types.ActingPermanent as ActingPermanent

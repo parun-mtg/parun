@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TurnKind where
 
 -- | CR 500.7 / 614.10: which turns a whole-turn skip names or a turn count

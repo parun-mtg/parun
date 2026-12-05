@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DamageKind where
 
 -- | Whether a damage event is combat damage (CR 510) or damage from a resolving

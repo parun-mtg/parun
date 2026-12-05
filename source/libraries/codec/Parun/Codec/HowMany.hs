@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.HowMany where
 
 import qualified Parun.Codec.Quantity as Quantity

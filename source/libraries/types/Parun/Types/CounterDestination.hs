@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounterDestination where
 
 import qualified Parun.Types.CounteredEnd as CounteredEnd

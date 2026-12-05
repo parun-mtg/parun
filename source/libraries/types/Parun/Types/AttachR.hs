@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttachR where
 
 import qualified Parun.Types.AttachRewrite as AttachRewrite

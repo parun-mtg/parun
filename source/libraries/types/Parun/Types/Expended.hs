@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Expended where
 
 import qualified Numeric.Natural as Natural

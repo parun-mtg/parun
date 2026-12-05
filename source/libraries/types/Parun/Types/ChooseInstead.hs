@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChooseInstead where
 
 import qualified Parun.Types.Condition as Condition

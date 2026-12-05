@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Replacement over shield counters (CR 122.1c) and the remaining
 -- printed replacements after them: Dragonstorm Globe, Tidewalker, a redirected

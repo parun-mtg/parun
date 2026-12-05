@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A ChaCha20 key made from the operating system's entropy or from a seed
 -- given as 64 hexadecimal digits, and shown as one.
 module Parun.Play.Key where

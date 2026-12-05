@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CardAbilities where
 
 import qualified Parun.Types.AbilityKind as AbilityKind

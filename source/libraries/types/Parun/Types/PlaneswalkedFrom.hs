@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlaneswalkedFrom where
 
 -- | CR 901.11 / 701.31d: what a planeswalk ending an "until a player

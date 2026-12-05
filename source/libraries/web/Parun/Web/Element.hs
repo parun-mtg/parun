@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Shorthand for building views: an element by tag and class names, text,
 -- and the attributes the client's pages use. Tags, classes and attribute
 -- names are literals of the view's own, so they are given as strings.

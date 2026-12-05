@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Engine.Damage where
 
 import qualified Control.Monad as Monad

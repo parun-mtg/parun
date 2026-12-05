@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChangeTargets where
 
 import qualified Parun.Types.ChangeCount as ChangeCount

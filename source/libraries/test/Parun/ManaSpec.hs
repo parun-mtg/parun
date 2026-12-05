@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Mana: pools, production and castability -- plus the CR
 -- 601.2g mana window itself, which lives in Parun.Engine.Cost (payMana,

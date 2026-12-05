@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LifeLoss where
 
 import qualified Parun.Types.LifeLossCause as LifeLossCause

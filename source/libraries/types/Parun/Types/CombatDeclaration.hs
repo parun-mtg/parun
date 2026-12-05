@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CombatDeclaration where
 
 -- | CR 508.1 / 509.1: which of combat's two declarations a player makes -- the

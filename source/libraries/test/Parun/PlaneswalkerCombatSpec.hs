@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Combat over attack targets other than a player (CR 508.1) and
 -- the defending player they imply: planeswalkers, battles, shared blockers,

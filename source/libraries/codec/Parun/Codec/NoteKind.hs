@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.NoteKind where
 
 import qualified Parun.JsonCodec.Arm as Arm

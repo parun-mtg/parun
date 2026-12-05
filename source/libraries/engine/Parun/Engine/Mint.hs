@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Builders for the abilities the engine writes itself rather than reads off a
 -- card: a keyword's, a designation's, the rulebook's own. Its only imports are
 -- types, so Parun.Engine.Keyword and the modules beneath it can use it.

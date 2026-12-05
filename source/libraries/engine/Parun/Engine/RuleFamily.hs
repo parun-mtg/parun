@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Facts about a rule family of CR 100.2 that more than one reader needs: deck
 -- legality before a game, and companion conditions inside one.
 module Parun.Engine.RuleFamily where

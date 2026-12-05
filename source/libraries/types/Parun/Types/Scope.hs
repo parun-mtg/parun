@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Scope where
 
 import qualified Parun.Types.BoundReading as BoundReading

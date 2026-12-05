@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.MergeComponent where
 
 import qualified Parun.Codec.ComponentCard as ComponentCard

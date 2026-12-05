@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Entry where
 
 import qualified Parun.Types.Check as Check

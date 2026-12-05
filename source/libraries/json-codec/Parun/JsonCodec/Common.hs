@@ -1,3 +1,4 @@
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
 -- | The codec's base module: the tagged-object convention, the element-generic
@@ -12,11 +13,11 @@
 -- binding, or encoding a default value and decoding it back stops being the
 -- identity.
 --
--- Nothing here names a @Parun.Types@ type. Since the move to @parun:json-codec@,
--- that is guaranteed by the build graph rather than by discipline:
--- @parun:json-codec@ does not depend on @parun:types@, so a @Parun.Types@ import
--- would fail to build, which is what keeps this module below the per-type
--- modules rather than in a cycle with them.
+-- Nothing here names a @Parun.Types@ type. Since the move to the json-codec
+-- layer, that is guaranteed by the layer rules rather than by discipline: the
+-- json-codec layer has no edge to the types layer, so a @Parun.Types@ import
+-- fails HLint, which is what keeps this module below the per-type modules
+-- rather than in a cycle with them.
 --
 -- 'Value.object' and 'asObject' trade in 'Pair.Pair' lists so fields can be written
 -- in a readable order rather than an alphabetical one. That order is
@@ -517,7 +518,8 @@ nonEmptyKeyedList c =
 --
 -- The key's unwrap and wrap are passed rather than a @Codec k@, because a JSON
 -- object's key is a string rather than a 'Value.Value'; this module cannot name
--- the key type either, since @parun:json-codec@ does not depend on @parun:types@.
+-- the key type either, since the json-codec layer does not import the types
+-- layer.
 --
 -- The wrap is FALLIBLE, because a key that is a rendering of something rather
 -- than a bare string can be malformed: see 'naturalMap', whose keys are

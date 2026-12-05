@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LearnMode where
 
 -- | CR 701.48a: which of learning's two branches a learning player takes.

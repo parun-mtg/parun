@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 612.1 text-changing effects: rewriting every card-text position an
 -- effect can name, one traversal per type. Pure over the text; the projection
 -- that decides whether a rewrite applies is Parun.Engine.Projection. Split out

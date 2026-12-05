@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DelayedKind where
 
 -- | What an armed delayed triggered ability is, which a "boon" condition reads.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.NameReading where
 
 -- | Which names of a card in the Oracle card reference a name question counts,

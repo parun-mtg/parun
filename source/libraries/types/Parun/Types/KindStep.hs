@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.KindStep where
 
 -- | What a targeted Parun.Types.AnotherCounter.EachKind does to each kind of

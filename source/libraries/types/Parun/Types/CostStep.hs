@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CostStep where
 
 -- | Which step of the game a Prompt.ChooseCost is asked at: what a decline of

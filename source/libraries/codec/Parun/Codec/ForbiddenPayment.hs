@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ForbiddenPayment where
 
 import qualified Parun.Codec.Filter as Filter

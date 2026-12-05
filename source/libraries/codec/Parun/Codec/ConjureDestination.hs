@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ConjureDestination where
 
 import qualified Data.Maybe as Maybe

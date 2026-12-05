@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PayAny where
 
 import qualified Parun.Types.PaidResource as PaidResource

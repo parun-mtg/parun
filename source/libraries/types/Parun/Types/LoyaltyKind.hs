@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LoyaltyKind where
 
 -- | CR 606.2's classification of one ACTIVATED ability, as a cost adjustment has

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChangeMode where
 
 -- | CR 105.3 / 205.1a / 205.1b: whether the colours or subtypes an effect gives

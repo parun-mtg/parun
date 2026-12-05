@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 311 and CR 312, plane and phenomenon cards: which objects are planar
 -- cards, and who controls one that is face up.
 --

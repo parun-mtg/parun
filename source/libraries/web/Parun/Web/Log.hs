@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The web client's game log: what a seat saw happen, as Wording.events
 -- tells it, headed by each turn as it began, the bookkeeping the board
 -- already shows set apart as minor.

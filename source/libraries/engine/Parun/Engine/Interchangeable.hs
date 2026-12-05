@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 
 -- | Whether two objects are the same option -- the question a prompt has to
 -- answer before it may offer one of them in place of both.

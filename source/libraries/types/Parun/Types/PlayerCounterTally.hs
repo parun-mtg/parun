@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerCounterTally where
 
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind

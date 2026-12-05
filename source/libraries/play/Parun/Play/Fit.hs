@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | `parun fit`: the search bot's evaluation weights (Parun.Types.Weights)
 -- fitted to how games end, by a logistic regression of each position's
 -- winner on both players' features (Search.featureFields), the positions

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DiscardWay where
 
 -- | CR 701.9a: which discards a discard trigger admits.

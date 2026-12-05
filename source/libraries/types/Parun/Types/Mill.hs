@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Mill where
 
 import qualified Parun.Types.MillTally as MillTally

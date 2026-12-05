@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 701.15 GOAD -- Parun.Engine.Goad, the Object.goadedBy field it
 -- writes, Effect.Goad's arm in Parun.Engine.Resolve, the two CR 508.1d

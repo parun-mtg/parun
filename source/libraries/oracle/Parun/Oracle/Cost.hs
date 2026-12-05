@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Costs as Oracle text prints them: mana symbols (CR 107.4), mana costs (CR
 -- 202.1) and the costs of activated abilities and keywords (CR 118, CR 602.1).
 module Parun.Oracle.Cost where

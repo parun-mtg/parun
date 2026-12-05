@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 902, the Vanguard variant, and CR 313, the card type it is played with:
 -- CR 902.3's card face up in the command zone, CR 902.4's starting life total,
 -- CR 902.5's starting hand size, CR 902.5b's maximum hand size, and CR 313.2's

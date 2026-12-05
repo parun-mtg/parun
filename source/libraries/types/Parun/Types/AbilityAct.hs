@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AbilityAct where
 
 -- | Which happening to an ability a Parun.Types.TimesHappened counts.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- One instruction as the parts of a sentence (CR 608.2c), which
 -- Parun.Oracle.Effect strings together and its arm modules build.
 module Parun.Oracle.Predicate where

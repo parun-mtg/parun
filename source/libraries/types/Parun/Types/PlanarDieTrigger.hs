@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlanarDieTrigger where
 
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace

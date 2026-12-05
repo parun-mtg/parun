@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.IfTaken where
 
 import qualified Parun.Codec.ClauseIndex as ClauseIndex

@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Activate: activating an ability onto the stack, summoning-sickness
 -- gating, and the CR 605 mana-ability exclusion from stack activations. Also the

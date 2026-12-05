@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlanarDieFace where
 
 -- | CR 901.3a: what the planar die shows. Four of its six faces are blank.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.36, populate: "choose a creature token you control and create a
 -- token that's a copy of that creature token", and the whole of the keyword
 -- action.

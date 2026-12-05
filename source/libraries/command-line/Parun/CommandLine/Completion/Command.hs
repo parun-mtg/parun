@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A subcommand as tab completion sees it.
 module Parun.CommandLine.Completion.Command where
 

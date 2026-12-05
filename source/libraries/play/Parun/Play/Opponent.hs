@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The search bot's settings named for a person choosing an opponent: a
 -- difficulty's budget and a persona's weights. Parun.Play.OpponentSpec
 -- proves their order; the rates each level wins at against the one below

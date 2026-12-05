@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CastFromZone where
 
 import qualified Data.Set as Set

@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Engine.Card: card data, type-line rules, every printing, and the D4
 -- dataflow lint.
 module Parun.CardSpec where
@@ -5,7 +8,7 @@ module Parun.CardSpec where
 -- Aliased Condition.Type, matching Parun.Types.Count below and the project-wide
 -- Aliased Filter.Type, not Filter, per the project-wide convention (FilterSpec):
 -- Dotted, because Parun.Types.Keyword already holds the short alias here (the
--- The json sublibrary's own modules, for the CR 701.3a completeness cross-check
+-- The json layer's own modules, for the CR 701.3a completeness cross-check
 -- The logic module, alongside Parun.Types.Modal below: unambiguous under one
 -- alias because the two modules export disjoint names (TriggerSpec's
 -- alone: it counts the atom in a card's ENCODED form, which is a traversal of the

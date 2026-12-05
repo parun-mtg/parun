@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TriggerFrequency where
 
 -- | How often a trigger condition may match within one turn.

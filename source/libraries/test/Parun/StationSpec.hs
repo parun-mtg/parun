@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 702.184 station -- Parun.Types.Keyword's Station arm and the ability
 -- Parun.Engine.Keyword.station mints from it, offered through the same

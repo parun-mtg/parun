@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LossCause where
 
 -- | A state-based action that makes a player lose the game (CR 704.5, 704.6).

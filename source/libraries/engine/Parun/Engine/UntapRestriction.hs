@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 502.3 / 101.2 / 613.11: the continuous effects that FORBID CR 502.3's
 -- untap, cap how many permanents it untaps, leave it to the active player,
 -- confine it to a card type they choose, or untap a permanent in another

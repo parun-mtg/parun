@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.QualityChooser where
 
 import qualified Parun.Codec.ChoiceDistinct as ChoiceDistinct

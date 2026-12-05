@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Projection (an object's CR 613 layer-5 colour, including CR
 -- 702.114a devoid PRINTED, GRANTED by a static ability and GRANTED by a

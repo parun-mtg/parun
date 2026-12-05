@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ControlDuration where
 
 import qualified Parun.Types.ObjectId as ObjectId

@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.DeckList. Every case builds its own corpus in a temporary
 -- directory, for Parun.RegistrySpec's reason: what a deck list has to resolve is
 -- a name, and a two-faced card plus a one-faced one is the whole vocabulary

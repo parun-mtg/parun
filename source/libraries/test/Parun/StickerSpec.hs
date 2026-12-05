@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 107.17's ticket counters, CR 103.2d's sheet draw
 -- (Parun.Engine.Setup), and CR 123's stickers: Parun.Engine.Sticker,

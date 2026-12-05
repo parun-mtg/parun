@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.47, "amass [subtype] N", and CR 701.71, "empower Jace N": the tokens
 -- the rules print, and the whole of both keyword actions, which share one shape.
 --

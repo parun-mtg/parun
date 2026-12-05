@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Web.Question and Parun.Web.Board: a line protocol request as a
 -- page, and the reply its taps build, from requests the engine makes.

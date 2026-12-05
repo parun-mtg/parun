@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Instructions (Parun.Types.Effect) as the sentences Oracle text prints them
 -- in, and the clauses, modes and modal payloads that hold them (CR 608.2c,
 -- CR 700.2).

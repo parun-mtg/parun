@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounterLink where
 
 import qualified Parun.Types.Acquisition as Acquisition

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Uri.QuerySpec where
 
 import qualified Data.Bifunctor as Bifunctor

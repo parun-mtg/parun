@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ManaRetention where
 
 -- | CR 106.4: whether the player LOSES this mana as a step or phase ends. Rides

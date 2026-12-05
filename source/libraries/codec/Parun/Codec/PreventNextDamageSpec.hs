@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PreventNextDamageSpec where
 
 import qualified Data.Sequence as Seq

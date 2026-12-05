@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LibraryDeparture where
 
 -- | How a card left a library, as Parun.Types.Filter.LeftLibraryThisTurn asks

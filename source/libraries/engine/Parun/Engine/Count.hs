@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 613 / CR 608.2h: the one place a Parun.Types.Count is interpreted. A pure
 -- fold -- enumerate the scope, keep by the Filter, aggregate -- that never
 -- learns which effect or card produced the count.

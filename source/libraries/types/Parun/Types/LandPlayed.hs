@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LandPlayed where
 
 import qualified Parun.Types.CastOrigin as CastOrigin

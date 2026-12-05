@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Answering one question: given the text a player would actually type, what
 -- deck is that?
 --

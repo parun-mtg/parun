@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ModeSelection where
 
 import qualified Numeric.Natural as Natural

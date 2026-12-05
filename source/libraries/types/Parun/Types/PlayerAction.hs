@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerAction where
 
 -- | An act a player performs that a "whenever [a player] <acts>" trigger (CR

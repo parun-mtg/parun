@@ -1,4 +1,7 @@
--- Integration coverage for the codec sublibrary: the per-type Parun.Codec.XSpec
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
+-- Integration coverage for the codec layer: the per-type Parun.Codec.XSpec
 -- modules beside each codec are the codec's own spec, each proving its shape
 -- against literals with no registry. What remains here needs one -- these
 -- cases load real cards through S.printingOf (Cancel, Rending Volley,
@@ -642,11 +645,11 @@ gameStateRoundTripSpec s registry corpus = do
     Spec.assertBool s (not (Map.null (GameState.outsideObjects gs))) "the fixture should hold at least one outside object"
     roundTrips "a subgame's outsideObjects snapshot" gs
 
--- | The corpus as the pure lookup Parun.Codec.GameState needs. @parun:registry@
--- sits ABOVE @parun:codec@, so a decoder cannot call a registry and the caller
--- hands the answer in instead; this is that caller. Keyed by every face name,
--- which is what Parun.Registry.index keys too, so a split card resolves under
--- either half.
+-- | The corpus as the pure lookup Parun.Codec.GameState needs. The registry
+-- layer sits ABOVE the codec layer, so a decoder cannot call a registry and the
+-- caller hands the answer in instead; this is that caller. Keyed by every face
+-- name, which is what Parun.Registry.index keys too, so a split card resolves
+-- under either half.
 corpusResolver :: (Stack.HasCallStack) => Spec.Spec IO n -> [(FilePath, Either Text.Text Card.Type.Card)] -> IO (CardName.Type.CardName -> Maybe Card.Type.Card)
 corpusResolver s corpus = do
   ps <- S.allPrintings s corpus

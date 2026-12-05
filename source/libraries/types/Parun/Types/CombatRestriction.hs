@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CombatRestriction where
 
 import qualified Parun.Types.AffectedUnless as AffectedUnless

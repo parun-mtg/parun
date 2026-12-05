@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Mana where
 
 import qualified Parun.Codec.ManaUnit as ManaUnit

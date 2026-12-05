@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounterLossR where
 
 import qualified Numeric.Natural as Natural

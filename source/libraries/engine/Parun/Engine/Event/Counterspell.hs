@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The countering funnel (CR 701.6).
 module Parun.Engine.Event.Counterspell where
 

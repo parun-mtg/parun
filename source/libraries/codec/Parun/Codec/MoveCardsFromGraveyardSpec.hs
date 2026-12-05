@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.MoveCardsFromGraveyardSpec where
 
 import qualified Data.Text as Text

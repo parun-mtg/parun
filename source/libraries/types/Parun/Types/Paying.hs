@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Paying where
 
 import qualified Parun.Types.Choices as Choices

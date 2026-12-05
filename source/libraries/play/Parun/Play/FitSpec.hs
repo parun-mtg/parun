@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Play.FitSpec where
 
 import qualified Data.Either as Either

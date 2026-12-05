@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TapKeyword where
 
 -- | A keyword ability whose cost taps creatures and counts their power, which

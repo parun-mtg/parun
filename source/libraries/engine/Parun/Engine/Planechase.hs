@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 901, the Planechase variant: the planar deck, CR 103.7's starting plane,
 -- CR 701.31's planeswalk, and CR 901.9's planar die with the two things it can
 -- set off -- CR 311.7's chaos and CR 901.8's planeswalking ability.

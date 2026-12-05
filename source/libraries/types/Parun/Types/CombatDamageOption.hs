@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CombatDamageOption where
 
 -- | Where a creature assigns all its combat damage instead of where CR 510.1b-c

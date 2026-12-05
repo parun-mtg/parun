@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RequirementArity where
 
 -- | CR 508.1d / 509.1c: how many requirements one printed sentence states over

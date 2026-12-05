@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChoiceDistinct where
 
 -- | CR 607.2d: whether a later choice of a quality may repeat an earlier one

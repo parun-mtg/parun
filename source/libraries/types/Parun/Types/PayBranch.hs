@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PayBranch where
 
 -- | CR 118.12's two halves: which side of "[Do something]. If [a player] [does,

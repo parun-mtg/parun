@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.StoredEffects where
 
 import qualified Data.Sequence as Seq

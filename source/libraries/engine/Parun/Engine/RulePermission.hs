@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 702.3b / 302.6 / 514.2 / 702.9b / 613.11: the continuous effects that let
 -- a creature attack past defender or summoning sickness, block past flying, have
 -- its {T} and {Q} abilities activated past summoning sickness, or keep its

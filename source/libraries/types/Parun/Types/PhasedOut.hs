@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PhasedOut where
 
 import qualified Parun.Types.PlayerId as PlayerId

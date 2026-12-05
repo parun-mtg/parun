@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Registry. Every test builds its own corpus in a temporary
 -- directory: the committed data/cards is read-only here, and the failure modes
 -- (an unknown card, a missing root, a malformed file, two cards claiming one

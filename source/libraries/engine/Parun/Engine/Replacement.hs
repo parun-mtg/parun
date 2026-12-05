@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 616.1's SELECTION half: which replacement effects exist, which of them
 -- apply to a proposed event, how they bucket and order, who chooses among them,
 -- and how a chosen row is spent. Everything here answers a question ABOUT an

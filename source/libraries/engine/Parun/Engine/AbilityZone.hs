@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 113.6: which zones an ACTIVATED ability functions from -- CR 113.6b's
 -- stated zones, CR 113.6m's cost and effect halves, and the battlefield default
 -- -- and CR 702.178b's question of where a grant of one functions.

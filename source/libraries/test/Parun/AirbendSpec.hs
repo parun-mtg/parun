@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 701.65 AIRBEND -- Parun.Engine.Airbend, Effect.Airbend's arm in
 -- Parun.Engine.Resolve.Effect (and the Binding.airbentObjects stamp it reads

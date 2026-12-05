@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 208.2's printed star: substituting the value a characteristic-defining
 -- ability supplies into a box, and asking whether a box holds one. Structural
 -- only -- nothing here reads a board, which Parun.Engine.Quantity's evaluation

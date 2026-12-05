@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ManaAddition where
 
 import qualified Parun.Types.ManaProduction as ManaProduction

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.WhenSpent where
 
 import qualified Parun.Types.AbilityName as AbilityName

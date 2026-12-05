@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.LostPermanent where
 
 import qualified Parun.Codec.PlayerActsOn as PlayerActsOn

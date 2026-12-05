@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EventTeamTally where
 
 import qualified Parun.Types.EventTeam as EventTeam

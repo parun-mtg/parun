@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ActiveAttackRequirement where
 
 import qualified Parun.Types.AttackTarget as AttackTarget

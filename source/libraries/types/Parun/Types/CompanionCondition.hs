@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CompanionCondition where
 
 import qualified Numeric.Natural as Natural

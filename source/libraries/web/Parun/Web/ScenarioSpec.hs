@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Web.ScenarioSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty

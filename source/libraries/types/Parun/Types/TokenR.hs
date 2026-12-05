@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TokenR where
 
 import qualified Parun.Types.Scaling as Scaling

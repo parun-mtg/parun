@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CausedAct where
 
 -- | Which act Parun.Types.ForbiddenAct's CausedTo says a spell or ability

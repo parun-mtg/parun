@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Feasibility where
 
 -- | Which rule asks whether an instruction can be carried out.

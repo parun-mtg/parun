@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CostModifier where
 
 import qualified Parun.Types.CostChange as CostChange

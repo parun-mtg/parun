@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DraftBooster where
 
 -- | CR 903.13e / 903.13f: a draft booster whose presence in a Commander Draft

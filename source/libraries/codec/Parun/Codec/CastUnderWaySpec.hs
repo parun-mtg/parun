@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CastUnderWaySpec where
 
 import qualified Data.Set as Set

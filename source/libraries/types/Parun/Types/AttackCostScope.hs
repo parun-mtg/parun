@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackCostScope where
 
 -- | WHICH ANNOUNCEMENTS a printed cost to attack covers -- the object axis of

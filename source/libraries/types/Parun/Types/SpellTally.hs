@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SpellTally where
 
 import qualified Parun.Types.PlayerRef as PlayerRef

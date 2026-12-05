@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ArmDelayedTrigger where
 
 import qualified Parun.Types.AbilityName as AbilityName

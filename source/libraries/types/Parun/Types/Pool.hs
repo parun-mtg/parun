@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Pool where
 
 import qualified Parun.Types.GraveyardPartner as GraveyardPartner

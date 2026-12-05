@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Counter placement and removal below the CR 614.16 loop: settling what
 -- lands, entry counters, and CR 122's markers taken off (CR 122.6).
 module Parun.Engine.Event.Counters where

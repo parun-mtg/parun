@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 903.9's command-zone redirect for a departing commander, and the split
 -- of a merged permanent's card components a move leaves behind.
 module Parun.Engine.Event.CommandZone where

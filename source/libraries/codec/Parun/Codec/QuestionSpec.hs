@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.QuestionSpec where
 
 import qualified Data.Text as Text

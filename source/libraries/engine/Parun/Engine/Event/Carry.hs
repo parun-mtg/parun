@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- What crosses a zone change with an object (CR 400.7's exceptions): links,
 -- watches, perpetual changes, and the order a melded pair's cards go into a zone.
 module Parun.Engine.Event.Carry where

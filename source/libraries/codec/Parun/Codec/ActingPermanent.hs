@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ActingPermanent where
 
 import qualified Parun.Codec.Filter as Filter

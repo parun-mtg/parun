@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PayObligation where
 
 -- | CR 118.12's two limbs: whether the cost a clause states is one its payer may

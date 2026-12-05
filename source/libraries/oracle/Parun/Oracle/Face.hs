@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Faces as Oracle text describes them where a card holds one, a token's
 -- (CR 111.4), and the face that holds nothing a renderer has not read.
 module Parun.Oracle.Face where

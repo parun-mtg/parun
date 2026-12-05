@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 732, "Day and Night": the game's day/night designation, and the daybound
 -- and nightbound keyword abilities (CR 702.145) that both read it and change it.
 --

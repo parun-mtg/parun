@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.NextWindowOf where
 
 import qualified Parun.Types.NextWindow as NextWindow

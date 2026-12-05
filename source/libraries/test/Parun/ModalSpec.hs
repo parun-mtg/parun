@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers modal casting: Parun.Engine.Cast mode selection, Parun.Engine.Resolve chosen-mode
 -- resolution.

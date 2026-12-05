@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Target's per-player slots: CR 601.2c's "for each opponent,
 -- ... up to one target ... that player controls", announced once per opponent

@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Play.Record and Parun.Scenario's game start: a played game saved
 -- as a scenario, and that scenario replayed, as the web client keeps it
 -- (Parun.Web.History) too.

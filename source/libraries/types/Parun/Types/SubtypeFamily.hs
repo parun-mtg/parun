@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SubtypeFamily where
 
 -- | CR 205.3: the family a choice of a subtype (Parun.Types.ChosenQuality)

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 123.2: the sticker sheets parun ships, one per file under
 -- data/sticker-sheets, read the way Parun.Registry reads cards. Sheets are not
 -- cards, so they are not in the card registry.

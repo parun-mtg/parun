@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.Monoid where
 
 -- | Puts the separator between each element of the list.

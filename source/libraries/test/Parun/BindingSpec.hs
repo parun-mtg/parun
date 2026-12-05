@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers: Parun.Types.Binding, Parun.Engine.Binding
 module Parun.BindingSpec where
 

@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Vanguard and the CR 902 readings its callers make:
 -- Parun.Engine.Setup's starting life, command zone and rebuild paths,

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Layer where
 
 -- | CR 613.1: the layers a continuous effect can apply in, ordered by rule number

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Trigger events (CR 603.1, CR 603.2) as the words that open a triggered
 -- ability, and the intervening "if" clauses that follow them (CR 603.4).
 module Parun.Oracle.Trigger where
@@ -494,7 +496,7 @@ namedPlayers name ref = case ref of
   _ -> []
 
 -- | The slots Parun.Engine.Binding binds a trigger event's objects and players
--- to, which this library cannot import.
+-- to, which this layer cannot import.
 becameSlot, thatPlayer, thatAttacker, thatBlocker, departedPermanent, combatDamager, attackingPlayer, attackingCreature, castSpell :: SlotName.SlotName
 becameSlot = Target.becameSlot
 thatPlayer = SlotName.MkSlotName (Text.pack "thatPlayer")

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Keyword abilities (CR 702) as Oracle text prints them.
 module Parun.Oracle.Keyword where
 

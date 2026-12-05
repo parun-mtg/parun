@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackMeasure where
 
 -- | CR 508.3c: what an attack trigger's floor is compared against, among the

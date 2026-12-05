@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- The decks the played-out-game and setup tests play with. This module is only
 -- the four hand-tuned 60-card lists, whose comments explain the swap-ins that
 -- keep each at 60 cards (and so the CR 400.7 conservation count at 120).

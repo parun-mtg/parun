@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LentCards where
 
 -- | Where Parun.Types.CardAbilities walks for the cards lending their

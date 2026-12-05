@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CoinReading where
 
 -- | Which of CR 705.2's two kinds of coin flip a Parun.Types.FlipCoin is, and so

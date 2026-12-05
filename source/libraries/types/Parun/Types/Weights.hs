@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Weights where
 
 import qualified Parun.Types.Features as Features

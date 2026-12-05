@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.JsonPointer.Token where
 
 import qualified Control.Applicative as Applicative

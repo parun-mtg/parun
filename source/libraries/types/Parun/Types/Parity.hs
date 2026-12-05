@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Parity where
 
 -- | Whether a whole number is divisible by two, zero being even: the "odd or

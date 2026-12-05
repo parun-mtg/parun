@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 701.48 LEARN -- Parun.Engine.Learn and Effect.Learn's arm in
 -- Parun.Engine.Resolve.Effect.

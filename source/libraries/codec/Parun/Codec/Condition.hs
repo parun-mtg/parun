@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Condition where
 
 import qualified Parun.Codec.Compares as Compares

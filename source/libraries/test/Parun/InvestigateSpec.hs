@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Resolve over investigate (CR 701.16a), suspect (CR 701.60), the
 -- token-making effects around them, the effects that reveal or cast at random,

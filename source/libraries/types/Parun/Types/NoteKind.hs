@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.NoteKind where
 
 -- | CR 607.2e: what an ability notes for its source.

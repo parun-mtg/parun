@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Rule 723 in the one voice the rest of the engine cannot supply for itself: the
 -- two gates CR 723.3a puts on gaining the prepared designation, and CR 723.3c's
 -- mint -- "as a permanent with a prepare spell gains the prepared designation or

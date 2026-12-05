@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A game in the browser, dealt from decks or played on from a replay's
 -- position: `parun play --json`'s game with every request line answered on
 -- the page (Parun.Web.Question), ending on how it ended (Parun.Web.Ending).

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Guess where
 
 import qualified Parun.Types.Filter as Filter

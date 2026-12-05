@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Engine.Subtype's families, Parun.Types.CardType,
 -- Parun.Types.Supertype and Parun.Types.AbilityWord against the closed lists
 -- data/comprehensive-rules.txt names, so a rules update that adds a type or

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.EntropySpec where
 
 import qualified Data.ByteString as ByteString

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 804: the deploy creatures option.
 module Parun.Engine.Deploy where
 

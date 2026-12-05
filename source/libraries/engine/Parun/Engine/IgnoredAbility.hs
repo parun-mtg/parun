@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 116.2d: the SUPPRESSION side of the special action Parun.Engine.Ignore
 -- offers and takes payment for. That module records a row on
 -- StoredEffects.ignoredAbilities; this one is the single question every carrier of

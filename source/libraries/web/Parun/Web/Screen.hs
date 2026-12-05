@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What a tap on any of the web client's screens means: the page's one
 -- event type, each screen's own wrapped.
 module Parun.Web.Screen where

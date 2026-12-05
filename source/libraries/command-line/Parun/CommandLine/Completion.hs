@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Tab completion of a `parun` command line, answered by the binary itself
 -- so it cannot drift from the commands it completes. A shell's shim
 -- (Parun.CommandLine.Completion.Shim) asks and the binary answers, on one wire

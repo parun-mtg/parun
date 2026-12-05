@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers data/cards/*.json and the file-naming rule, Parun.Registry.filedAs and
 -- Parun.Registry.cardPath -- through which it reaches Parun.Slug.fromText, whose
 -- own spec is Parun.SlugSpec.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 122.4 / 704.5r: the counter limits a permanent's own abilities state. The
 -- only reader of Parun.Types.CounterLimit; its one caller, Parun.Engine.Sba,
 -- learns how many counters of which kind go and never which card said so.

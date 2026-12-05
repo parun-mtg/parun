@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.HybridPayment where
 
 -- | CR 107.4e: "a monocolored hybrid symbol such as {2/B} can be paid with either

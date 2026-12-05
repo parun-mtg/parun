@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackCompany where
 
 import qualified Parun.Types.AloneAmong as AloneAmong

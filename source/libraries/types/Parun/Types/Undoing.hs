@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Undoing where
 
 -- | Why CR 734.1 reversed a cast, an activation or a combat declaration.

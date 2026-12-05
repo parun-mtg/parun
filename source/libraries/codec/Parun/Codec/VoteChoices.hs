@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.VoteChoices where
 
 import qualified Parun.Codec.SlotName as SlotName

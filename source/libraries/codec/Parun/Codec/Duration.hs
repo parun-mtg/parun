@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Duration where
 
 import qualified Parun.Codec.Condition as Condition

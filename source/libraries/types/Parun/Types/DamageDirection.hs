@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DamageDirection where
 
 -- | Which SIDE of a damage event (CR 120.1) is asked about: the permanent or

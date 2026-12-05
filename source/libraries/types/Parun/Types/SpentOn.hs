@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SpentOn where
 
 import qualified Parun.Types.ClauseIndex as ClauseIndex

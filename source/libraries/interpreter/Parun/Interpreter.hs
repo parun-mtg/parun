@@ -1,10 +1,11 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 
 -- The far side of Parun.Engine.Engine.runGameAsked: what an answerer needs that
 -- the rules engine deliberately cannot supply itself.
 --
--- The engine's dependency list has no parun:registry edge, so nothing inside it
+-- The engine layer has no edge to the registry layer, so nothing inside it
 -- can answer "what card is this name?"; it asks Prompt.LookUpCard instead. An
 -- interpreter holds a registry by construction, which is why a question about
 -- the Oracle card reference is settled here rather than there: this module

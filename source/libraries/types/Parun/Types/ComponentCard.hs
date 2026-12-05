@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ComponentCard where
 
 import qualified Parun.Types.CardIdentity as CardIdentity

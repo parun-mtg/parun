@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Parun.Engine.Reversal: CR 734.1's partition as a state, composed from where
 -- the action began, where the mana window opened, and where it closed.
 module Parun.ReversalSpec where

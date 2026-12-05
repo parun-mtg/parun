@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DamageTally where
 
 import qualified Parun.Types.DealtDamage as DealtDamage

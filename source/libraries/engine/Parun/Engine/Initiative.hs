@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 727: the initiative -- the designation, its three inherent triggered
 -- abilities (CR 727.2) and the hand-off when its holder leaves the game (CR
 -- 727.4).

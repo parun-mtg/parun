@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Check where
 
 import qualified Parun.Codec.AttackersAre as AttackersAre

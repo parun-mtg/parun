@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.OtherCandidates where
 
 import qualified Parun.Types.CandidateScope as CandidateScope

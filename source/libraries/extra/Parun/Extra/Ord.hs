@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.Ord where
 
 -- | Returns true if the value is between the lower and upper bounds

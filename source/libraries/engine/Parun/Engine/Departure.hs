@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 104.2a / 104.3: what happens when a player leaves the game.
 --
 -- Split out of Parun.Engine.Sba because leaving is not always a state-based

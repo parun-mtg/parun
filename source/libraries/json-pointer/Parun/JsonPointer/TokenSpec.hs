@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.JsonPointer.TokenSpec where
 
 import qualified Data.Text as Text

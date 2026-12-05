@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Event's CR 400.11 group -- `eligible`, `bringInto`,
 -- `bringIn` and `bringInFrom`, the pool and the roads into the game -- the two

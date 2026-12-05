@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 809: the Emperor variant -- its options, set over a seating, and the
 -- team that leaves the game with its emperor.
 module Parun.Engine.Emperor where

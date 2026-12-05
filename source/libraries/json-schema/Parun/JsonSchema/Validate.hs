@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Validates a JSON value against a schema document, so that a codec's
 -- encoder can be checked against its own schema rather than reviewed by eye.
 --
@@ -248,6 +250,6 @@ failure c m =
     }
 
 -- | 'Parun.JsonCodec.Common.render' is the same function and is not reachable
--- from here: parun:json-codec depends on this library rather than the reverse.
+-- from here: the json-codec layer depends on this one rather than the reverse.
 render :: Value.Value -> Text.Text
 render = Text.pack . Builder.toString . Value.encode

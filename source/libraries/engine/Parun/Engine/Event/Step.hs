@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Helpers of the CR 616.1 loop's step: which rows are offered and what a
 -- chosen rewrite leaves behind it.
 module Parun.Engine.Event.Step where

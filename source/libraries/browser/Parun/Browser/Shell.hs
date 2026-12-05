@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The web client as one loop (#9075): the page, the screen it shows, and
 -- the data loaded so far, built chunk by chunk (Parun.Web.Loading) one
 -- batch at a time while no tap waits.

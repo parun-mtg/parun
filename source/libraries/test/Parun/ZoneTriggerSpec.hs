@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Trigger over zone changes: the graveyard, exile and command
 -- zones, entering and leaving the battlefield, and CR 603.10a's look-back at

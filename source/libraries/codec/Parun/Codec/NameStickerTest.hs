@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.NameStickerTest where
 
 import qualified Parun.Codec.LetterCount as LetterCount

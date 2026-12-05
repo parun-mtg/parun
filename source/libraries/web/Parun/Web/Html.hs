@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A view as a tree: what the browser shows, and the message each event
 -- handler in it sends. Pure, so a view is built and tested natively.
 module Parun.Web.Html where

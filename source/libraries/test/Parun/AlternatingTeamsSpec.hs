@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers: CR 811's Alternating Teams variant -- Parun.Engine.AlternatingTeams'
 -- setUp (CR 811.2b) and seated (CR 811.1, 811.3). CR 811.4's attack limit, in
 -- Parun.Engine.Combat's attackableOpponents, is proved by the scenarios under

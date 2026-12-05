@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The screen the address bar names (#9515), so a link, a reload or the
 -- browser's back and forward leads to it: the page's query, which engine.js
 -- hands the engine whole (Parun.Browser.Shell's opening), and which the

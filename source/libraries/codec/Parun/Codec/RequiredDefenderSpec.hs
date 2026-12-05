@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.RequiredDefenderSpec where
 
 import qualified Data.Text as Text

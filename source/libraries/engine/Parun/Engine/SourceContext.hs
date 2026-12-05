@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 607.2d / 109.5: the Filter.Context a source's OWN ability is matched in,
 -- with every answer the board gives about that source filled in one place --
 -- its host (CR 303.4b), its owner (CR 108.3), what it put onto the battlefield

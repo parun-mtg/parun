@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DiscardSubject where
 
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn

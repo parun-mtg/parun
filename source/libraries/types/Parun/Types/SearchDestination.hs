@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SearchDestination where
 
 -- | CR 701.23: where a search puts what it finds. The searching rule says only

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttachmentTrigger where
 
 import qualified Parun.Types.AttachDirection as AttachDirection

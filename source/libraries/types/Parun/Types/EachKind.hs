@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EachKind where
 
 import qualified Parun.Types.KindStep as KindStep

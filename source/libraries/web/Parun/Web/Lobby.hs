@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The web client's lobby (#9421): the seats at the table, each on a team
 -- where the variant has teams, the seat being chosen for, which a tap on a
 -- seat or a seat added changes, the game's options, and Start at their foot;

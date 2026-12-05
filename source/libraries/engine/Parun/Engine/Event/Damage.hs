@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The damage event a source deals (CR 120) and how a batch's threads are
 -- ordered before the loop settles them.
 module Parun.Engine.Event.Damage where

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | ChaCha20 (RFC 8439 section 2.3), the generator chance and the random bot
 -- draw from: a cryptographically secure one, so no draw seen predicts another.
 -- Saved games record outcomes, never a key, so nothing outside a running game

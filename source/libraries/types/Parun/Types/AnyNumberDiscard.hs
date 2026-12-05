@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AnyNumberDiscard where
 
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching

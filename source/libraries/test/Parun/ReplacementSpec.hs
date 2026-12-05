@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Replacement (the CR 616.1 loop, its buckets and its prompt) and
 -- the funnels that raise proposed events through it. Mostly gameplay-level --

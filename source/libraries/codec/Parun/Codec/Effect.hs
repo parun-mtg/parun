@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Where the effect knot is tied. The card codec is a PARAMETER, so this module
 -- names no concrete card type; Parun.Codec.Card passes its own codec in.
 --

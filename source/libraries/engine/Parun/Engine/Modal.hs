@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Mode-scoped structural reads over a Modal payload (CR 700.2), shared by the
 -- spell (Face.spell) and both ability types. Parametric in `card`, and its only
 -- engine imports are Parun.Engine.Filter and Parun.Engine.QuantitySlot, neither of

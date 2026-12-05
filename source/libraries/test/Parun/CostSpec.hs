@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Cost and the three types it cases on (Parun.Types.Cost,
 -- Parun.Types.CostComponent, Parun.Types.Payment), plus the prompts the axis

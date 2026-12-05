@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Replacement over life-total replacements (CR 119, CR 120.4c, CR
 -- 614.11): Worship, Bloodletter of Aclazotz, Words of Worship, Alms Collector,

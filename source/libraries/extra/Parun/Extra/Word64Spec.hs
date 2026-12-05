@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.Word64Spec where
 
 import qualified GHC.Stack as Stack

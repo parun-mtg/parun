@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CopyExceptionSpec where
 
 import qualified Data.Either as Either

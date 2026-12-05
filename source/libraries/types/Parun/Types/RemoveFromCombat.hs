@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RemoveFromCombat where
 
 import qualified Parun.Types.ObjectRef as ObjectRef

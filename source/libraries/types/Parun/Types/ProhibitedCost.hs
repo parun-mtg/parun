@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ProhibitedCost where
 
 -- | Which activation costs an activation prohibition reaches (CR 602.5).

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 106.4: the one place a Parun.Types.ManaCount is interpreted. A pure fold --
 -- resolve whose pool, keep by the ManaFilter, count the survivors -- that never
 -- learns which effect or card produced it, exactly as Parun.Engine.Count's fold

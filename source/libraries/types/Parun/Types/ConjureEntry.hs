@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ConjureEntry where
 
 import qualified Parun.Types.TapState as TapState

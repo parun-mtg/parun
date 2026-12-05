@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 723 preparation cards end to end: Parun.Types.Layout's Preparation
 -- arm and the Parun.Engine.Card functions that read it (CR 723.4's normal view

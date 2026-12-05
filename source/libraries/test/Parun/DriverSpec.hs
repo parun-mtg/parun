@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Engine.Driver: routing prompts to answerers by seat, observers
 -- around each answer, and stepping a game until it ends or is told to stop.
 module Parun.DriverSpec where

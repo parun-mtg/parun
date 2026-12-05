@@ -1,4 +1,6 @@
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 108.3 / 110.2 / 111.2's OWNER, read as Parun.Types.Filter's HeldBy Owner
 -- atom off Parun.Engine.Filter.View's `owner` field; and CR 701.21a / CR 101.2's

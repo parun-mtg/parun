@@ -1,4 +1,5 @@
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 
 -- Answering four questions: given a card's name, what card is that? Which
 -- cards are there? What does a set code and collector number print? And

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RestrictedCreatures where
 
 import qualified Parun.Types.Filter as Filter

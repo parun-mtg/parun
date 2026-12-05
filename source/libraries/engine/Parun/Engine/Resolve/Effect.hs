@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Carrying out one effect (CR 608.2): applyOneEffect, the sole casing on
 -- Effect at resolution, with the prevention riders, hand actions and mana
 -- abilities that share its recursion. Split out of Parun.Engine.Resolve for

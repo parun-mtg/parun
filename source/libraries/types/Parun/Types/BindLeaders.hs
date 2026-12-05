@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.BindLeaders where
 
 import qualified Parun.Types.Measure as Measure

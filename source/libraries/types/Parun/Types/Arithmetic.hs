@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Arithmetic where
 
 import qualified Data.Traversable as Traversable

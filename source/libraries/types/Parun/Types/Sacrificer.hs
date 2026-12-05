@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Sacrificer where
 
 -- | CR 701.21a: which player a sacrifice instruction is addressed to. That rule

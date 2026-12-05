@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.IntSpec where
 
 import qualified GHC.Stack as Stack

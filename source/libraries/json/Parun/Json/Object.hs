@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Json.Object where
 
 import qualified Data.ByteString.Builder as Builder

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LandOrNonland where
 
 -- | "Choose land or nonland" (Abundance): which kind of card is wanted, by CR

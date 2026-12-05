@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CardSelection where
 
 -- | How a card is picked where the rules leave it open: at random or by a

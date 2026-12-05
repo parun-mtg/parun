@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.FromReference where
 
 import qualified Parun.Types.Filter as Filter

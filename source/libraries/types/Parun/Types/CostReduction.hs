@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CostReduction where
 
 import qualified Parun.Types.Condition as Condition

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Gift where
 
 import qualified Parun.Codec.Subtype as Subtype

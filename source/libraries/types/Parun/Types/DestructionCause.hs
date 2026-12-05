@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DestructionCause where
 
 -- | CR 122.1c: how a would-be-destroyed event came about, at the one grain a

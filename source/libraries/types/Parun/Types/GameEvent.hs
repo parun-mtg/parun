@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.GameEvent where
 
 import qualified Data.Sequence as Sequence

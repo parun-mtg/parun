@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Expiry where
 
 import qualified Parun.Codec.AfterObjectTurn as AfterObjectTurn

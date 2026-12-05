@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ManaAddedCause where
 
 -- | CR 605.5a: what added the mana Parun.Types.ManaAdded records. That rule is

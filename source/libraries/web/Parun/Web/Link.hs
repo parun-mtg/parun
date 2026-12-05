@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A seat played from another browser (#9185): the messages the hosting page
 -- and a guest's page send each other over their data channel, each a line of
 -- JSON tagged with its type and the build that sent it, and both ends of a

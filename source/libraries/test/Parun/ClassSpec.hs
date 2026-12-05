@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 717's Class cards, which need no engine subsystem of their own. A
 -- class level bar is a keyword ability (CR 717.2) whose meaning rule 717.2a spells

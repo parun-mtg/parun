@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.48, learn: "you may discard a card. If you do, draw a card. If you
 -- didn't discard a card, you may reveal a Lesson card you own from outside the
 -- game and put it into your hand", and the whole of the keyword action.

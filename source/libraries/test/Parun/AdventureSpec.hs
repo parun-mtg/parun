@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 716 end to end: Parun.Types.Layout's Adventure arm, the two
 -- Parun.Engine.Card arms that read it (CR 716.4's combined view and CR 716.3's

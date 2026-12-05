@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | `parun match`'s command line, loosely parsed: each flag with its
 -- argument as given, checked only as 'Parun.Play.Match.Config.fromFlags'
 -- reads it.

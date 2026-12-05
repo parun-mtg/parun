@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The deck lists parun ships, each a deck list as Parun.DeckList reads it, in
 -- data/decks/sets/CODE by set: preconstructed decks to play with `parun play`,
 -- and all.txt for a finished set, naming each of its cards once: not a deck to

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.StackedAbility where
 
 import qualified Parun.Codec.ActivatedAbility as ActivatedAbility

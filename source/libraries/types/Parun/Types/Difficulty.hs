@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Difficulty where
 
 -- | How strongly the search bot (Parun.Play.Search) plays, named for a

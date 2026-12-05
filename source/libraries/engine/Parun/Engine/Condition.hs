@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 603.8 / 603.4 / 611.2b / 611.3a: is this Condition currently true? The
 -- only module that may evaluate a Parun.Types.Condition -- the standing
 -- Parun.Engine.Expiry has over Parun.Types.Expiry and Parun.Engine.Projection over

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Where the page's screens lead (Parun.Browser.Shell): the routing
 -- table between the screens and the routes in the address bar
 -- (Parun.Web.Route).

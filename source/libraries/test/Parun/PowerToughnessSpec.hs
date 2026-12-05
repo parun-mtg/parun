@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Projection (CR 613 layer 7 -- 7a characteristic-defined P/T, the
 -- CR 608.2h freeze that 7b's stored effects owe, 7c modification and 7d P/T

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TappedIs where
 
 import qualified Parun.Types.Reference as Reference

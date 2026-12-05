@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.GuessAnswer where
 
 -- | A guesser's answer to Parun.Types.Prompt.ChooseGuess: whether the guess's

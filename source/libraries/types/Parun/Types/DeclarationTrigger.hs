@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DeclarationTrigger where
 
 import qualified Parun.Types.AttackCount as AttackCount

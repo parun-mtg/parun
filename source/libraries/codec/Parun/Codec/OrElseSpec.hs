@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.OrElseSpec where
 
 import qualified Data.Set as Set

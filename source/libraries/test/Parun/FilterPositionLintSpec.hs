@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Parun.Engine.Card's lints over where a filter atom may appear: the context-
 -- relative atoms from CanHostSubject to Specific PlayerRef, each admitted only
 -- at the positions whose context fills what it reads, and the lints that catch

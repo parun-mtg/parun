@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Rounding where
 
 -- | CR 107.1a: which way a calculation that could yield a fraction is rounded.

@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Mana over the symbols themselves (CR 107.4): snow, hybrid,
 -- monocolored hybrid and Phyrexian mana, total cost, and choosing which mana to

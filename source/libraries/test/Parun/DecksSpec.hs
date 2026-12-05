@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Decks and data/decks: every shipped deck list and set list
 -- reads, a list whose header names a format is legal under it, the Portal
 -- and Starter sets' starter pairs each play the opening turns of a game that

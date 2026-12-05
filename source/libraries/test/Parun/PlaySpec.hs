@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Play.Game, Parun.Play.Wording and Parun.Play.Command's game
 -- and branch: who plays first, the card names a seat may choose, how a

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The interpreter for CR 106.6's additional effects
 -- (Parun.Types.ManaRiderEffect), kept in a module of its own so that the sites
 -- that ASK a rider's question never learn its arms --

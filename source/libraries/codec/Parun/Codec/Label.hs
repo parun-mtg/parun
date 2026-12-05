@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Label where
 
 import qualified Parun.JsonCodec.Codec as Codec

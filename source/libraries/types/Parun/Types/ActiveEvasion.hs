@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ActiveEvasion where
 
 import qualified Parun.Types.Expiry as Expiry

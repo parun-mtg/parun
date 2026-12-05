@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.AnnouncedChoice where
 
 import qualified Parun.Codec.CardName as CardName

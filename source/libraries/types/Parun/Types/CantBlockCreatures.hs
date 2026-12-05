@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CantBlockCreatures where
 
 import qualified Parun.Types.AbilityName as AbilityName

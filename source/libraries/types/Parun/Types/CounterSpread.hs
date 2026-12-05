@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounterSpread where
 
 -- | How a removal of counters from permanents the payer chooses spreads them

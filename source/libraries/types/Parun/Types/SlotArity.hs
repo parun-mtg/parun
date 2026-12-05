@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SlotArity where
 
 -- | HOW MANY recipients an effect can read out of one slot -- the arity half of

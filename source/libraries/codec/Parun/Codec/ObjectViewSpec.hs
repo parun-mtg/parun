@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ObjectViewSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty

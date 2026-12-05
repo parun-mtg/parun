@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TurnFaceDown where
 
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics

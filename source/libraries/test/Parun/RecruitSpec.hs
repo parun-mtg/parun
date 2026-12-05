@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 701.70 RECRUIT -- Parun.Engine.Recruit and Effect.Recruit's arm in
 -- Parun.Engine.Resolve.Effect.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CostChange where
 
 import qualified Parun.Types.AppliedReduction as AppliedReduction

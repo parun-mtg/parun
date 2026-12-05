@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Condition, Parun.Types.Condition and Parun.Types.Comparison,
 -- including what Condition.holds makes of Parun.Engine.Quantity's IsMonarch,

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Seats' names (#10659): the list a seat picks from, which alone crosses
 -- the wire between browsers, and a name typed on this device, which never
 -- leaves it.

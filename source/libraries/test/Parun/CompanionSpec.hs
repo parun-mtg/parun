@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers rule 702.139 end to end: Parun.Types.Player's startingDeck, companion
 -- and companionTaken with Parun.Engine.Setup.createDeck that writes the first of

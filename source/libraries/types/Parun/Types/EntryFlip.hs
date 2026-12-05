@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EntryFlip where
 
 import qualified Parun.Types.EntryOption as EntryOption

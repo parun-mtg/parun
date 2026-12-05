@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.MovedBetween where
 
 import qualified Parun.Types.Zone as Zone

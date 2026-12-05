@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Trigger over triggers on life changing (CR 119, CR 603.7, CR
 -- 702.15e): gaining and losing life, the amount bound, lifelink's gain events,

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.WithCounters where
 
 import qualified Data.Map.Strict as Map

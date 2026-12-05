@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LifeLossR where
 
 import qualified Parun.Types.LifeLossPattern as LifeLossPattern

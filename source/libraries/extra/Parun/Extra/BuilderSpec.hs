@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.BuilderSpec where
 
 import qualified Data.ByteString.Builder as Builder

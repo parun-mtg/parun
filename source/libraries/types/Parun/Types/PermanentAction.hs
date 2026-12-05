@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PermanentAction where
 
 -- | Something a permanent does that a "whenever [a permanent] <acts>" trigger

@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Ring (CR 701.54, "the Ring tempts you"), the two fields it
 -- writes -- Parun.Types.Object's ringBearerFor and Parun.Types.Player's

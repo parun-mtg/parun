@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayPermissionOrigin where
 
 -- | Which RULE granted an ExilePlayPermission. CR 716.3d's last clause is the

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CrewRole where
 
 import qualified Parun.Codec.KeywordFamily as KeywordFamily

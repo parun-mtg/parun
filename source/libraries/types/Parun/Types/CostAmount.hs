@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CostAmount where
 
 import qualified Numeric.Natural as Natural

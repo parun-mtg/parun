@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SacrificeCause where
 
 -- | Why a permanent was sacrificed, as far as a rule distinguishes it: CR

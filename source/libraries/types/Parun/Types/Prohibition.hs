@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Prohibition where
 
 import qualified Parun.Types.UntapScope as UntapScope

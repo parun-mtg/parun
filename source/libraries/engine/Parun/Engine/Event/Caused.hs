@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Who or what caused an event, and what may act on whom: the causes a
 -- resolution or a replacement stamps, the becoming-a-target event, the
 -- CR 700.13 crime, and a host losing what is attached to it.

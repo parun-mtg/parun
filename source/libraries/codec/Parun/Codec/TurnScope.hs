@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.TurnScope where
 
 import qualified Parun.Codec.PlayerRef as PlayerRef

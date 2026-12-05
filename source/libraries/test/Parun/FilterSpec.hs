@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Types.Filter, Parun.Types.PlayerRelation, Parun.Engine.Filter.
 module Parun.FilterSpec where
 

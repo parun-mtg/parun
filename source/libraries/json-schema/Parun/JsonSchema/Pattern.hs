@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A JSON Schema @pattern@, held as a tree rather than as text, so a schema
 -- can carry only a pattern this module can match.
 --

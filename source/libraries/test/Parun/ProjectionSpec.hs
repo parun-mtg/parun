@@ -1,5 +1,7 @@
 -- Pattern matching on Parun.Types.Prompt, a GADT, in aimAtObject below.
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Projection: the layer fold -- CR 613 layer order, CR 613.7
 -- within-layer timestamp order, and the CR 613.8 dependency reorder that

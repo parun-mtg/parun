@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CastOrigin where
 
 import qualified Parun.Codec.Zone as Zone

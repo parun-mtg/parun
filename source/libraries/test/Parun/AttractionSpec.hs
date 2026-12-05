@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 718 Attractions -- Parun.Engine.Attraction, CR 701.51's
 -- Effect.OpenAttraction, CR 701.52a's roll to visit (Resolve.rollToVisit, run by

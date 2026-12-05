@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 702.158's space sculptor (Parun.Engine.SpaceSculptor and
 -- Parun.Engine.Sector): CR 704.5u's sector assignment and its choice order, CR

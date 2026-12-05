@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The web client's last screen: how the game ended for the player, its
 -- replay, another game, and everything the player saw happen.
 module Parun.Web.Ending where

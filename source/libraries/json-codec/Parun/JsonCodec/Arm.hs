@@ -1,3 +1,4 @@
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
 -- | Building a codec for a tagged sum from its arms.
@@ -206,8 +207,8 @@ taggedWith enc arms =
 --
 -- DERIVED 'Show' BECOMES THE WIRE FORMAT: renaming a constructor renames its
 -- tag, and so silently changes every card file that names it. That coupling is
--- not new -- every hand-written arm in @parun:codec@ already spells the tag as
--- the constructor's name, as an unenforced convention -- but this makes it
+-- not new -- every hand-written arm in the codec layer already spells the tag
+-- as the constructor's name, as an unenforced convention -- but this makes it
 -- structural, and a rename is now a data migration.
 --
 -- Only for types whose constructors are ALL nullary. One that grows a payload

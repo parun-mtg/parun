@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 710 flip cards end to end: Parun.Types.Layout's Flip arm and the two
 -- Parun.Engine.Card functions that read it (CR 710.2's normal view through

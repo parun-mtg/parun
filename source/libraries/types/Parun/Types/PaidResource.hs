@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PaidResource where
 
 -- | What an Effect.PayAny's "pay any amount of" spends.

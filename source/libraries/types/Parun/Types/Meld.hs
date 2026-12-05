@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Meld where
 
 import qualified Parun.Types.EntryRiders as EntryRiders

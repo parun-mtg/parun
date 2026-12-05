@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The sacrifice, draw and discard entry points over Parun.Engine.Event.Core's
 -- funnels (CR 701.21, 121, 701.9).
 module Parun.Engine.Event.Action where

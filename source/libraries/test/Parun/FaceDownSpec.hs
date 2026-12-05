@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.FaceDown, Parun.Engine.Card.faceDownFace, the
 -- Effect.TurnFaceDown arm of Parun.Engine.Resolve, and the face-down arms

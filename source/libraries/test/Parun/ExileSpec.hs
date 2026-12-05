@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 406.3's face-down exile -- Object.exiledFaceDown, CR 406.3a's
 -- absent characteristics as Parun.Engine.Projection.View.baseCharacteristics

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 116.2c: the special action that lets a player pay a cost an effect named to
 -- end that effect. Gliding Licid's "You may pay {U} to end this effect" is the
 -- clause; all twelve Licids print it. CR 116.2c's second use, "to stop a delayed

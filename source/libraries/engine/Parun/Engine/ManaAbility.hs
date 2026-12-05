@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 605.1a's classification, at both the scales the rule needs it:
 -- `manaProduced` asks one EFFECT whether it could add mana, `movesLibraryCard`
 -- asks one EFFECT whether it moves a card to or from a library and

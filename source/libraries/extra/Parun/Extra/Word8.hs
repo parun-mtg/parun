@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.Word8 where
 
 import qualified Data.Bits as Bits

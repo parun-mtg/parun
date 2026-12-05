@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.DamagePreventedSpec where
 
 import qualified Data.Map as Map

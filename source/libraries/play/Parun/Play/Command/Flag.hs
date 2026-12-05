@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | `parun play`'s command line, loosely parsed: each flag with its argument
 -- as given, checked only as 'Parun.Play.Command.Config.fromFlags' reads it.
 module Parun.Play.Command.Flag where

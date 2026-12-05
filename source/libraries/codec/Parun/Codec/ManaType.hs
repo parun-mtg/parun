@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ManaType where
 
 import qualified Parun.Codec.Color as Color

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.VariableChoice where
 
 -- | CR 107.3: whose the value of a spell's X is, for the cost CR 601.2b's

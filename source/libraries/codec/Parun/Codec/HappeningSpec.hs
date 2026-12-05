@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.HappeningSpec where
 
 import qualified GHC.Stack as Stack

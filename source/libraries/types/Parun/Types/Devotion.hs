@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Devotion where
 
 import qualified Parun.Types.DevotionColors as DevotionColors

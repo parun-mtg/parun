@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ComputedLife where
 
 import qualified Parun.Types.Rounding as Rounding

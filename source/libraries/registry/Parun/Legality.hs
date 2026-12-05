@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Answering one question: does this deck obey its format's construction rules,
 -- and if not, every way it does not?
 --

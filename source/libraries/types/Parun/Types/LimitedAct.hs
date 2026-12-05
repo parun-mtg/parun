@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LimitedAct where
 
 -- | Which act Parun.Types.ForbiddenAct's MoreThanEachTurn counts against its

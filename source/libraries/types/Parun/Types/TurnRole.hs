@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TurnRole where
 
 -- | Which seats a role the turn hands out names: the player(s) a filter or a

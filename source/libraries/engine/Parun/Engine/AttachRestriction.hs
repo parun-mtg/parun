@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 303.4 / 301.5 / 101.2 / 613.11: the continuous effects a DESTINATION puts on
 -- what may become attached to it. One of the modules on the axis CR 613.11
 -- reaches past the layer system (alongside Parun.Engine.PlayerEffect,

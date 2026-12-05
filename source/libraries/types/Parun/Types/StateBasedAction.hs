@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.StateBasedAction where
 
 -- | A state-based action a player's permanents can be exempted from.

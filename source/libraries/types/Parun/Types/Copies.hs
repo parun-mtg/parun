@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Copies where
 
 -- | Which of CR 601.2i's cast and CR 707.10's copy a cast trigger watches

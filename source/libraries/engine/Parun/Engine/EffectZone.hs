@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 113.6m's "or effect" half, asked of an EFFECT: does it move the object the
 -- ability is on out of a particular zone, and which zones? The ABILITY-level
 -- readings that rule defines fold this over an ability's effects, one per kind

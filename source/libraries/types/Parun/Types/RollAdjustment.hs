@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RollAdjustment where
 
 -- | CR 706.2b's second step: which way a RollModifier.IncreaseOrDecrease moves

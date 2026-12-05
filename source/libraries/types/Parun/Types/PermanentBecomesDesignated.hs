@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PermanentBecomesDesignated where
 
 import qualified Parun.Types.Designation as Designation

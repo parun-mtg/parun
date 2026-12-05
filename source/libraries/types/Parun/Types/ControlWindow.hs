@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ControlWindow where
 
 -- | How far back Parun.Types.Quantity's ControlGained looks for a player coming

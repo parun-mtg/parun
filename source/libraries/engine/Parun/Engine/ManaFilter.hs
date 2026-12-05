@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 106.1: the one place a Parun.Types.ManaFilter is interpreted. A predicate
 -- over one unit of mana, the mana-side counterpart of
 -- Parun.Engine.Filter.matches -- and, like it, identity-blind: it never learns

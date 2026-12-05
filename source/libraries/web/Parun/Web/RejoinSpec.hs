@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Web.RejoinSpec where
 
 import qualified Data.Text as Text

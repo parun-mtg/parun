@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.BeamMeUp where
 
 import qualified Parun.Types.Cost as Cost

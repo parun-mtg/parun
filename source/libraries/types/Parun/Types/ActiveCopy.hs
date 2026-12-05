@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ActiveCopy where
 
 import qualified Parun.Types.CopyCoverage as CopyCoverage

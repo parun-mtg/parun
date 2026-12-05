@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ColorAmong where
 
 import qualified Parun.Types.ColorSpread as ColorSpread

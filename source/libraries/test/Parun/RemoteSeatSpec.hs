@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Web.Link, Parun.Play.Protocol's bySeat and Parun.Web.Lobby's
 -- invites and players here: games whose guests' seats are played from other
 -- pages, each over its own channel held in memory, the agreement that starts

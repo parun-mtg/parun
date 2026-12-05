@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ExchangedValue where
 
 import qualified Parun.Codec.ObjectRef as ObjectRef

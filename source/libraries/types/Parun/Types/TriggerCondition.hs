@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TriggerCondition where
 
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana

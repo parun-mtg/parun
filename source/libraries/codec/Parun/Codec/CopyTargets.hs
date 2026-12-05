@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CopyTargets where
 
 import qualified Parun.Codec.ObjectRef as ObjectRef

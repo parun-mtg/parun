@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 315, conspiracy cards: which objects and faces are conspiracies, the
 -- classification CR 315.2's placement, CR 315.3's hold on the command zone and
 -- CR 113.6p's functioning there all read; and CR 702.106's hidden agenda, which

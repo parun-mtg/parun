@@ -1,6 +1,8 @@
 -- Pattern matching on Parun.Types.Prompt, a GADT, in the answerers below.
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Restamp: CR 613.7m's order over the timestamps two or more
 -- objects receive at one moment -- APNAP (CR 101.4) across the seats, and each

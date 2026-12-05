@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.OutsideDestination where
 
 -- | CR 400.11b: where an instruction that brings a card into the game from

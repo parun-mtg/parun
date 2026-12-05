@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 701.61 FORAGE -- Parun.Engine.Forage, Effect.Forage's two arms in
 -- Parun.Engine.Resolve.Effect (the executing one and effectIsImpossible's),

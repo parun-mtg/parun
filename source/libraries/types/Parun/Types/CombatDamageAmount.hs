@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CombatDamageAmount where
 
 -- | What a creature assigns in place of its power's combat damage. Ordered so

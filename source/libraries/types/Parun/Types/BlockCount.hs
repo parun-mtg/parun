@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.BlockCount where
 
 import qualified Numeric.Natural as Natural

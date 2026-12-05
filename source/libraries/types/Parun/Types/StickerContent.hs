@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.StickerContent where
 
 import qualified Data.Text as Text

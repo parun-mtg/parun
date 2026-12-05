@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 
 -- What a prompt is called in a scenario's failure message, a reading the engine
 -- does not supply.

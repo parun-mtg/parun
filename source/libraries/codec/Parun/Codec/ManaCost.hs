@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ManaCost where
 
 import qualified Parun.Codec.ManaSymbol as ManaSymbol

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.StepBegan where
 
 import qualified Parun.Types.Phase as Phase

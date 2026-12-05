@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 102.3's teammates, CR 804's deploy creatures option
 -- (Parun.Engine.Deploy) and CR 808's Team vs. Team variant --

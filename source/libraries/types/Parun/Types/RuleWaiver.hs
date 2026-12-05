@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RuleWaiver where
 
 -- | The rule a Parun.Types.RulePermission lifts.

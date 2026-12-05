@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerDesignation where
 
 -- | A designation A PLAYER can have for the rest of the game and nothing else

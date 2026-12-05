@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Rule 701.3's LEGALITY READING, in one place because callers a library apart need
 -- the same answer: Parun.Engine.Event.Core.attach, which every CR 701.3 move goes
 -- through, Parun.Engine.Resolve's two attach-the-target opcodes, its Effect.Search

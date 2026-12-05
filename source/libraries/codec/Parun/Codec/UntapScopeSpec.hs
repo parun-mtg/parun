@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.UntapScopeSpec where
 
 import qualified GHC.Stack as Stack

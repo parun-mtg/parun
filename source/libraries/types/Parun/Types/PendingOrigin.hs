@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PendingOrigin where
 
 -- | Which kind of replacement queued a Parun.Types.PendingReplacementEffect,

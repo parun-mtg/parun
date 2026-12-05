@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 502.3 / CR 101.2's UNTAP PROHIBITION in its printed and one-shot
 -- carriers -- Parun.Types.UntapRestriction, the set Parun.Engine.UntapRestriction

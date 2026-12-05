@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.OutsideCard where
 
 import qualified Parun.Codec.ObjectId as ObjectId

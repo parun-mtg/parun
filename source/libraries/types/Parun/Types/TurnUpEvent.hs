@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TurnUpEvent where
 
 -- | CR 614.1a: an event that, about to happen to a face-down permanent, is

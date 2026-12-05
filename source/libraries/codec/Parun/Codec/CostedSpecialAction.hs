@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CostedSpecialAction where
 
 import qualified Parun.Codec.TurnUpProcedure as TurnUpProcedure

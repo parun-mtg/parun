@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CoinFlipped where
 
 import qualified Parun.Types.PlayerId as PlayerId

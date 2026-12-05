@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.StaticRead where
 
 -- | What a static walk over a card's quantities and effects looks for

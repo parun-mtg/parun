@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerCounterKind where
 
 -- | CR 122.1: a marker on an object OR a player. Player counters are a DISJOINT

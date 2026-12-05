@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Game, Parun.Engine.Engine, and Parun.Engine.Action: zones and changeZone, legal
 -- actions, object facts, engine steps, and engine-rule integration (priority

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PhaseSelector where
 
 import qualified Parun.Codec.Phase as Phase

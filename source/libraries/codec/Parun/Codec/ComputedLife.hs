@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ComputedLife where
 
 import qualified Parun.Codec.Rounding as Rounding

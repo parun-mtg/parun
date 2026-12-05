@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Damage and Parun.Engine.Sba: the damage funnel, who the
 -- funnel credits as a damage event's source, its deal-time riders (deathtouch,

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ZoneScope where
 
 import qualified Parun.Codec.PlayerId as PlayerId

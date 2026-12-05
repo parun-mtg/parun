@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Exceptions.EntropyUnavailable where
 
 import qualified Control.Exception as Exception

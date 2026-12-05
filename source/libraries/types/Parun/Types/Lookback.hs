@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Lookback where
 
 -- | CR 608.2i: how far back a look-back read reaches.

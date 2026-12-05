@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CounterLinkSpec where
 
 import qualified Data.Text as Text

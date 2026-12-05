@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Together where
 
 import qualified Parun.Codec.DifferentIn as DifferentIn

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChooseQuality where
 
 import qualified Parun.Types.ChosenQuality as ChosenQuality

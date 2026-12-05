@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Phasing (CR 702.26, "Phasing", and the CR 502.1 / 703.4a
 -- turn-based action it is read from), the GameState.phasedOut field that carries

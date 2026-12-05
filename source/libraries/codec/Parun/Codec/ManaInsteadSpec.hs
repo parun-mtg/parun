@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ManaInsteadSpec where
 
 import qualified GHC.Stack as Stack

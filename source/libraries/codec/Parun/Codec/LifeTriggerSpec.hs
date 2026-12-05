@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.LifeTriggerSpec where
 
 import qualified Data.Either as Either

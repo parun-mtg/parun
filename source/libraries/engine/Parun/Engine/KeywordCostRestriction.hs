@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 702.122d / 702.196b / 101.2 / 613.11: the continuous effects that FORBID
 -- a creature to pay part of a keyword's cost -- tapping it to crew, returning it
 -- to beam a spell up. One of the modules on the axis CR 613.11 reaches past the

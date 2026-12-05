@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Initiative (CR 727, the initiative), the GameState field it
 -- writes, Parun.Engine.Resolve's Effect.TakeTheInitiative arm and the CR 727.4

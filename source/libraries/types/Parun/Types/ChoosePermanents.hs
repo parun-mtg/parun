@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChoosePermanents where
 
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackLimitScope where
 
 import qualified Parun.Types.PlayerScope as PlayerScope

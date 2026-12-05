@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A scenario as its replay shows it (Parun.Browser.Replay): its seats,
 -- the decks they play, and what the page shows of each position.
 module Parun.Web.Scenario where

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SkipWindow where
 
 import qualified Parun.Types.PhaseSelector as PhaseSelector

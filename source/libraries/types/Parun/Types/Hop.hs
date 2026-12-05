@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Hop where
 
 -- | Which object a Parun.Types.PlayerRef.HolderOfBound or a

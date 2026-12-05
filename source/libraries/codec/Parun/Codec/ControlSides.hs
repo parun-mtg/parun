@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ControlSides where
 
 import qualified Parun.Codec.ControlSlots as ControlSlots

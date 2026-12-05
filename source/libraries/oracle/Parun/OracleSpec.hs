@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Covers Parun.Oracle and its modules on hand-built cards. Parun.IngestSpec
 -- checks it against the pool and the keyword codec.
 module Parun.OracleSpec where

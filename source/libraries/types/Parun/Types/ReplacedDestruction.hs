@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ReplacedDestruction where
 
 import qualified Parun.Types.DestructionCause as DestructionCause

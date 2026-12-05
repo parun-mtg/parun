@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.RequiredDefender where
 
 import qualified Parun.Codec.CardName as CardName

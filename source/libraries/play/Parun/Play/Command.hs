@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 
 -- | `parun play`: a game whose seats are each the search bot or, with --json,
 -- a program speaking the line protocol on standard input and output.

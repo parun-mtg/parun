@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AloneAmong where
 
 -- | Which other attackers make a creature not alone: those declared, for an

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Oracle text a card file can be checked against (#9). Parun.IngestSpec asserts
 -- that each pool card 'render' answers for says what its faces'
 -- Face.oracleText says, modulo Parun.Oracle.Normalise.normalise.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChoiceOrdinal where
 
 -- | CR 607.2d: which of an ability's ordered choices of one quality a reader

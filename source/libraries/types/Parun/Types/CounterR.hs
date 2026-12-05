@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounterR where
 
 import qualified Parun.Types.CounterPattern as CounterPattern

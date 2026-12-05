@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ThrowResult where
 
 import qualified Parun.Codec.CoinFace as CoinFace

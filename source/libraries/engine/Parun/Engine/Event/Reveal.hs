@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Revealing (CR 701.20) and looking at cards, and what a reveal shows.
 module Parun.Engine.Event.Reveal where
 

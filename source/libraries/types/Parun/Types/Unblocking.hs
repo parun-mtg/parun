@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Unblocking where
 
 -- | What removing a blocking creature from combat leaves of the blocked status

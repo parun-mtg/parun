@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SpellWasCopied where
 
 import qualified Parun.Types.ObjectId as ObjectId

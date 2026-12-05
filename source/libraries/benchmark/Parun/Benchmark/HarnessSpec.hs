@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Benchmark.HarnessSpec where
 
 import qualified Data.Text as Text

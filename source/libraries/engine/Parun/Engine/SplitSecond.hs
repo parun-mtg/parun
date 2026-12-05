@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 702.61: split second, a keyword that restricts what every player may do.
 -- CR 702.61a states it as a static ability of a spell on the stack, so it is a
 -- rules-modifying

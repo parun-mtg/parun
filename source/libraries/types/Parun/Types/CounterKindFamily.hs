@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounterKindFamily where
 
 -- | WHICH KIND a Parun.Types.CounterKind is, with its payload dropped.

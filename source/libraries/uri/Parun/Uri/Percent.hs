@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Percent-encoding (RFC 3986, section 2.1), shared by every URI component.
 module Parun.Uri.Percent where
 

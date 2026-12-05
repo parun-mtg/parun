@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Projection.replacementsAffecting over CR 113.6b: which zone a
 -- card's PRINTED replacement row functions from, and what the walks past the

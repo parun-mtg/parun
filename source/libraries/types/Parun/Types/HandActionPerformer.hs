@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.HandActionPerformer where
 
 import qualified Parun.Types.Card as Card

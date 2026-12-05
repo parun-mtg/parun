@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CopyPowerToughness where
 
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Aggregation where
 
 import qualified Data.Typeable as Typeable

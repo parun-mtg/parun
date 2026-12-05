@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RerollReach where
 
 -- | CR 706.2b's first step: how many of a roll's dice one reroll modifier

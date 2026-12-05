@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.FlipCoin where
 
 import qualified Parun.Types.CoinReading as CoinReading

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 733.3: a fragmented loop, where each player involved takes an
 -- independent action and the game returns to a state it was in before. The
 -- active player, or the first involved player in turn order from them, must

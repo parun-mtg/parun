@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Engine.Activatable where
 
 import qualified Control.Monad as Monad

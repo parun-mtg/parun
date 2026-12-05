@@ -1,4 +1,5 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE Safe #-}
 
 -- | The games this browser finished (#9431): each kept as the summary its
 -- lists show and the scenario file it replays from (Command.rendered), the

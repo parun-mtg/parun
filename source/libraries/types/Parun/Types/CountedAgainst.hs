@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CountedAgainst where
 
 -- | What Parun.Types.CostModifier.perEach is counted against, and whose "you"

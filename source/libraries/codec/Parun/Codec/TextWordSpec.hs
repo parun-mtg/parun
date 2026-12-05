@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.TextWordSpec where
 
 import qualified Data.List as List

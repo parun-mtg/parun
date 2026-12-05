@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- An object's last-known record and its leaving the game or the battlefield
 -- (CR 608.2h, 800.4a, 611.2a).
 module Parun.Engine.Event.Leave where

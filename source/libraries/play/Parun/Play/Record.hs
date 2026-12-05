@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 
 -- | A played game as a scenario: its decks, and each answer as the timeline
 -- entry `parun scenario` replays it from.

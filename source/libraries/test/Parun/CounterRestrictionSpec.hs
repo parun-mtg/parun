@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 101.2's COUNTER PROHIBITION on both axes -- the object axis
 -- (Parun.Types.CounterRestriction, the Bool Parun.Engine.CounterRestriction

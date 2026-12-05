@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Resolve over the effects with no target that sweep a whole zone:
 -- mass destruction and return, reanimation, and the exile-and-play effects.

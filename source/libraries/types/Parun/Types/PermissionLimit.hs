@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PermissionLimit where
 
 -- | CR 601.3: how often a permission an effect grants may be used. Johann,

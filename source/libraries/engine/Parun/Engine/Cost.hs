@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 118: what a cost IS, and everything the closed half needs to do with one --
 -- the candidates (costsFor), the total (total, CR 601.2f), whether it can be
 -- paid (canPay, CR 118.3) and paying it (pay). Parun.Engine.Mana keeps pools,

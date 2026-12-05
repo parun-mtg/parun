@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SelfInclusion where
 
 -- | Whether a Parun.Types.Anchor.AnyObject group may answer with the candidate itself.

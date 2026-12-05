@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DiceReading where
 
 -- | CR 706.4: how an instruction that rolls several dice reads their results

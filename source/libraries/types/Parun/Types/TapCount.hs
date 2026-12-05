@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TapCount where
 
 import qualified Numeric.Natural as Natural

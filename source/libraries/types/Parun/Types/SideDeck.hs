@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SideDeck where
 
 -- | A supplementary deck a player brings beside their library, which begins

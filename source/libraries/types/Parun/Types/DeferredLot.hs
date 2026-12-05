@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DeferredLot where
 
 import qualified Parun.Types.AttackChoice as AttackChoice

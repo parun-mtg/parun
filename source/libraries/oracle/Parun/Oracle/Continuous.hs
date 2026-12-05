@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Continuous effects (CR 611) as Oracle text words them: what a modification
 -- does to the objects it affects ("gets +3/+3", "gains flying"), for how long,
 -- and the static abilities that generate them (CR 604).

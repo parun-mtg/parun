@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttachDirection where
 
 -- | CR 701.3a / 701.3d: whether a link was made or broken.

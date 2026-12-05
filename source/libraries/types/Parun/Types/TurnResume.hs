@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TurnResume where
 
 -- | CR 807.4b / 807.5: where a running Grand Melee turn picks up when the

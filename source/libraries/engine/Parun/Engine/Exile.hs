@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Who may LOOK at a card in exile, and which exiled cards a player may
 -- therefore be offered.
 --

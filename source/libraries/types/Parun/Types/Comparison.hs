@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Comparison where
 
 -- | How a measured number relates to its threshold: a Parun.Types.Condition's

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Optionality where
 
 import qualified Parun.Types.MayPass as MayPass

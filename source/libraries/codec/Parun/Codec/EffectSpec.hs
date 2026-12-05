@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.EffectSpec where
 
 import qualified Data.Either as Either
@@ -306,7 +308,8 @@ constCodec v =
     { Codec.encode = const v,
       Codec.decode = const (Left (Text.pack "constCodec does not decode")),
       -- Borrowed rather than built: naming a Schema here would make this spec
-      -- depend on parun:json-schema, which nothing else under Parun.Codec does.
+      -- import the json-schema layer, which nothing else under Parun.Codec
+      -- does.
       Codec.schema = Codec.schema Common.text
     }
 

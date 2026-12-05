@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Merging permanents (CR 731) and what may meld (CR 701.42b).
 module Parun.Engine.Event.Merge where
 

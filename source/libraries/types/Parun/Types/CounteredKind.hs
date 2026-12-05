@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounteredKind where
 
 -- | CR 701.6a: which of a spell or an ability was countered.

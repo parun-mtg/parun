@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Replacement effects (CR 614) of static abilities as Oracle text words them.
 module Parun.Oracle.Replacement where
 

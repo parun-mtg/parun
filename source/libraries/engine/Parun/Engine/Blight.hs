@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.68, "blight N": putting N -1\/-1 counters on a creature the blighting
 -- player controls, and the whole of the keyword action.
 --

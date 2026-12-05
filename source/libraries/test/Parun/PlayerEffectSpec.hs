@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.PlayerEffect and Parun.Engine.Cost, plus the types they case on
 -- (Parun.Types.PlayerEffect, PlayerScope, AffectedPlayers, PlayerStaticAbility) and

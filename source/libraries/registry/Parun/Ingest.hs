@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Building a card from one record of script/ingest/candidates.jq's reduction
 -- of MTGJSON (#9), for a card of a single face whose text is keywords alone;
 -- and reading any card's printed characteristics, which `parun translate`

@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Setup and Parun.Types.Deck: setup, deck composition, opening
 -- hands, and the two funnels that rebuild a game's object pool -- CR 728's

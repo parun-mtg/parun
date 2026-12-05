@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.LegalityTableSpec where
 
 import qualified Data.Map.Strict as Map

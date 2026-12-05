@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Toughness where
 
 import qualified Parun.Codec.Quantity as Quantity

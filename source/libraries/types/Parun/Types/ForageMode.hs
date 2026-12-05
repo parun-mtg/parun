@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ForageMode where
 
 -- | CR 701.61a: which half of "exile three cards from your graveyard or

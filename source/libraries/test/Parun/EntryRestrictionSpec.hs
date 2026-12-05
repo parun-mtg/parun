@@ -1,4 +1,6 @@
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 101.2 / CR 400.4a's ENTRY PROHIBITION -- Parun.Types.EntryRestriction,
 -- the Bool Parun.Engine.EntryRestriction answers, and the two places it is asked

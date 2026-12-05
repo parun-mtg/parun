@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Count where
 
 import qualified Parun.Types.Aggregation as Aggregation

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LibraryPosition where
 
 -- | CR 401.2's "single face-down pile" is an ORDERED one -- players "can't ...

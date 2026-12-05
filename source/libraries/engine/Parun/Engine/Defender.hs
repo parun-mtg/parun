@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Who is defending: CR 506.2's designation for the combat phase, and CR 508.5's
 -- "the defending player" for an ability of an attacking creature. Its own module
 -- rather than functions in Parun.Engine.Combat because unrelated halves of the

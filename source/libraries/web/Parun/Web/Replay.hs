@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A scenario replayed on the page (#8821): the table at one position of
 -- its timeline as a chosen seat sees it, a scrubber over the positions, the
 -- entry the run takes next and the question it answers, the lists of

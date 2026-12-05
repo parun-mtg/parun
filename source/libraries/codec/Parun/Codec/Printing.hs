@@ -1,4 +1,5 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE Safe #-}
 
 module Parun.Codec.Printing where
 
@@ -37,9 +38,9 @@ codec = Fields.object $ do
 --
 -- The resolver is the portability knob and the decoder's only source of cards:
 -- one answering 'Nothing' for everything inlines the table, giving a
--- self-contained state, with no second code path. @parun:registry@ sits ABOVE
--- @parun:codec@, so a decoder cannot call a registry and the caller hands the
--- lookup in instead.
+-- self-contained state, with no second code path. The registry layer sits
+-- ABOVE the codec layer, so a decoder cannot call a registry and the caller
+-- hands the lookup in instead.
 --
 -- @Named@ FAILS to decode when the resolver does not know the name, rather than
 -- guessing: a state is only as portable as the registry it was written against,

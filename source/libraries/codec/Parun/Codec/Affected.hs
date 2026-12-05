@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Affected where
 
 import qualified Parun.Codec.Duration as Duration

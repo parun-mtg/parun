@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Legality, the shipped formats and legality table, and the
 -- refusal `parun play` and `parun match` make through Parun.Play.Command,
 -- and the format they start the game under.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ExiledPile where
 
 import qualified Parun.Codec.AbilityName as AbilityName

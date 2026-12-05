@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PriorityWindow where
 
 import qualified Parun.Types.LoopTrail as LoopTrail

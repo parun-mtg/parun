@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The deck builder's card search: a slim entry per card a deck may hold,
 -- and the query that filters and orders them.
 module Parun.Web.CardIndex where

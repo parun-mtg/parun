@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 610.3 / 610.4: a zone change or phase-out a card makes "until" a specified
 -- event, which is one one-shot effect with a duration rather than a pair of
 -- abilities.
