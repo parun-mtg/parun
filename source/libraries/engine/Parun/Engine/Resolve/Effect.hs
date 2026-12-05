@@ -883,7 +883,10 @@ runPreventionRiders runSubgame = do
 -- each run (CR 608.2d), unless its instructions cannot be carried out at all
 -- (Common.clauseIsImpossible), which leaves nothing to choose. The scenario
 -- channel-harm-prevents-damage-from-sources-you-do-not-control-and-redirects-it
--- proves both answers.
+-- proves both answers and the elision for a gone target, and
+-- channel-harm-asks-nothing-once-its-target-is-no-longer-a-creature for a
+-- noncreature one. The elided run's value is unobservable: such a rider deals
+-- no damage either way.
 runPreventionRider :: Game.Type.Game Result.Result -> Prevention.Prevention -> Game.Type.Game ()
 runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider prevention) $ \rider ->
   Foldable.for_ (Map.toAscList (Prevention.amounts prevention)) $ \(damager, share) -> do

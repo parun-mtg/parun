@@ -3671,15 +3671,19 @@ effectIsImpossible asked resolving source controller legal gs effect =
           | Map.member slot legal -> Just (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal))
           | otherwise -> fmap (: []) (slotOne slot resolving gs)
    in case effect of
-        -- Every clause names recipients, all of them objects that have left:
-        -- Channel Harm's optional rider, its target gone since the shield was
-        -- made. A player always takes damage, so one named keeps it possible.
+        -- Every clause names recipients, none of which can be dealt damage now:
+        -- Channel Harm's optional rider, its target gone or no longer a
+        -- creature since the shield was made (CR 120.1a, Damage.damageRecipient's
+        -- read of the object now, not of its tag from when it was targeted). A
+        -- player always takes damage, so one named keeps it possible.
         Effect.DealDamage payload ->
-          let gone recipient = maybe False (\oid -> null (frozenAffected gs [oid])) (Recipient.objectOf recipient)
-              onlyTheGone part =
+          let undamageable recipient = case Recipient.objectOf recipient of
+                Nothing -> False
+                Just oid -> null (frozenAffected gs [oid]) || Maybe.isNothing (Damage.damageRecipient gs (Recipient.ToObject oid))
+              onlyUndamageable part =
                 let named = objectRefRecipients legal resolving controller source gs (DamagePart.ref part)
-                 in not (null named) && all gone named
-           in not (null (DealDamage.parts payload)) && all onlyTheGone (DealDamage.parts payload)
+                 in not (null named) && all undamageable named
+           in not (null (DealDamage.parts payload)) && all onlyUndamageable (DealDamage.parts payload)
         Effect.Fight {} -> False
         -- Cloak of Confusion's "you may have it assign no combat damage" and Orcish
         -- Squatters' "you may gain control": neither can be had of what has gone, nor
