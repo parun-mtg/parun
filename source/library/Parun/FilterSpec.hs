@@ -11,6 +11,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
@@ -796,7 +797,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEqWith
         s
         "the owner atom names the renamed slot"
-        (Filter.renameBound (const renamed) (Filter.Type.HeldByBound Holder.Owner slot))
+        (BoundSlots.renameBound (const renamed) (Filter.Type.HeldByBound Holder.Owner slot))
         (Filter.Type.HeldByBound Holder.Owner renamed)
   -- CR 702.60a's "with the same name as this spell", the Measures atom's OfSource
   -- shape over a SET of NAMES: CR 201.2 makes the comparison an intersection, so an
@@ -1190,8 +1191,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- own, so a card writing this atom alone is what the arm is a fence for.
     Spec.it s "CR 601.2c the atom reports its slot as one the filter reads" $ do
       let buried f = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not f]]
-      Spec.assertEqWith s "at the top" (Filter.boundSlots (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot)) (Set.singleton slot)
-      Spec.assertEqWith s "and buried under every combinator" (Filter.boundSlots (buried (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot))) (Set.singleton slot)
+      Spec.assertEqWith s "at the top" (BoundSlots.boundSlots (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot)) (Set.singleton slot)
+      Spec.assertEqWith s "and buried under every combinator" (BoundSlots.boundSlots (buried (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot))) (Set.singleton slot)
 
     -- Vacuously False off a candidate with no controller, whichever way the slot
     -- is filled: CR 109.1's list of what an object is has no player in it, so a
@@ -1238,8 +1239,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
     Spec.it s "the atom reports its slot as one the filter reads" $ do
       let buried f = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not f]]
-      Spec.assertEqWith s "at the top" (Filter.boundSlots atom) (Set.singleton slot)
-      Spec.assertEqWith s "and buried under every combinator" (Filter.boundSlots (buried atom)) (Set.singleton slot)
+      Spec.assertEqWith s "at the top" (BoundSlots.boundSlots atom) (Set.singleton slot)
+      Spec.assertEqWith s "and buried under every combinator" (BoundSlots.boundSlots (buried atom)) (Set.singleton slot)
 
   -- CR 206.3: the candidate's names against the set that rule DEFINES for an
   -- expansion, which is what City in a Bottle, Golgothian Sylex and Apocalypse
@@ -1950,7 +1951,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       let slot = SlotName.MkSlotName (Text.pack "sacrificed")
           nested = Filter.Type.BeforeMove (Filter.Type.IsBound slot)
           swapped = Filter.rewrite [(TextWord.SubtypeWord Subtype.Aura, TextWord.SubtypeWord Subtype.Equipment)] (Filter.Type.BeforeMove (Filter.Type.HasSubtype Subtype.Aura))
-      Spec.assertEqWith s "the slot the nest names" (Filter.boundSlots nested) (Set.singleton slot)
+      Spec.assertEqWith s "the slot the nest names" (BoundSlots.boundSlots nested) (Set.singleton slot)
       Spec.assertEqWith s "baked in place" (Filter.bakeBound Map.empty (Map.singleton slot (Set.singleton before)) Map.empty (const Nothing) nested) (Filter.Type.BeforeMove (Filter.Type.Or [Filter.Type.IsObject before]))
       Spec.assertEqWith s "the subtype word is swapped" swapped (Filter.Type.BeforeMove (Filter.Type.HasSubtype Subtype.Equipment))
 
@@ -2382,12 +2383,12 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.HasColor Color.Black)) "the candidate is black"
       Spec.assertBool s (not (Filter.matches self (onHost colorlessHost) (Filter.Type.AttachedTo (Filter.Type.HasColor Color.Black)))) "its host is not"
 
-    -- Parun.Engine.Filter.boundSlots must pair with bakeBound, both of which descend
+    -- Parun.Engine.BoundSlots.boundSlots must pair with bakeBound, both of which descend
     -- into the nest. Nothing in the pool nests a HeldByBound under an
     -- attachment, so this unit case is the only observer that arm has.
     Spec.it s "reports a bound slot nested under the attachment" $ do
       let slot = SlotName.MkSlotName (Text.pack "victim")
-      Spec.assertEqWith s "the slot the host's description names" (Filter.boundSlots (Filter.Type.AttachedTo (Filter.Type.HeldByBound Holder.Controller slot))) (Set.singleton slot)
+      Spec.assertEqWith s "the slot the host's description names" (BoundSlots.boundSlots (Filter.Type.AttachedTo (Filter.Type.HeldByBound Holder.Controller slot))) (Set.singleton slot)
 
     -- CR 612.1's word swap reaches the host's description too, and nothing in
     -- data/cards/ observes it: grep the corpus for ChangeWord and it is
@@ -2470,7 +2471,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- the pool nests a HeldByBound under this atom either.
     Spec.it s "reports a bound slot nested under the attachment" $ do
       let slot = SlotName.MkSlotName (Text.pack "victim")
-      Spec.assertEqWith s "the slot the attacher's description names" (Filter.boundSlots (Filter.Type.HasAttached (Filter.Type.HeldByBound Holder.Controller slot))) (Set.singleton slot)
+      Spec.assertEqWith s "the slot the attacher's description names" (BoundSlots.boundSlots (Filter.Type.HasAttached (Filter.Type.HeldByBound Holder.Controller slot))) (Set.singleton slot)
 
     -- CR 612.1's word swap reaches the attacher's description, and A Tale for
     -- the Ages does narrow the atom by a subtype for one to reach -- but this

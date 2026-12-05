@@ -18,6 +18,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Count as Count
@@ -394,7 +395,7 @@ moreTimes again = case again of
 --     one on an effect's own field is, and the pool writes the shape (Caldera
 --     Breaker, Into the Wilds, Wild Evocation). Classified by filterSlotsOf, as
 --     an effect's own Filter is: that arm reads the whole GROUP a slot names,
---     and the atoms that read one thing are Filter.singularSlots'.
+--     and the atoms that read one thing are BoundSlots.singularSlots'.
 quantitySlots :: Quantity.Type.Quantity -> Map.Map SlotName.SlotName SlotArity.SlotArity
 quantitySlots quantity =
   joinSlots
@@ -1283,7 +1284,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.RerollStoredResults slot -> oneSlot slot
   -- CR 201.4's name is not an object, so the choice binds no slot of its own and
   -- the restriction Filter names none either -- a Filter reads a slot only
-  -- through Filter.boundSlots, and no card writes one of those atoms here. The
+  -- through BoundSlots.boundSlots, and no card writes one of those atoms here. The
   -- CHOOSER's slot is effectPlayerRefs' half, joined at the head above (Petra
   -- Sphinx's "target player").
   -- The group the names are drawn from, ChosenCardFromAmong's read.
@@ -2231,10 +2232,10 @@ damageRewriteReads rewrite = case rewrite of
   DamageRewrite.HealSourceFirst -> ([], [])
 
 -- One Filter's slot reads, each at the arity its atom reads it with
--- (Filter.slotArities): Many for an atom taking the whole set, which since
+-- (BoundSlots.slotArities): Many for an atom taking the whole set, which since
 -- Binding.objectsBySlot is every target of a multi-target slot at resolution too.
 filterSlotsOf :: Filter.Type.Filter Keyword.Type.Keyword -> Map.Map SlotName.SlotName SlotArity.SlotArity
-filterSlotsOf = Filter.slotArities
+filterSlotsOf = BoundSlots.slotArities
 
 -- filterSlotsOf over a per-quality bound's Filter, and quantitySlots over its
 -- tally's members Count: every card type names no slot.
@@ -2291,7 +2292,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ActivateManaAbilities _ -> True
   Effect.MoveMana _ -> True
   -- The COUNT's own nested reads. The filter's are exhaustive by construction:
-  -- slotsOf reports them through Filter.boundSlots, the one walk that enumerates
+  -- slotsOf reports them through BoundSlots.boundSlots, the one walk that enumerates
   -- what a Filter reads, and no Filter atom carries a Quantity for
   -- Quantity.slotsAreExhaustive to be about.
   Effect.Search (Search.MkSearch _ _ _ _ quantity _ _ _ _ counters _ _ _ _ _ _ _ top _) -> all Quantity.slotsAreExhaustive (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters)
@@ -2619,7 +2620,7 @@ hasRead wanted =
         Effect.MoveMana _ -> False
         -- The filter too: Citanul Flute's "mana value X or less" compares against
         -- X itself (Operand.AmountInSlot), which no Quantity holds.
-        Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ top _) -> any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters) || (isX && any (Set.member Binding.variableX . Filter.boundSlots) (filter_ : Foldable.toList descriptions))
+        Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ top _) -> any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters) || (isX && any (Set.member Binding.variableX . BoundSlots.boundSlots) (filter_ : Foldable.toList descriptions))
         Effect.ExileAllGraveyards -> False
         Effect.Proliferate _ -> False
         Effect.Rethrow -> False

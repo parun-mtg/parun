@@ -1490,7 +1490,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "the real card's dies trigger is accepted"
   -- The same equality, on the read that is NOT an effect's operand: CR 603.2's
   -- "that player" may be named by a target slot's own FILTER (Trygon Predator),
-  -- which Resolve.modeSlots sees through Filter.boundSlots. Without that clause
+  -- which Resolve.modeSlots sees through BoundSlots.boundSlots. Without that clause
   -- the pairing below would be invisible and a card could narrow a slot by a
   -- player its condition never binds -- a slot that then admits nothing.
   Spec.it s "the lint itself catches a reserved event slot named by a target filter" $ do
@@ -2010,7 +2010,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- An effect's own FILTER over the same two-target slot, the pair differing
     -- in the atom alone: IsBound takes the whole set the slot names
     -- (Binding.objectsBySlot), CR 208.1's OfBound operand wants one
-    -- toughness and answers nothing for two (Filter.singularSlots).
+    -- toughness and answers nothing for two (BoundSlots.singularSlots).
     Spec.assertBool
       s
       (not (modalCountsOffend (modeWith two (Effect.AttachAll (AttachAll.MkAttachAll (ObjectRef.InSlot slot) (Filter.Type.IsBound slot))))))

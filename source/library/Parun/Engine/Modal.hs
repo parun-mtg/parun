@@ -19,7 +19,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
-import qualified Parun.Engine.Filter as Filter
+import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
@@ -293,7 +293,7 @@ ownSlot mi declared slot = if Set.member slot declared then instanceSlot mi slot
 -- CR 700.2d applied to the slot NAMES a target slot carries, so everything the
 -- slot points at follows its mode's occurrence exactly as the key does: the
 -- pool's ZoneScope.InSlot, the sibling slots the FILTER reads (Filter.IsBound and
--- the atoms beside it, which Parun.Engine.Filter.renameBound and boundSlots share
+-- the atoms beside it, which Parun.Engine.BoundSlots.renameBound and boundSlots share
 -- one walk over), and the CR 202.3 computed bound the slot's `amount` carries
 -- (Parun.Engine.QuantitySlot.renameSlots, paired with that module's `slots` the
 -- same way). Those fields and the `divided` and `total` quantities are the whole of what a TargetSlot names; a
@@ -305,8 +305,8 @@ instanceScope :: (SlotName.SlotName -> SlotName.SlotName) -> TargetSlot.TargetSl
 instanceScope rename slot =
   slot
     { TargetSlot.pool = instancePool rename (TargetSlot.pool slot),
-      TargetSlot.filter = fmap (Filter.renameBound rename) (TargetSlot.filter slot),
-      TargetSlot.asCast = fmap (Filter.renameBound rename) (TargetSlot.asCast slot),
+      TargetSlot.filter = fmap (BoundSlots.renameBound rename) (TargetSlot.filter slot),
+      TargetSlot.asCast = fmap (BoundSlots.renameBound rename) (TargetSlot.asCast slot),
       TargetSlot.amount = fmap (QuantitySlot.renameSlots rename) (TargetSlot.amount slot),
       TargetSlot.divided = fmap (QuantitySlot.renameSlots rename) (TargetSlot.divided slot),
       TargetSlot.total = fmap (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap (QuantitySlot.renameSlots rename weight) (QuantitySlot.renameSlots rename most)) (TargetSlot.total slot),

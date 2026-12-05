@@ -40,6 +40,7 @@ import qualified Parun.Engine.ActivationProhibition as ActivationProhibition
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Blight as Blight
+import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Claim as Claim
@@ -5706,13 +5707,13 @@ announcedSlots announced gs = case announced >>= \a -> Game.lookupObject a gs of
 -- (Parun.Engine.Cast.payableCostAt, Parun.Engine.Activatable.aimingSomewhere).
 --
 -- The classification is a Filter's, never a component's identity: every
--- criterion a component carries goes through Filter.boundSlots.
+-- criterion a component carries goes through BoundSlots.boundSlots.
 --
 -- So does an amount the targets compute (targetComputed), priced per aiming. A
 -- REGRESSION FENCE: Urgent Necropsy's slots all take "up to one", so the empty
 -- aiming is always its cheapest and measuring with nothing bound answers alike.
 readsBoundSlot :: Cost.Cost Keyword.Type.Keyword -> Bool
-readsBoundSlot = any (\component -> targetComputed component || not (Set.null (Set.unions (fmap Filter.boundSlots (criteriaOf component))))) . Cost.components
+readsBoundSlot = any (\component -> targetComputed component || not (Set.null (Set.unions (fmap BoundSlots.boundSlots (criteriaOf component))))) . Cost.components
 
 -- CR 601.2c's targets as a payability gate can tell them apart: two targets with
 -- one signature are interchangeable to every reader of the aiming, so
@@ -5854,7 +5855,7 @@ onlyExcludesTargets criterion =
       rest = case criterion of
         Filter.Type.And conjuncts -> filter (not . excludes) conjuncts
         _ -> Monad.guard (not (excludes criterion)) *> [criterion]
-   in all (Set.null . Filter.boundSlots) rest
+   in all (Set.null . BoundSlots.boundSlots) rest
 
 -- Every criterion a cost component carries, as the Filters a slot name could
 -- hide in. EXHAUSTIVE with no wildcard, claimOf's posture: a new component with

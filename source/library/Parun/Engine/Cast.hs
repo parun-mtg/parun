@@ -17,6 +17,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
@@ -4237,8 +4238,8 @@ targetSlotSiblingNames :: TargetSlot.TargetSlot -> Set.Set SlotName.SlotName
 targetSlotSiblingNames slot =
   Set.unions
     [ poolSiblingName (TargetSlot.pool slot),
-      maybe Set.empty Filter.boundSlots (TargetSlot.filter slot),
-      maybe Set.empty Filter.boundSlots (TargetSlot.asCast slot),
+      maybe Set.empty BoundSlots.boundSlots (TargetSlot.filter slot),
+      maybe Set.empty BoundSlots.boundSlots (TargetSlot.asCast slot),
       maybe Set.empty (Map.keysSet . Slots.quantitySlots) (TargetSlot.amount slot),
       maybe Set.empty (Map.keysSet . Slots.quantitySlots) (SlotCount.quantity (TargetSlot.count slot)),
       maybe Set.empty (Map.keysSet . Slots.quantitySlots) (TargetSlot.divided slot),
