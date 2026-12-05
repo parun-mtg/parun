@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChangeWord where
 
 import qualified Parun.Types.TextWord as TextWord

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | `parun bench`'s command line, loosely parsed: each flag with its argument
 -- as given, checked only as 'Parun.Benchmark.Config.fromFlags' reads it.
 module Parun.Benchmark.Flag where

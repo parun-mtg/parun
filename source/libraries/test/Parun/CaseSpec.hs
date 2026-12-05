@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 720's Case cards, which need no engine subsystem of their own: the
 -- whole of rule 720 is Parun.Types.Designation's Solved arm plus the two ordinary

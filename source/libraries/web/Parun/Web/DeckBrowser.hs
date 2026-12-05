@@ -1,4 +1,5 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE Safe #-}
 
 -- | The deck browser the lobby and the Decks screen share (#9430): every
 -- deck and what has been read of each, the shelf shown and what it is

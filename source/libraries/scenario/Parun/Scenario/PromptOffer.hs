@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 
 -- | What a prompt offers, in the one spelling both the line protocol and a
 -- scenario's Prompt view read: the line protocol names objects by id, a

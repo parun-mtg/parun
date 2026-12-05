@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ReplacementBucket where
 
 -- | CR 616.1a-e: the five ordered buckets the affected player picks from. The

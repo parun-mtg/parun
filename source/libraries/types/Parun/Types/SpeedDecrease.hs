@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SpeedDecrease where
 
 import qualified Numeric.Natural as Natural

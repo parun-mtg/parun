@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TurnedFaceUpTrigger where
 
 import qualified Parun.Types.ActingPermanent as ActingPermanent

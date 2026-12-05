@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CoinFlipTrigger where
 
 import qualified Parun.Types.FlipOutcome as FlipOutcome

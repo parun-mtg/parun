@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ActivationsThisTurnSpec where
 
 import qualified GHC.Stack as Stack

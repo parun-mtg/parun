@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Coin results kept, ignored or substituted (CR 705) and their faces.
 module Parun.Engine.Event.Flip where
 

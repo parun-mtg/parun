@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.SpendScope where
 
 import qualified Parun.Codec.ActivationScope as ActivationScope

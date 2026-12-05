@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Limit, the host's object limit (Parun.Types.Limits).
 --

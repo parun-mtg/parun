@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChapterMoment where
 
 -- | Which moment of a Saga's final chapter ability a Parun.Types.WatchedAbility

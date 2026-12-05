@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 407's ante: Parun.Engine.Setup's CR 407.2 step, Effect.Ante's CR
 -- 407.4 owner check (Parun.Engine.Resolve.Effect), CR 800.4n in

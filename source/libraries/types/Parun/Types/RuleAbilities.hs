@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RuleAbilities where
 
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition

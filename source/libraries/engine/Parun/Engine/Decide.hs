@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Engine.Decide where
 
 import qualified Data.List as List

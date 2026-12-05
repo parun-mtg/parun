@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ZonePosition where
 
 -- | Which cards of a library or graveyard Parun.Types.Scope's InPosition counts.

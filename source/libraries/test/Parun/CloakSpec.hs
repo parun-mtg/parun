@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 701.58 CLOAK -- Parun.Engine.Cloak, Effect.Cloak's arm in
 -- Parun.Engine.Resolve.Effect, and CR 701.58b's procedure in

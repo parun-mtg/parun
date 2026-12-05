@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackedDuring where
 
 -- | CR 508.1a: which turn's attacker declarations PlayerScope.AttackedYou and

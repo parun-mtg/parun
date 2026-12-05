@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PhaseR where
 
 import qualified Parun.Types.PhasePattern as PhasePattern

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.FlipCoinSpec where
 
 import qualified Data.Text as Text

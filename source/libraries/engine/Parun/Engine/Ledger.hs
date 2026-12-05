@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The tie between the event log and the writes it reports: the log's new
 -- entries, replayed over an earlier state, must give the later state for the
 -- fields audited here, and each entry must be a real transition (CR 603.2e,

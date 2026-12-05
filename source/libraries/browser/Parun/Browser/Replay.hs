@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A scenario replayed on the page (#8821): each position reached by
 -- replaying the timeline from the board with the test runner's own run
 -- (Parun.Scenario.replay), shown as a chosen seat sees it

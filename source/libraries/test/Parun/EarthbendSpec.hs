@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 701.66 EARTHBEND -- Parun.Engine.Earthbend, Effect.Earthbend's arm in
 -- Parun.Engine.Resolve.Effect (and the Binding.earthbentLand stamp it writes),

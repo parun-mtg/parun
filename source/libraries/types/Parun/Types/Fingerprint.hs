@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Fingerprint where
 
 import qualified Data.Word as Word

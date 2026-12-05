@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- | `parun test`'s command line, loosely parsed: each flag with its argument
 -- as given, checked only as 'Parun.Test.Config.fromFlags' reads it.
 module Parun.Test.Flag where

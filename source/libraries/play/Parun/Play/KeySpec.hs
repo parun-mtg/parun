@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Play.KeySpec where
 
 import qualified Data.ByteString as ByteString

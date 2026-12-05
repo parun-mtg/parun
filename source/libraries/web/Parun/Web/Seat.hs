@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What a game's page keeps between request lines (Parun.Browser.Hotseat):
 -- the seat its screen faces, what each seat has seen and been asked, and
 -- the clocks.

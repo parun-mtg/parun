@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.WatchedAbility where
 
 import qualified Parun.Types.ChapterMoment as ChapterMoment

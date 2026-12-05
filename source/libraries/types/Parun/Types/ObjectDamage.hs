@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ObjectDamage where
 
 import qualified Parun.Types.DamageDirection as DamageDirection

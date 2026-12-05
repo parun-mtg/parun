@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AbilityKind where
 
 -- | CR 605.1a's classification of one ACTIVATED ability, as a cost adjustment

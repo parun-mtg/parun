@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Polarity where
 
 -- | Which way an effect bears on what a target slot holds, as the playout

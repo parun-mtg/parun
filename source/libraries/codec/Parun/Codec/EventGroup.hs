@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.EventGroup where
 
 import qualified Parun.JsonCodec.Codec as Codec

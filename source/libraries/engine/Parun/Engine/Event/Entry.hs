@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- What an entry carries besides its move: stored entry effects, auras seated
 -- as they enter, CR 607 payments a copy loses, and sacrifices owed on entry.
 module Parun.Engine.Event.Entry where

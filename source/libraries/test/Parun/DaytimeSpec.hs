@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Daytime (CR 732, "Day and Night", and CR 702.145's
 -- daybound and nightbound), the CR 502.2 turn-based action Parun.Engine.Engine

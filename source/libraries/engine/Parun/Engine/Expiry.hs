@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 
 -- CR 611.2: the life cycle of a stored effect's duration. The ONLY module that
 -- may case on Parun.Types.Expiry -- the standing Parun.Engine.Resolve has over

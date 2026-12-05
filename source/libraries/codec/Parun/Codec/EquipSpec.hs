@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.EquipSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))

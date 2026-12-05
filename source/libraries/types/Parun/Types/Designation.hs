@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Designation where
 
 -- | A designation A PERMANENT can have and nothing else about it: CR 702.112b's

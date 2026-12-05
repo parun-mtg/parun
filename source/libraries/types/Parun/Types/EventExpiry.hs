@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EventExpiry where
 
 import qualified Parun.Types.DurationEvent as DurationEvent

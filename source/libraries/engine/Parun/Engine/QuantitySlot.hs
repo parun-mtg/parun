@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Every slot NAME a Parun.Types.Quantity carries: the reads and the rename,
 -- each Parun.Engine.Children.quantityChildren run with the visitors it has an
 -- opinion about. Structural only -- nothing here touches a GameState, which

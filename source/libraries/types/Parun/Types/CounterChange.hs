@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounterChange where
 
 import qualified Numeric.Natural as Natural

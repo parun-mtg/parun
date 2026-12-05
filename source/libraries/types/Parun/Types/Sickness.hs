@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Sickness where
 
 import qualified Parun.Types.PlayerId as PlayerId

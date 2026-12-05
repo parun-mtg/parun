@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DiscardMatch where
 
 import qualified Parun.Types.DiscardCause as DiscardCause

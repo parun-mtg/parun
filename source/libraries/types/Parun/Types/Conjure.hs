@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Conjure where
 
 import qualified Parun.Types.CardSelection as CardSelection

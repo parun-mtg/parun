@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ZoneScope where
 
 import qualified Parun.Types.PlayerId as PlayerId

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Slug where
 
 import qualified Data.Char as Char

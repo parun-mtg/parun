@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.BlockStatus where
 
 -- | CR 509.1h: the status the declaration of blockers confers on an attacking

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AlternativeActivationCost where
 
 import qualified Parun.Types.Cost as Cost

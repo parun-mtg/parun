@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.GrantLookAtExiled where
 
 import qualified Parun.Types.ObjectRef as ObjectRef

@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Trigger over keyword triggers on attacking and on other creatures
 -- (CR 702): frenzy, exalted, mentor, training, decayed, provoke, evolve, and

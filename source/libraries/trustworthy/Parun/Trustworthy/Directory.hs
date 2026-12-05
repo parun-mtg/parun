@@ -1,4 +1,7 @@
 {-# LANGUAGE Trustworthy #-}
+-- A wrapper is inferred Unsafe by design. With -Wsafe off, -Wtrustworthy-safe
+-- flags one whose module has since turned Safe.
+{-# OPTIONS_GHC -Wno-safe -Wno-unsafe #-}
 
 -- | The filesystem operations Parun uses from @System.Directory@, which its
 -- package does not mark Safe. Trustworthy because each is an ordinary 'IO'

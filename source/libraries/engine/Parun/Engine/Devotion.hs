@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Engine.Devotion where
 
 import qualified Numeric.Natural as Natural

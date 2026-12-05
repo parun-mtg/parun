@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SacrificeAnyNumber where
 
 import qualified Parun.Types.CounterKind as CounterKind

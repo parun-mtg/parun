@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.SemigroupSpec where
 
 import qualified GHC.Stack as Stack

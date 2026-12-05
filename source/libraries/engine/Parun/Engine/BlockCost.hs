@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 509.1b / 509.1d / 613.11: the continuous effects that make BLOCKING COST
 -- something. One of the modules on the axis CR 613.11 reaches past the layer
 -- system (alongside Parun.Engine.PlayerEffect, Parun.Engine.BlockRequirement,

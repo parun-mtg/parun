@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Trait where
 
 import qualified Parun.Codec.CardType as CardType

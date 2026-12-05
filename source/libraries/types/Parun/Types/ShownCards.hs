@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ShownCards where
 
 -- | CR 401.5 / 400.2 / 708.5: which of a player's hidden cards a standing grant

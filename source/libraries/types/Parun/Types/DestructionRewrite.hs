@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DestructionRewrite where
 
 import qualified Data.Sequence as Seq

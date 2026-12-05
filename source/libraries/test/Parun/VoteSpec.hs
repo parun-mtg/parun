@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- CR 701.38's vote: Parun.Engine.Resolve.Arms.Zones's Effect.Vote arm, the
 -- Parun.Types.Vote payload it reads, Prompt.ChooseVote over each kind of listed

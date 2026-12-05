@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ModeMemory where
 
 -- | How long a modal instruction remembers the modes chosen for it, barring

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AmassKind where
 
 import qualified Parun.Types.Subtype as Subtype

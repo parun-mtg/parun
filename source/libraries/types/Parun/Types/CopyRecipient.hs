@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CopyRecipient where
 
 -- | Which object an "as" copy effect (Parun.Types.AsCopy) makes a copy.

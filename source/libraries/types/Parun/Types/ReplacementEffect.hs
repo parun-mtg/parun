@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ReplacementEffect where
 
 import qualified Parun.Types.AttachR as AttachR

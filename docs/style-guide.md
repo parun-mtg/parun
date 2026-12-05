@@ -11,7 +11,7 @@ deliberate deviation from one is suppressed with ast-grep's
 `-- ast-grep-ignore: RULE` comment and defended in review. What follows is what
 neither tool can state, or cannot state in full. Code compiles under
 `-Weverything -Werror` (`pedantic`), less the `-Wno-*` list in `parun.cabal`'s
-`common library` stanza.
+`common warnings` stanza.
 
 ## Modules and imports
 

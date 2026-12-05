@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ColorlessOption where
 
 -- | CR 105.2c: whether a choice of colours also offers colorless, which is no

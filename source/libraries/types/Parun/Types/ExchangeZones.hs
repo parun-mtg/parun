@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ExchangeZones where
 
 import qualified Parun.Types.PlayerRef as PlayerRef

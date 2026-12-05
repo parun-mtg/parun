@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.PlayerEffect over effects that permit playing (CR 305.2, CR
 -- 601.3): extra land drops, flash and graveyard casting from Vedalken Orrery to

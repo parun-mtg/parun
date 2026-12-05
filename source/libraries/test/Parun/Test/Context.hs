@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- | What a `parun test` run works with: its config, and what the config
 -- leaves to the run's surroundings.
 module Parun.Test.Context where

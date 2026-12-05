@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ActivationCriteria where
 
 import qualified Parun.Types.AbilityKind as AbilityKind

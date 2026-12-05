@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RemovePlayerCounters where
 
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind

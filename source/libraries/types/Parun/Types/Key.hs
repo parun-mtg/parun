@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Key where
 
 import qualified Data.Sequence as Seq

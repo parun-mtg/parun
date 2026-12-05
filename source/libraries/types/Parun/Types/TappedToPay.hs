@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TappedToPay where
 
 import qualified Parun.Types.KeywordFamily as KeywordFamily

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.RestrictedAction where
 
 import qualified Parun.Codec.Designation as Designation

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ProductionTag where
 
 import qualified Parun.Types.CardType as CardType

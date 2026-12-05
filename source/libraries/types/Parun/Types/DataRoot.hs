@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DataRoot where
 
 -- | The directory holding the data parun reads: cards, decks, formats,

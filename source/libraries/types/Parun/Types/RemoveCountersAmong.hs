@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RemoveCountersAmong where
 
 import qualified Parun.Types.Keyword as Keyword

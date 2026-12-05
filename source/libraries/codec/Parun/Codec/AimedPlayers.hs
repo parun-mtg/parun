@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.AimedPlayers where
 
 import qualified Parun.Codec.PlayerId as PlayerId

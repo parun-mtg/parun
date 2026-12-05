@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Again where
 
 import qualified Parun.Codec.PlayerRef as PlayerRef

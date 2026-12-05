@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AffectPlayers where
 
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers

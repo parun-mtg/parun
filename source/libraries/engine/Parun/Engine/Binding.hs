@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Engine.Binding where
 
 import Control.Monad ((<=<))

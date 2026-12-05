@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers the VM core: Parun.Types.Program (the suspension interpreter),
 -- Parun.Engine.Quantity (numeric evaluation) and Parun.Engine.Star (CR 208.2's

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 314, scheme cards: which objects are schemes, and which are ongoing.
 --
 -- A card type and not a format, Parun.Engine.Vanguard's posture: the archenemy

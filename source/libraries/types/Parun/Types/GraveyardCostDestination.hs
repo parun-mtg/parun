@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.GraveyardCostDestination where
 
 -- | Where Parun.Types.MoveCardsFromGraveyard puts the cards it moves, and

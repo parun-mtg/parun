@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EquipTarget where
 
 -- | What an equip ability attaches its Equipment to. Not a Bool, for

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.TriggerFrequency where
 
 import qualified Parun.JsonCodec.Arm as Arm

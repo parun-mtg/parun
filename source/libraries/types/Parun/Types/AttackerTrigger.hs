@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackerTrigger where
 
 import qualified Parun.Types.AttackCompany as AttackCompany

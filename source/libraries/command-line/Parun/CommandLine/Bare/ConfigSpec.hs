@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.CommandLine.Bare.ConfigSpec where
 
 import qualified Control.Exception as Exception

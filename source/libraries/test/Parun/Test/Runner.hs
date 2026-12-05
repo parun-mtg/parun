@@ -1,4 +1,6 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- | A test runner on boot libraries alone. It collects the cases a
 -- 'Spec.Spec' registers, shuffles them, runs them on a pool of one worker per

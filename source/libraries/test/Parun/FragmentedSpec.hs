@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Fragmented and its call in Parun.Engine.Engine.priorityLoop:
 -- CR 733.3's fragmented loop, out of two synthetic printings -- Synthetic Self

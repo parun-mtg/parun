@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Play.Match: a match's games, each saved game replayed, and the
 -- tally.
 module Parun.MatchSpec where

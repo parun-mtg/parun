@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Timed where
 
 import qualified Parun.Types.Entry as Entry

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SetPowerToughness where
 
 -- | CR 707.9b's copy exception: the power and toughness the copy takes instead

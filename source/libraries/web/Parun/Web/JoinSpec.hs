@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Web.JoinSpec where
 
 import qualified Data.Map.Strict as Map

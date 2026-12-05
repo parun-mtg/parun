@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 701.35: detain, the keyword action that forbids a permanent three things at
 -- once -- attacking, blocking, and having its activated abilities activated --
 -- until the next turn of the detaining spell or ability's controller.

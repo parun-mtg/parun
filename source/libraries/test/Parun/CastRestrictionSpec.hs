@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Cast over restrictions on casting (CR 601.2, CR 601.3): printed
 -- restrictions, flash timing, split cards and fuse, Victor Mancha, and the

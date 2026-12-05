@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ManaWindow where
 
 import qualified Parun.Types.GameState as GameState

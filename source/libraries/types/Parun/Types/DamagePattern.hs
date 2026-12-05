@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DamagePattern where
 
 import qualified Parun.Types.ComparedTo as ComparedTo

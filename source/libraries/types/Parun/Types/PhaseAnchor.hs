@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PhaseAnchor where
 
 -- | CR 500.8: the phase an effect adds phases directly after.

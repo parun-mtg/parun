@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.MayPass where
 
 -- | How a "may" asked of several seats is put to them (Parun.Types.Optionality).

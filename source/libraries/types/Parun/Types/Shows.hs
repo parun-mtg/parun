@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Shows where
 
 import qualified Parun.Types.Audience as Audience

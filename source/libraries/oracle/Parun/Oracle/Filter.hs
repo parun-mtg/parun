@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Filters (Parun.Types.Filter) as the noun phrases Oracle text describes
 -- objects with: "nonblack creature", "creatures without flying", "artifact or
 -- enchantment".

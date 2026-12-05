@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 702.179, "start your engines!": speed as a per-player resource, the
 -- state-based action that starts it (CR 704.5aa) and the inherent triggered
 -- ability that raises it (CR 702.179d).

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TimeTravelChoice where
 
 -- | CR 701.56a's per-object half of time travel: "put a time counter on it or

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ReturnEnding where
 
 import qualified Parun.Codec.EventGroup as EventGroup

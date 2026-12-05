@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The helpers applyOneEffect's arms share that never recurse into resolving an
 -- effect, split out of Parun.Engine.Resolve.Effect so the arm modules compile
 -- against them in parallel.

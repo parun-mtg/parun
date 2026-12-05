@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ArrivalEnd where
 
 import qualified Parun.Codec.LibraryPosition as LibraryPosition

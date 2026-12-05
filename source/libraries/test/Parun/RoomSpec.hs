@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 709.5's Room cards end to end: Parun.Types.Layout's Room arm and the
 -- Parun.Engine.Card functions that read it (CR 709.4's combined view, CR 709.3's

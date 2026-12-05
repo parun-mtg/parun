@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 721 end to end: Parun.Types.Layout's Omen arm, the Parun.Engine.Card
 -- arms that read it (CR 721.4's normal-characteristics view and CR 721.3's

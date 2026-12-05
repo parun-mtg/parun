@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ManaSpecification where
 
 import qualified Parun.Types.ManaType as ManaType

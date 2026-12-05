@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The CostAmount a cost component carries, and CR 601.2b's substitution of an
 -- announced value into it: below Parun.Engine.Cost so that Parun.Engine.Mana,
 -- which that module imports, can price a route at an announced count too.

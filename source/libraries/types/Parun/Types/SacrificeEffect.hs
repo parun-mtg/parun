@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SacrificeEffect where
 
 import qualified Parun.Types.ObjectRef as ObjectRef

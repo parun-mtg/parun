@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackTargetKind where
 
 -- | Which of CR 506.3's three attackable things an announcement names, with the

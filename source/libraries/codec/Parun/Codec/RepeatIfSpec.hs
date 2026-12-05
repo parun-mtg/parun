@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.RepeatIfSpec where
 
 import qualified Data.Sequence as Seq

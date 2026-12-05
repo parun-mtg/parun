@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Reads scenarios from disk: data/scenarios, and any file a caller names.
 module Parun.Scenario.Load where
 

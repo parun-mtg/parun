@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 701.27 transform end to end: Parun.Types.Layout's Transforming arm
 -- and the three Parun.Engine.Card functions that read it (CR 712.6a/712.6c's

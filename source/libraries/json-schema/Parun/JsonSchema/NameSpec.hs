@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.JsonSchema.NameSpec where
 
 import qualified Data.Text as Text

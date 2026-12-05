@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TimesHappened where
 
 import qualified Parun.Types.Happening as Happening

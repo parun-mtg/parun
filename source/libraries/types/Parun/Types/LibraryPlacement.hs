@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LibraryPlacement where
 
 import qualified Parun.Types.ArrangedArrival as ArrangedArrival

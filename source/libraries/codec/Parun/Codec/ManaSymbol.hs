@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ManaSymbol where
 
 import qualified Parun.Codec.Color as Color

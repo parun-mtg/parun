@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ControlSpan where
 
 -- | Which stretch of the controlled player's time a scheduled control covers:

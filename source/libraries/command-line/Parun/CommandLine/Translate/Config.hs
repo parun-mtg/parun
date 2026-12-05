@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What `parun translate`'s command line asks for.
 module Parun.CommandLine.Translate.Config where
 

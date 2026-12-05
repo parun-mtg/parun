@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ParityOperand where
 
 import qualified Parun.Codec.Parity as Parity

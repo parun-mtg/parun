@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Random bytes from @getentropy@, on WASI, which has no device files.
 module Parun.Entropy.Draw where
 

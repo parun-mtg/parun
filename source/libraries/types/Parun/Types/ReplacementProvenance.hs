@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ReplacementProvenance where
 
 -- | Where a permanent's replacement effect came from: its card's own text, or a

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ControlClock where
 
 -- | How far one player's CR 702.30a window has run on a permanent they came to

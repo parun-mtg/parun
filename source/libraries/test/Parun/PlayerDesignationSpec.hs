@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers: Parun.Engine.PlayerDesignation (CR 702.131 ascend), the settle pass
 -- Parun.Engine.Engine runs it from, and Parun.Types.Player's designations
 -- field. Ascend's and storied's grants and thresholds are the scenarios under

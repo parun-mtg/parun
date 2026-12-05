@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounterName where
 
 import qualified Data.Text as Text

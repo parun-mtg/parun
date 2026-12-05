@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Saga, rule 715: the chapter ability CR 715.2b writes out,
 -- the lore counter CR 715.3a makes a Saga enter with, the turn-based action CR

@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Play.Search, Parun.Play.Polarity, Parun.Engine.Engine.resumePriority and
 -- Parun.Engine.Engine.resumeTurnBasedAction: a sampled world, a restarted

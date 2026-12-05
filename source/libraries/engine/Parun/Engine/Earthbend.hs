@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.66, "earthbend N": the whole of the keyword action, as the three
 -- instructions rule 701.66a spells it out as.
 --

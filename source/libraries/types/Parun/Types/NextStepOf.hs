@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.NextStepOf where
 
 import qualified Parun.Types.Phase as Phase

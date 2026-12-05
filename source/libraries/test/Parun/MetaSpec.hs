@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Play.Meta and Parun.Play.Command.parseMeta: a meta file, a
 -- deck's matchups against it over shared seeds, and the report's rates and
 -- intervals.

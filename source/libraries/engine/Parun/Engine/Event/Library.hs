@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Shuffling, reordering and scrying a library (CR 701.24, 701.22).
 module Parun.Engine.Event.Library where
 

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ManifestedDread where
 
 import qualified Data.Sequence as Seq

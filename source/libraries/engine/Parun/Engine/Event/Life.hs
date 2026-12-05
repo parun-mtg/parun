@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Life gained, lost and paid as events (CR 119), below the loop that settles
 -- how much.
 module Parun.Engine.Event.Life where

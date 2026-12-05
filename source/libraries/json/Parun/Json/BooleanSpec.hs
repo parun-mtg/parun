@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Json.BooleanSpec where
 
 import qualified Data.Text as Text

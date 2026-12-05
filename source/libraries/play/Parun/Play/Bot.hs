@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 
 -- | The random bot: a seat that picks among what each prompt offers, each
 -- option equally likely, and never reads its view of the game.

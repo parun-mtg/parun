@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.72, "assimilate": the whole of the keyword action, as the
 -- instructions rules 701.72a and 701.72b spell it out as.
 --

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.CommandLine.Deck.FlagSpec where
 
 import qualified Control.Exception as Exception

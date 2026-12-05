@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ObjectId where
 
 import qualified Data.Word as Word

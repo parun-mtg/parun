@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ObjectRef where
 
 import qualified Data.List.NonEmpty as NonEmpty

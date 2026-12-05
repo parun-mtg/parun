@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Batching where
 
 -- | CR 603.2c: whether a trigger event is each occurrence or the whole

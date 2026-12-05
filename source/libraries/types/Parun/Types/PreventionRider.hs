@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PreventionRider where
 
 import qualified Data.Map as Map

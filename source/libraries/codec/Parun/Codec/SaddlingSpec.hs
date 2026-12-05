@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.SaddlingSpec where
 
 import qualified Data.Set as Set

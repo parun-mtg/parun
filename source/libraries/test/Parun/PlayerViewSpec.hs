@@ -1,5 +1,7 @@
 -- Pattern matching on Parun.Types.Prompt, a GADT, in an answerer below.
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.PlayerView: what one seat's view of a game shows, and
 -- that nothing it may not see reaches the encoded view.

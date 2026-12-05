@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Reading a request's offer: the options it lists and the names a client
 -- shows them by, from the seat's view. Shared by every client of the line
 -- protocol; how a client asks and reads an answer is its own.

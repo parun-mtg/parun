@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Vanguard where
 
 -- | CR 313.6 \/ 313.7: the two modifiers a vanguard card prints in its lower

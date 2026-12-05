@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The Elm architecture: a model, a pure update and a pure view. The page
 -- runs one through dispatch, applying the patches it returns to the DOM; all
 -- of that but the patching is pure, so an app is tested natively.

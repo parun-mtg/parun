@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.EntryPrice where
 
 import qualified Parun.Codec.ExiledToGraveyard as ExiledToGraveyard

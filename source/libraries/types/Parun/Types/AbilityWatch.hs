@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AbilityWatch where
 
 import qualified Parun.Types.PlayerRelation as PlayerRelation

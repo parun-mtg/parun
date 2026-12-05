@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Measure where
 
 -- | A numeric characteristic read off an object's projected view

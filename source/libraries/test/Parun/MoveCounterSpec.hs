@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Resolve's Effect.MoveCounters arm -- CR 122.5's move of
 -- counters from one object onto a second, and the atomicity that makes it one

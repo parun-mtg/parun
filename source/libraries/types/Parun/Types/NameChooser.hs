@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.NameChooser where
 
 -- | Whose CR 201.4 chosen name Filter.HasChosenName compares the candidate

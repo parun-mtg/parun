@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EndTurnSignal where
 
 -- | CR 725.1 / CR 725.2: whether an effect has ended the turn, or the combat

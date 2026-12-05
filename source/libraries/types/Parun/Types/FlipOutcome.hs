@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.FlipOutcome where
 
 -- | CR 705.2: how a called coin flip came out for the player who called it.

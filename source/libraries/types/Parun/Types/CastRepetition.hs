@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CastRepetition where
 
 import qualified Parun.Types.TotalCap as TotalCap

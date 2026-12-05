@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Features where
 
 -- | The generic features of one player's position the search bot

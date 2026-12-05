@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.NumberFloor where
 
 -- | What a Prompt.ChooseNumber's floor means to its answer.

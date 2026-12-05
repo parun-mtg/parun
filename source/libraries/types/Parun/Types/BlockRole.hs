@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.BlockRole where
 
 -- | CR 506.3: which side of combat a creature stands on -- attacking, or

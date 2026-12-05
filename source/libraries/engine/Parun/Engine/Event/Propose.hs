@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Typed doors that settle one proposed event through the CR 616.1 loop and
 -- answer what happened: untapping, a player's counters, a life gain, damage's
 -- counter loss, a step or phase beginning, a die roll and a won or lost flip.

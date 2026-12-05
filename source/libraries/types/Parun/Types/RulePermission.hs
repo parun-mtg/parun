@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RulePermission where
 
 import qualified Parun.Types.Affected as Affected

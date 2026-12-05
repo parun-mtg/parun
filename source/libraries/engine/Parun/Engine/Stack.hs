@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Engine.Stack where
 
 import qualified Control.Monad as Monad

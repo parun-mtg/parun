@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Random bytes from @/dev/urandom@, on POSIX.
 module Parun.Entropy.Draw where
 

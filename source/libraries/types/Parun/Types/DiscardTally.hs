@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DiscardTally where
 
 import qualified Parun.Types.DiscardWay as DiscardWay

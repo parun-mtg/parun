@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Check where
 
 import qualified Parun.Types.AttackersAre as AttackersAre

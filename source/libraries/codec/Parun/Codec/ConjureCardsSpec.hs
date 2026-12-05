@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ConjureCardsSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))

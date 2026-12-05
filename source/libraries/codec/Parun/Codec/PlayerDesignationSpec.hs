@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PlayerDesignationSpec where
 
 import qualified GHC.Stack as Stack

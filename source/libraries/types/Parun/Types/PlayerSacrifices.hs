@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerSacrifices where
 
 import qualified Parun.Types.Filter as Filter

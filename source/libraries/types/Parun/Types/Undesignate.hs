@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Undesignate where
 
 import qualified Parun.Types.Designation as Designation

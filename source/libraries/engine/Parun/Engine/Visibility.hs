@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What one player may see of one object (CR 400.2). The one place that asks;
 -- each later source of visibility joins as a term of sees.
 module Parun.Engine.Visibility where

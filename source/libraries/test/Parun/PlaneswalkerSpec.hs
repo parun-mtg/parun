@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 306, the planeswalker card type, across the seven modules it reaches:
 -- Parun.Engine.Projection's intrinsic CR 306.5b enters-with replacement and

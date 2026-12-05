@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 
 -- | Chance: every random prompt answered from the generator.
 module Parun.Play.Chance where

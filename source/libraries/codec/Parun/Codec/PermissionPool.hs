@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PermissionPool where
 
 import qualified Parun.Codec.ExiledPile as ExiledPile

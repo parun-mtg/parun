@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Rule 709.5 in the one voice the rest of the engine cannot supply for itself:
 -- CR 116.2m's special action that pays a locked door's mana cost to open it,
 -- plus CR 709.5c's locked/unlocked derivation, which the special action and the

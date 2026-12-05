@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.JsonPointer.PointerSpec where
 
 import qualified Data.Text as Text

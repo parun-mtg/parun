@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Replacement over damage prevention (CR 615) and the prevention
 -- shields' referents (CR 609.7): step skipping, the shield cards from Mending

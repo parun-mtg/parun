@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Replacement over damage rewrites (CR 615.5 through 615.13, CR
 -- 614.9 redirection): the amount-capping and counted shields from Divine

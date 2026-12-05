@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 702.122 crew -- Parun.Types.Keyword's Crew arm, the ability
 -- Parun.Engine.Keyword.crew mints from it and the route

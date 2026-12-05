@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CostSubject where
 
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Persona where
 
 -- | What the search bot (Parun.Play.Search) values in a position, named for

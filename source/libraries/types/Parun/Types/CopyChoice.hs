@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CopyChoice where
 
 -- | What Parun.Types.OfferNamedCopy offers of the copies it makes.

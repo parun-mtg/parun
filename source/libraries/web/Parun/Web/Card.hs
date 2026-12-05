@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A card as the board draws it: a tile coloured by the object's colours,
 -- with its name, cost, type line, power and toughness and status, and the
 -- sheet a tapped tile opens, with its Oracle text and what the seat may do

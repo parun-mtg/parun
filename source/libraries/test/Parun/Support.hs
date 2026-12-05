@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Cross-cutting test fixtures, answerers, and assertions shared by two or more
 -- spec modules -- the test suite's prelude. Imported "qualified ... as S"

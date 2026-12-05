@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Exceptions.AssertionFailed where
 
 import qualified Control.Exception as Exception

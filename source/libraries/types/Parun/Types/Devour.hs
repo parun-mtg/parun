@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Devour where
 
 import qualified Parun.Types.DevourCount as DevourCount

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LifeLossCause where
 
 -- | CR 120.4c / 119.3: how a life loss came about -- the one grain a replacement

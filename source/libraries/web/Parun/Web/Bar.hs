@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The top bar of every screen but the game's (#9421): the logo and the
 -- name, the client's sections, and the settings, which the game's turn bar
 -- carries instead.

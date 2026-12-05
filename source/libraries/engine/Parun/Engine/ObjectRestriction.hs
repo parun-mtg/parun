@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 101.2 / 613.11: the continuous effects that FORBID a permanent one game
 -- action -- a sacrifice (CR 701.21a), being turned face up (CR 708), phasing
 -- in (CR 702.26c), transforming (CR 701.27a) or gaining a designation (CR

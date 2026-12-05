@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.TopOfLibrarySpec where
 
 import qualified Data.Either as Either

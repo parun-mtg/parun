@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerControl where
 
 import qualified Parun.Types.ControlDuration as ControlDuration

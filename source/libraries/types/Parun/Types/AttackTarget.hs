@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackTarget where
 
 import qualified Parun.Types.ObjectId as ObjectId

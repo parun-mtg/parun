@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- | CR 901, the Planechase variant: Parun.Engine.Planechase and Parun.Engine.Plane,
 -- with Parun.Types.Action's RollPlanarDie, Parun.Types.TriggerCondition's

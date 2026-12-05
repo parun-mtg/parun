@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttachRestriction where
 
 import qualified Parun.Types.Affected as Affected

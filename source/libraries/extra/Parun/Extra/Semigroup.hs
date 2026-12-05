@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.Semigroup where
 
 -- | Surround a value with a prefix and suffix.

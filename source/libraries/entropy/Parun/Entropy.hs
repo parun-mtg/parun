@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Random bytes from the operating system's cryptographically secure
 -- generator. 'Draw.draw' is per platform, picked by @parun.cabal@.
 module Parun.Entropy where

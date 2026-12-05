@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChangeCount where
 
 -- | How many of a stack object's targets Parun.Types.ChangeTargets changes (CR

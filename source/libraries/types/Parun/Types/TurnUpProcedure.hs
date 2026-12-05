@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TurnUpProcedure where
 
 -- | WHICH of CR 708.7's turn-face-up procedures a player is taking. Four rules

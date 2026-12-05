@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 309 and CR 701.49: dungeon cards, the venture marker, and venturing into
 -- the dungeon.
 --

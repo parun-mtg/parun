@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.Int where
 
 import qualified Data.Bits as Bits

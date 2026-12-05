@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Copies where
 
 import qualified Parun.JsonCodec.Arm as Arm

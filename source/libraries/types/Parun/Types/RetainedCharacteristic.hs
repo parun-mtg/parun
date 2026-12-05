@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RetainedCharacteristic where
 
 -- | CR 707.9c: a characteristic a copy effect does not copy, the copy retaining

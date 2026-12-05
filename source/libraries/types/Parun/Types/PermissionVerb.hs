@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PermissionVerb where
 
 -- | CR 601.3 / 305.1: what a CR 601.3 permission lets a player do with a card it

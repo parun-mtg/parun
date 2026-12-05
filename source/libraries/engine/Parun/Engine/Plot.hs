@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Rule 702.170 in the one voice the rest of the engine cannot supply for itself:
 -- CR 116.2k's special action that pays a card's plot cost to exile it from a
 -- hand or, under CR 702.170f, the zone an effect names, and the stamp that makes

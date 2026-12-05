@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.KeywordCostPart where
 
 -- | The part of a rule-702 keyword's cost that an effect can forbid a creature

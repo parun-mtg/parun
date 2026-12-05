@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 715, Saga cards: the chapter ability (CR 715.2), the lore counter a Saga
 -- enters with (CR 715.3a), the turn-based action that advances it (CR 505.4 /
 -- 703.4f / 715.3c) and the state-based action that sacrifices it once its story

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.StackObjectKind where
 
 -- | Which of CR 601.2c's announcement roads put an object on the stack: a spell

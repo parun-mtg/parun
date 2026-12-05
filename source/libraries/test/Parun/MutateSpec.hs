@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 702.140's mutate and CR 731's merged permanents: Parun.Types.Keyword's
 -- Mutate arm, the target slot and cost Parun.Engine.Keyword mints from it,

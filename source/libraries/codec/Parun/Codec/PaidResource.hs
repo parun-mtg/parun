@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PaidResource where
 
 import qualified Parun.JsonCodec.Arm as Arm

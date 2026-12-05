@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.StickerKind where
 
 -- | CR 123.1: the four kinds of sticker. A classification the closed half

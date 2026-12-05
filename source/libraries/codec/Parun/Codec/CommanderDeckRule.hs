@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CommanderDeckRule where
 
 import qualified Parun.Codec.Filter as Filter

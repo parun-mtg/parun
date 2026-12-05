@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SearchMethod where
 
 -- | How the search bot (Parun.Play.Search) spends its playouts at a

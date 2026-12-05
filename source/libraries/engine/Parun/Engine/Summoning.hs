@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 302.6 (the "summoning sickness" rule) and the haste exemptions that relax
 -- it. One predicate, three readers: Parun.Engine.Combat asks it before attacking
 -- (CR 702.10b), Parun.Engine.Activate before a {T} activated ability and

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.MutateSide where
 
 -- | CR 702.140c: which side of the target creature a mutating creature spell is

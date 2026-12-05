@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.DiscardSubject where
 
 import qualified Parun.Codec.PlayerActsOn as PlayerActsOn

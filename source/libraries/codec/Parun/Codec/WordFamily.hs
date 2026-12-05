@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.WordFamily where
 
 import qualified Parun.JsonCodec.Arm as Arm

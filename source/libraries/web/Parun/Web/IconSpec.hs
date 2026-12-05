@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Web.IconSpec where
 
 import qualified Control.Monad as Monad

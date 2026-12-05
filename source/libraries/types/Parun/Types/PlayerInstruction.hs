@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerInstruction where
 
 -- | What a player is instructed to do some number of times, as

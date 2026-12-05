@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.JoinAttack where
 
 import qualified Parun.Types.ObjectRef as ObjectRef

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Text with its symbols drawn: the brace-delimited ones ({G}, {2}, {T},
 -- {W/U}, CR 107) and loyalty costs ([+1], CR 107.7), each in Parun's own
 -- drawings, its own text kept as its tooltip and read aloud as words.

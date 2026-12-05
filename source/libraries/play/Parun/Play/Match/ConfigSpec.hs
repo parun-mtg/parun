@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Play.Match.ConfigSpec where
 
 import qualified Control.Exception as Exception

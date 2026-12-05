@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DealtDamage where
 
 import qualified Parun.Types.CardType as CardType

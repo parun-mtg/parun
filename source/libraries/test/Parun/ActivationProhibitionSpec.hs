@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 602.2 / CR 101.2's ACTIVATION PROHIBITION --
 -- Parun.Types.ActivationProhibition, the answer Parun.Engine.ActivationProhibition

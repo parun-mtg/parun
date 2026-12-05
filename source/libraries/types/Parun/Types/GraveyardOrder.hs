@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.GraveyardOrder where
 
 -- | A player's standing declaration whether the order of cards put into their

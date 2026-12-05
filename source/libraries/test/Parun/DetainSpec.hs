@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 701.35 DETAIN -- Parun.Engine.Detain, the Object.detainedUntil field
 -- it writes, Effect.Detain's arm in Parun.Engine.Resolve, and the three gates that

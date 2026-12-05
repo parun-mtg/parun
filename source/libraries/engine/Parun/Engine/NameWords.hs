@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 123.6a: the words of a name as name stickers count them, and CR
 -- 123.6d-e's letter and vowel reads. Pure text, no game state.
 module Parun.Engine.NameWords where

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Cards outside the game (CR 400.11) and the roads that bring one in.
 module Parun.Engine.Event.Outside where
 

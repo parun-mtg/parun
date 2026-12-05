@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.FaceDownReason where
 
 -- | CR 708.6: what a player must know about each of their face-down objects

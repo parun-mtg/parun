@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A line protocol request as a page: the seat's board, what it is asked,
 -- and an answer built from taps. Each kind of question the scenarios reach has
 -- its own form (Parun.WebQuestionSpec's corpus case is the proof); any other

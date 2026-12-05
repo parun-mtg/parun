@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ControllerGrant where
 
 -- | What a permanent's Modification.GrantsController gives the player who

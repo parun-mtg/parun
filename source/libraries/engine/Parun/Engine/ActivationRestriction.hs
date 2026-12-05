@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 602.5: the reader of Parun.Types.ActivationRestriction -- does every clause
 -- of an ability's printed "activate only ..." rider permit activating it right
 -- now?

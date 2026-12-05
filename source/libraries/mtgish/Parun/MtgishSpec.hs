@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Covers Parun.Mtgish and Parun.Mtgish.Node on small committed mtgish ASTs,
 -- each a line of mtgish's data/mtgish.lines.json (MIT) with its card's
 -- Oracle text from MTGJSON.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The turn-scoped event log (CR 608.2i) and its simultaneity brackets (CR
 -- 608.2f, 704.3): the single append point every event goes through.
 module Parun.Engine.Event.Record where

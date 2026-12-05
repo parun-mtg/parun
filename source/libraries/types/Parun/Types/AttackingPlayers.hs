@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackingPlayers where
 
 import qualified Parun.Types.PlayerRelation as PlayerRelation

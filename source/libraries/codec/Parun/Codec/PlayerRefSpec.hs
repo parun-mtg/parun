@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PlayerRefSpec where
 
 import qualified Data.Either as Either

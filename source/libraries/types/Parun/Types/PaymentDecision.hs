@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PaymentDecision where
 
 -- | CR 118.12a: a player's answer to a cost a resolving spell or ability offers

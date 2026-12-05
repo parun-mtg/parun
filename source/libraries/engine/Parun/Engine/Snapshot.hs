@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- One GameState's shared reads, taken once and handed to every question an
 -- enumeration asks of it: the whole-board projection (#200, #716), the
 -- off-battlefield one, the control-grant walk, the CR 101.2 prohibition sets a cost gate reads per

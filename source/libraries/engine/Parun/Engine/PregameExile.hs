@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Facts about CR 607.2n's exile before the shuffle that more than one reader
 -- needs: deck legality before a game, and a game rebuilt from cards.
 module Parun.Engine.PregameExile where

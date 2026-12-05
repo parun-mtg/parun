@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Legality where
 
 -- | A card's standing in a format's pool, where the pool has the card at all;

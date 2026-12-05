@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.InterveningCheck where
 
 -- | When a triggered ability's condition (Parun.Types.TriggeredAbility.intervening)

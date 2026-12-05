@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 807's Grand Melee variant -- Parun.Engine.Setup.randomSeating
 -- (CR 807.3), Parun.Engine.GrandMelee's setUp and

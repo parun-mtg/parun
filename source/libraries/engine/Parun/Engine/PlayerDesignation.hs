@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 702.131 ascend and CR 702.195 storied: two keywords whose whole content is
 -- a rest-of-game mark on a PLAYER, and the checks that grant each.
 --

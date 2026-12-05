@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The copy effects an entry or a turn face up applies (CR 707), and the
 -- copiable snapshots they read.
 module Parun.Engine.Event.Copy where

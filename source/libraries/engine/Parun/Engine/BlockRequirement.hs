@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 509.1c / 613.11: the continuous effects that REQUIRE a block. One of the
 -- modules on the axis CR 613.11 reaches past the layer system, alongside
 -- Parun.Engine.PlayerEffect (which answers rules questions about a PLAYER).

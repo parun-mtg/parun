@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TriggerEntry where
 
 import qualified Parun.Types.Card as Card

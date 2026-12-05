@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Daytime where
 
 -- | CR 732.1: "Day and night are designations that the game itself can have."

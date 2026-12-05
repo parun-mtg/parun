@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.MoveThisFrom where
 
 import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination

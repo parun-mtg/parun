@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The deck builder: a deck made from a card pool, searched as it is
 -- typed, checked as it changes, and saved as a deck list.
 module Parun.Web.Builder where

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackOption where
 
 -- | CR 806.2b: which attack option a game uses -- "exactly one of the attack

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Audience where
 
 -- | CR 401.5 / 400.2: who a standing grant shows a player's cards to.

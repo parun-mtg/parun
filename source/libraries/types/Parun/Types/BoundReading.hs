@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.BoundReading where
 
 -- | Which incarnation of a bound object Parun.Types.Scope's OverBound counts and

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Existence where
 
 -- | CR 400.7: whether an id still names an object in the game.

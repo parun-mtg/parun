@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.StatedFlip where
 
 import qualified Parun.Types.CoinFace as CoinFace

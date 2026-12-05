@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.BoundMeasure where
 
 import qualified Parun.Types.Measure as Measure

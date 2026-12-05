@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PayerGrouping where
 
 -- | How the players a CR 118.12 offer names pay it: each their own offer, or

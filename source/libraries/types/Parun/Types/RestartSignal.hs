@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RestartSignal where
 
 -- | CR 728.4: whether a restart has replaced the game underneath the control flow

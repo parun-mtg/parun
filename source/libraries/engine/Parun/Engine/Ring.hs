@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.54, "the Ring tempts you": the Ring-bearer designation, the emblem
 -- named The Ring, and the count of how often a player has been tempted.
 --

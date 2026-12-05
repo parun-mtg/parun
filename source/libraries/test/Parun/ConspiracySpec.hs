@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Conspiracy and the CR 315 readings its callers make:
 -- Parun.Engine.Setup's CR 315.2 placement and CR 315.3 restart hold,

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RevealTiming where
 
 -- | CR 121.8: when a draw-time reveal showed its card.

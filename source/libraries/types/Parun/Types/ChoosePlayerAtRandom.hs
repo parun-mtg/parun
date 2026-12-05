@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChoosePlayerAtRandom where
 
 import qualified Parun.Types.PlayerScope as PlayerScope

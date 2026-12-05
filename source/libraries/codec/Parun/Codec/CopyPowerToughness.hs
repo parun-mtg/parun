@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CopyPowerToughness where
 
 import qualified Parun.Codec.CharacteristicPT as CharacteristicPT

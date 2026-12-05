@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EntwineDecision where
 
 -- | CR 702.42a: a player's answer to entwine's offer of all modes for an

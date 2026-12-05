@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AddPhases where
 
 import qualified Parun.Types.ExtraPhase as ExtraPhase

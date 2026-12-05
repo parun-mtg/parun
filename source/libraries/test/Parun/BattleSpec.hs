@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Battle, rule 310: the defense a battle prints (CR 210.1 /
 -- 310.4a), the defense counters CR 310.4b makes it enter with, the protector CR

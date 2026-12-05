@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Reading an object's characteristics: the printed and copiable
 -- characteristics a projection starts from, the last-known view, control
 -- grants and the controller question. Sits below Parun.Engine.Projection,

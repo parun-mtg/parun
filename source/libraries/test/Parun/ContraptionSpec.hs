@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Unstable's Contraptions, from the Unstable FAQ since CR 701.45a leaves
 -- them out of the rules -- Parun.Engine.Contraption's assemble and crank,

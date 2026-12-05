@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The patches that bring the DOM from one view to the next. Event handlers
 -- never reach the DOM (the page dispatches each event through the current
 -- view, Html.handler), so a change to one alone patches nothing.

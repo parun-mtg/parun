@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DiscardCause where
 
 -- | CR 701.9a: why a discard happened. Carried by Parun.Types.GameEvent's Discarded

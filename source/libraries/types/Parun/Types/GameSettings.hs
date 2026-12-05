@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.GameSettings where
 
 import qualified Parun.Types.AttackOption as AttackOption

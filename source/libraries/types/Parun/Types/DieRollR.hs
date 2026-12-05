@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DieRollR where
 
 import qualified Parun.Types.ControllerRelation as ControllerRelation

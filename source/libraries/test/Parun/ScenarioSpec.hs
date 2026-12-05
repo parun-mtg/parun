@@ -1,4 +1,6 @@
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Scenario: what placing a board guarantees and what it does not,
 -- how an entry is keyed to a moment and matched to a prompt, when a check runs,

@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers Parun.Engine.Engine's match driver at whole-game scale: a game played
 -- from Setup through to a Result, asserted on the state it ends in. Anything
 -- that can be pinned on a hand-built board belongs in the spec for the

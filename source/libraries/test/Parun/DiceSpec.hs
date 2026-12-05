@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 706 ROLLING A DIE -- Parun.Types.RollDie, Effect.RollDie's arm in
 -- Parun.Engine.Resolve, and the Parun.Types.Prompt / Parun.Types.Response pair the

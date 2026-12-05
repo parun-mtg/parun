@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LetterCount where
 
 import qualified Numeric.Natural as Natural

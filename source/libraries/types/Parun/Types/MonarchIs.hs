@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.MonarchIs where
 
 import qualified Parun.Types.Label as Label

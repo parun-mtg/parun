@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ExcessDestination where
 
 -- | CR 120.4a: where the excess damage an effect would deal to a permanent goes

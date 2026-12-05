@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RequireAttack where
 
 import qualified Parun.Types.Duration as Duration

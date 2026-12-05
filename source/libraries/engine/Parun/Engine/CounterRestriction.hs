@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 101.2 / 122.6 / 613.11: the continuous effects that FORBID counters being put
 -- on an object. One of the modules on the axis CR 613.11 reaches past the layer
 -- system (alongside Parun.Engine.PlayerEffect, Parun.Engine.BlockRequirement,

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.GrantLookAtExiledSpec where
 
 import qualified Data.Text as Text

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ZonePair where
 
 import qualified Parun.Types.Zone as Zone

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 805.1 / 808.2 / 809 / 811.3: whether a game's seating
 -- (GameState.seating) is one its teams and emperors allow.
 module Parun.Engine.Seating where

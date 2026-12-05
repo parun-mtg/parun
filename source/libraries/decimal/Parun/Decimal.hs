@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Decimal where
 
 import qualified Data.Function as Function

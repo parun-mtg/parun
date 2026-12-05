@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.AimedPlayersSpec where
 
 import qualified Data.Text as Text

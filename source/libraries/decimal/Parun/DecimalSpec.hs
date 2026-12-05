@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.DecimalSpec where
 
 import qualified GHC.Stack as Stack

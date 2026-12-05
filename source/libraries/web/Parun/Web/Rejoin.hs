@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The screen a game with a guest shows once their connection drops
 -- (#9187), on either page: two codes swapped by hand again, as when the
 -- guest first joined (Parun.Web.Join), connect the pages anew, and the game

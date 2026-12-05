@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Web.HtmlSpec where
 
 import qualified Data.Sequence as Seq

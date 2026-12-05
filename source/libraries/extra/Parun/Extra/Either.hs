@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.Either where
 
 -- | Converts 'Right' into 'Just' and 'Left' into 'Nothing'.

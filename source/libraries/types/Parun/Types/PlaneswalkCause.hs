@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlaneswalkCause where
 
 -- | CR 701.31c: why a player would planeswalk, which Fixed Point in Time's "as a

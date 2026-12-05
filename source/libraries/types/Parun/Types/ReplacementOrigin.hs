@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ReplacementOrigin where
 
 -- | CR 614.15: whether a replacement effect is a SELF-REPLACEMENT effect or one

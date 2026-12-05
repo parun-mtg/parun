@@ -1,4 +1,7 @@
 {-# LANGUAGE Trustworthy #-}
+-- A wrapper is inferred Unsafe by design. With -Wsafe off, -Wtrustworthy-safe
+-- flags one whose module has since turned Safe.
+{-# OPTIONS_GHC -Wno-safe -Wno-unsafe #-}
 
 -- | The JavaScript values Parun's browser glue passes over the wasm backend's
 -- FFI, from @GHC.Wasm.Prim@, which its package does not mark Safe.

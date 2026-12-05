@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Aggregation where
 
 import qualified Parun.Types.DistinctOf as DistinctOf

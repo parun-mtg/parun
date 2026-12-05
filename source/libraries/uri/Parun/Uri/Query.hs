@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A URI's query (RFC 3986, section 3.4) as a form's fields: each
 -- key=value between ampersands, as a browser's URLSearchParams reads them.
 module Parun.Uri.Query where

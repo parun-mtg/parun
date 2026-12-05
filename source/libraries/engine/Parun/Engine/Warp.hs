@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 702.185b's designation in the one voice the rest of the engine cannot
 -- supply for itself: the stamp that makes an exiled card a WARPED one. Rule
 -- 702.185b defines it by provenance -- "a warped card in exile is one that was

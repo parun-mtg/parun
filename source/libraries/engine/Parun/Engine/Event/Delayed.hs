@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Arming and spending delayed triggers (CR 603.7), and the CR 603.2 match a
 -- permanent's condition makes against one event.
 module Parun.Engine.Event.Delayed where

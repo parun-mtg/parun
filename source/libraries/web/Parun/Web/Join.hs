@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The screen a link from a host opens (#9185): the guest picks a name
 -- (Parun.Web.Name) and their own deck in the browser the lobby shares
 -- (Parun.Web.DeckBrowser), sends back the reply code it makes, and once

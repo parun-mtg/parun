@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 module Parun.Test.RunnerSpec where
 
 import qualified Control.Concurrent as Concurrent

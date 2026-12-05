@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.DamageRecipient where
 
 import qualified Data.Typeable as Typeable

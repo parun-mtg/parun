@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.SeatViewSpec where
 
 import qualified Data.Map.Strict as Map

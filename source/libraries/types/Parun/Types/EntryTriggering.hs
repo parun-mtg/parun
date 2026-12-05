@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EntryTriggering where
 
 -- | How an effect changes the triggering of the abilities it reaches

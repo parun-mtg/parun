@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounteringTrigger where
 
 import qualified Parun.Types.CounteredKind as CounteredKind

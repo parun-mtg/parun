@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The web client's Decks screen (#9430): the decks saved in this browser
 -- and the shipped ones, browsed as the lobby browses them
 -- (Parun.Web.DeckBrowser); the one selected detailed beside them, with the

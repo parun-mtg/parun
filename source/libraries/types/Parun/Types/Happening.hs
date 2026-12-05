@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Happening where
 
 import qualified Parun.Types.AbilityAct as AbilityAct

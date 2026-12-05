@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PutCountersFrom where
 
 import qualified Parun.Types.CounterKind as CounterKind

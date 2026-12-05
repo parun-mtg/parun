@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TriggerLimit where
 
 import qualified Parun.Types.SpentOn as SpentOn

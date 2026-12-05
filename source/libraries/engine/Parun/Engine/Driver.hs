@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 
 -- The one loop every answerer plugs into: a prompt is routed to the
 -- answerer for its seat, observers watch it either side of the answer, and a

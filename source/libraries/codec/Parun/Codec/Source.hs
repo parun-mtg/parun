@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Source where
 
 import qualified Parun.Codec.ActivatedAbilitySource as ActivatedAbilitySource

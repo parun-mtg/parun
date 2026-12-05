@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CounterSubject where
 
 import qualified Parun.Codec.ControllerRelation as ControllerRelation

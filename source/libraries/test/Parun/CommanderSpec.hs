@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Commander (CR 903.3's designation, CR 903.6's starting zone,
 -- CR 903.8's permission and tax, CR 903.9a's state-based action, CR 903.9b's

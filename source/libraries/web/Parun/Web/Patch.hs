@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | One step of bringing the DOM from the previous view to the next. A path
 -- is the child indices leading from the root to the node changed, read
 -- against the DOM as the patches before it left it.

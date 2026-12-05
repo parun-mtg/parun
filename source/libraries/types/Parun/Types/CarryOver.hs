@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CarryOver where
 
 -- | CR 400.7a / CR 400.7c: whether the object arriving from this zone change is

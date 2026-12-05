@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Uri.FragmentSpec where
 
 import qualified Data.ByteString.Builder as Builder

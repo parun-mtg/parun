@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.MonarchTargetSpec where
 
 import qualified Data.Text as Text

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The functions the page calls; a reactor module has no main.
 module Exports where
 

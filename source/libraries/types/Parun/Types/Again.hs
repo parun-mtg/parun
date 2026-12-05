@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Again where
 
 import qualified Parun.Types.PlayerRef as PlayerRef

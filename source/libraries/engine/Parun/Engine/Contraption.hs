@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Unstable's Contraptions: assembling one from the Contraption deck onto a
 -- sprocket, reassembling one onto another, and the crank at the beginning of
 -- its controller's upkeep. CR 701.45a leaves Unstable's mechanics out of the

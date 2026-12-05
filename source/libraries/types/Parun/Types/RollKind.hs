@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RollKind where
 
 -- | Which die rolls a Parun.Types.RollTrigger watches.

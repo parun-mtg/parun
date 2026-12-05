@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The sole casing on TriggerCondition (CR 603.2): does this condition match
 -- this event, given the game it happened in. Pure over the condition and the
 -- event; the scan that asks it for every trigger source is

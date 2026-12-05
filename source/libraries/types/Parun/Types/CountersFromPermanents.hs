@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CountersFromPermanents where
 
 import qualified Parun.Types.CounterSpread as CounterSpread

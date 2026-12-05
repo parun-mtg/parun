@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TriggeringMove where
 
 -- | Which event an effect changes the triggering of

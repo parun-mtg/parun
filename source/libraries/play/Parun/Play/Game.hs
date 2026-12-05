@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 
 -- | A whole game: each seat answered by its own answerer (a program over
 -- lines or the random bot), chance by the generator.

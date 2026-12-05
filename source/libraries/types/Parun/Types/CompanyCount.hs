@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CompanyCount where
 
 import qualified Numeric.Natural as Natural

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | Total versions of the needle functions in "Data.Text", which call 'error'
 -- on an empty needle and so carry 'Stack.HasCallStack' in newer @text@.
 module Parun.Extra.Text where

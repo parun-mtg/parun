@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 701.36 POPULATE -- Parun.Engine.Populate and Effect.Populate's arm
 -- in Parun.Engine.Resolve.Effect.

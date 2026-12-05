@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.AttackTrigger where
 
 import qualified Parun.Codec.AttackedTrigger as AttackedTrigger

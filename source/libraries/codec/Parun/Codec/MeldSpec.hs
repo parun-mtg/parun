@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.MeldSpec where
 
 import qualified Data.Text as Text
@@ -13,7 +15,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 
--- A card codec that stands in for Parun.Codec.Card's, which this sublibrary's
+-- A card codec that stands in for Parun.Codec.Card's, which this layer's
 -- other parametric specs also decline to drag in for a payload they never look
 -- inside. Text is enough to tell "the combined face came through the supplied
 -- codec" from "it came from somewhere else".

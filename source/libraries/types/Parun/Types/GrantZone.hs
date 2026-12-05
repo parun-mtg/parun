@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.GrantZone where
 
 -- | CR 601.3: where a card Parun.Types.GrantPlayFromExile covers must lie to be

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ManifestDread where
 
 import qualified Parun.Types.PlayerRef as PlayerRef

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DistinctOf where
 
 -- | Which characteristic Parun.Types.Aggregation's Distinct counts the distinct

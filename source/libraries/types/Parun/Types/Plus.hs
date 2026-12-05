@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Plus where
 
 -- | The payload of Parun.Types.Arithmetic's Plus arm (#1305): CR 208.2's

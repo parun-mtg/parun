@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 719 and CR 702.160 end to end: Parun.Types.Keyword's Prototype arm and
 -- the Parun.Types.Prototype frame it carries, the candidate cost

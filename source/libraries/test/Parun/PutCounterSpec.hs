@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Resolve's Effect.PutCountersFrom arm -- CR 122.8's putting
 -- of the counters a permanent HAD onto a second permanent, which reads like the

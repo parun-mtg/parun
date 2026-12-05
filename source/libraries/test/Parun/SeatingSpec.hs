@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers: Parun.Engine.Seating's misseated (CR 805.1, 808.2, 809.1, 809.2,
 -- 809.6, 809.6a, 811.3) and its refusal through Parun.Engine.Emperor's setUp,
 -- and Parun.Engine.Setup.randomSeating's Free-for-All draw (CR 806.3); its

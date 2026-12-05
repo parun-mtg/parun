@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Settling dealt damage through the CR 616.1 loop (CR 615), thread by thread.
 module Parun.Engine.Event.Deal where
 

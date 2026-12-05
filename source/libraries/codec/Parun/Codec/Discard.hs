@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Discard where
 
 import qualified Parun.Codec.AnyNumberDiscard as AnyNumberDiscard

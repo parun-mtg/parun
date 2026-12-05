@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Resolve and Parun.Engine.Target: targeting legality and the
 -- core of spell resolution. The rest of Parun.Engine.Resolve is covered by the

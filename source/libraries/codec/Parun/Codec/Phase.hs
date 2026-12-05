@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Phase where
 
 import qualified Parun.Codec.BeginningStep as BeginningStep

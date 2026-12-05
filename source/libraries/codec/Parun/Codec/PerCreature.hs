@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PerCreature where
 
 import qualified Parun.Codec.Cost as Cost

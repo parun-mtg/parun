@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RollEnd where
 
 -- | Which end of the used results Parun.Types.RollExtreme names, where several

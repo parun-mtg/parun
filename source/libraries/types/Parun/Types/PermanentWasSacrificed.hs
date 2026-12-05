@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PermanentWasSacrificed where
 
 import qualified Parun.Types.CastUnderWay as CastUnderWay

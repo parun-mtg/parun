@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ObjectRef where
 
 import qualified Parun.Codec.AttachedToBound as AttachedToBound

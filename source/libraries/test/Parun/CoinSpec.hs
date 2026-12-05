@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 705 FLIPPING A COIN -- Parun.Types.FlipCoin (both of its tallies),
 -- Parun.Types.CoinReading, Parun.Engine.Coin, Parun.Engine.Event.Core.flipOneCoin and

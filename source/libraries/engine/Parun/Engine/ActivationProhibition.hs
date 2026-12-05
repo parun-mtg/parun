@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 602.5 / 101.2 / 613.11: the continuous effects that FORBID an activation,
 -- printed at an OBJECT. One of the modules on the axis CR 613.11 reaches past
 -- the layer system (alongside Parun.Engine.PlayerEffect,

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Anchor where
 
 import qualified Parun.Types.AnchorPool as AnchorPool

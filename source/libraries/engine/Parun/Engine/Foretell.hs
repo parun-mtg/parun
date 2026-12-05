@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Rule 702.143 in the one voice the rest of the engine cannot supply for itself:
 -- CR 116.2h's special action that pays {2} to exile a card with foretell from a
 -- hand FACE DOWN, and the stamp that makes the exiled card a FORETOLD one. CR

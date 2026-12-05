@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DealtDamageTo where
 
 import qualified Parun.Types.Actor as Actor

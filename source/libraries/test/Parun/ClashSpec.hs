@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 701.30 CLASH -- Effect.Clash's arm and the clash procedure in
 -- Parun.Engine.Resolve.Effect, plus Prompt.ChooseClash.

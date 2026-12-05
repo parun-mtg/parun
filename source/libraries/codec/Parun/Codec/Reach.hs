@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Reach where
 
 import qualified Parun.JsonCodec.Arm as Arm

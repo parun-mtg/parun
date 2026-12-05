@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PrintingSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty
@@ -57,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.Printing" $ do
   -- A printing with no lights writes exactly Card's own keys, so
   -- 'CardSpec.mountainCard' is reused rather than a second synthetic Card being
   -- built here. The registry-backed round-trip over every real Printing stays in
-  -- Parun.CodecIntegrationSpec, which this sublibrary sits above.
+  -- Parun.CodecIntegrationSpec, which this layer sits above.
   Spec.it s "a printing with no lights writes Card's own keys" $
     Common.assertCodec
       s

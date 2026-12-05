@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LoopMembers where
 
 -- | Which of the players and objects a CR 608.2f loop sweeps it actually runs

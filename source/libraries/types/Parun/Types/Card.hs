@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 108.2: a card. Its printed characteristics live on its FACES; this type
 -- is the container and the layout that says how they combine.
 --

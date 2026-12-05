@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PhyrexianPayment where
 
 -- | CR 107.4f: a Phyrexian mana symbol is paid either with one mana of its colour

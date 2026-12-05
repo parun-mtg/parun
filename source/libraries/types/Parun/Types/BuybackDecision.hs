@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.BuybackDecision where
 
 -- | CR 702.27a: a player's answer to buyback's offer of an additional cost as

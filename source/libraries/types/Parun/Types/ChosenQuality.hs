@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChosenQuality where
 
 import qualified Data.List.NonEmpty as NonEmpty

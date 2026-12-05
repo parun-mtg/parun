@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PairwiseFrame where
 
 -- | CR 509.1b / 109.5: which object a pairwise restriction's blocker filter is

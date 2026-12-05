@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RevealObligation where
 
 -- | CR 603.11: whether a draw-time reveal's static half instructs the reveal

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RollReading where
 
 -- | Which number of a die roll a Parun.Types.RollTrigger compares.

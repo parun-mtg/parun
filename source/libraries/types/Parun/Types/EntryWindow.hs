@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EntryWindow where
 
 -- | How far back Parun.Types.Filter's EnteredThisTurn looks for the candidate's

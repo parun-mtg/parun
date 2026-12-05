@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ModeSelection where
 
 import qualified Parun.Codec.ChooseBetween as ChooseBetween

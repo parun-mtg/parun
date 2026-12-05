@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 702.26, phasing, and the CR 502.1 / 703.4a turn-based action that is its
 -- whole engine: immediately after the untap step begins, every phased-in
 -- permanent with phasing the active player controls phases out, and every

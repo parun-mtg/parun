@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 116.2c: the special action a Parun.Types.LaterPayment leaves its controller.
 -- The offer and the payment; running what was paid for is
 -- Parun.Engine.Resolve.Effect.runLaterPayment's, this module being below it.

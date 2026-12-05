@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Filter where
 
 import qualified Data.Maybe as Maybe

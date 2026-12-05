@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ManaSpent where
 
 import qualified Parun.Types.CostPortion as CostPortion

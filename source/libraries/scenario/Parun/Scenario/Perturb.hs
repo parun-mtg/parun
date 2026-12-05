@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Changes a scenario's checks one at a time and reruns it, so a check that
 -- still passes with its expected value changed is found without editing the
 -- file by hand (#4420's rule for a converted scenario).

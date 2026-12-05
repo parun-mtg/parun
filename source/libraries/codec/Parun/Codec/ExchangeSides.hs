@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ExchangeSides where
 
 import qualified Parun.Codec.SlotName as SlotName

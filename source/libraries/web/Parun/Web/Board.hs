@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A seat's view of the game as a table: the turn and step, the other
 -- seats across the top, the stack between, and the seat's own battlefield
 -- and hand nearest it. Each permanent is a tile (Parun.Web.Card), its

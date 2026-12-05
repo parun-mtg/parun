@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AbilityWasActivated where
 
 import qualified Parun.Types.AbilityFacts as AbilityFacts

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Announced where
 
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice

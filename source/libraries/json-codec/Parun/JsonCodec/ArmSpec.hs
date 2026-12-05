@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.JsonCodec.ArmSpec where
 
 import qualified Data.Either as Either

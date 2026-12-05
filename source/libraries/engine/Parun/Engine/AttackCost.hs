@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 508.1c / 508.1h / 613.11: the continuous effects that make ATTACKING COST
 -- something. One of the modules on the axis CR 613.11 reaches past the layer
 -- system (alongside Parun.Engine.PlayerEffect, Parun.Engine.BlockRequirement,

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Uses where
 
 -- | CR 614.3: floating replacement and prevention effects "last until they're

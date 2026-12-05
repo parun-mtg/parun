@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.RollModifier where
 
 import qualified Parun.Codec.RerollReach as RerollReach

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Keyword where
 
 import qualified Parun.Codec.Backup as Backup

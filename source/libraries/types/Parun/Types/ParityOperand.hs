@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ParityOperand where
 
 import qualified Parun.Types.Parity as Parity

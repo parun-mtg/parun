@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The web client's first screen: what to do, drawn before any data has
 -- loaded (#9075). A game left for here comes first, to resume; then the
 -- way to start a game, to build a deck and to watch a replay; then the games

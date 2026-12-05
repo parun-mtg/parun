@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PutCountersFromSpec where
 
 import qualified Data.Text as Text

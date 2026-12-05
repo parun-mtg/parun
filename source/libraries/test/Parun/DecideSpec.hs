@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 module Parun.DecideSpec where
 
 import qualified Data.Map.Strict as Map

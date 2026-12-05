@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.JsonPointer.Evaluate where
 
 import qualified Data.Function as Function

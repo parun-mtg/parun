@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Copyability where
 
 -- | Whether a spell or an ability can be copied (CR 707.10), CR 113.6g's second

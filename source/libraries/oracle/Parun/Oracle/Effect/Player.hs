@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Instructions to players, and of damage and life (Parun.Types.Effect), as the
 -- predicates Oracle text words them with (CR 608.2c).
 module Parun.Oracle.Effect.Player where

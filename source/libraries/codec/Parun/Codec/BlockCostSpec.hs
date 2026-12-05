@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Covers Parun.Codec.BlockCost. Parun.Codec.PerCreature, the one codec it
 -- dispatches to that Parun.Codec.Affected does not, is round-tripped through
 -- Parun.Codec.AttackCostSpec as well: one share type serves both combat costs, so

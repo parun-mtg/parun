@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The page's turns while the engine works through prompts
 -- (Parun.Browser.Hotseat.breathing): the page reads its taps only when the
 -- game gives it a turn, so one is given at every prompt, whoever answers it,

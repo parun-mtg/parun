@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.NextWindow where
 
 -- | CR 611.2a: the unit of a "during ... next" window, one of a named player's.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Playout where
 
 -- | Who answers every seat's prompts in the search bot's playouts

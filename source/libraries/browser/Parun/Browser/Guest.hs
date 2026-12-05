@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A seat of another browser's game, played on this page (#9185): no engine
 -- runs here, only the requests the host sends the seat, each answered on the
 -- page as the hotseat answers its own (Hotseat.exchange), the page naming

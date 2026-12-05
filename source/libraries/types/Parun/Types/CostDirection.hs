@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CostDirection where
 
 -- | CR 601.2f: whether a spell's own cost sentence takes mana off its total or

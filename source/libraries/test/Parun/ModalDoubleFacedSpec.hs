@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers CR 712.3's modal double-faced cards end to end: Parun.Types.Layout's
 -- ModalDoubleFaced arm and the seven Parun.Engine.Card functions that read it (CR
 -- 712.6a's combined view, CR 712.8b's castable faces, CR 712.9's land faces,

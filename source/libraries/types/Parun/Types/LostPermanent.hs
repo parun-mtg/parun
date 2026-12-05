@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LostPermanent where
 
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn

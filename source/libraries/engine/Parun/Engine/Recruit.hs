@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.70, recruit: "draw a card, then discard a card", plus the token the
 -- rule prints, and the whole of the keyword action.
 --

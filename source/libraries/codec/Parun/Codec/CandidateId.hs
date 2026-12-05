@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CandidateId where
 
 import qualified Parun.Codec.FloatingCandidate as FloatingCandidate

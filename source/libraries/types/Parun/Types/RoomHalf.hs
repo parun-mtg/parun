@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RoomHalf where
 
 -- | CR 709.5c: which half of a permanent with a shared type line an unlocked

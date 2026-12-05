@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What every subcommand's command line shares: reading its options,
 -- checking its positional arguments, and refusing a bad one.
 module Parun.CommandLine where

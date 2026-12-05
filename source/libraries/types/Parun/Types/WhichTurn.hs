@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.WhichTurn where
 
 -- | CR 500.1 / 608.2i: which turn's history a tally reads -- the turn in progress, the

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What `parun scenario`'s command line asks for.
 module Parun.CommandLine.Scenario.Config where
 

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 612.2's word families over Parun.Types.TextWord: which family a word
 -- belongs to, which pairs a text change may swap, and what a list of swaps
 -- leaves a word as. A word's family is the rulebook's (CR 105.1, CR 205.3), so

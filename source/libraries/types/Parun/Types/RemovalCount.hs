@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RemovalCount where
 
 import qualified Parun.Types.Quantity as Quantity

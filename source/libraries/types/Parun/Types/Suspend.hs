@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Suspend where
 
 import qualified Parun.Types.Cost as Cost

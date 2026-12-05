@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CastObligation where
 
 -- | CR 608.2g's two limbs: whether a cast a resolving effect offers is one the

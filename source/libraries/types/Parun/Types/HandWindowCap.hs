@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.HandWindowCap where
 
 -- | CR 103.5b / CR 103.6: whether a pre-game hand window re-offers a card whose

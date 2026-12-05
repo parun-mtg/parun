@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CastingPermission where
 
 import qualified Parun.Types.AbilityName as AbilityName

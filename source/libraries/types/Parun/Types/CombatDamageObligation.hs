@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CombatDamageObligation where
 
 -- | Whether a creature assigns its combat damage where a

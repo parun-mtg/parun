@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Readiness where
 
 -- | CR 302.6, as a scenario places a permanent: whether its controller has

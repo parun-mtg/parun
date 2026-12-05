@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What `parun bench`'s command line asks for.
 module Parun.Benchmark.Config where
 

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Instructions to objects, zones and libraries (Parun.Types.Effect) as the
 -- predicates Oracle text words them with (CR 608.2c).
 module Parun.Oracle.Effect.Object where

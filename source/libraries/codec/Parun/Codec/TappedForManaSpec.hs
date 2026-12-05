@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.TappedForManaSpec where
 
 import qualified Data.Set as Set

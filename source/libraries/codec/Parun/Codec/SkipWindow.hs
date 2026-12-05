@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.SkipWindow where
 
 import qualified Parun.Codec.PhaseSelector as PhaseSelector.Codec

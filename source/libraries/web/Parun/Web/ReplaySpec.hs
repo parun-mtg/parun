@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Web.ReplaySpec where
 
 import qualified Data.Foldable as Foldable

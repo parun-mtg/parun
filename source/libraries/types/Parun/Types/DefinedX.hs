@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DefinedX where
 
 import qualified Parun.Types.ExiledPile as ExiledPile

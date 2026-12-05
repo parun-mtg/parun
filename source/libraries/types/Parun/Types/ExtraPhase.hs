@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ExtraPhase where
 
 -- | CR 500.8: one phase an effect adds to a turn. The rule does not fix WHICH,

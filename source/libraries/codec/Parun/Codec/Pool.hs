@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Pool where
 
 import qualified Parun.Codec.ZoneScope as ZoneScope

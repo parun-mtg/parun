@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Rule 702.139 in the one voice the rest of the engine cannot supply for itself:
 -- CR 103.2b's pre-game reveal of a card whose condition this player's starting
 -- deck fulfills, and CR 116.2g's special action that pays {3} to put that card

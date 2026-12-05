@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.ZeptoSpec where
 
 import Control.Applicative ((<|>))

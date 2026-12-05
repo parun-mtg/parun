@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- Covers: Parun.Engine.Ledger, the replay audit every scenario runs between
 -- priority prompts (Parun.Scenario's `made`), over hand-built state pairs: a
 -- write with no record, a record of no change, a counter chain broken between

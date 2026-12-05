@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Bringing a new object onto the battlefield through the CR 616.1 loop:
 -- tokens (CR 111), a conjured or outside card's entry, and a batch entering at
 -- once.

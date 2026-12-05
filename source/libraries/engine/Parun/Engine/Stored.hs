@@ -1,4 +1,5 @@
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 
 -- CR 611.2: every row a resolution stored, walked once. The ONE place that
 -- names Parun.Types.StoredEffects' fields: Parun.Engine.Expiry's sweeps and

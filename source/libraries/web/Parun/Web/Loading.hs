@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What the web client has loaded of its data, chunk by chunk (engine.js),
 -- what its screens wait on, and the screen shown while they wait.
 module Parun.Web.Loading where

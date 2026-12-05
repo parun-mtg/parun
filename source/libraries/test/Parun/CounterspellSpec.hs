@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Resolve over countering spells and abilities (CR 701.5), the
 -- CR 608.2b fizzle, and the text-changing effects that decide what a spell

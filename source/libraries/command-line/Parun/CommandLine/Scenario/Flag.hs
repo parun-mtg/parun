@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | `parun scenario`'s command line, loosely parsed: each flag as given, read
 -- by 'Parun.CommandLine.Scenario.Config.fromFlags'.
 module Parun.CommandLine.Scenario.Flag where

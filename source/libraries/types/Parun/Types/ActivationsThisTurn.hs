@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ActivationsThisTurn where
 
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria

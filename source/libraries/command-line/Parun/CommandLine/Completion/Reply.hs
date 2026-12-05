@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What tab completion answers a shell's shim.
 module Parun.CommandLine.Completion.Reply where
 

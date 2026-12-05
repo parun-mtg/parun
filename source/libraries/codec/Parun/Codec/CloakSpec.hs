@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CloakSpec where
 
 import qualified Data.Text as Text

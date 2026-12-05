@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ViewIs where
 
 import qualified Parun.Types.Label as Label

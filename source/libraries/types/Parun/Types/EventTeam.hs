@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EventTeam where
 
 -- | A team a player joins for an event outside the game, which a playtest

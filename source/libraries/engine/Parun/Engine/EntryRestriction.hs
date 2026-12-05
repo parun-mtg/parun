@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 101.2 / 400.4a / 613.11: the continuous effects that FORBID an object from
 -- entering the battlefield. One of the modules on the axis CR 613.11 reaches past
 -- the layer system (alongside Parun.Engine.PlayerEffect,

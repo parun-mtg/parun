@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ActiveBlockRequirement where
 
 import qualified Parun.Types.Expiry as Expiry

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.LifeLossRewrite where
 
 import qualified Parun.Codec.Scaling as Scaling

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Entrant where
 
 import qualified Data.Text as Text

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Gift where
 
 import qualified Parun.Types.Subtype as Subtype

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What an element of a view carries besides its children.
 module Parun.Web.Attribute where
 

@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 
 -- Runs a scenario: places its board, answers the engine's prompts from its
 -- timeline, and evaluates its checks. The one boundary through which something

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.CounterMotion where
 
 import qualified Parun.Codec.PlayerRelation as PlayerRelation

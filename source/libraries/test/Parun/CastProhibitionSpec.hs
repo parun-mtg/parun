@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.PlayerEffect over effects that forbid casting (CR 601.3): Silence
 -- and its conditional forms, Liliana, Null Chamber, Runed Halo, The Stasis

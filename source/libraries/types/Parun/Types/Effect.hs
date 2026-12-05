@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Effect where
 
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities

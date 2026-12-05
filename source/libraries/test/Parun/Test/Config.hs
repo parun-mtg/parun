@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 -- | What `parun test`'s command line asks for, each flag's argument checked.
 module Parun.Test.Config where
 

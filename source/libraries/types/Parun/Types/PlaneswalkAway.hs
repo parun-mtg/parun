@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlaneswalkAway where
 
 -- | CR 701.31d: which face-up cards a planeswalk walks away from.

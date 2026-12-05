@@ -1,6 +1,8 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Trigger over leaves-the-battlefield triggers and their look-back
 -- (CR 603.10, CR 400.7e): returning to hand, the card a permanent became,

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ChooseGroup where
 
 import qualified Parun.Types.Grouping as Grouping

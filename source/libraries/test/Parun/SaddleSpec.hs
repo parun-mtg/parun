@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 702.171 saddle -- Parun.Types.Keyword's Saddle arm, the ability
 -- Parun.Engine.Keyword.saddle mints from it, CR 702.171b's designation

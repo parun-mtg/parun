@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TapCause where
 
 -- | Why Parun.Engine.Event's tap funnel turns a permanent sideways (CR 701.26a),

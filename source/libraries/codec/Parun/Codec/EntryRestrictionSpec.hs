@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.EntryRestrictionSpec where
 
 import qualified Data.Set as Set

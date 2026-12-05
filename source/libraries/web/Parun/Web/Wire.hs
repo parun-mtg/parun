@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What crosses between Haskell and the page's script: patches out as JSON,
 -- stamped with the version of the view they bring the page to, and an
 -- event's version and path in, the path as dotted child indices. Pure, so tested natively; the

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PermanentsDealDamageToPlayerSpec where
 
 import qualified GHC.Stack as Stack

@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Replacement's EntryR AsCopy arm (the CR 614.12a copy choice, run
 -- from inside Parun.Engine.Event's changeZone) and its CR 707.9 exceptions

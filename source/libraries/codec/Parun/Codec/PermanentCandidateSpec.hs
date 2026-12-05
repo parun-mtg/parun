@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PermanentCandidateSpec where
 
 import qualified Data.Sequence as Seq

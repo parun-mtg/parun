@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 
 -- | Any prompt's answer as JSON, both ways: a scenario's generic @Answer@
 -- decodes through it, and a recording encodes through it. An object is

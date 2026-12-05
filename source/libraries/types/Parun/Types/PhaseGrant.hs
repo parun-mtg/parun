@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PhaseGrant where
 
 -- | Whom an effect adding a phase says gets it.

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- applyOneEffect's arms from moveToZone to bid, one function per
 -- Effect constructor, cut from Parun.Engine.Resolve.Effect along its order so the
 -- arms compile in parallel. Each takes the recursion of Parun.Engine.Resolve.Effect

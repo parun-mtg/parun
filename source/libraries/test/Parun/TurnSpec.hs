@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Turn: turn structure, the phase schedule, the CR 508.8 skips, and
 -- CR 500.8's added phases -- Aggravated Assault and Relentless Assault for the

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 601.2f / 118.7: a cost's mana part with increases and reductions applied,
 -- pure and board-free. Split out of Parun.Engine.Cost so the projection can
 -- price a keyword granted at a mana cost reduced by an amount

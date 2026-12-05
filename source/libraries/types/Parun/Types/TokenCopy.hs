@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TokenCopy where
 
 import qualified Parun.Types.CardName as CardName

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CostBasis where
 
 import qualified Parun.Types.ManaCost as ManaCost

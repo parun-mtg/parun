@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Completion where
 
 import qualified Parun.Types.Announcement as Announcement

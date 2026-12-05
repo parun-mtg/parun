@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 709-723: the comprehensive rules' own enumeration of card layouts. One
 -- constructor per layout that has actually landed; casing on this in the closed
 -- half is the same act as casing on a Phase or a Keyword (design.md section 1),

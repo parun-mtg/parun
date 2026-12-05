@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.DamagedParty where
 
 import qualified Parun.Codec.CardType as CardType

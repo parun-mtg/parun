@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Minting an object into a zone: a fresh card, a conjured card, an emblem
 -- (CR 114), or a stand-in the loop may divert.
 module Parun.Engine.Event.Mint where

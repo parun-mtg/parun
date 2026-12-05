@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Counterability where
 
 import qualified Parun.Codec.Condition as Condition

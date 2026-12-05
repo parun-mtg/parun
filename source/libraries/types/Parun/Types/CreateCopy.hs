@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CreateCopy where
 
 import qualified Parun.Types.CopyException as CopyException

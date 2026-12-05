@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 116.2d: the special action that lets a player pay to ignore the effect of a
 -- permanent's static ability for a duration. Three producers are in the pool,
 -- across both axes an ability can be aimed on: Leonin Arbiter's "any player may

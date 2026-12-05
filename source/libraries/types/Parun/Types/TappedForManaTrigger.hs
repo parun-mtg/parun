@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TappedForManaTrigger where
 
 import qualified Parun.Types.ManaSpecification as ManaSpecification

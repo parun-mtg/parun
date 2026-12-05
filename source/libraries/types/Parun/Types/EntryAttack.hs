@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EntryAttack where
 
 import qualified Parun.Types.SlotName as SlotName

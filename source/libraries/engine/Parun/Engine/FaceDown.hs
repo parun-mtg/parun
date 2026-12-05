@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Rule 708 in the one voice the rest of the engine cannot supply for itself: CR
 -- 116.2b's special action that turns a face-down permanent face up.
 --

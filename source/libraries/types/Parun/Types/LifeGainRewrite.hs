@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LifeGainRewrite where
 
 import qualified Parun.Types.Scaling as Scaling

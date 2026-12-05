@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The trigger scan (CR 603.2, CR 603.10): which abilities trigger on a batch of
 -- events, the look-back and batch scoping that decide where a source is read
 -- from, delayed triggers coming due, and the state triggers. Asks

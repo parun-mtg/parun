@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Extra.EitherSpec where
 
 import qualified Data.Void as Void

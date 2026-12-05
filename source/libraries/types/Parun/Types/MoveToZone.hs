@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.MoveToZone where
 
 import qualified Parun.Types.EntryRiders as EntryRiders

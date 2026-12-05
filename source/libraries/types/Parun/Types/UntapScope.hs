@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.UntapScope where
 
 -- | Which untaps a stored untap prohibition (Parun.Types.Prohibition's Untap)

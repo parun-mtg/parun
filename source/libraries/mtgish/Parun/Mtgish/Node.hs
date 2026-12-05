@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- One node of an mtgish card AST (#5478): an object naming its family and
 -- constructor in one key, {"_Action": "DrawACard"}, with its arguments, if
 -- any, under "args".

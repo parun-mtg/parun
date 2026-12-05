@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ManaFilter where
 
 import qualified Parun.Codec.ManaType as ManaType

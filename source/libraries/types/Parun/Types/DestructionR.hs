@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DestructionR where
 
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite

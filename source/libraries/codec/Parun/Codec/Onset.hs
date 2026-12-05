@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Onset where
 
 import qualified Parun.Codec.PhaseAnchor as PhaseAnchor

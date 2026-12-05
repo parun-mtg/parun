@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Play.Command.FlagSpec where
 
 import qualified Control.Exception as Exception

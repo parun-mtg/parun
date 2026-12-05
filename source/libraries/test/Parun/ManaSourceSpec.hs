@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Mana over mana sources and the costs that reach them (CR 605, CR
 -- 601.2f): several sources over one creature, the cards from Treasonous Ogre to

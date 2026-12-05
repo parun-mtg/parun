@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Json.NullSpec where
 
 import qualified Data.Text as Text

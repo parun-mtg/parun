@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Visibility where
 
 -- | Whether a player may see an object's face now (CR 400.2).

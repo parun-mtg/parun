@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | An action offered at priority (CR 116.2, 605.3a), in the one spelling both
 -- the line protocol and a scenario read: fields for a client, and a line
 -- derived from them for a scenario's Take and Offered view.

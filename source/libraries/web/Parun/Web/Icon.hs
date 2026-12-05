@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The client's own icons, apart from the game's symbols (Parun.Web.Mana):
 -- each a @<symbol>@ in the page's sprite (index.html), drawn in the text's
 -- colour.

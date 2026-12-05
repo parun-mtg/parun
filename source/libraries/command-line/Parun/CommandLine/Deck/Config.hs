@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What `parun deck`'s command line asks for, each flag's argument checked.
 module Parun.CommandLine.Deck.Config where
 

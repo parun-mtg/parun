@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 module Parun.Test.FlagSpec where
 
 import qualified Control.Exception as Exception

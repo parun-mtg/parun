@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.EventShape where
 
 import qualified Parun.Types.AttackWindow as AttackWindow

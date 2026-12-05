@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CostPortion where
 
 -- | Which part of an object's total cost (CR 601.2f) a reading of the mana

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.WordFamily where
 
 -- | CR 612.2: which kind of word a text-changing effect replaces, since a

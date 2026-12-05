@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Covers Parun.Codec.AttackCost and the two codecs only it dispatches to,
 -- Parun.Codec.AttackCostScope and Parun.Codec.PerCreature. They share a spec
 -- rather than taking one each because neither is reachable on the wire except

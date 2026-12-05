@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.DistinctOf where
 
 import qualified Parun.JsonCodec.Arm as Arm

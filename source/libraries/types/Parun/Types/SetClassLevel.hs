@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.SetClassLevel where
 
 import qualified Parun.Types.ClassLevel as ClassLevel

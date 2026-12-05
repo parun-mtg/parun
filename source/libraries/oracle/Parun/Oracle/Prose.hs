@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- English the rest of Parun.Oracle builds sentences from. Every renderer there
 -- answers a list: empty when it cannot render its value, and otherwise the
 -- wordings Oracle text uses for it, the current one first. More than one

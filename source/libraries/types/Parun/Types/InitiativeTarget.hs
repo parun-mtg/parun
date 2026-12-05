@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.InitiativeTarget where
 
 -- | Which player an Effect.TakeTheInitiative names. CR 727.1 leaves the naming

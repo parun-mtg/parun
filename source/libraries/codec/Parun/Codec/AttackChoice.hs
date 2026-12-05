@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.AttackChoice where
 
 import qualified Parun.Codec.AttackTarget as AttackTarget

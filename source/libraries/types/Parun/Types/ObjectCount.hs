@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ObjectCount where
 
 import qualified Parun.Types.CostAmount as CostAmount

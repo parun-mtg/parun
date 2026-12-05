@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.PaymentDecision where
 
 import qualified Parun.JsonCodec.Arm as Arm

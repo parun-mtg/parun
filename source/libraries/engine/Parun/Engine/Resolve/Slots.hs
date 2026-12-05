@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The static reading of an effect: which slots it defines and reads, which
 -- object and player references it carries, whether its slots are exhaustive
 -- and whether it reads X or the mana spent on it. Pure over the effect's

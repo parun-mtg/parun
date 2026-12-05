@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Move where
 
 import qualified Parun.Codec.Activation as Activation

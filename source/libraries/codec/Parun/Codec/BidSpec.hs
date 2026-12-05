@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.BidSpec where
 
 import qualified Data.Text as Text

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | `parun translate`'s command line, loosely parsed: each flag with its
 -- argument as given, read by 'Parun.CommandLine.Translate.Config.fromFlags'.
 module Parun.CommandLine.Translate.Flag where

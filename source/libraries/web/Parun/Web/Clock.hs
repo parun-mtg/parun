@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The players' clocks (#9730): every seat a person plays has a time bank,
 -- set in the lobby, which runs only while the game waits on that seat's
 -- decision; a seat whose time runs out loses. Paper Magic has no such

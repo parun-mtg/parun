@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ActivationRestriction where
 
 import qualified Parun.Codec.CombatStep as CombatStep

@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A small parser-combinator library over strict 'Text.Text', in the spirit of
 -- attoparsec. A parser tracks no source position: a failure keeps the input it
 -- left unread, and 'parse' turns that into a line and column only once it has

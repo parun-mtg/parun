@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlanarRollCause where
 
 -- | What rolled the planar die, which CR 901.9's cost counts by.

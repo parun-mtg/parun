@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 701.69 HEAL -- Effect.Heal's arm in Parun.Engine.Resolve.Effect,
 -- and Parun.Types.DestructionRewrite's Heal arm in Parun.Engine.Event.Core.

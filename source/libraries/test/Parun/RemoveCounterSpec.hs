@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Resolve's Effect.RemoveCountersAmong arm -- CR 608.2d's
 -- removal of counters from among several permanents, the resolving controller

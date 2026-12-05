@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.AttackerBlocked where
 
 import qualified Data.Set as Set

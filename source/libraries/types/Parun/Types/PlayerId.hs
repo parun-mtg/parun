@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PlayerId where
 
 import qualified Numeric.Natural as Natural

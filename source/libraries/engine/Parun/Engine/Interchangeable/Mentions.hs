@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The effect DSL's one walk, answering four questions of a tree -- an effect,
 -- an ability, a replacement, a cost, a duration, a card -- through the leaves
 -- an Asking names: whether it might name one object, which

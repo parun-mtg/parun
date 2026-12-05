@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CounterMotion where
 
 import qualified Parun.Types.PlayerRelation as PlayerRelation

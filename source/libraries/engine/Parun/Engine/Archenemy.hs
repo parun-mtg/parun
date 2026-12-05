@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 904, the Archenemy variant: the scheme deck, CR 701.32's set in motion
 -- (CR 703.4e's turn-based action), CR 701.33's abandon, and CR 704.6e's
 -- state-based action for schemes, which CR 205.4h's ongoing schemes are exempt

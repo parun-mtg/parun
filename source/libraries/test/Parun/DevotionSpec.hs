@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 700.5 DEVOTION -- Parun.Types.Devotion, Parun.Types.Quantity's
 -- Devotion arm, Parun.Engine.Quantity's devotionOf and the Parun.Engine.Filter

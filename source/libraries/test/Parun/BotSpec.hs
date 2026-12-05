@@ -1,4 +1,6 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Play.Chance and Parun.Play.Bot: chance answered from a seeded
 -- generator, and a seat answered at random among what its prompts offer.

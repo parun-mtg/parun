@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Trigger over keyword triggers that move counters or count damage
 -- (CR 702): renown, vanishing, fading, cumulative upkeep, modular, the combat-

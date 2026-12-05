@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.CardName where
 
 import qualified Data.List.NonEmpty as NonEmpty
@@ -27,7 +29,7 @@ newtype CardName = MkCardName
 -- Task 5's filename check cannot diverge either way, whichever this writes.
 --
 -- Here rather than in Parun.Engine.Card because `registry` sits BEFORE `engine`
--- in the sublibrary table and cannot reach it, while both sit after `types`.
+-- in the layer order and cannot reach it, while both sit after `types`.
 -- Two consumers ask for this string for unrelated reasons:
 -- Parun.Engine.Card.combined, because CR 709.4's combined view shows both names
 -- at once, and Parun.Registry.filedAs, because that is what a card's FILE is

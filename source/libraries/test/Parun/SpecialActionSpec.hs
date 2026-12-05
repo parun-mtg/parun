@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 116.2e and CR 116.2d end to end, on BOTH axes an ability can be
 -- aimed on -- a player (Leonin Arbiter, Damping Engine) and an object (Volrath's

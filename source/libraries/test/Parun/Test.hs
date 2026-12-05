@@ -1,3 +1,6 @@
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
 module Parun.Test where
 
 import qualified Control.Monad.IO.Class as MonadIO

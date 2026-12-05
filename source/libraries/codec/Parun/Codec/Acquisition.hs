@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Acquisition where
 
 import qualified Parun.Codec.Timestamp as Timestamp

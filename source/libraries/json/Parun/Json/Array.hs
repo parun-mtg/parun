@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Json.Array where
 
 import qualified Control.Monad as Monad

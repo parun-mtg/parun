@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What the command line of a command taking no option but the usage's asks
 -- for.
 module Parun.CommandLine.Bare.Config where

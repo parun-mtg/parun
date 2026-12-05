@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LeavesZoneTrigger where
 
 import qualified Parun.Types.ActingPermanent as ActingPermanent

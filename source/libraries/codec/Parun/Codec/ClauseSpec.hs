@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.ClauseSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))

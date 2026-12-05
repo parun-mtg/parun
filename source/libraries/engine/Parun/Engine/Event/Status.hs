@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- Tapping, turning face up (CR 110.5), transforming and unlocking, recorded or
 -- gated outside the loop.
 module Parun.Engine.Event.Status where

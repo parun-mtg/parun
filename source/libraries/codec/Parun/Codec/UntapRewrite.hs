@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.UntapRewrite where
 
 import qualified Data.Typeable as Typeable

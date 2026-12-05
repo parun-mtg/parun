@@ -1,4 +1,5 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE Safe #-}
 
 -- | A benchmark harness on boot libraries alone. Each benchmark runs @n@ and
 -- then @2n@ times, doubling @n@ until the two timings agree, and reports the

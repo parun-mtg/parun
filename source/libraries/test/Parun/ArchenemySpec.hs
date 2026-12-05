@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- | CR 904, the Archenemy variant: Parun.Engine.Archenemy and Parun.Engine.Scheme,
 -- with Parun.Types.TriggerCondition's TurnedUpOffDeck and Parun.Types.Effect's

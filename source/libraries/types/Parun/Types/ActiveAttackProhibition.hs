@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.ActiveAttackProhibition where
 
 import qualified Parun.Types.AimedAt as AimedAt

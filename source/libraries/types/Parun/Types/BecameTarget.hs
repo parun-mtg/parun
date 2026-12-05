@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.BecameTarget where
 
 import qualified Parun.Types.KeywordFamily as KeywordFamily

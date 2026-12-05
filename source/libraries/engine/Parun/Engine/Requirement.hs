@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 508.1d / 509.1c: the shape both combat requirement gatherers answer in, and
 -- the one thing Parun.Engine.Combat's two maximizations have in common. Neither
 -- rule is about a card: both count REQUIREMENTS a declaration obeys, and this

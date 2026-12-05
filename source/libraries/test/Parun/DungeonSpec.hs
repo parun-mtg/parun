@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Dungeon (CR 309 and CR 701.49) where a scenario cannot
 -- reach it: a turn handed to another player mid-resolution, and the deck's road

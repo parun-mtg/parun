@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.56, time travel: choosing any number of the time-counter-bearing
 -- objects a player owns or controls and moving each one's count by one, in
 -- either direction, and the whole of the keyword action.

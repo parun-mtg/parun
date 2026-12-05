@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Fight where
 
 import qualified Parun.Types.Hop as Hop

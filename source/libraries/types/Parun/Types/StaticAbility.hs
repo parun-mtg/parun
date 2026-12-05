@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.StaticAbility where
 
 import qualified Data.List.NonEmpty as NonEmpty

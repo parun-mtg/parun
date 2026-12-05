@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RedirectDamage where
 
 import qualified Parun.Types.DamageKind as DamageKind

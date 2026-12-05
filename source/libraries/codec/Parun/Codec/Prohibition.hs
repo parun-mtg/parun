@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.Prohibition where
 
 import qualified Parun.Codec.UntapScope as UntapScope

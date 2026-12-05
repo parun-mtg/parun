@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.KeywordFamily where
 
 -- | CR 702. WHICH KEYWORD a Parun.Types.Keyword is, with its payload dropped --

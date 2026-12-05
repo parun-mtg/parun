@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 607.2d: reading and writing one of an ability's ordered choices of a
 -- quality by its Parun.Types.ChoiceOrdinal.
 module Parun.Engine.ChoiceOrdinal where

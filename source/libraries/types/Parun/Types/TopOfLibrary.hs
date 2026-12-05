@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.TopOfLibrary where
 
 import qualified Parun.Types.LibraryPosition as LibraryPosition

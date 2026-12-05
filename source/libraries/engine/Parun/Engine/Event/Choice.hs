@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The choices an object's controller makes as it enters, transforms or is set
 -- in motion (CR 614.1c, 614.12), and CR 607.2's announced word.
 module Parun.Engine.Event.Choice where

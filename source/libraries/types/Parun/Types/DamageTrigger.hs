@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.DamageTrigger where
 
 import qualified Data.Set as Set

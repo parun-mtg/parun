@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 702.61 split second -- Parun.Types.Keyword's SplitSecond arm, the
 -- reader Parun.Engine.SplitSecond.inForce, and the three gates that ask it

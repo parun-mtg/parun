@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.Together where
 
 import qualified Parun.Types.DifferentIn as DifferentIn

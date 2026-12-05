@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The last codec under @Parun.Codec@ to become a bundle, and the reason it was
 -- last: every arm here wrote a positional array, so each owed a record before
 -- 'Arm.tagged' -- which admits only single-payload arms -- could take it.

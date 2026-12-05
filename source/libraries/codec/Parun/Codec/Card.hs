@@ -1,4 +1,5 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE Safe #-}
 
 -- | Where the card knot is tied: @Parun.Codec.Face@ carries the printed
 -- characteristics and is parametric in the card codec, and this module passes

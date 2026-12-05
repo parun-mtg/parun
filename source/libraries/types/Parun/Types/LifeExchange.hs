@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.LifeExchange where
 
 import qualified Parun.Types.ExchangeSides as ExchangeSides

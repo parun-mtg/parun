@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.PartnerText where
 
 -- | CR 702.124i: which "partner—[text]" ability a card has. The rule lists

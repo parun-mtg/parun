@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | A game's things in a player's words: seats, objects, mana, counters,
 -- witnessed entries and results, as the web client and the line protocol say
 -- them. Reads nothing but the decoded view, and a card's printed text by a

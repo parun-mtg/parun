@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RollExtreme where
 
 import qualified Parun.Types.RollEnd as RollEnd

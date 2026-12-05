@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.RetainedCharacteristic where
 
 import qualified Parun.JsonCodec.Arm as Arm

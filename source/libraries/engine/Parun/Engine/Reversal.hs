@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 734.1's partition, built as a state rather than asked as a question:
 -- the state a player ends in who reverses an illegal play but KEEPS the legal
 -- mana abilities they activated while making it.

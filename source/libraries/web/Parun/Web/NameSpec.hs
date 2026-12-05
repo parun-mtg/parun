@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Web.NameSpec where
 
 import qualified Data.Text as Text

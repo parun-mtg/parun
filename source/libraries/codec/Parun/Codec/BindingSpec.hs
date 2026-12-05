@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.BindingSpec where
 
 import qualified Data.Map.Strict as Map
@@ -30,7 +32,7 @@ spec s = Spec.describe s "Parun.Codec.Binding" $ do
       " {} "
   -- A codec totality check, not a claim about a reachable game state: no real
   -- slot carries all nine fields at once. The stand-in snapshot is needed
-  -- because this sublibrary cannot reach the registry or Projection.project.
+  -- because this layer cannot reach the registry or Projection.project.
   Spec.it s "MkBinding, every field populated" $
     Common.assertCodec
       s

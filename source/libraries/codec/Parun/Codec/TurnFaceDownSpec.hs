@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Codec.TurnFaceDownSpec where
 
 import qualified Data.Set as Set

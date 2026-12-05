@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- The core of the event pipeline (CR 603/614/616): the single zone-change
 -- funnel, CR 616.1's loop, the `apply` that carries out a chosen replacement,
 -- and what is mutually recursive with them. Nothing else belongs here. The

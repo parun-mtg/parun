@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Exceptions.MissingArgument where
 
 import qualified Control.Exception as Exception

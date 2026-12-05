@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers CR 713.1's meld cards: Parun.Types.Layout's Meld arm and the
 -- Parun.Engine.Card functions that read it. A meld card carries its front face

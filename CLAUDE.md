@@ -418,6 +418,6 @@ project-specific rules it doesn't cover:
 
 ## Adding a module
 
-Which sublibrary a module belongs to, how `exposed-modules` is generated, and
+Which layer a module belongs to, how `exposed-modules` is generated, and
 where its spec goes: `docs/adding-a-module.md`. Read it before adding or
 deleting a module.

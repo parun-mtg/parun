@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 613.10 / 613.11: the continuous effects that affect PLAYERS and the RULES
 -- OF THE GAME rather than the characteristics of objects. A sibling TIER to the
 -- CR 613 layer system, not a layer in it: CR 613.1 makes the seven layers a

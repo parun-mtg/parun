@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | What an option's argument or a positional argument completes to.
 module Parun.CommandLine.Completion.Value where
 

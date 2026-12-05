@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 701.58a, cloak: "turn it face down. It becomes a 2\/2 face-down creature
 -- card with ward {2}, no name, no subtypes, and no mana cost. Put that card onto
 -- the battlefield face down", and the whole of the keyword action.

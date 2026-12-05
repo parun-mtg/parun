@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 606.2's classification of an activated ability's cost: is it a loyalty
 -- ability, and how much loyalty does each component move. Out of
 -- Parun.Engine.Cost, the casing home for Parun.Types.CostComponent, because

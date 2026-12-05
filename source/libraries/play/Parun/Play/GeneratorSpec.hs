@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Play.GeneratorSpec where
 
 import qualified Control.Monad as Monad

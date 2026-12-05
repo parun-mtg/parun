@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- CR 701.15: goad, the keyword action that makes a creature attack, and attack
 -- somebody other than the player who goaded it, until that player's next turn.
 --

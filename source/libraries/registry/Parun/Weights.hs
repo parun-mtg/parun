@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | The search bot's evaluation weights read from a file of
 -- Parun.Codec.Weights, for a persona or a tuning run without a rebuild.
 module Parun.Weights where

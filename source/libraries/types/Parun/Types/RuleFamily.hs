@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 module Parun.Types.RuleFamily where
 
 -- | CR 100.2: the construction rules a deck is built under.

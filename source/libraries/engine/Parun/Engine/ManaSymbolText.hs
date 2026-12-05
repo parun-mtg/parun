@@ -1,3 +1,5 @@
+{-# LANGUAGE Safe #-}
+
 -- | CR 107.4: mana symbols as printed text, "{2}{W/U}" -- what a card's mana
 -- cost is ingested from, and what CR 903.4 reads off its rules text -- and the
 -- colours each symbol is (CR 202.2).

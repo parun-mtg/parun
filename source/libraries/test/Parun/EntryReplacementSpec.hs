@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Parun.Engine.Replacement over enters-the-battlefield replacements (CR 614.1c,
 -- CR 614.12, CR 122.6): riot, unleash and bloodthirst, entering tapped or with

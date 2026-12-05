@@ -1,5 +1,7 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE Safe #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Target: CR 115 target legality, and the rule-702 TARGETING
 -- RESTRICTIONS that narrow it. Shroud (CR 702.18) is the pool's first, printed
