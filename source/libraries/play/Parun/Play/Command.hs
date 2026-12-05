@@ -32,6 +32,8 @@ import qualified Parun.CommandLine as CommandLine
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Engine.Game
+import qualified Parun.Exceptions.Conceded as Conceded
+import qualified Parun.Exceptions.Leaving as Leaving
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
@@ -269,7 +271,8 @@ game report client send stored kept watchers breathe options prior registry sett
             -- Not implemented: keeping e's own context, which needs base's
             -- rethrowIO, absent from 9.10's (#10731).
             _ -> Exception.Extra.throw e
-          conceded (MkConceded pid) = do
+          conceded (Conceded.MkConceded n) = do
+            let pid = PlayerId.MkPlayerId n
             asked <- IORef.readIORef pending
             Monad.forM_ asked $ \(gs, depth) -> IORef.modifyIORef' entries (|> Record.conceding (labels count) gs depth pid)
             pure (Left (Text.pack "conceded"))
@@ -282,7 +285,7 @@ game report client send stored kept watchers breathe options prior registry sett
 -- `seed`, every later question put to the seats as 'game' puts them: its
 -- result and final state, or why it stopped first: the scenario failing
 -- before the stop, the game running out of steps first, or a concession
--- that decides it (MkConceded).
+-- that decides it (Conceded.MkConceded).
 branch :: Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> Scenario.Scenario -> Natural.Type.Natural -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState))
 branch send stored kept watchers breathe options prior registry scenario at seed = do
   let reference :: Registry.Registry IO
@@ -293,36 +296,15 @@ branch send stored kept watchers breathe options prior registry scenario at seed
       observers = Search.remembering (IORef.modifyIORef' memories) : watchers
       onward = Answerer.MkAnswerer (Driver.ask observers (Game.consulting reference seats))
       stop = min (Natural.length (Scenario.timeline scenario)) at
-      conceded (MkConceded _) = pure (Left (Text.pack "conceded"))
+      conceded (Conceded.MkConceded _) = pure (Left (Text.pack "conceded"))
   outcome <- Game.playing (Generator.fromKey seed) (Scenario.Runner.branch (Game.reference reference) stop onward scenario) `Exception.catch` conceded
   pure $ case outcome of
     Left reason -> Left reason
     Right (Left failure) -> Left (Text.pack "the scenario failed before the position: " <> Scenario.Runner.render failure)
     Right (Right gs) -> maybe (Left (Text.pack "the game ran out of steps")) (\result -> Right (result, gs)) (GameState.result gs)
 
--- | CR 104.3a: this seat conceding while a prompt is pending, which ends a
--- game of two at once (Parun.Web.Question.decisive), thrown from whatever
--- waits on that prompt: 'game' stops there, the concession its recording's
--- last entry (Record.conceding). PlaySpec's "a concession while the other
--- seat decides" is the proof.
-newtype Conceded = MkConceded PlayerId.PlayerId
-  deriving (Show)
-
-instance Exception.Exception Conceded
-
--- | CR 104.3a / 800.4: this seat leaving a game of more than two, or a
--- subgame (CR 730.1a), while a priority is asked
--- (Parun.Web.Question.atPriority), thrown from whatever waits on that
--- prompt: 'game' asks the seat's concession question again ('rewinding'),
--- which its exchange must then answer Concedes, and plays on. PlaySpec's "a seat leaving a game of three
--- at its priority" and RemoteSeatSpec's Shahrazad cases are the proof.
-newtype Leaving = MkLeaving PlayerId.PlayerId
-  deriving (Show)
-
-instance Exception.Exception Leaving
-
 -- | Each prompt answered once, but for a seat leaving, which `catchLeaving`
--- catches (MkLeaving in IO): asked again the concession question asked of it
+-- catches (Leaving.MkLeaving in IO): asked again the concession question asked of it
 -- just before (Engine.priorityDecision asks every still-playing seat's right
 -- before each priority), in the main game or a subgame (CR 730.1a), whose
 -- program is the main game's suspended (Engine.playSubgame), the game
@@ -351,9 +333,9 @@ concessionRun asked (run, closed) = case conceding asked of
 playCatching :: (forall c. m c -> (PlayerId.PlayerId -> m c) -> m c) -> Game.Play m b -> (PlayerId.PlayerId -> Game.Play m b) -> Game.Play m b
 playCatching catchLeaving = State.liftCatch (\run caught -> Except.ExceptT (catchLeaving (Except.runExceptT run) (Except.runExceptT . caught)))
 
--- | A seat leaving in IO (MkLeaving), caught.
+-- | A seat leaving in IO (Leaving.MkLeaving), caught.
 leavingIO :: IO b -> (PlayerId.PlayerId -> IO b) -> IO b
-leavingIO act handler = Exception.catch act (\(MkLeaving pid) -> handler pid)
+leavingIO act handler = Exception.catch act (\(Leaving.MkLeaving n) -> handler (PlayerId.MkPlayerId n))
 
 -- | Each prompt's deciding seat, if it has one (Driver.deciderOf), given to
 -- `asked` before it is answered, whoever answers it, with the game then and

@@ -1,0 +1,9 @@
+id: exceptions-in-catalog
+language: haskell
+severity: error
+message: An Exception instance belongs in the exceptions sublibrary, as Parun.Exceptions.<Name>.
+rule:
+  kind: instance
+  regex: '\Ainstance\s+(\w+\.)*Exception\b'
+ignores:
+  - source/libraries/exceptions/**

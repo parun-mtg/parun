@@ -17,6 +17,8 @@ import qualified Data.Text as Text
 import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.Exceptions.Expired as Expired
+import qualified Parun.Exceptions.Interrupted as Interrupted
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Text as Text.Extra
@@ -373,12 +375,6 @@ dispatch page event version path value = do
 idle :: (Stack.HasCallStack) => Page msg -> IO ()
 idle = waitOn
 
--- | Waiting given up at the deadline 'within' set.
-data Expired = MkExpired
-  deriving (Show)
-
-instance Exception.Exception Expired
-
 -- | Runs `action`, Nothing once the monotonic clock reaches `deadline`, in
 -- seconds, while it waits on the page (waitOn): a timer wakes the wait
 -- then, which gives up.
@@ -388,13 +384,7 @@ within page deadline action = do
   before <- IORef.atomicModifyIORef' (due page) (\d -> (Just deadline, d))
   -- A little after, so the wait it wakes finds the deadline passed.
   timer <- armJs (max 0 (deadline - now) * 1000 + 10)
-  Exception.handle (\MkExpired -> pure Nothing) (fmap Just action) `Exception.finally` (disarmJs timer >> IORef.writeIORef (due page) before)
-
--- | Waiting given up for what the data channel 'heeding' names said.
-data Interrupted = MkInterrupted
-  deriving (Show)
-
-instance Exception.Exception Interrupted
+  Exception.handle (\Expired.MkExpired -> pure Nothing) (fmap Just action) `Exception.finally` (disarmJs timer >> IORef.writeIORef (due page) before)
 
 -- | Runs `action`, Nothing once data channel `n` says something while it
 -- waits on the page (waitOn), what it said kept for its next read; not
@@ -402,7 +392,7 @@ instance Exception.Exception Interrupted
 heeding :: Page msg -> Int -> IO a -> IO (Maybe a)
 heeding page n action = do
   before <- IORef.atomicModifyIORef' (heeded page) (\h -> (Just n, h))
-  Exception.handle (\MkInterrupted -> pure Nothing) (fmap Just action) `Exception.finally` IORef.writeIORef (heeded page) before
+  Exception.handle (\Interrupted.MkInterrupted -> pure Nothing) (fmap Just action) `Exception.finally` IORef.writeIORef (heeded page) before
 
 -- | Runs `action`, `hear` run to read what data channel `n` says each time
 -- it says something while the page waits (hearNow), but where `action` is
@@ -442,14 +432,14 @@ waitOn page = expire >> wait >> expire
     expire = do
       deadline <- IORef.readIORef (due page)
       now <- Clock.getMonotonicTime
-      Monad.when (any (now >=) deadline) (Exception.Extra.throw MkExpired)
+      Monad.when (any (now >=) deadline) (Exception.Extra.throw Expired.MkExpired)
       hearNow page
       heed <- IORef.readIORef (heeded page)
       holding <- IORef.readIORef (held page)
       Monad.forM_ heed $ \n -> Monad.unless holding $ do
         gather page
         said' <- any ((== n) . link) <$> IORef.readIORef (heard page)
-        Monad.when said' (Exception.Extra.throw MkInterrupted)
+        Monad.when said' (Exception.Extra.throw Interrupted.MkInterrupted)
 
 -- | Waits until 'wake' is called: the waiting thread is suspended, and the
 -- page goes on. The import's result is a thunk, forced here.
