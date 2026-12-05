@@ -206,10 +206,12 @@ mode context m =
         case fmap fst rendered of
           [] -> [Text.empty]
           first : rest -> Monad.foldM (followedBy context) first rest
-      -- A mode's one player target that its first instruction, unconditioned,
-      -- does not read is announced first, and "the chosen player" after (Haunt
-      -- the Network's "Choose target opponent. Create two ... Then the chosen
-      -- player loses X life"). Free: so announced, or named where an
+      -- A mode's one player or creature target that its first instruction,
+      -- unconditioned, does not read is announced first, and "the chosen
+      -- player" or "that creature" after (Haunt the Network's "Choose target
+      -- opponent. Create two ... Then the chosen player loses X life", Grave
+      -- Strength's "Choose target creature. Mill three cards, then put a +1/+1
+      -- counter on that creature ..."). Free: so announced, or named where an
       -- instruction reads it.
       chosen = do
         Monad.guard (Map.size (Mode.targetSlots m) == 1)
@@ -220,10 +222,11 @@ mode context m =
         -- nothing names no slot only by failing (Archon of Cruelty's "target
         -- opponent sacrifices ...").
         let alone = clause inner c {Clause.effects = Seq.singleton e}
-        Monad.guard (TargetSlot.pool slot == Pool.Players && c == unridden c && not (null alone) && notElem s (concatMap snd alone))
+        refer <- Maybe.maybeToList (lookup (TargetSlot.pool slot) [(Pool.Players, Text.pack "the chosen player"), (Pool.Creatures, Text.pack "that creature")])
+        Monad.guard (c == unridden c && not (null alone) && notElem s (concatMap snd alone))
         announced <- Target.target inner s
-        rendered <- steps inner {Target.bound = Map.insert s (Text.pack "the chosen player") (Target.bound inner)} clauses'
-        Monad.guard (all (null . snd) rendered && any (Text.isInfixOf (Text.pack "the chosen player") . fst) rendered)
+        rendered <- steps inner {Target.bound = Map.insert s refer (Target.bound inner)} clauses'
+        Monad.guard (all (null . snd) rendered && any (Text.isInfixOf refer . fst) rendered)
         (first, rest) <- Maybe.maybeToList (List.uncons (fmap fst rendered))
         body <- Monad.foldM (followedBy context) first rest
         separator <- Target.breaks context
