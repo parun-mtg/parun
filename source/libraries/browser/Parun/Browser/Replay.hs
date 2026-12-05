@@ -34,7 +34,6 @@ import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Replay as Web.Replay
 import qualified Parun.Web.Scenario as Web.Scenario
 import qualified Parun.Web.Screen as Screen
-import qualified Text.Read as Read
 
 -- | The scenarios' names, the manifest's themes (or why it does not
 -- decode), and each scenario's description from the titles
