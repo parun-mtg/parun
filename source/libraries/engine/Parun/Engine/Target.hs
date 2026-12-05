@@ -2711,7 +2711,7 @@ subtypesIn family gs recipient = maybe Set.empty (\oid -> Set.filter (Subtype.En
 -- it for no target.
 sharedSubtypes :: SubtypeFamily.SubtypeFamily -> GameState.GameState -> Set.Set Recipient.Recipient -> Set.Set Subtype.Subtype
 sharedSubtypes family gs picked = case fmap (subtypesIn family gs) (Set.toList picked) of
-  [] -> Set.fromList (filter (Subtype.Engine.inFamily family) [minBound .. maxBound])
+  [] -> Set.fromList (filter (Subtype.Engine.inFamily family) Subtype.Engine.everyInRules)
   first : rest -> List.foldl' Set.intersection first rest
 
 -- CR 601.2c: the caster's choice of the subtype an OfChosenSubtype slot's

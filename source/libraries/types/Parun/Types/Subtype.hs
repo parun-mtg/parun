@@ -616,7 +616,7 @@ data Subtype
     Siege
   -- Enum and Bounded so a family can be enumerated rather than restated: CR
   -- 702.73a's "every creature type" needs the whole of CR 205.3m, and
-  -- Parun.Engine.Subtype.everyCreatureType sieves [minBound ..] through the
+  -- Parun.Engine.Subtype.everyCreatureType sieves the enumeration through the
   -- classification that already owns the list. A second hand-kept copy of CR
   -- 205.3m would be free to drift from the first.
   deriving (Bounded, Enum, Eq, Ord, Show)

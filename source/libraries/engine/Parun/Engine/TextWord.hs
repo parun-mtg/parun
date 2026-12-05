@@ -43,10 +43,12 @@ swappable families forbidden (from, to) =
     && any (\family -> choosable family from && choosable family to) families
     && Set.notMember to forbidden
 
--- `swappable`'s family test, apart from the pair.
+-- `swappable`'s family test, apart from the pair: a subtype some CR 205.3 list
+-- names (Subtype.printedOnly's are in none).
 choosable :: WordFamily.WordFamily -> TextWord.TextWord -> Bool
 choosable family word = case (family, word) of
   (WordFamily.BasicLandType, TextWord.SubtypeWord s) -> Subtype.isBasicLandType s
+  (_, TextWord.SubtypeWord s) -> Subtype.inRules s && inFamily family word
   _ -> inFamily family word
 
 -- | The first `swappable` pair in TextWord's order: what a swap prompt's

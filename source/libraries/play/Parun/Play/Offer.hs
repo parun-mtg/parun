@@ -627,8 +627,7 @@ wordSwap :: R.Reply -> Maybe ([(R.Reply, Text.Text)], [(R.Reply, Text.Text)])
 wordSwap offer = do
   families <- Protocol.field "families" offer >>= decoded (Common.set Codec.WordFamily.codec)
   let forbidden = Maybe.fromMaybe Set.empty (Protocol.field "forbidden" offer >>= decoded (Common.set Codec.TextWord.codec))
-      every = fmap TextWord.ColorWord [minBound ..] <> fmap TextWord.SubtypeWord [minBound ..]
-      words' = filter (\w -> any (`TextWord.Engine.choosable` w) families) every
+      words' = filter (\w -> any (`TextWord.Engine.choosable` w) families) TextWord.Engine.everyWord
       option w = (encoded Codec.TextWord.codec w, wordName w)
   pure (fmap option words', fmap option (filter (`Set.notMember` forbidden) words'))
 

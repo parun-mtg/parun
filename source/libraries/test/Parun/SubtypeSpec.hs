@@ -54,7 +54,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
     )
     families
   Spec.it s "a subtype in no CR 205.3 list has its printed word" $
-    Spec.assertEqWith s "words" (fmap Subtype.subtypeWord (Set.toList notInRules)) (fmap Text.pack ["Clamfolk", "Die", "Las Vegas"])
+    Spec.assertEqWith s "words" (fmap Subtype.subtypeWord (Set.toList Subtype.Engine.printedOnly)) (fmap Text.pack ["Clamfolk", "Die", "Las Vegas"])
 
 -- CR 205.3's subtype lists: the rule, the marker(s) its list follows, and the
 -- card types correlatedCardTypes files the family under.
@@ -71,17 +71,12 @@ families =
     ("205.3q", ["That battle type is "], [CardType.Battle])
   ]
 
--- A subtype whose correlated card types include all of these, bar notInRules.
+-- A subtype whose correlated card types include all of these, bar
+-- Subtype.Engine.printedOnly.
 inFamily :: [CardType.CardType] -> Subtype.Subtype -> Bool
 inFamily cardTypes subtype =
   Set.fromList cardTypes `Set.isSubsetOf` Subtype.Engine.correlatedCardTypes subtype
-    && Set.notMember subtype notInRules
-
--- Printed on a card but in no CR 205.3 list: Clamfolk is an un-card's (Clam-I-Am),
--- Die an un-card's token (Pippa, Duchess of Dice), Las Vegas an un-plane's
--- (Mojave Desert).
-notInRules :: Set.Set Subtype.Subtype
-notInRules = Set.fromList [Subtype.Clamfolk, Subtype.Die, Subtype.LasVegas]
+    && Subtype.Engine.inRules subtype
 
 enumerate :: (Bounded a, Enum a) => [a]
 enumerate = [minBound .. maxBound]
