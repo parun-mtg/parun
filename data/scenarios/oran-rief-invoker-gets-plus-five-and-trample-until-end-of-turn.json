@@ -1,0 +1,13 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Oran-Rief Invoker", "label": "ori"}, {"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}, {"card": "Forest", "label": "f3"}, {"card": "Forest", "label": "f4"}, {"card": "Forest", "label": "f5"}, {"card": "Forest", "label": "f6"}, {"card": "Forest", "label": "f7"}, {"card": "Forest", "label": "f8"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 602.2 / 611.2a / 514.2 Oran-Rief Invoker gets +5/+5 and trample until end of turn",
+  "note": "7/7 with trample for the turn, 2/2 without trample on bob's turn.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$ori", "mana": ["$f1", "$f2", "$f3", "$f4", "$f5", "$f6", "$f7", "$f8"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$ori", "power": 7, "toughness": 7}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"count": 1, "keyword": {"type": "Trample"}, "object": "$ori"}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"PowerToughness": {"object": "$ori", "power": 2, "toughness": 2}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"Keywords": {"count": 0, "keyword": {"type": "Trample"}, "object": "$ori"}}}
+  ]
+}

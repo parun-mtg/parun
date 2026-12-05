@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "step": "BeginningOfCombat", "seats": [{"name": "alice", "battlefield": [{"card": "Windrider Patrol", "label": "wp", "ready": true}], "library": [{"card": "Plains", "label": "top"}, {"card": "Swamp", "label": "second"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 510.2 / 603.2 / 701.22a Windrider Patrol scries 2 when it deals combat damage to a player",
+  "note": "Alice bottoms the Plains and keeps the Swamp on top, so the Swamp is drawn next turn.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$wp"]}},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "do": {"Answer": {"prompt": "ChooseScry", "with": [["$top"], ["$second"]]}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Life": {"player": "bob", "life": 16}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Swamp", "count": 1, "player": "alice", "zone": "Hand"}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Plains", "count": 0, "player": "alice", "zone": "Hand"}}}
+  ]
+}

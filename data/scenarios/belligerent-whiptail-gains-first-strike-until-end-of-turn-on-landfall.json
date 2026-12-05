@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "seats": [{"name": "alice", "battlefield": [{"card": "Belligerent Whiptail", "label": "bw"}], "hand": [{"card": "Mountain", "label": "m"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}], "step": "PrecombatMain"},
+  "description": "CR 207.2c / 611.2a Belligerent Whiptail's landfall gives it first strike until end of turn",
+  "note": "No first strike before the land; first strike after it; none on bob's turn.",
+  "timeline": [
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "FirstStrike"}, "object": "$bw"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"PlayLand": "$m"}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "FirstStrike"}, "object": "$bw"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "FirstStrike"}, "object": "$bw"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

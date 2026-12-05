@@ -1,0 +1,13 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Mountain"}, {"card": "Canopy Vista"}], "hand": [{"card": "Cinder Glade", "label": "cg1"}, {"card": "Forest", "label": "f"}, {"card": "Cinder Glade", "label": "cg2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 614.1d / 205.4c Cinder Glade enters tapped unless its controller controls two or more basic lands",
+  "note": "Turn 1: a Mountain and Canopy Vista make two lands but one basic, so the first Glade enters tapped. Turn 5, with a Forest added, the second enters untapped.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"PlayLand": "$cg1"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "Cinder Glade#2", "tapped": true}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "do": {"PlayLand": "$f"}},
+    {"turn": 5, "step": "PrecombatMain", "player": "alice", "do": {"PlayLand": "$cg2"}},
+    {"turn": 5, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "Cinder Glade#2", "tapped": false}}},
+    {"turn": 5, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Cinder Glade", "count": 2, "player": "alice", "zone": "Battlefield"}}}
+  ]
+}

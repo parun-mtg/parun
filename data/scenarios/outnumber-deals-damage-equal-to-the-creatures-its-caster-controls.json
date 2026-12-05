@@ -1,0 +1,10 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Mountain", "label": "m1"}, {"card": "Grizzly Bears"}, {"card": "Savannah Lions"}], "hand": [{"card": "Outnumber", "label": "on"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "hg"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 601.2 / 120.3e / 608.2h Outnumber deals damage to target creature equal to the creatures its caster controls",
+  "note": "Alice controls two creatures and bob one; bob's Hill Giant takes 2, not 1 or 3, and survives.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$on", "targets": ["$hg"], "mana": ["$m1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Damage": {"object": "$hg", "damage": 2}}}
+  ]
+}
