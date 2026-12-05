@@ -13,6 +13,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -146,6 +147,20 @@ recast oldId newId gs =
    in case Map.lookup oldId boards of
         Nothing -> gs
         Just board -> gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.insert newId board (Map.delete oldId boards)}}
+
+-- CR 601.2i: drops the board `oid` became cast on (Snapshots.boardAsCast)
+-- unless `reader` picks one out of Projection.readsCastBoard's answer for
+-- it: the permanent's half once it has entered as whatever it copied
+-- (Parun.Engine.Stack), the spell's half as it leaves the stack for anything
+-- else (Parun.Engine.Event.Core). Parun.Engine.Cast.fileCastBoard files every
+-- permanent spell's board for a copy's sake; this keeps only the read ones.
+forgetCastBoard :: ((Bool, Bool) -> Bool) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+forgetCastBoard reader oid gs
+  | not (Map.member oid boards) || reader (Projection.readsCastBoard (Projection.project oid gs)) = gs
+  | otherwise = gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.delete oid boards}}
+  where
+    snapshots = GameState.snapshots gs
+    boards = Snapshots.boardAsCast snapshots
 
 -- CR 702.140f: an effect referring to or modifying a mutating creature spell
 -- refers to or modifies the permanent it merged with. carryOver's re-keying

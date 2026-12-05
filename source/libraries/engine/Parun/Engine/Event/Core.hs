@@ -5288,6 +5288,10 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                 State.modify' (\g -> List.foldl' (flip Record.recordEvent) g (Reveal.componentReveals g oid))
               Monad.when (fromZone == Zone.Stack && dest /= Zone.Battlefield && Facing.isFaceDown (Object.facing obj)) $
                 Reveal.reveal RevealCause.FaceDownSpell pid oid
+              -- CR 601.2i: a spell that becomes no permanent as it resolves keeps
+              -- the board it was cast on only for its own text.
+              Monad.when (fromZone == Zone.Stack && not resolvedOnto) $
+                State.modify' (Carry.forgetCastBoard fst oid)
               -- CR 603.10a's "an object that all players can see": seen by every
               -- player on `lki`, or revealed as it leaves -- by a reveal window
               -- live on the pre-move board, by the CR 616.1 loop (CR 701.20a,

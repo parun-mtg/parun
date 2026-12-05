@@ -77,6 +77,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
@@ -128,6 +129,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameInsertion as NameInsertion
@@ -1801,6 +1803,46 @@ withCastBoard source gs context =
         Just (spell, board) | Maybe.isJust (Filter.perspective context), Filter.perspective context == View.controllerOf spell board -> Quantity.evaluate (fullView board) (sourceContext board (Filter.perspective context) spell) board spell inner
         _ -> Just 0
     }
+
+-- CR 601.2i: whether `pc`'s text holds a Quantity.AsCast. As a spell: in its
+-- clauses' conditions, effects or modifications (Lethal Exploit's -1/-1 each)
+-- or in its CR 113.6g can't-be-countered condition (Dragonlord's Prerogative).
+-- As the permanent it becomes (CR 400.7d): in its triggered abilities' and
+-- printed replacements' conditions and effects (Orator of Ojutai's intervening
+-- if, Scaleguard Sentinels' entry counter). Parun.Engine.Cast.fileCastBoard
+-- and Parun.Engine.Event.Carry.forgetCastBoard decide on it.
+readsCastBoard :: PC.ProjectedCharacteristics -> (Bool, Bool)
+readsCastBoard pc =
+  let clausesOf modal = foldMap (Foldable.toList . Mode.clauses) (Modal.modes modal) <> Foldable.toList (Modal.shared modal)
+      inClauses = foldMap (\clause -> foldMap inCondition (Clause.condition clause) <> foldMap inEffect (Clause.effects clause)) . clausesOf
+      inAbility =
+        Children.abilityLeaves
+          { Children.abilityQuantity = Const.Const . inQuantity,
+            Children.abilityCondition = Const.Const . inCondition,
+            Children.abilityModal = Const.Const . inClauses,
+            Children.abilityReplacement = Const.Const . Const.getConst . Children.replacementEffectChildren inReplacement
+          }
+      inReplacement =
+        Children.replacementLeaves
+          { Children.replacementQuantity = Const.Const . inQuantity,
+            Children.replacementCondition = Const.Const . inCondition,
+            Children.replacementEffect = Const.Const . inEffect
+          }
+      inQuantity q =
+        let own = case q of
+              Quantity.Type.AsCast _ -> Monoid.Any True
+              _ -> Monoid.Any False
+         in own <> Const.getConst (Children.quantityChildren (Children.descendingQuantities (Const.Const . inQuantity)) q)
+      inCondition = Const.getConst . Children.conditionChildren Children.conditionLeaves {Children.conditionQuantity = Const.Const . inQuantity, Children.conditionNested = Const.Const . inCondition}
+      inEffect = Const.getConst . Children.effectChildren Children.effectLeaves {Children.onQuantity = Const.Const . inQuantity, Children.onCondition = Const.Const . inCondition, Children.onModification = Const.Const . inModification, Children.onEffect = Const.Const . inEffect}
+      inModification = Const.getConst . Children.modificationChildren Children.modificationLeaves {Children.modificationQuantity = Const.Const . inQuantity}
+      uncounterable = case PC.counterability pc of
+        Counterability.CantBeCountered condition -> foldMap inCondition condition
+        Counterability.Counterable -> mempty
+      onPermanent =
+        foldMap (Const.getConst . Children.triggeredAbilityChildren inAbility) (PC.triggeredAbilities pc)
+          <> foldMap (Const.getConst . Children.printedReplacementChildren inAbility) (PC.replacementEffects pc)
+   in (Monoid.getAny (inClauses (PC.spell pc) <> uncounterable), Monoid.getAny onPermanent)
 
 -- `context` with `object`'s projected power, toughness, mana value, colours and
 -- names as the source's (CR 613), through its last known information once it

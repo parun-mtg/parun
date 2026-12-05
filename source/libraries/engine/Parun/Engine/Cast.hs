@@ -4,12 +4,10 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
-import qualified Data.Functor.Const as Const
 import Data.List ((\\))
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import qualified Data.Monoid as Monoid
 import Data.Sequence (ViewL ((:<)), (<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -18,7 +16,6 @@ import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
-import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
@@ -92,7 +89,6 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterCause as CounterCause
-import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DuringPhase as DuringPhase
@@ -4134,56 +4130,25 @@ clauseAppliesAt pid sid gs clause = case Clause.condition clause of
     | otherwise -> True
 
 -- CR 601.2i: files the game as the spell becomes cast, if a Quantity.AsCast
--- will read it: in its clauses' conditions, effects or modifications (Lethal
--- Exploit's -1/-1 each), in its CR 113.6g can't-be-countered condition
--- (Dragonlord's Prerogative), or, CR 400.7d, in the triggered abilities' and
--- printed replacements' conditions and effects of the permanent it becomes
--- (Orator of Ojutai's intervening if, Scaleguard Sentinels' entry counter).
--- After CR 601.2g's mana abilities, so a Dragon sacrificed for mana is gone
--- (Draconic Roar's and Orator of Ojutai's rulings of 2015-02-25). The whole
--- board rather than the wrapped quantity's value, since a text change (CR
--- 612.1) can reword that quantity before it is read.
--- Projection.withCastBoard reads it back.
+-- will read it (Projection.readsCastBoard). After CR 601.2g's mana abilities,
+-- so a Dragon sacrificed for mana is gone (Draconic Roar's and Orator of
+-- Ojutai's rulings of 2015-02-25). The whole board rather than the wrapped
+-- quantity's value, since a text change (CR 612.1) can reword that quantity
+-- before it is read. Projection.withCastBoard reads it back.
 --
--- Not implemented: a spell whose text holds none files nothing, so a permanent
--- entering from it as a copy of one that reads the board (Clone of Orator of
--- Ojutai) reads 0 (#11081).
+-- Every permanent spell files, whatever its text: the permanent it becomes can
+-- enter as a copy of one whose abilities read it (CR 400.7d, 707.2; Clone of
+-- Orator of Ojutai), and which object it copies, if any, is chosen only as it
+-- enters. Parun.Engine.Event.Carry.forgetCastBoard drops the board once no
+-- ability can read it.
 fileCastBoard :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 fileCastBoard sid gs =
   let projected = Projection.project sid gs
-      clausesOf modal = foldMap (Foldable.toList . Mode.clauses) (Modal.Type.modes modal) <> Foldable.toList (Modal.Type.shared modal)
-      inClauses = foldMap (\clause -> foldMap inCondition (Clause.condition clause) <> foldMap inEffect (Clause.effects clause)) . clausesOf
-      inAbility =
-        Children.abilityLeaves
-          { Children.abilityQuantity = Const.Const . inQuantity,
-            Children.abilityCondition = Const.Const . inCondition,
-            Children.abilityModal = Const.Const . inClauses,
-            Children.abilityReplacement = Const.Const . Const.getConst . Children.replacementEffectChildren inReplacement
-          }
-      inReplacement =
-        Children.replacementLeaves
-          { Children.replacementQuantity = Const.Const . inQuantity,
-            Children.replacementCondition = Const.Const . inCondition,
-            Children.replacementEffect = Const.Const . inEffect
-          }
-      onPermanent =
-        foldMap (Const.getConst . Children.triggeredAbilityChildren inAbility) (PC.triggeredAbilities projected)
-          <> foldMap (Const.getConst . Children.printedReplacementChildren inAbility) (PC.replacementEffects projected)
-      inQuantity q =
-        let own = case q of
-              Quantity.AsCast _ -> Monoid.Any True
-              _ -> Monoid.Any False
-         in own <> Const.getConst (Children.quantityChildren (Children.descendingQuantities (Const.Const . inQuantity)) q)
-      inCondition = Const.getConst . Children.conditionChildren Children.conditionLeaves {Children.conditionQuantity = Const.Const . inQuantity, Children.conditionNested = Const.Const . inCondition}
-      inEffect = Const.getConst . Children.effectChildren Children.effectLeaves {Children.onQuantity = Const.Const . inQuantity, Children.onCondition = Const.Const . inCondition, Children.onModification = Const.Const . inModification, Children.onEffect = Const.Const . inEffect}
-      inModification = Const.getConst . Children.modificationChildren Children.modificationLeaves {Children.modificationQuantity = Const.Const . inQuantity}
-      uncounterable = case PC.counterability projected of
-        Counterability.CantBeCountered condition -> foldMap inCondition condition
-        Counterability.Counterable -> mempty
-      wraps = Monoid.getAny (inClauses (PC.spell projected) <> uncounterable <> onPermanent)
+      (asSpell, asPermanent) = Projection.readsCastBoard projected
+      permanentSpell = any Card.isPermanentType (Set.toList (PC.cardTypes projected))
       snapshots = GameState.snapshots gs
       board = gs {GameState.snapshots = snapshots {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing, Snapshots.heldBoards = [], Snapshots.boardAsCast = Map.empty}}
-   in if wraps then gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.insert sid (sid, board) (Snapshots.boardAsCast snapshots)}} else gs
+   in if asSpell || asPermanent || permanentSpell then gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.insert sid (sid, board) (Snapshots.boardAsCast snapshots)}} else gs
 
 -- CR 702.33g/702.113b judged BEFORE CR 601.2b's cost is even announced, which is
 -- what Cast.targetable and Cast.castProposed's own CR 700.2a mode gate need: no
