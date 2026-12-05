@@ -1144,7 +1144,9 @@ asCostWhenNamed indexed cIdx body =
 -- it is recorded only when the board shows the payment, between `before` (ahead
 -- of its CR 118.12 gate) and `after` -- CR 603.12's own test,
 -- `happenedBetween`. An optional one needs no such test: CR 608.2d already
--- declines it where it is impossible (`exercises`). Parun.ResolveSpec's "CR
+-- declines it where it is impossible (`exercises`), and a draw out of a
+-- face-down pile names only a card it admits (docs/decisions.md, "A
+-- resolution-time draw out of a face-down pile"). Parun.ResolveSpec's "CR
 -- 118.12 Victimize with no creature to sacrifice returns nothing" proves it on
 -- the spell loop, and "CR 118.12 Gristle Glutton with an empty hand draws
 -- nothing" on the ability loop. The two CR 701.55d limb sites are a REGRESSION

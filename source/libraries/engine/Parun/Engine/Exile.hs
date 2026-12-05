@@ -159,7 +159,7 @@ accrueLookers gs =
 -- half offers the chooser the PILE it sits in instead: a target's through
 -- Parun.Engine.Target.piledOffer and drawFromPiles, a cost's through
 -- Parun.Engine.Cost.exiledOffer, and a resolution-time choice's through
--- Parun.Engine.Resolve.Common.pickPiled.
+-- Parun.Engine.Resolve.Common.onePiled.
 mayChoose :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayChoose perspective oid gs = case perspective of
   Just pid -> mayLookAt pid oid gs

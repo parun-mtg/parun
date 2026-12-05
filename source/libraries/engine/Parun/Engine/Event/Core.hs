@@ -1730,7 +1730,7 @@ apply settle batch applied batchPrevented candidate event =
                   Game.pickCounted
                     True
                     (pure (Just controller))
-                    (\decider asked candidates -> Prompt.ChooseCardInGraveyard decider asked oid candidates Seq.empty)
+                    (Game.chooseAmong (\decider asked candidates -> Prompt.ChooseCardInGraveyard decider asked oid candidates Seq.empty))
                     (\decider asked candidates ceiling_ -> Prompt.ChooseAnyNumber decider asked oid AnyNumberOf.ToExile candidates ceiling_ Seq.empty)
                     amount
                     count

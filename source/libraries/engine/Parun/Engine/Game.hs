@@ -5106,7 +5106,8 @@ chooseUpTo ceiling_ candidates prompt = again Set.empty
 -- CR 608.2d leaves one legal answer at as many, and CR 609.3 takes what there
 -- is at fewer -- and otherwise ONE ask per pick, each over the candidates the
 -- earlier picks left, since "two cards" names two different cards (CR 608.2c's
--- rules of English).
+-- rules of English). Each ask is `one_`'s: chooseAmong over a prompt, or
+-- Parun.Engine.Resolve.Common's offer by pile (CR 406.4).
 -- One seat answering several asks in sequence is the same decision as one
 -- simultaneous choice of that many, CR 101.4c leaving the order to that
 -- player.
@@ -5133,7 +5134,7 @@ chooseUpTo ceiling_ candidates prompt = again Set.empty
 pickCounted ::
   Bool ->
   Game.Game (Maybe PlayerId.PlayerId) ->
-  (Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt.Prompt ObjectId.ObjectId) ->
+  (PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Game (Maybe ObjectId.ObjectId)) ->
   (Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Maybe Natural.Type.Natural -> Prompt.Prompt (Set.Set ObjectId.ObjectId)) ->
   (Quantity.Quantity -> Natural.Type.Natural) ->
   HowMany.HowMany ->
@@ -5170,7 +5171,7 @@ pickCounted named chooser one_ several amount count admits candidates = case cou
     pick who n available
       | n <= (0 :: Natural.Type.Natural) = pure []
       | otherwise = do
-          picked <- chooseAmong one_ who available
+          picked <- one_ who available
           case picked of
             Nothing -> pure []
             Just taken -> (taken :) <$> pick who (n - 1) (List.delete taken available)

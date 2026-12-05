@@ -2554,6 +2554,13 @@ pileMembers perspective pile gs =
     (\oid -> not (Exile.mayChoose perspective oid gs) && Exile.pileOf oid gs == Just pile)
     (Set.toList (GameState.exile gs))
 
+-- CR 406.4's option for one exiled candidate: the card itself where the
+-- chooser may look at it, else the whole face-down pile holding it.
+pileOption :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+pileOption perspective candidate gs
+  | Exile.mayChoose perspective candidate gs = Set.singleton candidate
+  | otherwise = maybe (Set.singleton candidate) (\pile -> Set.fromList (pileMembers perspective pile gs)) (Exile.pileOf candidate gs)
+
 -- CR 601.2c: is this answer a legal filling of these slots? Each slot answered
 -- with a number of targets its count allows, nothing named that was not offered,
 -- and each recipient still one its own slot admits. A slot may be absent when

@@ -3126,11 +3126,7 @@ exiledCandidatesGiven board slots pid oid criterion gs =
 -- (Target.pileMembers).
 exiledOffer :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [Set.Set ObjectId.ObjectId]
 exiledOffer slots pid oid criterion gs =
-  let candidates = exiledCandidatesGiven (Snapshot.onDemand gs) slots pid oid criterion gs
-      option candidate
-        | Exile.mayChoose (Just pid) candidate gs = Set.singleton candidate
-        | otherwise = maybe (Set.singleton candidate) (\pile -> Set.fromList (Target.pileMembers (Just pid) pile gs)) (Exile.pileOf candidate gs)
-   in ListUtils.nubOrd (fmap option candidates)
+  ListUtils.nubOrd (fmap (\candidate -> Target.pileOption (Just pid) candidate gs) (exiledCandidatesGiven (Snapshot.onDemand gs) slots pid oid criterion gs))
 
 -- CR 601.2h's random half, asked of a PutExiledIntoGraveyard component: does
 -- the payer's offer hold a pile they would draw out of at random (CR 406.4)?
