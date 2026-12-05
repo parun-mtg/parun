@@ -1,8 +1,10 @@
 module Parun.Types.ManaRestriction where
 
+import qualified Data.Set as Set
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
 -- | CR 106.6's first shape: "some spells or abilities that produce mana restrict
 -- how that mana can be spent".
@@ -70,6 +72,10 @@ data ManaRestriction = MkManaRestriction
     -- up, which is the object Tin Street Gossip's "turn creatures face up" is
     -- about.
     turnsFaceUp :: Maybe (Filter.Filter Keyword.Keyword),
+    -- | CR 116.2b again, asked of the PROCEDURE rather than the permanent: a
+    -- turn-face-up taken by one of these (Qarsi Deceiver's "pay a mana cost to
+    -- turn a manifested creature face up, or pay a morph cost").
+    turnUpProcedures :: Set.Set TurnUpProcedure.TurnUpProcedure,
     -- | CR 116.2h \/ 702.143a: the {2} paid to foretell a card, as a special
     -- action. The filter is evaluated against the CARD being foretold.
     foretells :: Maybe (Filter.Filter Keyword.Keyword),
@@ -98,6 +104,7 @@ none =
       keywordActivations = Nothing,
       unlocks = Nothing,
       turnsFaceUp = Nothing,
+      turnUpProcedures = Set.empty,
       foretells = Nothing,
       prohibits = False,
       paysGeneric = True,

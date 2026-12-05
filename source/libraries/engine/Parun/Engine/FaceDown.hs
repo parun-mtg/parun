@@ -226,7 +226,7 @@ canTurnFaceUp pid procedure oid gs =
 payable :: TurnUpProcedure.TurnUpProcedure -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payable procedure pid oid gs printed =
   let (adjustments, cost) = turnUpCost procedure pid oid printed gs
-      payableWith manaCost = Cost.actionPayableAt (PaymentSubject.TurningFaceUp oid) 0 pid oid cost {Cost.Type.mana = manaCost} gs
+      payableWith manaCost = Cost.actionPayableAt (PaymentSubject.TurningFaceUp oid procedure) 0 pid oid cost {Cost.Type.mana = manaCost} gs
    in case Cost.Type.mana cost of
         Nothing -> payableWith Nothing
         Just manaCost -> any (payableWith . Just) (Cost.totalManas adjustments manaCost)
@@ -293,7 +293,7 @@ turnFaceUp perform pid procedure oid = do
       Monad.forM_ chosen $ \cost -> do
         let (adjustments, adjusted) = turnUpCost procedure pid oid cost before
         announced <- Cost.announceReductions pid oid before adjusted adjustments
-        paid <- Cost.payAction perform before (PaymentSubject.TurningFaceUp oid) 0 pid oid (Cost.totalWith announced adjusted)
+        paid <- Cost.payAction perform before (PaymentSubject.TurningFaceUp oid procedure) 0 pid oid (Cost.totalWith announced adjusted)
         -- The PRINTED cost rides the proposed event, since CR 702.37b's
         -- megamorph row compares it against the card's; the X rides beside it,
         -- and nothing where the cost has no X.

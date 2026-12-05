@@ -1,0 +1,125 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Qarsi Deceiver",
+            "label": "qarsi",
+            "ready": true
+          },
+          {
+            "card": "Witness of the Ages",
+            "faceDown": "Morphed",
+            "label": "witness",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island4",
+            "ready": true
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.6 / 702.37e Qarsi Deceiver's mana pays a morph cost",
+  "note": "Qarsi and four Islands are alice's only mana, so TurnFaceUp is offered only if Qarsi's restricted mana may pay Witness of the Ages's morph cost {5}; paying it turns Witness up.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "TurnFaceUp $witness",
+            "ActivateManaAbility $qarsi",
+            "ActivateManaAbility $island1",
+            "ActivateManaAbility $island2",
+            "ActivateManaAbility $island3",
+            "ActivateManaAbility $island4"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "TurnFaceUp $witness",
+          "mana": [
+            "$qarsi",
+            "$island1",
+            "$island2",
+            "$island3",
+            "$island4"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Witness of the Ages"
+          ],
+          "object": "$witness"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

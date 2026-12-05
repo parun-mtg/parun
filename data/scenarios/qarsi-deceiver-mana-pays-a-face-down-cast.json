@@ -86,7 +86,7 @@
     "turn": 1
   },
   "description": "CR 106.6 / 702.37c: Qarsi Deceiver's mana can be spent only on face-down creature spells, so it pays a morph's {3}",
-  "note": "Qarsi's {C} plus two Islands pays Marang River Skeleton face down. The turning-face-up half of the restriction is not modelled (#11068).",
+  "note": "Qarsi's {C} plus two Islands pays Marang River Skeleton face down.",
   "timeline": [
     {
       "do": {

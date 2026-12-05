@@ -1,0 +1,111 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Qarsi Deceiver",
+            "label": "qarsi",
+            "ready": true
+          },
+          {
+            "card": "Bottle Gnomes",
+            "faceDown": "Manifested",
+            "label": "gnomes",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "island2",
+            "ready": true
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.6 / 701.40b Qarsi Deceiver's mana pays a mana cost to turn a manifested creature face up",
+  "note": "Qarsi and two Islands are alice's only mana, so TurnFaceUp is offered only if Qarsi's restricted mana may pay manifested Bottle Gnomes's mana cost {3}; paying it turns the Gnomes up.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "TurnFaceUp $gnomes",
+            "ActivateManaAbility $qarsi",
+            "ActivateManaAbility $island1",
+            "ActivateManaAbility $island2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "TurnFaceUp $gnomes",
+          "mana": [
+            "$qarsi",
+            "$island1",
+            "$island2"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Bottle Gnomes"
+          ],
+          "object": "$gnomes"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

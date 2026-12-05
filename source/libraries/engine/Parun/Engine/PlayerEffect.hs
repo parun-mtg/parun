@@ -5075,7 +5075,7 @@ paymentReaches which subject = case subject of
     Nothing -> True
     Just named -> named == kind
   PaymentSubject.Unlocking _ -> False
-  PaymentSubject.TurningFaceUp _ -> False
+  PaymentSubject.TurningFaceUp _ _ -> False
   PaymentSubject.Foretelling _ -> False
   PaymentSubject.ForNeither -> False
 
