@@ -1,0 +1,183 @@
+1 Abstruse Interference
+1 Affa Protector
+1 Akoum Flameseeker
+1 Allied Reinforcements
+1 Ancient Crab
+1 Ayli, Eternal Pilgrim
+1 Baloth Null
+1 Baloth Pup
+1 Bearer of Silence
+1 Birthing Hulk
+1 Blinding Drone
+1 Bonds of Mortality
+1 Bone Saw
+1 Boulder Salvo
+1 Brute Strength
+1 Call the Gatewatch
+1 Canopy Gorger
+1 Captain's Claws
+1 Chandra, Flamecaller
+1 Chitinous Cloak
+1 Cinder Barrens
+1 Cinder Hellion
+1 Cliffhaven Vampire
+1 Comparative Analysis
+1 Consuming Sinkhole
+1 Containment Membrane
+1 Corpse Churn
+1 Corrupted Crossroads
+1 Crumbling Vestige
+1 Crush of Tentacles
+1 Cultivator Drone
+1 Cyclone Sire
+1 Dazzling Reflection
+1 Deceiver of Form
+1 Deepfathom Skulker
+1 Devour in Flames
+1 Dimensional Infiltrator
+1 Drana's Chosen
+1 Dread Defiler
+1 Eldrazi Aggressor
+1 Eldrazi Displacer
+1 Eldrazi Mimic
+1 Eldrazi Obligator
+1 Elemental Uprising
+1 Embodiment of Fury
+1 Embodiment of Insight
+1 Endbringer
+1 Essence Depleter
+1 Expedite
+1 Expedition Raptor
+1 Fall of the Titans
+1 Flayer Drone
+1 Flaying Tendrils
+1 General Tazri
+1 Gift of Tusks
+1 Gladehart Cavalry
+1 Goblin Dark-Dwellers
+1 Goblin Freerunner
+1 Grasp of Darkness
+1 Gravity Negator
+1 Grip of the Roil
+1 Harvester Troll
+1 Havoc Sower
+1 Hedron Alignment
+1 Hedron Crawler
+1 Hissing Quagmire
+1 Holdout Settlement
+1 Immobilizer Eldrazi
+1 Immolating Glare
+1 Inverter of Truth
+1 Iona's Blessing
+1 Isolation Zone
+1 Joraga Auxiliary
+1 Jori En, Ruin Diver
+1 Jwar Isle Avenger
+1 Kalitas, Traitor of Ghet
+1 Kazuul's Toll Collector
+1 Kor Scythemaster
+1 Kor Sky Climber
+1 Kozilek's Pathfinder
+1 Kozilek's Return
+1 Kozilek's Shrieker
+1 Kozilek's Translator
+1 Kozilek, the Great Distortion
+1 Lead by Example
+1 Linvala, the Preserver
+1 Loam Larva
+1 Make a Stand
+1 Makindi Aeronaut
+1 Malakir Soothsayer
+1 Matter Reshaper
+1 Maw of Kozilek
+1 Meandering River
+1 Mighty Leap
+1 Mina and Denn, Wildborn
+1 Mindmelter
+1 Mirrorpool
+1 Munda's Vanguard
+1 Natural State
+1 Needle Spires
+1 Negate
+1 Netcaster Spider
+1 Nissa's Judgment
+1 Nissa, Voice of Zendikar
+1 Null Caller
+1 Oath of Chandra
+1 Oath of Gideon
+1 Oath of Jace
+1 Oath of Nissa
+1 Oblivion Strike
+1 Ondu War Cleric
+1 Overwhelming Denial
+1 Press into Service
+1 Prophet of Distortion
+1 Pulse of Murasa
+1 Pyromancer's Assault
+1 Reality Hemorrhage
+1 Reality Smasher
+1 Reaver Drone
+1 Reckless Bushwhacker
+1 Reflector Mage
+1 Relentless Hunter
+1 Relief Captain
+1 Remorseless Punishment
+1 Roiling Waters
+1 Ruin in Their Wake
+1 Ruins of Oran-Rief
+1 Saddleback Lagac
+1 Scion Summoner
+1 Sea Gate Wreckage
+1 Searing Light
+1 Seed Guardian
+1 Seer's Lantern
+1 Shoulder to Shoulder
+1 Sifter of Skulls
+1 Sky Scourer
+1 Slaughter Drone
+1 Slip Through Space
+1 Sparkmage's Gambit
+1 Spatial Contortion
+1 Spawnbinder Mage
+1 Sphinx of the Final Word
+1 Stalking Drone
+1 Steppe Glider
+1 Stone Haven Outfitter
+1 Stoneforge Acolyte
+1 Stoneforge Masterwork
+1 Stormchaser Mage
+1 Strider Harness
+1 Submerged Boneyard
+1 Sweep Away
+1 Sylvan Advocate
+1 Tajuru Pathwarden
+1 Tar Snare
+1 Tears of Valakut
+1 Thought Harvester
+1 Thought-Knot Seer
+1 Timber Gorge
+1 Tranquil Expanse
+1 Tyrant of Valakut
+1 Umara Entangler
+1 Unity of Purpose
+1 Unknown Shores
+1 Unnatural Endurance
+1 Untamed Hunger
+1 Vampire Envoy
+1 Vile Redeemer
+1 Vines of the Recluse
+1 Visions of Brutality
+1 Void Grafter
+1 Void Shatter
+1 Walker of the Wastes
+1 Wall of Resurgence
+1 Wandering Fumarole
+1 Warden of Geometries
+1 Warping Wail
+1 Wastes
+1 Weapons Trainer
+1 Witness the End
+1 World Breaker
+1 Zada's Commando
+1 Zendikar Resurgent
+1 Zulaport Chainmage
