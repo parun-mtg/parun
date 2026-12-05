@@ -185,6 +185,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseExert {} -> exercisesOrDeclines
   Prompt.ChooseExplore {} -> exercisesOrDeclines
   Prompt.ChoosePayLifeOnEntry {} -> exercisesOrDeclines
+  Prompt.ChoosePutExiledOnEntry {} -> exercisesOrDeclines
   Prompt.ChooseRedirect {} -> exercisesOrDeclines
   Prompt.ChooseRepeat {} -> exercisesOrDeclines
   Prompt.ChooseRiot {} -> exercisesOrDeclines

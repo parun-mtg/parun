@@ -454,6 +454,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseUnleash {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.ChooseTribute {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.ChoosePayLifeOnEntry {} -> viaCodec Codec.OptionalDecision.codec
+  Prompt.ChoosePutExiledOnEntry {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.ChooseRevealOnEntry {} -> maybeOf object
   Prompt.ChooseColor {} -> viaCodec Codec.Color.codec
   Prompt.ChooseDesignation {} -> viaCodec Codec.Designation.codec

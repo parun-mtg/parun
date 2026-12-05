@@ -2085,13 +2085,24 @@ sacrificeCandidatesGiven board you slots pid source filter_ gs =
 -- Victimize scenario in data/scenarios/entry-replacement proves it.
 graveyardCandidates :: PlayerId.PlayerId -> PlayerScope.PlayerScope -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 graveyardCandidates pid scope filter_ gs =
+  zoneCandidatesOnEntry Zone.Graveyard pid (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just pid) (Just pid) gs scope)) filter_ gs
+
+-- CR 406.4 / 614.1c: graveyardCandidates' read of every player's exile, the
+-- cards an EntryPrice.PutExiledIntoGraveyard may put into a graveyard.
+exiledOnEntry :: PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+exiledOnEntry pid filter_ gs = zoneCandidatesOnEntry Zone.Exile pid (Game.apnapOrder gs) filter_ gs
+
+-- The cards `owners` own in `zone` that `filter_` matches from this player's
+-- perspective, less CR 614.13a's objects leaving at the same time: the read
+-- graveyardCandidates' header describes, ascending.
+zoneCandidatesOnEntry :: Zone.Zone -> PlayerId.PlayerId -> [PlayerId.PlayerId] -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+zoneCandidatesOnEntry zone pid owners filter_ gs =
   let context = Filter.contextIn gs (Just pid) Nothing
       viewOf = Projection.viewsOf gs
-      owners = Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just pid) (Just pid) gs scope)
       scratch = GameState.scratch gs
       movedWithBatch oid = maybe False (<= oid) (Scratch.enteringSince scratch)
       offered oid = not (Map.member oid (Scratch.enteringPending scratch)) && not (movedWithBatch oid) && Filter.matches context (viewOf oid) filter_
-   in List.sort (concatMap (\owner -> filter offered (Game.cardsIn Zone.Graveyard owner gs)) owners)
+   in List.sort (concatMap (\owner -> filter offered (Game.cardsIn zone owner gs)) owners)
 
 -- CR 614.1a / 614.1c-d: does the event's subject satisfy this replacement's
 -- Filter? Both the ENTERING object of an entry replacement and the MOVING object
@@ -3295,6 +3306,7 @@ entryAccess gs seat oid = row asEntering
               EntryPrice.Reveal _ -> reading [InHands]
               EntryPrice.Behold _ -> reading [OnBattlefield, InHands]
               EntryPrice.ReturnToHand filter_ -> leaving InHands (controlledOnEntry seat filter_ gs)
+              EntryPrice.PutExiledIntoGraveyard _ -> spending [InExile] [InGraveyards]
          in paid <> foldMap conditionAccess (OrTapped.unless orTapped) <> countsFrom (OrTapped.counters orTapped)
       EntryRewrite.PayAnyLife _ -> spending [LifeTotals] []
       EntryRewrite.EntersTransformed -> mempty

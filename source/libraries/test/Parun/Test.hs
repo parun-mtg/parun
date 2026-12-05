@@ -450,6 +450,7 @@ import qualified Parun.Codec.ExileMaterialsSpec
 import qualified Parun.Codec.ExilePermanentsSpec
 import qualified Parun.Codec.ExilePlayPermissionSpec
 import qualified Parun.Codec.ExiledPileSpec
+import qualified Parun.Codec.ExiledToGraveyardSpec
 import qualified Parun.Codec.ExpansionSpec
 import qualified Parun.Codec.ExpendedSpec
 import qualified Parun.Codec.ExpirySpec
@@ -2086,6 +2087,7 @@ spec s dataRoot reference corpus = do
   Parun.Codec.SacrificerSpec.spec s
   Parun.Codec.SacrificeSpec.spec s
   Parun.Codec.SacrificeToEnterSpec.spec s
+  Parun.Codec.ExiledToGraveyardSpec.spec s
   Parun.Codec.SaddlingSpec.spec s
   Parun.Codec.ScalingSpec.spec s
   Parun.Codec.ScenarioSpec.spec s

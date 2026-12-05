@@ -1640,6 +1640,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ChooseCombatDamageOption {} -> True
   Prompt.Type.ChooseSubstitute {} -> True
   Prompt.Type.ChoosePayLifeOnEntry {} -> True
+  Prompt.Type.ChoosePutExiledOnEntry {} -> True
   Prompt.Type.ChooseTurnUpAttachment {} -> True
   Prompt.Type.ChooseCommandZoneOfferFirst {} -> True
   Prompt.Type.ChooseOptional {} -> True

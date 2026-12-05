@@ -6,6 +6,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.EntryPrice as EntryPrice
+import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Subtype as Subtype
 
@@ -31,4 +32,10 @@ spec s = Spec.describe s "Parun.Codec.EntryPrice" $ do
       EntryPrice.codec
       (EntryPrice.ReturnToHand (Filter.Not (Filter.HasCardType CardType.Land)))
       " {\"type\":\"ReturnToHand\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
+  Spec.it s "PutExiledIntoGraveyard (Ulamog's Despoiler)" $
+    Common.assertCodec
+      s
+      EntryPrice.codec
+      (EntryPrice.PutExiledIntoGraveyard (ExiledToGraveyard.MkExiledToGraveyard 2 (Filter.HasCardType CardType.Land)))
+      " {\"type\":\"PutExiledIntoGraveyard\",\"value\":{\"count\":2,\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s EntryPrice.codec
