@@ -1453,7 +1453,7 @@ choosePlayer resolving source controller legal choice = do
   let slot = ChoosePlayer.slot choice
       excluded = foldMap (\name -> Map.findWithDefault Set.empty name (Binding.slotPlayers (Slots.slotBindings resolving gs))) (ChoosePlayer.excluding choice)
       hosts pid = not (ChoosePlayer.attaching choice) || Attach.canHostPlayer source pid gs
-      offered = filter (\pid -> Set.notMember pid excluded && hosts pid) (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Plane.rangePerspective source controller gs) (Just controller) gs (ChoosePlayer.scope choice)))
+      offered = filter (\pid -> Set.notMember pid excluded && hosts pid) (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just controller) gs (ChoosePlayer.scope choice)))
   chosenPlayer <- maybe (pure Nothing) (\who -> Players.chooseOne who source Nothing offered) seat
   Monad.forM_ chosenPlayer $ \pid -> do
     State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
@@ -1486,7 +1486,7 @@ choosePlayerAtRandom :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.Playe
 choosePlayerAtRandom resolving source controller choice = do
   gs <- State.get
   let slot = ChoosePlayerAtRandom.slot choice
-      candidates = Maybe.fromMaybe [] (PlayerEffect.playersInScope (Plane.rangePerspective source controller gs) (Just controller) gs (ChoosePlayerAtRandom.scope choice))
+      candidates = Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just controller) gs (ChoosePlayerAtRandom.scope choice))
   chosenPlayer <- Game.drawAmong Prompt.RandomPlayer candidates
   Monad.forM_ chosenPlayer $ \pid -> State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
 

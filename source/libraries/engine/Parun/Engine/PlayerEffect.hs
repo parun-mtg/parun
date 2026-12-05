@@ -206,7 +206,7 @@ inScopeWithin source reach pid controller gs scope = case scope of
   PlayerScope.Related relation -> PlayerRelation.holds (Game.teams gs) (if any (`Plane.readsYouAsTeam` gs) source then PlayerRelation.asPlanarTeam relation else relation) controller pid
   PlayerScope.Superlative leading -> maybe False (List.elem pid) (leaders reach (Just controller) gs leading)
   PlayerScope.InRole role -> List.elem pid (Turn.roleHolders role gs)
-  PlayerScope.NamedBySource which -> any (\oid -> Set.member pid (Game.sourcePlayersOf which oid gs)) source
+  PlayerScope.NamedBySource which -> any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) source
   PlayerScope.SourceOwner -> (source >>= \oid -> fmap Object.owner (Game.lookupObject oid gs)) == Just pid
   PlayerScope.AttackedYou during kinds -> Game.attacked gs during kinds pid controller
 
@@ -258,15 +258,19 @@ leaders reach perspective gs leading =
 -- is answerable anyway, because it never asks the perspective a question: "target
 -- card in a graveyard" names the whole table whoever is reading it.
 -- Superlative over the whole table is answerable for that same reason, one arm
--- further on: its membership is a fact about the board.
-playersInScope :: Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> GameState.GameState -> PlayerScope.PlayerScope -> Maybe [PlayerId.PlayerId]
-playersInScope reach perspective gs scope = case scope of
+-- further on: its membership is a fact about the board. A NamedBySource reads
+-- @source@, inScopeWithin's, and is undeterminable without one.
+playersInScope :: Maybe ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> GameState.GameState -> PlayerScope.PlayerScope -> Maybe [PlayerId.PlayerId]
+playersInScope source reach perspective gs scope = case scope of
   PlayerScope.Related relation -> Players.relatedAmong (Players.table reach gs) perspective gs relation
   PlayerScope.Superlative leading -> leaders reach perspective gs leading
   PlayerScope.InRole role -> Just (filter (`List.elem` Turn.roleHolders role gs) (Players.table reach gs))
-  -- No source to name or to own anybody: undeterminable,
+  -- CR 508.5: Drana, the Last Bloodchief's "defending player" is the one it
+  -- attacks. Proved by the scenario
+  -- drana-the-last-bloodchief-asks-only-the-player-it-attacks.
+  PlayerScope.NamedBySource which -> fmap (\oid -> filter (\pid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) (Players.table reach gs)) source
+  -- No card asks for its source's owner as a set: undeterminable,
   -- PlayerRef.Candidate's posture.
-  PlayerScope.NamedBySource _ -> Nothing
   PlayerScope.SourceOwner -> Nothing
   PlayerScope.AttackedYou during kinds -> fmap (\you -> filter (\pid -> Game.attacked gs during kinds pid you) (Players.table reach gs)) perspective
 

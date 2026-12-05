@@ -125,7 +125,6 @@ import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
-import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.Status as Status
@@ -1264,26 +1263,6 @@ hostOf oid gs = lookupObject oid gs >>= Object.attachedTo >>= Recipient.objectOf
 -- object is attached to nothing or to an object, and likewise no projection.
 enchantedPlayerOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 enchantedPlayerOf oid gs = lookupObject oid gs >>= Object.attachedTo >>= Recipient.playerOf
-
--- | CR 303.4b / 607.2d / 607.2f: the players this object names as `which`,
--- live off the board -- the ONE reading every SourcePlayer carrier goes
--- through. Empty where it enchants or chose nobody.
-sourcePlayersOf :: SourcePlayer.SourcePlayer -> ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
-sourcePlayersOf which oid gs = case which of
-  SourcePlayer.Enchanted -> foldMap Set.singleton (enchantedPlayerOf oid gs)
-  SourcePlayer.Chosen -> foldMap Set.singleton (chosenPlayerOf oid gs)
-  SourcePlayer.LastChoseWord n -> lastChoseWord n (currentChoice Chosen.NumberBy oid gs)
-
--- sourcePlayersOf through CR 608.2h / 603.10a: an Aura that has left still names
--- the player it enchanted as it left, and a source still names the words its
--- choosers last chose under `acquisition` (CR 607.5). A chosen player is read
--- live, so a scheme abandoned and set in motion again, a new object (CR 400.9),
--- has chosen nobody until it chooses.
-sourcePlayersWithLastKnown :: Acquisition.Acquisition -> SourcePlayer.SourcePlayer -> ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
-sourcePlayersWithLastKnown acquisition which oid gs = case which of
-  SourcePlayer.Enchanted -> foldMap Set.singleton (enchantedPlayerWithLastKnown oid gs)
-  SourcePlayer.Chosen -> foldMap Set.singleton (chosenPlayerOf oid gs)
-  SourcePlayer.LastChoseWord n -> lastChoseWord n (choiceWithLastKnown Chosen.NumberBy acquisition oid gs)
 
 -- CR 607.2f: the choosers whose last word (Object.chosenNumberBy) is the one at position `n`.
 lastChoseWord :: Natural.Type.Natural -> Maybe (Map.Map PlayerId.PlayerId Natural.Type.Natural) -> Set.Set PlayerId.PlayerId

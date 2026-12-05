@@ -1184,7 +1184,7 @@ zoneScopePlayers :: Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Map.Ma
 zoneScopePlayers reach perspective bindings scope gs =
   let reached = Players.table reach gs
       named = case scope of
-        ZoneScope.Scoped playerScope -> Maybe.fromMaybe [] (PlayerEffect.playersInScope reach perspective gs playerScope)
+        ZoneScope.Scoped playerScope -> Maybe.fromMaybe [] (PlayerEffect.playersInScope Nothing reach perspective gs playerScope)
         ZoneScope.InSlot slot ->
           filter (`elem` reached) (Maybe.mapMaybe Recipient.playerOf (Set.toList (Map.findWithDefault Set.empty slot bindings)))
         ZoneScope.ControllerOfBound slot ->

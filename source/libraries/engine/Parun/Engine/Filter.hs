@@ -1844,11 +1844,12 @@ data Context = MkContext
     -- the positions read through a bare contextFor is Parun.FilterPositionLintSpec's
     -- "CR 303.4b no card asks IsHostOfSource where the source's host is unknown".
     sourceAttachedTo :: Maybe ObjectId.ObjectId,
-    -- CR 303.4b / 607.2d / 607.2f: the players the SOURCE names (its enchanted
-    -- player, sourceAttachedTo's other destination, its chosen player, and the
-    -- players who last chose each of its words), for
+    -- CR 303.4b / 508.5 / 607.2d / 607.2f: the players the SOURCE names (its
+    -- enchanted player, sourceAttachedTo's other destination, its defending
+    -- player, its chosen player, and the players who last chose each of its
+    -- words), for
     -- IsAttackingPlayer's, HeldBy's and IsPlayer's NamedBySource. Filled beside sourceAttachedTo
-    -- by Parun.Engine.SourceContext through Game.sourcePlayersWithLastKnown.
+    -- by Parun.Engine.SourceContext through its sourcePlayersWithLastKnown.
     -- Empty in contextFor, where the atom answers False; Parun.FilterPositionLintSpec's
     -- "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the
     -- filter cannot read" keeps a card out of those positions.

@@ -3062,7 +3062,7 @@ exileCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set 
 exileCandidatesGiven board slots pid oid scope criterion gs =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
       offered candidate = not (Game.beingCast gs candidate) && Filter.matches context (Snapshot.views board candidate) criterion
-      owners = Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just pid) (Just pid) gs scope)
+      owners = Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just oid) (Just pid) (Just pid) gs scope)
    in concatMap (\owner -> filter offered (Game.cardsIn Zone.Graveyard owner gs)) owners
 
 -- CR 109.5: "your graveyard", the payer's own.

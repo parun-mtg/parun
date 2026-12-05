@@ -59,7 +59,7 @@ data PlayerScope
     -- the active players a "the active player" ability chooses one of (Siren's
     -- Call), or the defending players.
     InRole TurnRole.TurnRole
-  | -- | CR 303.4b / 607.2d: the player the source names, nobody without a source.
+  | -- | CR 303.4b / 508.5 / 607.2d: the player the source names, nobody without a source.
     NamedBySource SourcePlayer.SourcePlayer
   | -- | CR 108.3: the source's owner, nobody where the carrier has no source.
     SourceOwner

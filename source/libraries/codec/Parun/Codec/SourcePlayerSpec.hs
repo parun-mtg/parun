@@ -26,5 +26,11 @@ spec s = Spec.describe s "Parun.Codec.SourcePlayer" $ do
       SourcePlayer.codec
       (SourcePlayer.LastChoseWord 2)
       " {\"type\":\"LastChoseWord\",\"value\":2} "
+  Spec.it s "Defending" $
+    Common.assertCodec
+      s
+      SourcePlayer.codec
+      SourcePlayer.Defending
+      " {\"type\":\"Defending\"} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s SourcePlayer.codec

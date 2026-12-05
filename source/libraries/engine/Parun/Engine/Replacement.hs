@@ -1743,7 +1743,7 @@ matchesPutter gs candidate subject cause = case (subject, cause) of
 -- Projection.controllerOf's already, so `theirs` is Nothing only for an id
 -- naming no object, which no proposed event carries.
 --
--- CR 303.4b / 607.2d's source player is read off the SOURCE (Game.sourcePlayersOf)
+-- CR 303.4b / 607.2d's source player is read off the SOURCE (SourceContext.sourcePlayersOf)
 -- rather than supplied, because every reader has the source in hand and no
 -- segment bakes one: a floating row's source has left the battlefield, so it
 -- enchants and chose nobody and the arm admits nothing.
@@ -1754,7 +1754,7 @@ matchesPutter gs candidate subject cause = case (subject, cause) of
 relationHolds :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ControllerRelation.ControllerRelation -> Maybe PlayerId.PlayerId -> Bool
 relationHolds gs candidate rel theirs = case rel of
   ControllerRelation.Related relation -> PlayerRelation.holdsFor (Game.teams gs) relation (ReplacementCandidate.controller candidate) theirs
-  ControllerRelation.NamedBySource which -> any (`Set.member` Game.sourcePlayersOf which (ReplacementCandidate.source candidate) gs) theirs
+  ControllerRelation.NamedBySource which -> any (`Set.member` SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which (ReplacementCandidate.source candidate) gs) theirs
   -- An InSlot the install never baked names nobody: a printed row has no
   -- resolution whose slots it could read.
   ControllerRelation.InSlot _ -> False
@@ -1912,7 +1912,7 @@ matchesRecipientPlayer gs context de rel = case Recipient.playerOf (DamageEvent.
   Nothing -> False
   Just pid -> case rel of
     ControllerRelation.Related relation -> PlayerRelation.holdsFor (Filter.teams context) relation (Filter.perspective context) (Just pid)
-    ControllerRelation.NamedBySource which -> any (\oid -> Set.member pid (Game.sourcePlayersOf which oid gs)) (Filter.source context)
+    ControllerRelation.NamedBySource which -> any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) (Filter.source context)
     ControllerRelation.InSlot _ -> False
     ControllerRelation.Among players -> Set.member pid players
     ControllerRelation.LeftOf _ -> False
@@ -2085,7 +2085,7 @@ sacrificeCandidatesGiven board you slots pid source filter_ gs =
 -- Victimize scenario in data/scenarios/entry-replacement proves it.
 graveyardCandidates :: PlayerId.PlayerId -> PlayerScope.PlayerScope -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 graveyardCandidates pid scope filter_ gs =
-  zoneCandidatesOnEntry Zone.Graveyard pid (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just pid) (Just pid) gs scope)) filter_ gs
+  zoneCandidatesOnEntry Zone.Graveyard pid (Maybe.fromMaybe [] (PlayerEffect.playersInScope Nothing (Just pid) (Just pid) gs scope)) filter_ gs
 
 -- CR 406.4 / 614.1c: graveyardCandidates' read of every player's exile, the
 -- cards an EntryPrice.PutExiledIntoGraveyard may put into a graveyard. The
