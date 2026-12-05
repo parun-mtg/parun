@@ -67,7 +67,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Blight Herder's cast trigger can't put two opponent-owned cards from exile into graveyards when exile holds one and a card of alice's own, so nothing moves and no Scion is created",
+  "description": "CR 118.12, 118.3 Blight Herder's cast trigger can't put two opponent-owned cards from exile into graveyards when exile holds one and a card of alice's own, so nothing moves and no Scion is created",
   "timeline": [
     {
       "do": {

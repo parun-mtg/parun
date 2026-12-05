@@ -66,7 +66,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 614.1c Ulamog's Despoiler with one opponent-owned card in exile is not asked, enters with no counters and moves nothing",
+  "description": "CR 614.1c, 614.12b, 118.3 Ulamog's Despoiler with one opponent-owned card in exile is not asked, enters with no counters and moves nothing",
   "note": "Ulamog's Despoiler: \"As this creature enters, you may put two cards your opponents own from exile into their owners' graveyards. If you do, this creature enters with four +1/+1 counters on it.\" Only bob's Mountain is an opponent's; alice's own exiled Plains does not count, so the price can't be paid and nobody is asked.",
   "timeline": [
     {

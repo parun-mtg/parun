@@ -2309,14 +2309,17 @@ apply settle batch applied batchPrevented candidate event =
                 Just returned | List.elem returned candidates -> changeZone settle returned Zone.Hand >> bought
                 _ -> declined
             -- CR 406.4 with CR 614.1c: offered only where enough cards are in
-            -- exile -- below the count, declining is the only legal answer, so
-            -- nothing is asked -- and then picked through Game.pickCounted with
-            -- Target.onePiled, the resolution-time choice's, so a face-down card
-            -- is chosen by pile and drawn at random, and exactly the count is
-            -- taken unasked. Every card is picked before any moves, so one card
-            -- can't pay twice where a replacement exiles it again; the counters
-            -- are bought by the picks, not the arrivals, per Ulamog's
-            -- Despoiler's rulings. data/scenarios/*ulamogs-despoiler-* prove it.
+            -- exile -- CR 614.12b makes the price a cost, which CR 118.3 forbids
+            -- paying in part, so below the count declining is the only legal
+            -- answer and nothing is asked -- and then picked through
+            -- Game.pickCounted with Target.onePiled, the resolution-time
+            -- choice's, so a face-down card is chosen by pile and drawn at
+            -- random, and exactly the count is taken unasked. Every card is
+            -- picked before any moves, so one card can't pay twice where a
+            -- replacement exiles it again; the counters are bought by the picks,
+            -- not the arrivals (Ulamog's Despoiler's 2015-08-25 rulings). The
+            -- Rest in Peace scenario in data/scenarios/*ulamogs-despoiler-*
+            -- proves both, the Anafenza one a price half re-exiled.
             EntryPrice.PutExiledIntoGraveyard (ExiledToGraveyard.MkExiledToGraveyard count filter_) -> do
               let candidates = Replacement.exiledOnEntry controller filter_ gs
               answer <-
