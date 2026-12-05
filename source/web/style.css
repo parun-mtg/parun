@@ -3682,6 +3682,14 @@ details.pile[open] {
 
 #app .prompt button {
   min-height: 48px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* A cost may break between its symbols in an answer, never inside one. */
+.prompt button .cost {
+  white-space: normal;
 }
 
 .prompt > button,
