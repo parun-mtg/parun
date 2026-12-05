@@ -3344,6 +3344,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Frozen in Ice", 1), -- Claustrophobia's wording
         ("Starlight Snare", 1), -- Claustrophobia's wording
         ("Ringing Strike Mastery", 1), -- Claustrophobia's wording
+        ("Singing Bell Strike", 1), -- Ringing Strike Mastery's wording
         ("Tractor Beam", 1), -- Claustrophobia's entering tap
         ("Marooned", 1), -- Claustrophobia's tap, behind a paid gate
         ("Weakstone's Subjugation", 1), -- Marooned's wording
