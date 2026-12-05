@@ -156,9 +156,10 @@ accrueLookers gs =
 -- is choosable.
 --
 -- A card this answers False for is not thereby unreachable: CR 406.4's second
--- half offers the chooser the PILE it sits in instead, which
--- Parun.Engine.Target.piledOffer substitutes and Parun.Engine.Target.drawFromPiles
--- draws out of.
+-- half offers the chooser the PILE it sits in instead: a target's through
+-- Parun.Engine.Target.piledOffer and drawFromPiles, a cost's through
+-- Parun.Engine.Cost.exiledOffer, and a resolution-time choice's through
+-- Parun.Engine.Resolve.Common.pickPiled.
 mayChoose :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayChoose perspective oid gs = case perspective of
   Just pid -> mayLookAt pid oid gs
