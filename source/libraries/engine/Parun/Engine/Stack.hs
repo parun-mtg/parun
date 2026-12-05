@@ -16,6 +16,7 @@ import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Event.Carry as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Entry as Event
@@ -542,6 +543,9 @@ resolveCardBacked runSubgame oid rest printingId = do
             arrivals <- Event.changeZoneAttaching (Resolve.settleWith runSubgame) Nothing Set.empty oid Zone.Battlefield LibraryPosition.defaultValue seed (maybe TapState.Untapped EntryRiders.tapped sneak) Map.empty (Just controller) entering facing False CarryOver.Carried False Seq.empty
             -- After the move, against the instances the permanent has.
             State.modify' (\g -> foldr settlePromises g arrivals)
+            -- CR 400.7d / 707.2: once it has entered as whatever it copied,
+            -- the permanent keeps its cast board only for its own abilities.
+            State.modify' (\g -> foldr (Event.forgetCastBoard snd) g arrivals)
             -- AFTER the move, ninjutsu's ordering one opcode over
             -- (Parun.Engine.Resolve.Arms.Zones's MoveToZone arm): the permanent has
             -- to be on the battlefield before CR 508.4 can put it in combat, and

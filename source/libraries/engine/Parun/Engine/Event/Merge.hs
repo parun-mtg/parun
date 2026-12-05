@@ -312,6 +312,8 @@ merge sid target side = do
                     }
             rows = fmap rewoven (filter (Game.copyCovers gs target) (StoredEffects.copyEffects (GameState.stored gs)))
         State.modify' (Carry.referTo sid target)
+        -- CR 601.2i: the spell became no permanent (Carry.forgetCastBoard).
+        State.modify' (Carry.forgetCastBoard fst sid)
         State.modify' (`Leave.forgetObject` sid)
         joining <- State.state (Game.restampPlacements (Seq.sortOn StickerPlacement.timestamp (Object.stickers spell)))
         State.modify'
