@@ -1,0 +1,14 @@
+{
+  "board": {"active": "alice", "step": "BeginningOfCombat", "seats": [{"name": "alice", "battlefield": [{"card": "Blood-Chin Rager", "label": "rc", "ready": true}, {"card": "Goblin Piker", "label": "gp", "ready": true}, {"card": "Grizzly Bears", "label": "gb", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Goblin Piker", "label": "bp"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 508.1 / 603.2 / 611.2a / 702.111b Blood-Chin Rager's attack trigger gives Warrior creatures its controller controls menace until end of turn",
+  "note": "Alice's attacking Goblin Piker, a Warrior, gains menace; her Bears (no Warrior) and bob's Goblin Piker do not; the menace is gone on bob's turn.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$rc", "$gp"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Keywords": {"object": "$gp", "keyword": {"type": "Menace"}, "count": 1}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Keywords": {"object": "$rc", "keyword": {"type": "Menace"}, "count": 1}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Keywords": {"object": "$gb", "keyword": {"type": "Menace"}, "count": 0}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Keywords": {"object": "$bp", "keyword": {"type": "Menace"}, "count": 0}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"Keywords": {"object": "$gp", "keyword": {"type": "Menace"}, "count": 0}}}
+  ]
+}

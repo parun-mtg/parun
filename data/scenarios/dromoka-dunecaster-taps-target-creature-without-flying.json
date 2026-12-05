@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Dromoka Dunecaster", "label": "dd", "ready": true}, {"card": "Plains", "label": "p1"}, {"card": "Plains", "label": "p2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Wind Drake", "label": "wd"}, {"card": "Hill Giant", "label": "hg"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 602.2 / 115.1 / 701.26a Dromoka Dunecaster taps target creature without flying",
+  "note": "Bob's Wind Drake has flying and is refused as the target; his Hill Giant is tapped.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$dd", "targets": ["$wd"], "mana": ["$p1", "$p2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$dd", "targets": ["$hg"], "mana": ["$p1", "$p2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$hg", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$wd", "tapped": false}}}
+  ]
+}
