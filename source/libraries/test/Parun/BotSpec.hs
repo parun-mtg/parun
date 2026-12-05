@@ -201,7 +201,7 @@ spec s registry = Spec.describe s "Bot" $ do
           fmap
             (Map.filter (> 0) . Map.fromList . zip [first, second, player])
             [[4, 0, 0], [3, 1, 0], [2, 2, 0], [1, 3, 0], [0, 4, 0], [2, 1, 1]]
-    Spec.assertEqWith s "divisions" (drawn (Prompt.AssignCombatDamage decider S.alice oid thresholds Map.empty 4)) (Set.fromList legal)
+    Spec.assertEqWith s "divisions" (drawn (Prompt.AssignCombatDamage decider S.alice oid thresholds Map.empty Map.empty 4)) (Set.fromList legal)
 
   -- CR 702.19b's third sentence: the same trampler where other creatures
   -- already assign the first blocker its 2. Only the second blocker's 1 is
@@ -217,7 +217,7 @@ spec s registry = Spec.describe s "Bot" $ do
           fmap
             (Map.filter (> 0) . Map.fromList . zip [first, second, player])
             [[4, 0, 0], [3, 1, 0], [2, 2, 0], [1, 3, 0], [0, 4, 0], [2, 1, 1], [1, 2, 1], [0, 3, 1], [1, 1, 2], [0, 2, 2], [0, 1, 3]]
-    Spec.assertEqWith s "divisions" (drawn (Prompt.AssignCombatDamage decider S.alice oid thresholds (Map.singleton first 2) 4)) (Set.fromList legal)
+    Spec.assertEqWith s "divisions" (drawn (Prompt.AssignCombatDamage decider S.alice oid thresholds (Map.singleton first 2) Map.empty 4)) (Set.fromList legal)
 
   -- The same through the engine: Typhoid Rats (1/1 deathtouch) or Llanowar
   -- Elves (1/1) announce 1 onto the 1/4 Palace Guard before the bot divides
@@ -769,7 +769,7 @@ drawnNaming names prompt = Set.fromList (fmap (State.evalState (Answerer.unwrap 
 -- Guard-style block of every attacker otherwise.
 botAssigning :: Word.Word32 -> [ObjectId.ObjectId] -> Prompt.Prompt r -> State.State [Map.Map Recipient.Recipient Natural.Natural] r
 botAssigning seed attackers p = case p of
-  Prompt.AssignCombatDamage _ _ _ _ paid _ -> do
+  Prompt.AssignCombatDamage _ _ _ _ paid _ _ -> do
     State.modify' (<> [paid])
     pure (State.evalState (Answerer.unwrap (Bot.bot []) (Asked.mapGames (PlayerView.viewFor S.alice) (Asked.MkAsked [] (Setup.emptyGame S.bothPlayers) p))) (S.seeded seed))
   _ -> pure (PlaneswalkerCombatSpec.blockingAll attackers p)

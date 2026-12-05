@@ -615,7 +615,11 @@ blockerAssignment gs (blocker, attackers) = case Projection.combatDamageAmountOf
 divideAssignment :: GameState.GameState -> [DamageEvent.DamageEvent] -> ObjectId.ObjectId -> Natural.Type.Natural -> PlayerId.PlayerId -> [(Recipient.Recipient, Natural.Type.Natural)] -> Game.Type.Game Assignment
 divideAssignment gs announced source power chooser entries = do
   let thresholds = Map.fromList entries
-  chosen <- Game.choose (Prompt.AssignCombatDamage (Decide.deciderFor chooser gs) chooser source thresholds (paidBy announced thresholds) power)
+      -- A pre-fill hint only: a creature's own lethal damage from this source
+      -- whether or not trample constrains it, else its threshold (a
+      -- planeswalker's or battle's tier bar; a player's 0).
+      hint = Map.mapWithKey (\recipient threshold -> case recipient of Recipient.ToCreature c -> lethalFrom gs source c; _ -> threshold) thresholds
+  chosen <- Game.choose (Prompt.AssignCombatDamage (Decide.deciderFor chooser gs) chooser source thresholds (paidBy announced thresholds) hint power)
   let toEvent (recipient, n) = Event.damageEvent gs DamageKind.Combat source recipient n
   pure
     ( Just chooser,

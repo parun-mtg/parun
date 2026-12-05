@@ -1773,7 +1773,7 @@ assignmentLegalitySpec s =
 -- inspect a prompt it cannot otherwise observe.
 askedOf :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 askedOf blockers p = case p of
-  Prompt.AssignCombatDamage _ asked _ _ _ n ->
+  Prompt.AssignCombatDamage _ asked _ _ _ _ n ->
     let target = case (asked == S.bob, blockers) of
           (True, first : _) -> Just first
           (False, _ : second : _) -> Just second
@@ -1785,7 +1785,7 @@ askedOf blockers p = case p of
 -- defender. A legal trample division for these boards.
 tramplingAnswer :: Prompt.Prompt r -> r
 tramplingAnswer p = case p of
-  Prompt.AssignCombatDamage _ _ _ thresholds _ n ->
+  Prompt.AssignCombatDamage _ _ _ thresholds _ _ n ->
     let blockers = Map.toList (Map.filterWithKey (\r _ -> S.isCreatureRecipient r) thresholds)
         toBlockers = Map.fromList (fmap (\(r, t) -> (r, t)) blockers)
         spent = sum (fmap snd blockers)
@@ -1848,7 +1848,7 @@ trampleSpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       let (gs, _, _) = S.combatBoardOf [warMammoth] [piker]
           cheat p = case p of
-            Prompt.AssignCombatDamage _ _ _ thresholds _ n ->
+            Prompt.AssignCombatDamage _ _ _ thresholds _ _ n ->
               case filter (not . S.isCreatureRecipient) (Map.keys thresholds) of
                 d : _ -> Map.singleton d n
                 [] -> Map.empty
@@ -1866,7 +1866,7 @@ trampleSpec s registry =
       ogreSentry <- S.printingOf s registry "Ogre Sentry"
       let (gs, _, _) = S.combatBoardOf [warMammoth] [ogreSentry, ogreSentry]
           dumpOne p = case p of
-            Prompt.AssignCombatDamage _ _ _ thresholds _ n ->
+            Prompt.AssignCombatDamage _ _ _ thresholds _ _ n ->
               case filter S.isCreatureRecipient (Map.keys thresholds) of
                 r : _ -> Map.singleton r n
                 [] -> Map.empty
@@ -1906,7 +1906,7 @@ damageEventsTo oid gs =
 -- computes to 0.
 dumpOntoFirstCreature :: Prompt.Prompt r -> r
 dumpOntoFirstCreature p = case p of
-  Prompt.AssignCombatDamage _ _ _ thresholds _ n ->
+  Prompt.AssignCombatDamage _ _ _ thresholds _ _ n ->
     case filter S.isCreatureRecipient (Map.keys thresholds) of
       r : _ -> Map.singleton r n
       [] -> Map.empty
@@ -1947,6 +1947,27 @@ departedBlockerSpec s registry =
                 Spec.assertEqWith s "bob untouched" (S.lifeOf S.bob after) (Just 20)
                 Spec.assertEqWith s "no phantom damage event" (damageEventsTo blocker after) []
         [] -> Spec.assertFailure s "fixture did not build a blocker"
+
+    -- #11011: the prompt's pre-fill hint is each blocker's lethal damage with no trample.
+    Spec.it s "CR 510.1c a non-trampler's prompt hints each blocker's lethal damage" $ do
+      giant <- S.printingOf s registry "Hill Giant"
+      piker <- S.printingOf s registry "Goblin Piker"
+      bears <- S.printingOf s registry "Grizzly Bears"
+      let (gs, _, _) = S.combatBoardOf [giant] [piker, bears]
+          -- Each recipient its hint; the rest to the last.
+          byHint :: Prompt.Prompt r -> r
+          byHint p = case p of
+            Prompt.AssignCombatDamage _ _ _ _ _ hint n ->
+              let given = Map.filter (> 0) hint
+                  rest = n - sum given
+               in maybe Map.empty (\(_, final) -> Map.insertWith (+) final rest given) (List.unsnoc (Map.keys hint))
+            _ -> S.aggressiveAnswer p
+          after =
+            S.settleSba . S.runPure byHint gs $ do
+              Combat.declareAttackers S.manaPerformer S.alice
+              Combat.declareBlockers S.manaPerformer
+              Monad.void (Damage.dealCombatDamage Settle.none)
+      Spec.assertEqWith s "both blockers took lethal" (S.creaturesInPlay S.bob after) 0
 
     Spec.it s "CR 510.1c a partly-departed block assigns only among the survivors" $ do
       -- War Mammoth (3/3 trample) blocked by two Ogre Sentries (3/3); one dies

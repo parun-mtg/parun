@@ -252,8 +252,8 @@ offerOf namer gs prompt = case prompt of
   -- CR 101.4b: what earlier seats answered to the same "may".
   Prompt.ChooseOptional _ _ source _ _ earlier -> fields [("source", object namer source), ("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.viaCodec Codec.OptionalDecision.codec))) namer earlier)]
   Prompt.ChooseGuess _ _ source proposition -> fields [("source", object namer source), ("proposition", Reply.encode (Reply.viaCodec (Codec.Filter.codec Codec.Keyword.codec)) namer proposition)]
-  Prompt.AssignCombatDamage _ _ source lethal paid total ->
-    fields [("source", object namer source), ("lethal", Reply.encode (Reply.mapOf Reply.recipient Reply.natural) namer lethal), ("paid", Reply.encode (Reply.mapOf Reply.recipient Reply.natural) namer paid), ("total", natural total)]
+  Prompt.AssignCombatDamage _ _ source lethal paid hint total ->
+    fields [("source", object namer source), ("lethal", Reply.encode (Reply.mapOf Reply.recipient Reply.natural) namer lethal), ("paid", Reply.encode (Reply.mapOf Reply.recipient Reply.natural) namer paid), ("hint", Reply.encode (Reply.mapOf Reply.recipient Reply.natural) namer hint), ("total", natural total)]
   Prompt.ChooseCombatDamageOption _ _ source option -> fields [("source", object namer source), ("option", Reply.encode (Reply.viaCodec Codec.CombatDamageOption.codec) namer option)]
   -- CR 118.12 / 101.4b: the cost, and what earlier payers answered; CR
   -- 608.2f: the member a loop's offer is for, where it is one.
