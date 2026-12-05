@@ -6,13 +6,18 @@
         "battlefield": [
           {
             "card": "Dryad Arbor",
-            "label": "arbor"
+            "label": "arbor",
+            "tapped": true
           }
         ],
         "hand": [
           {
             "card": "Mire's Malice",
             "label": "malice"
+          },
+          {
+            "card": "Mire's Malice",
+            "label": "malice2"
           }
         ],
         "library": [
@@ -26,7 +31,7 @@
             "card": "Island"
           }
         ],
-        "manaPool": "BBBBBB",
+        "manaPool": "BBBBBBBBBB",
         "name": "alice"
       },
       {
@@ -61,7 +66,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 702.113a Mire's Malice cast for its awaken cost: bob discards two, and alice's Dryad Arbor gets three counters",
-  "note": "The opponent and the land are each the only legal target, so neither is asked; Dryad Arbor has no mana ability, so no extra-mana prompt.",
+  "note": "The opponent and the land are each the only legal target, so neither is asked; the Arbor is tapped so it offers no extra mana; the second Malice, cast without awaken, adds nothing.",
   "timeline": [
     {
       "do": {
@@ -127,6 +132,34 @@
           "of": "Zone",
           "player": "bob",
           "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$malice2"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$arbor",
+          "power": 3,
+          "toughness": 3
         }
       },
       "player": "alice",

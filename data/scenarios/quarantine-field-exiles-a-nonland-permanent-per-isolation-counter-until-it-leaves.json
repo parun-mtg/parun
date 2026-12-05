@@ -54,7 +54,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.7 Quarantine Field cast for X=2 enters with two isolation counters and exiles two of bob's nonland permanents",
+  "description": "CR 614.1c / 610.3 Quarantine Field cast for X=2 enters with two isolation counters and exiles two of bob's nonland permanents",
   "note": "Bob's Forest is never targetable; the field's own leaving would return the exiled cards.",
   "timeline": [
     {
