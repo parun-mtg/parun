@@ -1,0 +1,16 @@
+{
+  "board": {"active": "alice", "step": "BeginningOfCombat", "seats": [{"name": "alice", "battlefield": [{"card": "Ankle Shanker", "label": "as", "ready": true}, {"card": "Grizzly Bears", "label": "gb", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "hg"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 508.1 / 603.2 / 611.2a whenever Ankle Shanker attacks, creatures its controller controls gain first strike and deathtouch until end of turn",
+  "note": "The Bears stays home and still gains both; bob's Hill Giant gains neither, and both are gone on bob's turn.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$as"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Keywords": {"object": "$as", "keyword": {"type": "FirstStrike"}, "count": 1}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Keywords": {"object": "$as", "keyword": {"type": "Deathtouch"}, "count": 1}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Keywords": {"object": "$gb", "keyword": {"type": "FirstStrike"}, "count": 1}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Keywords": {"object": "$gb", "keyword": {"type": "Deathtouch"}, "count": 1}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Keywords": {"object": "$hg", "keyword": {"type": "FirstStrike"}, "count": 0}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Keywords": {"object": "$hg", "keyword": {"type": "Deathtouch"}, "count": 0}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"Keywords": {"object": "$gb", "keyword": {"type": "Deathtouch"}, "count": 0}}}
+  ]
+}

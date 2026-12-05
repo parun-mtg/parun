@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "stack": [{"owner": "bob", "card": "Hill Giant", "label": "hg"}], "seats": [{"name": "alice", "battlefield": [{"card": "Grizzly Bears", "label": "gb"}, {"card": "Memnite", "label": "mm"}], "hand": [{"card": "Trap Essence", "label": "te"}], "manaPool": "RGU", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 701.6a / 122.1 Trap Essence counters target creature spell and puts two +1/+1 counters on up to one target creature",
+  "note": "The Hill Giant spell goes to bob's graveyard; the Bears gets both counters and the Memnite none.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$te", "targetsBySlot": {"target1": ["$hg"], "target2": ["$gb"]}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$gb", "kind": {"type": "PlusOnePlusOne"}, "count": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$mm", "kind": {"type": "PlusOnePlusOne"}, "count": 0}}}
+  ]
+}
