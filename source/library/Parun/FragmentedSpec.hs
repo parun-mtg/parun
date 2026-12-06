@@ -379,9 +379,19 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     -- object (CR 400.7), which no card can tell from the old one, so the
     -- second lap returns to the state the first began in, and casting it so
     -- again is refused.
-    let casts = blinkCasts spirit omniscience
+    let casts = blinkCasts spirit omniscience Nothing
     Spec.assertEqWith s "CR 733.3 alice's repeated cast is refused" (fmap fst casts) [True, False]
     Spec.assertEqWith s "CR 734.1 and her next priority says why" (fmap snd casts) [Nothing, Just Undoing.RepeatedLoop]
+
+  Spec.it s "a count of last turn's arrivals leaves a loop that moves a card detected" $ do
+    spirit <- S.printingOf s registry "Blinking Spirit"
+    omniscience <- S.printingOf s registry "Omniscience"
+    ephara <- S.printingOf s registry "Ephara, God of the Polis"
+    -- The same loop, with Ephara, God of the Polis in bob's library: it counts
+    -- the creatures that entered LAST turn (CR 608.2i), a log no lap of this
+    -- turn grows, so the moves each lap logs leave the state recurring and
+    -- alice's second cast is refused.
+    Spec.assertEqWith s "CR 733.3 Ephara leaves alice's repeated cast refused" (fmap fst (blinkCasts spirit omniscience (Just ephara))) [True, False]
 
   Spec.it s "a loop through an entry-link reader recurs once the entrant has left" $ do
     animate <- S.printingOf s registry "Animate Dead"
@@ -910,11 +920,13 @@ losesFrom spearId action = case action of
 -- returns is, and has had a Blinking Spirit resolve this game (CR 702.192a's
 -- record, which the first resolution would otherwise write); bob passes
 -- throughout. alice opens each lap casting the Spirit, up to `budget` times,
--- and bounces it once it has resolved. Answers her casts, each as whether it
--- went on the stack, beside why her next priority says it was undone.
-blinkCasts :: Printing.Printing -> Printing.Printing -> [(Bool, Maybe Undoing.Undoing)]
-blinkCasts spirit omniscience =
-  let (_, gs1) = S.addPermanent omniscience S.alice (Setup.emptyGame S.bothPlayers)
+-- and bounces it once it has resolved. A reader, if given, waits in bob's
+-- library. Answers her casts, each as whether it went on the stack, beside why
+-- her next priority says it was undone.
+blinkCasts :: Printing.Printing -> Printing.Printing -> Maybe Printing.Printing -> [(Bool, Maybe Undoing.Undoing)]
+blinkCasts spirit omniscience reader =
+  let (_, gs0) = S.addPermanent omniscience S.alice (Setup.emptyGame S.bothPlayers)
+      gs1 = maybe gs0 (\printing -> snd (S.addLibraryCard printing S.bob gs0)) reader
       (spiritId, gs2) = S.addHandCard spirit S.alice gs1
       board =
         gs2

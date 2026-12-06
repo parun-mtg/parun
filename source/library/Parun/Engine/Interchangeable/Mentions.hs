@@ -86,6 +86,7 @@ import qualified Parun.Types.BlockRequirement as BlockRequirement
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
@@ -292,7 +293,7 @@ damagedPartyNames asking party = case party of
   DamagedParty.HolderOfCandidate _ -> mempty
   DamagedParty.Another _ -> mempty
 
--- A history read of the turn a tally names: the turn in progress is read
+-- A history read of the turn a tally or an arrival count names: the turn in progress is read
 -- (CR 733.3), as is a window reaching it, and last turn's log, which no loop of
 -- this turn can grow, is not.
 turnHistory :: (Monoid r) => Asking r -> WhichTurn.WhichTurn -> HistoryRead.HistoryRead -> r
@@ -760,11 +761,11 @@ storedVisitors asking =
       Children.storedObject = \oid -> Const.Const (names asking (== oid))
     }
 
-eventShapeNames :: Asking r -> EventShape.EventShape keyword -> r
+eventShapeNames :: (Monoid r) => Asking r -> EventShape.EventShape keyword -> r
 eventShapeNames asking x = case x of
   EventShape.MovedBetween _movedBetween -> history asking HistoryRead.Moves
   EventShape.MovedFrom _zone -> history asking HistoryRead.Moves
-  EventShape.CardArrivedIn _cardArrivedIn -> history asking HistoryRead.Moves
+  EventShape.CardArrivedIn cardArrivedIn -> turnHistory asking (CardArrivedIn.turn cardArrivedIn) HistoryRead.Moves
   EventShape.SpellCast _castWindow -> history asking HistoryRead.Casts
   EventShape.AttackerDeclared _attackWindow -> history asking HistoryRead.Attacks
   EventShape.CountersMoved -> history asking HistoryRead.CounterMoves

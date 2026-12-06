@@ -415,8 +415,14 @@ representatives pcs gs candidates =
 --     (Quantity's TimesHappened Mutated), which are keyed by a merged
 --     permanent still on the battlefield, so Mentions' turnHistory reads
 --     them as a history read; and for its discards (TurnTally.CardsDiscarded),
---     which count per PLAYER. Nothing else reads them yet; a reader owes a
---     line here.
+--     which count per PLAYER. The newest is read for its arrivals too
+--     (Count's Scope.InHistory CardArrivedIn, its turn LastTurn, through
+--     Game.turnLog LastTurn), which no choice this turn can change and which
+--     name an object only through IsSource, the reading ability's source:
+--     Ephara, God of the Polis's upkeep trigger, read as it triggers, when no
+--     choice is open, and as it resolves, when its source binding names that
+--     permanent, so namedByAnother already separates it. Nothing else reads
+--     them yet; a reader owes a line here.
 --   * TurnRegisters.permanentsAsTurnBegan is keyed by every permanent, but no
 --     choice this turn can change it and it is read only by a Count over the
 --     whole record, so what two candidates' entries say cannot separate them.
