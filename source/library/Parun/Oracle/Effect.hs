@@ -923,6 +923,18 @@ joined context predicates = case predicates of
             Monad.guard (Predicate.verb q == word <> Text.pack "s" <> rest)
             Just s <- [Predicate.subject q]
             pure (Prose.sentence (Text.pack "you and " <> Target.wording s <> Text.pack " each " <> Predicate.verb p) <> trailing q, allMentions p <> allMentions q)
+        -- Free: each opponent hit by the first sentence, named again by the
+        -- second as "those players each" (Skull Rend's "deals 2 damage to each
+        -- opponent. Those players each discard two cards at random.").
+        thosePlayers =
+          do
+            Monad.guard (null (Predicate.after p))
+            Just s <- [Predicate.subject q]
+            Monad.guard (Target.wording s == Text.pack "each opponent")
+            Monad.guard (Text.isSuffixOf (Text.pack " each opponent") (Predicate.verb p))
+            let (word, rest) = Text.Extra.breakOn (Text.pack " ") (Predicate.verb q)
+            Just stem <- [Text.stripSuffix (Text.pack "s") word]
+            pure (Prose.sentence (clauseText p) <> Text.pack " " <> Prose.sentence (Text.pack "those players each " <> stem <> rest) <> trailing q, allMentions p <> allMentions q)
         -- Free: an imperative followed by a stated subject after ", then" (Hire a
         -- Crew).
         imperativeThen = Monad.guard (Predicate.implied p && not (Predicate.implied q)) *> [(Prose.sentence (Predicate.verb p <> Text.pack ", then " <> clauseText q) <> trailing q, allMentions p <> allMentions q)]
@@ -991,7 +1003,7 @@ joined context predicates = case predicates of
                   then apart <> apartRestated <> together <> togetherX <> thenImperative <> statedThenImperative <> statedAndImperative <> andImperative <> imperativeAnd <> imperativeThen <> eachDoes
                   -- Free: "and" (Vampiric Feast), two sentences (Soul Shred) or, after an
                   -- instruction naming no subject, ", then" (Rust Harvester).
-                  else together <> apart <> togetherX <> durationFirst <> durationFirstX <> subjectlessThen <> sourceAgain
+                  else together <> apart <> togetherX <> durationFirst <> durationFirstX <> subjectlessThen <> sourceAgain <> thosePlayers
   _ -> []
 
 -- | A verb ending "NOUN equal to E" as "X NOUN" and E: "draw cards equal to
