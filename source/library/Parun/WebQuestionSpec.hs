@@ -192,9 +192,9 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<section class=\"inspector empty\"") . Html.toText) (inspector previewed)) "empty while one is previewed"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<section class=\"prompt\"") (fst (Text.Extra.breakOn (Text.pack "<section class=\"inspector") (Html.toText reading)))) "under the prompt"
     Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<section class=\"inspector empty\"") . Html.toText) (inspector view)) "empty while none is read"
-    -- The seat's zones are chips in words, its turn too.
-    Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in hand\"><span class=\"k\">Hand</span>1</span>") page) "Hand 1"
-    Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in library\"><span class=\"k\">Library</span>0</span>") page) "Library 0"
+    -- The seat's zones are chips by their icons, named aloud; its turn in words.
+    Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in hand\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-hand\"></use></svg><span class=\"sr-only\">Hand</span></span>1</span>") page) "Hand 1"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in library\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-library\"></use></svg><span class=\"sr-only\">Library</span></span>0</span>") page) "Library 0"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"k\">Your turn</span>") page) "your turn"
 
   Spec.it s "CR 702.21a a permanent's sheet lists a keyword too long for its tile" $ do
@@ -706,6 +706,25 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "from your graveyard" (button yours) (Just [(3, Text.pack "Cast Think Twice from your graveyard")])
     Spec.assertEqWith s "from another's graveyard, by its owner" (button theirs) (Just [(4, Text.pack "Cast Think Twice from Maya's graveyard")])
     Spec.assertEqWith s "from the command zone" (button commander) (Just [(5, Text.pack "Cast Grizzly Bears from the command zone")])
+    -- Each button by its accessible name: its title, and the icons it draws.
+    let faces = do
+          b@(Html.MkElement node) <- foldMap (Html.elements (Text.pack "button")) (Question.Web.form named request Map.empty Set.empty Nothing Text.empty)
+          pure (Html.spoken b, (Html.propertyOf (Text.pack "title") node, glyphs b))
+        face n = lookup (Text.pack n) faces
+        drawn t g = Just (Just (Text.pack t), [Text.pack g])
+    Spec.assertEqWith s "from exile, drawn" (face "Cast Ardenvale Tactician from exile") (drawn "from exile" "#ui-exile")
+    Spec.assertEqWith s "from your graveyard, drawn" (face "Cast Think Twice from your graveyard") (drawn "from your graveyard" "#ui-graveyard")
+    Spec.assertEqWith s "from another's graveyard, in words" (face "Cast Think Twice from Maya's graveyard") (Just (Nothing, []))
+    Spec.assertEqWith s "from the command zone, drawn" (face "Cast Grizzly Bears from the command zone") (drawn "from the command zone" "#ui-command")
+    Spec.assertEqWith s "from hand, plain" (face "Cast Ardenvale Tactician") (Just (Nothing, []))
+
+  Spec.it s "a zone's chip draws its icon, its name read aloud" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (_, gs) = S.addObjectIn Zone.Graveyard bears S.alice (inMain (Setup.emptyGame S.bothPlayers))
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
+        page = Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.alice gs)
+        chips = fmap (\summary -> (Html.spoken summary, glyphs summary)) (Html.elements (Text.pack "summary") page)
+    Spec.assertEqWith s "the graveyard's chip" (filter (Text.isPrefixOf (Text.pack "Graveyard") . fst) chips) [(Text.pack "Graveyard1", [Text.pack "#ui-graveyard"])]
 
   Spec.it s "CR 702.29a a keyword's ability is offered and stacked by its keyword, Irrigated Farmland's \"Cycling {2}\"" $ do
     farmland <- S.printingOf s registry "Irrigated Farmland"
@@ -1495,6 +1514,12 @@ amongTiles page = case Html.search (Text.isPrefixOf (Text.pack "<div class=\"see
   _ -> []
 
 -- | Whether a node is a card's tile.
+-- | The sprite symbols an element draws, in document order.
+glyphs :: Html.Html msg -> [Text.Text]
+glyphs html = do
+  Html.MkElement node <- Html.elements (Text.pack "use") html
+  Maybe.maybeToList (Html.propertyOf (Text.pack "href") node)
+
 isCard :: Html.Html msg -> Bool
 isCard html = Text.isPrefixOf (Text.pack "<button class=\"card ") (Html.toText html)
 

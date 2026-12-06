@@ -2899,6 +2899,19 @@ details.commander-damage > summary::-webkit-details-marker {
   color: var(--muted);
 }
 
+/* A zone's icon in place of its name on its chip (Parun.Web.Board's
+   zoneLabel). */
+.count.zone .k,
+details.pile > summary .k {
+  display: inline-flex;
+}
+
+.count.zone .k .icon,
+details.pile > summary .k .icon {
+  width: 1.25em;
+  height: 1.25em;
+}
+
 details.pile {
   position: relative;
   padding: 0;
@@ -3013,6 +3026,10 @@ details.pile[open] {
   position: absolute;
   top: -0.7em;
   left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  white-space: nowrap;
   padding: 0 6px;
   background: var(--bg);
   color: var(--muted);
@@ -3705,6 +3722,15 @@ details.pile[open] {
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   align-items: start;
   gap: 8px;
+}
+
+/* The zone a card is played from, after its name (Parun.Web.Question's
+   actionButton). */
+#app button .icon.from {
+  width: 1.15em;
+  height: 1.15em;
+  margin-left: 0.35em;
+  vertical-align: -0.2em;
 }
 
 /* A card's action: the act's tint, as the card you can play is ringed. */

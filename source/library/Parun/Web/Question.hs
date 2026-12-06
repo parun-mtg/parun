@@ -663,7 +663,7 @@ sheetFor naming request texts board marks r =
         o <- Wording.recalled board (Card.object r)
         let cue = Board.object marks o
             actions = case Card.tap cue of
-              MkRead _ -> fmap (\(i, label) -> pendingAs (maybe working pendingFor (optionAt i)) (primary (MkAnswer (R.Number i)) label)) (Map.findWithDefault [] (Card.object r) (actionsByObject naming texts request))
+              MkRead _ -> fmap (\(i, label) -> pendingAs (maybe working pendingFor (optionAt i)) (maybe (primary (MkAnswer (R.Number i)) label) (\option -> actionButton ["primary"] naming board option (MkAnswer (R.Number i)) label) (optionAt i))) (Map.findWithDefault [] (Card.object r) (actionsByObject naming texts request))
               MkToggle g i -> [primary (MkToggle g i) (Text.pack (if elem "chosen" (Card.marks cue) then "Unselect" else "Select"))]
               MkAnswer reply -> [primary (MkAnswer reply) (Text.pack "Use")]
               MkFocus g -> [primary (MkFocus g) (Text.pack "Block with this")]
@@ -684,6 +684,28 @@ actionsByObject naming texts request = case (Text.unpack (Question.kind (Request
           pure (oid, [(i, actionLabel naming texts shown option)])
       )
   _ -> Map.empty
+
+-- | An action's button, labelled (actionLabel): a card played from a zone
+-- of the seat's own, or one no seat owns in words, draws the zone's icon
+-- (Icon.zoneIcon) in place of Offer.playedFrom's words, which stay its
+-- accessible name and its title. Another seat's zone keeps its words, which
+-- say whose.
+actionButton :: [String] -> Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Event -> Text.Text -> Html.Html Event
+actionButton classes naming shown option event label =
+  let from = Offer.playedFrom (Just naming) shown option
+      viewer = Just (PlayerView.viewer shown)
+      (upTo, after) = Text.breakOnEnd from label
+   in case Protocol.field "object" option >>= Offer.objectOf >>= Wording.located shown of
+        Just (z, _)
+          | Just glyph <- Icon.zoneIcon z,
+            from == Text.pack " from " <> Wording.ownedZone naming viewer viewer z,
+            not (Text.null upTo) ->
+              control
+                classes
+                [Element.attr "title" (Text.strip from)]
+                event
+                (Mana.rich (Text.dropEnd (Text.length from) upTo) <> [Icon.icon ["from"] glyph, Element.el "span" ["sr-only"] [] [Element.text from]] <> Mana.rich after)
+        _ -> control classes [] event (Mana.rich label)
 
 -- | An action as its button names it (Offer.actionName), an activation's
 -- text as the sheet of its source words the ability (Card.asShown), less its
@@ -1406,7 +1428,7 @@ form naming request texts picked focused typed =
                   (lapsing, kept) = if yours && settled then List.partition (lapses . snd) rest else ([], rest)
                   actionGroup title' group =
                     (Monad.guard (not (null lapsing) && not (null group)) *> [Element.el "h3" ["subhead"] [] [Element.string title']])
-                      <> (Monad.guard (not (null group)) *> [Element.el "div" ["actions"] [] (fmap (\(i, option) -> pendingAs (pendingFor option) (button (MkAnswer $ R.Number i) (actionLabel naming texts shown option))) group)])
+                      <> (Monad.guard (not (null group)) *> [Element.el "div" ["actions"] [] (fmap (\(i, option) -> pendingAs (pendingFor option) (actionButton [] naming shown option (MkAnswer $ R.Number i) (actionLabel naming texts shown option))) group)])
                in heading prompt
                     : combatPairs naming shown
                       <> nudges

@@ -35,6 +35,7 @@ import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Status as Status
+import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Card as Card
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
@@ -299,8 +300,8 @@ seatArea naming marks board own s =
       -- Behind the creatures, the other permanents and the lands, sharing a
       -- line where they fit (style.css).
       back = Monad.guard (not (null others && null lands)) *> [Element.el "div" ["back"] [] (row "others" others <> row "lands" lands)]
-      labelled cls title objects = Monad.guard (not (null objects)) *> [Element.el "div" ["row", cls] [Element.attr "aria-label" (Text.pack title)] (Element.el "span" ["row-label"] [] [Element.string title] : fmap tileOf objects)]
-      extra = labelled "phased" "Phased out" phased <> labelled "command" "Command zone" commanded
+      labelled cls glyph title objects = Monad.guard (not (null objects)) *> [Element.el "div" ["row", cls] [Element.attr "aria-label" (Text.pack title)] (Element.el "span" ["row-label"] [] (foldMap (pure . Icon.icon []) glyph <> [Element.string title]) : fmap tileOf objects)]
+      extra = labelled "phased" Nothing "Phased out" phased <> labelled "command" (Icon.zoneIcon Zone.Command) "Command zone" commanded
       field = Element.el "div" ["battlefield"] [] (if own then front <> back <> extra else extra <> back <> front)
       empty = Monad.guard (null permanents && null phased && null commanded) *> [Element.el "p" ["empty"] [] [Element.string "No permanents"]]
    in Element.el
@@ -319,12 +320,13 @@ seatHead naming marks board own s =
           identity = case seat marks pid of
             Just cue -> Element.button (["who"] <> Card.marks cue) (Card.tap cue) [Element.el "span" ["seat-name"] [] [Element.text label], lifeBox]
             Nothing -> Element.el "div" ["who"] [] [Element.el "span" ["seat-name"] [] [Element.text label], lifeBox]
-          chip cls k v tip =
+          chipOf cls k v tip =
             Element.el
               "span"
               ["count", cls]
               [Element.attr "title" (Text.pack tip)]
-              ([Element.el "span" ["k"] [] [Element.string k]] <> (Monad.guard (not (null v)) *> [Element.string v]))
+              ([Element.el "span" ["k"] [] k] <> (Monad.guard (not (null v)) *> [Element.string v]))
+          chip cls = chipOf cls . pure . Element.string
           counterWord = Text.unpack . Oracle.Cost.playerCounterWord
           -- CR 903.10a: the combat damage each commander has dealt the seat, in
           -- one quiet chip by the most any one has dealt, opening to each by its
@@ -406,12 +408,12 @@ seatHead naming marks board own s =
                   []
                   ( holding
                       <> commanderDamage
-                      <> [ chip "zone" "Hand" (show (SeatView.handSize s)) "Cards in hand",
-                           chip "zone" "Library" (show (SeatView.librarySize s)) "Cards in library"
+                      <> [ chipOf "zone" (zoneLabel Zone.Hand "Hand") (show (SeatView.handSize s)) "Cards in hand",
+                           chipOf "zone" (zoneLabel Zone.Library "Library") (show (SeatView.librarySize s)) "Cards in library"
                          ]
-                      <> pile naming marks board "Graveyard" (SeatView.graveyard s)
-                      <> pile naming marks board "Exile" (SeatView.exile s)
-                      <> pile naming marks board "Ante" (SeatView.ante s)
+                      <> pile naming marks board Zone.Graveyard "Graveyard" (SeatView.graveyard s)
+                      <> pile naming marks board Zone.Exile "Exile" (SeatView.exile s)
+                      <> pile naming marks board Zone.Ante "Ante" (SeatView.ante s)
                       <> designations
                   )
               ]
@@ -441,17 +443,24 @@ capitalized word = case word of
   c : rest -> Char.toUpper c : rest
   [] -> []
 
+-- | A zone's name on its chip: its icon where it has one (Icon.zoneIcon),
+-- the name then said to assistive technology alone, else the name.
+zoneLabel :: Zone.Zone -> String -> [Html.Html msg]
+zoneLabel z title = case Icon.zoneIcon z of
+  Just glyph -> [Icon.icon [] glyph, Element.el "span" ["sr-only"] [] [Element.string title]]
+  Nothing -> [Element.string title]
+
 -- | A public pile, a chip by its name and count opening to its cards;
 -- nothing while it is empty.
-pile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> String -> [ObjectView.ObjectView] -> [Html.Html msg]
-pile naming marks board title objects = case objects of
+pile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> Zone.Zone -> String -> [ObjectView.ObjectView] -> [Html.Html msg]
+pile naming marks board z title objects = case objects of
   [] -> []
   _ ->
     [ Element.el
         "details"
         ["count", "zone", "pile"]
         []
-        [ Element.el "summary" [] [Element.attr "title" (Text.pack title)] [Element.el "span" ["k"] [] [Element.string title], Element.string (show (length objects))],
+        [ Element.el "summary" [] [Element.attr "title" (Text.pack title)] [Element.el "span" ["k"] [] (zoneLabel z title), Element.string (show (length objects))],
           Element.keyed "div" ["pile-cards"] [] (fmap (\o -> (key o, Card.tile naming board (object marks o) o)) (reverse objects))
         ]
     ]
