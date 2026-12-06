@@ -1,5 +1,5 @@
 {
-  "description": "CR 105.4 / 613.1f whole card: Maze Glider gives multicolored creatures you control flying",
+  "description": "CR 105.2b / 613.1f whole card: Maze Glider gives multicolored creatures you control flying",
   "note": "Alice's Boros Recruit (red-white) gains it; her mono-green Grizzly Bears and bob's Boros Recruit do not.",
   "board": {
     "active": "alice",

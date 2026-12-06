@@ -3361,6 +3361,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Armor of Faith", 1), -- an activated ability pumping the Aura's host
         ("Holy Armor", 1), -- the same, with +0/+1
         ("Torture", 1), -- an activated ability putting a counter on it
+        ("Krasis Incubation", 1), -- Torture's wording, its host kept when the Aura returns as a cost
         ("The Brute", 1), -- an activated ability regenerating it
         ("Carapace", 1), -- the same, with the Aura sacrificed as the cost (CR 113.7a)
         ("Thrull Retainer", 1), -- the same as Carapace

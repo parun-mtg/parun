@@ -27,7 +27,7 @@
         }
       ],
       "name": "Fluxcharger",
-      "oracleText": "x",
+      "oracleText": "Flying\nWhenever you cast an instant or sorcery spell, you may switch this creature's power and toughness until end of turn.",
       "power": {
         "type": "Literal",
         "value": 1
@@ -101,11 +101,7 @@
                       }
                     ],
                     "optionality": {
-                      "type": "Optional",
-                      "value": {
-                        "type": "Relative",
-                        "value": "You"
-                      }
+                      "type": "Optional"
                     }
                   }
                 ]

@@ -28,7 +28,7 @@
         }
       ],
       "name": "Gaze of Granite",
-      "oracleText": "x",
+      "oracleText": "Destroy each nonland permanent with mana value X or less.",
       "spell": {
         "modes": [
           {

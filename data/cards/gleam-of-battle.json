@@ -22,7 +22,7 @@
         }
       ],
       "name": "Gleam of Battle",
-      "oracleText": "x",
+      "oracleText": "Whenever a creature you control attacks, put a +1/+1 counter on it.",
       "triggeredAbilities": [
         {
           "condition": {

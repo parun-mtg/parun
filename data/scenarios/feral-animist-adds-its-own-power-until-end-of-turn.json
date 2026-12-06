@@ -1,5 +1,5 @@
 {
-  "description": "CR 602.2 / 613.4c whole card: Feral Animist's X is its power as the ability resolves, so a second activation doubles again",
+  "description": "CR 602.2 / 608.2h whole card: Feral Animist's X is its power as the ability resolves, so a second activation doubles again",
   "note": "2/1; first activation makes it 4/1; the second adds X = 4 and makes it 8/1.",
   "board": {
     "active": "alice",
