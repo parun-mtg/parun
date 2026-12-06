@@ -1,0 +1,157 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Hellkite Tyrant"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          },
+          {
+            "card": "Bonesplitter"
+          }
+        ],
+        "graveyard": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "graveyard": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Untap",
+    "turn": 1
+  },
+  "description": "CR 603.4, 104.2b: Hellkite Tyrant's upkeep trigger wins the game only with twenty or more artifacts",
+  "final": [
+    {
+      "View": {
+        "is": {
+          "won": "alice"
+        },
+        "of": "Result"
+      }
+    }
+  ],
+  "note": "alice controls the Tyrant itself, which is not an artifact, plus 20 Bonesplitters.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}
