@@ -1297,11 +1297,11 @@ form naming request texts picked focused typed =
                 )
                   <> Mana.rich label
               )
-      -- Options the seat can't tell apart share a button: a tap picks the
-      -- first unpicked while the group has room, else drops the last picked.
-      -- Once it holds a pick, a minus beside it drops the last picked, so
-      -- every count down to none is reachable. The first button takes the id
-      -- given, if any.
+      -- Options the seat can't tell apart share a row: their label and a
+      -- stepper, whose plus picks the first unpicked while the group has
+      -- room and whose minus drops the last picked, so every count from none
+      -- to the most is reachable. The first option takes the id given, if
+      -- any: a lone option's button, a shared row's plus.
       toggles marked g room labelled =
         concat
           ( do
@@ -1314,20 +1314,25 @@ form naming request texts picked focused typed =
                    in case indices of
                         [] -> []
                         [i] -> [toggle attrs g i label]
-                        first : _ ->
+                        _ ->
                           let chosen = filter (\i -> Set.member (g, i) picked) indices
-                              lastChosen = snd <$> List.unsnoc chosen
                               full = Natural.length (filter ((== g) . fst) (Set.toList picked)) >= room
-                              next = case (lastChosen, filter (\i -> not (Set.member (g, i) picked)) indices) of
-                                (Just i, unpicked) | full || null unpicked -> i
-                                (_, i : _) -> i
-                                _ -> first
                               named = label <> many (length indices)
-                           in pressable [] attrs (if null chosen then "false" else if length chosen == length indices then "true" else "mixed") (MkToggle g next) (Mana.rich ((if null chosen then Text.empty else Text.pack (show (length chosen) <> " of ")) <> named))
-                                : ( do
-                                      Just i <- [lastChosen]
-                                      pure (Element.el "button" [] [Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (Text.pack "One fewer " <> foldMap Html.spoken (Mana.rich named)), Element.on "click" (MkToggle g i)] [Element.string "\x2212"])
-                                  )
+                              spokenName = foldMap Html.spoken (Mana.rich named)
+                           in [ Element.el
+                                  "div"
+                                  ["amount-row", "shared"]
+                                  [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" spokenName]
+                                  [ Element.el "span" ["amount-label"] [] (Mana.rich named),
+                                    stepper
+                                      g
+                                      spokenName
+                                      attrs
+                                      [Element.string (show (length chosen))]
+                                      (snd <$> List.unsnoc chosen)
+                                      (if full then Nothing else List.find (\i -> notElem i chosen) indices)
+                                  ]
+                              ]
                 )
           )
       -- A long group as a combo box (combo): its buttons holding a pick always
@@ -1663,7 +1668,16 @@ form naming request texts picked focused typed =
                                             (Mana.rich label)
                                         )
                                   )
-                              else stepper (Int.toNaturalSaturating g) spokenTitle (List.find (on . fst) labelled) labelled
+                              else
+                                let current = List.find (on . fst) labelled
+                                    at i = fst <$> List.find ((== i) . fst) labelled
+                                 in stepper
+                                      (Int.toNaturalSaturating g)
+                                      (Text.pack "for " <> spokenTitle)
+                                      []
+                                      (Mana.rich (maybe (Text.pack "\x2014") snd current))
+                                      (current >>= \(i, _) -> if i == 0 then Nothing else at (i - 1))
+                                      (maybe (fst <$> Maybe.listToMaybe labelled) (\(i, _) -> at (i + 1)) current)
                           ]
                   rows =
                     concat
@@ -1769,32 +1783,30 @@ comboPast = 24
 segmentedPast :: Int
 segmentedPast = 7
 
--- | A long amount row: a minus and a plus stepping between its options, not
--- adding to the amount, so a gap or a floor (ChooseDivision's 1) is
--- kept, between them the option picked, announced as it changes. Each
--- steps to a neighbouring option, never the one picked, so it never clears
--- the row's exclusive pick (step); with none picked, the plus picks the
--- first. Neither is numbered (page.js).
-stepper :: Natural.Type.Natural -> Text.Text -> Maybe (Natural.Type.Natural, Text.Text) -> [(Natural.Type.Natural, Text.Text)] -> Html.Html Event
-stepper g named current labelled =
-  let at i = List.find ((== i) . fst) labelled
-      previous = current >>= \(i, _) -> if i == 0 then Nothing else at (i - 1)
-      next = maybe (Maybe.listToMaybe labelled) (\(i, _) -> at (i + 1)) current
-      stepTo said glyph target =
+-- | A minus and a plus, between them what they step, announced as it
+-- changes: a long amount row's option picked, stepping between its options
+-- (so a gap or a floor, ChooseDivision's 1, is kept, and the row's exclusive
+-- pick is never cleared), or how many of a shared group's options are
+-- picked. Each toggles the option given, disabled where none is; the plus
+-- takes the attributes given. Neither is numbered (page.js).
+stepper :: Natural.Type.Natural -> Text.Text -> [Attribute.Attribute Event] -> [Html.Html Event] -> Maybe Natural.Type.Natural -> Maybe Natural.Type.Natural -> Html.Html Event
+stepper g named attrs shown previous next =
+  let stepTo said glyph extra target =
         Element.el
           "button"
           []
           ( [Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (Text.pack said <> named)]
-              <> maybe [Element.attr "disabled" Text.empty] (\(i, _) -> [Element.on "click" (MkToggle g i)]) target
+              <> extra
+              <> maybe [Element.attr "disabled" Text.empty] (\i -> [Element.on "click" (MkToggle g i)]) target
           )
           [Element.string glyph]
    in Element.el
         "div"
         ["stepper"]
         []
-        [ stepTo "One fewer for " "\x2212" previous,
-          Element.el "output" ["stepper-amount"] [Element.attr "aria-live" (Text.pack "polite")] (Mana.rich (maybe (Text.pack "\x2014") snd current)),
-          stepTo "One more for " "+" next
+        [ stepTo "One fewer " "\x2212" [] previous,
+          Element.el "output" ["stepper-amount"] [Element.attr "aria-live" (Text.pack "polite")] shown,
+          stepTo "One more " "+" attrs next
         ]
 
 -- | A long choice as a combo box: a box filtering the options (matches); at
