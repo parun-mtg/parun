@@ -4868,10 +4868,11 @@ matchDescriptions :: (a -> Filter.Type.Filter Keyword.Type.Keyword -> Bool) -> S
 matchDescriptions fits descriptions =
   let indexed = zip [0 :: Int ..] (Foldable.toList descriptions)
       fitting oid = fmap fst (filter (\(_, d) -> fits oid d) indexed)
-      go kept [] = reverse kept
-      go kept (oid : rest)
-        | distinctlyAssigned (fmap fitting (oid : kept)) = go (oid : kept) rest
-        | otherwise = go kept rest
+      go kept oids = case oids of
+        [] -> reverse kept
+        oid : rest
+          | distinctlyAssigned (fmap fitting (oid : kept)) -> go (oid : kept) rest
+          | otherwise -> go kept rest
    in if Seq.null descriptions
         then id
         else go []
@@ -4880,8 +4881,9 @@ matchDescriptions fits descriptions =
 -- takes: matchDescriptions' descriptions, and chooseCardFromAmong's colors.
 distinctlyAssigned :: (Ord v) => [[v]] -> Bool
 distinctlyAssigned =
-  let go _ [] = True
-      go used (options : more) = any (\v -> not (Set.member v used) && go (Set.insert v used) more) options
+  let go used members = case members of
+        [] -> True
+        options : more -> any (\v -> not (Set.member v used) && go (Set.insert v used) more) options
    in go Set.empty
 
 -- One found card's move, a member of the search's batch whose board is `asOf`

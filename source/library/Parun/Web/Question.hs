@@ -298,19 +298,21 @@ initial request =
           -- A trampler's, or an offer sending no hint: lethal to each in turn, the rest to the last.
           | any ((> 0) . snd) lethal || all (== 0) hint ->
               let lastIndex = length lethal - 1
-                  go _ [] = []
-                  go remaining ((g, threshold) : rest) =
-                    let given = if g == lastIndex then remaining else min threshold remaining
-                     in (Int.toNaturalSaturating g, given) : go (Natural.minusSaturating remaining given) rest
+                  go remaining thresholds = case thresholds of
+                    [] -> []
+                    (g, threshold) : rest ->
+                      let given = if g == lastIndex then remaining else min threshold remaining
+                       in (Int.toNaturalSaturating g, given) : go (Natural.minusSaturating remaining given) rest
                in Set.fromList (go total (zip [0 :: Int ..] (fmap snd lethal)))
           -- No trample (CR 510.1c-d): lethal to as many recipients as the damage kills, the cheapest first
           -- and offer order breaking ties, then what is left to the first not killed, else the last.
           | otherwise ->
               let cheapest = List.sortOn snd (zip [0 :: Int ..] hint)
-                  kill remaining killed [] = (remaining, killed)
-                  kill remaining killed ((g, cost) : rest)
-                    | cost <= remaining = kill (remaining - cost) (Map.insert g cost killed) rest
-                    | otherwise = (remaining, killed)
+                  kill remaining killed costs = case costs of
+                    [] -> (remaining, killed)
+                    (g, cost) : rest
+                      | cost <= remaining -> kill (remaining - cost) (Map.insert g cost killed) rest
+                      | otherwise -> (remaining, killed)
                   (left, killedAt) = kill total Map.empty cheapest
                   survivors = filter (\x -> Map.notMember x killedAt) (zipWith const [0 ..] hint)
                   extra = case survivors of

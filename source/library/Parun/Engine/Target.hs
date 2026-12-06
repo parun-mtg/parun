@@ -1368,8 +1368,9 @@ aimingsBy referent signature ranges slots =
                 Nothing -> []
                 Just u ->
                   let chosen = take u members
-                      go _ [] = []
-                      go at ((name, j) : rest) = fmap ((,) name) (foldMap (take j . drop (mod at u) . NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty chosen)) <> go (at + j) rest
+                      go at drawing = case drawing of
+                        [] -> []
+                        (name, j) : rest -> fmap ((,) name) (foldMap (take j . drop (mod at u) . NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty chosen)) <> go (at + j) rest
                    in go
                         0
                         ( do
@@ -2797,10 +2798,11 @@ objectDiffering axes gs oid = Filter.differingOf axes (Projection.viewOfObject o
 -- values none of those take need a search.
 mostApart :: (Ord v) => [Set.Set v] -> Natural.Type.Natural
 mostApart sets =
-  let packing [] = 0
-      packing (s : more)
-        | all (Set.disjoint s) more = 1 + packing more
-        | otherwise = max (1 + packing (filter (Set.disjoint s) more)) (packing more)
+  let packing remaining = case remaining of
+        [] -> 0
+        s : more
+          | all (Set.disjoint s) more -> 1 + packing more
+          | otherwise -> max (1 + packing (filter (Set.disjoint s) more)) (packing more)
    in let (alone, several) = List.partition ((<= 1) . Set.size) sets
           held = Set.unions alone
        in Natural.length (filter Set.null alone) + Natural.length held + packing (filter (Set.disjoint held) several)

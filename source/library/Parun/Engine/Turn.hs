@@ -242,11 +242,12 @@ keyedThisTurn both field = Map.unionsWith both . fmap field . runningRegisters
 -- sequence's entry first.
 mergedOn :: (Ord k) => (a -> k) -> [Seq.Seq a] -> Seq.Seq a
 mergedOn key =
-  let merge xs [] = xs
-      merge [] ys = ys
-      merge (x : xs) (y : ys)
-        | key y < key x = y : merge (x : xs) ys
-        | otherwise = x : merge xs (y : ys)
+  let merge left right = case (left, right) of
+        (xs, []) -> xs
+        ([], ys) -> ys
+        (x : xs, y : ys)
+          | key y < key x -> y : merge left ys
+          | otherwise -> x : merge xs right
    in Seq.fromList . foldr (merge . Foldable.toList) []
 
 -- | CR 102.1 / 807.4: is it this player's turn -- an active player of some

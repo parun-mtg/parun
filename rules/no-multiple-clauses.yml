@@ -1,0 +1,16 @@
+id: no-multiple-clauses
+language: haskell
+severity: error
+message: Define a function by one clause with a case, not several clauses.
+note: docs/style-guide.md, "Expressions".
+rule:
+  kind: function
+  any:
+    - has: { field: name, pattern: $N }
+    - has: { kind: infix, has: { field: operator, pattern: $N } }
+  follows:
+    kind: function
+    stopBy: { not: { any: [ { kind: comment }, { kind: haddock } ] } }
+    any:
+      - has: { field: name, pattern: $N }
+      - has: { kind: infix, has: { field: operator, pattern: $N } }

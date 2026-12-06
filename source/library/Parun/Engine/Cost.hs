@@ -3247,18 +3247,19 @@ tallyValueGiven tally viewOf candidate =
 -- MoveCardsFromGraveyard's route. Answers the objects chosen and the exile
 -- incarnations that arrived.
 exileTotalling :: ManaAbilityPerformer.ManaAbilityPerformer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileCardsTotalling.ExileCardsTotalling Keyword.Type.Keyword -> Game.Type.Game (Maybe (Set.Set ObjectId.ObjectId, [ObjectId.ObjectId]))
-exileTotalling _ _ _ _ (ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Announced _) _ _ _ _ _) = pure Nothing
-exileTotalling perform slots pid oid exile@(ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed n) comparison fewest tally _ _) = do
-  gs <- State.get
-  let candidates = totallingCandidates slots pid oid exile gs
-      decider = Decide.deciderFor pid gs
-      valueOf c = tallyValue tally c gs
-  chosen <- Game.choose (Prompt.ChooseExilesTotalling decider pid oid tally (fmap (\c -> (c, valueOf c)) candidates) comparison n fewest)
-  if Set.isSubsetOf chosen (Set.fromList candidates) && Filter.compares comparison (sum (fmap valueOf (Set.toAscList chosen))) (toInteger n) && Natural.length chosen >= fewest
-    then do
-      arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
-      pure (Just (chosen, foldMap Foldable.toList arrived))
-    else pure Nothing
+exileTotalling perform slots pid oid exile@(ExileCardsTotalling.MkExileCardsTotalling amount comparison fewest tally _ _) = case amount of
+  CostAmount.Announced _ -> pure Nothing
+  CostAmount.Fixed n -> do
+    gs <- State.get
+    let candidates = totallingCandidates slots pid oid exile gs
+        decider = Decide.deciderFor pid gs
+        valueOf c = tallyValue tally c gs
+    chosen <- Game.choose (Prompt.ChooseExilesTotalling decider pid oid tally (fmap (\c -> (c, valueOf c)) candidates) comparison n fewest)
+    if Set.isSubsetOf chosen (Set.fromList candidates) && Filter.compares comparison (sum (fmap valueOf (Set.toAscList chosen))) (toInteger n) && Natural.length chosen >= fewest
+      then do
+        arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
+        pure (Just (chosen, foldMap Foldable.toList arrived))
+      else pure Nothing
 
 -- CR 607.2a / 607.2q: link the cards `component` put into exile to `oid`, the
 -- object whose spell or ability it paid for, when an ability printed on `oid`
@@ -4371,10 +4372,6 @@ repeatsOf pid oid cost gs =
 --
 -- EXHAUSTIVE with no wildcard, this module's posture, and -Werror makes it.
 uncountedCeiling :: PlayerId.PlayerId -> ObjectId.ObjectId -> [Claim.Type.Claim] -> GameState.GameState -> CostComponent.CostComponent Keyword.Type.Keyword -> Maybe Natural.Type.Natural
--- Zero, not the 1 the uncounted components take: an unannounced X cannot be
--- paid even once (`canPayComponent`). Unreachable, since `manaActivations`
--- asks canPayComponent of every component before reaching `repeatsOf`.
-uncountedCeiling _ _ _ _ component | componentUnannounced component = Just 0
 uncountedCeiling pid oid claims gs component =
   let -- `thresholdRepeats` where this is the ONLY claim on its axis, and 1 where
       -- another component of the cost draws on it too: the selections would then
@@ -4384,6 +4381,10 @@ uncountedCeiling pid oid claims gs component =
           then thresholdRepeats (toInteger threshold) amounts
           else 1
    in case component of
+        -- Zero, not the 1 the uncounted components take: an unannounced X cannot be
+        -- paid even once (`canPayComponent`). Unreachable, since `manaActivations`
+        -- asks canPayComponent of every component before reaching `repeatsOf`.
+        _ | componentUnannounced component -> Just 0
         -- 1 for a group kept apart, whose repeats `objectCeiling` overstates
         -- (Claim.repeats): an UNDERSTATEMENT and the header's safe direction.
         CostComponent.Sacrifice sacrifice | not (Set.null (Sacrifice.differentIn sacrifice)) -> Just 1

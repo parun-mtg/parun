@@ -207,10 +207,11 @@ chosenModes chosen m =
 -- read it.
 instancesOf :: Seq.Seq ModeIndex.ModeIndex -> [ModeInstance.ModeInstance]
 instancesOf chosen =
-  let number _ [] = []
-      number seen (idx : rest) =
-        let k = Maybe.fromMaybe 0 (Map.lookup idx seen)
-         in ModeInstance.MkModeInstance 0 idx k False : number (Map.insert idx (k + 1) seen) rest
+  let number seen indices = case indices of
+        [] -> []
+        idx : rest ->
+          let k = Maybe.fromMaybe 0 (Map.lookup idx seen)
+           in ModeInstance.MkModeInstance 0 idx k False : number (Map.insert idx (k + 1) seen) rest
    in number Map.empty (List.sort (Foldable.toList chosen))
 
 -- modeAtIndex, answering sharedMode at sharedInstance's index: the mode a
@@ -558,16 +559,17 @@ selectionPossible legal selection
 -- modes' pawprints total no more than CR 700.2i's budget. The reject-not-repair
 -- gate every announcement path runs before it stamps anything.
 selectionSatisfiedBy :: Set.Set ModeIndex.ModeIndex -> ModeSelection.ModeSelection -> Seq.Seq ModeIndex.ModeIndex -> Bool
-selectionSatisfiedBy legal (ModeSelection.ChooseInstead ci) chosen = selectionSatisfiedBy legal (ChooseInstead.ordinary ci) chosen || selectionSatisfiedBy legal (ChooseInstead.instead ci) chosen
-selectionSatisfiedBy legal (ModeSelection.ChooseOptionally inner) chosen = Seq.null chosen || selectionSatisfiedBy legal inner chosen
-selectionSatisfiedBy legal selection chosen =
-  let distinct = Set.fromList (Foldable.toList chosen)
-      size = Natural.length chosen
-   in size >= leastOf selection
-        && all (size <=) (mostOf selection)
-        && Set.isSubsetOf distinct legal
-        && (allowsRepeatsIn selection || Set.size distinct == Seq.length chosen)
-        && withinPawprints selection chosen
+selectionSatisfiedBy legal selection chosen = case selection of
+  ModeSelection.ChooseInstead ci -> selectionSatisfiedBy legal (ChooseInstead.ordinary ci) chosen || selectionSatisfiedBy legal (ChooseInstead.instead ci) chosen
+  ModeSelection.ChooseOptionally inner -> Seq.null chosen || selectionSatisfiedBy legal inner chosen
+  _ ->
+    let distinct = Set.fromList (Foldable.toList chosen)
+        size = Natural.length chosen
+     in size >= leastOf selection
+          && all (size <=) (mostOf selection)
+          && Set.isSubsetOf distinct legal
+          && (allowsRepeatsIn selection || Set.size distinct == Seq.length chosen)
+          && withinPawprints selection chosen
 
 -- CR 700.2i: do these modes' pawprints total no more than the budget? Always
 -- for any other selection. A mode with no listed weight is not printed, so
@@ -592,22 +594,23 @@ pawprintsOf selection idx = case selection of
 -- Exponential in the mode count, which no printing takes past five, and for a
 -- pawprint selection in its budget, which none takes past five either.
 selections :: Set.Set ModeIndex.ModeIndex -> ModeSelection.ModeSelection -> [Seq.Seq ModeIndex.ModeIndex]
-selections legal (ModeSelection.ChooseInstead ci) = ListUtils.nubOrd (selections legal (ChooseInstead.ordinary ci) <> selections legal (ChooseInstead.instead ci))
-selections legal (ModeSelection.ChooseOptionally inner) = ListUtils.nubOrd (Seq.empty : selections legal inner)
-selections legal selection =
-  let choose :: Natural.Type.Natural -> [ModeIndex.ModeIndex] -> [[ModeIndex.ModeIndex]]
-      choose n pool
-        | n == 0 = [[]]
-        | otherwise = case pool of
-            [] -> []
-            m : rest -> fmap (m :) (choose (n - 1) (if allowsRepeatsIn selection then pool else rest)) <> choose n rest
-   in filter
-        (withinPawprints selection)
-        ( do
-            n <- selectionSizes (Natural.length legal) selection
-            picked <- choose n (Set.toAscList legal)
-            pure (Seq.fromList picked)
-        )
+selections legal selection = case selection of
+  ModeSelection.ChooseInstead ci -> ListUtils.nubOrd (selections legal (ChooseInstead.ordinary ci) <> selections legal (ChooseInstead.instead ci))
+  ModeSelection.ChooseOptionally inner -> ListUtils.nubOrd (Seq.empty : selections legal inner)
+  _ ->
+    let choose :: Natural.Type.Natural -> [ModeIndex.ModeIndex] -> [[ModeIndex.ModeIndex]]
+        choose n pool
+          | n == 0 = [[]]
+          | otherwise = case pool of
+              [] -> []
+              m : rest -> fmap (m :) (choose (n - 1) (if allowsRepeatsIn selection then pool else rest)) <> choose n rest
+     in filter
+          (withinPawprints selection)
+          ( do
+              n <- selectionSizes (Natural.length legal) selection
+              picked <- choose n (Set.toAscList legal)
+              pure (Seq.fromList picked)
+          )
 
 -- How many modes are PRINTED, which is not the same question as how many the
 -- selection demands. CR 702.42a's entwine is what asks it: this is the count

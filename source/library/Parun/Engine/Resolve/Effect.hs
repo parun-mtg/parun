@@ -229,16 +229,17 @@ offerCast runSubgame context reading named caster optionality verb retake repeti
       -- none (CR 202.3).
       weighs weight oid view = Maybe.fromMaybe 0 (reading (Just (oid, view)) weight)
       again :: Maybe (ObjectId.ObjectId -> Filter.View -> Integer, Integer) -> Maybe Integer -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
-      again _ (Just casts) _ | casts <= 0 = pure []
-      again budget casts remaining = do
-        let fits = maybe (\_ _ -> True) (\(weigh, room) oid view -> weigh oid view <= room) budget
-        taken <- offerCastOnce runSubgame context fits remaining caster optionality verb retake offer
-        case taken of
-          Nothing -> pure []
-          Just (oid, spell) -> do
-            gs <- State.get
-            let spent weigh = maybe 0 (\sid -> maybe 0 (weigh sid) (Projection.fullView gs sid)) spell
-            (Maybe.maybeToList spell <>) <$> again (fmap (\(weigh, room) -> (weigh, room - spent weigh)) budget) (fmap (subtract 1) casts) (filter (/= oid) remaining)
+      again budget casts remaining = case casts of
+        Just left | left <= 0 -> pure []
+        _ -> do
+          let fits = maybe (\_ _ -> True) (\(weigh, room) oid view -> weigh oid view <= room) budget
+          taken <- offerCastOnce runSubgame context fits remaining caster optionality verb retake offer
+          case taken of
+            Nothing -> pure []
+            Just (oid, spell) -> do
+              gs <- State.get
+              let spent weigh = maybe 0 (\sid -> maybe 0 (weigh sid) (Projection.fullView gs sid)) spell
+              (Maybe.maybeToList spell <>) <$> again (fmap (\(weigh, room) -> (weigh, room - spent weigh)) budget) (fmap (subtract 1) casts) (filter (/= oid) remaining)
    in do
         subjects <- if copied then Maybe.catMaybes <$> traverse (Common.castableCopy caster) named else pure named
         case repetition of

@@ -107,29 +107,31 @@ type Modification = Modification.Modification (GrantedAbility.GrantedAbility Car
 -- generic term, and a stored ChangeWord's words are its own resolution's choice
 -- (CR 608.2d), a text changer's printed clause being rewriteEffect's.
 rewriteModification :: [(TextWord.TextWord, TextWord.TextWord)] -> Modification -> Modification
--- No pairs, no rebuild: Parun.Engine.Projection's staticParts asks this of
--- every static ability on every projection.
-rewriteModification [] = id
 rewriteModification pairs =
   let swap inFamily = subtypeAfterIn inFamily pairs
-   in Identity.runIdentity
-        . Children.modificationChildren
-          Children.MkModificationChildren
-            { Children.modificationKeyword = Identity.Identity . Filter.rewriteKeyword pairs,
-              Children.modificationStampedKeyword = pure,
-              Children.modificationTargetSlot = Identity.Identity . rewriteTargetSlot pairs,
-              Children.modificationCastingPermission = Identity.Identity . rewriteCastingPermission pairs,
-              Children.modificationAbility = Identity.Identity . rewriteGrantedAbility pairs,
-              Children.modificationFilter = Identity.Identity . Filter.rewrite pairs,
-              Children.modificationRestriction = Identity.Identity . rewriteRestriction pairs,
-              Children.modificationAbilityName = pure,
-              Children.modificationQuantity = Identity.Identity . rewriteQuantity pairs,
-              Children.modificationPlayer = pure,
-              Children.modificationLandSubtype = Identity.Identity . swap Subtype.isLandType,
-              -- CR 612.2's other named example: a Turn to Frog's Frog on the stack.
-              Children.modificationCreatureSubtype = Identity.Identity . swap Subtype.isCreatureType,
-              Children.modificationColors = Identity.Identity . Set.map (TextWord.Engine.colorAfter pairs)
-            }
+   in -- No pairs, no rebuild: Parun.Engine.Projection's staticParts asks this of
+      -- every static ability on every projection.
+      if null pairs
+        then id
+        else
+          Identity.runIdentity
+            . Children.modificationChildren
+              Children.MkModificationChildren
+                { Children.modificationKeyword = Identity.Identity . Filter.rewriteKeyword pairs,
+                  Children.modificationStampedKeyword = pure,
+                  Children.modificationTargetSlot = Identity.Identity . rewriteTargetSlot pairs,
+                  Children.modificationCastingPermission = Identity.Identity . rewriteCastingPermission pairs,
+                  Children.modificationAbility = Identity.Identity . rewriteGrantedAbility pairs,
+                  Children.modificationFilter = Identity.Identity . Filter.rewrite pairs,
+                  Children.modificationRestriction = Identity.Identity . rewriteRestriction pairs,
+                  Children.modificationAbilityName = pure,
+                  Children.modificationQuantity = Identity.Identity . rewriteQuantity pairs,
+                  Children.modificationPlayer = pure,
+                  Children.modificationLandSubtype = Identity.Identity . swap Subtype.isLandType,
+                  -- CR 612.2's other named example: a Turn to Frog's Frog on the stack.
+                  Children.modificationCreatureSubtype = Identity.Identity . swap Subtype.isCreatureType,
+                  Children.modificationColors = Identity.Identity . Set.map (TextWord.Engine.colorAfter pairs)
+                }
 
 -- A subtype word swapped where the position's family holds the word being
 -- replaced: CR 612.2's gate, the position's family fixed by its constructor.

@@ -1973,93 +1973,94 @@ connive settle resolving source controller legal (Connive.Type.MkConnive quantit
 -- cards at once. A card whose owner cannot be read is skipped rather than
 -- filed under the controller.
 discard :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Discard.Discard -> Game.Type.Game ()
-discard settle resolving source controller legal chosen (Discard.These (TheseDiscard.MkTheseDiscard ref mDiscarded)) = do
-  named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
-  gs <- State.get
-  let owned oid = fmap (\obj -> (Object.owner obj, [oid])) (Game.lookupObject oid gs)
-  -- One event group, CR 608.2f, through the other arms' burial, so what
-  -- moved is bound the same way.
-  Common.buryDiscards settle resolving mDiscarded (Maybe.mapMaybe owned named)
-discard settle resolving source controller legal _ (Discard.Counted (CountedDiscard.MkCountedDiscard ref quantity mDiscarded)) = do
-  gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-  let -- Every player the reference names, in APNAP order (CR 101.4): a slot
-      -- that is unfilled, illegal (CR 608.2b) or names an object contributes
-      -- nobody, and apnapOrder supplies the ORDER while `named` supplies the
-      -- MEMBERSHIP.
-      named = Slots.playerRefPlayers legal resolving source controller gs ref
-      victims = filter (\pid -> List.elem pid named) (Game.apnapOrder gs)
-      -- Read against the VICTIM, not the controller, so "cards equal to the
-      -- number of creatures they control" is answered per discarding player.
-      pickFor victim =
-        case Common.evaluateForRecipient viewOf context gs resolving source victim quantity of
-          Just n
-            -- CR 101.2: a victim this resolution can't cause to discard
-            -- (Tamiyo, Collector of Tales) is not asked to choose.
-            | n > 0 && not (PlayerEffect.prohibitsBeingCausedTo CausedAct.Discard victim controller gs) -> do
-                let held = Game.cardsIn Zone.Hand victim gs
-                    -- `n > 0` above, so the clamp never decides anything here.
-                    count = Integer.toNaturalSaturating n
-                if count >= Natural.length held
-                  -- CR 609.3: discarding the whole hand is "as much as possible," so
-                  -- it is forced -- no choice, so no prompt.
-                  then pure (victim, held)
-                  else do
-                    -- CR 701.9b: the discarding player chooses which cards.
-                    let decider = Decide.deciderFor victim gs
-                    choices <- Game.choose (Prompt.ChooseDiscard decider victim held count Seq.empty)
-                    -- FILTERED AND COMPLETED, PlayerSacrifices' posture. This
-                    -- branch is reached only when the hand is LARGER than the
-                    -- count, so CR 609.3 does no work and every omitted card is one
-                    -- the player could have discarded. Deduplicated too, since the
-                    -- answer is a LIST and a card named twice would fill two of the
-                    -- n slots; `valid <> filler` permutes `held`, so the take is n.
-                    let valid = ListUtils.nubOrd (filter (\c -> elem c held) choices)
-                        filler = filter (\c -> List.notElem c valid) held
-                    pure (victim, List.genericTake count (valid <> filler))
-          _ -> pure (victim, [])
-  -- CR 101.4: every player chooses in APNAP order, and only THEN do the
-  -- actions happen -- PlayerSacrifices' two phases, whose edict is 101.4's own
-  -- worked example, so no seat's discard can change what a later seat is
-  -- offered. CR 101.4a is why a hand is no exception. The candidate hands are read off the
-  -- one `gs` above for the same reason (CR 608.2f).
-  --
-  -- The SPLIT is a regression fence rather than a proven behaviour: interleaving
-  -- the burials with the picks left the suite green, because `held` is read off
-  -- the frozen `gs` either way and no printing lets one player's discard reach
-  -- another player's hand. The ORDER is proven -- ZoneChangeSpec's "CR 101.4:
-  -- asked in turn order from the active player" reads the sequence of prompts.
-  doomed <- traverse pickFor victims
-  Common.buryDiscards settle resolving mDiscarded doomed
+discard settle resolving source controller legal chosen discarding = case discarding of
+  Discard.These (TheseDiscard.MkTheseDiscard ref mDiscarded) -> do
+    named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+    gs <- State.get
+    let owned oid = fmap (\obj -> (Object.owner obj, [oid])) (Game.lookupObject oid gs)
+    -- One event group, CR 608.2f, through the other arms' burial, so what
+    -- moved is bound the same way.
+    Common.buryDiscards settle resolving mDiscarded (Maybe.mapMaybe owned named)
+  Discard.Counted (CountedDiscard.MkCountedDiscard ref quantity mDiscarded) -> do
+    gs <- State.get
+    let viewOf = Slots.effectViewOf resolving source legal gs
+        context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+    let -- Every player the reference names, in APNAP order (CR 101.4): a slot
+        -- that is unfilled, illegal (CR 608.2b) or names an object contributes
+        -- nobody, and apnapOrder supplies the ORDER while `named` supplies the
+        -- MEMBERSHIP.
+        named = Slots.playerRefPlayers legal resolving source controller gs ref
+        victims = filter (\pid -> List.elem pid named) (Game.apnapOrder gs)
+        -- Read against the VICTIM, not the controller, so "cards equal to the
+        -- number of creatures they control" is answered per discarding player.
+        pickFor victim =
+          case Common.evaluateForRecipient viewOf context gs resolving source victim quantity of
+            Just n
+              -- CR 101.2: a victim this resolution can't cause to discard
+              -- (Tamiyo, Collector of Tales) is not asked to choose.
+              | n > 0 && not (PlayerEffect.prohibitsBeingCausedTo CausedAct.Discard victim controller gs) -> do
+                  let held = Game.cardsIn Zone.Hand victim gs
+                      -- `n > 0` above, so the clamp never decides anything here.
+                      count = Integer.toNaturalSaturating n
+                  if count >= Natural.length held
+                    -- CR 609.3: discarding the whole hand is "as much as possible," so
+                    -- it is forced -- no choice, so no prompt.
+                    then pure (victim, held)
+                    else do
+                      -- CR 701.9b: the discarding player chooses which cards.
+                      let decider = Decide.deciderFor victim gs
+                      choices <- Game.choose (Prompt.ChooseDiscard decider victim held count Seq.empty)
+                      -- FILTERED AND COMPLETED, PlayerSacrifices' posture. This
+                      -- branch is reached only when the hand is LARGER than the
+                      -- count, so CR 609.3 does no work and every omitted card is one
+                      -- the player could have discarded. Deduplicated too, since the
+                      -- answer is a LIST and a card named twice would fill two of the
+                      -- n slots; `valid <> filler` permutes `held`, so the take is n.
+                      let valid = ListUtils.nubOrd (filter (\c -> elem c held) choices)
+                          filler = filter (\c -> List.notElem c valid) held
+                      pure (victim, List.genericTake count (valid <> filler))
+            _ -> pure (victim, [])
+    -- CR 101.4: every player chooses in APNAP order, and only THEN do the
+    -- actions happen -- PlayerSacrifices' two phases, whose edict is 101.4's own
+    -- worked example, so no seat's discard can change what a later seat is
+    -- offered. CR 101.4a is why a hand is no exception. The candidate hands are read off the
+    -- one `gs` above for the same reason (CR 608.2f).
+    --
+    -- The SPLIT is a regression fence rather than a proven behaviour: interleaving
+    -- the burials with the picks left the suite green, because `held` is read off
+    -- the frozen `gs` either way and no printing lets one player's discard reach
+    -- another player's hand. The ORDER is proven -- ZoneChangeSpec's "CR 101.4:
+    -- asked in turn order from the active player" reads the sequence of prompts.
+    doomed <- traverse pickFor victims
+    Common.buryDiscards settle resolving mDiscarded doomed
 
--- CR 107.1c: each player the reference names picks any number of the matching
--- cards in their own hand, none included (CR 701.9b's chooser), and the picks
--- are then discarded together -- the Counted arm's two phases and burial, for
--- its reasons. The candidates are read off one `gs` (CR 608.2f), the filter in
--- this effect's context, so its "you" is CR 109.5's.
---
--- Skipped at no candidate and at a ceiling of zero, where the empty set is the
--- only answer, and asked at ONE, chosenPermanents' posture: "any number"
--- leaves two distinguishable answers there. FILTERED, not trusted (#222), and
--- asked again over the ceiling, through Game.chooseUpTo.
-discard settle resolving source controller legal _ (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard ref (AnyNumberMatching.MkAnyNumberMatching filter_ atMost) mDiscarded)) = do
-  gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      named = Slots.playerRefPlayers legal resolving source controller gs ref
-      victims = filter (\pid -> List.elem pid named) (Game.apnapOrder gs)
-      pickFor victim = do
-        let candidates = Slots.handCardsOf context gs victim filter_
-            -- Read against the VICTIM, the Counted arm's count's reason.
-            ceiling_ = fmap (maybe 0 Integer.toNaturalSaturating . Common.evaluateForRecipient viewOf context gs resolving source victim) atMost
-        -- CR 101.2: nor is a victim this resolution can't cause to discard
-        -- (Tamiyo, Collector of Tales).
-        if null candidates || ceiling_ == Just 0 || PlayerEffect.prohibitsBeingCausedTo CausedAct.Discard victim controller gs
-          then pure (victim, [])
-          else (,) victim <$> Game.chooseUpTo ceiling_ candidates (Prompt.ChooseAnyNumber (Decide.deciderFor victim gs) victim source AnyNumberOf.ToDiscard candidates ceiling_ Seq.empty)
-  doomed <- traverse pickFor victims
-  Common.buryDiscards settle resolving mDiscarded doomed
+  -- CR 107.1c: each player the reference names picks any number of the matching
+  -- cards in their own hand, none included (CR 701.9b's chooser), and the picks
+  -- are then discarded together -- the Counted arm's two phases and burial, for
+  -- its reasons. The candidates are read off one `gs` (CR 608.2f), the filter in
+  -- this effect's context, so its "you" is CR 109.5's.
+  --
+  -- Skipped at no candidate and at a ceiling of zero, where the empty set is the
+  -- only answer, and asked at ONE, chosenPermanents' posture: "any number"
+  -- leaves two distinguishable answers there. FILTERED, not trusted (#222), and
+  -- asked again over the ceiling, through Game.chooseUpTo.
+  Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard ref (AnyNumberMatching.MkAnyNumberMatching filter_ atMost) mDiscarded) -> do
+    gs <- State.get
+    let viewOf = Slots.effectViewOf resolving source legal gs
+        context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+        named = Slots.playerRefPlayers legal resolving source controller gs ref
+        victims = filter (\pid -> List.elem pid named) (Game.apnapOrder gs)
+        pickFor victim = do
+          let candidates = Slots.handCardsOf context gs victim filter_
+              -- Read against the VICTIM, the Counted arm's count's reason.
+              ceiling_ = fmap (maybe 0 Integer.toNaturalSaturating . Common.evaluateForRecipient viewOf context gs resolving source victim) atMost
+          -- CR 101.2: nor is a victim this resolution can't cause to discard
+          -- (Tamiyo, Collector of Tales).
+          if null candidates || ceiling_ == Just 0 || PlayerEffect.prohibitsBeingCausedTo CausedAct.Discard victim controller gs
+            then pure (victim, [])
+            else (,) victim <$> Game.chooseUpTo ceiling_ candidates (Prompt.ChooseAnyNumber (Decide.deciderFor victim gs) victim source AnyNumberOf.ToDiscard candidates ceiling_ Seq.empty)
+    doomed <- traverse pickFor victims
+    Common.buryDiscards settle resolving mDiscarded doomed
 
 loseLife :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> LifeLoss.LifeLoss -> Game.Type.Game ()
 loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quantity cause mTally) = do

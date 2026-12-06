@@ -95,8 +95,9 @@ checkFile s root schema path = do
 -- index.
 differences :: String -> Value.Value -> Value.Value -> [(String, Maybe Text.Text, Maybe Text.Text)]
 differences at left right =
-  let side path (Just a) (Just b) = differences path a b
-      side path a b = [(path, fmap Common.render a, fmap Common.render b)]
+  let side path ma mb = case (ma, mb) of
+        (Just a, Just b) -> differences path a b
+        _ -> [(path, fmap Common.render ma, fmap Common.render mb)]
    in case (left, right) of
         (Value.Object l, Value.Object r) ->
           let fields o = fmap (\f -> (Text.unpack (String.unwrap (Pair.name f)), Pair.value f)) (Object.unwrap o)

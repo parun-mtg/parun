@@ -1267,10 +1267,11 @@ apply settle batch applied batchPrevented candidate event =
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         Foldable.for_ (Projection.controllerOf oid gs) $ \controller -> do
-          let pick 0 _ = pure []
-              pick n offered =
-                Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.EnteringWith oid)) controller offered
-                  >>= maybe (pure []) (\kind -> (kind :) <$> pick (n - 1 :: Natural.Type.Natural) (filter (/= kind) offered))
+          let pick n offered = case n of
+                0 -> pure []
+                _ ->
+                  Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.EnteringWith oid)) controller offered
+                    >>= maybe (pure []) (\kind -> (kind :) <$> pick (n - 1 :: Natural.Type.Natural) (filter (/= kind) offered))
           chosen <- pick count (Map.keys pool)
           Counters.placeEntryCounters candidate oid (Map.restrictKeys pool (Set.fromList chosen))
         pure (Just event)

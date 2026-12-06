@@ -139,12 +139,13 @@ withinTriggerLimit gs =
       perTurn record = TriggeredAbility.limit (AbilityTriggered.ability record) == TriggerLimit.OncePerTurn SpentOn.Triggering
       tally :: [LimitKey] -> Map.Map LimitKey Natural.Type.Natural
       tally = List.foldl' (\m key -> Map.insertWith (+) key 1 m) Map.empty
-      go _ [] = []
-      go spent (pending : rest) = case limitedKey pending of
-        Nothing -> pending : go spent rest
-        Just key
-          | Map.findWithDefault 0 key spent >= PendingTrigger.copies pending -> go spent rest
-          | otherwise -> pending : go (Map.insertWith (+) key 1 spent) rest
+      go spent pendings = case pendings of
+        [] -> []
+        pending : rest -> case limitedKey pending of
+          Nothing -> pending : go spent rest
+          Just key
+            | Map.findWithDefault 0 key spent >= PendingTrigger.copies pending -> go spent rest
+            | otherwise -> pending : go (Map.insertWith (+) key 1 spent) rest
    in go
         ( tally
             ( fmap spentKey (filter perTurn (Maybe.mapMaybe (abilityTriggeredOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))

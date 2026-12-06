@@ -330,10 +330,11 @@ outsideDiffering axes card gs =
 -- member kept ahead of it.
 differingKept :: (Ord v) => (a -> Maybe (Set.Set v)) -> [a] -> [a]
 differingKept valuesOf =
-  let go _ [] = []
-      go seen (x : rest) = case valuesOf x of
-        Just values | Set.disjoint values seen -> x : go (values <> seen) rest
-        _ -> go seen rest
+  let go seen xs = case xs of
+        [] -> []
+        x : rest -> case valuesOf x of
+          Just values | Set.disjoint values seen -> x : go (values <> seen) rest
+          _ -> go seen rest
    in go Set.empty
 
 -- CR 609.3: the most members, up to `cap`, that `differingKept` could keep
