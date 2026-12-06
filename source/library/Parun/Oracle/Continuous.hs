@@ -188,6 +188,8 @@ powerToughness context power toughness =
               Target.ForEach 1 e <- [Target.reading a]
               pure e
             Monad.guard (null (Target.names a))
+            -- Opposite signs read "+X/-X, where X is" (Warped Physique), not "+1/-1 for each".
+            Monad.guard (pn == 0 || tn == 0 || signum pn == signum tn)
             p <- signed (Quantity.Literal tn) (Quantity.Literal pn)
             t <- signed (Quantity.Literal pn) (Quantity.Literal tn)
             [(p <> Text.pack "/" <> t, MkTrailing (Text.pack " for each " <> e) Text.empty)]

@@ -3317,6 +3317,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
         ("Malfunction", 1), -- a CR 603.4 tap
         ("Abduction", 1), -- an untap in the same entering trigger
+        ("Runner's Bane", 1), -- the tap in its entering trigger
         ("Carry Away", 1), -- a CR 603.4 Effect.Unattach
         ("Tamiyo's Compleation", 2), -- its tap and its unattach
         ("Bronzehide Lion", 1), -- the quoted ability its CR 611.2e return grants
