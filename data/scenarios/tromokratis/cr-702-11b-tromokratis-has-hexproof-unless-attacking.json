@@ -1,0 +1,33 @@
+{
+  "description": "CR 702.11b Tromokratis: bob can't Shock it in alice's main phase, and can once it is attacking",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Tromokratis", "label": "trom", "ready": true }]
+      },
+      {
+        "name": "bob",
+        "hand": [
+          { "card": "Shock", "label": "early" },
+          { "card": "Shock", "label": "late" }
+        ],
+        "battlefield": [
+          { "card": "Mountain", "label": "m1" }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "refuse": { "Cast": { "object": "$early", "targets": ["$trom"], "mana": ["$m1"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$trom"] } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "DeclareAttackers", "player": "bob", "do": { "Cast": { "object": "$late", "targets": ["$trom"], "mana": ["$m1"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "bob", "do": "Pass" },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "Damage": { "object": "$trom", "damage": 2 } } }
+  ]
+}

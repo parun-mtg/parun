@@ -50,6 +50,7 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
 import qualified Parun.Engine.Vanguard as Vanguard
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActiveAttackProhibition as ActiveAttackProhibition
 import qualified Parun.Types.ActiveEvasion as ActiveEvasion
@@ -455,12 +456,14 @@ attackLimit gs =
 -- CR 509.1b, the blocking counterpart. Silent Arbiter's second sentence: the
 -- bounds naming no attacker, judged against the whole declaration.
 blockLimit :: Maybe PlayerId.PlayerId -> GameState.GameState -> Bounds
-blockLimit =
+blockLimit defending gs =
   bounded
-    ( \restriction -> case blockingBound restriction of
+    ( \row -> case rowBounds defending gs row of
         Just (bounds, Nothing) -> Just bounds
         _ -> Nothing
     )
+    defending
+    gs
 
 -- CR 509.1b: how many creatures may block, as the interval every bound in force
 -- leaves. Blocking with NONE is always admitted, whatever the interval: "can't
@@ -483,7 +486,8 @@ instance Semigroup Bounds where
 instance Monoid Bounds where
   mempty = MkBounds 0 Nothing
 
--- A bound's printed comparison against its printed number, as an interval.
+-- A bound's comparison against its number (printed, or counted by rowBounds),
+-- as an interval.
 -- "Fewer than none" admits only none, which `admits` grants anyway.
 boundsOf :: Comparison.Comparison -> Natural.Natural -> Bounds
 boundsOf comparison n = case comparison of
@@ -509,7 +513,7 @@ blockedLimits :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.Gam
 blockedLimits defending attackers gs =
   let pcs = Projection.projectAll gs
       grants = Projection.controlGrants gs
-      fromRestriction (source, changes, restriction) = case blockingBound restriction of
+      fromRestriction row@(source, changes, _) = case rowBounds defending gs row of
         Just (bounds, Just affected) ->
           let named = if null changes then affected else Projection.rewriteAffected changes affected
            in fmap (\attacker -> (attacker, bounds)) (filter (\attacker -> Projection.affectsOn pcs grants source attacker named gs) attackers)
@@ -663,7 +667,7 @@ attackingMoreThan cr = case cr of
   CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless n scope _) -> Just (n, scope)
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
-blockingBound :: CombatRestriction.CombatRestriction -> Maybe (Bounds, Maybe Affected.Affected)
+blockingBound :: CombatRestriction.CombatRestriction -> Maybe (Comparison.Comparison, Quantity.Type.Quantity, Maybe Affected.Affected)
 blockingBound cr = case cr of
   CombatRestriction.CantAttack {} -> Nothing
   CombatRestriction.CantBlock {} -> Nothing
@@ -674,7 +678,20 @@ blockingBound cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless n comparison attackers _) -> Just (boundsOf comparison n, attackers)
+  CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless n comparison attackers _) -> Just (comparison, n, attackers)
+
+-- CR 509.1b: a gathered row's bound as an interval, with the attackers it is
+-- counted against. The limit is read for the source, through the row's CR
+-- 612.1 text change, with `defending` as the "defending player" it may count
+-- (Tromokratis, CR 509.1a); a negative or unanswerable one reads as 0.
+rowBounds :: Maybe PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Maybe (Bounds, Maybe Affected.Affected)
+rowBounds defending gs (source, changes, restriction) = case blockingBound restriction of
+  Nothing -> Nothing
+  Just (comparison, quantity, attackers) ->
+    let rewritten = if null changes then quantity else Projection.rewriteQuantity changes quantity
+        context = (Projection.sourceContext gs (Projection.controllerOf source gs) source) {Filter.defendingPlayers = Maybe.maybeToList defending}
+        n = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) context gs source rewritten)
+     in Just (boundsOf comparison n, attackers)
 
 -- CR 508.1c / CR 509.1b's second clause: the condition the creature can't
 -- attack (or block) UNLESS. Read off any arm, because the clause is the same
@@ -1456,13 +1473,12 @@ storedAimsAt gs active aimed pid = case aimed of
 -- which is the point: Parun.Engine.Combat learns numbers and never learns which
 -- card produced them.
 --
--- No text change is applied, and none is owed: CR 612.1 swaps one word for
--- another, and the only words a bound prints beyond its gate are a number and a
--- comparison, which no text-changing effect in the pool reaches. The gate itself
--- was already rewritten and asked in `inForce`.
-bounded :: (CombatRestriction.CombatRestriction -> Maybe Bounds) -> Maybe PlayerId.PlayerId -> GameState.GameState -> Bounds
+-- `select` sees the whole row, so rowBounds can read a counted bound through
+-- the row's CR 612.1 text change; the gate was already rewritten and asked in
+-- `inForce`.
+bounded :: ((ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Maybe Bounds) -> Maybe PlayerId.PlayerId -> GameState.GameState -> Bounds
 bounded select defending gs =
-  mconcat (Maybe.mapMaybe (\(_, _, restriction) -> select restriction) (filter (reachesDeclarer defending gs) (inForce defending gs)))
+  mconcat (Maybe.mapMaybe select (filter (reachesDeclarer defending gs) (inForce defending gs)))
 
 -- CR 801.10: a bound constrains the declaring player's own creatures, so it is
 -- in force only when that player is within the range of influence of the

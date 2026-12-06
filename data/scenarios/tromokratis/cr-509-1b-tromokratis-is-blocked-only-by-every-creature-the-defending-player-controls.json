@@ -1,0 +1,40 @@
+{
+  "description": "CR 509.1b Tromokratis: two of bob's three Bears can't block it, all three can, and carol's creatures are not counted",
+  "note": "Three seats, so 'defending player' is told from 'an opponent': counting carol's two Bears would want five blockers and refuse bob's three. The three Bears deal 6, short of Tromokratis' 8 toughness.",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Tromokratis", "label": "trom", "ready": true }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Grizzly Bears", "label": "first", "ready": true },
+          { "card": "Grizzly Bears", "label": "second", "ready": true },
+          { "card": "Grizzly Bears", "label": "third", "ready": true }
+        ]
+      },
+      {
+        "name": "carol",
+        "battlefield": [
+          { "card": "Grizzly Bears", "label": "carolFirst", "ready": true },
+          { "card": "Grizzly Bears", "label": "carolSecond", "ready": true }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$trom"] } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "source": "$trom", "do": { "ChooseAttackTarget": "$bob" } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "refuse": { "Block": { "$first": ["$trom"], "$second": ["$trom"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": { "$first": ["$trom"], "$second": ["$trom"], "$third": ["$trom"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "Blockers": { "attacker": "$trom", "blockers": ["$first", "$second", "$third"] } } },
+    { "turn": 1, "step": "CombatDamage", "player": "alice", "source": "$trom", "do": { "AssignDamage": { "$first": 2, "$second": 2, "$third": 4 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 20 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Damage": { "object": "$trom", "damage": 6 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Grizzly Bears", "count": 0 } } }
+  ]
+}

@@ -3973,8 +3973,8 @@ modificationChildren c modification = case modification of
   Modification.Goaded _ -> pure modification
   Modification.Intensify quantity -> Modification.Intensify <$> modificationQuantity c quantity
 
--- | A combat restriction's children (CR 508.1c, 509.1b). Its name, limit,
--- comparison, company count and defenders are left as they are.
+-- | A combat restriction's children (CR 508.1c, 509.1b). Its name, attack
+-- limit, comparison, company count and defenders are left as they are.
 combatRestrictionChildren :: (Applicative f) => RuleChildren f -> CombatRestriction.CombatRestriction -> f CombatRestriction.CombatRestriction
 combatRestrictionChildren c restriction =
   let affectedUnlessChildren (AffectedUnless.MkAffectedUnless affected unless name amount) =
@@ -3996,7 +3996,7 @@ combatRestrictionChildren c restriction =
           fmap CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders <$> traverse (ruleCondition c) unless)
         CombatRestriction.CantBlockAlone x -> CombatRestriction.CantBlockAlone <$> aloneUnlessChildren x
         CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit comparison attackers unless) ->
-          fmap CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit comparison <$> traverse (ruleAffected c) attackers <*> traverse (ruleCondition c) unless)
+          fmap CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless <$> ruleQuantity c limit <*> pure comparison <*> traverse (ruleAffected c) attackers <*> traverse (ruleCondition c) unless)
 
 -- | A cost to attack's children (CR 508.1h). Its scope is left as it is.
 attackCostChildren :: (Applicative f) => RuleChildren f -> AttackCost.AttackCost -> f AttackCost.AttackCost
