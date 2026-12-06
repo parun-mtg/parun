@@ -166,7 +166,7 @@ placed context p
                a <- Target.amounts context (PutCounters.quantity p)
                Target.Stated q <- [Target.reading a]
                let r = PutCounters.ref p
-               Monad.guard (r `notElem` Target.earlier context)
+               Monad.guard (notElem r (Target.earlier context))
                chosen <- Target.object context Target.All r
                Monad.guard (Target.number chosen == Filter.Plural && not (Text.isInfixOf (Text.pack "other") (Target.wording chosen)))
                put <- counters (Target.keyword context) (PutCounters.kind p) q
