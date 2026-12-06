@@ -77,6 +77,7 @@ import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
+import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.ArrangeInLibrary as ArrangeInLibrary
@@ -2662,6 +2663,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             )
         victimSlot = SlotName.MkSlotName (Text.pack "victim")
         discarding = Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (PlayerRef.InSlot victimSlot) (Quantity.Type.Literal 1) (Just destroyedSlot)))
+        -- CR 701.9b's chooser, capped at `n` cards of a hand at one seat.
+        choosing n = Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (PlayerRef.Relative PlayerRelation.You) (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.HasCardType CardType.Creature) (Just (Quantity.Type.Literal n))) (Just destroyedSlot)))
         minting n = Effect.Create (Create.MkCreate (Quantity.Type.Literal n) (CardSpec.oneFaced (CardSpec.vanillaFace "Soldier" (CardSpec.spellLine CardType.Creature Set.empty []))) EntryRiders.defaultValue (Just destroyedSlot) (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing)
     -- Half the rejected shape is in the pool: Act on Impulse binds a group. No
     -- card in data/cards/ pairs one with a singular read of the same slot, so the
@@ -2704,6 +2707,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- COUNT is not a pair this lint can be built on.
     Spec.assertBool s (clashes [discarding, giving destroyedSlot]) "a singular read of a counted discard's slot is caught"
     Spec.assertBool s (not (clashes [discarding, giving elsewhereSlot])) "a singular read of another slot is left alone beside a discard"
+    -- An any-number discard is the counted one's shape, except that a ceiling
+    -- of one at one seat binds at most one card (Disciple of Deceit): the
+    -- COUNT is the pair here.
+    Spec.assertBool s (clashes [choosing 2, giving destroyedSlot]) "a singular read of an any-number discard's slot is caught at a ceiling of two"
+    Spec.assertBool s (not (clashes [choosing 1, giving destroyedSlot])) "a singular read of an any-number discard's slot is left alone at a ceiling of one"
     Spec.assertBool s (clashes [minting 1, giving destroyedSlot]) "a singular read of a minted token is caught even at a printed count of one"
     Spec.assertBool s (not (clashes [minting 1, giving elsewhereSlot])) "a singular read of another slot is left alone beside a create"
     -- The reading side's other carrier: CR 603.7c hands the arming resolution's
@@ -5177,7 +5185,12 @@ boundPlurally effect = case effect of
   -- Discard.AnyNumber bind through the same burial.
   Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded)) -> Maybe.maybeToList mDiscarded
   Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard _ mDiscarded)) -> Maybe.maybeToList mDiscarded
-  Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ _ mDiscarded)) -> Maybe.maybeToList mDiscarded
+  -- Except a ceiling of one at one seat: the chooser picks at most that one
+  -- card, a group Projection.framedBySlots measures (Disciple of Deceit's
+  -- "that card"). No InstructionR row resizes a discard.
+  Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard player (AnyNumberMatching.MkAnyNumberMatching _ atMost) mDiscarded))
+    | not (maybe False (takesAtMostOne player) atMost) ->
+        Maybe.maybeToList mDiscarded
   -- CR 111.1's minted tokens. No count test and no seat test, unlike
   -- the mill's and the draw's: Resolve.bindObjects binds every token the
   -- effect created whatever the printed count says, so CR 614.16 makes
