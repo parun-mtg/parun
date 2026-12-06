@@ -1,0 +1,158 @@
+{
+ "description": "CR 702.104b: Fanatic of Xenagos gets nothing extra when tribute was paid",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "turn": 1,
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [],
+    "hand": [
+     {
+      "card": "Fanatic of Xenagos",
+      "label": "fan"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "manaPool": "RGGG"
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "do": {
+    "Answer": {
+     "prompt": "ChooseTribute",
+     "with": "Exercises"
+    }
+   },
+   "player": "bob",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": {
+    "Cast": {
+     "object": "$fan"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": "Pass",
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "View": {
+     "of": "Stack",
+     "is": []
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Counters": {
+     "object": "Fanatic of Xenagos",
+     "kind": {
+      "type": "PlusOnePlusOne"
+     },
+     "count": 1
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "PowerToughness": {
+     "object": "Fanatic of Xenagos",
+     "power": 4,
+     "toughness": 4
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Keywords": {
+     "object": "Fanatic of Xenagos",
+     "keyword": {
+      "type": "Haste"
+     },
+     "count": 0
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  }
+ ]
+}
