@@ -116,6 +116,8 @@ import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
+import qualified Parun.Types.ControlSides as ControlSides
+import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.Cost as Cost.Type
@@ -3953,7 +3955,12 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.EndTurn {} -> False
         Effect.EndCombatPhase {} -> False
         Effect.GainControl (GainControl.MkGainControl duration ref _ _) -> noneCanBeHeld duration ref
-        Effect.ExchangeControl {} -> False
+        -- CR 701.12a: an exchange left with fewer than two sides, or with both
+        -- under one controller, does nothing. A side's slot no instruction has
+        -- bound yet is the haddock's empty sweep, never impossible.
+        Effect.ExchangeControl sides ->
+          let bound slot = Map.member slot legal || Map.member slot (Slots.slotBindings resolving gs)
+           in all bound (Map.keys (Slots.controlSidesSlots sides)) && Maybe.isNothing (exchangeSides legal resolving controller source sides gs)
         Effect.SetOwner {} -> False
         Effect.ExchangeOwnership {} -> False
         Effect.ArmDelayedTrigger {} -> False
@@ -5416,6 +5423,59 @@ installControl legal resolving controller source recipient duration ref mSlot gs
                     { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)},
                       GameState.objects = foldr (Map.adjust sicken) (GameState.objects gs1) moved
                     }
+
+-- CR 701.12a / 701.12b: the two objects a control exchange runs between, each
+-- with its controller now, or Nothing where the exchange does nothing --
+-- Effect.ExchangeControl's arm and its effectIsImpossible answer, so the "may"
+-- offered and the exchange made cannot disagree.
+exchangeSides :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ControlSides.ControlSides -> GameState.GameState -> Maybe ((ObjectId.ObjectId, PlayerId.PlayerId), (ObjectId.ObjectId, PlayerId.PlayerId))
+exchangeSides legal resolving controller source sides gs =
+  let -- CR 702.26b / 701.12a: a side off the battlefield is none, whichever arm
+      -- named it. A slot that is no target gets no CR 608.2b re-check, and
+      -- Projection.controllerOf still answers for a phased-out permanent. Proved by
+      -- the confusion-in-the-ranks-exchanges-nothing-when-the-entering-permanent-phases-out
+      -- scenario.
+      permanent oid
+        | Set.member oid (GameState.battlefield gs) = fmap ((,) oid) (Projection.controllerOf oid gs)
+        | otherwise = Nothing
+      -- Perplexing Chimera's "this creature and that spell": its rulings (2014-02-01)
+      -- make a spell that has left the stack no side either. The
+      -- perplexing-chimera-* scenarios prove it.
+      permanentOrSpell oid
+        | Game.zoneOf oid gs == Just Zone.Stack = fmap ((,) oid) (Projection.controllerOf oid gs)
+        | otherwise = permanent oid
+      -- A target slot's CR 608.2b-legal recipients, or the group earlier
+      -- instructions of this resolution bound (CR 608.2c).
+      named slot = Set.toList (Map.findWithDefault Set.empty slot (Binding.objectsBySlot legal (Slots.slotBindings resolving gs)))
+      twoSides = case sides of
+        ControlSides.WithinSlot slot -> case named slot of
+          [one, two] -> (,) <$> permanent one <*> permanent two
+          _ -> Nothing
+        -- CR 113.7's source object, found through the funnel Filter.IsSource
+        -- reads it by rather than off Object.source: a permanent that is a COPY
+        -- of Avarice Totem is the side, not the card. A source no longer on the
+        -- battlefield matches nothing and so is no side at all, which is CR
+        -- 701.12a again.
+        --
+        -- A slot naming the source itself needs no guard here: both sides are
+        -- then the one permanent, so the controller test below is what CR
+        -- 701.12b's "controlled by the same player" says it is.
+        ControlSides.WithSource slot ->
+          case (Slots.battlefieldMatching legal resolving controller source gs Filter.Type.IsSource, named slot) of
+            ([self], [other]) -> (,) <$> permanent self <*> permanentOrSpell other
+            _ -> Nothing
+        -- One permanent out of each slot: Karona, False God Avatar's two random
+        -- picks are bound by ChoosePermanents rather than targeted.
+        ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) ->
+          case (named one, named two) of
+            ([this], [that]) -> (,) <$> permanent this <*> permanent that
+            _ -> Nothing
+   in case twoSides of
+        -- CR 701.12b: controlled by the same player, the exchange effect does
+        -- nothing. data/scenarios/board-effect's Switcheroo scenarios are the
+        -- proof.
+        Just pair@((_, first), (_, second)) | first /= second -> Just pair
+        _ -> Nothing
 
 -- CR 608.2d: the seats a branch's own questions are offered to. A clause naming
 -- no sibling keeps every seat its reference named; one that names a sibling

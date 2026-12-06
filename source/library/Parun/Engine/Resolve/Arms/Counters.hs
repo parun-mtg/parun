@@ -96,7 +96,6 @@ import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Cloak as Cloak.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
-import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterDestination as CounterDestination
@@ -116,7 +115,6 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.Game as Game.Type
@@ -2407,86 +2405,47 @@ gainControl resolving source controller legal (GainControl.MkGainControl duratio
     [recipient] -> Common.installControl legal resolving controller source recipient duration ref mSlot gs
     _ -> gs
 
--- CR 701.12b: each of the two permanents goes to the other's controller,
+-- CR 701.12b: each of the two sides goes to the other's controller,
 -- simultaneously. TWO stored effects, because Modification.SetController names
 -- one controller, and both read the PROJECTED controller off the same pre-swap
--- `gs`, which is what makes the two halves simultaneous rather than a chain.
+-- `gs` (Common.exchangeSides), which is what makes the two halves simultaneous
+-- rather than a chain.
 --
--- CR 302.6 re-Sicks both, GainControl's arm above for the same reason; control
--- provably moves for each here, so the per-object question that arm asks is
--- already answered by the guard.
+-- CR 302.6 re-Sicks a permanent side, GainControl's arm above for the same
+-- reason; control provably moves for each here, so the per-object question that
+-- arm asks is already answered by Common.exchangeSides. A spell side has no
+-- sickness to set: it becomes a new object as it enters (CR 400.7).
 --
 -- CR 800.4b is not asked: a player who has left the game controls nothing, CR
 -- 800.4a's exile having already run, so neither new controller can be one.
 exchangeControl :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ControlSides.ControlSides -> Game.Type.Game ()
 exchangeControl resolving source controller legal sides =
-  let -- CR 702.26b / 701.12a: a side off the battlefield is none, whichever arm
-      -- named it. A slot that is no target gets no CR 608.2b re-check, and
-      -- Projection.controllerOf still answers for a phased-out permanent. Proved by
-      -- the confusion-in-the-ranks-exchanges-nothing-when-the-entering-permanent-phases-out
-      -- scenario.
-      sideController oid gs
-        | Set.member oid (GameState.battlefield gs) = Projection.controllerOf oid gs
-        | otherwise = Nothing
-   in State.modify' $ \gs ->
-        let -- A target slot's CR 608.2b-legal recipients, or the group earlier
-            -- instructions of this resolution bound (CR 608.2c).
-            named slot = Set.toList (Map.findWithDefault Set.empty slot (Binding.objectsBySlot legal (Slots.slotBindings resolving gs)))
-            twoSides = case sides of
-              ControlSides.WithinSlot slot -> case named slot of
-                [one, two] -> [one, two]
-                _ -> []
-              -- CR 113.7's source object, found through the funnel
-              -- Filter.IsSource reads it by rather than off
-              -- Object.source: a permanent that is a COPY of Avarice Totem is the
-              -- side, not the card. A source no longer on the battlefield matches
-              -- nothing and so is no side at all, which is CR 701.12a again.
-              --
-              -- A slot naming the source itself needs no guard here: both sides
-              -- are then the one permanent, so the controller test below is what
-              -- CR 701.12b's "controlled by the same player" says it is.
-              ControlSides.WithSource slot ->
-                case (Slots.battlefieldMatching legal resolving controller source gs Filter.Type.IsSource, Slots.legalOne slot legal >>= Recipient.objectOf) of
-                  ([self], Just other) -> [self, other]
-                  _ -> []
-              -- One permanent out of each slot: Karona, False God Avatar's two
-              -- random picks are bound by ChoosePermanents rather than targeted.
-              ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) ->
-                case (named one, named two) of
-                  ([this], [that]) -> [this, that]
-                  _ -> []
-         in case twoSides of
-              [one, two] -> case (sideController one gs, sideController two gs) of
-                -- CR 701.12b: controlled by the same player, the exchange effect
-                -- does nothing. data/scenarios/board-effect's Switcheroo scenarios
-                -- are the proof.
-                (Just first, Just second)
-                  | first /= second ->
-                      let (ts, gs1) = Game.freshTimestamp gs
-                          -- CR 611.2c / 613.1b: one layer-2 effect per side, both
-                          -- at the one timestamp -- they affect disjoint objects,
-                          -- so no CR 613.7 order between them is observable.
-                          swap oid pid =
-                            ContinuousEffect.MkContinuousEffect
-                              { ContinuousEffect.source = source,
-                                ContinuousEffect.timestamp = ts,
-                                -- Indefinite: Expiry.arm's Duration.Indefinite
-                                -- answer, and the printed reminder ("This effect
-                                -- lasts indefinitely", Legerdemain).
-                                ContinuousEffect.expiry = Expiry.Type.Never,
-                                ContinuousEffect.modification = Modification.SetController pid,
-                                ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
-                              }
-                          sicken o = o {Object.sickness = Sickness.Sick}
-                       in gs1
-                            { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = swap one second : swap two first : StoredEffects.continuousEffects (GameState.stored gs1)},
-                              GameState.objects = foldr (Map.adjust sicken) (GameState.objects gs1) [one, two]
-                            }
-                _ -> gs
-              -- CR 701.12a: if the entire exchange can't be completed, no part of
-              -- it occurs -- so a slot CR 608.2b has emptied to fewer than two
-              -- objects, or one holding a player, changes nothing.
-              _ -> gs
+  State.modify' $ \gs -> case Common.exchangeSides legal resolving controller source sides gs of
+    -- CR 701.12a: if the entire exchange can't be completed, no part of it
+    -- occurs.
+    Nothing -> gs
+    Just ((one, first), (two, second)) ->
+      let (ts, gs1) = Game.freshTimestamp gs
+          -- CR 611.2c / 613.1b: one layer-2 effect per side, both at the one
+          -- timestamp -- they affect disjoint objects, so no CR 613.7 order
+          -- between them is observable.
+          swap oid pid =
+            ContinuousEffect.MkContinuousEffect
+              { ContinuousEffect.source = source,
+                ContinuousEffect.timestamp = ts,
+                -- Indefinite: Expiry.arm's Duration.Indefinite answer, and the
+                -- printed reminder ("This effect lasts indefinitely",
+                -- Legerdemain).
+                ContinuousEffect.expiry = Expiry.Type.Never,
+                ContinuousEffect.modification = Modification.SetController pid,
+                ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
+              }
+          sicken o = o {Object.sickness = Sickness.Sick}
+          permanents = filter (\oid -> Set.member oid (GameState.battlefield gs1)) [one, two]
+       in gs1
+            { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = swap one second : swap two first : StoredEffects.continuousEffects (GameState.stored gs1)},
+              GameState.objects = foldr (Map.adjust sicken) (GameState.objects gs1) permanents
+            }
 
 -- CR 101.4 with Aeon Engine's rulings: flip the turn order the game began
 -- with, so a second reversal restores it. Seating, TurnRegisters.turnAnchor and
