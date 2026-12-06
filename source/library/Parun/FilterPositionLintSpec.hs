@@ -181,6 +181,7 @@ import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpecification as ManaSpecification
@@ -207,6 +208,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.OutsideDestination as OutsideDestination
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
@@ -4804,6 +4806,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         slot = SlotName.MkSlotName (Text.pack "target")
         atom = Filter.Type.CanHostSubject
         buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]
+        counted = Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) buried Aggregation.Members)
         -- A one-mode, one-clause, mandatory spell running these effects and
         -- declaring these slots -- the smallest carrier that reaches a mode's
         -- clauses and its targetSlots at once.
@@ -4883,6 +4886,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ),
             ( "CR 508.1c's combat restriction",
               base {Face.combatRestrictions = [CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless (Affected.Matching buried) Nothing Nothing Nothing)]}
+            ),
+            -- The number each combat restriction shape compares against, written
+            -- as a Count: Tromokratis' and Kraken of the Straits' are.
+            ( "CR 508.1c's restriction amount",
+              base {Face.combatRestrictions = [CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) Nothing Nothing (Just counted))]}
+            ),
+            ( "CR 509.1b's counted bound on blockers",
+              base {Face.combatRestrictions = [CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless counted Comparison.AtLeast Nothing Nothing)]}
+            ),
+            ( "CR 509.1b's pairwise restriction amount",
+              base {Face.combatRestrictions = [CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy (Affected.Matching Filter.Type.IsSource) (Filter.Type.HasCardType CardType.Creature) PairwiseFrame.Attacker Nothing Nothing (Just counted))]}
             ),
             ( "CR 508.1h's cost to attack",
               base {Face.attackCosts = [AttackCost.MkAttackCost (Affected.Matching buried) (PerCreature.Fixed (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) AttackCostScope.Controller Nothing]}

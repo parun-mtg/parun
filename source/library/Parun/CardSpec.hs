@@ -5190,9 +5190,9 @@ combatRestrictionFilters restriction =
         CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless affected condition _ amount) -> affectedSet affected <> foldMap conditionFilters condition <> foldMap quantityFilters amount
         CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless affected condition _ amount) -> affectedSet affected <> foldMap conditionFilters condition <> foldMap quantityFilters amount
         CombatRestriction.CantBeAttacked (AffectedUnless.MkAffectedUnless affected condition _ amount) -> affectedSet affected <> foldMap conditionFilters condition <> foldMap quantityFilters amount
-        -- Three positions on the PAIRWISE arm: the attackers restricted, the blockers
-        -- barred from them, and the gate.
-        CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy affected blockers _ condition _ _) -> affectedSet affected <> unframed [blockers] <> foldMap conditionFilters condition
+        -- Four positions on the PAIRWISE arm: the attackers restricted, the blockers
+        -- barred from them, the gate, and the number they compare against.
+        CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy affected blockers _ condition _ amount) -> affectedSet affected <> unframed [blockers] <> foldMap conditionFilters condition <> foldMap quantityFilters amount
         CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures affected attackers condition _) -> affectedSet affected <> unframed [attackers] <> foldMap conditionFilters condition
         -- Two on the attacking one: the creatures restricted and the gate. The
         -- players they may not attack are a PlayerScope and the announcements barred
