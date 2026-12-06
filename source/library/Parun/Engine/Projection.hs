@@ -7217,12 +7217,14 @@ replacementsAffecting gs =
       -- CR 122.1c's pair, CR 122.1h's row and CR 122.1d's row are minted from
       -- COUNTERS, so none of them is on any base face -- which is why all three
       -- are asked before any copiable value is.
-      baseHas oid | counterCount CounterKind.Shield oid gs > 0 || finalityCounters oid gs > 0 || stunCounters oid gs > 0 = True
-      -- Illusionary Mask's rows are minted from the face-down STATUS
-      -- (turnUpOf), which no base face lists either.
-      baseHas oid | not (null (turnUpOf oid gs)) = True
       baseHas oid =
-        not (null (copiableReplacementsOf oid gs))
+        counterCount CounterKind.Shield oid gs > 0
+          || finalityCounters oid gs > 0
+          || stunCounters oid gs > 0
+          -- Illusionary Mask's rows are minted from the face-down STATUS
+          -- (turnUpOf), which no base face lists either.
+          || not (null (turnUpOf oid gs))
+          || not (null (copiableReplacementsOf oid gs))
           -- The TYPE disjunct keeps CR 306.5b's, CR 310.4b's and CR 715.3a's
           -- intrinsic replacements inside the short-circuit: none of the three
           -- appears in any base face's list.

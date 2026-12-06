@@ -271,16 +271,18 @@ summary naming me samples =
       -- Each seat's final life at its line's end, seats ending alike sharing
       -- one, each kept clear of the one above it.
       ends = List.sortOn (y . fst) (fmap (\life -> (life, filter (\pid -> maybe 0 (lifeOf pid) final == life) seats)) (ListUtils.nubOrd (fmap (\pid -> maybe 0 (lifeOf pid) final) seats)))
-      spread _ [] = []
-      spread at ((life, whose) : rest) = let here = max at (y life) in (here, life, whose) : spread (here + 12) rest
+      spread at ends' = case ends' of
+        [] -> []
+        (life, whose) : rest -> let here = max at (y life) in (here, life, whose) : spread (here + 12) rest
       endLabel (ly, life, whose) = label ("value" : case whose of [pid] -> hue pid; _ -> []) (width + 6, ly) "start" (show life)
       -- Between "Start" and the last turn, the turns at a round step that
       -- keeps them to a handful, each where the turn's first sample is, each
       -- clear of its neighbours' labels.
       step = Maybe.fromMaybe 1 (List.find (\s -> div turns s <= 5) (concatMap (\p -> fmap (* p) [1, 2, 5]) (iterate (* 10) 1)))
       starts = fmap (\(i, turn, _) -> (turn, x i)) (filter (\(_, turn, before) -> Just turn /= before) (List.zip3 [0 :: Int ..] (fmap fst samples) (Nothing : fmap (Just . fst) samples)))
-      clear _ [] = []
-      clear at ((turn, tx) : rest) = if tx >= at && tx <= width - 60 then (turn, tx) : clear (tx + 24) rest else clear at rest
+      clear at starts' = case starts' of
+        [] -> []
+        (turn, tx) : rest -> if tx >= at && tx <= width - 60 then (turn, tx) : clear (tx + 24) rest else clear at rest
       between =
         clear
           44

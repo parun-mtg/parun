@@ -67,9 +67,7 @@ neither tool can state, or cannot state in full. Code compiles under
 
 ## Expressions
 
-- Prefer `case` to `maybe`/`either`/`bool`-style combinators, and to multiple
-  function declarations: `factorial n = case n of 0 -> 1; _ -> ...`, not two
-  clauses.
+- Prefer `case` to `maybe`/`either`/`bool`-style combinators.
 - Avoid using partial functions (`head`, `fromJust`) and writing them
   (non-exhaustive matches, `undefined`, `error`); return `Maybe`/`Either`.
   Tests may use them, where blowing up is the same as failing.

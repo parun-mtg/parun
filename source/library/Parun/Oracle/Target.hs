@@ -729,22 +729,23 @@ counted c one many = concatMap andOr $ case c of
 -- and so may a plural disjunction of target permanents (Lagorin, Soul of
 -- Alacria's "up to two target Mounts and/or Vehicles").
 andOr :: (Text.Text, Filter.Number) -> [(Text.Text, Filter.Number)]
-andOr (words', Filter.Plural)
-  | let replaced = Text.Extra.replace ('i' :| "nstant or sorcery cards") (Text.pack "instant and/or sorcery cards") words',
-    replaced /= words' =
-      [(words', Filter.Plural), (replaced, Filter.Plural)]
-  | (before, after) <- Text.Extra.breakOnEnd (Text.pack "target ") words',
-    not (Text.null before),
-    let replaced = Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") after,
-    replaced /= after,
-    Text.isInfixOf (Text.pack " cards") after =
-      [(words', Filter.Plural), (before <> replaced, Filter.Plural)]
-  | (before, after) <- Text.Extra.breakOnEnd (Text.pack "target ") words',
-    not (Text.null before),
-    let replaced = Text.Extra.replace (' ' :| "and ") (Text.pack " and/or ") after,
-    replaced /= after =
-      [(words', Filter.Plural), (before <> replaced, Filter.Plural)]
-andOr other = [other]
+andOr entry = case entry of
+  (words', Filter.Plural)
+    | let replaced = Text.Extra.replace ('i' :| "nstant or sorcery cards") (Text.pack "instant and/or sorcery cards") words',
+      replaced /= words' ->
+        [(words', Filter.Plural), (replaced, Filter.Plural)]
+    | (before, after) <- Text.Extra.breakOnEnd (Text.pack "target ") words',
+      not (Text.null before),
+      let replaced = Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") after,
+      replaced /= after,
+      Text.isInfixOf (Text.pack " cards") after ->
+        [(words', Filter.Plural), (before <> replaced, Filter.Plural)]
+    | (before, after) <- Text.Extra.breakOnEnd (Text.pack "target ") words',
+      not (Text.null before),
+      let replaced = Text.Extra.replace (' ' :| "and ") (Text.pack " and/or ") after,
+      replaced /= after ->
+        [(words', Filter.Plural), (before <> replaced, Filter.Plural)]
+  other -> [other]
 
 -- | Which graveyards cards are in, as words after their noun: "from your
 -- graveyard", "from a graveyard" or "from graveyards", "from a single

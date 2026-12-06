@@ -1696,17 +1696,19 @@ entryCostOf rewrite = case rewrite of
 
 -- Every way to take exactly `n` of the candidates, in their order.
 subsetsOf :: Natural.Type.Natural -> [a] -> [[a]]
-subsetsOf 0 _ = [[]]
-subsetsOf _ [] = []
-subsetsOf n (x : xs) = fmap (x :) (subsetsOf (n - 1) xs) <> subsetsOf n xs
+subsetsOf n candidates = case (n, candidates) of
+  (0, _) -> [[]]
+  (_, []) -> []
+  (_, x : xs) -> fmap (x :) (subsetsOf (n - 1) xs) <> subsetsOf n xs
 
 -- CR 614.12b with CR 614.13a: can every demand, each a count out of its own
 -- candidates, still be paid from what `used` has not already taken, no
 -- permanent paying twice?
 jointlyPayable :: Set.Set ObjectId.ObjectId -> [(Natural.Type.Natural, [ObjectId.ObjectId])] -> Bool
-jointlyPayable _ [] = True
-jointlyPayable used ((n, pool) : rest) =
-  any (\chosen -> jointlyPayable (used <> Set.fromList chosen) rest) (subsetsOf n (filter (\x -> Set.notMember x used) pool))
+jointlyPayable used demands = case demands of
+  [] -> True
+  (n, pool) : rest ->
+    any (\chosen -> jointlyPayable (used <> Set.fromList chosen) rest) (subsetsOf n (filter (\x -> Set.notMember x used) pool))
 
 matchesPutter :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterSubject.CounterSubject -> CounterCause.CounterCause -> Bool
 matchesPutter gs candidate subject cause = case (subject, cause) of
