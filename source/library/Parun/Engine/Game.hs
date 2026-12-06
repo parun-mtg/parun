@@ -1086,7 +1086,13 @@ removeFromCombat oid gs =
 -- creature until it's removed from combat", which its attacker's departure is
 -- not. A ceasing attacker can be asked neither question -- nothing can look its
 -- id up -- so the key is left alone. A ceasing blocker loses only its
--- membership, and the key stays: CR 509.1h keeps the attacker blocked.
+-- membership, and the key stays: CR 509.1h keeps the attacker blocked. What it
+-- was blocking survives as CR 608.2h's LastKnown.blocking, sampled before this
+-- runs, which Filter.Context's sourceBlocked reads for a departed source.
+--
+-- Its Combat.blockingNothing entry goes for the record's sake alone: every
+-- reader (isBlocking, blockingOf, Parun.Engine.Combat.combatants) asks of a
+-- creature on the battlefield, or projects it, so no board observes the prune.
 --
 -- The companion records keyed by the attacker (joinedUnder, attackedUnder,
 -- attackedControlledBy, attackedProtectedBy, attackingNothing) are left alone on removeFromCombat's
