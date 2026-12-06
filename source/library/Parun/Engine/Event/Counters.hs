@@ -198,10 +198,10 @@ settleCounters putter target settledKind settledCount
 -- Projection.boardAsEntering rather than the live battlefield -- Squad Captain's
 -- "a +1/+1 counter on it for each other creature you control" must not count a
 -- creature arriving in the same batch, and Undergrowth Scavenger returning from
--- a graveyard counts itself there. The VIEW stays the live one, as
--- Projection.replacementsOf's does and for its reason. Parun.ReplacementSpec's
--- Squad Captain pair proves it, over a Rise of the Dark Realms sweep: mutating
--- this call back to the live board reddens "no +1/+1 counter".
+-- a graveyard counts itself there. Parun.ReplacementSpec's Squad Captain pair
+-- proves it, over a Rise of the Dark Realms sweep: mutating this call back to
+-- the live board reddens "no +1/+1 counter". The VIEW is Projection.viewAsEntering's,
+-- so the entrant's own static abilities reach no other object it reads.
 --
 -- The view answers a GONE object from last known information (CR 608.2h), since
 -- a slot can name one: web-slinging's returned creature, a new object in a hand
@@ -211,7 +211,7 @@ settleCounters putter target settledKind settledCount
 placeEntryCounters :: ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Quantity.Type.Quantity -> Game.Type.Game ()
 placeEntryCounters candidate oid counters = do
   gs <- State.get
-  let viewOf = Projection.viewWithLastKnownAnywhere gs
+  let viewOf = Projection.viewAsEntering gs
       context = Replacement.candidateContext gs candidate
       announcedX = Game.announcedXOf oid gs
   Foldable.for_ (Map.toList counters) $ \(kind, quantity) ->

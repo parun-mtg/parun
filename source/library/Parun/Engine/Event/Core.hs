@@ -1542,9 +1542,9 @@ apply settle batch applied batchPrevented candidate event =
             -- binding above: rule 702.82b's restated N is the sacrifice's own
             -- count (Thromok the Insatiable), so a multiplier naming
             -- Binding.sacrificedCount must see what this application just wrote.
-            -- The board is Projection.boardAsEntering and the view the live one,
-            -- for the WithCounters arm's reasons. An unevaluable multiplier
-            -- places nothing, that arm's posture too.
+            -- The board is Projection.boardAsEntering and the view the live one
+            -- (gap #11288). An unevaluable multiplier places nothing, the
+            -- WithCounters arm's posture.
             gs3 <- State.get
             let viewOf = Projection.viewWithLastKnown oid gs3
                 context = Replacement.candidateContext gs3 candidate
@@ -4051,13 +4051,16 @@ runEntry settle diverting origin given oid = do
   -- below for the reason `before` is.
   beforeSubjects <- State.gets (Scratch.enteringSubjects . GameState.scratch)
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = batch, Scratch.enteringSubjects = Map.insert oid origin beforeSubjects}})
-  -- The entry undone before it happened: its pending counters dropped, and the
-  -- "when you do" a copy entry rewrite armed (becomeCopyAs) disarmed (CR 614.6
-  -- / 707.9g; the scenario hallowed-moonlight-stops-a-diverted-copy-s-when-you-do
+  since <- State.gets (Bookkeeping.nextTimestamp . GameState.bookkeeping)
+  -- The entry undone before it happened: its pending counters dropped, the
+  -- continuous effects its rows stored on it forgotten (Carry.forgetSince), and
+  -- the "when you do" a copy entry rewrite armed (becomeCopyAs) disarmed (CR
+  -- 614.6 / 707.9g; the scenario hallowed-moonlight-stops-a-diverted-copy-s-when-you-do
   -- proves it), so a minted object's caller has nothing left to unwind.
   let abandon :: Game.Type.Game ()
       abandon = do
         Monad.void (Counters.takeEnteringCounters oid)
+        State.modify' (Carry.forgetSince since oid)
         State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = Seq.filter (\entry -> not (DelayedTrigger.source entry == oid && Trigger.isReflexive entry)) (StoredEffects.delayedTriggers (GameState.stored gs))}})
         State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = before, Scratch.enteringSubjects = beforeSubjects}})
       -- CR 614.17d: which entry prohibitions apply is read off the permanent as
