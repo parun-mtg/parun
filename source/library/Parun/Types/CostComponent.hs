@@ -75,8 +75,9 @@ data CostComponent keyword
   | -- | CR 118.1 as a cost / Meloku the Clouded Mirror: return exactly this many
     -- permanents matching the Filter to their owners' hands, chosen by the payer.
     ReturnPermanents (ReturnPermanents.ReturnPermanents keyword)
-  | -- | CR 118.1 / 406.2 as a cost / Food Chain: exile exactly this many
-    -- permanents matching the Filter, chosen by the payer.
+  | -- | CR 118.1 / 406.2 as a cost / Food Chain, Nivmagus Elemental: exile
+    -- exactly this many permanents, or spells, matching the Filter, chosen by
+    -- the payer.
     ExilePermanents (ExilePermanents.ExilePermanents keyword)
   | -- | CR 701.3d as a cost / Toralf's Hammer: unattach one permanent matching the
     -- Filter from what it is attached to, chosen by the payer; it stays on the

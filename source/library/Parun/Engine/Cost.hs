@@ -3379,7 +3379,13 @@ criterionPool slots pid oid criterion gs = criterionPoolGiven (Snapshot.onDemand
 
 -- The same pool read off a snapshot of `gs` the caller already took.
 criterionPoolGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-criterionPoolGiven board slots pid oid criterion gs =
+criterionPoolGiven board slots pid oid criterion gs = criterionAmongGiven board slots pid oid criterion gs (Set.toList (GameState.battlefield gs))
+
+-- The objects among `pool` a cost's criterion admits, ascending: the
+-- battlefield's for `criterionPoolGiven`, the stack's spells for
+-- `exilePermanentsCandidatesGiven`.
+criterionAmongGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
+criterionAmongGiven board slots pid oid criterion gs pool =
   let -- CR 702.122d's and 702.196b's prohibitions ride the CONTEXT rather
       -- than narrowing the pool here, and that is what confines each rule to its
       -- keyword's cost: the atom that reads them is written into rule
@@ -3401,7 +3407,7 @@ criterionPoolGiven board slots pid oid criterion gs =
             }
       matches candidate =
         Filter.matches context (Snapshot.views board candidate) criterion
-   in List.sort (filter matches (Set.toList (GameState.battlefield gs)))
+   in List.sort (filter matches pool)
 
 -- The permanents a TapPermanents component on `oid` may turn: `tapCandidates`'
 -- pool for a tap, and for an untap only the tapped ones (CR 701.26b) no effect
@@ -3448,6 +3454,22 @@ returnCandidates = criterionPool
 -- The same pool read off a snapshot of `gs` the caller already took.
 returnCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 returnCandidatesGiven = criterionPoolGiven
+
+-- The objects an ExilePermanents component on `oid` may exile: Food Chain's
+-- permanents (`returnCandidatesGiven`), or the spells its criterion admits on
+-- every stack (Game.allStacks), Nivmagus Elemental's pool. A copy of a spell
+-- is one (CR 112.1a), and CR 704.5e removes it once exiled; Nivmagus
+-- Elemental's copy scenario proves it.
+--
+-- Unprinted: any other zone, which Parun.Codec.ExilePermanents refuses; it
+-- offers nothing here.
+exilePermanentsCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExilePermanents.ExilePermanents Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+exilePermanentsCandidatesGiven board slots pid oid exile gs =
+  let criterion = ExilePermanents.whichPermanents exile
+   in case ExilePermanents.zone exile of
+        Zone.Battlefield -> returnCandidatesGiven board slots pid oid criterion gs
+        Zone.Stack -> criterionAmongGiven board slots pid oid criterion gs (filter (\candidate -> Game.isSpell candidate gs) (Game.allStacks gs))
+        _ -> []
 
 -- The permanents this player may unattach to pay an Unattach component on
 -- `oid`: `criterionPool` narrowed to the ones attached to something, since CR
@@ -3884,9 +3906,11 @@ claimOfGiven board slots pid oid component gs =
         -- instead leaves the suite green.
         CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents n criterion) ->
           claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList (returnCandidatesGiven board slots pid oid criterion gs)) n
-        -- CR 406.2's exile out of the same pool, ReturnPermanents' reading.
-        CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents n criterion) ->
-          claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList (returnCandidatesGiven board slots pid oid criterion gs)) n
+        -- CR 406.2's exile out of the same pool, ReturnPermanents' reading, or
+        -- out of the stack's spells on that zone's axis. A FENCE for the
+        -- stack: Nivmagus Elemental's cost states one object-claiming component.
+        CostComponent.ExilePermanents exile@(ExilePermanents.MkExilePermanents n _ zone) ->
+          claim (ClaimAxis.Removal zone) (Set.fromList (exilePermanentsCandidatesGiven board slots pid oid exile gs)) n
         -- Its own axis: CR 701.3d leaves the permanent on the battlefield, so a
         -- removal paid after it still finds it, but a second unattach does not.
         -- A FENCE: Toralf's Hammer's cost states one object-claiming component.
@@ -5390,8 +5414,8 @@ canPayComponentGiven board slots pid oid component gs = case component of
   CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents n criterion) ->
     Natural.length (returnCandidatesGiven board slots pid oid criterion gs) >= n
   -- CR 118.3 for the exile, the arm above's reading over the same pool.
-  CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents n criterion) ->
-    Natural.length (returnCandidatesGiven board slots pid oid criterion gs) >= n
+  CostComponent.ExilePermanents exile@(ExilePermanents.MkExilePermanents n _ _) ->
+    Natural.length (exilePermanentsCandidatesGiven board slots pid oid exile gs) >= n
   -- CR 118.3: payable only if a permanent the criterion admits is attached to
   -- something.
   CostComponent.Unattach criterion -> not (null (unattachCandidatesGiven board slots pid oid criterion gs))
@@ -8611,14 +8635,16 @@ payPayable perform moment paidFor slots pid oid component = case component of
         Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\returned -> (returned, Zone.Hand)) (Set.toAscList chosen)))
         pure (Payment.Paid (Binding.paidObjects Binding.returnedPermanent (Set.map Recipient.ToObject chosen)))
       else pure Payment.Unpaid
-  -- CR 406.2 as a cost: Food Chain's "Exile a creature you control". The
-  -- payer chooses (CR 118.1), ReturnPermanents' prompt posture, and the exiles
-  -- are ONE event, its reason. Binds Binding.exiledPermanent, the ids as they
-  -- were BEFORE the move: "the exiled creature's mana value" is CR 608.2h's
-  -- last known information of the permanent.
-  CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents n criterion) -> do
+  -- CR 406.2 as a cost: Food Chain's "Exile a creature you control", or
+  -- Nivmagus Elemental's spell, which CR 601.2h via 602.2b exiles before it
+  -- can resolve. The payer chooses (CR 118.1), ReturnPermanents' prompt
+  -- posture, and the exiles are ONE event, its reason. Binds
+  -- Binding.exiledPermanent, the ids as they were BEFORE the move: "the exiled
+  -- creature's mana value" is CR 608.2h's last known information of the
+  -- permanent.
+  CostComponent.ExilePermanents exile@(ExilePermanents.MkExilePermanents n _ _) -> do
     gs <- State.get
-    let candidates = returnCandidates slots pid oid criterion gs
+    let candidates = exilePermanentsCandidatesGiven (Snapshot.onDemand gs) slots pid oid exile gs
         decider = Decide.deciderFor pid gs
     chosen <-
       if Natural.length candidates <= n

@@ -1101,7 +1101,7 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
 pricedChoice :: CostComponent.CostComponent Keyword.Keyword -> Maybe (SlotName.SlotName, ClaimAxis.ClaimAxis)
 pricedChoice component = case component of
   CostComponent.Sacrifice sacrifice | Sacrifice.count sacrifice == ObjectCount.Exactly (CostAmount.Fixed 1) -> Just (Binding.sacrificedPermanent, ClaimAxis.Removal Zone.Battlefield)
-  CostComponent.ExilePermanents exiled | ExilePermanents.count exiled == 1 -> Just (Binding.exiledPermanent, ClaimAxis.Removal Zone.Battlefield)
+  CostComponent.ExilePermanents exiled | ExilePermanents.count exiled == 1 -> Just (Binding.exiledPermanent, ClaimAxis.Removal (ExilePermanents.zone exiled))
   CostComponent.TapPermanents turned | TapPermanents.count turned == CostAmount.Fixed 1, TapPermanents.becoming turned == TapState.Untapped -> Just (Binding.untappedPermanent, ClaimAxis.Untapping)
   _ -> Nothing
 
