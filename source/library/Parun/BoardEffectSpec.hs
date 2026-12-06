@@ -2385,6 +2385,45 @@ standOrFallSpec s registry =
             asked
             [(S.bob, bobTook, []), (S.carol, Set.fromList (drop 1 carols), [(S.bob, bobTook)])]
 
+-- Whims of the Fates {5}{R} Sorcery: "Starting with you, each player separates
+-- all permanents they control into three piles. Then each player chooses one of
+-- their piles at random and sacrifices those permanents. (Piles can be empty.)"
+-- (Oracle text checked against api.scryfall.com 2026-12-06.) A scenario's
+-- entries are keyed per player, so only a recording answerer sees the order
+-- across players: every separation comes before the first draw.
+--
+-- alice's six Mountains and bob's two creatures each go one to the first pile,
+-- one to the second and the rest to the third, and each draw names the third.
+-- carol controls nothing, so her piles are alike and her draw is not asked.
+whimsOfTheFatesSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+whimsOfTheFatesSpec s registry =
+  let told :: Prompt.Prompt r -> State.State [Maybe PlayerId.PlayerId] r
+      told p = case p of
+        Prompt.ChooseAnyNumber decider _ _ AnyNumberOf.IntoPile candidates _ _ -> do
+          State.modify (<> [Just (Decider.unwrap decider)])
+          pure (Set.fromList (take 1 candidates))
+        Prompt.RandomNumber _ greatest -> do
+          State.modify (<> [Nothing])
+          pure greatest
+        _ -> pure (S.identityAnswer p)
+   in Spec.describe s "WhimsOfTheFates"
+        . Spec.it s "CR 700.3 every player separates before any pile is drawn"
+        $ do
+          whims <- S.printingOf s registry "Whims of the Fates"
+          mountain <- S.printingOf s registry "Mountain"
+          giant <- S.printingOf s registry "Hill Giant"
+          bears <- S.printingOf s registry "Grizzly Bears"
+          let lands = S.landsFor mountain S.alice 6 S.threePlayerGame
+              (bobGiant, g0) = S.addPermanent giant S.bob lands
+              (bobBears, g1) = S.addPermanent bears S.bob g0
+              (withSpell, spell) = S.handOne whims g1
+              gs = withSpell {GameState.turn = (GameState.turn withSpell) {TurnRegisters.priority = Just S.alice}}
+              (after, asked) = State.runState (fmap snd (Engine.runGame told gs (S.cast S.alice spell >> Engine.priorityLoop))) []
+              alicesLeft = filter (\oid -> Projection.controllerOf oid after == Just S.alice) (Set.toList (GameState.battlefield after))
+          Spec.assertEqWith s "alice and bob each separate twice, then two draws" asked [Just S.alice, Just S.alice, Just S.bob, Just S.bob, Nothing, Nothing]
+          Spec.assertEqWith s "alice sacrifices her third pile of four" (length alicesLeft) 2
+          Spec.assertEqWith s "bob's third pile is empty" (fmap (\x -> S.onBattlefield x after) [bobGiant, bobBears]) [True, True]
+
 -- Spawnbroker {2}{U} 1/1 (Magic Origins; Oracle checked against Scryfall
 -- 2026-10-08): "When this creature enters, you may exchange control of target
 -- creature you control and target creature with power less than or equal to that
@@ -2511,6 +2550,7 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   covetousElegySpec s registry
   summonValeforSpec s registry
   standOrFallSpec s registry
+  whimsOfTheFatesSpec s registry
   hostileNegotiationsSpec s registry
   banisherPriestSpec s registry
   levelerSpec s registry

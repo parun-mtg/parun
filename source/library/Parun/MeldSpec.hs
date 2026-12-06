@@ -108,6 +108,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -999,7 +1000,7 @@ cardsArrivingIn zone gs =
     (S.stubView [])
     (Filter.contextFor Teams.none (Just S.alice) Nothing)
     gs
-    (Count.Type.MkCount (Scope.InHistory (EventShape.CardArrivedIn (CardArrivedIn.MkCardArrivedIn zone Set.empty))) (Filter.Type.And []) Aggregation.Members)
+    (Count.Type.MkCount (Scope.InHistory (EventShape.CardArrivedIn (CardArrivedIn.MkCardArrivedIn zone Set.empty WhichTurn.ThisTurn))) (Filter.Type.And []) Aggregation.Members)
 
 -- cardsArrivingIn's first-half twin (CR 713.8e): how many OBJECTS moved from the
 -- battlefield into `zone`, which is the shape Khabal Ghoul's "each creature that

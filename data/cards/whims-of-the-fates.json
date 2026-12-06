@@ -1,0 +1,130 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 5
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Whims of the Fates",
+      "oracleText": "Starting with you, each player separates all permanents they control into three piles. Then each player chooses one of their piles at random and sacrifices those permanents. (Piles can be empty.)",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "ChoosePermanents",
+                          "value": {
+                            "permanents": {
+                              "chooser": {
+                                "type": "InSlot",
+                                "value": "player"
+                              },
+                              "count": {
+                                "type": "UpTo"
+                              },
+                              "filter": {
+                                "type": "HeldByBound",
+                                "value": {
+                                  "holder": "Controller",
+                                  "slot": "player"
+                                }
+                              }
+                            },
+                            "rest": "unsorted",
+                            "slot": "first"
+                          }
+                        },
+                        {
+                          "type": "ChoosePermanents",
+                          "value": {
+                            "permanents": {
+                              "chooser": {
+                                "type": "InSlot",
+                                "value": "player"
+                              },
+                              "count": {
+                                "type": "UpTo"
+                              },
+                              "filter": {
+                                "type": "IsBound",
+                                "value": "unsorted"
+                              }
+                            },
+                            "rest": "third",
+                            "slot": "second"
+                          }
+                        },
+                        {
+                          "type": "ChooseGroup",
+                          "value": {
+                            "among": {
+                              "type": "Piles",
+                              "value": [
+                                "first",
+                                "second",
+                                "third"
+                              ]
+                            },
+                            "selection": "AtRandom",
+                            "slot": "doomed"
+                          }
+                        },
+                        {
+                          "type": "Sacrifice",
+                          "value": {
+                            "ref": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "IsBound",
+                                "value": "doomed"
+                              }
+                            },
+                            "sacrificer": "PermanentController"
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "Players",
+                        "value": {
+                          "players": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          }
+                        }
+                      },
+                      "slot": "player",
+                      "startingWith": {
+                        "type": "Relative",
+                        "value": "You"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

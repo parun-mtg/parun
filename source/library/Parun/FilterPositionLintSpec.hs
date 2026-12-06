@@ -96,6 +96,7 @@ import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
@@ -166,6 +167,7 @@ import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -179,6 +181,7 @@ import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpecification as ManaSpecification
@@ -205,6 +208,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.OutsideDestination as OutsideDestination
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
@@ -2562,6 +2566,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Isle of Vesuva", 1), -- its chaos destroy's object
         ("Legions to Ashes", 1), -- its exile's object
         ("Declaration in Stone", 1), -- its exile's object, against its target
+        ("Bile Blight", 1), -- its pump's object, against its target
         ("Rat King, Verminister", 1), -- its return's object
         ("Pattern Matcher", 1), -- its search's filter, at AnyPermanent
         ("Viridian Zealot Avatar", 1), -- its search's filter, against its sacrificed creature
@@ -3264,7 +3269,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 406.1 / 401.2 no card anchors Shares at the exiled pool or the library tops outside a source-framed position" $ do
     let offenders = fmap fst (filter (any sourcePoolAnchorOffends . snd) pool)
     Spec.assertEqWith s "the anchor sits only where its pool is supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Godsend", 1), ("Ixalan's Binding", 1), ("Skybreen", 1)]
+    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Godsend", 1), ("Ixalan's Binding", 1), ("Mindreaver", 1), ("Skybreen", 1)]
     -- The rejected side: the anchor in a spell's life-gain amount, which no source
     -- frames, beside the same anchor in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4575,6 +4580,31 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         chosen = ChooseNumber.MkChooseNumber number (Just (Quantity.Type.Literal 4)) (PlayerRef.InSlot number) CardSelection.AtRandom
     Spec.assertEqWith s "a planted unbounded random number is seen" (length (found (plant unbounded))) 1
     Spec.assertEqWith s "a planted random number with a chooser is seen" (length (found (plant chosen))) 1
+  -- Parun.Types.ChooseGroup's selection at random reads piles and nothing
+  -- else: every random group printed is a pile nobody chooses, about no object.
+  Spec.it s "no card writes a random ChooseGroup over sectors, with a chooser or about an object" $ do
+    ps <- S.allPrintings s corpus
+    whims <- S.printingOf s registry "Whims of the Fates"
+    let randoms face = do
+          Effect.ChooseGroup g <- CardSpec.cardAuthoredEffects face
+          Monad.guard (ChooseGroup.selection g == CardSelection.AtRandom)
+          pure g
+        unprinted g = ChooseGroup.among g == Grouping.Sectors || ChooseGroup.chooser g /= PlayerRef.Relative PlayerRelation.You || Maybe.isJust (ChooseGroup.about g)
+        found = filter unprinted . randoms
+        offenders = filter (CardSpec.anyFace (not . null . found) . Printing.card) ps
+    Spec.assertEqWith s "no card writes any" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: the Whims' random pile is read, and each shape planted is seen.
+    Spec.assertEqWith s "the Whims' random pile is read" (length (randoms (S.combinedFace whims))) 1
+    let plant g = (S.combinedFace whims) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.ChooseGroup g))}
+        doomed = SlotName.MkSlotName (Text.pack "doomed")
+        piles = Grouping.Piles (doomed :| [])
+        you = PlayerRef.Relative PlayerRelation.You
+        sector = ChooseGroup.MkChooseGroup Grouping.Sectors doomed Nothing you CardSelection.AtRandom
+        chosen = ChooseGroup.MkChooseGroup piles doomed Nothing (PlayerRef.InSlot doomed) CardSelection.AtRandom
+        about = ChooseGroup.MkChooseGroup piles doomed (Just (ObjectRef.InSlot doomed)) you CardSelection.AtRandom
+    Spec.assertEqWith s "a planted random sector is seen" (length (found (plant sector))) 1
+    Spec.assertEqWith s "a planted random pile with a chooser is seen" (length (found (plant chosen))) 1
+    Spec.assertEqWith s "a planted random pile about an object is seen" (length (found (plant about))) 1
   -- CR 601.2c's baked "that player's graveyard", for HeldByPlayer's reason:
   -- Parun.Engine.Target.bakePerPlayer writes it, and no card may name a seat.
   Spec.it s "CR 601.2c no card writes ZoneScope.BoundPlayer" $ do
@@ -4776,6 +4806,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         slot = SlotName.MkSlotName (Text.pack "target")
         atom = Filter.Type.CanHostSubject
         buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]
+        counted = Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) buried Aggregation.Members)
         -- A one-mode, one-clause, mandatory spell running these effects and
         -- declaring these slots -- the smallest carrier that reaches a mode's
         -- clauses and its targetSlots at once.
@@ -4855,6 +4886,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ),
             ( "CR 508.1c's combat restriction",
               base {Face.combatRestrictions = [CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless (Affected.Matching buried) Nothing Nothing Nothing)]}
+            ),
+            -- The number each combat restriction shape compares against, written
+            -- as a Count: Tromokratis' and Kraken of the Straits' are.
+            ( "CR 508.1c's restriction amount",
+              base {Face.combatRestrictions = [CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) Nothing Nothing (Just counted))]}
+            ),
+            ( "CR 509.1b's counted bound on blockers",
+              base {Face.combatRestrictions = [CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless counted Comparison.AtLeast Nothing Nothing)]}
+            ),
+            ( "CR 509.1b's pairwise restriction amount",
+              base {Face.combatRestrictions = [CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy (Affected.Matching Filter.Type.IsSource) (Filter.Type.HasCardType CardType.Creature) PairwiseFrame.Attacker Nothing Nothing (Just counted))]}
             ),
             ( "CR 508.1h's cost to attack",
               base {Face.attackCosts = [AttackCost.MkAttackCost (Affected.Matching buried) (PerCreature.Fixed (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) AttackCostScope.Controller Nothing]}
