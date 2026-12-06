@@ -9,6 +9,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Arrival as Arrival
+import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DeferredLot as DeferredLot
@@ -163,6 +164,11 @@ data Scratch = MkScratch
     -- runDamageRewriteEffect), the cause of the event they substitute for
     -- (PendingReplacementEffect.replaced), which a life gain or loss they make
     -- takes (Parun.Engine.Event.Life.lifeCause). Empty outside such a drain.
-    substituting :: !(Map.Map ObjectId.ObjectId Cause.Cause)
+    substituting :: !(Map.Map ObjectId.ObjectId Cause.Cause),
+    -- | CR 614.5: while a replacement's queued effects run (Parun.Engine.Resolve.Effect's
+    -- runDamageRewriteEffect), the rows that had their opportunity at the event
+    -- they replace (PendingReplacementEffect.spent), which no event they make is
+    -- offered (Parun.Engine.Event.Step.freshCandidates). Empty outside such a drain.
+    spentReplacements :: !(Set.Set CandidateId.CandidateId)
   }
   deriving (Eq, Ord, Show)

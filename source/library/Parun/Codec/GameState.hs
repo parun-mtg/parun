@@ -25,6 +25,7 @@ import qualified Parun.Codec.ActiveReplacement as ActiveReplacement
 import qualified Parun.Codec.Arrival as Arrival
 import qualified Parun.Codec.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Codec.Binding as Binding
+import qualified Parun.Codec.CandidateId as CandidateId
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.Cause as Cause
@@ -266,6 +267,7 @@ codec resolve = Fields.object $ do
   casting <- Fields.defaulted "casting" [] (Common.list (Common.tuple PlayerId.codec ObjectId.codec)) (Scratch.casting . GameState.scratch)
   replacementAcquisitions <- Fields.defaulted "replacementAcquisitions" Map.empty (Common.naturalMap ObjectId.codec Acquisition.codec) (Scratch.replacementAcquisitions . GameState.scratch)
   substituting <- Fields.defaulted "substituting" Map.empty (Common.naturalMap ObjectId.codec Cause.codec) (Scratch.substituting . GameState.scratch)
+  spentReplacements <- Fields.defaulted "spentReplacements" Set.empty (Common.set CandidateId.codec) (Scratch.spentReplacements . GameState.scratch)
   undone <- Fields.defaulted "undone" Map.empty (Common.naturalMap PlayerId.codec Undoing.codec) (Bookkeeping.undone . GameState.bookkeeping)
   pure
     GameState.MkGameState
@@ -322,7 +324,8 @@ codec resolve = Fields.object $ do
               Scratch.activating = activating,
               Scratch.casting = casting,
               Scratch.replacementAcquisitions = replacementAcquisitions,
-              Scratch.substituting = substituting
+              Scratch.substituting = substituting,
+              Scratch.spentReplacements = spentReplacements
             },
         GameState.bookkeeping =
           Bookkeeping.MkBookkeeping

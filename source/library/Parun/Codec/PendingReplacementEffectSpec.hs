@@ -10,8 +10,10 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PendingOrigin as PendingOrigin
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
@@ -19,6 +21,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
+import qualified Parun.Types.Timestamp as Timestamp
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
@@ -36,7 +39,8 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
           PendingReplacementEffect.source = ObjectId.MkObjectId 3,
           PendingReplacementEffect.origin = PendingOrigin.Ordinary,
           PendingReplacementEffect.replaced = Nothing,
-          PendingReplacementEffect.amount = Nothing
+          PendingReplacementEffect.amount = Nothing,
+          PendingReplacementEffect.spent = Set.empty
         }
       " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{\"creature\":[{\"type\":\"ToObject\",\"value\":5}]},\"controller\":1,\"source\":3} "
   -- CR 400.7: a ZoneChangeR rider's flag, written only when set.
@@ -51,7 +55,8 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
           PendingReplacementEffect.source = ObjectId.MkObjectId 3,
           PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider,
           PendingReplacementEffect.replaced = Nothing,
-          PendingReplacementEffect.amount = Nothing
+          PendingReplacementEffect.amount = Nothing,
+          PendingReplacementEffect.spent = Set.empty
         }
       " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{},\"controller\":1,\"source\":3,\"origin\":\"ZoneChangeRider\"} "
   -- CR 609.1 / 614.1a: the replaced event's cause, written only when set.
@@ -66,7 +71,8 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
           PendingReplacementEffect.source = ObjectId.MkObjectId 3,
           PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider,
           PendingReplacementEffect.replaced = Just (Cause.MkCause (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) Nothing (Just StackObjectKind.Spell)),
-          PendingReplacementEffect.amount = Nothing
+          PendingReplacementEffect.amount = Nothing,
+          PendingReplacementEffect.spent = Set.empty
         }
       " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{},\"controller\":1,\"source\":3,\"origin\":\"ZoneChangeRider\",\"replaced\":{\"controller\":0,\"source\":7,\"kind\":\"Spell\"}} "
   -- CR 614.6: the replaced event's amount, written only when set.
@@ -81,8 +87,25 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
           PendingReplacementEffect.source = ObjectId.MkObjectId 3,
           PendingReplacementEffect.origin = PendingOrigin.Ordinary,
           PendingReplacementEffect.replaced = Nothing,
-          PendingReplacementEffect.amount = Just 4
+          PendingReplacementEffect.amount = Just 4,
+          PendingReplacementEffect.spent = Set.empty
         }
       " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{},\"controller\":1,\"source\":3,\"amount\":4} "
+  -- CR 614.5: the rows spent on the replaced event, written only when any are.
+  Spec.it s "a queued draw-replacement effect its own row has spent" $
+    Common.assertCodec
+      s
+      PendingReplacementEffect.codec
+      PendingReplacementEffect.MkPendingReplacementEffect
+        { PendingReplacementEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+          PendingReplacementEffect.targets = Map.empty,
+          PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
+          PendingReplacementEffect.source = ObjectId.MkObjectId 3,
+          PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+          PendingReplacementEffect.replaced = Nothing,
+          PendingReplacementEffect.amount = Nothing,
+          PendingReplacementEffect.spent = Set.singleton (CandidateId.OfFloating (FloatingCandidate.MkFloatingCandidate (ObjectId.MkObjectId 3) (Timestamp.MkTimestamp 8)))
+        }
+      " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{},\"controller\":1,\"source\":3,\"spent\":[{\"type\":\"OfFloating\",\"value\":{\"source\":3,\"timestamp\":8}}]} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s PendingReplacementEffect.codec

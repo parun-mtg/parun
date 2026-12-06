@@ -1016,7 +1016,8 @@ apply settle batch applied batchPrevented candidate event =
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                 PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider,
                                 PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
-                                PendingReplacementEffect.amount = Nothing
+                                PendingReplacementEffect.amount = Nothing,
+                                PendingReplacementEffect.spent = Step.spentWith candidate applied
                               }
                       }
                 }
@@ -2675,7 +2676,8 @@ apply settle batch applied batchPrevented candidate event =
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                 PendingReplacementEffect.origin = PendingOrigin.Ordinary,
                                 PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
-                                PendingReplacementEffect.amount = Just (DamageEvent.amount de)
+                                PendingReplacementEffect.amount = Just (DamageEvent.amount de),
+                                PendingReplacementEffect.spent = Step.spentWith candidate applied
                               }
                       }
                 }
@@ -2780,7 +2782,7 @@ apply settle batch applied batchPrevented candidate event =
       -- Aura leaving the battlefield is what takes the row away.
       DestructionRewrite.UmbraArmor -> do
         State.modify' (\gs -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.damage = 0}) oid (GameState.objects gs)})
-        Entry.queueInstead candidate oid (Seq.singleton (Effect.Type.Destroy (Destroy.MkDestroy (ObjectRef.InSlot Binding.triggerSource) Regenerability.Regenerable Nothing Nothing Nothing)))
+        Entry.queueInstead applied candidate oid (Seq.singleton (Effect.Type.Destroy (Destroy.MkDestroy (ObjectRef.InSlot Binding.triggerSource) Regenerability.Regenerable Nothing Nothing Nothing)))
         pure Nothing
       -- CR 614.1a / 701.69a: Pyramids' "remove all damage marked on it
       -- instead", and nothing else -- no tap and no removal from combat, which
@@ -2806,7 +2808,7 @@ apply settle batch applied batchPrevented candidate event =
       -- nobody to perform them; the destruction is replaced all the same.
       DestructionRewrite.RunEffects effects -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        Entry.queueInstead candidate oid effects
+        Entry.queueInstead applied candidate oid effects
         pure Nothing
     -- Unreachable: `applies` admits DestructionR only against WouldBeDestroyed.
     (ReplacementEffect.DestructionR _, _) -> pure (Just event)
@@ -2839,7 +2841,7 @@ apply settle batch applied batchPrevented candidate event =
       -- reason. `consume` spends only a resolution's row; a static one is kept.
       UntapRewrite.RunEffects effects -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        Entry.queueInstead candidate oid effects
+        Entry.queueInstead applied candidate oid effects
         pure Nothing
     -- Unreachable: `applies` admits UntapR only against WouldUntap.
     (ReplacementEffect.UntapR _, _) -> pure (Just event)
@@ -2961,7 +2963,8 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                   PendingReplacementEffect.origin = PendingOrigin.Ordinary,
                   PendingReplacementEffect.replaced = replacedLoss,
-                  PendingReplacementEffect.amount = Nothing
+                  PendingReplacementEffect.amount = Nothing,
+                  PendingReplacementEffect.spent = Step.spentWith candidate applied
                 }
         State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) |> queued}})
         pure Nothing
@@ -3189,7 +3192,8 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                   PendingReplacementEffect.origin = PendingOrigin.Ordinary,
                   PendingReplacementEffect.replaced = replaced,
-                  PendingReplacementEffect.amount = Nothing
+                  PendingReplacementEffect.amount = Nothing,
+                  PendingReplacementEffect.spent = Step.spentWith candidate applied
                 }
             queue g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) |> loss}}
         Monad.unless (any (\x -> elem x (Game.zoneMembers Zone.Hand pid after)) arrived) (State.modify' queue)
@@ -3319,6 +3323,10 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- CR 113.7: the source of the spell or ability causing the draw is bound
       -- under Binding.causingSource, Unpredictable Cyclone's "the cycled card".
+      --
+      -- CR 614.5: the queued effects carry the rows spent on the draw
+      -- (Step.spentWith), so Blood Scrivener's own two draws are not offered
+      -- to it; data/scenarios/blood-scrivener-* prove it.
       DrawRewrite.RunEffects optional effects -> do
         gs <- State.get
         let causedFrom = maybe id (Map.insert Binding.causingSource . Set.singleton . Recipient.ToObject . Cause.source) replaced
@@ -3344,7 +3352,8 @@ apply settle batch applied batchPrevented candidate event =
                                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                   PendingReplacementEffect.origin = PendingOrigin.Ordinary,
                                   PendingReplacementEffect.replaced = replaced,
-                                  PendingReplacementEffect.amount = Nothing
+                                  PendingReplacementEffect.amount = Nothing,
+                                  PendingReplacementEffect.spent = Step.spentWith candidate applied
                                 }
                         }
                   }
@@ -3509,7 +3518,8 @@ apply settle batch applied batchPrevented candidate event =
                             PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                             PendingReplacementEffect.origin = PendingOrigin.Ordinary,
                             PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
-                            PendingReplacementEffect.amount = Nothing
+                            PendingReplacementEffect.amount = Nothing,
+                            PendingReplacementEffect.spent = Step.spentWith candidate applied
                           }
                   }
             }
@@ -3543,7 +3553,8 @@ apply settle batch applied batchPrevented candidate event =
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                 PendingReplacementEffect.origin = PendingOrigin.Ordinary,
                                 PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
-                                PendingReplacementEffect.amount = Nothing
+                                PendingReplacementEffect.amount = Nothing,
+                                PendingReplacementEffect.spent = Step.spentWith candidate applied
                               }
                       }
                 }
@@ -3798,7 +3809,8 @@ apply settle batch applied batchPrevented candidate event =
                                     PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                     PendingReplacementEffect.origin = PendingOrigin.Ordinary,
                                     PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
-                                    PendingReplacementEffect.amount = Nothing
+                                    PendingReplacementEffect.amount = Nothing,
+                                    PendingReplacementEffect.spent = Step.spentWith candidate applied
                                   },
                               PendingSkipEffect.extraTurns = GameState.extraTurns gs,
                               PendingSkipEffect.turnMarkers = GameState.turnMarkers gs,
@@ -3946,7 +3958,8 @@ apply settle batch applied batchPrevented candidate event =
                             PendingReplacementEffect.source = oid,
                             PendingReplacementEffect.origin = PendingOrigin.AsTransforms,
                             PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
-                            PendingReplacementEffect.amount = Nothing
+                            PendingReplacementEffect.amount = Nothing,
+                            PendingReplacementEffect.spent = Step.spentWith candidate applied
                           }
                   }
             }

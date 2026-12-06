@@ -1095,6 +1095,10 @@ settleWith runSubgame =
 -- The row's amount (PendingReplacementEffect.amount) is published as
 -- Binding.eventAmount through Scratch.ambientAmounts, runPreventionRider's
 -- channel, and restored after.
+--
+-- CR 614.5: the rows spent on the replaced event (PendingReplacementEffect.spent)
+-- are published as Scratch.spentReplacements and restored after, so Blood
+-- Scrivener's two draws are not offered to Blood Scrivener.
 runDamageRewriteEffect :: Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()
 runDamageRewriteEffect runSubgame pending = do
   gs <- State.get
@@ -1113,6 +1117,8 @@ runDamageRewriteEffect runSubgame pending = do
       substituting s g = g {GameState.scratch = (GameState.scratch g) {Scratch.substituting = s}}
       wasAmbient = Scratch.ambientAmounts (GameState.scratch gs)
       ambient a g = g {GameState.scratch = (GameState.scratch g) {Scratch.ambientAmounts = a}}
+      wasSpent = Scratch.spentReplacements (GameState.scratch gs)
+      spentOn s g = g {GameState.scratch = (GameState.scratch g) {Scratch.spentReplacements = s}}
   -- CR 607.5: the effects read the source's links as the abilities it had as
   -- they began, so Olag, Ludevic's Hubris's counters, put after it becomes a
   -- copy, still count the cards exiled with it. data/scenarios/
@@ -1121,7 +1127,9 @@ runDamageRewriteEffect runSubgame pending = do
   State.modify' (frozen (Map.insert src (Game.acquisitionOf src gs) outer))
   State.modify' (substituting (Map.alter (const (PendingReplacementEffect.replaced pending)) src wasSubstituting))
   State.modify' (ambient (maybe id (Map.insert Binding.eventAmount) (PendingReplacementEffect.amount pending) wasAmbient))
+  State.modify' (spentOn (Set.union wasSpent (PendingReplacementEffect.spent pending)))
   Monad.void (Event.payingOnResolution False (runCarrying runSubgame src (PendingReplacementEffect.controller pending) Map.empty targets (PendingReplacementEffect.effects pending)))
+  State.modify' (spentOn wasSpent)
   State.modify' (ambient wasAmbient)
   State.modify' (substituting wasSubstituting)
   State.modify' (frozen outer)

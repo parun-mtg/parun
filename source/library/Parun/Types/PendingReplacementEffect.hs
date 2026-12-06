@@ -6,6 +6,7 @@ import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Effect as Effect
@@ -55,6 +56,10 @@ data PendingReplacementEffect = MkPendingReplacementEffect
     -- | CR 614.6: the replaced event's amount, read as Binding.eventAmount while
     -- the effects run (Soul-Scar Mage's "that many"); Nothing where the queuer
     -- supplies none.
-    amount :: Maybe Natural.Natural
+    amount :: Maybe Natural.Natural,
+    -- | CR 614.5: the rows that had their opportunity at the replaced event,
+    -- this one included, never offered an event the effects make
+    -- (Scratch.spentReplacements). Blood Scrivener's two draws are the proof.
+    spent :: Set.Set CandidateId.CandidateId
   }
   deriving (Eq, Ord, Show)

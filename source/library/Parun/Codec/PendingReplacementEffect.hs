@@ -3,6 +3,8 @@
 
 module Parun.Codec.PendingReplacementEffect where
 
+import qualified Data.Set as Set
+import qualified Parun.Codec.CandidateId as CandidateId
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Cause as Cause
 import qualified Parun.Codec.Effect as Effect
@@ -29,6 +31,7 @@ codec = Fields.object $ do
   origin <- Fields.defaulted "origin" PendingOrigin.Ordinary PendingOrigin.codec PendingReplacementEffect.origin
   replaced <- Fields.defaulted "replaced" Nothing (Common.maybe Cause.codec) PendingReplacementEffect.replaced
   amount <- Fields.defaulted "amount" Nothing (Common.maybe Common.natural) PendingReplacementEffect.amount
+  spent <- Fields.defaulted "spent" Set.empty (Common.set CandidateId.codec) PendingReplacementEffect.spent
   pure
     PendingReplacementEffect.MkPendingReplacementEffect
       { PendingReplacementEffect.effects = effects,
@@ -37,5 +40,6 @@ codec = Fields.object $ do
         PendingReplacementEffect.source = source,
         PendingReplacementEffect.origin = origin,
         PendingReplacementEffect.replaced = replaced,
-        PendingReplacementEffect.amount = amount
+        PendingReplacementEffect.amount = amount,
+        PendingReplacementEffect.spent = spent
       }
