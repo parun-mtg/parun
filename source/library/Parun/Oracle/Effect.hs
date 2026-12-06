@@ -51,6 +51,7 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
+import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -627,6 +628,7 @@ objectsOf e = case e of
   Effect.PutCounters p -> [PutCounters.ref p]
   Effect.Tap t -> [Tap.ref t]
   Effect.Untap r -> [r]
+  Effect.GainControl g -> [GainControl.ref g]
   Effect.Sacrifice s -> [SacrificeEffect.ref s]
   Effect.DealDamage d -> maybe (fmap ObjectRef.InSlot (Maybe.maybeToList (DealDamage.dealer d))) pure (DealDamage.dealers d) <> fmap DamagePart.ref (Foldable.toList (DealDamage.parts d))
   Effect.PreventNextDamage p -> Maybe.maybeToList (PreventNextDamage.ref p)
@@ -1100,11 +1102,11 @@ effect context e = case e of
   Effect.ReselectAttack {} -> []
   Effect.SwitchBlockers {} -> []
   Effect.ExchangeBlocks {} -> []
-  Effect.GainControl {} -> []
+  Effect.GainControl g -> Object.controlled context g
   Effect.ExchangeControl {} -> []
   Effect.RequireBlock {} -> []
   Effect.RequireAttack {} -> []
-  Effect.Prohibit {} -> []
+  Effect.Prohibit p -> Object.prohibited context p
   Effect.ForbidAttack {} -> []
   Effect.ForbidBeingBlocked f -> Object.unblockable context f
   Effect.BecomeProtector {} -> []

@@ -36,6 +36,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -45,6 +46,8 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDirection as CostDirection
+import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Face as Face
@@ -58,7 +61,9 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerLimit as TriggerLimit
@@ -194,7 +199,7 @@ described face =
       context = contextOf self host
       -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
       -- 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing}
+      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.costReductions = []}
       subtypes = Set.fromList (TypeLine.subtypes (Face.typeLine face))
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
@@ -214,6 +219,7 @@ described face =
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
         <> grouped Static (filter (`notElem` statics) (Face.staticAbilities face), filter (`notElem` combat) (Face.combatRestrictions face)) joint
         <> each Static (Continuous.static context attached (Face.enchant face)) statics
+        <> each Static selfCost (Face.costReductions face)
         <> each Replacement (Replacement.replacement context) (Face.replacementEffects face)
         <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
         <> each PlayerRule (Continuous.playerRule context) (Face.playerAbilities face)
@@ -222,6 +228,23 @@ described face =
         <> each Triggered (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (Face.triggeredAbilities face)
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
         <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
+
+-- | CR 601.2f: the sentence a spell's own cost change is printed as, for the
+-- one form rendered: "for each target beyond the first" (strive, Fireball),
+-- a count of the announced targets less one with no condition.
+selfCost :: CostReduction.CostReduction -> [Text.Text]
+selfCost reduction = case reduction of
+  CostReduction.MkCostReduction amount (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount _) (Quantity.Literal (-1))))) Nothing Nothing False direction ->
+    let plain =
+          Prose.sentence
+            ( Text.pack "this spell costs "
+                <> Cost.manaCost amount
+                <> Text.pack (case direction of CostDirection.More -> " more"; CostDirection.Less -> " less")
+                <> Text.pack " to cast for each target beyond the first"
+            )
+     in -- Free: printed under the strive ability word (CR 207.2c), Aerial Formation.
+        [plain, Text.pack "Strive \8212 " <> plain]
+  _ -> []
 
 -- | For each constructor that only abilities with no wording hold (read off
 -- their 'node's, so two types' same-named constructors count as one), how

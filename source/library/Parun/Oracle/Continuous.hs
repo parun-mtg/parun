@@ -116,7 +116,14 @@ modifications origin number each context ms =
    in do
         parts <- traverse part (List.groupBy (\a b -> (Maybe.isJust (keywordOf a) && fmap fst (keywordOf a) == fmap fst (keywordOf b)) || (Maybe.isJust (barredOf a) && Maybe.isJust (barredOf b))) ms)
         case parts of
-          [(change, MkTrailing following ends)] -> [(change, following <> ends)]
+          -- Free: each of several targets "each gain"s a keyword alone
+          -- (Phalanx Formation).
+          [(change, MkTrailing following ends)] ->
+            (change, following <> ends)
+              : ( do
+                    Monad.guard (each && number == Filter.Plural && Text.isPrefixOf (Text.pack "gain ") change)
+                    [(Text.pack "each " <> change, following <> ends)]
+                )
           _ ->
             [ ( Prose.listing
                   "and"

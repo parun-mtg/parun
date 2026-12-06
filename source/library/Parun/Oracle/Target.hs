@@ -378,6 +378,13 @@ object context determiner ref = case ref of
               -- A target that may be a player or an object named again is
               -- not spelled out here.
               _ -> []
+        -- A plural slot named again: "those creatures" (Colossal Heroics).
+        ObjectRef.InSlot s
+          | determiner == All,
+            Just slot <- Map.lookup s (slots context),
+            fmap number (target context s) == [Filter.Plural],
+            nouns@(_ : _) <- pooled slot ->
+              fmap (\noun -> MkReference (Text.pack "those " <> Filter.pluralOf noun) [] Filter.Plural [s]) nouns
         -- Objects a continuous effect changes again: "They get an
         -- additional +0/+2" (Rhystic Shield), or, free, "those creatures"
         -- of the card type the filter names (Kytheon's Tactics). Several
