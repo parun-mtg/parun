@@ -84,6 +84,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnWindow as TurnWindow
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 -- The runner-aware resolve-the-top-of-stack: resolve one object, then let go of
@@ -323,7 +324,7 @@ afterMadness condition exiled before = case condition of
               Nothing -> False
               Just Zone.Stack -> False
               Just zone -> not (Game.isHiddenZone zone)
-        Monad.forM_ (filter found (Game.arrivalsOf exiled now)) $ \arrival ->
+        Monad.forM_ (filter found (Game.arrivalsOf WhichTurn.ThisTurn exiled now)) $ \arrival ->
           State.modify' (Event.findDeclinedMadness exiled arrival)
   _ -> pure ()
 

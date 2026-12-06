@@ -88,6 +88,7 @@ import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Text.Read as Read
 
 -- | The game state as CR 733.3 compares it: the whole record, by its derived
@@ -193,7 +194,7 @@ digest gs =
       -- What the log says of each held id, as the readers keyed by one ask it
       -- (`readers`), so a renamed id is the same object only where the
       -- history answers for it as for the one it renames.
-      told oid = (Game.arrivalsOf oid gs, Maybe.isJust (Game.entryGroup oid gs), Maybe.isJust (MoveDuration.departedIn oid gs), Count.revealedInPlace gs oid, Count.revealedArriving gs oid)
+      told oid = (Game.arrivalsOf WhichTurn.ThisTurn oid gs, Maybe.isJust (Game.entryGroup oid gs), Maybe.isJust (MoveDuration.departedIn oid gs), Count.revealedInPlace gs oid, Count.revealedArriving gs oid)
       departed = show (Map.restrictKeys (Snapshots.lastKnown (GameState.snapshots gs)) held, Map.restrictKeys (Snapshots.stackArchive (GameState.snapshots gs)) held, Map.restrictKeys (GameState.cardsPlayed gs) held, fmap told (Set.toAscList held))
       rendered = shown <> departed
       ids = ranked objectIdTag rendered

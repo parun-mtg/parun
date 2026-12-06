@@ -4287,13 +4287,12 @@ dies change = ZoneChange.from change == Zone.Battlefield && ZoneChange.to change
 -- zone change from the id that left to every id that arrived -- several where a
 -- merged or melded permanent came apart, all of which the effect finds (CR
 -- 731.3c, 713.8c). None once every trail reaches an id that is gone with no
--- successor: the card left the game. The log is this turn's
--- (TurnRegisters.events), which is enough, since the stack empties before any turn
--- ends.
+-- successor: the card left the game. The log is the whole game's: a delayed
+-- ability can read a slot bound on an earlier turn (CR 603.7c).
 currentIncarnations :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 currentIncarnations oid gs
   | Map.member oid (GameState.objects gs) = [oid]
-  | otherwise = concatMap (\x -> currentIncarnations x gs) (arrivalsOf oid gs)
+  | otherwise = concatMap (\x -> currentIncarnations x gs) (arrivalsOf WhichTurn.ThisGame oid gs)
 
 -- CR 400.7j with no "from anywhere": the object this id is, or what its one
 -- logged zone change made of it where that change put it into a public zone
@@ -4305,23 +4304,25 @@ publicIncarnations oid gs
   | otherwise = publicArrivalsOf oid gs
 
 -- CR 400.7 / 400.2: the ids this one's logged zone change made of it in a
--- public zone; none while it has not moved.
+-- public zone; none while it has not moved. Over the whole game's log, as
+-- currentIncarnations: Rescue from the Underworld's upkeep return of the card
+-- its cast sacrificed, proved by its scenario.
 publicArrivalsOf :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 publicArrivalsOf oid gs =
   let public arrival = case zoneOf arrival gs of
         Just zone -> not (isHiddenZone zone)
         Nothing -> False
-   in filter public (arrivalsOf oid gs)
+   in filter public (arrivalsOf WhichTurn.ThisGame oid gs)
 
 -- CR 400.7: the ids a logged Moved entry naming this one as its DEPARTURE
 -- arrived as -- none for CR 111.7's token, several for a melded or merged
--- permanent's split.
-arrivalsOf :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
-arrivalsOf oid gs =
+-- permanent's split. Searched over turnLog's span.
+arrivalsOf :: WhichTurn.WhichTurn -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
+arrivalsOf which oid gs =
   let arrivedFrom event = case event of
         GameEvent.Moved m | ZoneChange.departed (Moved.change m) == oid -> Foldable.toList (Moved.arrivals m)
         _ -> []
-   in concatMap (arrivedFrom . LoggedEvent.event) (Turn.eventsThisTurn gs)
+   in concatMap (arrivedFrom . LoggedEvent.event) (turnLog which Nothing gs)
 
 -- CR 400.7's zone change itself, whatever its ends -- the exhaustive case the two
 -- readers above share, so a new GameEvent constructor is classified once rather
