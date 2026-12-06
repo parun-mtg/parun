@@ -25,6 +25,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
@@ -38,6 +39,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.EndTurnSignal as EndTurnSignal
 import qualified Parun.Types.EndingStep as EndingStep
@@ -447,6 +449,33 @@ spec s registry =
           Spec.assertEqWith s "seat 4 can cast one more spell" (S.castable (seat 4) fourFirst closed) True
           Spec.assertEqWith s "seat 4 cast it" (S.countOnBattlefieldByName goblinName (seat 4) oneMore) 1
           Spec.assertEqWith s "CR 601.3 seat 4 cannot cast a second" (S.castable (seat 4) fourSecond oneMore) False
+
+        -- CR 500.7 / 807.4i: seat 4 holds Medomai the Ageless and waits in its
+        -- main phase while seat 0 casts Time Walk and, keeping its marker, begins
+        -- the extra turn beside seat 4's. In seat 4's declare attackers step
+        -- Medomai can't attack, though seat 4's own turn is not extra (Scryfall
+        -- ruling: whose turn it is doesn't matter). The pair differs only in seat
+        -- 0's turn being extra (docs/decisions.md, "Which turn a Grand Melee read
+        -- of the active player means").
+        Spec.it s "CR 807.4 Medomai can't attack while another marker's extra turn runs" $ do
+          forest <- S.printingOf s registry "Forest"
+          island <- S.printingOf s registry "Island"
+          walk <- S.printingOf s registry "Time Walk"
+          medomai <- S.printingOf s registry "Medomai the Ageless"
+          let begun = S.landsFor island (seat 0) 2 (S.runPure S.identityAnswer (melee forest 8) Engine.runStep)
+              (walkId, withWalk) = S.addHandCard walk (seat 0) begun
+              (medomaiId, staged) = S.addPermanent medomai (seat 4) withWalk
+              inMain pid r = TurnRegisters.phase r == Phase.PrecombatMain && TurnRegisters.turnResume r == TurnResume.InWindow && TurnRegisters.priority r == Just pid
+              fourMain = driveMarker 2 (inMain (seat 4)) staged
+              zeroMain = driveMarker 1 (inMain (seat 0)) fourMain
+              walked = snd (Engine.runGamePure S.identityAnswer (S.runPure S.identityAnswer zeroMain (S.cast (seat 0) walkId)) Engine.priorityLoop)
+              extra = driveMarker 1 (Maybe.isJust . TurnRegisters.extraTurnUnderWay) walked
+              declaring = driveMarker 2 (\r -> TurnRegisters.phase r == Phase.Combat CombatStep.DeclareAttackers) extra
+              ordinary = declaring {GameState.parkedTurns = fmap (\r -> r {TurnRegisters.extraTurnUnderWay = Nothing}) (GameState.parkedTurns declaring)}
+          Spec.assertEqWith s "seat 0's extra turn runs beside seat 4's" (fmap (\r -> (TurnRegisters.activePlayer r, Maybe.isJust (TurnRegisters.extraTurnUnderWay r))) (Turn.runningRegisters declaring)) [(seat 4, False), (seat 0, True)]
+          Spec.assertEqWith s "seat 4 is declaring attackers" (TurnRegisters.phase (GameState.turn declaring)) (Phase.Combat CombatStep.DeclareAttackers)
+          Spec.assertEqWith s "CR 807.4 Medomai can't attack during seat 0's extra turn" (elem medomaiId (Combat.legalAttackers (seat 4) declaring)) False
+          Spec.assertEqWith s "Medomai can attack were seat 0's turn not extra" (elem medomaiId (Combat.legalAttackers (seat 4) ordinary)) True
 
         -- CR 733.3 / 807.4b: each running turn's active player -- seats 0 and 4 --
         -- activates Synthetic Self Tapper, the seat to their left untaps it with

@@ -160,7 +160,7 @@ data Quantity
     IsActivePlayer PlayerRef.PlayerRef
   | -- | CR 500.7: how many turns of that kind of the game that player has begun.
     TurnsBegun TurnKind.TurnKind PlayerRef.PlayerRef
-  | -- | CR 103.8 \/ 500.7: 1 if the turn running has that trait, else 0.
+  | -- | CR 103.8 \/ 500.7: 1 if the turn has that trait (Turn.hasTrait), else 0.
     TurnIs TurnTrait.TurnTrait
   | -- | CR 700.5: that player's devotion to the payload's colours -- how many
     -- mana symbols of any of them appear among the mana costs of the permanents
