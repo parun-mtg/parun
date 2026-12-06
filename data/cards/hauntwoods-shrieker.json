@@ -83,7 +83,10 @@
                     "effects": [
                       {
                         "type": "TurnFaceUp",
-                        "value": "target"
+                        "value": {
+                          "type": "InSlot",
+                          "value": "target"
+                        }
                       }
                     ],
                     "optionality": {

@@ -1344,7 +1344,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The ref is the whole read, and the head above already took it.
   Effect.Sacrifice {} -> Map.empty
   Effect.TurnFaceDown {} -> Map.empty
-  Effect.TurnFaceUp slot -> oneSlot slot
+  Effect.TurnFaceUp {} -> Map.empty
   Effect.RemoveFromCombat _ -> Map.empty
   Effect.BlockAttacker _ -> Map.empty
   Effect.ReselectAttack _ -> Map.empty

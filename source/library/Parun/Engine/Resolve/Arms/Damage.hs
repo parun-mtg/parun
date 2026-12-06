@@ -2287,9 +2287,10 @@ turnFaceDown resolving source controller legal (TurnFaceDown.MkTurnFaceDown ref 
 -- over does. CR 701.40g lives inside that funnel and so applies here without
 -- this arm knowing the rule exists.
 --
--- Read as ObjectRef.InSlot reads it, so a slot an earlier clause CHOSE into
--- (Bustle's "you may turn a creature you control face up", CR 608.2d) is
--- reached as a target slot is; an illegal target (CR 608.2b) turns nothing.
+-- Read as any ObjectRef is, so a slot an earlier clause CHOSE into (Bustle's
+-- "you may turn a creature you control face up", CR 608.2d) is reached as a
+-- target slot is, and a linked exiled pile (CR 607.2a, Pyxis of Pandemonium)
+-- without binding it first; an illegal target (CR 608.2b) turns nothing.
 --
 -- The effect's controller is who turns it (Parun.Types.TurnedFaceUp), whoever
 -- controls the permanent: Hauntwoods Shrieker reaches an opponent's.
@@ -2297,10 +2298,10 @@ turnFaceDown resolving source controller legal (TurnFaceDown.MkTurnFaceDown ref 
 -- CR 406.3: a card exiled face down is turned face up in exile, after which
 -- any player may examine it (Hostile Negotiations' "turn a pile of your choice
 -- face up"). Proved by Parun.BoardEffectSpec's HostileNegotiations case.
-turnFaceUp :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
-turnFaceUp resolving source controller legal slot = do
+turnFaceUp :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
+turnFaceUp resolving source controller legal ref = do
   gs <- State.get
-  let named = Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)
+  let named = Slots.objectRefObjects legal resolving controller source gs ref
       exiledDown oid = Game.zoneOf oid gs == Just Zone.Exile && maybe False Object.exiledFaceDown (Game.lookupObject oid gs)
       (exiled, permanents) = List.partition exiledDown named
   State.modify' (\g -> g {GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.exiledFaceDown = False}))) (GameState.objects g) exiled})

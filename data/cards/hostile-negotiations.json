@@ -107,7 +107,10 @@
                   },
                   {
                     "type": "TurnFaceUp",
-                    "value": "faceUpPile"
+                    "value": {
+                      "type": "InSlot",
+                      "value": "faceUpPile"
+                    }
                   }
                 ]
               },

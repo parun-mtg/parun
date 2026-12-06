@@ -927,6 +927,7 @@ objectRefPositions =
         ("meld", Effect.Meld (Meld.MkMeld (plantedRef "me") () EntryRiders.defaultValue), [plantedRef "me"]),
         ("phase-out", Effect.PhaseOut (PhaseOut.MkPhaseOut (plantedRef "po") Nothing Nothing Nothing), [plantedRef "po"]),
         ("turn-face-down", Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown (plantedRef "tf") FaceDownCharacteristics.defaultValue), [plantedRef "tf"]),
+        ("turn-face-up", Effect.TurnFaceUp (plantedRef "tu"), [plantedRef "tu"]),
         ("remove-from-combat", Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat (plantedRef "rc") Unblocking.StayBlocked), [plantedRef "rc"]),
         ("block-attacker", Effect.BlockAttacker (plantedRef "ba"), [plantedRef "ba"]),
         ("reselect-attack", Effect.ReselectAttack (ReselectAttack.MkReselectAttack (plantedRef "ra") (Set.singleton AttackTargetKind.OfPlayer)), [plantedRef "ra"]),
@@ -6086,7 +6087,7 @@ effectFilters effect = case effect of
   -- "all other nontoken creatures" is an ObjectRef Filter like Destroy's, so the
   -- lint reaches it.
   Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown ref _) -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.TurnFaceUp _ -> []
+  Effect.TurnFaceUp ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Fight _ -> []
   Effect.RemoveFromCombat payload -> frame SourceHostFramed (objectRefFilters (RemoveFromCombat.removed payload))
   Effect.BlockAttacker ref -> frame SourceHostFramed (objectRefFilters ref)

@@ -3936,13 +3936,15 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- The scenario etrata-deadly-fugitive-exiles-a-face-down-sorcery-it-cannot-turn-up-and-offers-it-free
         -- proves it. A face-up permanent is unpayable too: docs/decisions.md,
         -- "Whether Etrata's ability exiles a creature already turned face up".
-        Effect.TurnFaceUp slot ->
-          let named = Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)
+        Effect.TurnFaceUp ref ->
+          let named = Slots.objectRefObjects legal resolving controller source gs ref
               staysDown target = case asked of
                 Feasibility.AsOption -> False
                 Feasibility.AsCost -> Event.revealsInsteadOfTurningUp target gs
               turnsUp target = Set.member target (GameState.battlefield gs) && maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject target gs) && not (staysDown target)
-           in not (null named) && not (any turnsUp named)
+              -- CR 406.3: a card exiled face down turns up too (Pyxis of Pandemonium).
+              exiledDown target = Game.zoneOf target gs == Just Zone.Exile && maybe False Object.exiledFaceDown (Game.lookupObject target gs)
+           in not (null named) && not (any (\target -> turnsUp target || exiledDown target) named)
         Effect.RemoveFromCombat {} -> False
         Effect.BlockAttacker {} -> False
         Effect.ReselectAttack {} -> False

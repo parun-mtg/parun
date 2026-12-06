@@ -92,7 +92,10 @@
                             "effects": [
                               {
                                 "type": "TurnFaceUp",
-                                "value": "self"
+                                "value": {
+                                  "type": "InSlot",
+                                  "value": "self"
+                                }
                               }
                             ]
                           },

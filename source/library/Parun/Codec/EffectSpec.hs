@@ -1978,15 +1978,15 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) FaceDownCharacteristics.defaultValue))
       " {\"type\":\"TurnFaceDown\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-  -- CR 708, and no payload beyond the slot: the permanent regains its own
+  -- CR 708, and no payload beyond the ref: the permanent regains its own
   -- copiable values (CR 708.8), so there is nothing to list.
   Spec.it s "TurnFaceUp" $
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.TurnFaceUp (SlotName.MkSlotName (Text.pack "target")))
-      " {\"type\":\"TurnFaceUp\",\"value\":\"target\"} "
+      (Effect.TurnFaceUp (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+      " {\"type\":\"TurnFaceUp\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- CR 701.14a's pair, Prey Upon's two slots.
   Spec.it s "Fight" $
     Common.assertJsonCodec

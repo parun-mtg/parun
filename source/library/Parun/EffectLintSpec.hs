@@ -1855,7 +1855,7 @@ effectObjectRefs effect =
         -- this arm never reaches the Game monad, so a ChosenPermanents ref written
         -- here would name nothing. inertChoosers is what says so at load time.
         Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown ref _) -> read_ [ref]
-        Effect.TurnFaceUp {} -> []
+        Effect.TurnFaceUp ref -> read_ [ref]
         Effect.Fight {} -> []
         Effect.RemoveFromCombat payload -> read_ [RemoveFromCombat.removed payload]
         Effect.BlockAttacker ref -> read_ [ref]
@@ -2454,7 +2454,6 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Fight (Fight.MkFight one two _ _ False) -> [one, two]
           Effect.Fight (Fight.MkFight _ _ _ _ True) -> []
           Effect.ChangeText (ChangeText.MkChangeText _ _ slot _) -> [slot]
-          Effect.TurnFaceUp slot -> [slot]
           Effect.BecomesBlocked slot -> [slot]
           Effect.Designate (Designate.MkDesignate _ slot _) -> [slot]
           Effect.RollDie rollDie -> Foldable.toList (RollDie.store rollDie)
@@ -2685,16 +2684,16 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       ( clashes
           [ Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Zone.Exile EntryRiders.defaultValue (Just exiledSlot) Nothing LibraryPlacement.defaultValue Nothing False),
-            Effect.TurnFaceUp exiledSlot
+            Effect.BecomesBlocked exiledSlot
           ]
       )
       "a singular read of a plurally bound slot is caught"
-    -- Neither TurnFaceUp nor MoveToZone is the only half. The enumeration above IS
-    -- the lint, so a fence only TurnFaceUp's slot could trip would leave every
+    -- Neither BecomesBlocked nor MoveToZone is the only half. The enumeration above IS
+    -- the lint, so a fence only BecomesBlocked's slot could trip would leave every
     -- other one-object instruction open. Paired with the board below, which
     -- differs in the slot name alone, so what catches is the intersection rather
     -- than `clashes` answering True for any two effects.
-    Spec.assertBool s (clashes [destruction, giving destroyedSlot]) "a singular read outside TurnFaceUp is caught"
+    Spec.assertBool s (clashes [destruction, giving destroyedSlot]) "a singular read outside BecomesBlocked is caught"
     Spec.assertBool s (not (clashes [destruction, giving elsewhereSlot])) "a singular read of another slot is left alone"
     -- One effect, both postures: ExileHaunting's host is a legalOne read and
     -- its haunting card a group-tolerant one (slotGroup first, CR 731.3c), so
