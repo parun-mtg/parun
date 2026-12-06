@@ -2561,6 +2561,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Isle of Vesuva", 1), -- its chaos destroy's object
         ("Legions to Ashes", 1), -- its exile's object
         ("Declaration in Stone", 1), -- its exile's object, against its target
+        ("Bile Blight", 1), -- its pump's object, against its target
         ("Rat King, Verminister", 1), -- its return's object
         ("Pattern Matcher", 1), -- its search's filter, at AnyPermanent
         ("Viridian Zealot Avatar", 1), -- its search's filter, against its sacrificed creature
