@@ -107,6 +107,7 @@ import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastUnderWay as CastUnderWay
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
+import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.CoinFace as CoinFace
@@ -1302,7 +1303,11 @@ apply settle batch applied batchPrevented candidate event =
       -- the counters" is the half that proves it.
       --
       -- A quoted ability (Degavolver's "Pay 3 life: Regenerate this creature.")
-      -- lands the same way, as a GainAbility beside the GainKeywords.
+      -- lands the same way, as a GainAbility beside the GainKeywords, and a
+      -- creature type (Master Biomancer's "as a Mutant in addition to its other
+      -- types") as a layer-4 CreatureSubtype InAddition (CR 613.1d, 205.1b).
+      -- Stored before the entry finishes, so the permanent is a Mutant as it
+      -- enters (CR 614.1c) and an enters trigger's filter sees it.
       --
       -- ONE timestamp for the whole set, taken once: CR 613.7a gives a static
       -- ability's continuous effect the timestamp of the object it is on, and
@@ -1344,6 +1349,7 @@ apply settle batch applied batchPrevented candidate event =
                       grants =
                         fmap Modification.GainKeyword (Set.toList (EntersWith.keywords entersWith))
                           <> fmap Modification.GainAbility (Foldable.toList (EntersWith.abilities entersWith))
+                          <> fmap (Modification.CreatureSubtype ChangeMode.InAddition) (Set.toList (EntersWith.creatureTypes entersWith))
                    in gs3 {GameState.stored = (GameState.stored gs3) {StoredEffects.continuousEffects = fmap effectFor grants <> StoredEffects.continuousEffects (GameState.stored gs3)}}
             pure (Just event)
       -- CR 616.1b / 110.2: Gather Specimens. The entering object's CR 110.2
