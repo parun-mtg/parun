@@ -5,6 +5,7 @@ module Parun.Types.TapPermanents where
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.Trait as Trait
 
 -- | The payload of Parun.Types.CostComponent's TapPermanents arm: CR 601.2f's
 -- "tapping permanents" as a cost, spent by tapping (or untapping) exactly this
@@ -29,11 +30,11 @@ import qualified Parun.Types.TapState as TapState
 data TapPermanents keyword = MkTapPermanents
   { count :: CostAmount.CostAmount,
     whichPermanents :: Filter.Filter keyword,
-    -- | CR 205.3m: the permanents tapped must hold one creature type in common
-    -- -- Weight of Conscience's "two untapped creatures you control that share
-    -- a creature type". A joint condition on the chosen set, which no
+    -- | What the permanents tapped must hold in common, if anything -- Weight
+    -- of Conscience's "two untapped creatures you control that share a
+    -- creature type" (CR 205.3m). A joint condition on the chosen set, which no
     -- per-candidate Filter can state.
-    sharingACreatureType :: Bool,
+    sharing :: Maybe Trait.Trait,
     -- | The state each chosen permanent is put in: Tapped taps it (CR
     -- 701.26a), Untapped untaps it (CR 701.26b) -- Benthic Explorers' "Untap
     -- a tapped land an opponent controls".

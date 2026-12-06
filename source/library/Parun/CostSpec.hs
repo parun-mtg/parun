@@ -152,6 +152,7 @@ import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.Types.Undoing as Undoing
@@ -2956,6 +2957,7 @@ spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   magnusSpec s registry
   melokuSpec s registry
   unattachSpec s registry
+  sharedNameDiscardSpec s registry
   barkhideTrollSpec s registry
   zameckGuildmageCostSpec s registry
   novijenSagesSpec s registry
@@ -4084,6 +4086,24 @@ unattachSpec s registry = Spec.describe s "Unattach" . Spec.it s "CR 701.3d / 11
   Spec.assertBool s (Cost.canPayComponent Map.empty S.alice bearsId component attached) "the attached Bonesplitter pays it"
   Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice bearsId component unattached)) "the same Bonesplitter unattached does not"
 
+-- A shared-name discard's payability, asked directly: on every board a
+-- printing builds, `jointlyPayable`'s grouped claim refuses the same activation,
+-- so relaxing this arm alone leaves Sphinx of the Chimes's scenarios green. A
+-- PAIR of hands differing in exactly one card, a Shock for the second Lightning
+-- Bolt.
+sharedNameDiscardSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+sharedNameDiscardSpec s registry = Spec.describe s "Sharing" . Spec.it s "CR 201.2a / 118.3 only two same-named cards pay a same-name discard" $ do
+  sphinx <- S.printingOf s registry "Sphinx of the Chimes"
+  bolt <- S.printingOf s registry "Lightning Bolt"
+  shock <- S.printingOf s registry "Shock"
+  let (sphinxId, gs0) = S.addPermanent sphinx S.alice (Setup.emptyGame S.bothPlayers)
+      (_, gs1) = S.addHandCard bolt S.alice gs0
+      paired = snd (S.addHandCard bolt S.alice gs1)
+      unpaired = snd (S.addHandCard shock S.alice gs1)
+      component = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.Type.Not (Filter.Type.HasCardType CardType.Land)) CardSelection.ByChoice (Just Trait.Name))
+  Spec.assertBool s (Cost.canPayComponent Map.empty S.alice sphinxId component paired) "two Lightning Bolts pay it"
+  Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice sphinxId component unpaired)) "a Lightning Bolt and a Shock do not"
+
 -- alice with Everbark Shaman settled on the battlefield, `buried` in her own
 -- graveyard, and Maskwood Nexus beside the Shaman when `withNexus`. Priority in
 -- her own precombat main phase and an empty stack, on every board.
@@ -4721,7 +4741,7 @@ randomDiscardSpec s registry =
     piker <- S.printingOf s registry "Goblin Piker"
     let (helmId, g0) = S.addPermanent helm S.alice (Setup.emptyGame S.bothPlayers)
         board = foldr (\_ gs -> snd (S.addHandCard piker S.alice gs)) g0 [1 :: Int, 2, 3]
-        discard = CostComponent.DiscardCards . DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And [])
+        discard selection = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) selection Nothing)
         payment = Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice helmId [discard CardSelection.AtRandom, discard CardSelection.ByChoice]
         ((_, after), asked) = State.runState (Engine.runGame recordingDiscards board payment) []
     Spec.assertEqWith s "CR 601.2h the choice comes first and nothing is ordered" (fmap (fmap length) asked) [("ChooseDiscard", 3), ("RandomObject", 2)]
@@ -4753,7 +4773,7 @@ pileDrawSpec s registry =
                       pure (oid, Object.timestamp obj)
                   )
             }
-        discard = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CardSelection.ByChoice)
+        discard = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CardSelection.ByChoice Nothing)
         exiled = CostComponent.PutExiledIntoGraveyard (Filter.Type.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent))
         payment = Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice helmId [exiled, discard]
         run board = State.runState (Engine.runGame recordingDiscards board payment) []

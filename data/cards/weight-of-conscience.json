@@ -12,7 +12,9 @@
                     "type": "Fixed",
                     "value": 2
                   },
-                  "sharingACreatureType": true,
+                  "sharing": {
+                    "type": "CreatureType"
+                  },
                   "whichPermanents": {
                     "type": "And",
                     "value": [

@@ -4692,6 +4692,19 @@ ofPlayer named aimer view =
     || (named (owner view) && Maybe.isNothing (controller view))
     || maybe False named aimer
 
+-- The values a view holds of a Trait: two views share it iff these meet. A
+-- subtype outside the trait's family is none of its values (CR 205.3i / 205.3m).
+traitValues :: Trait.Trait -> View -> Set.Set DifferingValue.DifferingValue
+traitValues trait view = case trait of
+  Trait.Color -> Set.map DifferingValue.MkColor (colors view)
+  Trait.Name -> Set.map DifferingValue.MkName (names view)
+  Trait.Owner -> foldMap (Set.singleton . DifferingValue.MkPlayer) (owner view)
+  Trait.Controller -> foldMap (Set.singleton . DifferingValue.MkPlayer) (controller view)
+  Trait.Sector -> Set.map DifferingValue.MkDesignation (Sector.sectorsIn (designations view))
+  Trait.CreatureType -> Set.map DifferingValue.MkSubtype (Set.filter Subtype.Engine.isCreatureType (subtypes view))
+  Trait.LandType -> Set.map DifferingValue.MkSubtype (Set.filter Subtype.Engine.isLandType (subtypes view))
+  Trait.CardType among -> Set.map DifferingValue.MkCardType (cardTypesAmong among view)
+
 -- One card's values on a group's DifferentIn axes, keyed by axis so a power never
 -- meets a toughness, or Nothing for a card no group admits. CR 201.2b demands
 -- each card HAVE a name; a card with no power, toughness or controller shares

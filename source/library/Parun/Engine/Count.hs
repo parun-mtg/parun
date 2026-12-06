@@ -35,7 +35,6 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Players as Players
-import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural.Extra
@@ -116,7 +115,6 @@ import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TappedForMana as TappedForMana
-import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TypeLine as TypeLine
@@ -691,15 +689,7 @@ aggregate quantityOf evaluated aggregation members =
         -- type's through its projected subtypes (CR 702.73a). A member with no value
         -- (a colourless one, CR 105.2c) joins none, nor does a subtype outside the
         -- trait's family (CR 205.3i / 205.3m). 0 over an empty set.
-        Aggregation.MostSharing trait -> case trait of
-          Trait.CreatureType -> largestGroup (Set.filter Subtype.isCreatureType . Filter.subtypes)
-          Trait.CardType among -> largestGroup (Filter.cardTypesAmong among)
-          Trait.Color -> largestGroup Filter.colors
-          Trait.Name -> largestGroup Filter.names
-          Trait.Owner -> largestGroup (foldMap Set.singleton . Filter.owner)
-          Trait.Controller -> largestGroup (foldMap Set.singleton . Filter.controller)
-          Trait.Sector -> largestGroup (Sector.sectorsIn . Filter.designations)
-          Trait.LandType -> largestGroup (Set.filter Subtype.isLandType . Filter.subtypes)
+        Aggregation.MostSharing trait -> largestGroup (Filter.traitValues trait)
         -- CR 201.2b: the largest group in which every member has a name and no two
         -- share one. Single-named members contribute one per distinct name; a
         -- member with several names is tried in and out of the group, since taking

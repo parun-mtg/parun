@@ -1122,7 +1122,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> [component]
         twice sacrifice = [CostComponent.Sacrifice sacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 2)}]
         alongside sacrifice = [CostComponent.Sacrifice sacrifice, CostComponent.Sacrifice sacrifice]
-        turning state sacrifice = [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) (Sacrifice.whichPermanents sacrifice) False state)]
+        turning state sacrifice = [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) (Sacrifice.whichPermanents sacrifice) Nothing state)]
         announced component = case component of
           CostComponent.RemoveCounters removal -> [CostComponent.RemoveCounters removal {CountersFromPermanents.count = ObjectCount.Exactly (CostAmount.Announced Binding.variableX)}]
           _ -> [component]

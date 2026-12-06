@@ -2891,7 +2891,7 @@ station =
               { -- CR 118.5, crew's note above: no mana part is `Just` an empty one
                 -- and not the Nothing that means unpayable.
                 Cost.mana = Just (ManaCost.MkManaCost []),
-                Cost.components = [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) criterion False TapState.Tapped)]
+                Cost.components = [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) criterion Nothing TapState.Tapped)]
               },
           ActivatedAbility.modal =
             Mint.oneMode (Seq.singleton load),
@@ -4169,7 +4169,7 @@ conspireCost =
                       Filter.Shares Trait.Color Anchor.Source
                     ]
                 )
-                False
+                Nothing
                 TapState.Tapped
             )
         ]

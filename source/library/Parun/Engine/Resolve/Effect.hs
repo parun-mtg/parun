@@ -2454,7 +2454,7 @@ jointOffer resolving source controller offer legal committed gate team = do
                   total picked =
                     sum
                       (fmap snd (filter (\(c, _) -> Set.member c picked) powers))
-                  part picked = CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed (Natural.length picked)) (Filter.Type.And [criterion, among picked]) False TapState.Tapped)
+                  part picked = CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed (Natural.length picked)) (Filter.Type.And [criterion, among picked]) Nothing TapState.Tapped)
               offered (sum (fmap (max 0 . snd) powers) >= toInteger n) $ do
                 chosen <- Game.choose (Prompt.ChooseTapsForTotalPower decider asker source powers n)
                 pure
