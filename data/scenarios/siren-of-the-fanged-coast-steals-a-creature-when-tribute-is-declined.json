@@ -109,7 +109,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.104b, 701.12: Siren of the Fanged Coast gains control of target creature only when tribute is declined",
+  "description": "CR 702.104b: Siren of the Fanged Coast gains control of target creature only when tribute is declined",
   "note": "Bob declines tribute; alice targets the Giant (not the Bears) from two candidates.",
   "timeline": [
     {

@@ -38,7 +38,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.24 / 509.1: Vortex Elemental's {U} ability puts it and each creature blocking or blocked by it on top of their owners' libraries, then those owners shuffle",
+  "description": "CR 701.24: Vortex Elemental's {U} ability puts it and each creature blocking or blocked by it on top of their owners' libraries, then those owners shuffle",
   "note": "Bob attacks with the Giant, alice blocks with the Elemental; both go to their owners' libraries while bob's Bears (neither blocking nor blocked) stays.",
   "timeline": [
     {
