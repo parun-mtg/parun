@@ -127,7 +127,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
-      - uses: nixbuild/nix-quick-install-action@v35
+      - uses: nixbuild/nix-quick-install-action@v36
       # Optimized, unlike CI's Wasm job, so it keeps a cache of its own.
       - id: cache
         uses: actions/cache/restore@v6
