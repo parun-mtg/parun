@@ -311,7 +311,18 @@ steps context cs = case cs of
           Optionality.Mandatory -> [Prose.sentence either']
           Optionality.Optional (PlayerRef.Relative PlayerRelation.You) _ -> [Prose.sentence (Text.pack "you may " <> either')]
           _ -> []
-        fmap ((text, Predicate.mentions p) :) (steps (noted context [c, d]) rest)
+        later <- steps (noted context [c, d]) rest
+        -- Free: a second such choice follows the first after ", then"
+        -- (Hidden Strings), one sentence where each alone is one.
+        let tapped = Text.pack "You may tap or untap "
+            chained = case later of
+              (next, ns) : more
+                | Text.isPrefixOf tapped text,
+                  Text.isPrefixOf tapped next,
+                  Just opening <- Text.stripSuffix (Text.pack ".") text ->
+                    (opening <> Text.pack ", then " <> Prose.decapitalise next, Predicate.mentions p <> ns) : more
+              _ -> (text, Predicate.mentions p) : later
+        pure chained
   (_, c) : rest -> do
     step <- clause context c
     fmap (step :) (steps (noted context [c]) rest)
