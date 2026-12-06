@@ -2,7 +2,7 @@
 
 module Parun.Types.TurnTrait where
 
--- | A property the turn running has or lacks, which Quantity.TurnIs reads.
+-- | A property the turn has or lacks, which Quantity.TurnIs reads.
 data TurnTrait
   = -- | CR 103.8: the game's first turn.
     FirstOfGame

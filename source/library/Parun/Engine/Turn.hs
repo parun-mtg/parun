@@ -276,11 +276,15 @@ duringRunningTurn named gs window scope own =
 isFirstTurnOfGame :: GameState.GameState -> Bool
 isFirstTurnOfGame gs = TurnRegisters.turnNumber (GameState.turn gs) == 1
 
--- | CR 103.8 / 500.7: whether the turn running has that trait.
+-- | CR 103.8 / 500.7 / 807.4: whether the turn has that trait. FirstOfGame
+-- is an anchor read (isFirstTurnOfGame); Extra a relation read, holding while
+-- any running turn is an extra turn (docs/decisions.md, "Which turn a Grand
+-- Melee read of the active player means"). Parun.GrandMeleeSpec's "CR 807.4
+-- Medomai can't attack while another marker's extra turn runs" proves it.
 hasTrait :: TurnTrait.TurnTrait -> GameState.GameState -> Bool
 hasTrait trait gs = case trait of
   TurnTrait.FirstOfGame -> isFirstTurnOfGame gs
-  TurnTrait.Extra -> Maybe.isJust (TurnRegisters.extraTurnUnderWay (GameState.turn gs))
+  TurnTrait.Extra -> any (Maybe.isJust . TurnRegisters.extraTurnUnderWay) (runningRegisters gs)
 
 -- | CR 500.7: how many turns of this kind this player has begun this game.
 turnsBegun :: TurnKind.TurnKind -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
