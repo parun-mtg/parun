@@ -1,0 +1,95 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Athreos, God of Passage"
+          },
+          {
+            "card": "Leyline of Sanctity"
+          },
+          {
+            "card": "Dictate of Erebos"
+          },
+          {
+            "card": "Agent of Erebos"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 700.5, 613.1d: With a devotion to white and black of seven Athreos, God of Passage is a 5/4 creature",
+  "note": "Athreos (2) + Leyline of Sanctity (2) + Dictate of Erebos (2) + Agent of Erebos (1) = 7; the first scenario of this card shows it as a non-creature at two.",
+  "timeline": [
+    {
+      "check": {
+        "Types": {
+          "object": "Athreos, God of Passage",
+          "types": [
+            "Creature",
+            "Enchantment"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Athreos, God of Passage",
+          "power": 5,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
