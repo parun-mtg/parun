@@ -97,7 +97,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 603.2, 707.10c, 606.2: whenever an ability of the equipped creature is activated and it is not a mana ability, copy it and choose new targets",
+  "description": "CR 603.2, 707.10c: whenever an ability of the equipped creature is activated and it is not a mana ability, copy it and choose new targets",
   "note": "An unequipped second Prodigal Sorcerer pings bob uncopied; then the equipped one pings bob and the copy pings alice instead.",
   "timeline": [
     {

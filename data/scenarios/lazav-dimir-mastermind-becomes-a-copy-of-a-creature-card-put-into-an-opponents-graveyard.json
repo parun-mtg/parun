@@ -89,7 +89,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 603.2, 707.9b, 700.4: Lazav may become a copy of the creature card, keeping its name, legendary supertype, hexproof and this ability",
+  "description": "CR 603.2, 707.9b: Lazav may become a copy of the creature card, keeping its name, legendary supertype, hexproof and this ability",
   "note": "alice Bolts bob's Grizzly Bears; Lazav, a 3/3, becomes a 2/2 Lazav. Its subtype Bear shows it copied the card.",
   "timeline": [
     {

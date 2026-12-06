@@ -90,7 +90,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 107.3, 202.3, 701.13: Immortal Servitude returns every creature card in your graveyard whose mana value is exactly X",
+  "description": "CR 107.3, 202.3: Immortal Servitude returns every creature card in your graveyard whose mana value is exactly X",
   "note": "X is 2: Grizzly Bears (2) returns, Savannah Lions (1) and Hill Giant (4) stay, and bob's graveyard Grizzly Bears is untouched.",
   "timeline": [
     {

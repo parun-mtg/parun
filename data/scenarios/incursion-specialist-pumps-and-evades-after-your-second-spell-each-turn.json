@@ -97,7 +97,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 603.2, 700.1: the trigger waits for the second spell cast that turn, and the Specialist then cannot be blocked this turn",
+  "description": "CR 603.2: the trigger waits for the second spell cast that turn, and the Specialist then cannot be blocked this turn",
   "note": "alice casts two Lightning Bolts at bob; after the first nothing has happened.",
   "timeline": [
     {

@@ -100,7 +100,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 701.9a, 702.99: Mental Vapors makes the target player discard a card of their choice",
+  "description": "CR 701.9a: Mental Vapors makes the target player discard a card of their choice",
   "note": "bob holds Grizzly Bears and Hill Giant and picks the Giant; alice does not encode the cipher.",
   "timeline": [
     {

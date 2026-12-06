@@ -105,7 +105,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 400.3, 702.99: Midnight Recovery returns the target creature card from your graveyard to your hand",
+  "description": "CR 400.3: Midnight Recovery returns the target creature card from your graveyard to your hand",
   "note": "alice's graveyard holds Grizzly Bears and Savannah Lions, bob's Hill Giant; she picks the Bears.",
   "timeline": [
     {
