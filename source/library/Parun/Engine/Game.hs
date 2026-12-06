@@ -4324,6 +4324,15 @@ arrivalsOf which oid gs =
         _ -> []
    in concatMap (arrivedFrom . LoggedEvent.event) (turnLog which Nothing gs)
 
+-- CR 400.7: arrivalsOf read from the other end, each logged arrival keyed to
+-- the id it departed as, over turnLog's span.
+departures :: WhichTurn.WhichTurn -> GameState.GameState -> Map.Map ObjectId.ObjectId ObjectId.ObjectId
+departures which gs =
+  let departed event = case event of
+        GameEvent.Moved m -> fmap (\arrival -> (arrival, ZoneChange.departed (Moved.change m))) (Foldable.toList (Moved.arrivals m))
+        _ -> []
+   in Map.fromList (concatMap (departed . LoggedEvent.event) (turnLog which Nothing gs))
+
 -- CR 400.7's zone change itself, whatever its ends -- the exhaustive case the two
 -- readers above share, so a new GameEvent constructor is classified once rather
 -- than in each of them.

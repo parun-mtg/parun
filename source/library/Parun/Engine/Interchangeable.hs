@@ -108,6 +108,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.WhichTurn as WhichTurn
 
 -- | Whether choosing between these two objects is choosing between options the
 -- game cannot tell apart. Takes the projection rather than computing it, so a
@@ -151,8 +152,9 @@ objectsAmong :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameSta
 objectsAmong pcs gs candidates =
   let grants = Projection.View.controlGrants gs
       isQuiet = quiet gs
-      built = Map.fromList (fmap (\oid -> (oid, lone pcs grants gs oid)) candidates)
-      loneOf oid = Maybe.fromMaybe (lone pcs grants gs oid) (Map.lookup oid built)
+      parents = Game.departures WhichTurn.ThisGame gs
+      built = Map.fromList (fmap (\oid -> (oid, lone pcs grants parents gs oid)) candidates)
+      loneOf oid = Maybe.fromMaybe (lone pcs grants parents gs oid) (Map.lookup oid built)
    in \a b -> a == b || (isQuiet && alike gs (loneOf a) (loneOf b))
 
 -- What objects reads of one object alone. Every field is lazy, so a pair
@@ -174,9 +176,10 @@ data Lone = MkLone
     lonePendingAttacks :: [(PlayerId.PlayerId, Bool)]
   }
 
--- One object's Lone, over a projection and grant list taken of that same `gs`.
-lone :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.View.ControlGrant] -> GameState.GameState -> ObjectId.ObjectId -> Lone
-lone pcs grants gs oid =
+-- One object's Lone, over a projection, grant list and Game.departures map
+-- taken of that same `gs`.
+lone :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.View.ControlGrant] -> Map.Map ObjectId.ObjectId ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Lone
+lone pcs grants parents gs oid =
   let -- An identity's serial is bookkeeping, on the object and on each card a
       -- merged or melded one is made of, save for the one rule that reads it:
       -- CR 903.3's designation names one card (Commander.commanderCardOf), so
@@ -203,9 +206,20 @@ lone pcs grants gs oid =
         Source.OfInherentTrigger _ -> source
       withoutSerials obj = obj {Object.identity = fmap unserial (Object.identity obj), Object.source = unserialSource (Object.source obj)}
       -- What Filter.BeforeMove's nest reads: the record of what it was before
-      -- its move, and any slot naming that earlier id, which no search for the
-      -- two ids would find.
+      -- this turn's move, and any slot naming an earlier id, which no search
+      -- for the two ids would find. Every earlier id the whole game's log
+      -- knows, since a FromAnywhere ref follows a slot bound on an earlier
+      -- turn (CR 400.7j, 603.7c): Rescue from the Underworld's upkeep return.
+      -- The scenario pair
+      -- rescue-from-the-underworld-returns-the-sacrificed-card-after-its-twin-pays-for-shock
+      -- and rescue-from-the-underworld-returns-only-the-target-after-the-sacrificed-card-pays-for-shock
+      -- proves the whole game's ids, named by the trigger on the stack, and
+      -- rescue-from-the-underworld-returns-only-the-target-after-the-sacrificed-card-pays-in-time-walk
+      -- the stored row's.
       before = Count.departedAs gs oid
+      -- A logged move can name one id at both ends, so the walk stops at an
+      -- id it has already seen.
+      earlier = List.unfoldr (\(x, seen) -> Map.lookup x parents >>= \gone -> if Set.member gone seen then Nothing else Just (gone, (gone, Set.insert gone seen))) (oid, Set.singleton oid)
    in MkLone
         { loneId = oid,
           loneProjected = Map.lookup oid pcs,
@@ -218,7 +232,7 @@ lone pcs grants gs oid =
           loneDealtAmounts = fmap (\direction -> Game.damageDealtThisTurn direction (const True) gs oid) [minBound .. maxBound :: DamageDirection.DamageDirection],
           loneActedOnBy = actedOnBy oid gs,
           loneBeforeRecord = before >>= \gone -> Map.lookup gone (Snapshots.lastKnown (GameState.snapshots gs)),
-          loneBeforeNamed = maybe False (\gone -> namedByAnother gone gs) before,
+          loneBeforeNamed = any (\gone -> namedByAnother gone gs || namedByStored gone gs) earlier,
           loneNamed = namedByRelation oid gs || namedByAnother oid gs || namedByStored oid gs,
           -- The queued entries rowNames leaves unsearched, keyed by their object.
           lonePendingAttacks = fmap (\row -> (PendingEntryEffect.controller row, PendingEntryEffect.attacking row)) (filter (\row -> (PendingEntryEffect.object row == oid) && Seq.null (PendingEntryEffect.effects row)) (Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs))))
@@ -421,8 +435,13 @@ representatives pcs gs candidates =
 --     name an object only through IsSource, the reading ability's source:
 --     Ephara, God of the Polis's upkeep trigger, read as it triggers, when no
 --     choice is open, and as it resolves, when its source binding names that
---     permanent, so namedByAnother already separates it. Nothing else reads
---     them yet; a reader owes a line here.
+--     permanent, so namedByAnother already separates it. Every one is read
+--     for its arrivals by a FromAnywhere ref (Game.currentIncarnations and
+--     publicIncarnations, through Game.turnLog ThisGame; CR 400.7j), which a
+--     delayed trigger reads on a later turn (CR 603.7c, Rescue from the
+--     Underworld): lone follows each candidate back through the same log
+--     (Game.departures) and asks whether another object or a stored row names
+--     any earlier id. Nothing else reads them yet; a reader owes a line here.
 --   * TurnRegisters.permanentsAsTurnBegan is keyed by every permanent, but no
 --     choice this turn can change it and it is read only by a Count over the
 --     whole record, so what two candidates' entries say cannot separate them.
