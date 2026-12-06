@@ -3397,7 +3397,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Starlit Mantle", 1), -- Aquitect's Defenses' entering hexproof
         ("Sentinel's Mark", 1), -- Aquitect's Defenses' entering lifelink
         ("Dreadful Apathy", 1), -- Cooped Up's wording
-        ("Wings of Hubris", 2) -- a stored evasion's class and a delayed sacrifice, the Equipment sacrificed as Carapace's is
+        ("Wings of Hubris", 2), -- a stored evasion's class and a delayed sacrifice, the Equipment sacrificed as Carapace's is
+        ("Ephara's Enlightenment", 1) -- an entering trigger putting a counter on its host
       ]
     -- The rejected side, which the sweep above cannot show while the pool has no
     -- offender: the same atom planted in a SPELL's target slot -- the position a
