@@ -97,7 +97,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.16a / 118.8 / 700.2: sacrificing another creature gives Cartel Aristocrat protection from the colour its controller chooses until end of turn",
+  "description": "CR 702.16a / 602.2: sacrificing another creature gives Cartel Aristocrat protection from the colour its controller chooses until end of turn",
   "note": "Alice sacrifices her Bears and chooses red: bob's Shock, red and untapped-mana ready, cannot target the Aristocrat.",
   "timeline": [
     {

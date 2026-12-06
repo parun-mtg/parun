@@ -83,7 +83,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 701.17a / 121.1: Coerced Confession's controller draws a card for each creature card put into the target player's graveyard this way",
-  "note": "Bob's top five are Grizzly Bears, Hill Giant, Island, Shock and a second Bears: the first four are milled (two creature cards), so alice draws her top two, a Forest and a Plains, and not the three a count of every Bears would give.",
+  "note": "Bob's top five are Grizzly Bears, Hill Giant, Island, Shock and a second Bears: the first four are milled (two creature cards), so alice draws her top two cards, a Forest and a Plains, and the fifth card stays in his library.",
   "timeline": [
     {
       "do": {
