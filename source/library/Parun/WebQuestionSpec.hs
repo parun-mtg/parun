@@ -800,23 +800,30 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let rerolled = shown (Prompt.ChooseDieResult alice S.alice Nothing ((2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 2], [1]) :| [(2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 2], [2])]))
     Spec.assertBool s (button "2 (you rolled 2; from the roll's reroll 1)" rerolled && button "2 (you rolled 2; from the roll's reroll 2)" rerolled) "CR 706.6 results alike but for the reroll each carries"
 
-  Spec.it s "options the seat can't tell apart share one button, which picks the next" $ do
+  Spec.it s "options the seat can't tell apart share a stepper, whose plus picks the next and whose minus reaches none" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (one, g1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
-        (two, gs) = S.addPermanent bears S.alice g1
-        request = (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) {Request.question = Question.MkQuestion S.alice (Text.pack "DeclareAttackers") (R.Array [PromptOffer.object Protocol.namer one, PromptOffer.object Protocol.namer two]) Nothing Nothing}
-        tap picked label = let view = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked} in Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
-    Spec.assertEqWith s "first" (tap Set.empty "Your Grizzly Bears 2/2 \x00d7\&2") (Just (Question.Web.MkToggle 0 0))
-    Spec.assertEqWith s "then the next" (tap (Set.singleton (0, 0)) "1 of Your Grizzly Bears 2/2 \x00d7\&2") (Just (Question.Web.MkToggle 0 1))
-    -- The minus reaches none from either count, every attacker being room.
-    let fewer picked = let view = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked} in Html.search (\node -> Html.spoken node == Text.pack "One fewer Your Grizzly Bears 2/2 \x00d7\&2") view >>= \path -> Html.handler (Text.pack "click") path view
+        (two, g2) = S.addPermanent bears S.alice g1
+        (three, gs) = S.addPermanent bears S.alice g2
+        request = (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) {Request.question = Question.MkQuestion S.alice (Text.pack "DeclareAttackers") (R.Array (fmap (PromptOffer.object Protocol.namer) [one, two, three])) Nothing Nothing}
+        page picked = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked}
+        named = "Your Grizzly Bears 2/2 \x00d7\&3"
+        click said picked = Html.search (\node -> Html.spoken node == Text.pack (said <> named)) (page picked) >>= \path -> Html.handler (Text.pack "click") path (page picked)
         down picked =
-          fewer picked >>= \event -> case Question.Web.step Wording.unnamed request picked event Text.empty of
+          click "One fewer " picked >>= \event -> case Question.Web.step Wording.unnamed request picked event Text.empty of
             Question.Web.MkPicking now -> Just now
             _ -> Nothing
-    Spec.assertEqWith s "no minus before a pick" (fewer Set.empty) Nothing
-    Spec.assertEqWith s "from one, none" (down (Set.singleton (0, 0))) (Just Set.empty)
-    Spec.assertEqWith s "from two, one, then none" (down (Set.fromList [(0, 0), (0, 1)]) >>= down) (Just Set.empty)
+        counted picked = fmap Html.content (Html.elements (Text.pack "output") (page picked))
+        every :: Set.Set (Natural.Type.Natural, Natural.Type.Natural)
+        every = Set.fromList [(0, 0), (0, 1), (0, 2)]
+    Spec.assertEqWith s "plus, the first" (click "One more " Set.empty) (Just (Question.Web.MkToggle 0 0))
+    Spec.assertEqWith s "then the next" (click "One more " (Set.singleton (0, 0))) (Just (Question.Web.MkToggle 0 1))
+    Spec.assertEqWith s "the count between" (counted (Set.fromList [(0, 0), (0, 2)])) [Text.pack "2"]
+    Spec.assertBool s (Maybe.isJust (Html.search (\node -> Html.spoken node == Text.pack named) (page (Set.singleton (0, 0))))) "the row named alike whatever is picked"
+    Spec.assertEqWith s "minus, the last picked" (click "One fewer " (Set.fromList [(0, 0), (0, 2)])) (Just (Question.Web.MkToggle 0 2))
+    Spec.assertEqWith s "no minus before a pick" (click "One fewer " Set.empty) Nothing
+    Spec.assertEqWith s "from three, two, one, then none" (down every >>= down >>= down) (Just Set.empty)
+    Spec.assertEqWith s "no plus once every attacker is picked" (click "One more " every) Nothing
     Spec.assertBool s (Text.isInfixOf (Text.pack "aria-keyshortcuts=\"A\" data-pending=\"Attacking\x2026\">Attack with all</button>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "A attacks with all"
     let alone = request {Request.question = (Request.question request) {Question.offer = R.Array [PromptOffer.object Protocol.namer one]}}
         attackAll = Html.labelled (Text.pack "button") (Text.pack "Attack with all") (Question.Web.view Wording.unnamed alone Question.Web.blank)
@@ -835,17 +842,19 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "and picks nothing" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (on "read")) (Just (Question.Web.MkPicking Set.empty))
     Spec.assertBool s (Text.isInfixOf (Text.pack "data-read=\"\"") (Html.toText view)) "the tile is marked for page.js"
 
-  Spec.it s "a shared button at the group's most drops a pick, and Start over drops them all" $ do
+  Spec.it s "a shared stepper's plus stops at the group's most, its minus reaching none, and Start over drops them all" $ do
     forest <- S.printingOf s registry "Forest"
     let (one, g1) = S.addObjectIn Zone.Library forest S.alice (Setup.emptyGame S.bothPlayers)
         (two, g2) = S.addObjectIn Zone.Library forest S.alice g1
         (three, gs) = S.addObjectIn Zone.Library forest S.alice g2
         request = requestFor gs (Prompt.Search (Decider.MkDecider S.alice) S.alice [one, two, three] 1)
-        tap picked label = let view = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked} in Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
-    Spec.assertEqWith s "first" (tap Set.empty "Forest \x00d7\&3") (Just (Question.Web.MkToggle 0 0))
-    Spec.assertEqWith s "then dropped" (tap (Set.singleton (0, 0)) "1 of Forest \x00d7\&3") (Just (Question.Web.MkToggle 0 0))
-    Spec.assertEqWith s "over the most, dropped" (tap (Set.fromList [(0, 0), (0, 1)]) "2 of Forest \x00d7\&3") (Just (Question.Web.MkToggle 0 1))
-    Spec.assertEqWith s "start over" (tap (Set.singleton (0, 0)) "Start over") (Just Question.Web.MkClear)
+        page picked = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked}
+        click said picked = Html.search (\node -> Html.spoken node == Text.pack said) (page picked) >>= \path -> Html.handler (Text.pack "click") path (page picked)
+    Spec.assertEqWith s "plus, the first" (click "One more Forest \x00d7\&3" Set.empty) (Just (Question.Web.MkToggle 0 0))
+    Spec.assertEqWith s "no plus at the most" (click "One more Forest \x00d7\&3" (Set.singleton (0, 0))) Nothing
+    Spec.assertEqWith s "minus, it" (click "One fewer Forest \x00d7\&3" (Set.singleton (0, 0))) (Just (Question.Web.MkToggle 0 0))
+    Spec.assertEqWith s "over the most, minus drops the last" (click "One fewer Forest \x00d7\&3" (Set.fromList [(0, 0), (0, 1)])) (Just (Question.Web.MkToggle 0 1))
+    Spec.assertEqWith s "start over" (click "Start over" (Set.singleton (0, 0))) (Just Question.Web.MkClear)
 
   Spec.it s "CR 701.23b a search over a long library picks through a box filtering the cards, those picked kept in view" $ do
     let names = ["Shock", "Llanowar Elves", "Giant Growth", "Counterspell", "Dark Ritual", "Serra Angel", "Shivan Dragon", "Air Elemental", "Craw Wurm", "Demonic Tutor", "Wrath of God", "Disenchant", "Healing Salve", "Ancestral Recall", "Sol Ring", "Giant Spider", "Hill Giant", "Grizzly Bears", "Plains", "Island", "Mountain", "Forest", "Black Knight", "White Knight", "Pacifism", "Terror", "Unsummon"] <> replicate 4 "Swamp"
@@ -864,7 +873,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "data-enter=\"combo-first\"") (Html.toText (page Set.empty "tutor")) && Text.isInfixOf (Text.pack "id=\"combo-first\"") (Html.toText (page Set.empty "tutor"))) "Enter takes the match"
     Spec.assertEqWith s "filtered out" (tap Set.empty "tutor" "Shock") Nothing
     Spec.assertEqWith s "picked, kept in view" (tap (Set.singleton (0, Int.toNaturalSaturating shock)) "tutor" "\x2713 Shock") (Just (Question.Web.MkToggle 0 (Int.toNaturalSaturating shock)))
-    Spec.assertEqWith s "alike cards share a button" (tap Set.empty "swa" "Swamp \x00d7\&4") (Just (Question.Web.MkToggle 0 (Int.toNaturalSaturating (Maybe.fromMaybe 0 (List.elemIndex "Swamp" sorted)))))
+    Spec.assertEqWith s "alike cards share a stepper" (Html.search (\node -> Html.spoken node == Text.pack "One more Swamp \x00d7\&4") (page Set.empty "swa") >>= \path -> Html.handler (Text.pack "click") path (page Set.empty "swa")) (Just (Question.Web.MkToggle 0 (Int.toNaturalSaturating (Maybe.fromMaybe 0 (List.elemIndex "Swamp" sorted)))))
+    Spec.assertBool s (Text.isInfixOf (Text.pack "aria-label=\"One more Swamp \x00d7\&4\" id=\"combo-first\"") (Html.toText (page Set.empty "swa"))) "Enter takes a shared match's plus"
 
   Spec.it s "CR 701.20e cards to choose from are listed by name, or as looked at where they were, and the list says which" $ do
     printings <- traverse (S.printingOf s registry) ["Shock", "Air Elemental", "Mountain"]
@@ -1290,8 +1300,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         alike = search ["Forest", "Forest"] 2
     -- The check mark is drawn, not spoken.
     Spec.assertEqWith s "choose many" (pressed distinct (picking distinct [Question.Web.MkToggle 0 0])) [(Text.pack "Forest", on), (Text.pack "Plains", off)]
-    Spec.assertEqWith s "some of a shared button" (pressed alike (picking alike [Question.Web.MkToggle 0 0])) [(Text.pack "1 of Forest \x00d7\&2", Text.pack "mixed")]
-    Spec.assertEqWith s "all of a shared button" (pressed alike (picking alike [Question.Web.MkToggle 0 0, Question.Web.MkToggle 0 1])) [(Text.pack "2 of Forest \x00d7\&2", on)]
+    Spec.assertEqWith s "a shared stepper is not pressed" (pressed alike (picking alike [Question.Web.MkToggle 0 0])) []
     let triggers = asking (Text.pack "OrderTriggers") (R.Array [R.Object [(Text.pack "source", R.Text (Text.pack "$1"))], R.Object [(Text.pack "source", R.Text (Text.pack "$2"))]])
     Spec.assertEqWith s "ordering" (fmap snd (pressed triggers (picking triggers [Question.Web.MkToggle 0 1]))) [off, on]
     Spec.assertBool s (any (\(label, state) -> state == on && Text.isPrefixOf (Text.pack "1. ") label) (pressed triggers (picking triggers [Question.Web.MkToggle 0 1]))) "placed first"

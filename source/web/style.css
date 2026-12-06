@@ -3788,7 +3788,14 @@ details.pile[open] {
   flex-wrap: nowrap;
 }
 
-/* A long amount row's minus, the amount, and plus (Question.stepper). */
+/* Options you can't tell apart: their label and a stepper counting those
+   picked, the whole width of the options (Question.toggles). */
+.amount-row.shared {
+  grid-column: 1 / -1;
+}
+
+/* A long amount row's or a shared row's minus, what it steps, and plus
+   (Question.stepper). */
 .stepper {
   display: inline-flex;
   align-items: center;
