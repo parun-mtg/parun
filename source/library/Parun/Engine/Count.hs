@@ -175,7 +175,8 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         -- the fold hands snapshotView the same reader the zone arm uses.
         --
         -- CastWindow.ThisGame reaches back past the log to the finished
-        -- turns' casts (Game.castsThisGame).
+        -- turns' casts (Game.castsThisGame), and CardArrivedIn's `turn` names
+        -- the turn's log it reads (Game.turnLog).
         Scope.InHistory shape ->
           let logged = case shape of
                 -- Nothing for an evaluation aimed at no object, or at one whose cast
@@ -184,6 +185,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 EventShape.SpellCast CastWindow.OtherThanEvaluated -> List.filter (not . isEvaluatedCast) thisTurn
                 EventShape.SpellCast CastWindow.ThisGame -> fmap GameEvent.SpellCast (Foldable.toList (Game.castsThisGame gs))
                 EventShape.AttackerDeclared AttackWindow.ThisCombat -> fmap GameEvent.AttackerDeclared (declaredThisCombat gs)
+                EventShape.CardArrivedIn arrival -> fmap LoggedEvent.event (Foldable.toList (Game.turnLog (CardArrivedIn.turn arrival) (Filter.perspective context) gs))
                 _ -> thisTurn
               thisTurn = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
               isEvaluatedCast event = Maybe.isJust (Filter.evaluated context) && fmap SpellWasCast.spell (Game.castOf event) == Filter.evaluated context
