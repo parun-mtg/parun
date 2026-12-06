@@ -1,0 +1,31 @@
+{
+  "description": "CR 702.6a / 509.1b Prowler's Helm, equipped to a creature, lets only Walls block it",
+  "note": "Equipped Grizzly Bears can't be blocked by Savannah Lions but can by Wall of Wood; the unequipped Hill Giant beside it is blocked by the Lions.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "CC",
+        "battlefield": [{ "card": "Prowler's Helm", "label": "helm" }, { "card": "Grizzly Bears", "label": "gb", "ready": true }, { "card": "Hill Giant", "label": "hg", "ready": true }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{ "card": "Wall of Wood", "label": "wall" }, { "card": "Savannah Lions", "label": "sl" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$helm", "targets": ["$gb"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "AttachedTo", "object": "$helm", "is": "$gb" } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$gb", "$hg"] } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "refuse": { "Block": { "$sl": ["$gb"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": { "$wall": ["$gb"], "$sl": ["$hg"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "Blockers": { "attacker": "$gb", "blockers": ["$wall"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "Blockers": { "attacker": "$hg", "blockers": ["$sl"] } } }
+  ]
+}

@@ -1,32 +1,8 @@
 {
-  "description": "CR 508.1m / 603.2 / 702.9a When Cavalry Pegasus attacks, each attacking Human gains flying until end of turn",
-  "note": "The attacking Elite Vanguard (a Human) gains flying; the attacking Grizzly Bears (no Human) and alice's Elite Vanguard kept home do not.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Cavalry Pegasus",
@@ -48,10 +24,7 @@
             "label": "gb",
             "ready": true
           }
-        ]
-      },
-      {
-        "name": "bob",
+        ],
         "library": [
           {
             "card": "Island"
@@ -71,84 +44,125 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 508.1m / 603.2 / 702.9a When Cavalry Pegasus attacks, each attacking Human gains flying until end of turn",
+  "note": "The attacking Elite Vanguard (a Human) gains flying; the attacking Grizzly Bears (no Human) and alice's Elite Vanguard kept home do not.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$cp",
           "$ev",
           "$gb"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "$ev",
+          "count": 1,
           "keyword": {
             "type": "Flying"
           },
-          "count": 1
+          "object": "$ev"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "$gb",
+          "count": 0,
           "keyword": {
             "type": "Flying"
           },
-          "count": 0
+          "object": "$gb"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "$home",
+          "count": 0,
           "keyword": {
             "type": "Flying"
           },
-          "count": 0
+          "object": "$home"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 2,
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$cp"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$ev"
+        }
+      },
+      "player": "alice",
       "step": "Upkeep",
-      "player": "alice",
-      "check": {
-        "Keywords": {
-          "object": "$ev",
-          "keyword": {
-            "type": "Flying"
-          },
-          "count": 0
-        }
-      }
+      "turn": 2
     }
   ]
 }

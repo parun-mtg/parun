@@ -60,7 +60,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 602.2 / 701.22a Stormcaller of Keranos's {1}{U} ability scries 1",
-  "note": "The scry asks alice about her top card, the Forest, which she puts on the bottom.",
+  "note": "The scry asks alice about her top card, the Forest, which she keeps on top.",
   "timeline": [
     {
       "do": {

@@ -1,6 +1,6 @@
 {
   "description": "CR 603.6a / 603.4 Lagonna-Band Elder's enters trigger gains 3 life only if you control an enchantment",
-  "note": "bob, not alice, controls Glorious Anthem as Lagonna-Band Elder enters, so the trigger's condition fails and alice gains nothing; the twin scenario gives alice the Anthem.",
+  "note": "bob, not alice, controls Glorious Anthem as Lagonna-Band Elder enters, so the trigger's condition fails: nothing goes on the stack and alice gains nothing. The twin scenario gives alice the Anthem.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -84,6 +84,17 @@
       "step": "PrecombatMain",
       "player": "alice",
       "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": []
+        }
+      }
     },
     {
       "turn": 1,

@@ -1,42 +1,14 @@
 {
-  "description": "CR 115.1a / 701.8a Dark Betrayal destroys target black creature",
-  "note": "bob's green Grizzly Bears is refused as a target; of his two black creatures the targeted Walking Corpse is destroyed and the Bog Imp stays.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "hand": [
           {
             "card": "Dark Betrayal",
             "label": "db"
           }
         ],
-        "manaPool": "B"
-      },
-      {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -57,6 +29,10 @@
             "card": "Island"
           }
         ],
+        "manaPool": "B",
+        "name": "alice"
+      },
+      {
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -70,14 +46,36 @@
             "card": "Bog Imp",
             "label": "bi"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 115.1a / 701.8a Dark Betrayal destroys target black creature",
+  "note": "bob's green Grizzly Bears is refused as a target; of his two black creatures the targeted Walking Corpse is destroyed and the Bog Imp stays.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
@@ -86,12 +84,11 @@
             "$gb"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$db",
@@ -99,52 +96,55 @@
             "$wc"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Graveyard",
           "card": "Walking Corpse",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Bog Imp",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Grizzly Bears",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

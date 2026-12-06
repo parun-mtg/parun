@@ -1,12 +1,24 @@
 {
-  "description": "CR 613.4c / 701.19a / 119.3 Boon of Erebos gives target creature +2/+0, regenerates it, and its caster loses 2 life",
-  "note": "bob bolts alice's untargeted Savannah Lions first, which dies (the shield is the Bears' alone), then her targeted Grizzly Bears, which regenerates tapped as a 4/2. alice goes to 18; bob stays at 17.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "gb"
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "sl"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Boon of Erebos",
+            "label": "boon"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -27,26 +39,20 @@
             "card": "Island"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Grizzly Bears",
-            "label": "gb"
-          },
-          {
-            "card": "Savannah Lions",
-            "label": "sl"
-          }
-        ],
-        "hand": [
-          {
-            "card": "Boon of Erebos",
-            "label": "boon"
-          }
-        ],
-        "manaPool": "B"
+        "manaPool": "B",
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "b1"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "b2"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -68,25 +74,16 @@
           }
         ],
         "life": 17,
-        "hand": [
-          {
-            "card": "Lightning Bolt",
-            "label": "b1"
-          },
-          {
-            "card": "Lightning Bolt",
-            "label": "b2"
-          }
-        ],
-        "manaPool": "RR"
+        "manaPool": "RR",
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 613.4c / 701.19a / 119.3 Boon of Erebos gives target creature +2/+0, regenerates it, and its caster loses 2 life",
+  "note": "bob bolts alice's untargeted Savannah Lions first, which dies (the shield is the Bears' alone), then her targeted Grizzly Bears, which regenerates tapped as a 4/2. alice goes to 18; bob stays at 17.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$boon",
@@ -94,58 +91,58 @@
             "$gb"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 18
+          "life": 18,
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$gb",
           "power": 4,
           "toughness": 2
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 17
+          "life": 17,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Cast": {
           "object": "$b1",
@@ -153,18 +150,18 @@
             "$sl"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Cast": {
           "object": "$b2",
@@ -172,61 +169,64 @@
             "$gb"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Graveyard",
           "card": "Savannah Lions",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Grizzly Bears",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "Tapped": {
           "object": "$gb",
           "tapped": true
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$gb",
-          "damage": 0
+          "damage": 0,
+          "object": "$gb"
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     }
   ]
 }

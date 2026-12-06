@@ -1,32 +1,8 @@
 {
-  "description": "CR 601.2c / 613.4c / 702.15a Cutthroat Maneuver gives each of up to two target creatures +1/+1 and lifelink until end of turn",
-  "note": "Targets alice's Grizzly Bears and bob's Hill Giant; alice's Savannah Lions, untargeted, gets neither.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -43,10 +19,6 @@
             "label": "cm"
           }
         ],
-        "manaPool": "BBBB"
-      },
-      {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -67,20 +39,45 @@
             "card": "Island"
           }
         ],
+        "manaPool": "BBBB",
+        "name": "alice"
+      },
+      {
         "battlefield": [
           {
             "card": "Hill Giant",
             "label": "hg"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 601.2c / 613.4c / 702.15a Cutthroat Maneuver gives each of up to two target creatures +1/+1 and lifelink until end of turn",
+  "note": "Targets alice's Grizzly Bears and bob's Hill Giant; alice's Savannah Lions, untargeted, gets neither.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$cm",
@@ -89,91 +86,94 @@
             "$hg"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$gb",
           "power": 3,
           "toughness": 3
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$hg",
           "power": 4,
           "toughness": 4
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$sl",
           "power": 2,
           "toughness": 1
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "$gb",
+          "count": 1,
           "keyword": {
             "type": "Lifelink"
           },
-          "count": 1
+          "object": "$gb"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "$hg",
+          "count": 1,
           "keyword": {
             "type": "Lifelink"
           },
-          "count": 1
+          "object": "$hg"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "$sl",
+          "count": 0,
           "keyword": {
             "type": "Lifelink"
           },
-          "count": 0
+          "object": "$sl"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

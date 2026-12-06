@@ -1,32 +1,8 @@
 {
-  "description": "CR 602.1a / 701.21a / 120.3e Flamecast Wheel's {5}, {T}, sacrifice ability deals 3 damage to target creature",
-  "note": "A tapped Wheel cannot be activated. The untapped one is sacrificed and marks 3 damage on bob's Giant Spider, a 2/4 that survives; his Grizzly Bears is untouched.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Flamecast Wheel",
@@ -38,10 +14,6 @@
             "label": "fw"
           }
         ],
-        "manaPool": "CCCCC"
-      },
-      {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -62,6 +34,10 @@
             "card": "Island"
           }
         ],
+        "manaPool": "CCCCC",
+        "name": "alice"
+      },
+      {
         "battlefield": [
           {
             "card": "Giant Spider",
@@ -71,14 +47,36 @@
             "card": "Grizzly Bears",
             "label": "gb"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 602.1a / 701.21a / 120.3e Flamecast Wheel's {5}, {T}, sacrifice ability deals 3 damage to target creature",
+  "note": "A tapped Wheel cannot be activated. The untapped one is sacrificed and marks 3 damage on bob's Giant Spider, a 2/4 that survives; his Grizzly Bears is untouched.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Activate": {
@@ -87,12 +85,11 @@
             "$gs"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
           "object": "$fw",
@@ -100,61 +97,64 @@
             "$gs"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Graveyard",
           "card": "Flamecast Wheel",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$gs",
-          "damage": 3
+          "damage": 3,
+          "object": "$gs"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$gb",
-          "damage": 0
+          "damage": 0,
+          "object": "$gb"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Flamecast Wheel",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

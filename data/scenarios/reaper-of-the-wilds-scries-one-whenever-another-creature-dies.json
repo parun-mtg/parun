@@ -1,0 +1,34 @@
+{
+  "description": "CR 603.6c / 603.10a / 700.4 / 701.22a Reaper of the Wilds scries 1 whenever another creature dies, but not when it dies itself",
+  "note": "Lightning Bolt kills bob's Grizzly Bears: one scry, and alice bottoms her Forest. Asphyxiate then destroys the Reaper itself, its only legal target, and no scry follows (an unscheduled one would fail the run); the Bolt reaching the graveyard is no creature dying.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "RBBB",
+        "battlefield": [{ "card": "Reaper of the Wilds", "label": "rw" }],
+        "hand": [{ "card": "Lightning Bolt", "label": "bolt" }, { "card": "Asphyxiate", "label": "as" }],
+        "library": [{ "card": "Forest", "label": "top" }, { "card": "Mountain", "label": "second" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{ "card": "Grizzly Bears", "label": "gb" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$bolt", "targets": ["$gb"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["trigger of $rw"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseScry", "with": [["$top"], []] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Library", "is": ["$second", "Island", "Island#2", "Island#3", "Island#4", "Forest"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$as" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Reaper of the Wilds", "count": 1, "player": "alice", "zone": "Graveyard" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": [] } } }
+  ]
+}

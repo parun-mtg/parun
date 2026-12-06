@@ -1,12 +1,18 @@
 {
-  "description": "CR 115.1a / 701.8a / 701.22a Artisan's Sorrow destroys target artifact or enchantment, then scries 2",
-  "note": "bob's Grizzly Bears is refused as a target. One Sorrow destroys one of bob's two Ornithopters (artifact), the other his Glorious Anthem (enchantment). The first scry sees the Forest and the Mountain and bottoms the Forest; the second sees the Mountain and the Plains and keeps both, the Plains on top.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "hand": [
+          {
+            "card": "Artisan's Sorrow",
+            "label": "s1"
+          },
+          {
+            "card": "Artisan's Sorrow",
+            "label": "s2"
+          }
+        ],
         "library": [
           {
             "card": "Forest",
@@ -33,20 +39,28 @@
             "card": "Island"
           }
         ],
-        "hand": [
-          {
-            "card": "Artisan's Sorrow",
-            "label": "s1"
-          },
-          {
-            "card": "Artisan's Sorrow",
-            "label": "s2"
-          }
-        ],
-        "manaPool": "GGGGGGGG"
+        "manaPool": "GGGGGGGG",
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Ornithopter",
+            "label": "orn"
+          },
+          {
+            "card": "Glorious Anthem",
+            "label": "ga"
+          },
+          {
+            "card": "Ornithopter",
+            "label": "orn2"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "gb"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -67,31 +81,15 @@
             "card": "Island"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Ornithopter",
-            "label": "orn"
-          },
-          {
-            "card": "Glorious Anthem",
-            "label": "ga"
-          },
-          {
-            "card": "Ornithopter",
-            "label": "orn2"
-          },
-          {
-            "card": "Grizzly Bears",
-            "label": "gb"
-          }
-        ]
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 115.1a / 701.8a / 701.22a Artisan's Sorrow destroys target artifact or enchantment, then scries 2",
+  "note": "bob's Grizzly Bears is refused as a target. One Sorrow destroys one of bob's two Ornithopters (artifact), the other his Glorious Anthem (enchantment). The first scry sees the Forest and the Mountain and bottoms the Forest; the second sees the Mountain and the Plains and keeps both, the Plains on top.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
@@ -100,12 +98,11 @@
             "$gb"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$s1",
@@ -113,18 +110,18 @@
             "$orn"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseScry",
@@ -137,30 +134,27 @@
             ]
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Graveyard",
           "card": "Ornithopter",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Library",
           "is": [
             "Mountain",
             "$third",
@@ -169,14 +163,17 @@
             "Island#3",
             "Island#4",
             "Forest"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$s2",
@@ -184,18 +181,18 @@
             "$ga"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseScry",
@@ -207,17 +204,14 @@
             ]
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Library",
           "is": [
             "Plains",
             "Mountain",
@@ -226,48 +220,54 @@
             "Island#3",
             "Island#4",
             "Forest"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Graveyard",
           "card": "Glorious Anthem",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Grizzly Bears",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Ornithopter",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
