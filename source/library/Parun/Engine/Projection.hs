@@ -1868,7 +1868,8 @@ withCharacteristicsOf object gs context =
           Filter.sourceDealtDamage = Count.dealtDamageTo object gs,
           Filter.sourceDealtDamageEarlier = Count.dealtDamageEarlier object gs,
           Filter.sourceCrewed = Count.crewedThisTurn object gs,
-          Filter.sourceBefore = Count.departedAs gs object
+          Filter.sourceBefore = Count.departedAs gs object,
+          Filter.sourceBlocked = foldMap Filter.blocked view
         }
 
 -- The source's measures a Filter.Measures OfSource operand reads, off its
