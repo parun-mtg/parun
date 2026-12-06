@@ -1,0 +1,182 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Graverobber Spider",
+            "label": "s"
+          },
+          {
+            "card": "Swamp",
+            "label": "l0",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l2",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l3",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l4",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l5",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l6",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "l7",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Grizzly Bears"
+          },
+          {
+            "card": "Grizzly Bears"
+          },
+          {
+            "card": "Grizzly Bears"
+          },
+          {
+            "card": "Shock"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 602.5b, 611.2a: Graverobber Spider pumps by the creature cards in its controller's graveyard and activates once each turn",
+  "note": "Three creature cards (and a Shock) are in Alice's graveyard: +3/+3 for {3}{B}, 5/7 until end of turn. A second activation the same turn is refused.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "mana": [
+            "$l0",
+            "$l1",
+            "$l2",
+            "$l3",
+            null
+          ],
+          "object": "$s"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$s",
+          "power": 5,
+          "toughness": 7
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "mana": [
+            "$l4",
+            "$l5",
+            "$l6",
+            "$l7",
+            null
+          ],
+          "object": "$s"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
