@@ -1490,6 +1490,19 @@ chosenForOthers = SlotName.MkSlotName (Text.pack "thoseChosenForOthers")
 attackingCreatures :: SlotName.SlotName
 attackingCreatures = SlotName.MkSlotName (Text.pack "thoseAttackingCreatures")
 
+-- CR 509.3e: the reserved slot under which a count trigger's creatures on the
+-- other side of the block are bound -- Godsend's "one of those creatures".
+-- Stamped by Parun.Engine.Event.Binding.eventBindings off the event that
+-- crossed the floor: the creatures the bearer's creature blocks, or those
+-- blocking it, that the count's Filter admits.
+--
+-- A GROUP (Binding.objects), `attackingCreatures`' reason: named, never
+-- targeted, fixed by the event rather than re-read at resolution, and unordered.
+-- One slot for both roles, so CR 603.1b's AnyOf of "blocks or becomes blocked
+-- by" keeps it (eventBindingSlots intersects).
+blockCreatures :: SlotName.SlotName
+blockCreatures = SlotName.MkSlotName (Text.pack "thoseBlockCreatures")
+
 -- CR 508.3d / 508.3e: the reserved slot under which the player who DECLARED the
 -- attackers is bound. Stamped by Parun.Engine.Event.Binding.eventBindings off
 -- GameEvent.AttackersDeclared and GameEvent.BecameAttacked as the trigger is
@@ -1815,6 +1828,11 @@ setAttackingCreature oid = Map.insert attackingCreature (toObject oid)
 -- slot (CR 508.3b / 508.3c).
 setAttackingCreatures :: Seq.Seq ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setAttackingCreatures oids = Map.insert attackingCreatures (toObjects oids)
+
+-- Bind the counted creatures under the reserved blockCreatures slot (CR
+-- 509.3e).
+setBlockCreatures :: Seq.Seq ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setBlockCreatures oids = Map.insert blockCreatures (toObjects oids)
 
 -- Bind a player under the reserved attackingPlayer slot (CR 508.3d / 508.3e).
 setAttackingPlayer :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding

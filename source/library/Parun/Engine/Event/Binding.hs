@@ -53,6 +53,7 @@ import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockCount as BlockCount
+import qualified Parun.Types.BlockProducer as BlockProducer
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
@@ -592,16 +593,19 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- matched.
   (TriggerCondition.BecomesTargeted c, GameEvent.BecameTarget t) -> becomesTargetedBindings c t
   -- CR 509.3a / 509.3e on the blocking side: Super-Soldier Serum's "it" is the
-  -- blocker. The attackers ride the event but go unbound: no printing names them.
+  -- blocker. Under CR 509.3a the attackers go unbound: no printing names them.
   --
   -- The pairwise count reads the other event, so it stamps nothing here, which
   -- keeps a pairwise branch of CR 603.1b's AnyOf from naming its own blocker.
   -- CR 603.2c: a OneOrMore batch binds nothing: Neyith of the Dire Hunt's
   -- payload names none of the creatures.
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger _ _ _ Batching.OneOrMore _), _) -> Map.empty
-  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker _ count _ _), GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _)) -> case count of
+  -- CR 509.3e's count names the creatures it counted too, Godsend's "those
+  -- creatures" (Binding.blockCreatures): the ones on the other side that its
+  -- Filter admits, as the event left them.
+  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker _ count _ _), GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker blocked)) -> case count of
     BlockCount.Once -> Binding.setBlockingCreature blocker Map.empty
-    BlockCount.AtLeast {} -> Binding.setBlockingCreature blocker Map.empty
+    BlockCount.AtLeast _ others -> Binding.setBlockingCreature blocker (blockCounted (Projection.sourceContext gs (Just you) bearer) board gs others blocked)
     BlockCount.EachCreature _ -> Map.empty
   -- CR 509.3b's "that creature": the ATTACKER on the very same declaration, which
   -- Loyal Sentry's payload destroys. CR 509.3d's "that creature": the blocker,
@@ -634,10 +638,15 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- already. Without the second the trigger fires with an empty binding map,
   -- which is why Parun.ZoneTriggerSpec's representativeEvents lists BOTH. The
   -- defending player goes unbound, since the arrival does not carry one.
-  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ _) _ _), GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker _ _)) ->
-    Binding.setAttackingCreature attacker Map.empty
-  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ _) _ _), GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.attacker = attacker})) ->
-    Binding.setAttackingCreature attacker Map.empty
+  -- The arrival's blockers are the ones before it and itself, or on the effect
+  -- road the producer's whole set after the change.
+  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _), GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker _ blockers)) ->
+    Binding.setAttackingCreature attacker (blockCounted (Projection.sourceContext gs (Just you) bearer) board gs others blockers)
+  (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _), GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.attacker = attacker, BecameBlocking.blocker = blocker, BecameBlocking.producer = producer, BecameBlocking.blockersBefore = before})) ->
+    let after = case producer of
+          BlockProducer.ByEffect whole -> whole
+          _ -> Set.insert blocker before
+     in Binding.setAttackingCreature attacker (blockCounted (Projection.sourceContext gs (Just you) bearer) board gs others after)
   -- CR 701.3a's "that creature" read from the ATTACHMENT: the host the bearer
   -- went onto, which Enormous Energy Blade taps. A Host end has no arm here at
   -- all, and the two together are the pair -- whichever end of rule
@@ -1083,19 +1092,25 @@ batchBindings (first :| rest) =
 admittedAt :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> Bool
 admittedAt context board gs oid f = maybe False (\view -> Filter.matches context view f) (postEventView board gs oid)
 
+-- CR 509.3e: the other side's creatures a count trigger's Filter admits,
+-- read as admittedAt reads them, under Binding.blockCreatures.
+blockCounted :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Set.Set ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding
+blockCounted context board gs others oids = Binding.setBlockCreatures (Seq.fromList (filter (\oid -> admittedAt context board gs oid others) (Set.toAscList oids))) Map.empty
+
 -- CR 509.3: the slots eventBindings stamps for a block trigger. The blocker for
 -- CR 509.3a / 509.3e's blocking side (Super-Soldier Serum's "it"), the other
 -- creature for CR 509.3b / 509.3d (Loyal Sentry's attacker, flanking's
 -- blocker), the attacker and CR 508.5's defending player for CR 509.3c
 -- (afflict), and the attacker alone for CR 509.3e's attacking side (Seifer,
--- Balamb Rival), whose arrivals carry no defending player.
+-- Balamb Rival), whose arrivals carry no defending player. Both CR 509.3e
+-- sides add the creatures counted (Godsend's "those creatures").
 blockSlots :: BlockRole.BlockRole -> BlockCount.BlockCount -> Set.Set SlotName.SlotName
 blockSlots role count = case (role, count) of
   (BlockRole.Blocker, BlockCount.Once) -> Set.singleton Binding.blockingCreature
-  (BlockRole.Blocker, BlockCount.AtLeast {}) -> Set.singleton Binding.blockingCreature
+  (BlockRole.Blocker, BlockCount.AtLeast {}) -> Set.fromList [Binding.blockingCreature, Binding.blockCreatures]
   (BlockRole.Blocker, BlockCount.EachCreature _) -> Set.singleton Binding.blockedCreature
   (BlockRole.Attacker, BlockCount.Once) -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
-  (BlockRole.Attacker, BlockCount.AtLeast {}) -> Set.singleton Binding.attackingCreature
+  (BlockRole.Attacker, BlockCount.AtLeast {}) -> Set.fromList [Binding.attackingCreature, Binding.blockCreatures]
   (BlockRole.Attacker, BlockCount.EachCreature _) -> Set.singleton Binding.blockingCreature
 
 -- CR 603.10's first sentence: `oid` as the event's own board sample shows it

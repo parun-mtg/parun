@@ -2639,6 +2639,7 @@ reservedSlots =
       Binding.blockedCreature,
       Binding.attackingCreature,
       Binding.attackingCreatures,
+      Binding.blockCreatures,
       Binding.attackingPlayer,
       Binding.damagersController,
       Binding.combatDamager,
