@@ -18,15 +18,18 @@
           },
           {
             "card": "Savannah Lions",
-            "label": "l1"
+            "label": "l1",
+            "ready": true
           },
           {
             "card": "Savannah Lions",
-            "label": "l2"
+            "label": "l2",
+            "ready": true
           },
           {
             "card": "Savannah Lions",
-            "label": "l3"
+            "label": "l3",
+            "ready": true
           }
         ],
         "hand": [

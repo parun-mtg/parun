@@ -10,7 +10,8 @@
           },
           {
             "card": "Savannah Lions",
-            "label": "l"
+            "label": "l",
+            "ready": true
           }
         ],
         "library": [

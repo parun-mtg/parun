@@ -92,8 +92,7 @@
         "Activate": {
           "ability": 0,
           "mana": [
-            "$i1",
-            null
+            "$i1"
           ],
           "object": "$a"
         }

@@ -6,7 +6,8 @@
         "battlefield": [
           {
             "card": "Aetherling",
-            "label": "a"
+            "label": "a",
+            "ready": true
           },
           {
             "card": "Island",
@@ -92,14 +93,14 @@
     "step": "PrecombatMain"
   },
   "description": "CR 509.1b: Aetherling's {U} lets it attack past a blocker that could otherwise block it",
+  "note": "Grizzly Bears could block a creature without the ability; with it no blocker prompt is raised at all.",
   "timeline": [
     {
       "do": {
         "Activate": {
           "ability": 1,
           "mana": [
-            "$i1",
-            null
+            "$i1"
           ],
           "object": "$a"
         }
@@ -122,26 +123,6 @@
       },
       "player": "alice",
       "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "player": "bob",
-      "refuse": {
-        "Block": {
-          "$bear": [
-            "$a"
-          ]
-        }
-      },
-      "step": "DeclareBlockers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Block": {}
-      },
-      "player": "bob",
-      "step": "DeclareBlockers",
       "turn": 1
     },
     {

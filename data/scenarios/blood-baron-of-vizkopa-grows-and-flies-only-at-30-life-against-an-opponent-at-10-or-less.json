@@ -219,8 +219,7 @@
       "do": {
         "Cast": {
           "mana": [
-            "$m2",
-            null
+            "$m2"
           ],
           "object": "$s2",
           "targets": [

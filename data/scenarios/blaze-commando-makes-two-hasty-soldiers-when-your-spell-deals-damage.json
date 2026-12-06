@@ -98,8 +98,7 @@
       "do": {
         "Cast": {
           "mana": [
-            "$m1",
-            null
+            "$m1"
           ],
           "object": "$shock",
           "targets": [

@@ -6,7 +6,8 @@
         "battlefield": [
           {
             "card": "Savannah Lions",
-            "label": "l"
+            "label": "l",
+            "ready": true
           },
           {
             "card": "Mountain",
@@ -133,8 +134,7 @@
             "$f1",
             "$f2",
             "$f3",
-            "$f4",
-            null
+            "$f4"
           ],
           "object": "$ad",
           "targetsBySlot": {
