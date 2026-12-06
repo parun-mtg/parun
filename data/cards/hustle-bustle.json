@@ -223,7 +223,10 @@
                   },
                   {
                     "type": "TurnFaceUp",
-                    "value": "chosen"
+                    "value": {
+                      "type": "InSlot",
+                      "value": "chosen"
+                    }
                   }
                 ]
               }

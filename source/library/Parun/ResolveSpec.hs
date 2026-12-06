@@ -1041,19 +1041,24 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
       [True, False, False]
   -- CR 608.2d / 609.3: turning face up a slot that names nobody (an up-to-one
   -- choice left empty) is vacuously carried out, never impossible; one naming
-  -- only a face-up permanent is. A regression fence rather than a gameplay
-  -- proof: no "may" in data/cards reaches Effect.TurnFaceUp over a slot that can
-  -- be empty.
+  -- only a face-up permanent is, and one naming a card exiled face down is not
+  -- (CR 406.3). A regression fence rather than a gameplay proof: no "may" in
+  -- data/cards reaches Effect.TurnFaceUp over a slot that can be empty or over
+  -- exile.
   Spec.it s "CR 608.2d turning up a slot naming nobody is never impossible, and a face-up one is" $ do
     forest <- S.printingOf s registry "Forest"
     let (land, gs) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
         slot = SlotName.MkSlotName (Text.pack "chosen")
-        impossible legal = Resolve.effectIsImpossible Feasibility.AsOption land land S.alice legal gs (Effect.TurnFaceUp slot)
+        impossible legal = Resolve.effectIsImpossible Feasibility.AsOption land land S.alice legal gs (Effect.TurnFaceUp (ObjectRef.InSlot slot))
     Spec.assertEqWith
       s
       "CR 608.2d an empty slot is not impossible, a face-up Forest is"
       [impossible Map.empty, impossible (Map.singleton slot (Set.singleton (Recipient.ToObject land)))]
       [False, True]
+    let (exiled, placed) = S.addObjectIn Zone.Exile forest S.alice gs
+        exiledWith down = placed {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = down}) exiled (GameState.objects placed)}
+        impossibleIn board = Resolve.effectIsImpossible Feasibility.AsOption land land S.alice (Map.singleton slot (Set.singleton (Recipient.ToObject exiled))) board (Effect.TurnFaceUp (ObjectRef.InSlot slot))
+    Spec.assertEqWith s "CR 406.3 a card exiled face down is not impossible, one exiled face up is" [impossibleIn (exiledWith True), impossibleIn (exiledWith False)] [False, True]
   -- The control, the same board with three cards in hand: two can go, so the
   -- option is a real one, the pinned pair is discarded and the rider draws.
   Spec.it s "CR 608.2d Thrilling Discovery's discard of two is offered over a three-card hand" $ do

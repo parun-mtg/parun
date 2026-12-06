@@ -1334,7 +1334,7 @@ effectChildren c effect = case effect of
   Effect.Meld (Meld.MkMeld objects result riders) -> fmap Effect.Meld (Meld.MkMeld <$> onObjectRef c objects <*> onMelded c result <*> onEntryRiders c riders)
   Effect.PhaseOut (PhaseOut.MkPhaseOut ref duration phased phasesIn) -> fmap Effect.PhaseOut (PhaseOut.MkPhaseOut <$> onObjectRef c ref <*> traverse (onMoveDuration c) duration <*> traverse (onSlot c) phased <*> pure phasesIn)
   Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown ref characteristics) -> fmap Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown <$> onObjectRef c ref <*> onFaceDown c characteristics)
-  Effect.TurnFaceUp named -> fmap Effect.TurnFaceUp (onSlot c named)
+  Effect.TurnFaceUp ref -> fmap Effect.TurnFaceUp (onObjectRef c ref)
   Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat removed unblocking) -> fmap (\rewritten -> Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat rewritten unblocking)) (onObjectRef c removed)
   Effect.BecomesBlocked named -> fmap Effect.BecomesBlocked (onSlot c named)
   Effect.BlockAttacker ref -> fmap Effect.BlockAttacker (onObjectRef c ref)

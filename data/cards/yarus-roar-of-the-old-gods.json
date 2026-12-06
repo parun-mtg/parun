@@ -235,7 +235,10 @@
                       },
                       {
                         "type": "TurnFaceUp",
-                        "value": "returned"
+                        "value": {
+                          "type": "InSlot",
+                          "value": "returned"
+                        }
                       }
                     ]
                   }
