@@ -1731,7 +1731,8 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
   -- The look shows every card it names, so a choice among them is a later
   -- instruction's, Word of Command's "choose a card from it" reading this slot
   -- from its OfferCast. Named through askingObjects as Reveal's are, for Urza's
-  -- Bauble's "a card at random", which objectRefObjects answers with nothing.
+  -- Bauble's "a card at random" and Deadbridge Chant's "a card at random in
+  -- your graveyard", which objectRefObjects answers with nothing.
   named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
   gs <- State.get
   let lookers = Slots.playerRefPlayers legal resolving source controller gs looker
