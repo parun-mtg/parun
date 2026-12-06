@@ -713,8 +713,9 @@ amountOf cr = case cr of
   CombatRestriction.CantAttackMoreThan {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
--- The Context an affected set of one row is matched through, with that row's
--- amount evaluated into Filter.slotAmount for the EnclosingAmount operand. Read
+-- The Context an affected set (or a pairwise row's blockers) of one row is
+-- matched through, with that row's amount evaluated into Filter.slotAmount for
+-- the EnclosingAmount operand. Read
 -- for the SOURCE, whose controller is CR 109.5's "your", through the same
 -- CR 612.1 text change the affected set gets. Bind it once per row: the number
 -- is one thunk shared by every candidate, and a row no candidate reaches
