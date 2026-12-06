@@ -1,5 +1,5 @@
 {
-  "description": "CR 506.4 / 702.111b Gruul War Chant gives attacking creatures you control +1/+0 and menace",
+  "description": "CR 508.1k / 702.111b Gruul War Chant gives attacking creatures you control +1/+0 and menace",
   "note": "The attacking Bears becomes 3/2 with menace, so one of bob's two Bears cannot block it alone; alice's Hill Giant at home and bob's Bears are unchanged.",
   "board": {
     "active": "alice",

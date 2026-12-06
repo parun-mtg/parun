@@ -1,5 +1,5 @@
 {
-  "description": "CR 603.2 / 118.12a Haazda Snare Squad attacks, alice pays {W}, and bob's target creature taps",
+  "description": "CR 603.2 / 118.12 Haazda Snare Squad attacks, alice pays {W}, and bob's target creature taps",
   "note": "alice's own Hill Giant is no legal target; bob's Hill Giant is, and taps once the {W} is paid.",
   "board": {
     "active": "alice",
