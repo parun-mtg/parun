@@ -3811,6 +3811,7 @@ library
     Parun.Types.TurnRole
     Parun.Types.TurnScope
     Parun.Types.TurnTally
+    Parun.Types.TurnTrait
     Parun.Types.TurnUpEvent
     Parun.Types.TurnUpProcedure
     Parun.Types.TurnUpR

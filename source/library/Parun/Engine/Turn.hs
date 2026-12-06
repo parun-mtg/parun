@@ -44,6 +44,7 @@ import qualified Parun.Types.TurnMarker as TurnMarker
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.TurnTrait as TurnTrait
 
 allPhases :: [Phase.Phase]
 allPhases =
@@ -274,6 +275,12 @@ duringRunningTurn named gs window scope own =
 -- resolved (CR 603.4) during that step's own turn.
 isFirstTurnOfGame :: GameState.GameState -> Bool
 isFirstTurnOfGame gs = TurnRegisters.turnNumber (GameState.turn gs) == 1
+
+-- | CR 103.8 / 500.7: whether the turn running has that trait.
+hasTrait :: TurnTrait.TurnTrait -> GameState.GameState -> Bool
+hasTrait trait gs = case trait of
+  TurnTrait.FirstOfGame -> isFirstTurnOfGame gs
+  TurnTrait.Extra -> Maybe.isJust (TurnRegisters.extraTurnUnderWay (GameState.turn gs))
 
 -- | CR 500.7: how many turns of this kind this player has begun this game.
 turnsBegun :: TurnKind.TurnKind -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural

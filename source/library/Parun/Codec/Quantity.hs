@@ -66,6 +66,7 @@ import qualified Parun.Types.PlayerRef as PlayerRefType
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
+import qualified Parun.Types.TurnTrait as TurnTrait
 import qualified Parun.Types.WhichTurn as WhichTurnType
 import qualified Parun.Types.Zone as ZoneType
 
@@ -139,7 +140,8 @@ codec =
       -- per TurnKind.
       Arm.payload "TurnsBegun" PlayerRef.codec (Quantity.TurnsBegun TurnKind.AnyTurn) (\x -> case x of Quantity.TurnsBegun TurnKind.AnyTurn y -> Just y; _ -> Nothing),
       Arm.payload "ExtraTurnsBegun" PlayerRef.codec (Quantity.TurnsBegun TurnKind.ExtraTurn) (\x -> case x of Quantity.TurnsBegun TurnKind.ExtraTurn y -> Just y; _ -> Nothing),
-      Arm.nullary "IsFirstTurnOfGame" Quantity.IsFirstTurnOfGame,
+      Arm.nullary "IsFirstTurnOfGame" (Quantity.TurnIs TurnTrait.FirstOfGame),
+      Arm.nullary "IsExtraTurn" (Quantity.TurnIs TurnTrait.Extra),
       Arm.payload "PlayerCounters" PlayerCounterTally.codec Quantity.PlayerCounters (\x -> case x of Quantity.PlayerCounters y -> Just y; _ -> Nothing),
       -- CR 700.5's number: a PlayerRef and the colours it is measured to, which
       -- Parun.Types.Devotion holds as a SET so "to black and green" is one reading
@@ -384,7 +386,8 @@ tagOf x = case x of
   Quantity.IsActivePlayer {} -> "IsActivePlayer"
   Quantity.TurnsBegun TurnKind.AnyTurn _ -> "TurnsBegun"
   Quantity.TurnsBegun TurnKind.ExtraTurn _ -> "ExtraTurnsBegun"
-  Quantity.IsFirstTurnOfGame {} -> "IsFirstTurnOfGame"
+  Quantity.TurnIs TurnTrait.FirstOfGame -> "IsFirstTurnOfGame"
+  Quantity.TurnIs TurnTrait.Extra -> "IsExtraTurn"
   Quantity.PlayerCounters {} -> "PlayerCounters"
   Quantity.Devotion {} -> "Devotion"
   Quantity.PartySize {} -> "PartySize"
