@@ -150,6 +150,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
+import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.Emerge as Emerge
@@ -246,6 +247,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Threshold as Threshold
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnWindow as TurnWindow
 import qualified Parun.Types.TypeLine as TypeLine
@@ -1233,7 +1235,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                             tappingOne cost (vid, n) =
                               CandidateCost.MkCandidateCost
                                 (Just (Keyword.Type.Harmonize cost))
-                                (withAdditional cost {Cost.components = Cost.components cost <> [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) (criterion vid) False TapState.Tapped)]})
+                                (withAdditional cost {Cost.components = Cost.components cost <> [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) (criterion vid) Nothing TapState.Tapped)]})
                                 [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)]) 0 Nothing]
                                 False
                                 Nothing
@@ -1284,7 +1286,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                      -- CR 702.81a ADDS to the printed cost rather than
                                      -- replacing it, jump-start's shape below, and
                                      -- names a QUALITY where rule 702.133a names none.
-                                     printed {Cost.components = Cost.components printed <> [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.HasCardType CardType.Land) CardSelection.ByChoice)]}
+                                     printed {Cost.components = Cost.components printed <> [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.HasCardType CardType.Land) CardSelection.ByChoice Nothing)]}
                                  ]
                                else []
                            )
@@ -1295,7 +1297,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                      (Just Keyword.Type.JumpStart)
                                      -- CR 702.133a's cost names no quality -- "discard a
                                      -- card" -- so the criterion admits everything.
-                                     printed {Cost.components = Cost.components printed <> [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CardSelection.ByChoice)]}
+                                     printed {Cost.components = Cost.components printed <> [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CardSelection.ByChoice Nothing)]}
                                  ]
                                else []
                            )
@@ -2057,8 +2059,8 @@ substituteCandidates slots pid oid substitute gs = case substitute of
 -- Prompt.ChooseExilesFromGraveyard for the other.
 substituteComponent :: Keyword.Substitute -> Natural.Type.Natural -> CostComponent.CostComponent Keyword.Type.Keyword
 substituteComponent substitute n = case substitute of
-  Keyword.TapUntapped criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion False TapState.Tapped)
-  Keyword.TapToConvoke criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion False TapState.Tapped)
+  Keyword.TapUntapped criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
+  Keyword.TapToConvoke criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
   Keyword.ExileFromGraveyard criterion -> CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) criterion GraveyardCostDestination.Exile yourGraveyard)
 
 -- The components an offer's substitutes are paid as, `substituteComponent` over
@@ -2767,8 +2769,9 @@ componentStatesHiddenQuality component = case component of
   -- One of the six True-capable arms: CR 701.9a discards from the HAND, CR
   -- 400.2's hidden zone, and the criterion is the rule's stated quality --
   -- Magmatic Insight's "discard a land card" states one, Cathartic Reunion's
-  -- "discard two cards" does not.
-  CostComponent.DiscardCards d -> Filter.statesAQuality (DiscardCards.whichCards d)
+  -- "discard two cards" does not. A shared name states one too (Sphinx of the
+  -- Chimes), a FENCE: its criterion states "nonland" already.
+  CostComponent.DiscardCards d -> Filter.statesAQuality (DiscardCards.whichCards d) || Maybe.isJust (DiscardCards.sharing d)
   -- The second: CR 406.2's exile reads the same hidden hand, so the criterion
   -- decides -- Jhoira of the Ghitu's "a nonland card" states a quality,
   -- Cadaverous Bloom's "a card" does not.
@@ -3648,33 +3651,38 @@ tapPowerGiven keyword pcs pid oid candidate gs =
       counts = foldMap (\k -> Keyword.tapCountsOn paying k (PC.tapCounts pc)) keyword
    in Maybe.fromMaybe 0 (Keyword.tapsCounted counts (PC.power pc) (PC.toughness pc))
 
--- CR 205.3m: a tap candidate's creature types, off its projection -- so a
--- changeling holds every one (CR 702.73a) and a land type none.
-tapCreatureTypes :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Subtype.Type.Subtype
-tapCreatureTypes candidate gs = Set.filter Subtype.isCreatureType (Filter.subtypes (Projection.viewsOf gs candidate))
+-- A cost candidate's values of a trait, off its projection -- so a changeling
+-- holds every creature type (CR 702.73a) and a land type none.
+sharedValuesOf :: Trait.Trait -> ObjectId.ObjectId -> GameState.GameState -> Set.Set DifferingValue.DifferingValue
+sharedValuesOf trait candidate gs = Filter.traitValues trait (Projection.viewsOf gs candidate)
 
--- CR 205.3m: do these permanents hold one creature type in common? False for
--- none at all, since no type is held.
-shareACreatureType :: [ObjectId.ObjectId] -> GameState.GameState -> Bool
-shareACreatureType chosen gs = case fmap (\x -> tapCreatureTypes x gs) chosen of
-  [] -> False
-  first : rest -> not (Set.null (List.foldl' Set.intersection first rest))
+-- Do these objects hold one value of the trait in common (CR 205.3m, 201.2a)?
+-- False for none at all, since no value is held; True where no trait is asked.
+sharesOne :: Maybe Trait.Trait -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
+sharesOne sharing chosen gs = case sharing of
+  Nothing -> True
+  Just trait -> case fmap (\x -> sharedValuesOf trait x gs) chosen of
+    [] -> False
+    first : rest -> not (Set.null (List.foldl' Set.intersection first rest))
 
--- CR 205.3m: the most of these permanents that hold one creature type in
--- common, Parun.Engine.Count's MostSharing Trait.CreatureType over tap candidates.
-largestSharingGroup :: [ObjectId.ObjectId] -> GameState.GameState -> Natural.Type.Natural
-largestSharingGroup candidates gs =
-  Foldable.foldl'
-    max
-    0
-    ( Map.fromListWith
-        (+)
-        ( do
-            candidate <- candidates
-            subtype <- Set.toList (tapCreatureTypes candidate gs)
-            pure (subtype, 1)
-        )
-    )
+-- The most of these candidates a cost may take together: every one where no
+-- trait is asked, else the largest group holding one value in common,
+-- Parun.Engine.Count's MostSharing over cost candidates.
+sharingCount :: Maybe Trait.Trait -> [ObjectId.ObjectId] -> GameState.GameState -> Natural.Type.Natural
+sharingCount sharing candidates gs = case sharing of
+  Nothing -> Natural.length candidates
+  Just trait ->
+    Foldable.foldl'
+      max
+      0
+      ( Map.fromListWith
+          (+)
+          ( do
+              candidate <- candidates
+              value <- Set.toList (sharedValuesOf trait candidate gs)
+              pure (value, 1)
+          )
+      )
 
 -- CR 701.26a: tap one permanent, through Parun.Engine.Event's funnel so that
 -- paying a tap cost is a becomes-tapped event like any other route. Shared by
@@ -3754,15 +3762,22 @@ claimOfGiven board slots pid oid component gs =
         -- `repeatsOf` settles at 1 before any axis matters. Keying it ClaimAxis.Tapping
         -- instead leaves the suite green.
         CostComponent.ReturnThis -> claim (ClaimAxis.Removal Zone.Battlefield) itself 1
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _) ->
-          claim (ClaimAxis.Removal Zone.Hand) (Set.fromList (discardCandidates slots pid oid criterion gs)) n
+        -- One selection of `n` holding a value in common where the cards must share
+        -- one (CR 201.2a), TapPermanents' grouping below. Redundant with
+        -- canPayComponent's arm while no cost states a second hand component beside
+        -- it, Sphinx of the Chimes's scenarios staying green with this one relaxed.
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _ sharing) ->
+          let candidates = discardCandidates slots pid oid criterion gs
+           in case sharing of
+                Just trait -> grouped (ClaimAxis.Removal Zone.Hand) Selection.SharingOne n (\candidate -> Just (sharedValuesOf trait candidate gs)) candidates
+                Nothing -> claim (ClaimAxis.Removal Zone.Hand) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's posture.
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Announced _)) _ _) -> Nothing
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Announced _)) _ _ _) -> Nothing
         -- Nothing: a whole-hand discard is paid by whatever the hand
         -- holds, an empty one included, so it spends nothing another component
         -- could run short of. A FENCE: Slate of Ancestry states no other
         -- component drawing on the hand.
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every _ _) -> Nothing
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every _ _ _) -> Nothing
         CostComponent.DiscardThis _ -> claim (ClaimAxis.Removal Zone.Hand) itself 1
         -- Nothing, RevealCardsFromHand's reason below: CR 701.20b leaves the card
         -- in the hand, so nothing leaves any pool.
@@ -3882,7 +3897,7 @@ claimOfGiven board slots pid oid component gs =
         -- (Parun.Engine.Keyword's conspire and station), so the division is exact
         -- for all of them.
         --
-        -- Where the component asks for a shared creature type (CR 205.3m), one
+        -- Where the component asks for a shared value (CR 205.3m), one
         -- selection of `n` holding one, so a mana creature tapped for the mana
         -- cannot also be one of the group (CR 118.3).
         --
@@ -3890,9 +3905,9 @@ claimOfGiven board slots pid oid component gs =
         -- pool `turnCandidatesGiven` confines to tapped permanents.
         CostComponent.TapPermanents tap@(TapPermanents.MkTapPermanents (CostAmount.Fixed n) _ sharing becoming) ->
           let candidates = turnCandidatesGiven board slots pid oid tap gs
-           in if sharing
-                then grouped (turnAxis becoming) Selection.SharingOne n (\candidate -> Just (tapCreatureTypes candidate gs)) candidates
-                else claim (turnAxis becoming) (Set.fromList candidates) n
+           in case sharing of
+                Just trait -> grouped (turnAxis becoming) Selection.SharingOne n (\candidate -> Just (sharedValuesOf trait candidate gs)) candidates
+                Nothing -> claim (turnAxis becoming) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
         CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Announced _) _ _ _) -> Nothing
         -- The battlefield pool SacrificeThis and ReturnThis draw on, on their axis
@@ -4419,6 +4434,8 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.ReturnPermanents {} -> Nothing
         CostComponent.ExilePermanents {} -> Nothing
         CostComponent.Unattach _ -> Nothing
+        -- 1 where the cards must share a value, Sacrifice's different names above.
+        CostComponent.DiscardCards discard | Maybe.isJust (DiscardCards.sharing discard) -> Just 1
         CostComponent.DiscardCards {} -> Nothing
         CostComponent.DiscardThis _ -> Nothing
         CostComponent.RevealThis -> Nothing
@@ -4485,7 +4502,7 @@ uncountedCeiling pid oid claims gs component =
         -- component can be paid. Heritage Druid's nine Elves are three activations
         -- (Parun.ManaSpec). 1 where they must share a creature type, Sacrifice's
         -- different names above and for its reason.
-        CostComponent.TapPermanents tap | TapPermanents.sharingACreatureType tap -> Just 1
+        CostComponent.TapPermanents tap | Maybe.isJust (TapPermanents.sharing tap) -> Just 1
         CostComponent.TapPermanents {} -> Nothing
         -- Counted by `energyCeiling`, CR 107.14.
         CostComponent.PayEnergy _ -> Nothing
@@ -4842,14 +4859,15 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
     let -- CR 601.2g-h: the mana abilities activated before the payment may draw
         -- the cards a discard then spends (CR 605.1b), so a hand too short for
         -- one is no bar while Mana.mayDrawMidPayment holds; CR 734.1 reverses
-        -- the payment if it stays short. Only a discard stating no quality: the
-        -- drawn card is face down (CR 121.8). Asked only once the components fail.
+        -- the payment if it stays short. Only a discard stating no quality, a
+        -- shared name being one: the drawn card is face down (CR 121.8). Asked
+        -- only once the components fail.
         cost =
           if not (null symbols) && any discardsAnyCards (Cost.components permitted) && not (componentsPayableGiven board slots pid oid (Cost.components permitted) gs) && Mana.mayDrawMidPayment gs
             then permitted {Cost.components = filter (not . discardsAnyCards) (Cost.components permitted)}
             else permitted
         discardsAnyCards component = case component of
-          CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) criterion _) -> not (Filter.statesAQuality criterion)
+          CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) criterion _ sharing) -> not (Filter.statesAQuality criterion) && Maybe.isNothing sharing
           _ -> False
         outside = lifeOwedBy pid gs (Cost.components cost)
         outsideEnergy = energyOwedBy (Cost.components cost)
@@ -5401,8 +5419,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- CR 205.3m where the permanents must share a creature type: payable iff n
   -- candidates hold ONE type in common, the largest such group.
   CostComponent.TapPermanents tap@(TapPermanents.MkTapPermanents amount _ sharing _) -> payableAnnounced amount $ \n ->
-    let candidates = turnCandidatesGiven board slots pid oid tap gs
-     in if sharing then largestSharingGroup candidates gs >= n else Natural.length candidates >= n
+    sharingCount sharing (turnCandidatesGiven board slots pid oid tap gs) gs >= n
   -- CR 118.3: this player must have at least `n` permanents the criterion
   -- admits to return. TapPermanents' arm above over a different action, and
   -- WITHOUT CR 101.2's sacrifice prohibition for the reason ReturnThis' arm
@@ -5428,12 +5445,15 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- additional cost. Load-bearing for the OFFER, which Cast.castable measures
   -- while the card is still in hand -- without it a hand of "Cathartic Reunion
   -- plus one other card" would offer the Reunion on the strength of itself.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly amount) criterion _) -> payableAnnounced amount $ \n ->
-    Natural.length (discardCandidates slots pid oid criterion gs) >= n
+  --
+  -- CR 201.2a where the cards must share a name: TapPermanents' largest group
+  -- above, so Sphinx of the Chimes is not offered out of a hand of two names.
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly amount) criterion _ sharing) -> payableAnnounced amount $ \n ->
+    sharingCount sharing (discardCandidates slots pid oid criterion gs) gs >= n
   -- "Discard your hand" discards every card there is, so an empty hand pays it
   -- (CR 118.3 asks for no resource it lacks). data/scenarios/cost's "Slate of
   -- Ancestry's discard-your-hand cost is paid with an empty hand" proves it.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every _ _) -> True
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every _ _ _) -> True
   -- CR 118.3: payable only if the hand holds a card the criterion admits. This
   -- is what keeps Hakbal of the Surging Soul's landless controller from being
   -- offered a cost they cannot pay -- CR 118.12's offer is gated on
@@ -7070,7 +7090,7 @@ paidInSecondPass slots pid oid gs component = case component of
   -- "a random discard is paid after a chosen one" proves it, and the scenario
   -- cr-601-2h-sonic-burst-under-dream-halls-discards-the-chosen-card-before-the-random-one
   -- at gameplay level.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ CardSelection.AtRandom) -> True
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ CardSelection.AtRandom _) -> True
   CostComponent.DiscardCards {} -> False
   -- A HAND is not a library (CR 400.2 makes both hidden, which is not what rule
   -- 601.2h asks), and a graveyard, a battlefield and a stack are not either, so
@@ -8587,8 +8607,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Adaptive Gemguard's two tapped Merfolk make one Deeproot Pilgrimage token"
   -- proves it.
   --
-  -- A shared creature type (CR 205.3m) is asked of the CHOSEN set, reject-not-
-  -- repair: a set holding no type in common is unpaid.
+  -- A shared value (CR 205.3m) is asked of the CHOSEN set, reject-not-repair: a
+  -- set holding none in common is unpaid.
   --
   -- An untap is the same choice, through Event.untap, binding
   -- Binding.untappedPermanent: Benthic Explorers' "that land".
@@ -8603,7 +8623,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
       if n == 0 || Natural.length candidates <= n
         then pure (Set.fromList (List.genericTake n candidates))
         else Game.choose (Prompt.ChooseTaps decider pid oid becoming candidates n)
-    if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n && (not sharing || shareACreatureType (Set.toList chosen) gs)
+    if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n && sharesOne sharing (Set.toList chosen) gs
       then do
         Event.simultaneously (Monad.mapM_ turn (Set.toAscList chosen))
         pure (Payment.Paid (Binding.paidObjects (Binding.tapStatePermanent becoming) (Set.map Recipient.ToObject chosen)))
@@ -8690,7 +8710,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- CR 701.9b's random discard asks nobody: Prompt.RandomObject is the draw, one
   -- card at a time, and data/scenarios' coral-helm-discards-the-card-randomness-named
   -- proves it.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly amount) criterion selection) -> paidAnnounced amount $ \n -> do
+  --
+  -- A shared name (CR 201.2a) is asked of the chosen cards, TapPermanents'
+  -- reject-not-repair: Sphinx of the Chimes's two names are unpaid.
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly amount) criterion selection sharing) -> paidAnnounced amount $ \n -> do
     gs <- State.get
     let held = discardCandidates slots pid oid criterion gs
         decider = Decide.deciderFor pid gs
@@ -8701,14 +8724,14 @@ payPayable perform moment paidFor slots pid oid component = case component of
           CardSelection.ByChoice -> Game.choose (Prompt.ChooseDiscard decider pid held n (earlierPayers moment))
           CardSelection.AtRandom -> Game.drawDistinct Prompt.RandomObject n held
     let distinct = ListUtils.nubOrd chosen
-    if all (\c -> List.elem c held) distinct && Natural.length distinct == n
+    if all (\c -> List.elem c held) distinct && Natural.length distinct == n && sharesOne sharing distinct gs
       then do
         discardsBound (ManaAbilityPerformer.settle perform) pid distinct
       else pure Payment.Unpaid
   -- Every matching card, Slate of Ancestry's "Discard your hand": nothing is
   -- chosen, so nothing is asked (CR 701.9b's choice has one answer), and the
   -- cards go as ONE event group and are bound, the arm above's reasons.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every criterion _) -> do
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every criterion _ _) -> do
     gs <- State.get
     discardsBound (ManaAbilityPerformer.settle perform) pid (discardCandidates slots pid oid criterion gs)
   -- CR 701.9a's move, through the funnel DiscardCards uses above. No prompt: the

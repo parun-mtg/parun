@@ -68,7 +68,7 @@ spec s = Spec.describe s "Parun.Codec.ModifiedRoll" $ do
                         TapPermanents.MkTapPermanents
                           { TapPermanents.count = CostAmount.Fixed 1,
                             TapPermanents.whichPermanents = Filter.HasSubtype Subtype.Wall,
-                            TapPermanents.sharingACreatureType = False,
+                            TapPermanents.sharing = Nothing,
                             TapPermanents.becoming = TapState.Tapped
                           }
                     ]

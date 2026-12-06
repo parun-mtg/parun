@@ -9,6 +9,7 @@ import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
@@ -43,6 +44,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
 
@@ -146,15 +148,20 @@ component self named c =
         CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) f axes) -> do
           p <- Filter.phrase f named
           fmap (Text.pack "Sacrifice " <>) (some (toInteger n) (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) (Filter.merge p (Filter.MkPhrase [] [] (fmap Filter.apart (Set.toList axes)))))
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _) -> [Text.pack "Discard your hand"]
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.AtRandom) -> do
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing) -> [Text.pack "Discard your hand"]
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.AtRandom Nothing) -> do
           p <- Filter.phrase f named
           fmap (\phrase -> Text.pack "Discard " <> phrase <> Text.pack " at random") (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] [])))
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.ByChoice) -> do
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.ByChoice sharing) -> do
           p <- Filter.phrase f named
-          fmap (Text.pack "Discard " <>) (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] [])))
+          -- Sphinx of the Chimes's "with the same name" (CR 201.2a).
+          shared <- case sharing of
+            Nothing -> [[]]
+            Just Trait.Name | n > 1 -> [[Filter.MkQualifier (Text.pack "with the same name") (Text.pack "with the same name")]]
+            Just _ -> []
+          fmap (Text.pack "Discard " <>) (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] shared)))
             <> do
-              Monad.guard (n == 1)
+              Monad.guard (n == 1 && Maybe.isNothing sharing)
               Filter.Type.Or [left, right] <- [f]
               one <- singular named card left
               other <- singular named card right
@@ -183,14 +190,18 @@ component self named c =
           _ -> []
         CostComponent.PayEnergy (CostAmount.Fixed n) | n > 0 -> [Text.pack "Pay " <> foldMap (const energy) [1 .. n]]
         CostComponent.PayEnergy (CostAmount.Announced _) -> [Text.pack "Pay X " <> energy]
-        CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) f sharing becoming) | not sharing || n > 1 -> do
+        CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) f sharing becoming) | Maybe.isNothing sharing || n > 1 -> do
           -- Free: "two artifacts and/or creatures" (Adaptive Gemguard).
           p <- ListUtils.nubOrd (Filter.phrase f named <> Filter.phraseJoining Filter.Inclusive f named)
           turned <- some (toInteger n) permanent p
           let verb = case becoming of
                 TapState.Tapped -> Text.pack "Tap "
                 TapState.Untapped -> Text.pack "Untap "
-          [verb <> turned <> (if sharing then Text.pack " that share a creature type" else Text.empty)]
+          shared <- case sharing of
+            Nothing -> [Text.empty]
+            Just Trait.CreatureType -> [Text.pack " that share a creature type"]
+            Just _ -> []
+          [verb <> turned <> shared]
         CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) f destination scope) -> do
           p <- Filter.phrase f named
           moved <- some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] []))

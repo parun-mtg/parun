@@ -82,7 +82,7 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
       ( FreeCast.MkFreeCast
           { FreeCast.spells = Filter.And [],
             FreeCast.mana = ManaCost.MkManaCost [],
-            FreeCast.instead = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Shares Trait.Color Anchor.Source) CardSelection.ByChoice)],
+            FreeCast.instead = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Shares Trait.Color Anchor.Source) CardSelection.ByChoice Nothing)],
             FreeCast.amount = Nothing,
             FreeCast.from = Nothing,
             FreeCast.onlyNth = Nothing,

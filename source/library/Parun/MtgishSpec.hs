@@ -368,7 +368,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- CR 701.9b: "Discard a card at random" as a cost.
   Spec.it s "reads discarding a card at random as a cost" $ do
     Spec.assertEq s (Right ()) (accepts coralHelm)
-    Spec.assertEq s [[CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.AtRandom)]] (fmap (Cost.components . ActivatedAbility.cost) (Face.activatedAbilities (translated coralHelm)))
+    Spec.assertEq s [[CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.AtRandom Nothing)]] (fmap (Cost.components . ActivatedAbility.cost) (Face.activatedAbilities (translated coralHelm)))
 
   -- CR 106.1: "Add {W} or {U}" is one mode for each kind of mana, the rest
   -- of the instructions in each.

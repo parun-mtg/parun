@@ -16,7 +16,6 @@ import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Selection as Selection
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Threshold as Threshold
 
 -- CR 118.3's "fully", asked of several claims TOGETHER: is there some
@@ -205,7 +204,7 @@ assignable claims =
 data Feature
   = Amount Integer
   | Apart (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))
-  | Sharing (Set.Set Subtype.Subtype)
+  | Sharing (Set.Set DifferingValue.DifferingValue)
   deriving (Eq, Ord)
 
 -- One pool object's feature to this selection.
@@ -237,7 +236,7 @@ selections selection candidates = case selection of
           (index, Apart values, held) <- candidates
           pure (index, values, held)
       )
-  -- One type at a time; two types can admit the same group, counted once.
+  -- One value at a time; two values can admit the same group, counted once.
   Selection.SharingOne n _ ->
     let typed = do
           (index, Sharing types, held) <- candidates
@@ -245,10 +244,10 @@ selections selection candidates = case selection of
      in Set.toList
           ( Set.fromList
               ( do
-                  subtype <- Set.toList (Set.unions (fmap (\(_, types, _) -> types) typed))
+                  value <- Set.toList (Set.unions (fmap (\(_, types, _) -> types) typed))
                   apart
                     n
-                    (fmap (\(index, _, held) -> (index, Set.empty :: Set.Set (), held)) (filter (\(_, types, _) -> Set.member subtype types) typed))
+                    (fmap (\(index, _, held) -> (index, Set.empty :: Set.Set (), held)) (filter (\(_, types, _) -> Set.member value types) typed))
               )
           )
 

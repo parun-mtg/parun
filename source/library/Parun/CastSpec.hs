@@ -3764,7 +3764,7 @@ jumpStartSpec s registry = Spec.describe s "JumpStart" $ do
       s
       "from the graveyard, the same {1}{R}{R} plus one discard"
       (costsOf fromGraveyard graveyardBoard)
-      [(printed, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.ByChoice)])]
+      [(printed, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.ByChoice Nothing)])]
   -- Rule 702.133a's "if the resulting spell is an instant or sorcery spell",
   -- flashback's clause word for word. No printing can reach the failing side --
   -- jump-start appears only on instants and sorceries -- so this is asserted at
@@ -3828,7 +3828,7 @@ retraceSpec s registry = Spec.describe s "Retrace" $ do
       s
       "from the graveyard, the same {R} plus one land discard"
       (costsOf fromGraveyard graveyardBoard)
-      [(printed, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasCardType CardType.Land) CardSelection.ByChoice)])]
+      [(printed, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasCardType CardType.Land) CardSelection.ByChoice Nothing)])]
 
 -- CR 702.187b's one static ability, on Electro's Bolt {2}{R} Sorcery, "Electro's
 -- Bolt deals 4 damage to target creature." plus mayhem {1}{R}.

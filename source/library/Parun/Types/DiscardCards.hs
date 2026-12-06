@@ -5,6 +5,7 @@ module Parun.Types.DiscardCards where
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.Trait as Trait
 
 -- | The payload of Parun.Types.CostComponent's DiscardCards arm (#1620): CR
 -- 601.2f's discard as a cost, discarding this many matching cards from the
@@ -30,6 +31,10 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 data DiscardCards keyword = MkDiscardCards
   { count :: ObjectCount.ObjectCount,
     whichCards :: Filter.Filter keyword,
-    selection :: CardSelection.CardSelection
+    selection :: CardSelection.CardSelection,
+    -- | What the cards discarded must hold in common, if anything -- Sphinx of
+    -- the Chimes's "two nonland cards with the same name" (CR 201.2a).
+    -- Parun.Types.TapPermanents' field, for its reason.
+    sharing :: Maybe Trait.Trait
   }
   deriving (Eq, Ord, Show)

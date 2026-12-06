@@ -16,6 +16,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.Trait as Trait
 
 -- | Instantiated at 'Keyword.Keyword', the only concrete instantiation anywhere
 -- in the pool.
@@ -33,24 +34,24 @@ spec s = Spec.describe s "Parun.Codec.TapPermanents" $ do
       ( TapPermanents.MkTapPermanents
           { TapPermanents.count = CostAmount.Fixed 1,
             TapPermanents.whichPermanents = Filter.HasCardType CardType.Creature,
-            TapPermanents.sharingACreatureType = False,
+            TapPermanents.sharing = Nothing,
             TapPermanents.becoming = TapState.Tapped
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   -- Weight of Conscience's pair, which must share a creature type (CR 205.3m).
-  Spec.it s "sharingACreatureType" $
+  Spec.it s "sharing" $
     Common.assertCodec
       s
       codec
       ( TapPermanents.MkTapPermanents
           { TapPermanents.count = CostAmount.Fixed 2,
             TapPermanents.whichPermanents = Filter.HasCardType CardType.Creature,
-            TapPermanents.sharingACreatureType = True,
+            TapPermanents.sharing = Just Trait.CreatureType,
             TapPermanents.becoming = TapState.Tapped
           }
       )
-      " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"sharingACreatureType\":true} "
+      " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"sharing\":{\"type\":\"CreatureType\"}} "
   -- Explosive Singularity's "tap any number", announced at CR 601.2b.
   Spec.it s "Announced" $
     Common.assertCodec
@@ -59,7 +60,7 @@ spec s = Spec.describe s "Parun.Codec.TapPermanents" $ do
       ( TapPermanents.MkTapPermanents
           { TapPermanents.count = CostAmount.Announced (SlotName.MkSlotName (Text.pack "X")),
             TapPermanents.whichPermanents = Filter.HasCardType CardType.Creature,
-            TapPermanents.sharingACreatureType = False,
+            TapPermanents.sharing = Nothing,
             TapPermanents.becoming = TapState.Tapped
           }
       )
@@ -72,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.TapPermanents" $ do
       ( TapPermanents.MkTapPermanents
           { TapPermanents.count = CostAmount.Fixed 1,
             TapPermanents.whichPermanents = Filter.HasCardType CardType.Land,
-            TapPermanents.sharingACreatureType = False,
+            TapPermanents.sharing = Nothing,
             TapPermanents.becoming = TapState.Untapped
           }
       )
