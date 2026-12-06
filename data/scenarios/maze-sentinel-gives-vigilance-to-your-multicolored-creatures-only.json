@@ -1,0 +1,15 @@
+{
+  "description": "Maze Sentinel: CR 105.2 / 613.1f: multicolored creatures you control have vigilance",
+  "note": "alice's gold Bloodbraid Elf and hybrid Rakdos Cackler have vigilance, her Grizzly Bears does not, and bob's multicolored Cackler is not hers.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Maze Sentinel", "label": "ms"}, {"card": "Bloodbraid Elf", "label": "elf"}, {"card": "Rakdos Cackler", "label": "cack"}, {"card": "Grizzly Bears", "label": "bears"}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Rakdos Cackler", "label": "bcack"}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$ms", "keyword": {"type": "Vigilance"}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$elf", "keyword": {"type": "Vigilance"}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$cack", "keyword": {"type": "Vigilance"}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$bears", "keyword": {"type": "Vigilance"}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$bcack", "keyword": {"type": "Vigilance"}, "count": 0}}}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "description": "Plasm Capture: CR 701.6a / 603.7a / 106.4: counter target spell; at the beginning of your next first main phase, add X mana in any combination of colors, X that spell's mana value",
+  "note": "bob's Hill Giant has mana value 4, so alice gets four mana on turn 2, not at bob's own main phase.",
+  "board": {"active": "bob", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Forest", "label": "f0"}, {"card": "Forest", "label": "f1"}, {"card": "Island", "label": "i0"}, {"card": "Island", "label": "i1"}], "hand": [{"card": "Plasm Capture", "label": "pc"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Mountain", "label": "m0"}, {"card": "Mountain", "label": "m1"}, {"card": "Mountain", "label": "m2"}, {"card": "Mountain", "label": "m3"}], "hand": [{"card": "Hill Giant", "label": "hg"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$hg", "mana": ["$m0", "$m1", "$m2", "$m3"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$pc", "mana": ["$f0", "$f1", "$i0", "$i1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "ManaPool", "player": "alice", "is": []}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseManaType", "with": {"type": "Colored", "value": "Red"}}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseManaType", "with": {"type": "Colored", "value": "Red"}}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseManaType", "with": {"type": "Colored", "value": "Green"}}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseManaType", "with": {"type": "Colored", "value": "White"}}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Green"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "White"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}}
+  ]
+}

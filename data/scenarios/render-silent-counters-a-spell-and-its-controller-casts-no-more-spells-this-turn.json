@@ -1,0 +1,19 @@
+{
+  "description": "Render Silent: CR 701.6a / 101.2: counters the spell and its controller can't cast spells this turn",
+  "note": "bob holds two Shocks and the mana for both; after the first is countered, Cast is not offered for the second. alice is not stopped from casting.",
+  "board": {"active": "bob", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Plains", "label": "w0"}, {"card": "Island", "label": "u0"}, {"card": "Island", "label": "u1"}], "hand": [{"card": "Render Silent", "label": "rs"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Mountain", "label": "m0"}, {"card": "Mountain", "label": "m1"}], "hand": [{"card": "Shock", "label": "s1"}, {"card": "Shock", "label": "s2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$s1", "mana": ["$m0", null], "targets": ["$alice"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$rs", "mana": ["$w0", "$u0", "$u1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "alice", "life": 20}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Shock", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Hand", "card": "Shock", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "Offered", "player": "bob", "is": ["Pass", "ActivateManaAbility $m1"]}}}
+  ]
+}

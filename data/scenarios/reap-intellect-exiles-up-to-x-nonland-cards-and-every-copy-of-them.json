@@ -1,0 +1,26 @@
+{
+  "description": "Reap Intellect: CR 701.20a / 701.23: the opponent reveals their hand, up to X nonland cards are exiled, and cards with the same names are searched out of the graveyard, hand and library",
+  "note": "X is 2 and bob's hand holds two Lightning Bolts, Grizzly Bears, Hill Giant and a Forest: alice takes Bolt and Bears, and the other Bolt, a Bolt in bob's graveyard and a Bears in his library follow them; Hill Giant and the Forest stay.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [], "hand": [{"card": "Reap Intellect", "label": "ri"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "manaPool": "CCCCUB"},
+    {"name": "bob", "battlefield": [], "hand": [{"card": "Lightning Bolt", "label": "b1"}, {"card": "Lightning Bolt", "label": "b2"}, {"card": "Grizzly Bears", "label": "gb"}, {"card": "Hill Giant", "label": "hg"}, {"card": "Forest", "label": "fo"}], "library": [{"card": "Grizzly Bears", "label": "gb2"}, {"card": "Swamp", "label": "s0"}, {"card": "Swamp", "label": "s1"}, {"card": "Swamp", "label": "s2"}, {"card": "Swamp", "label": "s3"}, {"card": "Swamp", "label": "s4"}], "graveyard": [{"card": "Lightning Bolt", "label": "b3"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$ri", "x": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardsFromAmong", "with": ["$b1", "$gb"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "OrderForEach", "with": [0, 1]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "Search", "with": ["$b1", "$b2", "$b3"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "Shuffle", "with": ["Grizzly Bears#2", "Swamp", "Swamp#2", "Swamp#3", "Swamp#4", "Swamp#5"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "Search", "with": ["Grizzly Bears", "Grizzly Bears#2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "Shuffle", "with": ["Swamp", "Swamp#2", "Swamp#3", "Swamp#4", "Swamp#5"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Exile", "card": "Lightning Bolt", "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Exile", "card": "Lightning Bolt", "count": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Exile", "card": "Grizzly Bears", "count": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Hand", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Hand", "card": "Forest", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Lightning Bolt", "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Library", "card": "Grizzly Bears", "count": 0}}}
+  ]
+}

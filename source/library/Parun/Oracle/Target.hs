@@ -232,9 +232,10 @@ amounts context q = case q of
     Monad.guard (number whose == Filter.Singular)
     -- Free for a card in a graveyard: "that card's toughness" (Rotfeaster
     -- Maggot); for a creature: "that creature's mana value" (Niambi, Esteemed
-    -- Speaker).
+    -- Speaker), and "the power of the card returned this way" for one a
+    -- clause returned from it (Morgue Burst).
     let carded = case fmap TargetSlot.pool (Map.lookup s (slots context)) of
-          Just (Pool.CardsInGraveyard _) -> [MkAmount (EqualTo (Text.pack "that card's " <> word)) []]
+          Just (Pool.CardsInGraveyard _) -> [MkAmount (EqualTo (Text.pack "that card's " <> word)) [], MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of the card returned this way")) []]
           Just Pool.Creatures -> [MkAmount (EqualTo (Text.pack "that creature's " <> word)) []]
           _ -> []
     [MkAmount (EqualTo (Text.pack "its " <> word)) [], MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of " <> wording whose)) (mentions whose)] <> carded
