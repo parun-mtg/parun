@@ -65,7 +65,10 @@
                 ]
               }
             },
-            "limit": 1
+            "limit": {
+              "type": "Literal",
+              "value": 1
+            }
           }
         }
       ],

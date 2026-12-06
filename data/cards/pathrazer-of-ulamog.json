@@ -12,7 +12,10 @@
               }
             },
             "comparison": "AtLeast",
-            "limit": 3
+            "limit": {
+              "type": "Literal",
+              "value": 3
+            }
           }
         }
       ],

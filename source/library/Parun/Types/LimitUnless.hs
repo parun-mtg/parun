@@ -2,10 +2,10 @@
 
 module Parun.Types.LimitUnless where
 
-import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Quantity as Quantity
 
 -- | A SIZE BOUND on how many creatures may be declared as blockers, the
 -- attackers it is counted against, and CR 509.1b's "unless" gate. The bound
@@ -15,7 +15,12 @@ import qualified Parun.Types.Condition as Condition
 -- CantAttackMoreThan until that one grew Parun.Types.AttackLimitUnless's
 -- `defenders`, which is the field this record's own note said would split them.
 data LimitUnless = MkLimitUnless
-  { limit :: Natural.Natural,
+  { -- | The bound, read live for the source with the declaring player as CR
+    -- 509.1a's defending player: a printed number (Charging Rhino), or
+    -- Tromokratis' "all creatures defending player controls", which is "except
+    -- by that many or more" because CR 509.1a lets that player block with no
+    -- other creature. A negative or unanswerable bound reads as 0.
+    limit :: Quantity.Quantity,
     -- | How a nonzero count of blockers must compare to the limit: AtMost is
     -- Charging Rhino's "can't be blocked by more than one creature", AtLeast
     -- Phyrexian Colossus' "can't be blocked except by three or more creatures".

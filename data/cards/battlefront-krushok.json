@@ -11,7 +11,10 @@
                 "type": "IsSource"
               }
             },
-            "limit": 1
+            "limit": {
+              "type": "Literal",
+              "value": 1
+            }
           }
         },
         {
@@ -44,7 +47,10 @@
                 ]
               }
             },
-            "limit": 1
+            "limit": {
+              "type": "Literal",
+              "value": 1
+            }
           }
         }
       ],

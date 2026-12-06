@@ -11,7 +11,10 @@
         {
           "type": "CantBlockMoreThan",
           "value": {
-            "limit": 2
+            "limit": {
+              "type": "Literal",
+              "value": 2
+            }
           }
         }
       ],

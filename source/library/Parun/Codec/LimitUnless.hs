@@ -6,6 +6,7 @@ module Parun.Codec.LimitUnless where
 import qualified Parun.Codec.Affected as Affected
 import qualified Parun.Codec.Comparison as Comparison
 import qualified Parun.Codec.Condition as Condition
+import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -24,7 +25,7 @@ import qualified Parun.Types.LimitUnless as LimitUnless
 -- Arbiter writes no such key, and Charging Rhino does.
 codec :: Codec.Codec LimitUnless.LimitUnless
 codec = Fields.object $ do
-  limit <- Fields.required "limit" Common.natural LimitUnless.limit
+  limit <- Fields.required "limit" Quantity.codec LimitUnless.limit
   comparison <- Fields.defaulted "comparison" Comparison.Type.AtMost Comparison.codec LimitUnless.comparison
   attackers <- Fields.defaulted "attackers" Nothing (Common.maybe Affected.codec) LimitUnless.attackers
   unless <- Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) LimitUnless.unless
