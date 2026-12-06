@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.101a / 702.15b: Boros Mastiff gains lifelink until end of turn when it and two other creatures attack",
+  "description": "CR 207.2c / 702.15b: Boros Mastiff gains lifelink until end of turn when it and two other creatures attack",
   "timeline": [
     {
       "do": {

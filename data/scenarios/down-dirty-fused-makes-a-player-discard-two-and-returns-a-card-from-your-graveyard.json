@@ -130,7 +130,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.102c: fused Down // Dirty makes the target player discard two and returns a card from your graveyard to your hand",
+  "description": "CR 702.102d: fused Down // Dirty makes the target player discard two and returns a card from your graveyard to your hand",
   "timeline": [
     {
       "do": {

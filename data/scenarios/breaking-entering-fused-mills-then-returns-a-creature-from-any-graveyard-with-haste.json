@@ -121,7 +121,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.102c / 701.17a: fused Breaking // Entering mills eight before Entering chooses a creature card from a graveyard",
+  "description": "CR 702.102d / 701.17a: fused Breaking // Entering mills eight before Entering chooses a creature card from a graveyard",
   "note": "Craw Wurm is in bob's library when the spell is cast: only milling first puts it in a graveyard beside alice's Hill Giant, which makes the choice a real prompt.",
   "timeline": [
     {

@@ -106,7 +106,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.102c / 709.3: fused Alive // Well resolves Alive first, so Well counts the Centaur",
+  "description": "CR 702.102d / 709.3: fused Alive // Well resolves Alive first, so Well counts the Centaur",
   "note": "One creature on the board: the Centaur makes two, so Well gains 4 (resolving Well first would gain 2).",
   "timeline": [
     {

@@ -122,7 +122,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.102c / 509.1c: fused Armed // Dangerous gives double strike and forces every creature able to block it to do so",
+  "description": "CR 702.102d / 509.1c: fused Armed // Dangerous gives double strike and forces every creature able to block it to do so",
   "timeline": [
     {
       "do": {

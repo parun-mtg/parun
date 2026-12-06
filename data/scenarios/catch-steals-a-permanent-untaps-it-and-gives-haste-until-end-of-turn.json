@@ -102,7 +102,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.12a / 611.2: Catch gains control of a permanent until end of turn, untaps it and gives it haste",
+  "description": "CR 611.2: Catch gains control of a permanent until end of turn, untaps it and gives it haste",
   "timeline": [
     {
       "do": {

@@ -124,7 +124,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 700.6 / 509.1b: Awe for the Guilds forbids exactly the creatures of one colour from blocking this turn",
+  "description": "CR 105.2a / 509.1b: Awe for the Guilds forbids exactly the creatures of one colour from blocking this turn",
   "note": "A colourless creature and a two-colour creature may still block, so monocolored is exactly one colour (neither none nor two or more).",
   "timeline": [
     {
