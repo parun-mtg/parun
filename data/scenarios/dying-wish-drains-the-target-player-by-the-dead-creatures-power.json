@@ -5,7 +5,7 @@
       {
         "battlefield": [
           {
-            "card": "Hill Giant",
+            "card": "Hurloon Minotaur",
             "label": "giant",
             "ready": true
           },
@@ -121,8 +121,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.10a / 603.7c: when the enchanted creature dies Dying Wish's controller gains X and a target player loses X, X its power",
-  "note": "The Hill Giant (power 3) dies to Alice's Lightning Bolt; Bob, not Carol, is chosen and loses 3 while Alice gains 3.",
+  "description": "CR 603.10a: when the enchanted creature dies Dying Wish's controller gains X and a target player loses X, X its power",
+  "note": "The Hurloon Minotaur (power 2, toughness 3) dies to Alice's Lightning Bolt; Bob, not Carol, is chosen and loses 2 while Alice gains 2.",
   "timeline": [
     {
       "do": {
@@ -188,7 +188,7 @@
     {
       "check": {
         "Life": {
-          "life": 17,
+          "life": 18,
           "player": "bob"
         }
       },
@@ -199,7 +199,7 @@
     {
       "check": {
         "Life": {
-          "life": 23,
+          "life": 22,
           "player": "alice"
         }
       },
@@ -221,7 +221,7 @@
     {
       "check": {
         "Count": {
-          "card": "Hill Giant",
+          "card": "Hurloon Minotaur",
           "count": 1,
           "player": "alice",
           "zone": "Graveyard"

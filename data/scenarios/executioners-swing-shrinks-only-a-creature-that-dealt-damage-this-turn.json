@@ -91,7 +91,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 120.1 / 613.4c: Executioner's Swing gives a target creature that dealt damage this turn -5/-5 until end of turn",
+  "description": "CR 613.4c: Executioner's Swing gives a target creature that dealt damage this turn -5/-5 until end of turn",
   "note": "Bob's Hill Giant attacked and dealt 3 to Alice; his Craw Wurm stayed home and dealt nothing, so only the Giant is a legal target and is taken unasked.",
   "timeline": [
     {

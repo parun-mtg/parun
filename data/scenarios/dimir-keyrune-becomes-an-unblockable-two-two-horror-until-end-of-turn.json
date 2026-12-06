@@ -87,7 +87,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 613.1 / 702.1: Dimir Keyrune becomes a 2/2 blue and black Horror artifact creature that can't be blocked this turn",
+  "description": "CR 613.1 / 509.1b: Dimir Keyrune becomes a 2/2 blue and black Horror artifact creature that can't be blocked this turn",
   "note": "Bob's Wall of Wood could block a 2/2, but not the animated Keyrune, which connects for 2.",
   "timeline": [
     {

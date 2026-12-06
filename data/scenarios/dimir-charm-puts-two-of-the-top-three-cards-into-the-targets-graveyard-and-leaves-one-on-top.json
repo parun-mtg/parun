@@ -76,7 +76,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 700.2 / 701.17a: Dimir Charm's third mode looks at three cards, puts one back and the rest into the player's graveyard",
+  "description": "CR 700.2 / 608.2c: Dimir Charm's third mode looks at three cards, puts one back and the rest into the player's graveyard",
   "note": "Bob's top three are Forest, Mountain and Plains; Alice keeps the Plains on top and Bob's graveyard gets the other two (Alice's own cards are untouched).",
   "timeline": [
     {

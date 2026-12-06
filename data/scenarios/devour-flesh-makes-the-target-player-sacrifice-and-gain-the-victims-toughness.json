@@ -45,8 +45,8 @@
             "label": "giant"
           },
           {
-            "card": "Grizzly Bears",
-            "label": "bears"
+            "card": "Giant Spider",
+            "label": "spider"
           }
         ],
         "library": [
@@ -110,7 +110,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 701.21a / 608.2c: Devour Flesh's target player sacrifices a creature of their choice, then gains life equal to its toughness",
-  "note": "Bob chooses the Grizzly Bears (toughness 2), not the Hill Giant (3), and gains 2; Alice, who cast it, and Carol gain nothing.",
+  "note": "Bob chooses the Giant Spider (power 2, toughness 4), not the Hill Giant (3/3), and gains 4; Alice, who cast it, and Carol gain nothing.",
   "timeline": [
     {
       "do": {
@@ -136,7 +136,7 @@
         "Answer": {
           "prompt": "ChooseSacrifices",
           "with": [
-            "$bears"
+            "$spider"
           ]
         }
       },
@@ -147,7 +147,7 @@
     {
       "check": {
         "Count": {
-          "card": "Grizzly Bears",
+          "card": "Giant Spider",
           "count": 1,
           "player": "bob",
           "zone": "Graveyard"
@@ -173,7 +173,7 @@
     {
       "check": {
         "Life": {
-          "life": 22,
+          "life": 24,
           "player": "bob"
         }
       },
