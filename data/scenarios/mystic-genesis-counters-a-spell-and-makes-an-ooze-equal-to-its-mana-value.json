@@ -127,9 +127,9 @@
       "check": {
         "Count": {
           "card": "Hill Giant",
-          "count": 0,
+          "count": 1,
           "player": "bob",
-          "zone": "Battlefield"
+          "zone": "Graveyard"
         }
       },
       "player": "bob",

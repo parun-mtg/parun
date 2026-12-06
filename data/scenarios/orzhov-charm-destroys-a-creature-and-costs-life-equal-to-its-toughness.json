@@ -60,7 +60,7 @@
       {
         "battlefield": [
           {
-            "card": "Hill Giant",
+            "card": "Goblin Piker",
             "label": "giant",
             "ready": true
           },
@@ -134,7 +134,7 @@
     {
       "check": {
         "Count": {
-          "card": "Hill Giant",
+          "card": "Goblin Piker",
           "count": 1,
           "player": "bob",
           "zone": "Graveyard"
@@ -147,7 +147,7 @@
     {
       "check": {
         "Life": {
-          "life": 17,
+          "life": 19,
           "player": "alice"
         }
       },
