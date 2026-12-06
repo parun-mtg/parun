@@ -293,10 +293,3 @@ applyInertly candidate rewrite event = do
 -- already applied to the event it replaced, and itself.
 spentWith :: ReplacementCandidate.ReplacementCandidate -> Set.Set CandidateId.CandidateId -> Set.Set CandidateId.CandidateId
 spentWith candidate = Set.insert (ReplacementCandidate.identity candidate)
-
--- CR 614.5: spentWith for effects a replacement QUEUES in an event's place
--- (PendingReplacementEffect.spent), the rows already spent on the drain that
--- queued them (Scratch.spentReplacements) included, since its event is the one
--- the queued effects' event modifies again.
-queuedSpent :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Set.Set CandidateId.CandidateId -> Set.Set CandidateId.CandidateId
-queuedSpent gs candidate applied = Set.union (Scratch.spentReplacements (GameState.scratch gs)) (spentWith candidate applied)

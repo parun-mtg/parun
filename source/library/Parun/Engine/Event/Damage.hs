@@ -37,7 +37,6 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
-import qualified Parun.Types.Scratch as Scratch
 
 -- One damage event, with its deal-time riders read off the projection HERE
 -- rather than re-derived when they are consumed: each is a fact about the source
@@ -318,10 +317,9 @@ threadShapes order gs threads =
       chooses thread = length (threadRows gs thread) >= 2 || elem thread asked
    in (adds, lone, chooses)
 
--- The rows still applicable to a thread: those CR 614.5 has not spent on it, nor
--- on the event a running drain's effects replace (Scratch.spentReplacements).
+-- The rows still applicable to a thread: those CR 614.5 has not spent on it.
 threadRows :: GameState.GameState -> Replacement.DamageThread -> [ReplacementCandidate.ReplacementCandidate]
-threadRows gs (de, spent) = filter (\row -> not (Set.member (ReplacementCandidate.identity row) (Set.union spent (Scratch.spentReplacements (GameState.scratch gs))))) (Replacement.applicable Nothing gs (ProposedEvent.WouldDealDamage de))
+threadRows gs (de, spent) = filter (\row -> not (Set.member (ReplacementCandidate.identity row) spent)) (Replacement.applicable Nothing gs (ProposedEvent.WouldDealDamage de))
 
 -- CR 805.6: whether the order these active teammates settle in changes the
 -- game. Which of two teammates ranks first decides whether the second's

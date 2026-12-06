@@ -4845,7 +4845,7 @@ hitsOf viewOf grants gs indexed candidate =
    in do
         (position, (event, spent)) <- indexed
         Monad.guard (contends event)
-        Monad.guard (not (Set.member (ReplacementCandidate.identity candidate) (Set.union spent (Scratch.spentReplacements (GameState.scratch gs)))))
+        Monad.guard (not (Set.member (ReplacementCandidate.identity candidate) spent))
         Monad.guard (applies viewOf grants gs (ProposedEvent.WouldDealDamage event) candidate)
         pure (position, event)
 

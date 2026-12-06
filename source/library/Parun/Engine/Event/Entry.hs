@@ -195,7 +195,7 @@ designateProtector oid = do
 
 -- What replaced `oid`'s destruction, queued for the drain with `oid` under
 -- Binding.sparedPermanent and the row's source under Binding.triggerSource
--- (DestructionRewrite.RunEffects, UmbraArmor), `applied` being Step.queuedSpent's.
+-- (DestructionRewrite.RunEffects, UmbraArmor), `applied` being Step.spentWith's.
 -- Nothing without a controller.
 queueInstead :: Set.Set CandidateId.CandidateId -> ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Seq.Seq (Effect.Type.Effect Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 queueInstead applied candidate oid effects =
@@ -217,7 +217,7 @@ queueInstead applied candidate oid effects =
                         PendingReplacementEffect.origin = PendingOrigin.Ordinary,
                         PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
                         PendingReplacementEffect.amount = Nothing,
-                        PendingReplacementEffect.spent = Step.queuedSpent g candidate applied
+                        PendingReplacementEffect.spent = Step.spentWith candidate applied
                       }
               }
         }
