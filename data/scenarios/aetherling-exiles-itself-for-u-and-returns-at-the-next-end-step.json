@@ -92,7 +92,8 @@
         "Activate": {
           "ability": 0,
           "mana": [
-            "$i1"
+            "$i1",
+            null
           ],
           "object": "$a"
         }
@@ -131,6 +132,12 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "EndStep",
       "turn": 1
     },
     {

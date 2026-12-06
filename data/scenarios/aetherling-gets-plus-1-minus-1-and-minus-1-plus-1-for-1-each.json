@@ -104,7 +104,8 @@
         "Activate": {
           "ability": 2,
           "mana": [
-            "$i1"
+            "$i1",
+            null
           ],
           "object": "$a"
         }
@@ -136,7 +137,8 @@
         "Activate": {
           "ability": 3,
           "mana": [
-            "$i2"
+            "$i2",
+            null
           ],
           "object": "$a"
         }
@@ -156,7 +158,8 @@
         "Activate": {
           "ability": 3,
           "mana": [
-            "$i3"
+            "$i3",
+            null
           ],
           "object": "$a"
         }
