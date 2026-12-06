@@ -72,7 +72,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 305.2, 701.7: Kiora, the Crashing Wave's minus ability draws a card and lets its controller play an additional land",
+  "description": "CR 121.1, 305.2: Kiora, the Crashing Wave's minus ability draws a card and lets its controller play an additional land",
   "timeline": [
     {
       "do": {
