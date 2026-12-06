@@ -1,1 +1,77 @@
-{"faces":[{"name":"Sylvan Caryatid","oracleText":"Defender, hexproof\n{T}: Add one mana of any color.","typeLine":{"types":["Creature"],"subtypes":["Plant"]},"manaCost":[{"type":"Generic","value":1},{"type":"OfType","value":{"type":"Colored","value":"Green"}}],"power":{"type":"Literal","value":0},"toughness":{"type":"Literal","value":3},"keywords":[{"type":"Defender"},{"type":"Hexproof"}],"activatedAbilities":[{"cost":{"mana":[],"components":[{"type":"TapThis"}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"AddMana","value":{"production":{"type":"AnyColor"}}}]}]}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "AnyColor"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "keywords": [
+        {
+          "type": "Defender"
+        },
+        {
+          "type": "Hexproof"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Sylvan Caryatid",
+      "oracleText": "Defender, hexproof\n{T}: Add one mana of any color.",
+      "power": {
+        "type": "Literal",
+        "value": 0
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Plant"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

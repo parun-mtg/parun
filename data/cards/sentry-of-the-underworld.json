@@ -1,1 +1,114 @@
-{"faces":[{"name":"Sentry of the Underworld","oracleText":"Flying, vigilance\n{W}{B}, Pay 3 life: Regenerate this creature.","typeLine":{"types":["Creature"],"subtypes":["Griffin","Skeleton"]},"manaCost":[{"type":"Generic","value":3},{"type":"OfType","value":{"type":"Colored","value":"White"}},{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"power":{"type":"Literal","value":3},"toughness":{"type":"Literal","value":3},"keywords":[{"type":"Flying"},{"type":"Vigilance"}],"activatedAbilities":[{"cost":{"mana":[{"type":"OfType","value":{"type":"Colored","value":"White"}},{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"components":[{"type":"PayLife","value":{"type":"Fixed","value":3}}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Replace","value":{"duration":{"type":"UntilEndOfTurn"},"uses":"Once","origin":"Other","effect":{"type":"DestructionR","value":{"rewrite":{"type":"Regenerate"}}}}}]}]}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "PayLife",
+                "value": {
+                  "type": "Fixed",
+                  "value": 3
+                }
+              }
+            ],
+            "mana": [
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "White"
+                }
+              },
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Black"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Replace",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "effect": {
+                            "type": "DestructionR",
+                            "value": {
+                              "rewrite": {
+                                "type": "Regenerate"
+                              }
+                            }
+                          },
+                          "origin": "Other",
+                          "uses": "Once"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "keywords": [
+        {
+          "type": "Flying"
+        },
+        {
+          "type": "Vigilance"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Sentry of the Underworld",
+      "oracleText": "Flying, vigilance\n{W}{B}, Pay 3 life: Regenerate this creature.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Griffin",
+          "Skeleton"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

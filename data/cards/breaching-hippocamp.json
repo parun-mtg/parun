@@ -1,1 +1,95 @@
-{"faces":[{"name":"Breaching Hippocamp","oracleText":"Flash (You may cast this spell any time you could cast an instant.)\nWhen this creature enters, untap another target creature you control.","typeLine":{"types":["Creature"],"subtypes":["Horse","Fish"]},"manaCost":[{"type":"Generic","value":3},{"type":"OfType","value":{"type":"Colored","value":"Blue"}}],"power":{"type":"Literal","value":3},"toughness":{"type":"Literal","value":2},"keywords":[{"type":"Flash"}],"triggeredAbilities":[{"condition":{"type":"Enters","value":{}},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Untap","value":{"type":"InSlot","value":"target"}}]}],"targetSlots":{"target":{"pool":{"type":"Creatures"},"filter":{"type":"And","value":[{"type":"Not","value":{"type":"IsSource"}},{"type":"HeldBy","value":{"holder":"Controller","relation":"You"}}]}}}}]}}]}]}
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Flash"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Breaching Hippocamp",
+      "oracleText": "Flash (You may cast this spell any time you could cast an instant.)\nWhen this creature enters, untap another target creature you control.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Untap",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "target"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "Not",
+                          "value": {
+                            "type": "IsSource"
+                          }
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        }
+                      ]
+                    },
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Horse",
+          "Fish"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

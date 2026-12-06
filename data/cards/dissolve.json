@@ -1,1 +1,74 @@
-{"faces":[{"name":"Dissolve","oracleText":"Counter target spell. Scry 1. (Look at the top card of your library. You may put that card on the bottom.)","typeLine":{"types":["Instant"]},"manaCost":[{"type":"Generic","value":1},{"type":"OfType","value":{"type":"Colored","value":"Blue"}},{"type":"OfType","value":{"type":"Colored","value":"Blue"}}],"spell":{"modes":[{"clauses":[{"effects":[{"type":"Counter","value":{"ref":{"type":"InSlot","value":"target"}}},{"type":"Scry","value":{"player":{"type":"Relative","value":"You"},"quantity":{"type":"Literal","value":1}}}]}],"targetSlots":{"target":{"pool":{"type":"Spells"}}}}]}}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Dissolve",
+      "oracleText": "Counter target spell. Scry 1. (Look at the top card of your library. You may put that card on the bottom.)",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Counter",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  },
+                  {
+                    "type": "Scry",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "pool": {
+                  "type": "Spells"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

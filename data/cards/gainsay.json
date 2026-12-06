@@ -1,1 +1,58 @@
-{"faces":[{"name":"Gainsay","oracleText":"Counter target blue spell.","typeLine":{"types":["Instant"]},"manaCost":[{"type":"Generic","value":1},{"type":"OfType","value":{"type":"Colored","value":"Blue"}}],"spell":{"modes":[{"clauses":[{"effects":[{"type":"Counter","value":{"ref":{"type":"InSlot","value":"target"}}}]}],"targetSlots":{"target":{"pool":{"type":"Spells"},"filter":{"type":"HasColor","value":"Blue"}}}}]}}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Gainsay",
+      "oracleText": "Counter target blue spell.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Counter",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "HasColor",
+                  "value": "Blue"
+                },
+                "pool": {
+                  "type": "Spells"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

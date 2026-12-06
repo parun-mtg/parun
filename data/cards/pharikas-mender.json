@@ -1,1 +1,103 @@
-{"faces":[{"name":"Pharika's Mender","oracleText":"When this creature enters, you may return target creature or enchantment card from your graveyard to your hand.","typeLine":{"types":["Creature"],"subtypes":["Gorgon"]},"manaCost":[{"type":"Generic","value":3},{"type":"OfType","value":{"type":"Colored","value":"Black"}},{"type":"OfType","value":{"type":"Colored","value":"Green"}}],"power":{"type":"Literal","value":4},"toughness":{"type":"Literal","value":3},"triggeredAbilities":[{"condition":{"type":"Enters","value":{}},"modal":{"modes":[{"clauses":[{"effects":[{"type":"MoveToZone","value":{"ref":{"type":"InSlot","value":"target"},"zone":"Hand"}}],"optionality":{"type":"Optional"}}],"targetSlots":{"target":{"pool":{"type":"CardsInGraveyard","value":{"type":"Scoped","value":{"type":"You"}}},"filter":{"type":"Or","value":[{"type":"HasCardType","value":"Creature"},{"type":"HasCardType","value":"Enchantment"}]}}}}]}}]}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Pharika's Mender",
+      "oracleText": "When this creature enters, you may return target creature or enchantment card from your graveyard to your hand.",
+      "power": {
+        "type": "Literal",
+        "value": 4
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "zone": "Hand"
+                        }
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Enchantment"
+                        }
+                      ]
+                    },
+                    "pool": {
+                      "type": "CardsInGraveyard",
+                      "value": {
+                        "type": "Scoped",
+                        "value": {
+                          "type": "You"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Gorgon"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

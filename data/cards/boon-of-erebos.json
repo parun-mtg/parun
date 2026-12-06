@@ -1,1 +1,101 @@
-{"faces":[{"name":"Boon of Erebos","oracleText":"Target creature gets +2/+0 until end of turn. Regenerate it. You lose 2 life.","typeLine":{"types":["Instant"]},"manaCost":[{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"spell":{"modes":[{"clauses":[{"effects":[{"type":"ModifyTarget","value":{"duration":{"type":"UntilEndOfTurn"},"modification":{"type":"ModifyPowerToughness","value":{"power":{"type":"Literal","value":2},"toughness":{"type":"Literal","value":0}}},"ref":{"type":"InSlot","value":"target"}}},{"type":"Replace","value":{"duration":{"type":"UntilEndOfTurn"},"uses":"Once","origin":"Other","effect":{"type":"DestructionR","value":{"matching":{"type":"IsBound","value":"target"},"rewrite":{"type":"Regenerate"}}}}},{"type":"LoseLife","value":{"player":{"type":"Relative","value":"You"},"quantity":{"type":"Literal","value":2}}}]}],"targetSlots":{"target":{"pool":{"type":"Creatures"}}}}]}}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Boon of Erebos",
+      "oracleText": "Target creature gets +2/+0 until end of turn. Regenerate it. You lose 2 life.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "ModifyPowerToughness",
+                        "value": {
+                          "power": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "toughness": {
+                            "type": "Literal",
+                            "value": 0
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  },
+                  {
+                    "type": "Replace",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "effect": {
+                        "type": "DestructionR",
+                        "value": {
+                          "matching": {
+                            "type": "IsBound",
+                            "value": "target"
+                          },
+                          "rewrite": {
+                            "type": "Regenerate"
+                          }
+                        }
+                      },
+                      "origin": "Other",
+                      "uses": "Once"
+                    }
+                  },
+                  {
+                    "type": "LoseLife",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "pool": {
+                  "type": "Creatures"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

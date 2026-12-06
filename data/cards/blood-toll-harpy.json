@@ -1,1 +1,75 @@
-{"faces":[{"name":"Blood-Toll Harpy","oracleText":"Flying\nWhen this creature enters, each player loses 1 life.","typeLine":{"types":["Creature"],"subtypes":["Harpy"]},"manaCost":[{"type":"Generic","value":2},{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"power":{"type":"Literal","value":2},"toughness":{"type":"Literal","value":1},"keywords":[{"type":"Flying"}],"triggeredAbilities":[{"condition":{"type":"Enters","value":{}},"modal":{"modes":[{"clauses":[{"effects":[{"type":"LoseLife","value":{"player":{"type":"Relative","value":"AnyPlayer"},"quantity":{"type":"Literal","value":1}}}]}]}]}}]}]}
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Flying"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Blood-Toll Harpy",
+      "oracleText": "Flying\nWhen this creature enters, each player loses 1 life.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "LoseLife",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Harpy"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

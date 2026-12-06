@@ -1,1 +1,90 @@
-{"faces":[{"name":"Fleshmad Steed","oracleText":"Whenever another creature dies, tap this creature.","typeLine":{"types":["Creature"],"subtypes":["Horse"]},"manaCost":[{"type":"Generic","value":1},{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"power":{"type":"Literal","value":2},"toughness":{"type":"Literal","value":2},"triggeredAbilities":[{"condition":{"type":"Leaves","value":{"permanent":{"type":"Matching","value":{"type":"And","value":[{"type":"Not","value":{"type":"IsSource"}},{"type":"HasCardType","value":"Creature"}]}},"destinations":[{"zone":"Graveyard"}]}},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Tap","value":{"ref":{"type":"InSlot","value":"self"}}}]}]}]}}]}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Fleshmad Steed",
+      "oracleText": "Whenever another creature dies, tap this creature.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Leaves",
+            "value": {
+              "destinations": [
+                {
+                  "zone": "Graveyard"
+                }
+              ],
+              "permanent": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "Not",
+                      "value": {
+                        "type": "IsSource"
+                      }
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Tap",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Horse"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
