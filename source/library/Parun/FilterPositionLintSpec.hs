@@ -96,6 +96,7 @@ import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
@@ -166,6 +167,7 @@ import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -4575,6 +4577,31 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         chosen = ChooseNumber.MkChooseNumber number (Just (Quantity.Type.Literal 4)) (PlayerRef.InSlot number) CardSelection.AtRandom
     Spec.assertEqWith s "a planted unbounded random number is seen" (length (found (plant unbounded))) 1
     Spec.assertEqWith s "a planted random number with a chooser is seen" (length (found (plant chosen))) 1
+  -- Parun.Types.ChooseGroup's selection at random reads piles and nothing
+  -- else: every random group printed is a pile nobody chooses, about no object.
+  Spec.it s "no card writes a random ChooseGroup over sectors, with a chooser or about an object" $ do
+    ps <- S.allPrintings s corpus
+    whims <- S.printingOf s registry "Whims of the Fates"
+    let randoms face = do
+          Effect.ChooseGroup g <- CardSpec.cardAuthoredEffects face
+          Monad.guard (ChooseGroup.selection g == CardSelection.AtRandom)
+          pure g
+        unprinted g = ChooseGroup.among g == Grouping.Sectors || ChooseGroup.chooser g /= PlayerRef.Relative PlayerRelation.You || Maybe.isJust (ChooseGroup.about g)
+        found = filter unprinted . randoms
+        offenders = filter (CardSpec.anyFace (not . null . found) . Printing.card) ps
+    Spec.assertEqWith s "no card writes any" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: the Whims' random pile is read, and each shape planted is seen.
+    Spec.assertEqWith s "the Whims' random pile is read" (length (randoms (S.combinedFace whims))) 1
+    let plant g = (S.combinedFace whims) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.ChooseGroup g))}
+        doomed = SlotName.MkSlotName (Text.pack "doomed")
+        piles = Grouping.Piles (doomed :| [])
+        you = PlayerRef.Relative PlayerRelation.You
+        sector = ChooseGroup.MkChooseGroup Grouping.Sectors doomed Nothing you CardSelection.AtRandom
+        chosen = ChooseGroup.MkChooseGroup piles doomed Nothing (PlayerRef.InSlot doomed) CardSelection.AtRandom
+        about = ChooseGroup.MkChooseGroup piles doomed (Just (ObjectRef.InSlot doomed)) you CardSelection.AtRandom
+    Spec.assertEqWith s "a planted random sector is seen" (length (found (plant sector))) 1
+    Spec.assertEqWith s "a planted random pile with a chooser is seen" (length (found (plant chosen))) 1
+    Spec.assertEqWith s "a planted random pile about an object is seen" (length (found (plant about))) 1
   -- CR 601.2c's baked "that player's graveyard", for HeldByPlayer's reason:
   -- Parun.Engine.Target.bakePerPlayer writes it, and no card may name a seat.
   Spec.it s "CR 601.2c no card writes ZoneScope.BoundPlayer" $ do

@@ -1565,19 +1565,39 @@ choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePer
 -- The prompt names the object the choice is for, where the payload says.
 -- Proved by the raging-river scenarios; an opponent chooser by the
 -- cr-700-3-hostile-negotiations scenario.
+--
+-- At random nobody chooses: Prompt.RandomNumber draws a pile's position, so
+-- piles alike are each as likely as any other (Whims of the Fates' ruling,
+-- 2014-02-01), and the pile drawn is bound; not asked where every pile is
+-- alike. Proved by the whims-of-the-fates scenario and Parun.BoardEffectSpec's
+-- "CR 700.3 every player separates before any pile is drawn".
+--
+-- Unprinted: a random sector, which binds nothing here; Parun.Types.ChooseGroup's
+-- selection names the lint keeping it out.
 chooseGroup :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChooseGroup.ChooseGroup -> Game.Type.Game ()
-chooseGroup resolving source controller legal (ChooseGroup.MkChooseGroup among slot about chooser) = do
+chooseGroup resolving source controller legal (ChooseGroup.MkChooseGroup among slot about chooser selection) = do
   subject <- State.gets (\gs -> Maybe.fromMaybe source (Maybe.listToMaybe . Slots.objectRefObjects legal resolving controller source gs =<< about))
   -- CR 608.2d: the seat the chooser names picks; one naming nobody picks nothing (CR 101.3).
-  seat <- Common.askedChooser resolving source controller legal chooser
-  members <- case (seat, among) of
-    (Nothing, _) -> pure []
-    (Just who, Grouping.Sectors) -> do
+  seat <- case selection of
+    CardSelection.AtRandom -> pure Nothing
+    CardSelection.ByChoice -> Common.askedChooser resolving source controller legal chooser
+  members <- case (selection, seat, among) of
+    (CardSelection.AtRandom, _, Grouping.Piles slots) -> do
+      gs <- State.get
+      let piles = fmap (Slots.objectRefObjects legal resolving controller source gs . ObjectRef.InSlot) (NonEmpty.toList slots)
+          most = Natural.length piles
+      drawn <- case ListUtils.nubOrd piles of
+        _ : _ : _ -> max 1 . min most <$> Game.ask (Prompt.RandomNumber 1 most)
+        _ -> pure 1
+      pure (Maybe.fromMaybe [] (lookup drawn (zip [1 ..] piles)))
+    (CardSelection.AtRandom, _, Grouping.Sectors) -> pure []
+    (_, Nothing, _) -> pure []
+    (_, Just who, Grouping.Sectors) -> do
       picked <- Game.chooseAmong (\decider asked -> Prompt.ChooseDesignation decider asked subject) who (NonEmpty.toList Sector.sectors)
       gs <- State.get
       let inSector sector oid = maybe False (Set.member sector . Object.designations) (Game.lookupObject oid gs)
       pure (foldMap (\sector -> filter (inSector sector) (Set.toList (GameState.battlefield gs))) picked)
-    (Just who, Grouping.Piles slots) -> do
+    (_, Just who, Grouping.Piles slots) -> do
       gs <- State.get
       let piles = ListUtils.nubOrd (fmap (Set.fromList . Slots.objectRefObjects legal resolving controller source gs . ObjectRef.InSlot) (NonEmpty.toList slots))
       earlier <- State.gets (Maybe.fromMaybe Seq.empty . Scratch.loopPicks . GameState.scratch)
