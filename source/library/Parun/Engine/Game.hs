@@ -620,7 +620,8 @@ blankScratch =
       Scratch.activating = [],
       Scratch.casting = [],
       Scratch.replacementAcquisitions = Map.empty,
-      Scratch.substituting = Map.empty
+      Scratch.substituting = Map.empty,
+      Scratch.spentReplacements = Set.empty
     }
 
 -- The history of a game nothing has happened in yet.

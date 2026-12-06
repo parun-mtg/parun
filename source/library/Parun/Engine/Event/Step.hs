@@ -51,8 +51,11 @@ freshCandidates :: Maybe GameState.GameState -> GameState.GameState -> Set.Set O
 freshCandidates asOf gs batch allowances applied prevented split event =
   -- From scratch each iteration: collect against the CURRENT state (or, for a
   -- CR 608.2f batch, the state the batch began in), minus CR 614.5's
-  -- already-applied set. Re-collecting is what makes CR 616.2 work.
-  let unused candidate = not (Set.member (ReplacementCandidate.identity candidate) applied)
+  -- already-applied set, and the rows spent on the event a running drain's
+  -- effects replace (Scratch.spentReplacements). Re-collecting is what makes CR
+  -- 616.2 work.
+  let spent = Scratch.spentReplacements (GameState.scratch gs)
+      unused candidate = not (Set.member (ReplacementCandidate.identity candidate) applied || Set.member (ReplacementCandidate.identity candidate) spent)
       -- CR 614.12: a permanent entering BESIDE this event's subject contributes
       -- nothing. The rule settles which effects apply from "continuous effects
       -- that already exist and would apply to the permanent", and a sibling's
@@ -290,3 +293,10 @@ applyInertly candidate rewrite event = do
 -- already applied to the event it replaced, and itself.
 spentWith :: ReplacementCandidate.ReplacementCandidate -> Set.Set CandidateId.CandidateId -> Set.Set CandidateId.CandidateId
 spentWith candidate = Set.insert (ReplacementCandidate.identity candidate)
+
+-- CR 614.5: spentWith for effects a replacement QUEUES in an event's place
+-- (PendingReplacementEffect.spent), the rows already spent on the drain that
+-- queued them (Scratch.spentReplacements) included, since its event is the one
+-- the queued effects' event modifies again.
+queuedSpent :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Set.Set CandidateId.CandidateId -> Set.Set CandidateId.CandidateId
+queuedSpent gs candidate applied = Set.union (Scratch.spentReplacements (GameState.scratch gs)) (spentWith candidate applied)
