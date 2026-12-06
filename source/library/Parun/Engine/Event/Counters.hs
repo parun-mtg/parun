@@ -211,7 +211,7 @@ settleCounters putter target settledKind settledCount
 placeEntryCounters :: ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Quantity.Type.Quantity -> Game.Type.Game ()
 placeEntryCounters candidate oid counters = do
   gs <- State.get
-  let viewOf = Projection.viewAsEntering gs
+  let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs
       context = Replacement.candidateContext gs candidate
       announcedX = Game.announcedXOf oid gs
   Foldable.for_ (Map.toList counters) $ \(kind, quantity) ->

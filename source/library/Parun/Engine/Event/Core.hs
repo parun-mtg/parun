@@ -1077,7 +1077,7 @@ apply settle batch applied batchPrevented candidate event =
             Counters.takeBackCopyException oid
             Foldable.for_ heldCounters $ \withCounters -> do
               gs2 <- State.get
-              let viewOf = Projection.viewWithLastKnown oid gs2
+              let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs2
                   context = Replacement.candidateContext gs2 candidate
                   announcedX = Game.announcedXOf oid gs2
               Foldable.for_ (Map.toList (WithCounters.counters withCounters)) $ \(kind, quantity) ->
@@ -1542,11 +1542,12 @@ apply settle batch applied batchPrevented candidate event =
             -- binding above: rule 702.82b's restated N is the sacrifice's own
             -- count (Thromok the Insatiable), so a multiplier naming
             -- Binding.sacrificedCount must see what this application just wrote.
-            -- The board is Projection.boardAsEntering and the view the live one
-            -- (gap #11288). An unevaluable multiplier places nothing, the
-            -- WithCounters arm's posture.
+            -- The board is Projection.boardAsEntering and the view
+            -- Projection.viewAsEntering's, placeEntryCounters' pair. An
+            -- unevaluable multiplier places nothing, the WithCounters arm's
+            -- posture.
             gs3 <- State.get
-            let viewOf = Projection.viewWithLastKnown oid gs3
+            let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs3
                 context = Replacement.candidateContext gs3 candidate
                 scale = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate viewOf context (Projection.boardAsEntering gs3) oid each)
             Monad.mapM_ (\k -> Counters.addEnteringCounters Nothing oid k (scale * many)) kind
@@ -1718,7 +1719,7 @@ apply settle batch applied batchPrevented candidate event =
             -- OrTapped's reveal reason: an entry replacement applied before this
             -- one can have moved a card (CR 614.13).
             let offered = Replacement.graveyardCandidates controller scope filter_ gs
-                viewOf = Projection.viewWithLastKnown oid gs
+                viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs
                 context = Replacement.candidateContext gs candidate
                 announcedX = Game.announcedXOf oid gs
                 amount quantity = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate viewOf context (Projection.boardAsEntering gs) oid (Quantity.substituteAnnouncedX announcedX quantity))
@@ -2229,7 +2230,7 @@ apply settle batch applied batchPrevented candidate event =
         let bought = Foldable.for_ counters (Counters.placeEntryCounters candidate oid . WithCounters.counters)
             declined = do
               now <- State.get
-              let waived = any (Condition.holds (Projection.fullView now) (Replacement.candidateContext now candidate) (Projection.boardAsEntering now) oid) unless_
+              let waived = any (Condition.holds (Projection.viewAsEntering Projection.fullView now) (Replacement.candidateContext now candidate) (Projection.boardAsEntering now) oid) unless_
               case counters of
                 Nothing -> Monad.unless waived (Status.enterTapState TapState.Tapped oid)
                 Just _ -> Monad.when waived bought
@@ -2367,7 +2368,7 @@ apply settle batch applied batchPrevented candidate event =
         -- Unreachable, and defensive for the arms above's reason: nobody to
         -- ask pays nothing and records nothing.
         Foldable.for_ (Projection.controllerOf oid gs) $ \controller -> do
-          let viewOf = Projection.viewWithLastKnown oid gs
+          let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs
               context = Replacement.candidateContext gs candidate
               capped = fmap (maybe 0 Integer.toNaturalSaturating . Quantity.evaluate viewOf context (Projection.boardAsEntering gs) oid) cap
               most = maybe id min capped (Life.mostLifePayable controller gs)

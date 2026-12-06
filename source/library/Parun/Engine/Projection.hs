@@ -3182,20 +3182,31 @@ boardAsEntering gs =
         then gs
         else returned {GameState.battlefield = Set.difference (GameState.battlefield gs) entering}
 
--- CR 614.12 / 113.6: viewWithLastKnownAnywhere for a determination made while an
--- entry loop runs. A running loop's subject is materialized but not on the
--- battlefield, so its static abilities apply only to itself, and every other
--- object is read with them suppressed, as View.abilitySources suppresses a
--- batch: Benalish Marshal entering does not pump Master Biomancer's power. The
--- scenarios master-biomancer-reads-its-power-without-the-entering-creatures-anthem
--- and master-biomancer-reads-its-power-with-an-anthem-already-on-the-battlefield
--- prove it.
-viewAsEntering :: GameState.GameState -> Count.ViewOf
-viewAsEntering gs oid =
+-- CR 614.12 / 113.6: `base` for a determination made while an entry loop runs.
+-- A running loop's subject is materialized but not on the battlefield, so its
+-- static abilities apply only to itself: the subject is read live, with every
+-- other subject's suppressed, as View.abilitySources suppresses a batch. Every
+-- other object is projected over boardAsEntering, so a quantity in ITS
+-- characteristics neither counts an entrant nor feels one's static ability:
+-- Benalish Marshal entering does not pump Master Biomancer's power, and Llanowar
+-- Elves entering is no creature Coat of Arms counts for it. The scenarios
+-- master-biomancer-reads-its-power-without-the-entering-creatures-anthem,
+-- master-biomancer-reads-its-power-without-counting-the-entering-elf and
+-- master-biomancer-reads-its-power-without-counting-the-entering-forest prove
+-- it, each beside its control (...-with-an-elf-already-on-the-battlefield,
+-- ...-with-a-forest-already-on-the-battlefield).
+--
+-- `base` is the reader the caller would use outside a loop, which is what this
+-- answers there, both sets being empty.
+viewAsEntering :: (GameState.GameState -> Count.ViewOf) -> GameState.GameState -> Count.ViewOf
+viewAsEntering base gs =
   let scratch = GameState.scratch gs
-      others = Set.delete oid (Map.keysSet (Scratch.enteringSubjects scratch))
-      suppressed = gs {GameState.scratch = scratch {Scratch.enteringBeside = Set.union others (Scratch.enteringBeside scratch)}}
-   in viewWithLastKnownAnywhere (if Set.null others then gs else suppressed) oid
+      subjects = Map.keysSet (Scratch.enteringSubjects scratch)
+      board = base (boardAsEntering gs)
+      suppressed oid =
+        let others = Set.delete oid subjects
+         in if Set.null others then gs else gs {GameState.scratch = scratch {Scratch.enteringBeside = Set.union others (Scratch.enteringBeside scratch)}}
+   in \oid -> if Set.member oid subjects then base (suppressed oid) oid else board oid
 
 -- gather's body with both ability gates left open. Called twice by gather --
 -- once wired shut to build the list the gates read, once with the real answers.
@@ -6848,10 +6859,10 @@ replacementsOfGiven pcs zone oid gs =
 --
 -- CR 614.12: a card-authored condition reads the board an entering permanent
 -- would arrive on, which holds neither the permanent itself nor the ones arriving
--- beside it -- boardAsEntering. The VIEW stays `fullView gs`: the permanent's own
--- characteristics are exactly what CR 614.12 asks to be read "as it would exist
--- on the battlefield". Not implemented: suppressing its static abilities for the
--- other permanents the condition reads (#11288).
+-- beside it -- boardAsEntering -- and the view is viewAsEntering's: the
+-- permanent's own characteristics are exactly what CR 614.12 asks to be read "as
+-- it would exist on the battlefield", and its static abilities reach no other
+-- permanent the condition reads.
 --
 -- Proven by Parun.ReplacementSpec's Frontier Mastodon pairs, one per direction:
 -- reanimated beside Jedit Ojanen, and entering at 4/3 under Glorious Anthem.
@@ -6878,7 +6889,7 @@ printedRowLives oid gs pr =
         _ -> context
    in case PrintedReplacement.condition pr of
         Nothing -> True
-        Just cond -> Condition.holds (fullView gs) (entryX (sourceContext gs (View.controllerOf oid gs) oid)) (boardAsEntering gs) oid cond
+        Just cond -> Condition.holds (viewAsEntering fullView gs) (entryX (sourceContext gs (View.controllerOf oid gs) oid)) (boardAsEntering gs) oid cond
 
 -- CR 113.6b: does this printed replacement row function from `zone`?
 -- functionsFromZone's twin for rows, with the same empty-set reading -- a row
