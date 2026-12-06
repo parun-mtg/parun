@@ -58,8 +58,9 @@ data Scratch = MkScratch
     ambientAmounts :: !(Map.Map SlotName.SlotName Natural.Natural),
     -- | CR 113.6 / 614.12: the permanents entering beside the one whose entry
     -- loop is running -- materialized but not yet entered, so their static
-    -- abilities do not function. Never holds the loop's own subject, except in
-    -- Parun.Engine.Projection.viewAsEntering's copy reading another object. Also held
+    -- abilities do not function. Never holds the loop's own subject;
+    -- Parun.Engine.Projection.viewAsEntering's copy adds the OUTER loops'
+    -- subjects while it reads the inner one. Also held
     -- while the subject's as-enters effects run
     -- (Parun.Engine.Resolve.Effect.runEntryEffect), and a resolution's
     -- battlefield sweep skips it. Empty at every priority window.

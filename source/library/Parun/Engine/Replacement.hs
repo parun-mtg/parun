@@ -469,9 +469,9 @@ collect sources floating =
       -- window. That is a claim about zone membership rather than about which
       -- segment asks, which is why the two segments cannot differ on it -- the
       -- same reason Event.apply's EntryRewrite.WithCounters arm reads that board
-      -- for a floating row and a printed one alike. The VIEW stays live, as
-      -- replacementsOf's does, so an entering permanent's static abilities still
-      -- reach the permanents the clause reads (gap #11288).
+      -- for a floating row and a printed one alike. The VIEW is
+      -- Projection.viewAsEntering's, as printedRowLives' is, so no entering
+      -- permanent's static ability reaches a permanent the clause reads.
       --
       -- Proven by Parun.ReplacementSpec's Synthetic Magnetic Lockdown pair, the
       -- floating twin of its Frontier Mastodon pairs.
@@ -499,7 +499,7 @@ collect sources floating =
           Nothing -> True
           Just condition ->
             Condition.holds
-              (Projection.fullView sources)
+              (Projection.viewAsEntering Projection.fullView sources)
               (Projection.framedBySlots sources (ActiveReplacement.slots active) (Projection.framedWith (ActiveReplacement.choices active) (ActiveReplacement.source active) sources (Projection.sourceContext sources (Just (ActiveReplacement.controller active)) (ActiveReplacement.source active))))
               (Projection.boardAsEntering sources)
               (ActiveReplacement.source active)
