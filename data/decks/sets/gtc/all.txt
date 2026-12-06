@@ -1,0 +1,249 @@
+1 Act of Treason
+1 Adaptive Snapjaw
+1 Aerial Maneuver
+1 Aetherize
+1 Agoraphobia
+1 Alms Beast
+1 Alpha Authority
+1 Angelic Edict
+1 Angelic Skirmisher
+1 Armored Transport
+1 Arrows of Justice
+1 Assault Griffin
+1 Assemble the Legion
+1 Aurelia's Fury
+1 Aurelia, the Warleader
+1 Balustrade Spy
+1 Bane Alley Broker
+1 Basilica Guards
+1 Basilica Screecher
+1 Beckon Apparition
+1 Biomass Mutation
+1 Bioshift
+1 Biovisionary
+1 Blind Obedience
+1 Bomber Corps
+1 Borborygmos Enraged
+1 Boros Charm
+1 Boros Elite
+1 Boros Guildgate
+1 Boros Keyrune
+1 Boros Reckoner
+1 Breeding Pool
+1 Burning-Tree Emissary
+1 Burst of Strength
+1 Call of the Nightwing
+1 Cartel Aristocrat
+1 Cinder Elemental
+1 Clan Defiance
+1 Clinging Anemones
+1 Cloudfin Raptor
+1 Coerced Confession
+1 Consuming Aberration
+1 Contaminated Ground
+1 Corpse Blockade
+1 Court Street Denizen
+1 Crackling Perimeter
+1 Crocanura
+1 Crowned Ceratok
+1 Crypt Ghast
+1 Daring Skyjek
+1 Death's Approach
+1 Deathcult Rogue
+1 Deathpact Angel
+1 Debtor's Pulpit
+1 Devour Flesh
+1 Diluvian Primordial
+1 Dimir Charm
+1 Dimir Guildgate
+1 Dimir Keyrune
+1 Dinrova Horror
+1 Disciple of the Old Ways
+1 Domri Rade
+1 Drakewing Krasis
+1 Duskmantle Guildmage
+1 Duskmantle Seer
+1 Dutiful Thrull
+1 Dying Wish
+1 Elusive Krasis
+1 Ember Beast
+1 Enter the Infinite
+1 Executioner's Swing
+1 Experiment One
+1 Fathom Mage
+1 Firefist Striker
+1 Firemane Avenger
+1 Five-Alarm Fire
+1 Forced Adaptation
+1 Fortress Cyclops
+1 Foundry Champion
+1 Foundry Street Denizen
+1 Frenzied Tilling
+1 Frilled Oculus
+1 Frontline Medic
+1 Furious Resistance
+1 Gateway Shade
+1 Ghor-Clan Rampager
+1 Giant Adephage
+1 Gideon, Champion of Justice
+1 Gift of Orzhova
+1 Glaring Spotlight
+1 Godless Shrine
+1 Greenside Watcher
+1 Gridlock
+1 Grisly Spectacle
+1 Ground Assault
+1 Gruul Charm
+1 Gruul Guildgate
+1 Gruul Keyrune
+1 Gruul Ragebeast
+1 Guardian of the Gateless
+1 Guildscorn Ward
+1 Gutter Skulk
+1 Gyre Sage
+1 Hands of Binding
+1 Hellkite Tyrant
+1 Hellraiser Goblin
+1 High Priest of Penance
+1 Hindervines
+1 Hold the Gates
+1 Holy Mantle
+1 Homing Lightning
+1 Horror of the Dim
+1 Hydroform
+1 Illness in the Ranks
+1 Illusionist's Bracers
+1 Immortal Servitude
+1 Incursion Specialist
+1 Ivy Lane Denizen
+1 Keymaster Rogue
+1 Killing Glare
+1 Kingpin's Pet
+1 Knight Watch
+1 Knight of Obligation
+1 Last Thoughts
+1 Lazav, Dimir Mastermind
+1 Legion Loyalist
+1 Leyline Phantom
+1 Lord of the Void
+1 Luminate Primordial
+1 Madcap Skills
+1 Mark for Death
+1 Martial Glory
+1 Massive Raid
+1 Master Biomancer
+1 Mental Vapors
+1 Merciless Eviction
+1 Merfolk of the Depths
+1 Metropolis Sprite
+1 Midnight Recovery
+1 Millennial Gargoyle
+1 Miming Slime
+1 Mind Grind
+1 Mindeye Drake
+1 Molten Primordial
+1 Mortus Strider
+1 Mugging
+1 Murder Investigation
+1 Mystic Genesis
+1 Naturalize
+1 Nav Squad Commandos
+1 Nightveil Specter
+1 Nimbus Swimmer
+1 Obzedat, Ghost Council
+1 Ogre Slumlord
+1 One Thousand Lashes
+1 Ooze Flux
+1 Ordruun Veteran
+1 Orzhov Charm
+1 Orzhov Guildgate
+1 Orzhov Keyrune
+1 Paranoid Delusions
+1 Pit Fight
+1 Predator's Rapport
+1 Primal Visitation
+1 Prime Speaker Zegana
+1 Prophetic Prism
+1 Psychic Strike
+1 Purge the Profane
+1 Rapid Hybridization
+1 Razortip Whip
+1 Realmwright
+1 Righteous Charge
+1 Riot Gear
+1 Ripscale Predator
+1 Rubblebelt Raiders
+1 Rubblehulk
+1 Ruination Wurm
+1 Rust Scarab
+1 Sacred Foundry
+1 Sage's Row Denizen
+1 Sapphire Drake
+1 Scab-Clan Charger
+1 Scatter Arc
+1 Scorchwalker
+1 Sepulchral Primordial
+1 Serene Remembrance
+1 Shadow Alley Denizen
+1 Shadow Slice
+1 Shambleshark
+1 Shattering Blow
+1 Shielded Passage
+1 Signal the Clans
+1 Simic Charm
+1 Simic Fluxmage
+1 Simic Guildgate
+1 Simic Keyrune
+1 Simic Manipulator
+1 Skarrg Goliath
+1 Skarrg Guildmage
+1 Skinbrand Goblin
+1 Skullcrack
+1 Skyblinder Staff
+1 Skygames
+1 Skyknight Legionnaire
+1 Slate Street Ruffian
+1 Slaughterhorn
+1 Smite
+1 Smog Elemental
+1 Soul Ransom
+1 Spark Trooper
+1 Spell Rupture
+1 Spire Tracer
+1 Stolen Identity
+1 Stomping Ground
+1 Structural Collapse
+1 Sunhome Guildmage
+1 Sylvan Primordial
+1 Syndic of Tithes
+1 Syndicate Enforcer
+1 Thespian's Stage
+1 Thrull Parasite
+1 Tin Street Market
+1 Totally Lost
+1 Tower Defense
+1 Towering Thunderfist
+1 Treasury Thrull
+1 Truefire Paladin
+1 Undercity Informer
+1 Undercity Plague
+1 Unexpected Results
+1 Urban Evolution
+1 Urbis Protector
+1 Verdant Haven
+1 Viashino Shanktail
+1 Vizkopa Confessor
+1 Vizkopa Guildmage
+1 Voidwalk
+1 Warmind Infantry
+1 Wasteland Viper
+1 Watery Grave
+1 Way of the Thief
+1 Whispering Madness
+1 Wight of Precinct Six
+1 Wildwood Rebirth
+1 Wojek Halberdiers
+1 Wrecking Ogre
+1 Zameck Guildmage
+1 Zarichi Tiger
+1 Zhur-Taa Swine
