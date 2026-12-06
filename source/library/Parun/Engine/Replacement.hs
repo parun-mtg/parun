@@ -470,8 +470,8 @@ collect sources floating =
       -- segment asks, which is why the two segments cannot differ on it -- the
       -- same reason Event.apply's EntryRewrite.WithCounters arm reads that board
       -- for a floating row and a printed one alike. The VIEW stays live, as
-      -- replacementsOf's does: what the rule takes off the board is membership,
-      -- not characteristics.
+      -- replacementsOf's does, so an entering permanent's static abilities still
+      -- reach the permanents the clause reads (gap #11288).
       --
       -- Proven by Parun.ReplacementSpec's Synthetic Magnetic Lockdown pair, the
       -- floating twin of its Frontier Mastodon pairs.

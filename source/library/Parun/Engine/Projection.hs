@@ -3182,6 +3182,21 @@ boardAsEntering gs =
         then gs
         else returned {GameState.battlefield = Set.difference (GameState.battlefield gs) entering}
 
+-- CR 614.12 / 113.6: viewWithLastKnownAnywhere for a determination made while an
+-- entry loop runs. A running loop's subject is materialized but not on the
+-- battlefield, so its static abilities apply only to itself, and every other
+-- object is read with them suppressed, as View.abilitySources suppresses a
+-- batch: Benalish Marshal entering does not pump Master Biomancer's power. The
+-- scenarios master-biomancer-reads-its-power-without-the-entering-creatures-anthem
+-- and master-biomancer-reads-its-power-with-an-anthem-already-on-the-battlefield
+-- prove it.
+viewAsEntering :: GameState.GameState -> Count.ViewOf
+viewAsEntering gs oid =
+  let scratch = GameState.scratch gs
+      others = Set.delete oid (Map.keysSet (Scratch.enteringSubjects scratch))
+      suppressed = gs {GameState.scratch = scratch {Scratch.enteringBeside = Set.union others (Scratch.enteringBeside scratch)}}
+   in viewWithLastKnownAnywhere (if Set.null others then gs else suppressed) oid
+
 -- gather's body with both ability gates left open. Called twice by gather --
 -- once wired shut to build the list the gates read, once with the real answers.
 gatherGiven :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool) -> Maybe [Gathered] -> GameState.GameState -> [Gathered]
@@ -6833,9 +6848,10 @@ replacementsOfGiven pcs zone oid gs =
 --
 -- CR 614.12: a card-authored condition reads the board an entering permanent
 -- would arrive on, which holds neither the permanent itself nor the ones arriving
--- beside it -- boardAsEntering. The VIEW stays `fullView gs`: what the rule takes
--- off the board is membership, not characteristics, and the permanent's own are
--- exactly what CR 614.12 asks to be read "as it would exist on the battlefield".
+-- beside it -- boardAsEntering. The VIEW stays `fullView gs`: the permanent's own
+-- characteristics are exactly what CR 614.12 asks to be read "as it would exist
+-- on the battlefield". Not implemented: suppressing its static abilities for the
+-- other permanents the condition reads (#11288).
 --
 -- Proven by Parun.ReplacementSpec's Frontier Mastodon pairs, one per direction:
 -- reanimated beside Jedit Ojanen, and entering at 4/3 under Glorious Anthem.

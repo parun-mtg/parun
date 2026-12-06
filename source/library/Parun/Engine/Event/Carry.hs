@@ -34,6 +34,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -308,6 +309,28 @@ reanchor oldId newIds eff = case ContinuousEffect.affected eff of
         eff {ContinuousEffect.affected = Affected.TheseObjects (Set.union newIds (Set.delete oldId oids))}
   _ -> eff
 
+-- CR 400.7 / 614.6: an entry undone, the continuous effects its loop stored
+-- since `since` naming `oid` no more, as unenter does for a moved card. A minted
+-- object a redirect took keeps its id, so without this a creature type or
+-- keyword an EntersWith row gave it (Master Biomancer's Mutant) stayed on the
+-- card in exile. The scenario
+-- hallowed-moonlight-exiles-a-conjured-card-master-biomancer-made-a-mutant
+-- proves it.
+forgetSince :: Timestamp.Timestamp -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+forgetSince since oid gs =
+  let forget eff = if ContinuousEffect.timestamp eff < since then Just eff else unname oid eff
+   in gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = Maybe.mapMaybe forget (StoredEffects.continuousEffects (GameState.stored gs))}}
+
+-- `eff` with `oid` out of its locked affected set, and gone once the set is
+-- empty.
+unname :: ObjectId.ObjectId -> ContinuousEffect.ContinuousEffect Card.Type.Card -> Maybe (ContinuousEffect.ContinuousEffect Card.Type.Card)
+unname oid eff = case ContinuousEffect.affected eff of
+  Affected.TheseObjects oids
+    | Set.member oid oids ->
+        let rest = Set.delete oid oids
+         in if Set.null rest then Nothing else Just eff {ContinuousEffect.affected = Affected.TheseObjects rest}
+  _ -> Just eff
+
 -- CR 614.6 / 616.1e: a card's entry a redirect took, unmade for the card alone,
 -- so what the entry loop applied before the redirect stands (Wood Elemental's
 -- sacrifice): `newId` is gone, and `oid` is back where `unentered` held it, with
@@ -320,11 +343,7 @@ unenter unentered oid newId gs =
   let restore field = Map.alter (const (Map.lookup oid (field unentered))) oid
       unanchor eff
         | ContinuousEffect.timestamp eff < Bookkeeping.nextTimestamp (GameState.bookkeeping unentered) = Just (reanchor newId (Set.singleton oid) eff)
-        | Affected.TheseObjects oids <- ContinuousEffect.affected eff,
-          Set.member newId oids =
-            let rest = Set.delete newId oids
-             in if Set.null rest then Nothing else Just eff {ContinuousEffect.affected = Affected.TheseObjects rest}
-        | otherwise = Just eff
+        | otherwise = unname newId eff
       deleted = Game.deleteObject newId gs
       placed = maybe deleted (\origin -> Game.returnToOrigin oid origin deleted) (Game.entryOriginOf oid unentered)
       stacked = case List.elemIndex oid (TurnRegisters.stack (GameState.turn unentered)) of
