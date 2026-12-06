@@ -2440,6 +2440,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Sorcerous Spyglass", 1), -- its activation prohibition's affected set
         ("Stain the Mind", 1), -- its own search
         ("Infinite Obliteration", 1), -- its own search
+        ("Slaughter Games", 1), -- its own search
         ("Dispossess", 1), -- its own search
         ("Necromentia", 1), -- its own search
         ("Unmoored Ego", 1), -- its own search
@@ -2579,6 +2580,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Jaded Response", 1), -- its counter clause's "if"'s Count filter, Color at AnyPermanent
         ("Radagast the Brown", 1), -- its from-among choice's filter, negated, CreatureType at AnyPermanent
         ("Spellweaver Helix", 2), -- its intervening "if"'s Count filter and its choice's filter
+        ("Search the City", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Guardian Project", 2), -- its intervening "if"'s two Count filters
         ("Jester's Scepter", 1), -- its counter clause's "if"'s Count filter
         ("Deadly Cover-Up", 1), -- its search's filter, against its exiled card
