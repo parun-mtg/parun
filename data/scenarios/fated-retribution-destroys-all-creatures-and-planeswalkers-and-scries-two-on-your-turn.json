@@ -1,0 +1,202 @@
+{
+ "description": "CR 701.8 / 701.22a: Fated Retribution destroys every creature and planeswalker and scries 2 on its caster's turn, sparing other permanents",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "turn": 1,
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "mine"
+     },
+     {
+      "card": "Chandra Nalaar",
+      "label": "chandra"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Fated Retribution",
+      "label": "fr"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island",
+      "label": "t1"
+     },
+     {
+      "card": "Island",
+      "label": "t2"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "manaPool": "WWWWWWW"
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     },
+     {
+      "card": "Ajani Goldmane",
+      "label": "ajani"
+     },
+     {
+      "card": "Plains",
+      "label": "plains"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "do": {
+    "Cast": {
+     "object": "$fr"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": "Pass",
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": {
+    "Answer": {
+     "prompt": "ChooseScry",
+     "with": [
+      [],
+      [
+       "$t1",
+       "$t2"
+      ]
+     ]
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Count": {
+     "card": "Grizzly Bears",
+     "count": 1,
+     "player": "alice",
+     "zone": "Graveyard"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Count": {
+     "card": "Chandra Nalaar",
+     "count": 1,
+     "player": "alice",
+     "zone": "Graveyard"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Count": {
+     "card": "Hill Giant",
+     "count": 1,
+     "player": "bob",
+     "zone": "Graveyard"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Count": {
+     "card": "Ajani Goldmane",
+     "count": 1,
+     "player": "bob",
+     "zone": "Graveyard"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Count": {
+     "card": "Plains",
+     "count": 1,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  }
+ ]
+}

@@ -1,0 +1,151 @@
+{
+ "description": "CR 303.4 / 502.3: Eternity Snare draws a card when it enters and its creature doesn't untap during its controller's untap step",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "turn": 1,
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [],
+    "hand": [
+     {
+      "card": "Eternity Snare",
+      "label": "snare"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "manaPool": "UUUUUU"
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "tapped": true
+     },
+     {
+      "card": "Hill Giant",
+      "label": "free",
+      "tapped": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "do": {
+    "Cast": {
+     "object": "$snare",
+     "targets": [
+      "$giant"
+     ]
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": "Pass",
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": "Pass",
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 1,
+     "player": "alice",
+     "zone": "Hand"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Tapped": {
+     "object": "$free",
+     "tapped": false
+    }
+   },
+   "player": "bob",
+   "step": "Upkeep",
+   "turn": 2
+  },
+  {
+   "check": {
+    "Tapped": {
+     "object": "$giant",
+     "tapped": true
+    }
+   },
+   "player": "bob",
+   "step": "Upkeep",
+   "turn": 2
+  }
+ ]
+}

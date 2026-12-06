@@ -1,0 +1,168 @@
+{
+ "description": "CR 111.1 / 701.22a: Fated Intervention creates two 3/3 green Centaur enchantment creature tokens and scries 2 on its caster's turn",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "turn": 1,
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [],
+    "hand": [
+     {
+      "card": "Fated Intervention",
+      "label": "fi"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island",
+      "label": "t1"
+     },
+     {
+      "card": "Island",
+      "label": "t2"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "manaPool": "GGGGG"
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "do": {
+    "Cast": {
+     "object": "$fi"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": "Pass",
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": {
+    "Answer": {
+     "prompt": "ChooseScry",
+     "with": [
+      [],
+      [
+       "$t1",
+       "$t2"
+      ]
+     ]
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Count": {
+     "card": "Centaur Token",
+     "count": 2,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "PowerToughness": {
+     "object": "Centaur Token#1",
+     "power": 3,
+     "toughness": 3
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Types": {
+     "object": "Centaur Token#1",
+     "types": [
+      "Enchantment",
+      "Creature"
+     ]
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "View": {
+     "of": "Colors",
+     "object": "Centaur Token#1",
+     "is": [
+      "Green"
+     ]
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  }
+ ]
+}

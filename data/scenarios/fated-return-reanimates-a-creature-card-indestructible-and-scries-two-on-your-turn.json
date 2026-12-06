@@ -1,0 +1,148 @@
+{
+ "description": "CR 400.7 / 701.22a: Fated Return puts a creature card from a graveyard onto the battlefield under your control with indestructible, and scries 2 on its caster's turn",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "turn": 1,
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [],
+    "hand": [
+     {
+      "card": "Fated Return",
+      "label": "fr"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island",
+      "label": "t1"
+     },
+     {
+      "card": "Island",
+      "label": "t2"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "manaPool": "BBBBBBB"
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "do": {
+    "Cast": {
+     "object": "$fr"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": "Pass",
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": {
+    "Answer": {
+     "prompt": "ChooseScry",
+     "with": [
+      [],
+      [
+       "$t1",
+       "$t2"
+      ]
+     ]
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Count": {
+     "card": "Hill Giant",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "Keywords": {
+     "object": "Hill Giant",
+     "keyword": {
+      "type": "Indestructible"
+     },
+     "count": 1
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  }
+ ]
+}

@@ -1,0 +1,124 @@
+{
+ "description": "CR 603.2: Fate Unraveler deals 1 damage to an opponent who draws a card, and not to its controller",
+ "board": {
+  "active": "bob",
+  "step": "Upkeep",
+  "turn": 2,
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Fate Unraveler",
+      "label": "fate",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 19
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 2
+  },
+  {
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 20
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 2
+  },
+  {
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 20
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 3
+  },
+  {
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 19
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 3
+  }
+ ]
+}

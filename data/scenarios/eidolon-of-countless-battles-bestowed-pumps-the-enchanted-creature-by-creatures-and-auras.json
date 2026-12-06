@@ -1,0 +1,154 @@
+{
+ "description": "CR 702.103b / 613.4c: bestowed, Eidolon of Countless Battles is an Aura, so the enchanted creature gets +1/+1 for the one creature and +1/+1 for the one Aura",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "turn": 1,
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Plains",
+      "label": "w0"
+     },
+     {
+      "card": "Plains",
+      "label": "w1"
+     },
+     {
+      "card": "Plains",
+      "label": "w2"
+     },
+     {
+      "card": "Plains",
+      "label": "w3"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Eidolon of Countless Battles",
+      "label": "eid"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "do": {
+    "Cast": {
+     "object": "$eid",
+     "mana": [
+      "$w0",
+      "$w1",
+      "$w2",
+      "$w3"
+     ],
+     "targets": [
+      "$bears"
+     ]
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCost",
+     "with": 1
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": "Pass",
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "check": {
+    "PowerToughness": {
+     "object": "$bears",
+     "power": 4,
+     "toughness": 4
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  }
+ ]
+}

@@ -1,0 +1,113 @@
+{
+ "description": "Felhide Brawler: can block while you control another Minotaur",
+ "board": {
+  "active": "bob",
+  "step": "DeclareAttackers",
+  "turn": 2,
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Felhide Brawler",
+      "label": "brawler",
+      "ready": true
+     },
+     {
+      "card": "Felhide Brawler",
+      "label": "mate",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "ready": true
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "do": {
+    "Attack": [
+     "$giant"
+    ]
+   },
+   "player": "bob",
+   "step": "DeclareAttackers",
+   "turn": 2
+  },
+  {
+   "do": {
+    "Block": {
+     "$brawler": [
+      "$giant"
+     ]
+    }
+   },
+   "player": "alice",
+   "step": "DeclareBlockers",
+   "turn": 2
+  }
+ ]
+}

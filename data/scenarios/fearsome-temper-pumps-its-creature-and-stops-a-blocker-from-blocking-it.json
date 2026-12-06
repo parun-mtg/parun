@@ -1,0 +1,160 @@
+{
+ "description": "CR 509.1b / 613.1f: Fearsome Temper gives +2/+2 and \"{2}{R}: Target creature can't block this creature this turn\"",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "turn": 1,
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "ready": true
+     },
+     {
+      "card": "Fearsome Temper",
+      "label": "aura",
+      "attached": "giant"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "manaPool": "RRR"
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     },
+     {
+      "card": "Gray Ogre",
+      "label": "ogre"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "check": {
+    "PowerToughness": {
+     "object": "$giant",
+     "power": 5,
+     "toughness": 5
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": {
+    "Activate": {
+     "object": "$giant",
+     "targets": [
+      "$bears"
+     ]
+    }
+   },
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": "Pass",
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1
+  },
+  {
+   "do": {
+    "Attack": [
+     "$giant"
+    ]
+   },
+   "player": "alice",
+   "step": "DeclareAttackers",
+   "turn": 1
+  },
+  {
+   "refuse": {
+    "Block": {
+     "$bears": [
+      "$giant"
+     ]
+    }
+   },
+   "player": "bob",
+   "step": "DeclareBlockers",
+   "turn": 1
+  },
+  {
+   "do": {
+    "Block": {
+     "$ogre": [
+      "$giant"
+     ]
+    }
+   },
+   "player": "bob",
+   "step": "DeclareBlockers",
+   "turn": 1
+  }
+ ]
+}
