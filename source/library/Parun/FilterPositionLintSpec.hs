@@ -3755,7 +3755,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             -- here as it is at every other site.
             ("CR 208.2b's as-enters option", isBoundCounts (CardSpec.survey (base {Face.replacementEffects = entering (EntryRewrite.ChoiceOf [optionWith (Set.singleton (keywordOf boundAtom))])}))),
             ("CR 705.2's flipped option", isBoundCounts (CardSpec.survey (base {Face.replacementEffects = entering (EntryRewrite.ChoiceByCoinFlip EntryFlip.MkEntryFlip {EntryFlip.heads = optionWith (Set.singleton (keywordOf boundAtom)), EntryFlip.tails = optionWith Set.empty})}))),
-            ("CR 614.1c's granted keyword", isBoundCounts (CardSpec.survey (base {Face.replacementEffects = entering (EntryRewrite.EntersWith (EntersWith.MkEntersWith Nothing (Set.singleton (keywordOf boundAtom)) Seq.empty))})))
+            ("CR 614.1c's granted keyword", isBoundCounts (CardSpec.survey (base {Face.replacementEffects = entering (EntryRewrite.EntersWith (EntersWith.MkEntersWith Nothing (Set.singleton (keywordOf boundAtom)) Seq.empty Set.empty))})))
           ]
     Spec.assertEqWith s "IsBound under a keyword is an offence at every site that reaches one" sited (fmap (fmap (const (1, 0))) sited)
     -- The pair that differs in exactly ONE thing: the same prohibition, the same

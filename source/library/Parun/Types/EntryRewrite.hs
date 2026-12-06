@@ -80,7 +80,8 @@ data EntryRewrite ability effect
     -- choice of ..." counters, its controller picking the kinds as it enters.
     ChoiceOfCounters ChoiceOfCounters.ChoiceOfCounters
   | -- | CR 614.1c / Faerie Squadron: "[This permanent] enters with [counters] ...
-    -- and with [keywords or quoted abilities]", one printed sentence as ONE row
+    -- and with [keywords or quoted abilities]" or "as a [creature type]", one
+    -- printed sentence as ONE row
     -- -- the counter half rides in the payload rather than in a WithCounters row
     -- beside it, which CR 616.1 would count as a second replacement effect and
     -- offer an order for.
@@ -97,7 +98,11 @@ data EntryRewrite ability effect
     --
     -- A quoted ability rides the same payload and lands the same way, as a
     -- stored layer-6 grant (Degavolver's "with 'Pay 3 life: Regenerate this
-    -- creature.'"); Parun.ReplacementSpec's Degavolver group proves it.
+    -- creature.'"); Parun.ReplacementSpec's Degavolver group proves it. A
+    -- creature type does too, as a stored layer-4 one (Master Biomancer's "as a
+    -- Mutant in addition to its other types"); the scenario
+    -- master-biomancer-other-creatures-enter-with-counters-equal-to-its-power-and-as-mutants
+    -- proves it.
     EntersWith (EntersWith.EntersWith ability)
   | -- | CR 616.1b: the object enters under the control of a player in this
     -- relation to the effect's source's controller, chosen by that controller
