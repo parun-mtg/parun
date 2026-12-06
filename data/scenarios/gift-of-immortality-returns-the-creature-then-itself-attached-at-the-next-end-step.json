@@ -129,7 +129,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.10a / 702.11 / 303.4: Gift of Immortality returns the enchanted creature under its owner's control, then itself attached to it at the next end step",
+  "description": "CR 603.10a / 303.4: Gift of Immortality returns the enchanted creature under its owner's control, then itself attached to it at the next end step",
   "timeline": [
     {
       "do": {

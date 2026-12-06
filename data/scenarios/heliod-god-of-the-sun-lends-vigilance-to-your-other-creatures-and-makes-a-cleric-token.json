@@ -119,7 +119,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 604.3 / 613.1d / 111.1: Heliod, God of the Sun gives your other creatures vigilance but not an opponent's, and makes a 2/1 white Cleric enchantment creature token",
+  "description": "CR 702.20b / 613.1d / 111.1: Heliod, God of the Sun gives your other creatures vigilance but not an opponent's, and makes a 2/1 white Cleric enchantment creature token",
   "timeline": [
     {
       "check": {

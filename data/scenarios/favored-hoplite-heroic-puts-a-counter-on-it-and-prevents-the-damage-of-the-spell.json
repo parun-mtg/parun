@@ -104,7 +104,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.105a / 615.1: Favored Hoplite's heroic counter and prevention resolve before the Bolt that targets it, so a 3-damage Bolt marks no damage on it",
+  "description": "CR 207.2c / 615.1: Favored Hoplite's heroic counter and prevention resolve before the Bolt that targets it, so a 3-damage Bolt marks no damage on it",
   "timeline": [
     {
       "do": {

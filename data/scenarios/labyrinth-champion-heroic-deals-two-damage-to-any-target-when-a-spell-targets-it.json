@@ -116,7 +116,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.105a / 603.2: Labyrinth Champion deals 2 damage to a target of its controller's choice when they cast a spell that targets it, and not for a spell that targets another creature",
+  "description": "CR 207.2c / 603.2: Labyrinth Champion deals 2 damage to a target of its controller's choice when they cast a spell that targets it, and not for a spell that targets another creature",
   "timeline": [
     {
       "do": {
