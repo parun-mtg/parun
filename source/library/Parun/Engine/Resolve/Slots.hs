@@ -3367,7 +3367,7 @@ objectRefObjects legal resolving controller source gs ref = case ref of
         views = Maybe.mapMaybe (Count.snapshotView (effectViewOf resolving source legal gs) context gs (EventShape.SourceDealtDamage dealt) . LoggedEvent.event) (Foldable.toList (Game.turnLog WhichTurn.ThisTurn Nothing gs))
      in ListUtils.nubOrd (Maybe.mapMaybe Filter.identity (filter (\view -> Filter.matches context view by) views))
   -- CR 400.7j's finding, read back: each object the slot holds, followed through
-  -- this turn's logged zone changes to the objects it is now -- and, given an
+  -- the whole game's logged zone changes to the objects it is now -- and, given an
   -- `among`, kept only where that slot holds the incarnation too (CR 400.7j).
   -- The scenario ante-bronze-tablet-destroyed-in-response-trades-only-the-target
   -- proves the `among` half, and

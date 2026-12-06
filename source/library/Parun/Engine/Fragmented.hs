@@ -193,7 +193,11 @@ digest gs =
       held = rankedIds shown
       -- What the log says of each held id, as the readers keyed by one ask it
       -- (`readers`), so a renamed id is the same object only where the
-      -- history answers for it as for the one it renames.
+      -- history answers for it as for the one it renames. This turn's
+      -- arrivals: an earlier turn's are read only by a FromAnywhere ref,
+      -- whose printing reads HistoryRead.Moves (`readers`), so a lap that
+      -- moves anything is read, and one that moves nothing holds no earlier
+      -- turn's departed id it did not hold before.
       told oid = (Game.arrivalsOf WhichTurn.ThisTurn oid gs, Maybe.isJust (Game.entryGroup oid gs), Maybe.isJust (MoveDuration.departedIn oid gs), Count.revealedInPlace gs oid, Count.revealedArriving gs oid)
       departed = show (Map.restrictKeys (Snapshots.lastKnown (GameState.snapshots gs)) held, Map.restrictKeys (Snapshots.stackArchive (GameState.snapshots gs)) held, Map.restrictKeys (GameState.cardsPlayed gs) held, fmap told (Set.toAscList held))
       rendered = shown <> departed

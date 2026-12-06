@@ -502,7 +502,8 @@ chosenPermanentsNames :: (Monoid r) => Asking r -> ChosenPermanents.ChosenPerman
 chosenPermanentsNames asking = Const.getConst . Children.chosenPermanentsChildren (objectRefVisitors asking)
 
 -- Parun.Engine.Children's traversal at Const. FromAnywhere's read of the zone
--- moves (CR 400.7j) is refLooksBack.
+-- moves (CR 400.7j) is refLooksBack; the slot it follows names the EARLIER id,
+-- which Parun.Engine.Interchangeable.lone searches for.
 objectRefVisitors :: (Monoid r) => Asking r -> Children.ObjectRefChildren (Const.Const r)
 objectRefVisitors asking =
   Children.MkObjectRefChildren
