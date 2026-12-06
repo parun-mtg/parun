@@ -1681,7 +1681,8 @@ bestBlockDeclaration requirements limit most alone arity pcs able payable candid
       named = Map.keys weights <> concatMap Set.toList (Map.keys (Requirement.groups requirements) <> Map.keys (Requirement.exactly requirements))
       requiredOf = Map.fromListWith Set.union (fmap (Bifunctor.second Set.singleton) named)
       wanted = Set.fromList (fmap snd named)
-      -- Phyrexian Colossus' "three or more" is the same extra-blocker reason.
+      -- Phyrexian Colossus' "three or more" and Tromokratis' floor over the
+      -- defending player's creatures are the same extra-blocker reason.
       menaced = Set.filter (\attacker -> maybe False CombatRestriction.wantsCompany (Map.lookup attacker most) || Projection.hasKeywordGiven pcs Keyword.Menace attacker gs) wanted
       -- Every attacker it is able to block, once some creature can't block
       -- without company (CR 506.5), or the whole block wants company (a
