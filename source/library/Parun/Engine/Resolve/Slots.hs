@@ -3344,7 +3344,7 @@ objectRefObjects legal resolving controller source gs ref = case ref of
             let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
                 viewOf = Projection.viewsOf gs
                 buried arrival = Game.zoneOf arrival gs == Just Zone.Graveyard && Filter.matches context (viewOf arrival) filter_
-             in concatMap (\oid -> filter buried (Game.arrivalsOf oid gs)) (Set.toList (foldMap departedWith hosts))
+             in concatMap (\oid -> filter buried (Game.arrivalsOf WhichTurn.ThisTurn oid gs)) (Set.toList (foldMap departedWith hosts))
           _ -> filter (\x -> Set.member x attached) (battlefieldMatching legal resolving controller source gs filter_)
   -- The attacked planeswalkers and battles; an attacked player is no object, so
   -- only objectRefRecipients names one.

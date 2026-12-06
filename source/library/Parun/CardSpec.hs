@@ -1797,9 +1797,11 @@ modalSlotsOffend armed abilityBound modal =
 -- mode refers to (CR 603.7c), which the mode must declare or define: the ones
 -- its condition names outright (Fatal Fissure's, whose spell does nothing else
 -- to its target) and the ones its Filters read (Hunter's Insight's "that
--- creature") -- those less what the delayed ability binds for itself: its
--- trigger event's slots (Touch of Moonglove's "a creature ... dies"), the
--- target slots it declares (Speed, Young Avenger's reflexive "target") with
+-- creature") and its instructions read (Rescue from the Underworld's "that
+-- card") -- those less what the delayed ability binds for itself: its
+-- trigger event's slots, from every branch of an AnyOf (Touch of Moonglove's
+-- "a creature ... dies", Repeated Reverberation's "that spell"), the target
+-- slots it declares (Speed, Young Avenger's reflexive "target") with
 -- their per-player slots (Lich's Relic's), and the slots its effects define
 -- (Isareth the Awakener's "returned").
 armedReads :: Face.Face Card.Type.Card -> Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
@@ -1811,8 +1813,9 @@ armedReads card mode =
         let condition = TriggeredAbility.condition delayed
             modal = TriggeredAbility.modal delayed
             declared = Modal.allTargetSlots modal
-            own = Set.unions [Event.eventBindingSlots condition, Map.keysSet declared, foldMap perPlayerSlots declared, Resolve.definedSlots (Foldable.toList (Modal.allEffects modal))]
-        pure (Set.union (Set.fromList (triggerConditionSlots condition)) (Set.difference (foldMap (BoundSlots.boundSlots . snd) (triggeredAbilityFilters delayed)) own))
+            own = Set.unions [Event.eventBindingSlots condition, Event.eventBindingSlotsSometimes condition, Map.keysSet declared, foldMap perPlayerSlots declared, Resolve.definedSlots (Foldable.toList (Modal.allEffects modal))]
+            effectReads = foldMap (Map.keysSet . Resolve.modeSlots) (Modal.sharedMode modal Seq.<| Modal.modes modal)
+        pure (Set.union (Set.fromList (triggerConditionSlots condition)) (Set.difference (Set.union effectReads (foldMap (BoundSlots.boundSlots . snd) (triggeredAbilityFilters delayed))) own))
     )
 
 -- What performing a hand action binds, and the whole of it:

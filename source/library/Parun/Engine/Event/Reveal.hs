@@ -49,6 +49,7 @@ import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Visibility as Visibility.Type
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 -- Who revealed what, if the event is a reveal (CR 701.20a).
@@ -496,4 +497,4 @@ revealedObjects revealed gs =
         RevealCause.LeavingFaceDown -> True
         RevealCause.LeavingFaceDownComponent -> True
         RevealCause.FaceDownSpell -> True
-   in card : if asMoved then Game.arrivalsOf card gs else []
+   in card : if asMoved then Game.arrivalsOf WhichTurn.ThisTurn card gs else []

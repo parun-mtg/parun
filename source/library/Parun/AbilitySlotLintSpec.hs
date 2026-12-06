@@ -789,37 +789,36 @@ armingEventSlots card =
               pure (Set.fromList [Binding.departedPermanent, Binding.became])
         )
 
--- The third half: the reserved slot an ACTIVATED arming ability's own cost
+-- The third half: the reserved slot an arming ability's or spell's own cost
 -- bound as it was paid (CR 400.7j), which Parun.Engine.Activate folds onto the
--- ability and CR 603.7c then captures -- Calim, Djinn Emperor's reflexive "return
--- Calim from your graveyard" reading Binding.discardedCard, The Guardian of
--- Forever's "that card" reading Binding.sacrificedPermanent -- and the player its
--- announcement chose (CR 115.10a, Lodestone Bauble's "that player"). LOOSE about
--- which activated ability armed, armingTargetSlots' caveat.
+-- ability and Parun.Engine.Cast onto the spell, and CR 603.7c then captures --
+-- Calim, Djinn Emperor's reflexive "return Calim from your graveyard" reading
+-- Binding.discardedCard, The Guardian of Forever's and Rescue from the
+-- Underworld's "the sacrificed card" reading Binding.sacrificedPermanent -- and
+-- the player an activation's announcement chose (CR 115.10a, Lodestone Bauble's
+-- "that player"). LOOSE about which activated ability or spell armed,
+-- armingTargetSlots' caveat.
 armingCostSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 armingCostSlots card =
-  Set.unions
-    ( fmap
-        ( \ability ->
-            let cost = ActivatedAbility.cost ability
-             in Set.fromList
-                  ( ( do
-                        Monad.guard (CardSpec.discardsAsCost cost)
-                        [Binding.discardedCard]
-                    )
-                      <> ( do
-                             Monad.guard (CardSpec.sacrificesAsCost cost)
-                             [Binding.sacrificedPermanent]
-                         )
-                      <> ( do
-                             Monad.guard (CardSpec.exilesCardAsCost cost)
-                             [Binding.exiledCard]
-                         )
-                      <> foldMap (pure . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability)
-                  )
+  let costSlots cost =
+        Set.fromList
+          ( ( do
+                Monad.guard (CardSpec.discardsAsCost cost)
+                [Binding.discardedCard]
+            )
+              <> ( do
+                     Monad.guard (CardSpec.sacrificesAsCost cost)
+                     [Binding.sacrificedPermanent]
+                 )
+              <> ( do
+                     Monad.guard (CardSpec.exilesCardAsCost cost)
+                     [Binding.exiledCard]
+                 )
+          )
+   in Set.unions
+        ( fmap costSlots (fmap ActivatedAbility.cost (Face.activatedAbilities card) <> CardSpec.spellCostsOf card)
+            <> fmap (Set.fromList . foldMap (pure . PlayerSlot.slot) . ActivatedAbility.chosenPlayer) (Face.activatedAbilities card)
         )
-        (Face.activatedAbilities card)
-    )
 
 -- The fourth half: CR 106.6's spend trigger, armed at payment with "that spell"
 -- bound as Binding.castSpell (Parun.Engine.Cost.armSpendTriggers) -- Pyromancer's
@@ -1231,7 +1230,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- environment (armingEventSlots -- Ivory Gargoyle's delayed return reading CR
   -- 400.7e's `became`, a delayed one's -- Dr. Leonard "Bones" McCoy's, or a
   -- redirect rider's -- Feather, the Redeemed's), a
-  -- slot an ACTIVATED arming ability's own cost bound
+  -- slot an arming ability's or spell's own cost bound
   -- (armingCostSlots -- Calim, Djinn Emperor's discarded card), a slot an
   -- arming ability's resolution-time cost bound (armingPayGateSlots -- Bolg of
   -- the North's sacrificed creature), the permanent a spell that armed as it
@@ -1317,6 +1316,11 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let unsacrificed face = face {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = []}}) (Face.activatedAbilities face)}
     Spec.assertBool s (not (cardOffends guardian)) "a delayed ability reading the activation's sacrificed permanent is accepted"
     Spec.assertBool s (cardOffends (unsacrificed guardian)) "and the same read under a cost sacrificing nothing is caught"
+    -- Its spell half, put to Rescue from the Underworld and the same card with
+    -- its additional cost stripped.
+    rescue <- S.combinedFace <$> S.printingOf s registry "Rescue from the Underworld"
+    Spec.assertBool s (not (cardOffends rescue)) "a delayed ability reading the spell's sacrificed permanent is accepted"
+    Spec.assertBool s (cardOffends (rescue {Face.additionalCosts = []})) "and the same read under a spell sacrificing nothing is caught"
     -- armingEventSlots' ZoneChangeR half, put to Feather, the Redeemed and the
     -- same card with its redirect's arming rider stripped.
     feather <- S.combinedFace <$> S.printingOf s registry "Feather, the Redeemed"
