@@ -3708,7 +3708,7 @@ costComponentFilters component = case component of
   -- CR 118.1 as a cost: Meloku the Clouded Mirror's "a land you control".
   CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents _ f) -> [f]
   -- CR 406.2 as a cost: Food Chain's "a creature you control".
-  CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents _ f) -> [f]
+  CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents _ f _) -> [f]
   CostComponent.Unattach f -> [f]
   -- CR 406.2 as a cost: Headless Skaab's "a creature card from your graveyard".
   CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard _ f _ _) -> [f]
