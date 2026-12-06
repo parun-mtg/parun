@@ -12,7 +12,8 @@ import qualified Parun.Types.Zone as Zone
 -- | Which recorded events a history count folds over. TurnRegisters.events is cleared
 -- at the turn change (Parun.Engine.Engine), an engine choice made under CR 608.2i,
 -- so the log's extent IS the window -- "this turn" -- for every shape but
--- SpellCast, which names its own (Parun.Types.CastWindow).
+-- SpellCast, AttackerDeclared and CardArrivedIn, which name their own
+-- (Parun.Types.CastWindow, Parun.Types.AttackWindow, CardArrivedIn's `turn`).
 --
 -- Only the zone changes, GameEvent.LeftTheGame, the cast, the attacker
 -- declaration, the counter placement and removal, the sacrifice, the turn face
@@ -60,7 +61,7 @@ data EventShape keyword
     -- token among them (CR 111.2), as it entered (CR 608.2i), under the
     -- controller it entered under:
     -- Iron Man, Master of Machines' "if an artifact entered the battlefield
-    -- under your control this turn".
+    -- under your control this turn", or Ephara, God of the Polis's "last turn".
     CardArrivedIn CardArrivedIn.CardArrivedIn
   | -- | CR 601.2i: a spell became cast. What "for each spell you've cast this
     -- turn" folds over (Aetherflux Reservoir).

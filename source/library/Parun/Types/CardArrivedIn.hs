@@ -3,6 +3,7 @@
 module Parun.Types.CardArrivedIn where
 
 import qualified Data.Set as Set
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 713.8e's second half: which zone the cards arrived in. The origins
@@ -20,6 +21,13 @@ data CardArrivedIn = MkCardArrivedIn
     -- names, because that is the shape the printed template takes: an inclusive
     -- origin beside a destination is MovedBetween's own question asked of cards
     -- instead of objects, and no card in data/cards/ asks it.
-    excluding :: Set.Set Zone.Zone
+    excluding :: Set.Set Zone.Zone,
+    -- | CR 608.2i: which turn's log the arrivals are read from -- this turn,
+    -- or Ephara, God of the Polis's "last turn" (Game.turnLog).
+    --
+    -- Unprinted: an arrival tally since your last turn or this game;
+    -- Parun.EffectLintSpec's "no card writes a tally window nothing prints"
+    -- keeps it out of card data.
+    turn :: WhichTurn.WhichTurn
   }
   deriving (Eq, Ord, Show)
