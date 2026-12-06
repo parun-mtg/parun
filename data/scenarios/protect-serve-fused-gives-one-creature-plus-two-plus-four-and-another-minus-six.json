@@ -1,0 +1,16 @@
+{
+  "description": "Protect // Serve: CR 702.102a / 613.4c: fused, one target creature gets +2/+4 and a second gets -6/-0 until end of turn",
+  "note": "Each half names its own target, so alice's Hill Giant becomes 5/7 while bob's Hill Giant becomes -3/3.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Hill Giant", "label": "ag"}], "hand": [{"card": "Protect", "label": "ps"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "manaPool": "CCCWU"},
+    {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "bg"}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$ps", "face": "Protect//Serve"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseTargets": {"protected": ["$ag"], "served": ["$bg"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$ag", "power": 5, "toughness": 7}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$bg", "power": -3, "toughness": 3}}}
+  ]
+}

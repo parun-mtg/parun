@@ -1,0 +1,15 @@
+{
+  "description": "Profit // Loss: CR 702.102a / 613.4c: fused, creatures you control get +1/+1 and creatures your opponents control get -1/-1 until end of turn",
+  "note": "alice's Hill Giant is 4/4 and bob's Hill Giant 2/2, so neither half hits the wrong side.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Hill Giant", "label": "ag"}], "hand": [{"card": "Profit", "label": "pl"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "manaPool": "CWCCB"},
+    {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "bg"}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$pl", "face": "Profit//Loss"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$ag", "power": 4, "toughness": 4}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$bg", "power": 2, "toughness": 2}}}
+  ]
+}

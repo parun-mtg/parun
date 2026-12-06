@@ -1,0 +1,15 @@
+{
+  "description": "Mutant's Prey: CR 701.14a: target creature you control with a +1/+1 counter fights target creature an opponent controls",
+  "note": "alice's Runeclaw Bear carries a counter (3/3) and her Hill Giant carries none, so only the Bear is offered as the first target; Giant Tortoise (1/4) survives 3 damage.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Runeclaw Bear", "label": "bear", "counters": [{"key": {"type": "PlusOnePlusOne"}, "value": 1}]}, {"card": "Hill Giant", "label": "giant"}, {"card": "Forest", "label": "f"}], "hand": [{"card": "Mutant's Prey", "label": "prey"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Giant Tortoise", "label": "tort"}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$prey", "mana": ["$f"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Damage": {"object": "$bear", "damage": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Damage": {"object": "$tort", "damage": 3}}}
+  ]
+}

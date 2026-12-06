@@ -1,0 +1,17 @@
+{
+  "description": "Mirko Vosk, Mind Drinker: CR 701.20a: the damaged player reveals until four lands, then puts the revealed cards into their graveyard",
+  "note": "bob's top five are Grizzly Bears and four lands of different names; Hill Giant below them is not revealed.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Mirko Vosk, Mind Drinker", "label": "mv", "ready": true}], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [], "hand": [], "library": [{"card": "Grizzly Bears"}, {"card": "Island"}, {"card": "Forest"}, {"card": "Mountain"}, {"card": "Swamp"}, {"card": "Hill Giant"}, {"card": "Plains"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$mv"]}},
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "check": {"Life": {"player": "bob", "life": 18}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Swamp", "count": 1}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Library", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Library", "card": "Plains", "count": 1}}}
+  ]
+}
