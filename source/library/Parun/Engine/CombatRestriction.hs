@@ -455,11 +455,11 @@ attackLimit gs =
 
 -- CR 509.1b, the blocking counterpart. Silent Arbiter's second sentence: the
 -- bounds naming no attacker, judged against the whole declaration.
-blockLimit :: Maybe PlayerId.PlayerId -> GameState.GameState -> Bounds
+blockLimit :: Maybe PlayerId.PlayerId -> GameState.GameState -> Counted
 blockLimit defending gs =
   bounded
     ( \row -> case rowBounds defending gs row of
-        Just (bounds, Nothing) -> Just bounds
+        Just (counted, Nothing) -> Just counted
         _ -> Nothing
     )
     defending
@@ -486,6 +486,39 @@ instance Semigroup Bounds where
 instance Monoid Bounds where
   mempty = MkBounds 0 Nothing
 
+-- CR 509.1b: the bounds in force on how many creatures block, keyed by the
+-- blockers each counts: Nothing every creature blocking, Just only those in the
+-- set (Tromokratis' "all creatures defending player controls", where CR 805.10d
+-- lets a teammate's creatures block beside them).
+newtype Counted = MkCounted (Map.Map (Maybe (Set.Set ObjectId.ObjectId)) Bounds)
+  deriving (Eq, Show)
+
+-- Cumulative, as Bounds is: two bounds over the same blockers intersect.
+instance Semigroup Counted where
+  MkCounted a <> MkCounted b = MkCounted (Map.unionWith (<>) a b)
+
+instance Monoid Counted where
+  mempty = MkCounted Map.empty
+
+-- The bounds over every creature blocking. A bound over some of them caps
+-- nothing else, so this is the ceiling on the whole count.
+everyBlocker :: Counted -> Bounds
+everyBlocker (MkCounted m) = Map.findWithDefault mempty Nothing m
+
+-- Whether one creature blocking alone can fall short of a bound: a floor of two
+-- or more, or any floor over only some blockers (a teammate's lone blocker
+-- counts none of Tromokratis', CR 805.10d).
+wantsCompany :: Counted -> Bool
+wantsCompany (MkCounted m) = any (\(key, bounds) -> fewest bounds > maybe 1 (const 0) key) (Map.toList m)
+
+-- Whether a block by `blockers` obeys every bound: none always does (CR
+-- 509.1c's Example), and otherwise each bound holds over the blockers it
+-- counts, so a block by a teammate alone (CR 805.10d) counts none of
+-- Tromokratis' and is refused.
+admits :: Counted -> Set.Set ObjectId.ObjectId -> Bool
+admits (MkCounted m) blockers =
+  Set.null blockers || all (\(key, bounds) -> within bounds (Set.size (maybe blockers (Set.intersection blockers) key))) (Map.toList m)
+
 -- A bound's comparison against its number (printed, or counted by rowBounds),
 -- as an interval.
 -- "Fewer than none" admits only none, which `admits` grants anyway.
@@ -497,10 +530,10 @@ boundsOf comparison n = case comparison of
   Comparison.LessThan -> MkBounds 0 (Just (if n == 0 then 0 else n - 1))
   Comparison.GreaterThan -> MkBounds (n + 1) Nothing
 
--- Whether `count` blockers obey the bounds: none always do (CR 509.1c's Example).
-admits :: Bounds -> Int -> Bool
-admits (MkBounds low high) count =
-  count == 0 || (toInteger count >= toInteger low && maybe True (\n -> toInteger count <= toInteger n) high)
+-- Whether `count` lies in the interval; `admits` grants a block by none first.
+within :: Bounds -> Int -> Bool
+within (MkBounds low high) count =
+  toInteger count >= toInteger low && maybe True (\n -> toInteger count <= toInteger n) high
 
 -- CR 509.1b: the bounds in force on how many creatures may block each of
 -- `attackers`, keyed by attacker; one absent from the map is unbounded.
@@ -509,7 +542,7 @@ admits (MkBounds low high) count =
 -- reads, so its gate, CR 801.10 cut and CR 509.1b intersection hold here
 -- unchanged; the attackers named are resolved as
 -- `restrictedIn` resolves a subject, CR 612.1's rewrite included.
-blockedLimits :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId Bounds
+blockedLimits :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId Counted
 blockedLimits defending attackers gs =
   let pcs = Projection.projectAll gs
       grants = Projection.controlGrants gs
@@ -667,7 +700,7 @@ attackingMoreThan cr = case cr of
   CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless n scope _) -> Just (n, scope)
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
-blockingBound :: CombatRestriction.CombatRestriction -> Maybe (Comparison.Comparison, Quantity.Type.Quantity, Maybe Affected.Affected)
+blockingBound :: CombatRestriction.CombatRestriction -> Maybe (Comparison.Comparison, Quantity.Type.Quantity, Maybe Affected.Affected, Maybe Affected.Affected)
 blockingBound cr = case cr of
   CombatRestriction.CantAttack {} -> Nothing
   CombatRestriction.CantBlock {} -> Nothing
@@ -678,20 +711,28 @@ blockingBound cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless n comparison attackers _) -> Just (comparison, n, attackers)
+  CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless n comparison attackers counting _) -> Just (comparison, n, attackers, counting)
 
--- CR 509.1b: a gathered row's bound as an interval, with the attackers it is
--- counted against. The limit is read for the source, through the row's CR
--- 612.1 text change, with `defending` as the "defending player" it may count
--- (Tromokratis, CR 509.1a); a negative or unanswerable one reads as 0.
-rowBounds :: Maybe PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Maybe (Bounds, Maybe Affected.Affected)
+-- CR 509.1b: a gathered row's bound as an interval, keyed by the battlefield
+-- creatures it counts, with the attackers it is counted against. The limit and
+-- the creatures counted are read for the source, through the row's CR 612.1
+-- text change, with `defending` as the "defending player" they may name
+-- (Tromokratis; CR 805.10e under shared team turns); a negative or unanswerable
+-- limit reads as 0.
+rowBounds :: Maybe PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Maybe (Counted, Maybe Affected.Affected)
 rowBounds defending gs (source, changes, restriction) = case blockingBound restriction of
   Nothing -> Nothing
-  Just (comparison, quantity, attackers) ->
+  Just (comparison, quantity, attackers, counting) ->
     let rewritten = if null changes then quantity else Projection.rewriteQuantity changes quantity
-        context = (Projection.sourceContext gs (Projection.controllerOf source gs) source) {Filter.defendingPlayers = Maybe.maybeToList defending}
+        atSeat frame = frame {Filter.defendingPlayers = Maybe.maybeToList defending}
+        context = atSeat (Projection.sourceContext gs (Projection.controllerOf source gs) source)
         n = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) context gs source rewritten)
-     in Just (boundsOf comparison n, attackers)
+        countedOf affected =
+          let named = if null changes then affected else Projection.rewriteAffected changes affected
+              pcs = Projection.projectAll gs
+              grants = Projection.controlGrants gs
+           in Set.fromList (filter (\oid -> Projection.affectsOnFramed atSeat pcs grants source oid named gs) (Map.keys pcs))
+     in Just (MkCounted (Map.singleton (fmap countedOf counting) (boundsOf comparison n)), attackers)
 
 -- CR 508.1c / CR 509.1b's second clause: the condition the creature can't
 -- attack (or block) UNLESS. Read off any arm, because the clause is the same
@@ -711,7 +752,7 @@ gate cr = case cr of
   CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless _ _ _ c _) -> c
   CombatRestriction.CantBlockAlone (AloneUnless.MkAloneUnless _ _ _ c _) -> c
   CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless _ _ c) -> c
-  CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless _ _ _ c) -> c
+  CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless _ _ _ _ c) -> c
 
 -- CR 508.1c with CR 109.5: the number a restriction's affected set compares
 -- against (Ensnaring Bridge's "the number of cards in your hand"), read off any
@@ -1486,7 +1527,7 @@ storedAimsAt gs active aimed pid = case aimed of
 -- `select` sees the whole row, so rowBounds can read a counted bound through
 -- the row's CR 612.1 text change; the gate was already rewritten and asked in
 -- `inForce`.
-bounded :: ((ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Maybe Bounds) -> Maybe PlayerId.PlayerId -> GameState.GameState -> Bounds
+bounded :: ((ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Maybe Counted) -> Maybe PlayerId.PlayerId -> GameState.GameState -> Counted
 bounded select defending gs =
   mconcat (Maybe.mapMaybe select (filter (reachesDeclarer defending gs) (inForce defending gs)))
 

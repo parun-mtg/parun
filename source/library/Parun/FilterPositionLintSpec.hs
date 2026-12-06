@@ -4893,7 +4893,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               base {Face.combatRestrictions = [CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) Nothing Nothing (Just counted))]}
             ),
             ( "CR 509.1b's counted bound on blockers",
-              base {Face.combatRestrictions = [CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless counted Comparison.AtLeast Nothing Nothing)]}
+              base {Face.combatRestrictions = [CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless counted Comparison.AtLeast Nothing Nothing Nothing)]}
+            ),
+            ( "CR 509.1b's blockers a bound counts",
+              base {Face.combatRestrictions = [CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless (Quantity.Type.Literal 1) Comparison.AtLeast Nothing (Just (Affected.Matching buried)) Nothing)]}
             ),
             ( "CR 509.1b's pairwise restriction amount",
               base {Face.combatRestrictions = [CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy (Affected.Matching Filter.Type.IsSource) (Filter.Type.HasCardType CardType.Creature) PairwiseFrame.Attacker Nothing Nothing (Just counted))]}

@@ -1538,18 +1538,18 @@ landwalkAllowsGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.gra
 -- evasionAllows' asymmetry, so a creature with menace blocking alone is legal.
 -- Membership rather than a per-keyword count (CR 702.111c), so a creature with two
 -- instances still needs two blockers rather than four.
-blockerCountsAllowedGiven :: Map.Map ObjectId.ObjectId CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
+blockerCountsAllowedGiven :: Map.Map ObjectId.ObjectId CombatRestriction.Counted -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
 blockerCountsAllowedGiven most pcs declaration gs =
-  let -- blocker -> attackers inverted into attacker -> how many blockers. One
+  let -- blocker -> attackers inverted into attacker -> its blockers. One
       -- blocker declared against two attackers counts once for each of them and
       -- never twice: CR 702.111b counts CREATURES blocking, not blocks.
-      blockerCounts = Map.fromListWith (+) (fmap (\attacker -> (attacker, 1 :: Int)) (concatMap Set.toList (Map.elems declaration)))
+      blockersBy = Map.fromListWith Set.union (do (blocker, attackers) <- Map.toList declaration; attacker <- Set.toList attackers; pure (attacker, Set.singleton blocker))
       -- The count first, so a comfortably blocked attacker never pays for a
       -- keyword read inside bestBlockDeclaration's search.
-      allowed (attacker, count) =
-        CombatRestriction.admits (Map.findWithDefault mempty attacker most) count
-          && (count >= 2 || not (Projection.hasKeywordGiven pcs Keyword.Menace attacker gs))
-   in all allowed (Map.toList blockerCounts)
+      allowed (attacker, blocking) =
+        CombatRestriction.admits (Map.findWithDefault mempty attacker most) blocking
+          && (Set.size blocking >= 2 || not (Projection.hasKeywordGiven pcs Keyword.Menace attacker gs))
+   in all allowed (Map.toList blockersBy)
 
 -- CR 509.1b asked of ONE (blocker, attacker) pair: may this creature block that
 -- one at all? This is also what CR 509.1c's requirements mean by "able to block"
@@ -1604,7 +1604,7 @@ pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred,
 -- declaration. This is also
 -- the seam bestBlockDeclaration's search judges each leaf through, and it takes
 -- a projected board and a hoisted `limit` because it is asked once per leaf.
-blockDeclarationAllowed :: CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId [CombatRestriction.Company] -> (ObjectId.ObjectId -> Maybe Natural.Type.Natural) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> (ObjectId.ObjectId -> ObjectId.ObjectId -> Bool) -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
+blockDeclarationAllowed :: CombatRestriction.Counted -> Map.Map ObjectId.ObjectId CombatRestriction.Counted -> Map.Map ObjectId.ObjectId [CombatRestriction.Company] -> (ObjectId.ObjectId -> Maybe Natural.Type.Natural) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> (ObjectId.ObjectId -> ObjectId.ObjectId -> Bool) -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
 blockDeclarationAllowed limit most alone arity pcs able declaration gs =
   let blocks blocker = maybe False (not . Set.null) (Map.lookup blocker declaration)
    in -- CR 509.1b restriction-checks every creature against every creature it is
@@ -1617,7 +1617,7 @@ blockDeclarationAllowed limit most alone arity pcs able declaration gs =
         && blockerCountsAllowedGiven most pcs declaration gs
         -- Silent Arbiter's second sentence counts BLOCKING CREATURES, so an entry
         -- naming two attackers is still one creature. Empty entries are dropped.
-        && CombatRestriction.admits limit (Map.size (Map.filter (not . Set.null) declaration))
+        && CombatRestriction.admits limit (Map.keysSet (Map.filter (not . Set.null) declaration))
         -- CR 506.5: a creature that can't block without company (Mogg Flunkies,
         -- Okk, Orcish Conscripts) blocks only where each demand on it holds -- the
         -- set-shaped restriction aloneAllows is on the attacking side.
@@ -1672,7 +1672,7 @@ declaredPairs declaration =
 -- `payable` is a further test of each leaf: declarableBlockers' CR 509.1f
 -- payment, `const True` for the ceiling. Dropping a block never adds to CR
 -- 509.1d's total, so the drop argument keeps a payable leaf payable.
-bestBlockDeclaration :: Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId) -> CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId [CombatRestriction.Company] -> (ObjectId.ObjectId -> Maybe Natural.Type.Natural) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> (ObjectId.ObjectId -> ObjectId.ObjectId -> Bool) -> (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Bool) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)
+bestBlockDeclaration :: Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId) -> CombatRestriction.Counted -> Map.Map ObjectId.ObjectId CombatRestriction.Counted -> Map.Map ObjectId.ObjectId [CombatRestriction.Company] -> (ObjectId.ObjectId -> Maybe Natural.Type.Natural) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> (ObjectId.ObjectId -> ObjectId.ObjectId -> Bool) -> (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Bool) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)
 bestBlockDeclaration requirements limit most alone arity pcs able payable candidates attackers gs =
   let weights = Requirement.pairs requirements
       -- Every pair some requirement names, a GROUP's members included: a block
@@ -1681,8 +1681,9 @@ bestBlockDeclaration requirements limit most alone arity pcs able payable candid
       named = Map.keys weights <> concatMap Set.toList (Map.keys (Requirement.groups requirements) <> Map.keys (Requirement.exactly requirements))
       requiredOf = Map.fromListWith Set.union (fmap (Bifunctor.second Set.singleton) named)
       wanted = Set.fromList (fmap snd named)
-      -- Phyrexian Colossus' "three or more" is the same extra-blocker reason.
-      menaced = Set.filter (\attacker -> maybe False ((> 1) . CombatRestriction.fewest) (Map.lookup attacker most) || Projection.hasKeywordGiven pcs Keyword.Menace attacker gs) wanted
+      -- Phyrexian Colossus' "three or more" and Tromokratis' floor over the
+      -- defending player's creatures are the same extra-blocker reason.
+      menaced = Set.filter (\attacker -> maybe False CombatRestriction.wantsCompany (Map.lookup attacker most) || Projection.hasKeywordGiven pcs Keyword.Menace attacker gs) wanted
       -- Every attacker it is able to block, once some creature can't block
       -- without company (CR 506.5), or the whole block wants company (a
       -- declaration-wide "two or more"): the drop argument above fails there,
@@ -1690,7 +1691,7 @@ bestBlockDeclaration requirements limit most alone arity pcs able payable candid
       -- declaration-wide half is a regression fence: no file in data/cards/
       -- writes a floor without `attackers`.
       relevant blocker
-        | not (Map.null alone) || CombatRestriction.fewest limit > 1 = filter (able blocker) attackers
+        | not (Map.null alone) || CombatRestriction.wantsCompany limit = filter (able blocker) attackers
         | otherwise =
             let required = Map.findWithDefault Set.empty blocker requiredOf
              in filter (\attacker -> able blocker attacker && (Set.member attacker required || Set.member attacker menaced)) attackers
@@ -1709,11 +1710,11 @@ bestBlockDeclaration requirements limit most alone arity pcs able payable candid
           )
       -- Whether `attacker` already has as many blockers as its CR 509.1b
       -- per-attacker bound allows.
-      full declaration attacker = case Map.lookup attacker most >>= CombatRestriction.most of
+      full declaration attacker = case Map.lookup attacker most >>= CombatRestriction.most . CombatRestriction.everyBlocker of
         Nothing -> False
         Just n -> not (withinLimit (Just n) (length (filter (Set.member attacker) (Map.elems declaration)) + 1))
       -- How many more blockers may block under `limit`.
-      room used = case CombatRestriction.most limit of
+      room used = case CombatRestriction.most (CombatRestriction.everyBlocker limit) of
         Nothing -> Nothing
         Just l -> Just (if l <= used then 0 else l - used)
       -- The most a completion of this node could obey. Every group not yet
@@ -1937,7 +1938,7 @@ forbiddenBlocks pid declaration gs =
 -- per-attacker bound at the seat that attacker is attacking.
 -- One walk for the whole search: CR 509.1b's pairwise restrictions are decided
 -- once here and read by every pair the caller judges.
-blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)), (CombatRestriction.Bounds, Map.Map ObjectId.ObjectId CombatRestriction.Bounds, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
+blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
 blockScopeGiven board pid gs =
   let side = sideOf pid gs
       attackers = concatMap (\x -> attackersOn x gs) side

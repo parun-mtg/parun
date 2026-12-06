@@ -5206,7 +5206,7 @@ combatRestrictionFilters restriction =
         CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless _ _ condition) -> foldMap conditionFilters condition
         -- The attackers a per-attacker bound counts against are an Affected, and
         -- the bound a Quantity (Tromokratis counts creatures).
-        CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit _ attackers condition) -> quantityFilters limit <> foldMap affectedSet attackers <> foldMap conditionFilters condition
+        CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit _ attackers counting condition) -> quantityFilters limit <> foldMap affectedSet attackers <> foldMap affectedSet counting <> foldMap conditionFilters condition
 
 -- ALL THREE of a blocking requirement's Filter positions -- CR 509.1c's subject
 -- axis (Razorgrass Screen), its object axis (Lure) and the CR 604.2 clause the

@@ -23,16 +23,21 @@ import qualified Parun.Types.LimitUnless as LimitUnless
 --
 -- "attackers" defaults to absent, which is the WHOLE declaration: Silent
 -- Arbiter writes no such key, and Charging Rhino does.
+--
+-- "counting" defaults to absent, every creature blocking: only Tromokratis
+-- writes it.
 codec :: Codec.Codec LimitUnless.LimitUnless
 codec = Fields.object $ do
   limit <- Fields.required "limit" Quantity.codec LimitUnless.limit
   comparison <- Fields.defaulted "comparison" Comparison.Type.AtMost Comparison.codec LimitUnless.comparison
   attackers <- Fields.defaulted "attackers" Nothing (Common.maybe Affected.codec) LimitUnless.attackers
+  counting <- Fields.defaulted "counting" Nothing (Common.maybe Affected.codec) LimitUnless.counting
   unless <- Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) LimitUnless.unless
   pure
     LimitUnless.MkLimitUnless
       { LimitUnless.limit = limit,
         LimitUnless.comparison = comparison,
         LimitUnless.attackers = attackers,
+        LimitUnless.counting = counting,
         LimitUnless.unless = unless
       }
