@@ -18,8 +18,8 @@ data LimitUnless = MkLimitUnless
   { -- | The bound, read live for the source with the declaring player as CR
     -- 509.1a's defending player: a printed number (Charging Rhino), or
     -- Tromokratis' "all creatures defending player controls", which is "except
-    -- by that many or more" because CR 509.1a lets that player block with no
-    -- other creature. A negative or unanswerable bound reads as 0.
+    -- by that many or more of them" counted over `counting`. A negative or
+    -- unanswerable bound reads as 0.
     limit :: Quantity.Quantity,
     -- | How a nonzero count of blockers must compare to the limit: AtMost is
     -- Charging Rhino's "can't be blocked by more than one creature", AtLeast
@@ -32,6 +32,11 @@ data LimitUnless = MkLimitUnless
     -- creature"). Parun.Types.AttackLimitUnless's `defenders` on this side.
     -- Elided rather than written null.
     attackers :: Maybe Affected.Affected,
+    -- | Nothing counts every creature blocking, Just only the blockers it
+    -- matches, read like `limit` (Tromokratis' "creatures defending player
+    -- controls", since CR 805.10d lets a teammate's creatures block too).
+    -- Blocking with none is still never refused. Elided rather than written null.
+    counting :: Maybe Affected.Affected,
     -- | Nothing is the unconditional restriction. Elided rather than written
     -- null.
     unless :: Maybe Condition.Condition

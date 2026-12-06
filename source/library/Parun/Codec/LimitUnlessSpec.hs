@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.LimitUnless" $ do
     Common.assertCodec
       s
       LimitUnless.codec
-      (LimitUnless.MkLimitUnless {LimitUnless.limit = Quantity.Literal 1, LimitUnless.comparison = Comparison.AtMost, LimitUnless.attackers = Nothing, LimitUnless.unless = Nothing})
+      (LimitUnless.MkLimitUnless {LimitUnless.limit = Quantity.Literal 1, LimitUnless.comparison = Comparison.AtMost, LimitUnless.attackers = Nothing, LimitUnless.counting = Nothing, LimitUnless.unless = Nothing})
       " {\"limit\":{\"type\":\"Literal\",\"value\":1}} "
   Spec.it s "MkLimitUnless, unless written" $
     Common.assertCodec
@@ -32,6 +32,7 @@ spec s = Spec.describe s "Parun.Codec.LimitUnless" $ do
           { LimitUnless.limit = Quantity.Literal 2,
             LimitUnless.comparison = Comparison.AtMost,
             LimitUnless.attackers = Nothing,
+            LimitUnless.counting = Nothing,
             LimitUnless.unless =
               Just $
                 Condition.Compares
@@ -43,13 +44,20 @@ spec s = Spec.describe s "Parun.Codec.LimitUnless" $ do
     Common.assertCodec
       s
       LimitUnless.codec
-      (LimitUnless.MkLimitUnless {LimitUnless.limit = Quantity.Literal 1, LimitUnless.comparison = Comparison.AtMost, LimitUnless.attackers = Just (Affected.Matching Filter.IsSource), LimitUnless.unless = Nothing})
+      (LimitUnless.MkLimitUnless {LimitUnless.limit = Quantity.Literal 1, LimitUnless.comparison = Comparison.AtMost, LimitUnless.attackers = Just (Affected.Matching Filter.IsSource), LimitUnless.counting = Nothing, LimitUnless.unless = Nothing})
       " {\"limit\":{\"type\":\"Literal\",\"value\":1},\"attackers\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}}} "
   -- Phyrexian Colossus: the comparison is written once it is not AtMost.
   Spec.it s "MkLimitUnless, comparison written" $
     Common.assertCodec
       s
       LimitUnless.codec
-      (LimitUnless.MkLimitUnless {LimitUnless.limit = Quantity.Literal 3, LimitUnless.comparison = Comparison.AtLeast, LimitUnless.attackers = Just (Affected.Matching Filter.IsSource), LimitUnless.unless = Nothing})
+      (LimitUnless.MkLimitUnless {LimitUnless.limit = Quantity.Literal 3, LimitUnless.comparison = Comparison.AtLeast, LimitUnless.attackers = Just (Affected.Matching Filter.IsSource), LimitUnless.counting = Nothing, LimitUnless.unless = Nothing})
       " {\"limit\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"attackers\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}}} "
+  -- Tromokratis: only the blockers `counting` matches count.
+  Spec.it s "MkLimitUnless, counting written" $
+    Common.assertCodec
+      s
+      LimitUnless.codec
+      (LimitUnless.MkLimitUnless {LimitUnless.limit = Quantity.Literal 2, LimitUnless.comparison = Comparison.AtLeast, LimitUnless.attackers = Just (Affected.Matching Filter.IsSource), LimitUnless.counting = Just (Affected.Matching Filter.IsToken), LimitUnless.unless = Nothing})
+      " {\"limit\":{\"type\":\"Literal\",\"value\":2},\"comparison\":\"AtLeast\",\"attackers\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"counting\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsToken\"}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s LimitUnless.codec

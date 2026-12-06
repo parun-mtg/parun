@@ -3995,8 +3995,8 @@ combatRestrictionChildren c restriction =
         CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders unless) ->
           fmap CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders <$> traverse (ruleCondition c) unless)
         CombatRestriction.CantBlockAlone x -> CombatRestriction.CantBlockAlone <$> aloneUnlessChildren x
-        CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit comparison attackers unless) ->
-          fmap CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless <$> ruleQuantity c limit <*> pure comparison <*> traverse (ruleAffected c) attackers <*> traverse (ruleCondition c) unless)
+        CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit comparison attackers counting unless) ->
+          fmap CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless <$> ruleQuantity c limit <*> pure comparison <*> traverse (ruleAffected c) attackers <*> traverse (ruleAffected c) counting <*> traverse (ruleCondition c) unless)
 
 -- | A cost to attack's children (CR 508.1h). Its scope is left as it is.
 attackCostChildren :: (Applicative f) => RuleChildren f -> AttackCost.AttackCost -> f AttackCost.AttackCost

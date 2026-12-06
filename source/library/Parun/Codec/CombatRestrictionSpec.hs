@@ -126,7 +126,7 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
     Common.assertCodec
       s
       CombatRestriction.codec
-      (CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless (Quantity.Literal 2) Comparison.AtMost Nothing Nothing))
+      (CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless (Quantity.Literal 2) Comparison.AtMost Nothing Nothing Nothing))
       " {\"type\":\"CantBlockMoreThan\",\"value\":{\"limit\":{\"type\":\"Literal\",\"value\":2}}} "
   -- CR 802.3a: the attacking bound SCOPED to a seat, which is the one key the
   -- two payloads above do not share. Crawlspace writes it; Silent Arbiter's
