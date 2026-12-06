@@ -95,7 +95,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.19b, 701.21a: Glimpse the Sun God taps X target creatures and scries 1",
+  "description": "CR 701.26a, 701.22a: Glimpse the Sun God taps X target creatures and scries 1",
   "note": "X=2 with {W}: Bob's two Hill Giants are tapped, his third Giant is not, and Alice then scries the Plains on top of her library to the bottom.",
   "timeline": [
     {

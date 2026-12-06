@@ -90,7 +90,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.4, 107.3: Hero of Leina Tower pays {X} on heroic for X +1/+1 counters",
+  "description": "CR 107.3, 603.2: Hero of Leina Tower pays {X} on heroic for X +1/+1 counters",
   "note": "Alice casts Giant Growth on her Hero, answers 2 for X and pays two Forests: two counters, and Giant Growth then makes it 6/6.",
   "timeline": [
     {

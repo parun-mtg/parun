@@ -95,7 +95,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.103b, 117.7: a bestowed Herald of Torment gives +3/+3 and flying and its controller still loses 1 life each upkeep",
+  "description": "CR 702.103b, 603.2: a bestowed Herald of Torment gives +3/+3 and flying and its controller still loses 1 life each upkeep",
   "note": "Alice's Bears are enchanted: 5/5 flying. The Herald is an Aura, not a creature, so the upkeep trigger still drains alice at her next upkeep.",
   "timeline": [
     {

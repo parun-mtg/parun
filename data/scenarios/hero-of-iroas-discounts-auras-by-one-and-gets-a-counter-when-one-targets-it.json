@@ -76,7 +76,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2f, 702.4: Hero of Iroas makes Aura spells cost {1} less and heroic puts a +1/+1 counter on it when an Aura targets it",
+  "description": "CR 601.2f, 603.2: Hero of Iroas makes Aura spells cost {1} less and heroic puts a +1/+1 counter on it when an Aura targets it",
   "note": "Alice has only {W} in her pool: Pacifism ({1}{W}) is castable only through the reduction. Targeting her own Hero triggers heroic, and the counter lands before Pacifism resolves.",
   "timeline": [
     {

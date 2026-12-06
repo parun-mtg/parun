@@ -90,7 +90,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.4, 107.3: Hero of Leina Tower puts no counters when its controller declines to pay",
+  "description": "CR 107.3, 603.2: Hero of Leina Tower puts no counters when its controller declines to pay",
   "note": "Declined: no counters, only Giant Growth's +3/+3.",
   "timeline": [
     {
