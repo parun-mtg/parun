@@ -9,6 +9,10 @@
                 "type": "TapThis"
               },
               {
+                "type": "VariableAtLeast",
+                "value": 1
+              },
+              {
                 "type": "RemoveCounters",
                 "value": {
                   "count": {
@@ -54,31 +58,15 @@
                 "targetSlots": {
                   "target": {
                     "filter": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "Measures",
-                          "value": {
-                            "comparison": "AtMost",
-                            "measure": "Power",
-                            "operand": {
-                              "type": "AmountInSlot",
-                              "value": "X"
-                            }
-                          }
-                        },
-                        {
-                          "type": "Measures",
-                          "value": {
-                            "comparison": "AtLeast",
-                            "measure": "Power",
-                            "operand": {
-                              "type": "Literal",
-                              "value": 1
-                            }
-                          }
+                      "type": "Measures",
+                      "value": {
+                        "comparison": "AtMost",
+                        "measure": "Power",
+                        "operand": {
+                          "type": "AmountInSlot",
+                          "value": "X"
                         }
-                      ]
+                      }
                     },
                     "pool": {
                       "type": "Creatures"
