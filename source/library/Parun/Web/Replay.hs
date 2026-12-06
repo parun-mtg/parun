@@ -496,14 +496,15 @@ chanceOf kind = Text.pack $ case Text.unpack kind of
   _ -> "something is chosen at random"
 
 -- | The action a ChooseAction answer takes, by its index into the offer:
--- "pass", "cast Shock".
+-- "pass", "cast Shock", "cast Think Twice from a graveyard" (Offer.playedFrom,
+-- naming no owner).
 actionOf :: Request.Request -> Reply.Reply -> Maybe Text.Text
 actionOf r reply = do
   let q = Request.question r
   Monad.guard (Question.kind q == Text.pack "ChooseAction")
   i <- Protocol.naturalOf reply >>= Natural.toInt
   option <- Protocol.arrayOf (Question.offer q) >>= Maybe.listToMaybe . drop i
-  if Web.Question.isPass option then pure (Text.pack "pass") else fmap (\x -> Offer.actionPhrase x option) (Request.view r)
+  if Web.Question.isPass option then pure (Text.pack "pass") else fmap (\x -> Offer.actionPhrase Nothing x option) (Request.view r)
 
 -- | A phrase's leading verb in the third person: "cast Shock" as "casts Shock".
 thirdPerson :: Text.Text -> Text.Text

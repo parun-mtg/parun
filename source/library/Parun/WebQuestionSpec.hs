@@ -680,13 +680,32 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         board = PlayerView.viewFor S.alice gs
         texts = Card.written lookUp board
     Spec.assertEqWith s "the sheet" (fmap (Card.oracle lookUp) (Wording.recalled board oid)) (Just (Right [printedLine]))
-    Spec.assertEqWith s "the button" (Map.lookup oid (Question.Web.actionsByObject texts request)) (Just [(1, Text.pack "Goblin Balloon Brigade: " <> printedLine)])
+    Spec.assertEqWith s "the button" (Map.lookup oid (Question.Web.actionsByObject Wording.unnamed texts request)) (Just [(1, Text.pack "Goblin Balloon Brigade: " <> printedLine)])
     case abilities of
       [ability] -> do
         let activated = S.runPure S.identityAnswer gs (Activate.activateAbility S.alice oid ability)
             board' = PlayerView.viewFor S.alice activated
         Spec.assertEqWith s "the stack entry" (fmap (Card.stackDetail Wording.unnamed (Card.written lookUp board') board') (PlayerView.Type.stack board')) [[Text.pack "\"" <> printedLine <> Text.pack "\""]]
       _ -> Spec.assertFailure s ("one activated ability: " <> show (length abilities))
+
+  Spec.it s "CR 716.3d / 702.34a / 903.8 a cast's button names where the card is cast from, unless its seat's hand" $ do
+    tactician <- S.printingOf s registry "Ardenvale Tactician"
+    twice <- S.printingOf s registry "Think Twice"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (held, gs1) = S.addObjectIn Zone.Hand tactician S.alice (inMain (Setup.emptyGame S.bothPlayers))
+        (exiled, gs2) = S.addObjectIn Zone.Exile tactician S.alice gs1
+        (yours, gs3) = S.addObjectIn Zone.Graveyard twice S.alice gs2
+        (theirs, gs4) = S.addObjectIn Zone.Graveyard twice S.bob gs3
+        (commander, gs) = S.addObjectIn Zone.Command bears S.alice gs4
+        cast oid n = Action.Cast oid (CardName.MkCardName (Text.pack n)) Facing.FaceUp
+        request = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass, cast held "Ardenvale Tactician", cast exiled "Ardenvale Tactician", cast yours "Think Twice", cast theirs "Think Twice", cast commander "Grizzly Bears"])
+        named = Naming.MkNaming (Map.singleton S.bob (Text.pack "Maya"))
+        button oid = Map.lookup oid (Question.Web.actionsByObject named Map.empty request)
+    Spec.assertEqWith s "from hand, as ever" (button held) (Just [(1, Text.pack "Cast Ardenvale Tactician")])
+    Spec.assertEqWith s "from exile" (button exiled) (Just [(2, Text.pack "Cast Ardenvale Tactician from exile")])
+    Spec.assertEqWith s "from your graveyard" (button yours) (Just [(3, Text.pack "Cast Think Twice from your graveyard")])
+    Spec.assertEqWith s "from another's graveyard, by its owner" (button theirs) (Just [(4, Text.pack "Cast Think Twice from Maya's graveyard")])
+    Spec.assertEqWith s "from the command zone" (button commander) (Just [(5, Text.pack "Cast Grizzly Bears from the command zone")])
 
   Spec.it s "CR 702.29a a keyword's ability is offered and stacked by its keyword, Irrigated Farmland's \"Cycling {2}\"" $ do
     farmland <- S.printingOf s registry "Irrigated Farmland"
@@ -697,7 +716,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         card = Printing.card farmland
         lookUp n = Right (if any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
         texts = Card.written lookUp (PlayerView.viewFor S.alice gs)
-    Spec.assertEqWith s "the button" (Map.lookup oid (Question.Web.actionsByObject texts request)) (Just [(1, Text.pack "Irrigated Farmland: Cycling {2}")])
+    Spec.assertEqWith s "the button" (Map.lookup oid (Question.Web.actionsByObject Wording.unnamed texts request)) (Just [(1, Text.pack "Irrigated Farmland: Cycling {2}")])
     case abilities of
       [ability] -> do
         let board = PlayerView.viewFor S.bob (S.runPure S.identityAnswer gs (Activate.activateAbility S.alice oid ability))

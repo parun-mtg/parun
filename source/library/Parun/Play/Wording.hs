@@ -414,6 +414,7 @@ located view oid =
   List.find ((== oid) . ObjectView.object . snd) $
     fmap ((,) Zone.Battlefield) (PlayerView.battlefield view)
       <> fmap ((,) Zone.Stack) (PlayerView.stack view <> concat (PlayerView.parkedStacks view))
+      <> fmap ((,) Zone.Command) (PlayerView.command view)
       <> concatMap
         ( \s ->
             fmap ((,) Zone.Hand) (SeatView.hand s)
