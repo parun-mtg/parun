@@ -3782,6 +3782,32 @@ details.pile[open] {
   font-weight: 700;
 }
 
+/* A row of amounts keeps to one line; a longer row is a stepper
+   (Question.segmentedPast). */
+.segmented.amounts {
+  flex-wrap: nowrap;
+}
+
+/* A long amount row's minus, the amount, and plus (Question.stepper). */
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#app .stepper button {
+  min-width: 44px;
+  padding: 0;
+  text-align: center;
+}
+
+.stepper-amount {
+  min-width: 3ch;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .subhead {
   font-size: 13px;
   color: var(--muted);

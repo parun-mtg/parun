@@ -1636,26 +1636,34 @@ form naming request texts picked focused typed =
                   sectionOf g = Monad.join (Maybe.listToMaybe (drop g sections))
                   row g group =
                     let on i = Set.member (Int.toNaturalSaturating g, i) picked
+                        labelled = zip [0 :: Natural.Type.Natural ..] (fmap snd (options group))
+                        spokenTitle = foldMap Html.spoken (Mana.rich (title group))
                      in Element.el
                           "div"
                           ["amount-row"]
-                          [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (foldMap Html.spoken (Mana.rich (title group)))]
+                          [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" spokenTitle]
                           [ Element.el "span" ["amount-label"] [] (Mana.rich (title group)),
-                            Element.el
-                              "div"
-                              ["segmented"]
-                              []
-                              ( do
-                                  (i, (_, label)) <- zip [0 ..] (options group)
-                                  pure
-                                    ( pressable
-                                        (Monad.guard (on i) *> ["on"])
-                                        []
-                                        (pressedIf (on i))
-                                        (MkToggle (Int.toNaturalSaturating g) i)
-                                        (Mana.rich label)
-                                    )
-                              )
+                            -- Only a row of numbers keeps to one line: a word
+                            -- swap's, a redistribution's or a pile's labels are
+                            -- words, which wrap.
+                            if not (amounted request) || length labelled <= segmentedPast
+                              then
+                                Element.el
+                                  "div"
+                                  (["segmented"] <> (Monad.guard (amounted request) *> ["amounts"]))
+                                  []
+                                  ( do
+                                      (i, label) <- labelled
+                                      pure
+                                        ( pressable
+                                            (Monad.guard (on i) *> ["on"])
+                                            []
+                                            (pressedIf (on i))
+                                            (MkToggle (Int.toNaturalSaturating g) i)
+                                            (Mana.rich label)
+                                        )
+                                  )
+                              else stepper (Int.toNaturalSaturating g) spokenTitle (List.find (on . fst) labelled) labelled
                           ]
                   rows =
                     concat
@@ -1753,6 +1761,41 @@ form naming request texts picked focused typed =
 -- (combo).
 comboPast :: Int
 comboPast = 24
+
+-- | How many amounts a row shows as a segmented bar, on one line; past it,
+-- a stepper. Seven, the buttons narrowed to their 40px floor, fill the line
+-- under the row's label in a 320px viewport's prompt (style.css's
+-- .segmented.amounts).
+segmentedPast :: Int
+segmentedPast = 7
+
+-- | A long amount row: a minus and a plus stepping between its options, not
+-- adding to the amount, so a gap or a floor (ChooseDivision's 1) is
+-- kept, between them the option picked, announced as it changes. Each
+-- steps to a neighbouring option, never the one picked, so it never clears
+-- the row's exclusive pick (step); with none picked, the plus picks the
+-- first. Neither is numbered (page.js).
+stepper :: Natural.Type.Natural -> Text.Text -> Maybe (Natural.Type.Natural, Text.Text) -> [(Natural.Type.Natural, Text.Text)] -> Html.Html Event
+stepper g named current labelled =
+  let at i = List.find ((== i) . fst) labelled
+      previous = current >>= \(i, _) -> if i == 0 then Nothing else at (i - 1)
+      next = maybe (Maybe.listToMaybe labelled) (\(i, _) -> at (i + 1)) current
+      stepTo said glyph target =
+        Element.el
+          "button"
+          []
+          ( [Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (Text.pack said <> named)]
+              <> maybe [Element.attr "disabled" Text.empty] (\(i, _) -> [Element.on "click" (MkToggle g i)]) target
+          )
+          [Element.string glyph]
+   in Element.el
+        "div"
+        ["stepper"]
+        []
+        [ stepTo "One fewer for " "\x2212" previous,
+          Element.el "output" ["stepper-amount"] [Element.attr "aria-live" (Text.pack "polite")] (Mana.rich (maybe (Text.pack "\x2014") snd current)),
+          stepTo "One more for " "+" next
+        ]
 
 -- | A long choice as a combo box: a box filtering the options (matches); at
 -- most comboPast show, and Enter takes the first.

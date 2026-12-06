@@ -1337,6 +1337,57 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "default" (Question.Web.initial request) (Set.fromList [(0, 1), (1, 2)])
     Spec.assertEqWith s "default answers" (Question.Web.step Wording.unnamed request (Question.Web.initial request) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Array [one, R.Number 1], R.Array [two, R.Number 2]]))
 
+  Spec.it s "an amount row past segmentedPast options is a stepper between its options, one at most a bar" $ do
+    let damage total = asking (Text.pack "AssignCombatDamage") (R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "lethal", R.Array (fmap (\n -> R.Array [R.Text (Text.pack ("$" <> show n)), R.Number 1]) [1 :: Int, 2])), (Text.pack "paid", R.Array []), (Text.pack "total", R.Number (toInteger total))])
+        formOf request picked = Html.element (Text.pack "div") [] (Question.Web.form Wording.unnamed request Map.empty picked Nothing Text.empty)
+        -- The buttons whose aria-label starts so, and what a click on the nth (from 0) sends.
+        steppers said html = do
+          b@(Html.MkElement node) <- Html.elements (Text.pack "button") html
+          Monad.guard (maybe False (Text.isPrefixOf (Text.pack said)) (Html.propertyOf (Text.pack "aria-label") node))
+          [b]
+        clicked said n html = do
+          target <- Maybe.listToMaybe (drop n (steppers said html))
+          path <- Html.search (== target) html
+          Html.handler (Text.pack "click") path html
+        short = damage (Question.Web.segmentedPast - 1)
+        long = damage Question.Web.segmentedPast
+        rendered request = Html.toText (formOf request (Question.Web.initial request))
+    Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"segmented amounts\"") (rendered short) && not (Text.isInfixOf (Text.pack "class=\"stepper\"") (rendered short))) "segmentedPast options: a bar"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"stepper\"") (rendered long) && not (Text.isInfixOf (Text.pack "class=\"segmented amounts\"") (rendered long))) "one more: a stepper"
+    -- Lethal (1) to the first, the rest to the last, shown as picked.
+    Spec.assertEqWith s "the picks shown" (fmap Html.content (Html.elements (Text.pack "output") (formOf long (Question.Web.initial long)))) [Text.pack "1", Text.pack (show (Question.Web.segmentedPast - 1))]
+    Spec.assertEqWith s "minus, the previous option" (clicked "One fewer for " 0 (formOf long (Question.Web.initial long))) (Just (Question.Web.MkToggle 0 0))
+    Spec.assertEqWith s "plus, the next option" (clicked "One more for " 0 (formOf long (Question.Web.initial long))) (Just (Question.Web.MkToggle 0 2))
+    let plussed = case Question.Web.step Wording.unnamed long (Question.Web.initial long) (Question.Web.MkToggle 0 2) Text.empty of
+          Question.Web.MkPicking now -> now
+          _ -> Set.empty
+        back = do
+          event <- clicked "One fewer for " 0 (formOf long plussed)
+          case Question.Web.step Wording.unnamed long plussed event Text.empty of
+            Question.Web.MkPicking now -> Just now
+            _ -> Nothing
+    Spec.assertEqWith s "plus replaces the pick" plussed (Set.fromList [(0, 2), (1, Int.toNaturalSaturating (Question.Web.segmentedPast - 1))])
+    Spec.assertEqWith s "plus then minus: the starting pick" back (Just (Question.Web.initial long))
+    let top :: Set.Set (Natural.Type.Natural, Natural.Type.Natural)
+        top = Set.fromList [(0, 0), (1, Int.toNaturalSaturating Question.Web.segmentedPast)]
+    Spec.assertEqWith s "no plus at the last option" (clicked "One more for " 1 (formOf long top)) Nothing
+    Spec.assertEqWith s "no minus at the first" (clicked "One fewer for " 0 (formOf long top)) Nothing
+    Spec.assertEqWith s "a minus and a plus a row" (length (steppers "One " (formOf long top))) 4
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (a, g1) = S.addPermanent bears S.bob (Setup.emptyGame S.bothPlayers)
+        (b, g2) = S.addPermanent bears S.bob g1
+        (source, gs) = S.addPermanent bears S.alice g2
+        division = requestFor gs (Prompt.ChooseDivision (Decider.MkDecider S.alice) S.alice source (Dividing.Total (Int.toNaturalSaturating Question.Web.segmentedPast + 1)) (NonEmpty.fromList [Recipient.ToCreature a, Recipient.ToCreature b]))
+        divided = formOf division (Question.Web.initial division)
+        disabled said n = do
+          Html.MkElement node <- take 1 (drop n (steppers said divided))
+          pure (Html.propertyOf (Text.pack "disabled") node)
+    Spec.assertEqWith s "a division's second at 1, its first option" (fmap Html.content (Html.elements (Text.pack "output") divided)) [Text.pack (show Question.Web.segmentedPast), Text.pack "1"]
+    Spec.assertEqWith s "minus disabled at 1" (disabled "One fewer for " 1) [Just Text.empty]
+    Spec.assertEqWith s "minus sends nothing at 1" (clicked "One fewer for " 1 divided) Nothing
+    Spec.assertEqWith s "minus enabled above it" (disabled "One fewer for " 0) [Nothing]
+    Spec.assertEqWith s "named for the row" (fmap Html.spoken (take 1 (steppers "One more for " divided))) [Text.pack "One more for Player 2's Grizzly Bears 2/2"]
+
   Spec.it s "CR 701.23b a search finds up to its count, none included" $ do
     let request = asking (Text.pack "Search") (R.Object [(Text.pack "from", R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")]), (Text.pack "names", R.Array [R.Text (Text.pack "Forest"), R.Text (Text.pack "Plains")]), (Text.pack "count", R.Number 1)])
     Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" aria-pressed=\"false\">Forest</button><button type=\"button\" aria-pressed=\"false\">Plains</button><div class=\"passes\"><button class=\"primary\" type=\"button\" data-pending=\"Working\x2026\">Find</button></div>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "names"
