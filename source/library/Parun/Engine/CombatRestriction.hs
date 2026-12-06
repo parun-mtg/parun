@@ -605,7 +605,7 @@ blockedBy cr = case cr of
   CombatRestriction.CantAttack {} -> Nothing
   CombatRestriction.CantBlock {} -> Nothing
   CombatRestriction.CantBeAttacked {} -> Nothing
-  CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy a f frame _ _) -> Just (a, f, frame)
+  CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy a f frame _ _ _) -> Just (a, f, frame)
   CombatRestriction.CantBlockCreatures {} -> Nothing
   CombatRestriction.CantAttackPlayer {} -> Nothing
   CombatRestriction.CantAttackAlone {} -> Nothing
@@ -705,7 +705,7 @@ gate cr = case cr of
   CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless _ c _ _) -> c
   CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless _ c _ _) -> c
   CombatRestriction.CantBeAttacked (AffectedUnless.MkAffectedUnless _ c _ _) -> c
-  CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy _ _ _ c _) -> c
+  CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy _ _ _ c _ _) -> c
   CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures _ _ c _) -> c
   CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer _ _ _ c _) -> c
   CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless _ _ _ c _) -> c
@@ -715,13 +715,14 @@ gate cr = case cr of
 
 -- CR 508.1c with CR 109.5: the number a restriction's affected set compares
 -- against (Ensnaring Bridge's "the number of cards in your hand"), read off any
--- arm carrying one -- the two that share Parun.Types.AffectedUnless.
+-- arm carrying one -- the three that share Parun.Types.AffectedUnless, and
+-- Parun.Types.CantBeBlockedBy (Kraken of the Straits).
 amountOf :: CombatRestriction.CombatRestriction -> Maybe Quantity.Type.Quantity
 amountOf cr = case cr of
   CombatRestriction.CantAttack x -> AffectedUnless.amount x
   CombatRestriction.CantBlock x -> AffectedUnless.amount x
   CombatRestriction.CantBeAttacked x -> AffectedUnless.amount x
-  CombatRestriction.CantBeBlockedBy {} -> Nothing
+  CombatRestriction.CantBeBlockedBy x -> CantBeBlockedBy.amount x
   CombatRestriction.CantBlockCreatures {} -> Nothing
   CombatRestriction.CantAttackPlayer {} -> Nothing
   CombatRestriction.CantAttackAlone {} -> Nothing
@@ -729,8 +730,9 @@ amountOf cr = case cr of
   CombatRestriction.CantAttackMoreThan {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
--- The Context an affected set of one row is matched through, with that row's
--- amount evaluated into Filter.slotAmount for the EnclosingAmount operand. Read
+-- The Context an affected set (or a pairwise row's blockers) of one row is
+-- matched through, with that row's amount evaluated into Filter.slotAmount for
+-- the EnclosingAmount operand. Read
 -- for the SOURCE, whose controller is CR 109.5's "your", through the same
 -- CR 612.1 text change the affected set gets. Bind it once per row: the number
 -- is one thunk shared by every candidate, and a row no candidate reaches
@@ -1160,7 +1162,7 @@ subjectOf cr = case cr of
   CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless a _ _ _) -> Just a
   -- Names what is ATTACKED, not a creature restricted, so no offer reaches it.
   CombatRestriction.CantBeAttacked {} -> Nothing
-  CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy a _ _ _ _) -> Just a
+  CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy a _ _ _ _ _) -> Just a
   CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures a _ _ _) -> Just a
   CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer a _ _ _ _) -> Just a
   CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless a _ _ _ _) -> Just a
@@ -1207,8 +1209,9 @@ cantBeBlockedBy reaching defending blockers attackers gs =
       -- unforced until some permanent actually reaches `named`.
       pcs = Projection.projectAll gs
       grants = Projection.controlGrants gs
-      named source affected creature =
-        Projection.affectsOn
+      named amounted source affected creature =
+        Projection.affectsOnFramed
+          amounted
           pcs
           grants
           source
@@ -1219,11 +1222,18 @@ cantBeBlockedBy reaching defending blockers attackers gs =
       -- names and the blockers it describes are words on the SOURCE's card, so
       -- one text change reaches both or neither -- `restricted`'s rewrite with
       -- the second position added.
-      fromRestriction (source, changes, restriction) = case blockedBy restriction of
+      --
+      -- CR 109.5: the row's amount (Kraken of the Straits' Islands you control)
+      -- is read for the source and framed into both halves, as `restrictedIn`
+      -- frames it into the affected set. data/scenarios's
+      -- kraken-of-the-straits-bars-blockers-weaker-than-your-island-count is
+      -- the proof.
+      fromRestriction row@(source, changes, restriction) = case blockedBy restriction of
         Nothing -> []
         Just (affected, criterion, frame) ->
           let subject = if null changes then affected else Projection.rewriteAffected changes affected
               wanted = if null changes then criterion else Filter.rewrite changes criterion
+              amounted = amountFrame gs row
               stating = Projection.sourceContext gs (Projection.controllerOf source gs) source
               -- Lazy in the power and toughness, which a filter naming no
               -- source-power or source-toughness atom never forces.
@@ -1237,7 +1247,7 @@ cantBeBlockedBy reaching defending blockers attackers gs =
                       Filter.carrierStickers = Game.stickersOn attacker gs
                     }
                 PairwiseFrame.Source -> stating
-              matched attacker blocker = Filter.matches (context attacker) (blockerView reaching blocker attacker gs) wanted
+              matched attacker blocker = Filter.matches (amounted (context attacker)) (blockerView reaching blocker attacker gs) wanted
               barred attacker = fmap (\blocker -> (blocker, attacker)) (filter (matched attacker) blockers)
               -- CR 116.2d, `restrictedIn`'s filter on this arm's subject: the
               -- ATTACKERS are what the sentence restricts, so it is their
@@ -1248,7 +1258,7 @@ cantBeBlockedBy reaching defending blockers attackers gs =
               -- CantBlock -- so the filter is a regression fence here rather
               -- than a proven behaviour.
               unignored attacker = not (IgnoredAbility.ignoredForSubject attacker source (RuleAbilities.Engine.nameOf restriction) gs)
-           in concatMap barred (filter (\attacker -> named source subject attacker && unignored attacker) attackers)
+           in concatMap barred (filter (\attacker -> named amounted source subject attacker && unignored attacker) attackers)
    in Set.fromList (concatMap fromRestriction (inForce defending gs))
 
 -- CR 509.1b's pairwise restrictions from BOTH sides: every (blocker, attacker)

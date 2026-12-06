@@ -8,6 +8,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 509.1b's PAIRWISE restriction: which attackers are restricted, which
 -- blockers are barred from them, and that rule's "unless" gate.
@@ -36,6 +37,11 @@ data CantBeBlockedBy = MkCantBeBlockedBy
     -- aim at an object state CantAttack and CantBlock instead. The field is here
     -- because whether a restriction can be NAMED is independent of its shape,
     -- which is why the "unless" gate beside it is on every arm too.
-    name :: Maybe AbilityName.AbilityName
+    name :: Maybe AbilityName.AbilityName,
+    -- | CR 509.1b with CR 109.5: the number an EnclosingAmount operand in
+    -- 'affected' or 'blockers' compares against, read for the SOURCE -- Kraken
+    -- of the Straits' "the number of Islands you control".
+    -- Parun.Types.AffectedUnless's `amount` on the pairwise arm.
+    amount :: Maybe Quantity.Quantity
   }
   deriving (Eq, Ord, Show)

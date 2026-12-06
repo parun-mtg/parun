@@ -15,6 +15,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.Quantity as Quantity
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CantBeBlockedBy" $ do
@@ -30,7 +31,8 @@ spec s = Spec.describe s "Parun.Codec.CantBeBlockedBy" $ do
             CantBeBlockedBy.blockers = Filter.Measures (Measures.MkMeasures Measure.Power Comparison.GreaterThan (Operand.OfSource Measure.Power)),
             CantBeBlockedBy.frame = PairwiseFrame.Attacker,
             CantBeBlockedBy.unless = Nothing,
-            CantBeBlockedBy.name = Nothing
+            CantBeBlockedBy.name = Nothing,
+            CantBeBlockedBy.amount = Nothing
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"blockers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"GreaterThan\",\"operand\":{\"type\":\"OfSource\",\"value\":\"Power\"}}}} "
@@ -43,8 +45,23 @@ spec s = Spec.describe s "Parun.Codec.CantBeBlockedBy" $ do
             CantBeBlockedBy.blockers = Filter.Measures (Measures.MkMeasures Measure.Power Comparison.LessThan (Operand.OfSource Measure.Power)),
             CantBeBlockedBy.frame = PairwiseFrame.Source,
             CantBeBlockedBy.unless = Nothing,
-            CantBeBlockedBy.name = Nothing
+            CantBeBlockedBy.name = Nothing,
+            CantBeBlockedBy.amount = Nothing
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"blockers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"LessThan\",\"operand\":{\"type\":\"OfSource\",\"value\":\"Power\"}}},\"frame\":\"Source\"} "
+  Spec.it s "MkCantBeBlockedBy, with an amount" $
+    Common.assertCodec
+      s
+      CantBeBlockedBy.codec
+      ( CantBeBlockedBy.MkCantBeBlockedBy
+          { CantBeBlockedBy.affected = Affected.Matching Filter.IsSource,
+            CantBeBlockedBy.blockers = Filter.Measures (Measures.MkMeasures Measure.Power Comparison.LessThan Operand.EnclosingAmount),
+            CantBeBlockedBy.frame = PairwiseFrame.Attacker,
+            CantBeBlockedBy.unless = Nothing,
+            CantBeBlockedBy.name = Nothing,
+            CantBeBlockedBy.amount = Just (Quantity.Literal 3)
+          }
+      )
+      " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"blockers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"LessThan\",\"operand\":{\"type\":\"EnclosingAmount\"}}},\"amount\":{\"type\":\"Literal\",\"value\":3}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s CantBeBlockedBy.codec
