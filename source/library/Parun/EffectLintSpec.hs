@@ -1777,8 +1777,9 @@ effectObjectRefs effect =
         -- the hand's owner, and Invasion of Tarkir's "any number of Dragon
         -- cards from your hand" its controller.
         Effect.Reveal (Reveal.MkReveal ref _ _) -> [(AnyCardsFromAmong : CardInHand : AnyCardsInHand : shownQuestions, ref)]
-        -- Urza's Bauble's "a card at random in target player's hand" asks here.
-        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([RandomInHand], ref)]
+        -- Urza's Bauble's "a card at random in target player's hand" and
+        -- Deadbridge Chant's "a card at random in your graveyard" ask here.
+        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([RandomInHand, RandomInGraveyard], ref)]
         -- Master of Predicaments' "choose a card in your hand" asks here.
         Effect.Guess (Guess.MkGuess subject _ _ _ _) -> [([CardInHand], subject)]
         Effect.Scry {} -> []
@@ -2992,6 +2993,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         sourceAndOne = ObjectRef.AllOf (onePermanent :| [ObjectRef.EachMatching Filter.Type.IsSource])
         moves ref = Effect.MoveToZone (MoveToZone.MkMoveToZone ref Zone.Battlefield EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing False)
         reveals ref = Effect.Reveal (Reveal.MkReveal ref Nothing Nothing)
+        looks ref = Effect.LookAt (LookAt.MkLookAt ref group (PlayerRef.Relative PlayerRelation.You))
         inert :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [Bool]
         inert = fmap (not . null . inertChoosers)
     Spec.assertEqWith
@@ -3077,23 +3079,24 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "AllOf is allowed as a copy's candidates alone"
       (fmap strayAllOf [copies spell (CopyTargets.ForEach both), copies both (CopyTargets.ForEach spell), copies spell (CopyTargets.Stated both)])
       [False, True, True]
-    -- The at-random arm one zone over, allowed by a move alone -- Ghoulraiser's
-    -- "return a Zombie card at random from your graveyard to your hand".
-    -- Rejected under the two sites allowing the hand's at-random arm: CR 400.2's
+    -- The at-random arm one zone over, allowed by a move -- Ghoulraiser's
+    -- "return a Zombie card at random from your graveyard to your hand" -- and
+    -- by a look, which binds it for a later clause (Deadbridge Chant). Rejected
+    -- under the other two sites allowing the hand's at-random arm: CR 400.2's
     -- face-up pile is already shown, and CR 701.9a discards out of a HAND.
     Spec.assertEqWith
       s
-      "a random graveyard card is allowed by a move alone"
-      (inert [moves atRandomInGraveyard, reveals atRandomInGraveyard, discardsThese atRandomInGraveyard, Effect.Tap (Tap.plain atRandomInGraveyard)])
-      [False, True, True, True]
-    -- The at-random arm over a LIBRARY, the Gates' seek, and the same row for
-    -- the same reasons: seek reveals nothing, and CR 701.9a discards out of a
-    -- HAND. Its own assertion for the row above's reason.
+      "a random graveyard card is allowed by a move and a look alone"
+      (inert [moves atRandomInGraveyard, looks atRandomInGraveyard, reveals atRandomInGraveyard, discardsThese atRandomInGraveyard, Effect.Tap (Tap.plain atRandomInGraveyard)])
+      [False, False, True, True, True]
+    -- The at-random arm over a LIBRARY, the Gates' seek, allowed by a move
+    -- alone: seek reveals nothing, CR 701.9a discards out of a HAND, and no
+    -- look's test reaches it.
     Spec.assertEqWith
       s
       "a sought card is allowed by a move alone"
-      (inert [moves sought, reveals sought, discardsThese sought, Effect.Tap (Tap.plain sought)])
-      [False, True, True, True]
+      (inert [moves sought, looks sought, reveals sought, discardsThese sought, Effect.Tap (Tap.plain sought)])
+      [False, True, True, True, True]
     -- CR 701.28a's convert, classified with Transform because it IS Transform
     -- (Parun.Engine.Resolve.Common.turnPermanentsOver).
     Spec.assertEqWith
