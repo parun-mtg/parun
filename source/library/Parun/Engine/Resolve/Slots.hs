@@ -1198,8 +1198,8 @@ exchangedPlayerRefs value = case value of
 
 -- exchangeSidesSlots one type over: WithinSlot takes both permanents out of
 -- one slot -- CR 601.2c's target or CR 608.2d's choices -- and so must see the
--- whole set, where WithSource reads the one permanent beside CR 113.7's source
--- object.
+-- whole set, where WithSource reads the one permanent or spell beside CR
+-- 113.7's source object.
 controlSidesSlots :: ControlSides.ControlSides -> Map.Map SlotName.SlotName SlotArity.SlotArity
 controlSidesSlots sides = case sides of
   ControlSides.WithinSlot slot -> Map.singleton slot SlotArity.Many

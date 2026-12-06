@@ -600,7 +600,7 @@ data Effect card ability
     -- the objects the ObjectRef names, for a duration; each object whose
     -- controller changed is re-Sicked (CR 302.6).
     GainControl GainControl.GainControl
-  | -- | CR 701.12b: the two permanents the ControlSides names swap controllers
+  | -- | CR 701.12b: the two objects the ControlSides names swap controllers
     -- indefinitely (Switcheroo, Avarice Totem); one controller means the
     -- exchange does nothing.
     ExchangeControl ControlSides.ControlSides
