@@ -451,8 +451,8 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
   -- creatures blocking it are removed from combat." The blocker here is
   -- removed from the game entirely, not merely from combat, but the same
   -- rule applies -- the attacker's KEY in Combat.blockers is the record of
-  -- blocked-ness (Combat.isBlocked), and Damage.attackerAssignment filters the
-  -- gone id out at damage ASSIGNMENT time rather than here.
+  -- blocked-ness (Combat.isBlocked), and CR 506.4 prunes the gone id from the
+  -- set behind it (Game.ceaseCombat).
   Spec.it s "CR 509.1h a blocked attacker stays blocked when its blocker's OWNER departs" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (attacker, g1) = S.addPermanent piker S.alice S.threePlayerGame
@@ -471,8 +471,8 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
             }
         gone = S.departs Departure.Type.Conceded S.bob blocked
     Spec.assertEqWith s "the blocker's object is gone (it was bob's)" (Game.lookupObject blocker gone) Nothing
-    Spec.assertEqWith s "but the attacker is still recorded as blocked" (Combat.blockersOf attacker gone) (Set.singleton blocker)
-    Spec.assertBool s (Combat.isBlocked attacker gone) "Combat.isBlocked agrees"
+    Spec.assertEqWith s "CR 506.4: it is no longer blocking the attacker" (Combat.blockersOf attacker gone) Set.empty
+    Spec.assertBool s (Combat.isBlocked attacker gone) "but the attacker is still blocked"
 
   Spec.it s "CR 800.1 a two-player game is not a multiplayer game, so CR 800.4a's object removal does not apply" $ do
     -- CR 800.1: "A multiplayer game is a game that begins with more than two

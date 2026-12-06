@@ -1503,12 +1503,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- entry of the map and answers 0, which is a number and not a failure.
         --
         -- Only blockers still on the battlefield count: CR 506.4 removes one that
-        -- leaves from combat, and Parun.Engine.Departure leaves its id in the set.
-        -- The scenario gang-of-elk-stays-5-4-when-its-blockers-leave is the proof.
+        -- leaves from combat, which Game.ceaseCombat prunes from the set. The
+        -- scenario gang-of-elk-stays-5-4-when-its-blockers-leave is the proof.
         Quantity.BlockersBeyond skipped ->
           fmap
             ( \oid ->
-                let blocking = Set.filter (\x -> Set.member x (GameState.battlefield gs)) (Map.findWithDefault Set.empty oid (Combat.blockers (TurnRegisters.combat (GameState.turn gs))))
+                let blocking = Map.findWithDefault Set.empty oid (Combat.blockers (TurnRegisters.combat (GameState.turn gs)))
                  in max 0 (toInteger (Set.size blocking) - toInteger skipped)
             )
             mOid

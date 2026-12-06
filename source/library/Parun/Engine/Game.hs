@@ -1069,11 +1069,15 @@ removeFromCombat oid gs =
               }
         }
 
--- CR 506.4's attacker half for an object that CEASES: a permanent that leaves
+-- CR 506.4's first clause for an object that CEASES: a permanent that leaves
 -- the battlefield, whose id Parun.Engine.Event.Core.changeZoneAttaching deletes from
--- GameState.objects in the same write. The rule's first clause -- "a permanent
--- is removed from combat if it leaves the battlefield" -- so that CR 704.5x's
--- "currently attacking" (Parun.Engine.Battle.isBeingAttacked) stops seeing it.
+-- GameState.objects in the same write. "A permanent is removed from combat if it
+-- leaves the battlefield", so that CR 704.5x's "currently attacking"
+-- (Parun.Engine.Battle.isBeingAttacked) stops seeing an attacker, and CR
+-- 509.3e's count of the creatures an attacker is blocked by stops seeing a
+-- blocker: Flash Foliage's Saproling joining an attacker whose one blocker was
+-- exiled crosses it from none to one
+-- (data/scenarios/card-trigger/cr-509-3e-godsend-exiles-a-saproling-put-onto-the-battlefield-blocking-its-host.json).
 --
 -- NOT removeFromCombat above, and the difference is CR 509.1g. That function
 -- deletes the attacker's KEY from the blockers map, which is how a creature
@@ -1081,21 +1085,27 @@ removeFromCombat oid gs =
 -- of what each blocker is blocking, and a blocking creature "remains a blocking
 -- creature until it's removed from combat", which its attacker's departure is
 -- not. A ceasing attacker can be asked neither question -- nothing can look its
--- id up -- so the key is left alone, exactly as
--- Parun.Engine.Departure.objectsLeaveWith leaves it for CR 800.4a.
+-- id up -- so the key is left alone. A ceasing blocker loses only its
+-- membership, and the key stays: CR 509.1h keeps the attacker blocked.
 --
 -- The companion records keyed by the attacker (joinedUnder, attackedUnder,
 -- attackedControlledBy, attackedProtectedBy, attackingNothing) are left alone on removeFromCombat's
 -- own terms: every reader of them looks the attacker up in Combat.attackers
 -- first, and an object id is never reused. CR 508.8's history (Combat.attacked)
--- is a different question and survives -- the declaration happened.
-ceaseAttacking :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-ceaseAttacking oid gs =
+-- is a different question and survives -- the declaration happened, as does
+-- CR 509.1h's (Combat.blockedBy).
+ceaseCombat :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+ceaseCombat oid gs =
   let c = recordDefending oid (TurnRegisters.combat (GameState.turn gs))
    in gs
         { GameState.turn =
             (GameState.turn gs)
-              { TurnRegisters.combat = c {Combat.attackers = Map.delete oid (Combat.attackers c)}
+              { TurnRegisters.combat =
+                  c
+                    { Combat.attackers = Map.delete oid (Combat.attackers c),
+                      Combat.blockers = fmap (Set.delete oid) (Combat.blockers c),
+                      Combat.blockingNothing = Set.delete oid (Combat.blockingNothing c)
+                    }
               }
         }
 

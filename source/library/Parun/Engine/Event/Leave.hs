@@ -292,7 +292,7 @@ lastKnownFrom gs oid obj =
 -- What goes with it, each keyed on the departing id:
 --
 --   * its combat entries -- CR 506.4 removes a permanent from combat as it
---     leaves the battlefield, and Game.ceaseAttacking keeps CR 508.5's defending
+--     leaves the battlefield, and Game.ceaseCombat keeps CR 508.5's defending
 --     player for it;
 --   * GameState.movedUntil (CR 610.3), GameState.haunting (CR 702.55b),
 --     GameState.encoded (CR 702.99b), GameState.exiledWith (CR 607.2a),
@@ -321,7 +321,7 @@ leaveTheGame asOf g oid = case lastKnownRecord asOf oid of
     let handover
           | Set.member oid (GameState.battlefield asOf) = lingeringHandover oid (LastKnown.controller known) asOf
           | otherwise = []
-        g1 = Game.ceaseAttacking oid (Game.deleteObject oid g)
+        g1 = Game.ceaseCombat oid (Game.deleteObject oid g)
         combat = TurnRegisters.combat (GameState.turn g1)
      in g1
           { GameState.snapshots = (GameState.snapshots g1) {Snapshots.lastKnown = Map.insert oid known (Snapshots.lastKnown (GameState.snapshots g1))},

@@ -311,13 +311,14 @@ data Combat = MkCombat
     -- in combat, because every attacker they blocked was removed from combat --
     -- still blocking creatures, since only their own removal ends that. Keyed by
     -- the BLOCKER, for `blockers` is keyed by the attacker whose removal drops
-    -- the key. Written and pruned by Parun.Engine.Game.removeFromCombat, read by
+    -- the key. Written and pruned by Parun.Engine.Game.removeFromCombat, pruned
+    -- by Parun.Engine.Game.ceaseCombat, read by
     -- Parun.Engine.Game.isBlocking and Parun.Engine.Combat.combatants. Nothing
     -- here deals combat damage (CR 510.1d).
     blockingNothing :: Set.Set ObjectId.ObjectId,
     -- | CR 508.5's second sentence: for each creature removed from combat this
     -- combat, the defending player it was attacking before it was removed.
-    -- Written by Parun.Engine.Game.removeFromCombat and ceaseAttacking (and CR
+    -- Written by Parun.Engine.Game.removeFromCombat and ceaseCombat (and CR
     -- 800.4a's Parun.Engine.Departure.objectsLeaveWith), read by
     -- Parun.Engine.Defender.defendingPlayerOf and Parun.Engine.Count.lastKnownView.
     -- Parun.RemoveCounterSpec's bounced Sensational Spider-Man proves it.
