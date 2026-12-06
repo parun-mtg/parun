@@ -87,6 +87,7 @@ import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
+import qualified Parun.Types.TurnTrait as TurnTrait
 import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
@@ -410,8 +411,14 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      Quantity.IsFirstTurnOfGame
+      (Quantity.TurnIs TurnTrait.FirstOfGame)
       " {\"type\":\"IsFirstTurnOfGame\"} "
+  Spec.it s "IsExtraTurn is nullary" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      (Quantity.TurnIs TurnTrait.Extra)
+      " {\"type\":\"IsExtraTurn\"} "
   -- CR 702.112b, CR 701.37b and CR 701.60b: WHICH designation is on the wire and
   -- nothing else, the object it is asked of riding the evaluation rather than a
   -- reference -- so this is Power's shape rather than IsMonarch's.

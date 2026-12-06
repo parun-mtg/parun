@@ -209,6 +209,7 @@ import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.TurnTrait as TurnTrait
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Ward as Ward
@@ -562,7 +563,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let whales = compares (countOf (Filter.And [Filter.HasSubtype Subtype.Whale, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]) (onBattlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 1
     Spec.assertEq s (Just (Text.pack "At the beginning of your upkeep, if you control a Whale and haven't begun an extra turn this game, you gain 1 life.")) (Oracle.render (gated (upkeeps (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))) (Condition.All [whales, unextended]) [gainLife 1]))
     -- CR 103.8: not the game's first turn (Necropotence Avatar).
-    Spec.assertEq s (Just (Text.pack "At the beginning of your end step, if it's not the first turn of the game, you gain 1 life.")) (Oracle.render (gated endStep (compares Quantity.IsFirstTurnOfGame Comparison.Exactly 0) [gainLife 1]))
+    Spec.assertEq s (Just (Text.pack "At the beginning of your end step, if it's not the first turn of the game, you gain 1 life.")) (Oracle.render (gated endStep (compares (Quantity.TurnIs TurnTrait.FirstOfGame) Comparison.Exactly 0) [gainLife 1]))
 
   -- A creature type names creatures alone ("target attacking Goblin you
   -- control", Boggart Prankster); a change to each of several objects reads
