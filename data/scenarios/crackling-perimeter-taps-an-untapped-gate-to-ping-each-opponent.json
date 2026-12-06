@@ -1,0 +1,195 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Crackling Perimeter",
+            "label": "wall"
+          },
+          {
+            "card": "Dimir Guildgate",
+            "label": "ready",
+            "ready": true
+          },
+          {
+            "card": "Dimir Guildgate",
+            "label": "spent",
+            "tapped": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "liba0"
+          },
+          {
+            "card": "Island",
+            "label": "liba1"
+          },
+          {
+            "card": "Island",
+            "label": "liba2"
+          },
+          {
+            "card": "Island",
+            "label": "liba3"
+          },
+          {
+            "card": "Island",
+            "label": "liba4"
+          },
+          {
+            "card": "Island",
+            "label": "liba5"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island",
+            "label": "libb0"
+          },
+          {
+            "card": "Island",
+            "label": "libb1"
+          },
+          {
+            "card": "Island",
+            "label": "libb2"
+          },
+          {
+            "card": "Island",
+            "label": "libb3"
+          },
+          {
+            "card": "Island",
+            "label": "libb4"
+          },
+          {
+            "card": "Island",
+            "label": "libb5"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "library": [
+          {
+            "card": "Island",
+            "label": "libc0"
+          },
+          {
+            "card": "Island",
+            "label": "libc1"
+          },
+          {
+            "card": "Island",
+            "label": "libc2"
+          },
+          {
+            "card": "Island",
+            "label": "libc3"
+          },
+          {
+            "card": "Island",
+            "label": "libc4"
+          },
+          {
+            "card": "Island",
+            "label": "libc5"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 602.2b / 118.3: Crackling Perimeter's cost taps an untapped Gate you control; it deals 1 damage to each opponent",
+  "note": "Alice's second Gate is already tapped and her Forest is no Gate, so the one untapped Gate pays unasked; with it tapped no second activation is offered. Carol and Bob each lose 1, Alice none.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$wall"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "carol"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$ready",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $forest"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

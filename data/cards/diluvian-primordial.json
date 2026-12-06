@@ -58,6 +58,9 @@
                             "type": "InSlot",
                             "value": "target"
                           },
+                          "repetition": {
+                            "type": "AnyNumber"
+                          },
                           "slot": "cast"
                         }
                       },
