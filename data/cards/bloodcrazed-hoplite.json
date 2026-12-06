@@ -89,6 +89,7 @@
           "condition": {
             "type": "CountersChange",
             "value": {
+              "grouping": "EachCounter",
               "holder": {
                 "type": "Permanent",
                 "value": {
