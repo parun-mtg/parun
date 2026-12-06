@@ -69,6 +69,7 @@ import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TextWord as TextWord
+import qualified Parun.Types.Zone as Zone
 import qualified Text.Read as Read
 
 textOf :: R.Reply -> Maybe Text.Text
@@ -221,15 +222,18 @@ plainName reply =
 decoded :: Codec.Codec a -> R.Reply -> Maybe a
 decoded codec = either (const Nothing) Just . Codec.decode codec . Codec.Reply.toValue
 
--- | An action as the offer names it.
-actionName :: PlayerView.PlayerView -> R.Reply -> Text.Text
-actionName view action =
+-- | An action as the offer names it. A naming addresses it to the view's
+-- seat, naming the owner of a zone a card is played from (`playedFrom`);
+-- without one, no owner is named.
+actionName :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+actionName naming view action =
   let object = fmap (objectName view) (Protocol.field "object" action)
       subject = Maybe.fromMaybe Text.empty (actionSubject view action)
+      from = playedFrom naming view action
    in case maybe "" Text.unpack (Protocol.field "action" action >>= textOf) of
         "Pass" -> Text.pack "Pass"
-        "PlayLand" -> Text.pack "Play " <> subject
-        "Cast" -> Text.pack "Cast " <> subject
+        "PlayLand" -> Text.pack "Play " <> subject <> from
+        "Cast" -> Text.pack "Cast " <> subject <> from
         -- The ability's Oracle text where the offer carries it, which says
         -- what it costs and does.
         "Activate"
@@ -241,15 +245,27 @@ actionName view action =
         -- CR 116.2d: which of the permanent's abilities is ignored.
         "Ignore" -> Text.pack "Ignore " <> subject <> foldMap (Text.pack "'s " <>) (Protocol.field "abilityName" action >>= textOf)
         -- CR 702.170a: which plot cost is paid.
-        "Plot" -> Text.pack "Plot " <> subject <> foldMap (\c -> Text.pack " for " <> candidateName subject c) (Protocol.field "cost" action)
+        "Plot" -> Text.pack "Plot " <> subject <> from <> foldMap (\c -> Text.pack " for " <> candidateName subject c) (Protocol.field "cost" action)
         kind -> capitalised (Wording.spaced (Text.pack kind)) <> maybe Text.empty (Text.pack " " <>) object
+
+-- | Where an action's card is played, cast or plotted from, where the view
+-- shows it anywhere but the hand of the view's seat: " from exile", " from
+-- your graveyard", " from the command zone". Nothing for a card the view
+-- cannot place, hidden or outside the game.
+playedFrom :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+playedFrom naming view action = case Protocol.field "object" action >>= objectOf >>= Wording.located view of
+  Just (Zone.Hand, o) | ObjectView.owner o == PlayerView.viewer view -> Text.empty
+  Just (z, o) ->
+    Text.pack " from "
+      <> maybe (PromptOffer.zoneName z) (\n -> Wording.ownedZone n (Just (PlayerView.viewer view)) (Just (ObjectView.owner o)) z) naming
+  Nothing -> Text.empty
 
 -- | An action as a verb phrase within a sentence: the label's own case bar
 -- its first letter, and an activation by its source alone.
-actionPhrase :: PlayerView.PlayerView -> R.Reply -> Text.Text
-actionPhrase view action
+actionPhrase :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+actionPhrase naming view action
   | (Protocol.field "action" action >>= textOf) == Just (Text.pack "Activate") = Text.pack "activate " <> Maybe.fromMaybe Text.empty (actionSubject view action)
-  | otherwise = maybe Text.empty (\(c, rest) -> Text.cons (Char.toLower c) rest) (Text.uncons (actionName view action))
+  | otherwise = maybe Text.empty (\(c, rest) -> Text.cons (Char.toLower c) rest) (Text.uncons (actionName naming view action))
 
 -- | What an action acts on: the name the offer gives, else its object's.
 actionSubject :: PlayerView.PlayerView -> R.Reply -> Maybe Text.Text
@@ -496,7 +512,7 @@ orderNote kind offer = case Text.unpack kind of
 -- event (null) as unseen, and anything else as an option is named.
 entryName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 entryName naming view entry
-  | Maybe.isJust (Protocol.field "action" entry) = actionName view entry
+  | Maybe.isJust (Protocol.field "action" entry) = actionName (Just naming) view entry
   | Just place <- Protocol.field "place" entry = modifierName naming view entry place
   | Just shape <- decoded Codec.EntryOption.codec entry =
       Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap Subtype.subtypeWord (Set.toList (EntryOption.subtypes shape)))

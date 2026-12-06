@@ -661,7 +661,7 @@ sheetFor naming request texts board marks r =
         o <- Wording.recalled board (Card.object r)
         let cue = Board.object marks o
             actions = case Card.tap cue of
-              MkRead _ -> fmap (\(i, label) -> pendingAs (maybe working pendingFor (optionAt i)) (primary (MkAnswer (R.Number i)) label)) (Map.findWithDefault [] (Card.object r) (actionsByObject texts request))
+              MkRead _ -> fmap (\(i, label) -> pendingAs (maybe working pendingFor (optionAt i)) (primary (MkAnswer (R.Number i)) label)) (Map.findWithDefault [] (Card.object r) (actionsByObject naming texts request))
               MkToggle g i -> [primary (MkToggle g i) (Text.pack (if elem "chosen" (Card.marks cue) then "Unselect" else "Select"))]
               MkAnswer reply -> [primary (MkAnswer reply) (Text.pack "Use")]
               MkFocus g -> [primary (MkFocus g) (Text.pack "Block with this")]
@@ -671,23 +671,23 @@ sheetFor naming request texts board marks r =
 -- | Each object's actions in a ChooseAction offer, by index and label;
 -- every copy of a card in hand its own, though the prompt lists one
 -- (Offer.distinct).
-actionsByObject :: Map.Map ObjectId.ObjectId [Text.Text] -> Request.Request -> Map.Map ObjectId.ObjectId [(Integer, Text.Text)]
-actionsByObject texts request = case (Text.unpack (Question.kind (Request.question request)), Request.view request, Protocol.arrayOf (Question.offer (Request.question request))) of
+actionsByObject :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> Request.Request -> Map.Map ObjectId.ObjectId [(Integer, Text.Text)]
+actionsByObject naming texts request = case (Text.unpack (Question.kind (Request.question request)), Request.view request, Protocol.arrayOf (Question.offer (Request.question request))) of
   ("ChooseAction", Just shown, Just options') ->
     Map.fromListWith
       (flip (<>))
       ( do
           (i, option) <- zip [0 ..] options'
           Just oid <- [Protocol.field "object" option >>= Offer.objectOf]
-          pure (oid, [(i, actionLabel texts shown option)])
+          pure (oid, [(i, actionLabel naming texts shown option)])
       )
   _ -> Map.empty
 
 -- | An action as its button names it (Offer.actionName), an activation's
 -- text as the sheet of its source words the ability (Card.asShown), less its
 -- reminder text (CR 207.2a): "Cycling {2}".
-actionLabel :: Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> R.Reply -> Text.Text
-actionLabel texts shown option = Offer.actionName shown $ case (option, Protocol.field "object" option >>= Offer.objectOf) of
+actionLabel :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> R.Reply -> Text.Text
+actionLabel naming texts shown option = Offer.actionName (Just naming) shown $ case (option, Protocol.field "object" option >>= Offer.objectOf) of
   (R.Object pairs, Just oid)
     | (Protocol.field "action" option >>= Offer.textOf) == Just (Text.pack "Activate") ->
         R.Object (fmap (\(k, v) -> (k, if k == Text.pack "text" then maybe v (R.Text . Text.strip . Normalise.withoutReminders . Card.asShown texts shown oid) (Offer.textOf v) else v)) pairs)
@@ -1399,7 +1399,7 @@ form naming request texts picked focused typed =
                   (lapsing, kept) = if yours && settled then List.partition (lapses . snd) rest else ([], rest)
                   actionGroup title' group =
                     (Monad.guard (not (null lapsing) && not (null group)) *> [Element.el "h3" ["subhead"] [] [Element.string title']])
-                      <> (Monad.guard (not (null group)) *> [Element.el "div" ["actions"] [] (fmap (\(i, option) -> pendingAs (pendingFor option) (button (MkAnswer $ R.Number i) (actionLabel texts shown option))) group)])
+                      <> (Monad.guard (not (null group)) *> [Element.el "div" ["actions"] [] (fmap (\(i, option) -> pendingAs (pendingFor option) (button (MkAnswer $ R.Number i) (actionLabel naming texts shown option))) group)])
                in heading prompt
                     : combatPairs naming shown
                       <> nudges
