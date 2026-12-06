@@ -710,8 +710,8 @@ data Effect card ability
     -- pile of them, bound into its slot for a later effect of the same
     -- resolution to act on.
     ChoosePermanents ChoosePermanents.ChoosePermanents
-  | -- | CR 702.158d / 700.3: the resolving controller chooses a sector or a
-    -- pile, whose permanents are bound into the slot.
+  | -- | CR 702.158d / 700.3: a player chooses a sector or a pile, or randomness
+    -- draws a pile, whose permanents are bound into the slot.
     ChooseGroup ChooseGroup.ChooseGroup
   | -- | CR 706.1: roll dice of the stated kind and number, and bind the result
     -- as an amount at the payload's slot for a later effect to read as
