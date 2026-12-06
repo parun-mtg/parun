@@ -2417,6 +2417,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Null Chamber", 2), -- its printed player abilities
         ("Runed Halo", 1), -- its printed player ability
         ("Alhammarret, High Arbiter", 1), -- its printed player ability
+        ("Council of the Absolute", 2), -- its printed player abilities
         ("Skyseer's Chariot", 1), -- its printed player ability
         ("Anointed Peacekeeper", 2), -- its printed player abilities
         ("Conjurer's Ban", 2), -- its stored player effects
