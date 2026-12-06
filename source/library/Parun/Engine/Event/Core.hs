@@ -5328,13 +5328,14 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                           -- that deletes the object, so nothing can observe a board
                           -- where the permanent has gone and the combat record still
                           -- calls it an attacker -- which is what CR 704.5x's
-                          -- "currently attacking" asks (Battle.isBeingAttacked).
+                          -- "currently attacking" asks (Battle.isBeingAttacked) --
+                          -- or a blocker, which CR 509.3e's count asks.
                           --
-                          -- Game.ceaseAttacking and not Game.removeFromCombat, for
+                          -- Game.ceaseCombat and not Game.removeFromCombat, for
                           -- CR 509.1g's sake; that function's haddock has the
                           -- difference. CR 508.8's declaration history is untouched
                           -- either way.
-                            { TurnRegisters.combat = if fromZone == Zone.Battlefield then TurnRegisters.combat (GameState.turn (Game.ceaseAttacking oid g1)) else TurnRegisters.combat (GameState.turn g1)
+                            { TurnRegisters.combat = if fromZone == Zone.Battlefield then TurnRegisters.combat (GameState.turn (Game.ceaseCombat oid g1)) else TurnRegisters.combat (GameState.turn g1)
                             },
                         -- Stored as the permanent goes, in the same write that
                         -- removes it: nothing can observe a board where the

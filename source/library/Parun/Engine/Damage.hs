@@ -398,10 +398,9 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
         -- blocked-ness a status the declaration confers (Combat.isBlocked, the
         -- attacker's key in the map), which survives every blocker leaving; CR
         -- 510.1c then gives damage only to the creatures CURRENTLY blocking. The
-        -- two answers come apart both ways a blocker can go: destroyed leaves it
-        -- in `recorded` (the liveness filter below is the only site that screens
-        -- it out), regenerated takes it out of `recorded` while the key stays.
-        -- Reading emptiness as unblocked gets the second case wrong and lets the
+        -- two answers come apart whichever way a blocker goes: destroyed
+        -- (Game.ceaseCombat) or regenerated (Game.removeFromCombat), it leaves
+        -- `recorded` while the key stays. Reading emptiness as unblocked lets the
         -- attacker hit the defending player.
         let recorded = Combat.blockersOf attacker gs
             allToAttacked :: [DamageEvent.DamageEvent]

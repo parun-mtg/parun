@@ -279,14 +279,10 @@ continuesAfterDeparture gs = length (GameState.seating gs) > 2
 -- creature blocked even once every blocker is removed from combat. Dropping the
 -- key would make a blocked attacker read as UNBLOCKED and send its full damage
 -- at the defending player, which CR 510.1c forbids. The departing blocker's id
--- could be pruned from the set without changing an answer (Game.removeFromCombat
--- prunes exactly that way for CR 701.19a), but it is left alone because pruning
--- buys nothing: Damage's
--- liveness filter (Damage.onBattlefield) has to run at damage ASSIGNMENT
--- regardless, since a blocker DESTROYED mid-combat (CR 510.4's two-step window)
--- leaves an identical stale id this function never sees. A departing attacker's
--- key is left for the same reason, filtered by Damage.blockerAssignment's CR
--- 510.1d check.
+-- is pruned from the set by Event.leaveTheGame's Game.ceaseCombat, as a zone
+-- change prunes it, since CR 509.3e counts the creatures currently blocking. A
+-- departing attacker's key is left alone, filtered by Damage.blockerAssignment's
+-- CR 510.1d check.
 --
 -- Combat.attackers loses only the departing player's OWN entry, and that much is
 -- cleanliness rather than correctness: Damage.attackerAssignment's

@@ -755,8 +755,8 @@ blockerEnteredBlocking e = case e of
 --
 -- THREE readings of the board are told apart, because two of them agree about
 -- bob's life total: became blocked by the effect (blocked, nothing blocking it,
--- both creatures alive), blocked by the declaration (blocked, the Piker in the
--- set, both creatures dead), and never blocked (unblocked, bob down 1).
+-- both creatures alive), blocked by the declaration (blocked, the Piker in its
+-- history, both creatures dead), and never blocked (unblocked, bob down 1).
 becomesBlockedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 becomesBlockedSpec s registry = Spec.describe s "BecomesBlocked" $ do
   Spec.it s "CR 509.1h whole card: Curtain of Light blocks an unblocked attacker, with nothing blocking it" $ do
@@ -793,9 +793,11 @@ becomesBlockedSpec s registry = Spec.describe s "BecomesBlocked" $ do
         Spec.assertEqWith s "control: and alice gains nothing" (S.lifeOf S.alice uncast) (Just 20)
         Spec.assertEqWith s "control: bob's library is untouched" (length (Game.zoneMembers Zone.Library S.bob uncast)) 1
         -- Blocked by the declaration: the same status from the other writer,
-        -- and the board tells them apart by the set and by who is left alive.
+        -- and the board tells them apart by CR 509.1h's history (Combat.blockedBy;
+        -- the Piker's death prunes it from Combat.blockers, CR 506.4) and by who
+        -- is left alive.
         Spec.assertBool s (Combat.isBlocked attacker declared) "declaration leg: blocked as well"
-        Spec.assertEqWith s "declaration leg: but the Piker is what is blocking it" (Combat.blockersOf attacker declared) (Set.singleton blocker)
+        Spec.assertEqWith s "declaration leg: but the Piker is what blocked it" (Map.lookup attacker (Combat.Type.blockedBy (TurnRegisters.combat (GameState.turn declared)))) (Just (Set.singleton blocker))
         Spec.assertEqWith s "declaration leg: the same trigger fires" (S.lifeOf S.alice declared) (Just 21)
         Spec.assertBool s (not (S.onBattlefield attacker declared) && not (S.onBattlefield blocker declared)) "declaration leg: and the two creatures trade"
         Spec.assertBool s (any (blockerWasDeclared . LoggedEvent.event) (TurnRegisters.events (GameState.turn declared))) "declaration leg: and CR 509.3d's event IS recorded there"
@@ -849,17 +851,11 @@ castFoliage victim p = case p of
   Prompt.DeclareBlockers {} -> Map.empty
   _ -> S.aggressiveAnswer p
 
--- The ids Combat.blockers holds for an attacker, narrowed to the ones still on
--- the battlefield.
---
--- The narrowing is not decoration. CR 506.4 removes a permanent from combat as
--- it leaves the battlefield, but this engine spells that lazily: nothing prunes
--- the blocker's id on the way out, and Parun.Engine.Damage's liveness filter is
--- what makes the assignment right (Parun.Engine.Departure's comment states the
--- reason -- a blocker DESTROYED mid-combat leaves an identical stale id no
--- pruner could see).
+-- The creatures currently blocking an attacker, as a list. CR 506.4 removes a
+-- permanent from combat as it leaves the battlefield, and Game.ceaseCombat
+-- prunes its id from the set as it goes.
 liveBlockersOf :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
-liveBlockersOf attacker gs = filter (\x -> S.onBattlefield x gs) (Set.toList (Combat.blockersOf attacker gs))
+liveBlockersOf attacker gs = Set.toList (Combat.blockersOf attacker gs)
 
 -- alice attacks with a Palace Guard (1/4) and a Foriysian Brigade (2/4); bob
 -- defends with NO creature and holds Mirror Match plus the six Islands that pay
