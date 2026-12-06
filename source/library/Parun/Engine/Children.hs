@@ -2659,8 +2659,8 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.ChooseCardName names -> EntryRewrite.ChooseCardName <$> replacementFilter c names
   EntryRewrite.WithCounters counters -> EntryRewrite.WithCounters <$> replacementCounters c counters
   EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters pool count) -> EntryRewrite.ChoiceOfCounters <$> (ChoiceOfCounters.MkChoiceOfCounters <$> replacementCounters c pool <*> pure count)
-  EntryRewrite.EntersWith (EntersWith.MkEntersWith counters keywords abilities) ->
-    fmap EntryRewrite.EntersWith (EntersWith.MkEntersWith <$> traverse (replacementCounters c) counters <*> traverseSet (replacementKeyword c) keywords <*> traverse (replacementAbility c) abilities)
+  EntryRewrite.EntersWith (EntersWith.MkEntersWith counters keywords abilities creatureTypes) ->
+    fmap EntryRewrite.EntersWith (EntersWith.MkEntersWith <$> traverse (replacementCounters c) counters <*> traverseSet (replacementKeyword c) keywords <*> traverse (replacementAbility c) abilities <*> traverseSet (replacementSubtype c) creatureTypes)
   EntryRewrite.UnderControlOf _ -> pure rewrite
   EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber filter_ kind each cause) ->
     fmap EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber <$> replacementFilter c filter_ <*> traverse (replacementCounterKind c) kind <*> replacementQuantity c each <*> pure cause)
