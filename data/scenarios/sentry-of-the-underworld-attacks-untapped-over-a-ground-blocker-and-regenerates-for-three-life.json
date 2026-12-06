@@ -1,14 +1,8 @@
 {
-  "description": "CR 702.9b / 702.20b / 602.2 / 701.19a Sentry of the Underworld flies, attacks without tapping, and {W}{B}, pay 3 life regenerates it",
-  "note": "bob's Grizzly Bears cannot block the flier (no block is even asked), which stays untapped attacking and deals 3. Post-combat alice pays {W}{B} and 3 life for a shield, then Murders the Sentry: it is regenerated (tapped, still on the battlefield).",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "life": 20,
-        "manaPool": "",
         "battlefield": [
           {
             "card": "Sentry of the Underworld",
@@ -61,11 +55,12 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "life": 20,
+        "manaPool": "",
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "life": 18,
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -91,157 +86,162 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "life": 18,
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 702.9b / 702.20b / 602.2 / 701.19a Sentry of the Underworld flies, attacks without tapping, and {W}{B}, pay 3 life regenerates it",
+  "note": "bob's Grizzly Bears cannot block the flier (no block is even asked), which stays untapped attacking and deals 3. Post-combat alice pays {W}{B} and 3 life for a shield, then Murders the Sentry: it is regenerated (tapped, still on the battlefield).",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$sen"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "check": {
         "Tapped": {
           "object": "$sen",
           "tapped": false
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
       "check": {
         "Blockers": {
           "attacker": "$sen",
           "blockers": null
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 15
+          "life": 15,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
-          "object": "$sen",
           "mana": [
             "$p",
             "$s1",
             null
-          ]
+          ],
+          "object": "$sen"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 17
+          "life": 17,
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Tapped": {
           "object": "$sen",
           "tapped": false
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$mu",
-          "targets": [
-            "$sen"
-          ],
           "mana": [
             "$s2",
             "$s3",
             "$s4"
+          ],
+          "object": "$mu",
+          "targets": [
+            "$sen"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Sentry of the Underworld",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Tapped": {
           "object": "$sen",
           "tapped": true
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Graveyard",
           "card": "Murder",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     }
   ]
 }

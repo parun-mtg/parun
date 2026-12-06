@@ -1,26 +1,134 @@
 {
-  "description": "CR 508.1m / 603.2 / 701.22a Prognostic Sphinx's attack trigger scries 3",
-  "note": "The scry shows alice her top three cards: she keeps the Plains then the Forest on top and bottoms the Mountain, leaving the Swamp and Island, fourth and fifth, unseen beneath.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "battlefield": [{ "card": "Prognostic Sphinx", "label": "ps", "ready": true }],
-        "library": [{ "card": "Forest", "label": "l1" }, { "card": "Mountain", "label": "l2" }, { "card": "Plains", "label": "l3" }, { "card": "Swamp", "label": "l4" }, { "card": "Island", "label": "l5" }]
+        "battlefield": [
+          {
+            "card": "Prognostic Sphinx",
+            "label": "ps",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest",
+            "label": "l1"
+          },
+          {
+            "card": "Mountain",
+            "label": "l2"
+          },
+          {
+            "card": "Plains",
+            "label": "l3"
+          },
+          {
+            "card": "Swamp",
+            "label": "l4"
+          },
+          {
+            "card": "Island",
+            "label": "l5"
+          }
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 508.1m / 603.2 / 701.22a Prognostic Sphinx's attack trigger scries 3",
+  "note": "The scry shows alice her top three cards: she keeps the Plains then the Forest on top and bottoms the Mountain, leaving the Swamp and Island, fourth and fifth, unseen beneath.",
   "timeline": [
-    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$ps"] } },
-    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "View": { "of": "Stack", "is": ["trigger of $ps"] } } },
-    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Answer": { "prompt": "ChooseScry", "with": [["$l2"], ["$l3", "$l1"]] } } },
-    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Library", "is": ["Plains", "Forest", "$l4", "$l5", "Mountain"] } } }
+    {
+      "do": {
+        "Attack": [
+          "$ps"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $ps"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseScry",
+          "with": [
+            [
+              "$l2"
+            ],
+            [
+              "$l3",
+              "$l1"
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Plains",
+            "Forest",
+            "$l4",
+            "$l5",
+            "Mountain"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
   ]
 }

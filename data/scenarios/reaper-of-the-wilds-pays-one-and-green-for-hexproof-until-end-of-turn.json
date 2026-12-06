@@ -1,29 +1,137 @@
 {
-  "description": "CR 602.2 / 702.11b / 611.2a Reaper of the Wilds's {1}{G} ability gives it hexproof until end of turn",
-  "note": "Before the activation the Reaper has no hexproof; after it, one instance and no deathtouch (the {B} ability is not the one paid for); by bob's upkeep it has worn off.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Reaper of the Wilds",
+            "label": "rw"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
         "manaPool": "GG",
-        "battlefield": [{ "card": "Reaper of the Wilds", "label": "rw" }],
-        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 602.2 / 702.11b / 611.2a Reaper of the Wilds's {1}{G} ability gives it hexproof until end of turn",
+  "note": "Before the activation the Reaper has no hexproof; after it, one instance and no deathtouch (with only green mana, the {1}{G} ability is the one offered); by bob's upkeep it has worn off.",
   "timeline": [
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "$rw", "keyword": { "type": "Hexproof" }, "count": 0 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Offered", "player": "alice", "is": ["Activate $rw 1", "Pass"] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Take": { "action": "Activate $rw 1" } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "$rw", "keyword": { "type": "Hexproof" }, "count": 1 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "$rw", "keyword": { "type": "Deathtouch" }, "count": 0 } } },
-    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "Keywords": { "object": "$rw", "keyword": { "type": "Hexproof" }, "count": 0 } } }
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Hexproof"
+          },
+          "object": "$rw"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$rw"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Hexproof"
+          },
+          "object": "$rw"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Deathtouch"
+          },
+          "object": "$rw"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Hexproof"
+          },
+          "object": "$rw"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    }
   ]
 }

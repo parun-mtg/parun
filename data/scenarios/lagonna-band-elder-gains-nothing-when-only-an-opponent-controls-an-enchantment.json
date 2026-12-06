@@ -1,20 +1,15 @@
 {
-  "description": "CR 603.6a / 603.4 Lagonna-Band Elder's enters trigger gains 3 life only if you control an enchantment",
-  "note": "bob, not alice, controls Glorious Anthem as Lagonna-Band Elder enters, so the trigger's condition fails: nothing goes on the stack and alice gains nothing. The twin scenario gives alice the Anthem.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "WWW",
+        "battlefield": [],
         "hand": [
           {
             "card": "Lagonna-Band Elder",
             "label": "elder"
           }
         ],
-        "battlefield": [],
         "library": [
           {
             "card": "Island"
@@ -34,11 +29,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "WWW",
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "life": 17,
         "battlefield": [
           {
             "card": "Glorious Anthem",
@@ -64,72 +59,77 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "life": 17,
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 603.6a / 603.4 Lagonna-Band Elder's enters trigger gains 3 life only if you control an enchantment",
+  "note": "bob, not alice, controls Glorious Anthem as Lagonna-Band Elder enters, so the trigger's condition fails: nothing goes on the stack and alice gains nothing. The twin scenario gives alice the Anthem.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$elder"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Lagonna-Band Elder",
-          "count": 1
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "Life": {
+          "count": 1,
           "player": "alice",
-          "life": 20
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 17
+          "life": 20,
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 17,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

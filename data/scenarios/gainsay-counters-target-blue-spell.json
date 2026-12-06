@@ -1,13 +1,8 @@
 {
-  "description": "CR 115.1 / 701.6a Gainsay counters target blue spell",
-  "note": "bob's green Grizzly Bears spell is refused as a target; of his two blue spells, the targeted Wind Drake is countered into his graveyard while the Coral Merfolk and the bears resolve.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "UU",
         "hand": [
           {
             "card": "Gainsay",
@@ -33,10 +28,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "UU",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -56,31 +52,33 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "stack": [
       {
-        "owner": "bob",
         "card": "Wind Drake",
-        "label": "wd"
+        "label": "wd",
+        "owner": "bob"
       },
       {
-        "owner": "bob",
         "card": "Grizzly Bears",
-        "label": "gb"
+        "label": "gb",
+        "owner": "bob"
       },
       {
-        "owner": "bob",
         "card": "Coral Merfolk",
-        "label": "cm"
+        "label": "cm",
+        "owner": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 115.1 / 701.6a Gainsay counters target blue spell",
+  "note": "bob's green Grizzly Bears spell is refused as a target; of his two blue spells, the targeted Wind Drake is countered into his graveyard while the Coral Merfolk and the bears resolve.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
@@ -89,12 +87,11 @@
             "$gb"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$gainsay",
@@ -102,77 +99,80 @@
             "$wd"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Graveyard",
           "card": "Wind Drake",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Wind Drake",
-          "count": 0
+          "count": 0,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Grizzly Bears",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Coral Merfolk",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

@@ -1,13 +1,8 @@
 {
-  "description": "CR 115.4 / 120.3 / 701.22a Spark Jolt deals 1 damage to any target, then scries 1",
-  "note": "The first Jolt hits bob's Hill Giant (marked 1, survives; his Grizzly Bears is untouched) and alice bottoms her Forest; the second hits bob himself and she keeps the Mountain on top.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "RR",
         "hand": [
           {
             "card": "Spark Jolt",
@@ -43,11 +38,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "RR",
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "life": 17,
         "battlefield": [
           {
             "card": "Hill Giant",
@@ -77,15 +72,17 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "life": 17,
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 115.4 / 120.3 / 701.22a Spark Jolt deals 1 damage to any target, then scries 1",
+  "note": "The first Jolt hits bob's Hill Giant (marked 1, survives; his Grizzly Bears is untouched) and alice bottoms her Forest; the second hits bob himself and she keeps the Mountain on top.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$j1",
@@ -93,18 +90,18 @@
             "$hg"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseScry",
@@ -115,47 +112,47 @@
             []
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$hg",
-          "damage": 1
+          "damage": 1,
+          "object": "$hg"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Hill Giant",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 17
+          "life": 17,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$j2",
@@ -163,18 +160,18 @@
             "$bob"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseScry",
@@ -185,50 +182,47 @@
             ]
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 16
+          "life": 16,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$hg",
-          "damage": 1
+          "damage": 1,
+          "object": "$hg"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$gb",
-          "damage": 0
+          "damage": 0,
+          "object": "$gb"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Library",
           "is": [
             "Mountain",
             "$s",
@@ -237,9 +231,15 @@
             "Island#3",
             "Island#4",
             "Forest"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

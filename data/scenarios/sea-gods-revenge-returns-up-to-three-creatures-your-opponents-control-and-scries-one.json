@@ -1,19 +1,8 @@
 {
-  "description": "CR 115.1 / 601.2c / 108.3 / 701.22a Sea God's Revenge returns up to three target creatures alice's opponents control to their owners' hands, then scries 1",
-  "note": "Three seats so 'your opponents' is two players. Control, not ownership, decides: alice's own Craw Wurm and bob's Serra Angel under her control are refused as targets, while her Wind Drake under bob's control is taken and goes to her hand. carol's Savannah Lions, owned by bob, goes to bob's hand. bob's untargeted Grizzly Bears and Air Elemental stay.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "UUUUUU",
-        "hand": [
-          {
-            "card": "Sea God's Revenge",
-            "label": "sgr"
-          }
-        ],
         "battlefield": [
           {
             "card": "Craw Wurm",
@@ -21,8 +10,14 @@
           },
           {
             "card": "Wind Drake",
-            "label": "wd",
-            "controller": "bob"
+            "controller": "bob",
+            "label": "wd"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Sea God's Revenge",
+            "label": "sgr"
           }
         ],
         "library": [
@@ -46,10 +41,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "UUUUUU",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -61,13 +57,13 @@
           },
           {
             "card": "Serra Angel",
-            "label": "sa",
-            "controller": "alice"
+            "controller": "alice",
+            "label": "sa"
           },
           {
             "card": "Savannah Lions",
-            "label": "sl",
-            "controller": "carol"
+            "controller": "carol",
+            "label": "sl"
           }
         ],
         "library": [
@@ -89,10 +85,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       },
       {
-        "name": "carol",
         "battlefield": [
           {
             "card": "Hill Giant",
@@ -118,14 +114,16 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 115.1 / 601.2c / 108.3 / 701.22a Sea God's Revenge returns up to three target creatures alice's opponents control to their owners' hands, then scries 1",
+  "note": "Three seats so 'your opponents' is two players. Control, not ownership, decides: alice's own Craw Wurm and bob's Serra Angel under her control are refused as targets, while her Wind Drake under bob's control is taken and goes to her hand. carol's Savannah Lions, owned by bob, goes to bob's hand. bob's untargeted Grizzly Bears and Air Elemental stay.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
@@ -136,11 +134,11 @@
             "$cw"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
@@ -151,12 +149,11 @@
             "$sa"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$sgr",
@@ -166,18 +163,18 @@
             "$sl"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseScry",
@@ -188,121 +185,118 @@
             []
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Hand",
           "card": "Wind Drake",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "carol",
-          "zone": "Hand",
           "card": "Hill Giant",
-          "count": 1
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "Count": {
-          "player": "bob",
-          "zone": "Hand",
-          "card": "Savannah Lions",
-          "count": 1
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "Count": {
+          "count": 1,
           "player": "carol",
-          "zone": "Hand",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
           "card": "Savannah Lions",
-          "count": 0
+          "count": 1,
+          "player": "bob",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
+          "card": "Savannah Lions",
+          "count": 0,
+          "player": "carol",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
           "card": "Grizzly Bears",
-          "count": 1
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "Count": {
+          "count": 1,
           "player": "bob",
-          "zone": "Battlefield",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
           "card": "Air Elemental",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Serra Angel",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Craw Wurm",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Library",
           "is": [
             "$m",
             "Island",
@@ -310,9 +304,15 @@
             "Island#3",
             "Island#4",
             "Swamp"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

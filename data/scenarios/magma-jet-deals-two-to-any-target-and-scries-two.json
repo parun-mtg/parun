@@ -1,13 +1,8 @@
 {
-  "description": "CR 120.3a / 701.22a Magma Jet deals 2 damage to any target, then its caster scries 2",
-  "note": "Aimed at bob himself, it takes him from 17 to 15; the scry shows alice her top two cards, keeping the Plains on top and bottoming the Forest.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "RR",
         "hand": [
           {
             "card": "Magma Jet",
@@ -35,11 +30,11 @@
             "card": "Mountain",
             "label": "fifth"
           }
-        ]
+        ],
+        "manaPool": "RR",
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "life": 17,
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -65,15 +60,17 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "life": 17,
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 120.3a / 701.22a Magma Jet deals 2 damage to any target, then its caster scries 2",
+  "note": "Aimed at bob himself, it takes him from 17 to 15; the scry shows alice her top two cards, keeping the Plains on top and bottoming the Forest.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$jet",
@@ -81,18 +78,18 @@
             "$bob"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseScry",
@@ -105,48 +102,51 @@
             ]
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 15
+          "life": 15,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$bears",
-          "damage": 0
+          "damage": 0,
+          "object": "$bears"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Library",
           "is": [
             "Plains",
             "$third",
             "$fourth",
             "$fifth",
             "Forest"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

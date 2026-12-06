@@ -1,14 +1,8 @@
 {
-  "description": "CR 701.8a / 110.2 / 119.3 Sip of Hemlock destroys target creature and its controller loses 2 life",
-  "note": "Three seats: carol controls bob's Hill Giant, so the life loss falls on carol, not on its owner bob nor the caster alice. Distinct life totals.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "life": 20,
-        "manaPool": "BBBBBB",
         "hand": [
           {
             "card": "Sip of Hemlock",
@@ -34,16 +28,17 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "life": 20,
+        "manaPool": "BBBBBB",
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "life": 19,
         "battlefield": [
           {
             "card": "Hill Giant",
-            "label": "hg",
-            "controller": "carol"
+            "controller": "carol",
+            "label": "hg"
           }
         ],
         "library": [
@@ -65,11 +60,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "life": 19,
+        "name": "bob"
       },
       {
-        "name": "carol",
-        "life": 18,
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -95,15 +90,17 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "life": 18,
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 701.8a / 110.2 / 119.3 Sip of Hemlock destroys target creature and its controller loses 2 life",
+  "note": "Three seats: carol controls bob's Hill Giant, so the life loss falls on carol, not on its owner bob nor the caster alice. Distinct life totals.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$sh",
@@ -111,72 +108,75 @@
             "$hg"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Graveyard",
           "card": "Hill Giant",
-          "count": 1
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "Life": {
-          "player": "carol",
-          "life": 16
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "Life": {
+          "count": 1,
           "player": "bob",
-          "life": 19
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 20
+          "life": 16,
+          "player": "carol"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "bob"
+        }
+      },
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
-          "player": "carol",
-          "zone": "Battlefield",
           "card": "Grizzly Bears",
-          "count": 1
+          "count": 1,
+          "player": "carol",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

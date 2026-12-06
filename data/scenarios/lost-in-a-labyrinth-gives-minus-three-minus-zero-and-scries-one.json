@@ -1,13 +1,8 @@
 {
-  "description": "CR 611.2a / 514.2 / 701.22a Lost in a Labyrinth gives target creature -3/-0 until end of turn, then its caster scries 1",
-  "note": "bob's targeted Craw Wurm goes from 6/4 to 3/4 for the turn, back to 6/4 on bob's turn, and his Grizzly Bears stays 2/2; the scry shows alice only her top Forest, which she bottoms.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "U",
         "hand": [
           {
             "card": "Lost in a Labyrinth",
@@ -35,10 +30,11 @@
             "card": "Mountain",
             "label": "fifth"
           }
-        ]
+        ],
+        "manaPool": "U",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Craw Wurm",
@@ -68,15 +64,16 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 611.2a / 514.2 / 701.22a Lost in a Labyrinth gives target creature -3/-0 until end of turn, then its caster scries 1",
+  "note": "bob's targeted Craw Wurm goes from 6/4 to 3/4 for the turn, back to 6/4 on bob's turn, and his Grizzly Bears stays 2/2; the scry shows alice only her top Forest, which she bottoms.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$lost",
@@ -84,18 +81,18 @@
             "$wurm"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseScry",
@@ -106,62 +103,65 @@
             []
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$wurm",
           "power": 3,
           "toughness": 4
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$bears",
           "power": 2,
           "toughness": 2
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Library",
           "is": [
             "$second",
             "$third",
             "$fourth",
             "$fifth",
             "Forest"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 2,
-      "step": "Upkeep",
-      "player": "bob",
       "check": {
         "PowerToughness": {
           "object": "$wurm",
           "power": 6,
           "toughness": 4
         }
-      }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
     }
   ]
 }

@@ -1,33 +1,204 @@
 {
-  "description": "CR 602.2 / 115.1 / 701.8a Priest of Iroas's {3}{W}, sacrifice ability destroys target enchantment",
-  "note": "bob's Ornithopter (an artifact creature) and Grizzly Bears (a creature) are refused as targets; of his two enchantments the targeted Glorious Anthem is destroyed, so the Bears drop from 3/3 to 2/2, and the Priest is in alice's graveyard.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Priest of Iroas",
+            "label": "pr"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
         "manaPool": "WWWW",
-        "battlefield": [{ "card": "Priest of Iroas", "label": "pr" }],
-        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "battlefield": [{ "card": "Glorious Anthem", "label": "ga" }, { "card": "Honor of the Pure", "label": "hp" }, { "card": "Ornithopter", "label": "orn" }, { "card": "Grizzly Bears", "label": "gb" }],
-        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+        "battlefield": [
+          {
+            "card": "Glorious Anthem",
+            "label": "ga"
+          },
+          {
+            "card": "Honor of the Pure",
+            "label": "hp"
+          },
+          {
+            "card": "Ornithopter",
+            "label": "orn"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "gb"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 602.2 / 115.1 / 701.8a Priest of Iroas's {3}{W}, sacrifice ability destroys target enchantment",
+  "note": "bob's Ornithopter (an artifact creature) and Grizzly Bears (a creature) are refused as targets; of his two enchantments the targeted Glorious Anthem is destroyed, so the Bears drop from 3/3 to 2/2, and the Priest is in alice's graveyard.",
   "timeline": [
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$gb", "power": 3, "toughness": 3 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Activate": { "object": "$pr", "targets": ["$orn"] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Activate": { "object": "$pr", "targets": ["$gb"] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$pr", "targets": ["$ga"] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Priest of Iroas", "count": 1, "player": "alice", "zone": "Graveyard" } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Glorious Anthem", "count": 1, "player": "bob", "zone": "Graveyard" } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$gb", "power": 2, "toughness": 2 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Ornithopter", "count": 1, "player": "bob", "zone": "Battlefield" } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Honor of the Pure", "count": 1, "player": "bob", "zone": "Battlefield" } } }
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$gb",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$pr",
+          "targets": [
+            "$orn"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$pr",
+          "targets": [
+            "$gb"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$pr",
+          "targets": [
+            "$ga"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Priest of Iroas",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Glorious Anthem",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$gb",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Ornithopter",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Honor of the Pure",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
   ]
 }

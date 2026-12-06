@@ -1,19 +1,8 @@
 {
-  "description": "CR 303.4b / 702.19b / 702.10b Messenger's Speed gives the enchanted creature trample and haste",
-  "note": "Alice's Grizzly Bears and Hill Giant both arrived this turn; the enchanted bears attack while the giant cannot, and trample 1 over bob's blocking Savannah Lions.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "R",
-        "hand": [
-          {
-            "card": "Messenger's Speed",
-            "label": "speed"
-          }
-        ],
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -24,6 +13,12 @@
             "card": "Hill Giant",
             "label": "giant",
             "ready": false
+          }
+        ],
+        "hand": [
+          {
+            "card": "Messenger's Speed",
+            "label": "speed"
           }
         ],
         "library": [
@@ -45,11 +40,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "R",
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "life": 15,
         "battlefield": [
           {
             "card": "Savannah Lions",
@@ -75,15 +70,17 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "life": 15,
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 303.4b / 702.19b / 702.10b Messenger's Speed gives the enchanted creature trample and haste",
+  "note": "Alice's Grizzly Bears and Hill Giant both arrived this turn; the enchanted bears attack while the giant cannot, and trample 1 over bob's blocking Savannah Lions.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$speed",
@@ -91,109 +88,112 @@
             "$bears"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "player": "alice",
       "refuse": {
         "Attack": [
           "$bears",
           "$giant"
         ]
-      }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$bears"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "bob",
       "do": {
         "Block": {
           "$lions": [
             "$bears"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "do": {
         "AssignDamage": {
-          "$lions": 1,
-          "$bob": 1
+          "$bob": 1,
+          "$lions": 1
         }
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 14
+          "life": 14,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Graveyard",
           "card": "Savannah Lions",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "$giant",
+          "count": 0,
           "keyword": {
             "type": "Trample"
           },
-          "count": 0
+          "object": "$giant"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "$giant",
+          "count": 0,
           "keyword": {
             "type": "Haste"
           },
-          "count": 0
+          "object": "$giant"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     }
   ]
 }
