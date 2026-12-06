@@ -143,7 +143,7 @@ spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
       ( GrantedAbility.Rules
           mempty
             { RuleAbilities.combatRestrictions =
-                [CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy (Affected.Matching Filter.IsSource) (Filter.Measures (Measures.MkMeasures Measure.Power Comparison.AtMost (Operand.Literal 2))) PairwiseFrame.Attacker Nothing Nothing)]
+                [CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy (Affected.Matching Filter.IsSource) (Filter.Measures (Measures.MkMeasures Measure.Power Comparison.AtMost (Operand.Literal 2))) PairwiseFrame.Attacker Nothing Nothing Nothing)]
             }
       )
       " {\"type\":\"Rules\",\"value\":{\"combatRestrictions\":[{\"type\":\"CantBeBlockedBy\",\"value\":{\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"blockers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"AtMost\",\"operand\":{\"type\":\"Literal\",\"value\":2}}}}}]}} "

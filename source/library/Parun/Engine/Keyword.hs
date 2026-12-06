@@ -408,7 +408,8 @@ expansionOf keyword = case keyword of
                   CantBeBlockedBy.blockers = Protection.quality protection,
                   CantBeBlockedBy.frame = PairwiseFrame.Attacker,
                   CantBeBlockedBy.unless = Nothing,
-                  CantBeBlockedBy.name = Nothing
+                  CantBeBlockedBy.name = Nothing,
+                  CantBeBlockedBy.amount = Nothing
                 }
           ],
         -- CR 702.16c and CR 702.16d, as ONE row: "a permanent or player with

@@ -824,7 +824,8 @@ amountedSlotAtoms value = case value of
         keyed k = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
         tagged names = any (\v -> case v of Value.String t -> elem (String.unwrap t) (fmap Text.pack names); _ -> False) (keyed "type")
         referenceAtoms = sum (fmap (amountedAtoms "filter") (if tagged ["Reference", "AtRandom"] then keyed "value" else []))
-        restrictionAtoms = sum (fmap (amountedAtoms "affected") (if tagged ["CantAttack", "CantBlock"] then keyed "value" else []))
+        restrictionAtoms = sum (fmap (amountedAtoms "affected") (if tagged ["CantAttack", "CantBlock", "CantBeBlockedBy"] then keyed "value" else []))
+        pairwiseAtoms = sum (fmap (amountedAtoms "blockers") (if tagged ["CantBeBlockedBy"] then keyed "value" else []))
         freeCastAtoms = sum (fmap (amountedAtoms "spells") (if tagged ["PayRatherThanManaCost"] then keyed "value" else []))
         -- A CastFrom value writes "pool" and "amount" too, so the descent below
         -- takes it for a slot and reads its absent "filter": counted here alone.
@@ -832,7 +833,7 @@ amountedSlotAtoms value = case value of
         asCopyAtoms = sum (fmap (amountedAtoms "eligible") (if tagged ["AsCopy"] then keyed "value" else []))
         here =
           if null (keyed "pool") || null (keyed "amount")
-            then referenceAtoms + restrictionAtoms + freeCastAtoms + castFromAtoms + asCopyAtoms
+            then referenceAtoms + restrictionAtoms + pairwiseAtoms + freeCastAtoms + castFromAtoms + asCopyAtoms
             else sum (fmap (jsonAtoms enclosingAmountTag) (keyed "filter"))
      in here + sum (fmap (amountedSlotAtoms . Pair.value) pairs)
   Value.String _ -> 0
@@ -841,7 +842,7 @@ amountedSlotAtoms value = case value of
   Value.Number _ -> 0
 
 -- A conjure reference pick's value, a combat restriction's
--- (Parun.Types.AffectedUnless), a free-cast grant's (Parun.Types.FreeCast),
+-- (Parun.Types.AffectedUnless or Parun.Types.CantBeBlockedBy), a free-cast grant's (Parun.Types.FreeCast),
 -- a cast permission's (Parun.Types.CastFromZone), a cast ban's
 -- (Parun.Types.PlayerEffect's CantCastMatching) or an enter-as-copy offer's
 -- (Parun.Types.AsCopy): the atoms of its subtree at `key` where an
@@ -2893,7 +2894,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Filter.Context.slotAmount off the target slot's own Quantity, so an
   -- EnclosingAmount operand in a slot naming no amount -- or anywhere that is not
   -- a target slot, a conjure's or a copy's reference pick, a combat restriction's affected
-  -- set, a free-cast grant's spells, a cast permission's criterion or an
+  -- set or blockers, a free-cast grant's spells, a cast permission's criterion or an
   -- enter-as-copy offer's eligible filter at all --
   -- is a silent False. See enclosingAmountCounts.
   Spec.it s "CR 202.3 no card compares against an enclosing amount outside a slot that names one" $ do
@@ -2945,7 +2946,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Custodi Peacekeeper's, whose bound is a draft note (CR 905.2b).
     --
     -- Greater than, against the power, in a combat restriction's affected set:
-    -- Ensnaring Bridge.
+    -- Ensnaring Bridge. Less than, against the power, in a pairwise
+    -- restriction's blockers: Kraken of the Straits.
     --
     -- At most, against the mana value, in a free-cast grant's spells: Omnipresence and As Foretold.
     --
@@ -3042,6 +3044,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("March of Otherworldly Light", 1),
         ("March of Burgeoning Life", 1),
         ("Ensnaring Bridge", 1),
+        ("Kraken of the Straits", 1),
         ("Omnipresence", 1),
         ("As Foretold", 1),
         ("Fires of Invention", 1),
