@@ -158,12 +158,6 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
-      "do": "Pass"
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "player": "bob",

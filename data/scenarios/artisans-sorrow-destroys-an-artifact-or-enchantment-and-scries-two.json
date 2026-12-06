@@ -1,6 +1,6 @@
 {
   "description": "CR 115.1a / 701.8a / 701.22a Artisan's Sorrow destroys target artifact or enchantment, then scries 2",
-  "note": "bob's Grizzly Bears is refused as a target. One Sorrow destroys bob's Ornithopter (artifact), the other his Glorious Anthem (enchantment). The first scry sees the Forest and the Mountain and bottoms the Forest; the second sees the Mountain and the Plains and keeps both, the Plains on top.",
+  "note": "bob's Grizzly Bears is refused as a target. One Sorrow destroys one of bob's two Ornithopters (artifact), the other his Glorious Anthem (enchantment). The first scry sees the Forest and the Mountain and bottoms the Forest; the second sees the Mountain and the Plains and keeps both, the Plains on top.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -75,6 +75,10 @@
           {
             "card": "Glorious Anthem",
             "label": "ga"
+          },
+          {
+            "card": "Ornithopter",
+            "label": "orn2"
           },
           {
             "card": "Grizzly Bears",
@@ -248,6 +252,19 @@
           "player": "bob",
           "zone": "Battlefield",
           "card": "Grizzly Bears",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "bob",
+          "zone": "Battlefield",
+          "card": "Ornithopter",
           "count": 1
         }
       }

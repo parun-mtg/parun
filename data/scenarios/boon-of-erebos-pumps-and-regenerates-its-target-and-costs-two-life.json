@@ -107,6 +107,17 @@
       "step": "PrecombatMain",
       "player": "alice",
       "check": {
+        "Life": {
+          "player": "alice",
+          "life": 18
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
         "PowerToughness": {
           "object": "$gb",
           "power": 4,
@@ -120,21 +131,16 @@
       "player": "alice",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 18
+          "player": "bob",
+          "life": 17
         }
       }
     },
     {
       "turn": 1,
       "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "Life": {
-          "player": "bob",
-          "life": 17
-        }
-      }
+      "player": "bob",
+      "do": "Pass"
     },
     {
       "turn": 1,
