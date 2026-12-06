@@ -217,7 +217,9 @@ lone pcs grants parents gs oid =
       -- rescue-from-the-underworld-returns-only-the-target-after-the-sacrificed-card-pays-in-time-walk
       -- the stored row's.
       before = Count.departedAs gs oid
-      earlier = List.unfoldr (\x -> fmap (\gone -> (gone, gone)) (Map.lookup x parents)) oid
+      -- A logged move can name one id at both ends, so the walk stops at an
+      -- id it has already seen.
+      earlier = List.unfoldr (\(x, seen) -> Map.lookup x parents >>= \gone -> if Set.member gone seen then Nothing else Just (gone, (gone, Set.insert gone seen))) (oid, Set.singleton oid)
    in MkLone
         { loneId = oid,
           loneProjected = Map.lookup oid pcs,
