@@ -37,7 +37,7 @@
         ],
         "library": [
           {
-            "card": "Craw Wurm",
+            "card": "Hill Giant",
             "label": "wurm"
           },
           {
@@ -118,7 +118,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 107.3 / 120.3: Blast of Genius draws three, discards a card and deals damage equal to its mana value to any target",
-  "note": "Craw Wurm (mana value 6) is discarded from among three drawn: bob takes 6, not the 0 of the Island or the 1 of the Shock.",
+  "note": "Hill Giant (mana value 4, power 3) is discarded from among three drawn: bob takes 4, not the 0 of the Island or the 1 of the Shock.",
   "timeline": [
     {
       "do": {
@@ -152,7 +152,7 @@
         "Answer": {
           "prompt": "ChooseDiscard",
           "with": [
-            "Craw Wurm"
+            "Hill Giant"
           ]
         }
       },
@@ -163,7 +163,7 @@
     {
       "check": {
         "Life": {
-          "life": 14,
+          "life": 16,
           "player": "bob"
         }
       },
@@ -174,7 +174,7 @@
     {
       "check": {
         "Count": {
-          "card": "Craw Wurm",
+          "card": "Hill Giant",
           "count": 1,
           "player": "alice",
           "zone": "Graveyard"

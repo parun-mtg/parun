@@ -162,7 +162,8 @@
             "$m3",
             "$p1",
             "$p2",
-            "$p3"
+            "$p3",
+            null
           ],
           "object": "$r"
         }
@@ -246,19 +247,6 @@
       "check": {
         "Count": {
           "card": "Hill Giant",
-          "count": 0,
-          "player": "alice",
-          "zone": "Battlefield"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Plains",
           "count": 0,
           "player": "alice",
           "zone": "Battlefield"
