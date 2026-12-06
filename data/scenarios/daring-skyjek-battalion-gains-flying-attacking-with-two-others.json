@@ -1,0 +1,133 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Daring Skyjek",
+            "label": "jek",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bear",
+            "ready": true
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "liba0"
+          },
+          {
+            "card": "Island",
+            "label": "liba1"
+          },
+          {
+            "card": "Island",
+            "label": "liba2"
+          },
+          {
+            "card": "Island",
+            "label": "liba3"
+          },
+          {
+            "card": "Island",
+            "label": "liba4"
+          },
+          {
+            "card": "Island",
+            "label": "liba5"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island",
+            "label": "libb0"
+          },
+          {
+            "card": "Island",
+            "label": "libb1"
+          },
+          {
+            "card": "Island",
+            "label": "libb2"
+          },
+          {
+            "card": "Island",
+            "label": "libb3"
+          },
+          {
+            "card": "Island",
+            "label": "libb4"
+          },
+          {
+            "card": "Island",
+            "label": "libb5"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 207.2c / 508.1m: Daring Skyjek gains flying until end of turn when it and at least two other creatures attack",
+  "note": "The Skyjek attacks with two others and flies; on the second turn it attacks with one other creature and gains nothing.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$jek",
+          "$bear",
+          "$giant"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$jek"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$bear"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
+  ]
+}

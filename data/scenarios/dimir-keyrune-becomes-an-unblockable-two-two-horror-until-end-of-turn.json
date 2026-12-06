@@ -1,0 +1,181 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Dimir Keyrune",
+            "label": "rune",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "liba0"
+          },
+          {
+            "card": "Island",
+            "label": "liba1"
+          },
+          {
+            "card": "Island",
+            "label": "liba2"
+          },
+          {
+            "card": "Island",
+            "label": "liba3"
+          },
+          {
+            "card": "Island",
+            "label": "liba4"
+          },
+          {
+            "card": "Island",
+            "label": "liba5"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Wall of Wood",
+            "label": "wall",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "libb0"
+          },
+          {
+            "card": "Island",
+            "label": "libb1"
+          },
+          {
+            "card": "Island",
+            "label": "libb2"
+          },
+          {
+            "card": "Island",
+            "label": "libb3"
+          },
+          {
+            "card": "Island",
+            "label": "libb4"
+          },
+          {
+            "card": "Island",
+            "label": "libb5"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.1 / 509.1b: Dimir Keyrune becomes a 2/2 blue and black Horror artifact creature that can't be blocked this turn",
+  "note": "Bob's Wall of Wood could block a 2/2, but not the animated Keyrune, which connects for 2.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "mana": [
+            "$i",
+            "$s",
+            null
+          ],
+          "object": "$rune"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$rune",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$rune",
+          "types": [
+            "Artifact",
+            "Creature"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$rune",
+          "subtypes": [
+            "Horror"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": [
+          "$rune"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    }
+  ]
+}

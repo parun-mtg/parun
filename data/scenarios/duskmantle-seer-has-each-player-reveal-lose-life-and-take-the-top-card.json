@@ -1,0 +1,184 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Duskmantle Seer",
+            "label": "seer",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Hill Giant",
+            "label": "ga"
+          },
+          {
+            "card": "Island",
+            "label": "liba0"
+          },
+          {
+            "card": "Island",
+            "label": "liba1"
+          },
+          {
+            "card": "Island",
+            "label": "liba2"
+          },
+          {
+            "card": "Island",
+            "label": "liba3"
+          },
+          {
+            "card": "Island",
+            "label": "liba4"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Grizzly Bears",
+            "label": "gb"
+          },
+          {
+            "card": "Island",
+            "label": "libb0"
+          },
+          {
+            "card": "Island",
+            "label": "libb1"
+          },
+          {
+            "card": "Island",
+            "label": "libb2"
+          },
+          {
+            "card": "Island",
+            "label": "libb3"
+          },
+          {
+            "card": "Island",
+            "label": "libb4"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "library": [
+          {
+            "card": "Lightning Bolt",
+            "label": "gc"
+          },
+          {
+            "card": "Island",
+            "label": "libc0"
+          },
+          {
+            "card": "Island",
+            "label": "libc1"
+          },
+          {
+            "card": "Island",
+            "label": "libc2"
+          },
+          {
+            "card": "Island",
+            "label": "libc3"
+          },
+          {
+            "card": "Island",
+            "label": "libc4"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 608.2f / 701.20a: at Alice's upkeep each player reveals the top card, loses life equal to its mana value and puts it into hand",
+  "note": "Alice's top card costs 4, Bob's 2 and Carol's 1, so each loses a different amount and takes it.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 16,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "carol"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "bob",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Lightning Bolt",
+          "count": 1,
+          "player": "carol",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}
