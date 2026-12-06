@@ -39,6 +39,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
+import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -51,12 +52,15 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.Prohibit as Prohibit
+import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
+import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Search as Search
@@ -139,21 +143,35 @@ placed :: Target.Context -> PutCounters.PutCounters -> [Predicate.Predicate]
 placed context p
   | Maybe.isNothing (PutCounters.totalAtMost p),
     Maybe.isNothing (PutCounters.putter p),
-    null (PutCounters.alternatives p) = do
-      ref <- Target.object context Target.Each (PutCounters.ref p)
-      a <- Target.amounts context (PutCounters.quantity p)
-      let on = Text.pack " on " <> Target.wording ref
-      phrase <- case Target.reading a of
-        -- Free for a count: "for each" (Khabal Ghoul), "a number of"
-        -- (Rhovanion Rampager) or "X ..., where X is" (Southern Air Temple).
-        Target.Stated q -> fmap (\put -> Text.pack "put " <> put <> on) (counters (Target.keyword context) (PutCounters.kind p) q)
-        Target.ForEach n each' -> fmap (\put -> Text.pack "put " <> put <> on <> Text.pack " for each " <> each') (counters (Target.keyword context) (PutCounters.kind p) (Quantity.Literal n))
-        Target.EqualTo equal -> do
-          word <- Cost.counterWord (Target.keyword context) (PutCounters.kind p)
-          [ Text.pack "put a number of " <> word <> Text.pack " counters" <> on <> Text.pack " equal to " <> equal,
-            Text.pack "put X " <> word <> Text.pack " counters" <> on <> Text.pack ", where X is " <> equal
-            ]
-      Predicate.MkPredicate Nothing phrase [] (Target.mentions ref <> Target.names a) Nothing False : supported context p
+    null (PutCounters.alternatives p) =
+      ( do
+          ref <- Target.object context Target.Each (PutCounters.ref p)
+          a <- Target.amounts context (PutCounters.quantity p)
+          let on = Text.pack " on " <> Target.wording ref
+          phrase <- case Target.reading a of
+            -- Free for a count: "for each" (Khabal Ghoul), "a number of"
+            -- (Rhovanion Rampager) or "X ..., where X is" (Southern Air Temple).
+            Target.Stated q -> fmap (\put -> Text.pack "put " <> put <> on) (counters (Target.keyword context) (PutCounters.kind p) q)
+            Target.ForEach n each' -> fmap (\put -> Text.pack "put " <> put <> on <> Text.pack " for each " <> each') (counters (Target.keyword context) (PutCounters.kind p) (Quantity.Literal n))
+            Target.EqualTo equal -> do
+              word <- Cost.counterWord (Target.keyword context) (PutCounters.kind p)
+              [ Text.pack "put a number of " <> word <> Text.pack " counters" <> on <> Text.pack " equal to " <> equal,
+                Text.pack "put X " <> word <> Text.pack " counters" <> on <> Text.pack ", where X is " <> equal
+                ]
+          Predicate.MkPredicate Nothing phrase [] (Target.mentions ref <> Target.names a) Nothing False : supported context p
+      )
+        -- Free: several targets chosen in a sentence of their own, then each
+        -- given the counters (Nature's Panoply).
+        <> ( do
+               a <- Target.amounts context (PutCounters.quantity p)
+               Target.Stated q <- [Target.reading a]
+               let r = PutCounters.ref p
+               Monad.guard (notElem r (Target.earlier context))
+               chosen <- Target.object context Target.All r
+               Monad.guard (Target.number chosen == Filter.Plural && not (Text.isInfixOf (Text.pack "other") (Target.wording chosen)))
+               put <- counters (Target.keyword context) (PutCounters.kind p) q
+               [Predicate.MkPredicate Nothing (Text.pack "choose " <> Target.wording chosen <> Text.pack ". Put " <> put <> Text.pack " on each of them") [] (Target.mentions chosen) Nothing False]
+           )
   | otherwise = []
 
 -- | "Tap [objects]" (CR 701.26a). Any other tap is not spelled out here.
@@ -259,6 +277,24 @@ unblockable context f
             _ -> Text.pack "can't be blocked" <> by <> thisTurn
       [Predicate.MkPredicate (Just who) verb' [] [] Nothing False]
   | otherwise = []
+
+-- | CR 509.1b: "Target creature can't block this turn" (Blinding Flare), the
+-- restriction on the objects a ref names. Only that is spelled out here.
+prohibited :: Target.Context -> Prohibit.Prohibit -> [Predicate.Predicate]
+prohibited context p = case p of
+  Prohibit.MkProhibit Prohibition.Block Duration.UntilEndOfTurn (RestrictedCreatures.Named r) -> do
+    who <- Target.object context Target.All r
+    [Predicate.MkPredicate (Just who) (Text.pack "can't block this turn") [] [] Nothing False]
+  _ -> []
+
+-- | CR 613.1b: "Gain control of [objects] until end of turn" (Act of Treason),
+-- for the effect's controller. Only that is spelled out here.
+controlled :: Target.Context -> GainControl.GainControl -> [Predicate.Predicate]
+controlled context g = case g of
+  GainControl.MkGainControl Duration.UntilEndOfTurn r _ (PlayerRef.Relative PlayerRelation.You) -> do
+    ref <- Target.object context Target.All r
+    [Predicate.MkPredicate Nothing (Text.pack "gain control of " <> Target.wording ref <> Text.pack " until end of turn") [] (Target.mentions ref) Nothing False]
+  _ -> []
 
 -- | "Destroy [objects]" (CR 701.8a), the objects one instruction destroys at
 -- once (CR 608.2f) listed in one sentence: "destroy that creature and this

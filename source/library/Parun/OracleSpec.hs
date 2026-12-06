@@ -60,7 +60,9 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
+import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CountedAgainst as CountedAgainst
@@ -102,6 +104,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
+import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.HiddenZone as HiddenZone
@@ -162,10 +165,13 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlayersWho as PlayersWho
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.Prohibit as Prohibit
+import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
@@ -174,6 +180,7 @@ import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
+import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
@@ -775,10 +782,10 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- Preparations), so it renders first.
   Spec.it s "render prints support as the instruction or its name" $ do
     let instruction = counters CounterKind.PlusOnePlusOne 1 (ObjectRef.InSlot target)
-    Spec.assertEq s [[Text.pack "Put a +1/+1 counter on each of up to two target creatures.", Text.pack "Support 2."]] (Oracle.abilities (spell [clause [instruction]] [(target, upTo 2 Nothing)]))
+    Spec.assertEq s [[Text.pack "Put a +1/+1 counter on each of up to two target creatures.", Text.pack "Support 2.", Text.pack "Choose up to two target creatures. Put a +1/+1 counter on each of them."]] (Oracle.abilities (spell [clause [instruction]] [(target, upTo 2 Nothing)]))
     let ability slot = withFace (\f -> f {Face.activatedAbilities = [(activated (Cost.MkCost (Just (ManaCost.MkManaCost [green])) []) instruction) {ActivatedAbility.modal = payload [clause [instruction]] [(target, slot)]}]})
     Spec.assertEq s [[Text.pack "{G}: Put a +1/+1 counter on each of up to two other target creatures.", Text.pack "{G}: Support 2.", Text.pack "{G}: Put a +1/+1 counter on each of up to two target creatures other than ~.", Text.pack "{G}: Support 2."]] (Oracle.abilities (ability (upTo 2 (Just (Filter.Not Filter.IsSource)))))
-    Spec.assertEq s [[Text.pack "{G}: Put a +1/+1 counter on each of up to two target creatures."]] (Oracle.abilities (ability (upTo 2 Nothing)))
+    Spec.assertEq s [[Text.pack "{G}: Put a +1/+1 counter on each of up to two target creatures.", Text.pack "{G}: Choose up to two target creatures. Put a +1/+1 counter on each of them."]] (Oracle.abilities (ability (upTo 2 Nothing)))
 
   -- CR 701.26a: tapping and untapping; "another target" for one other object.
   -- A permanent picked at random is not a chosen one, so it renders nothing.
@@ -1185,6 +1192,19 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Red spells cost {2} more to cast.")) (Oracle.render (tax PlayerRelation.AnyPlayer (Filter.HasColor Color.Red)))
     Spec.assertEq s (Just (Text.pack "Noncreature spells your opponents cast cost {2} more to cast.")) (Oracle.render (tax PlayerRelation.Opponent (Filter.Not (Filter.HasCardType CardType.Creature))))
     Spec.assertEq s Nothing (Oracle.render (tax PlayerRelation.AnyPlayer (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Enchantment])))
+
+  -- CR 601.2f: a spell's own cost change for each target beyond the first
+  -- (strive), and the effects of the Journey into Nyx strive cards.
+  Spec.it s "render prints a strive cost and the effects a strive card names" $ do
+    let beyond = CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2, green]) (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount target) (Quantity.Literal (-1))))) Nothing Nothing False
+        anyNumber = (TargetSlot.required Pool.Creatures Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 0 Nothing)}
+        flare = spell [clause [Effect.Prohibit (Prohibit.MkProhibit Prohibition.Block Duration.UntilEndOfTurn (RestrictedCreatures.Named (ObjectRef.InSlot target)))]] [(target, anyNumber)]
+        harness = spell [clause [Effect.GainControl (GainControl.MkGainControl Duration.UntilEndOfTurn (ObjectRef.InSlot target) Nothing (PlayerRef.Relative PlayerRelation.You)), Effect.Untap (ObjectRef.InSlot target)]] [(target, anyNumber)]
+    Spec.assertEq s [[Text.pack "Any number of target creatures can't block this turn."]] (Oracle.abilities flare)
+    Spec.assertEq s (Just (Text.pack "Gain control of any number of target creatures until end of turn and untap those creatures.")) (Oracle.render harness)
+    Spec.assertEq s [[Text.pack "This spell costs {2}{G} more to cast for each target beyond the first.", Text.pack "Strive \8212 This spell costs {2}{G} more to cast for each target beyond the first."]] (Oracle.abilities (withFace (\f -> f {Face.costReductions = [beyond CostDirection.More]})))
+    Spec.assertEq s [[Text.pack "This spell costs {2}{G} less to cast for each target beyond the first.", Text.pack "Strive \8212 This spell costs {2}{G} less to cast for each target beyond the first."]] (Oracle.abilities (withFace (\f -> f {Face.costReductions = [beyond CostDirection.Less]})))
+    Spec.assertEq s [[]] (Oracle.abilities (withFace (\f -> f {Face.costReductions = [(beyond CostDirection.More) {CostReduction.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 1)))}]})))
 
   -- CR 611.3a: a static ability that applies while a condition holds, the
   -- condition before or after it (then free to say "also"), and a condition
