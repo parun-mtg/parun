@@ -2565,6 +2565,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Legion's End", 3), -- its battlefield and graveyard exiles' objects and its hand sweep's filter
         ("Maelstrom Pulse", 1), -- its destroy's object
         ("Deputy of Detention", 1), -- its exile's object
+        ("Detention Sphere", 1), -- its exile's object
         ("Isle of Vesuva", 1), -- its chaos destroy's object
         ("Legions to Ashes", 1), -- its exile's object
         ("Declaration in Stone", 1), -- its exile's object, against its target
