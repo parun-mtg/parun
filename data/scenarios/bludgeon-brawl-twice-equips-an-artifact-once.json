@@ -1,0 +1,21 @@
+{
+  "description": "CR 613.8a / 613.8b: two Bludgeon Brawls each depend on the other, so the earlier applies first and Millstone, then an Equipment, is outside the later's set: one equip {X} and one +X/+0",
+  "note": "Each Brawl makes Millstone an Equipment, which removes it from the other's \"non-Equipment artifact\" set, so the two form a dependency loop and apply in timestamp order. Millstone gains a single equip {2}; equipping Memnite spends {C}{C} of {C}{C}{C}{C} and makes it 3/1, not 5/1.",
+  "board": {
+    "seats": [
+      {"name": "alice", "manaPool": "CCCC", "battlefield": [{"card": "Bludgeon Brawl", "label": "brawl"}, {"card": "Bludgeon Brawl", "label": "brawl2"}, {"card": "Millstone", "label": "stone"}, {"card": "Memnite", "label": "memnite"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$stone", "subtypes": ["Equipment"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$stone", "keyword": {"type": "Equip", "value": {"cost": {"mana": [{"type": "Variable"}]}, "definedX": "ManaValue", "quality": null}}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$stone", "ability": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colorless"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colorless"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "AttachedTo", "object": "$stone", "is": "$memnite"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$memnite", "power": 3, "toughness": 1}}}
+  ]
+}
