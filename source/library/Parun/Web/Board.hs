@@ -274,10 +274,14 @@ seatArea naming marks board own s =
       (lands, others) = List.partition (Wording.isA CardType.Land) rest
       ridersOf o = Map.findWithDefault [] (ObjectView.object o) riders
       tileOf o = Card.tile naming board (object marks o) o
-      -- Permanents the seat cannot tell apart on the table (the same tile,
-      -- nothing attached) share one tile with their count; tapping it acts
-      -- on the first.
-      alike a b = null (ridersOf a) && null (ridersOf b) && Html.toText (tileOf a) == Html.toText (tileOf b)
+      -- Permanents the seat cannot tell apart on the table (the same tile
+      -- but for the object it names, nothing attached) share one tile with
+      -- their count; tapping it acts on the first. A tile the seat picks
+      -- among stands alone, since which one it picks can matter in ways the
+      -- tile does not draw (another blocker's pairing).
+      picking o = any (\m -> elem m ["choosable", "chosen", "focused"]) (Card.marks (object marks o))
+      looks = Html.toText . Html.without Card.identifying . tileOf
+      alike a b = not (picking a || picking b) && null (ridersOf a) && null (ridersOf b) && looks a == looks b
       group objects = case objects of
         [] -> []
         o : alikeRest ->

@@ -1260,6 +1260,30 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "the walker, choosable for it" (marksOn (Just 0) walker) (Just ["attacking", "choosable"])
     Spec.assertEqWith s "the flier, choosable for the other" (marksOn (Just 1) flier) (Just ["attacking", "choosable"])
 
+  Spec.it s "CR 509.1a alike blockers and attackers each take one tap, another blocker's pairing shown" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (first, gs1) = S.addPermanent bears S.bob (Setup.emptyGame S.bothPlayers)
+        (second, gs2) = S.addPermanent bears S.bob gs1
+        (one, gs3) = S.addPermanent bears S.alice gs2
+        (other, gs) = S.addPermanent bears S.alice gs3
+        ref oid = R.Text (Text.pack ("$" <> show (ObjectId.unwrap oid)))
+        both = R.Array [ref first, ref second]
+        offer = R.Object [(Text.pack "blockers", R.Array [R.Array [ref one, both], R.Array [ref other, both]]), (Text.pack "attackers", both)]
+        request = (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) {Request.question = Question.MkQuestion S.alice (Text.pack "DeclareBlockers") offer Nothing Nothing}
+        tiles picked focused = do
+          tile <- Html.elements (Text.pack "button") (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked, Question.Web.focus = focused})
+          Monad.guard (Text.isPrefixOf (Text.pack "<button class=\"card") (Html.toText tile))
+          Just event <- [Html.handler (Text.pack "click") Seq.empty tile]
+          pure event
+        marksOn picked focused oid = fmap (Card.marks . Board.object (Question.Web.cues Wording.unnamed request picked focused)) (List.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor S.alice gs)))
+    Spec.assertBool s (elem (Question.Web.MkFocus 1) (tiles Set.empty Nothing)) "the other blocker has a tile of its own"
+    Spec.assertEqWith s "attackers no blocker picks among still share one" (Text.count (Text.pack "class=\"many\"") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) 1
+    Spec.assertBool s (elem (Question.Web.MkToggle 1 1) (tiles Set.empty (Just 1))) "so does the second attacker"
+    Spec.assertEqWith s "the other blocker on the second attacker" (Question.Web.step Wording.unnamed request (picking request [Question.Web.MkFocus 1, Question.Web.MkToggle 1 1]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Array [ref other, R.Array [ref second]]]))
+    Spec.assertEqWith s "the first attacker, blocked by the first blocker" (marksOn (Set.singleton (0, 0)) (Just 1) first) (Just ["attacking", "blocked", "choosable"])
+    Spec.assertEqWith s "the second, not" (marksOn (Set.singleton (0, 0)) (Just 1) second) (Just ["attacking", "choosable"])
+    Spec.assertEqWith s "nor by the focused blocker's own pick" (marksOn (Set.singleton (1, 0)) (Just 1) first) (Just ["attacking", "chosen"])
+
   Spec.it s "CR 601.2c targets are exactly each slot's count, sent by slot" $ do
     let slot = R.Text (Text.pack "target")
         request = asking (Text.pack "ChooseTargets") (R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "slots", R.Array [R.Array [slot, R.Array [R.Number 1, R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")]]]])])
