@@ -6256,6 +6256,9 @@ drawCardSpentReturning kind settle spent pid = do
         -- already done its own work; nothing is left to do here and nothing is
         -- recorded.
         Nothing -> pure Nothing
+        -- The drawer half: a draw step's draw Plagiarize hands to another player
+        -- is no draw of that player's draw step (CR 504.1), proved by
+        -- data/scenarios/cr-504-1-orcish-bowmasters-shoots-on-bob-s-draw-step-draw-carol-s-plagiarize-takes.json.
         Just (drawer, drawn) -> performDraw settle (drawn == DrawKind.TurnBased drawer) drawer
 
 -- The draw itself, once CR 616.1's loop has left it standing. Split out so that
