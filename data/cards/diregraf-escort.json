@@ -42,7 +42,10 @@
                       "type": "IsSource"
                     },
                     {
-                      "type": "IsPairedWithSource"
+                      "type": "IsPairedWith",
+                      "value": {
+                        "type": "Source"
+                      }
                     }
                   ]
                 }
