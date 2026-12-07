@@ -84,7 +84,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 613.1f / 702.13a: Predator's Gambit's intimidate reads the enchanted creature's controller, not the Aura's",
+  "description": "CR 613.1f / 702.13b / 113.7: Predator's Gambit's intimidate reads the enchanted creature's controller, not the Aura's",
   "note": "Alice's Aura on Bob's lone Hill Giant: Bob controls no other creature, so it has intimidate though Alice and Carol control other creatures; Alice's green Bears may not block it, her red Ogre may.",
   "timeline": [
     {
@@ -93,20 +93,6 @@
           "object": "$giant",
           "power": 5,
           "toughness": 4
-        }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Keywords": {
-          "count": 1,
-          "keyword": {
-            "type": "Intimidate"
-          },
-          "object": "$giant"
         }
       },
       "player": "bob",

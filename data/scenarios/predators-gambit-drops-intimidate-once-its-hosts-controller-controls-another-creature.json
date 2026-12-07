@@ -30,7 +30,7 @@
             "card": "Island"
           }
         ],
-        "manaPool": "1G",
+        "manaPool": "GG",
         "name": "bob"
       },
       {
@@ -91,7 +91,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 613.1f / 702.13a: Predator's Gambit's intimidate ends once the enchanted creature's controller controls another creature",
+  "description": "CR 613.1f / 702.13b / 113.7: Predator's Gambit's intimidate ends once the enchanted creature's controller controls another creature",
   "note": "The board of the scenario above plus Bob's Grizzly Bears in hand: once Bob casts it, the Giant loses intimidate and Alice's green Bears may block it.",
   "timeline": [
     {
