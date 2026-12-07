@@ -44,11 +44,11 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
         { SourceChoices.names = Map.singleton (PlayerId.MkPlayerId 4) (Set.fromList [CardName.MkCardName (Text.pack "Shock"), CardName.MkCardName (Text.pack "Lightning Bolt")]),
           SourceChoices.colors = Set.singleton Color.Red,
           SourceChoices.subtype = Just (Subtype.Goblin :| [Subtype.Elf]),
-          SourceChoices.cardType = Just CardType.Creature,
+          SourceChoices.cardType = Just (CardType.Creature :| [CardType.Land]),
           SourceChoices.number = Just 5,
           SourceChoices.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 3),
           SourceChoices.resolution = Just (ObjectId.MkObjectId 6)
         }
-      " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[\"Goblin\",\"Elf\"],\"cardType\":\"Creature\",\"number\":5,\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "
+      " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[\"Goblin\",\"Elf\"],\"cardType\":[\"Creature\",\"Land\"],\"number\":5,\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s SourceChoices.codec

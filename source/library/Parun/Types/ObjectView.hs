@@ -80,7 +80,7 @@ data ObjectView = MkObjectView
     -- | CR 607.2d: Object.chosenSubtype, less a secret choice the seat is not privy to.
     chosenSubtype :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Subtype.Subtype),
     -- | CR 607.2d: Object.chosenCardType, less a secret choice the seat is not privy to.
-    chosenCardType :: Map.Map Acquisition.Acquisition CardType.CardType,
+    chosenCardType :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty CardType.CardType),
     -- | CR 607.2d: Object.chosenNames, less a secret choice the seat is not privy to.
     chosenNames :: Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId (Set.Set CardName.CardName)),
     -- | CR 607.2d: Object.chosenPlayers, a secret choice's chooser included.

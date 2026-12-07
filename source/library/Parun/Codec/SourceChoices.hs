@@ -23,7 +23,7 @@ codec = Fields.object $ do
   names <- Fields.defaulted "names" Map.empty (Common.naturalMap PlayerId.codec (Common.set CardName.codec)) SourceChoices.names
   colors <- Fields.defaulted "colors" Set.empty (Common.set Color.codec) SourceChoices.colors
   subtype <- Fields.defaulted "subtype" Nothing (Common.maybe (Common.nonEmpty Subtype.codec)) SourceChoices.subtype
-  cardType <- Fields.defaulted "cardType" Nothing (Common.maybe CardType.codec) SourceChoices.cardType
+  cardType <- Fields.defaulted "cardType" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) SourceChoices.cardType
   number <- Fields.defaulted "number" Nothing (Common.maybe Common.natural) SourceChoices.number
   acquisition <- Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec SourceChoices.acquisition
   resolution <- Fields.defaulted "resolution" Nothing (Common.maybe ObjectId.codec) SourceChoices.resolution

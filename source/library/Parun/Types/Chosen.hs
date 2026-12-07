@@ -25,8 +25,8 @@ data Chosen a where
   Colorless :: Chosen ()
   -- | CR 205.3: the chosen subtypes, in the order chosen (Object.chosenSubtype).
   Subtype :: Chosen (NonEmpty.NonEmpty Subtype.Subtype)
-  -- | CR 205.2a: the chosen card type (Object.chosenCardType).
-  CardType :: Chosen CardType.CardType
+  -- | CR 205.2a: the chosen card types, in the order chosen (Object.chosenCardType).
+  CardType :: Chosen (NonEmpty.NonEmpty CardType.CardType)
   -- | CR 201.4 / 702.106f: the chosen card names, by chooser (Object.chosenNames).
   Names :: Chosen (Map.Map PlayerId.PlayerId (Set.Set CardName.CardName))
   -- | CR 614.1c / 702.174a: the chosen players, by choice (Object.chosenPlayers).

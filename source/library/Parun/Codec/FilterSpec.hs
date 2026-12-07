@@ -400,8 +400,14 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      Filter.HasChosenCardType
+      (Filter.HasChosenCardType ChoiceOrdinal.First)
       " {\"type\":\"HasChosenCardType\"} "
+  Spec.it s "HasChosenCardType Third" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.HasChosenCardType ChoiceOrdinal.Third)
+      " {\"type\":\"HasChosenCardType\",\"value\":\"Third\"} "
   Spec.it s "IsExiledWithSource" $
     Common.assertCodec
       s

@@ -229,7 +229,7 @@ chosen naming view o =
                  in (Monad.guard (not (Set.null cs)) *> [(w, "Chosen color: " <> w)])
             )
           <> each ObjectView.chosenColorless (const [("Colorless", "Chosen: colorless")])
-          <> each ObjectView.chosenCardType (\t -> let w = Text.unpack (Oracle.Filter.cardTypeWord t) in [(w, "Chosen card type: " <> w)])
+          <> each ObjectView.chosenCardType (\ts -> let w = joined (fmap (Text.unpack . Oracle.Filter.cardTypeWord) (NonEmpty.toList ts)) in [(w, "Chosen card type: " <> w)])
           <> each ObjectView.chosenNames named
           <> each ObjectView.chosenPlayers (fmap (uncurry picked) . Map.toList)
           <> each ObjectView.chosenNumber (\n -> [(show n, "Chosen number: " <> show n)])

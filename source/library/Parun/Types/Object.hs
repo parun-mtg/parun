@@ -271,11 +271,12 @@ data Object = MkObject
     -- choice map, whose sum-typed value every reader would have to re-narrow. Not
     -- a copiable value and per-incarnation, for that field's reasons.
     chosenSubtype :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Subtype.Subtype),
-    -- | CR 614.1c: the card type this object's controller chose as it entered
-    -- (Umori, the Collector). Read by Filter.HasChosenCardType off the effect's
-    -- SOURCE. Not a copiable value and per-incarnation, for chosenColors's
+    -- | CR 614.1c: the card types this object's controller chose as it entered
+    -- (Umori, the Collector) or as it resolved (CR 608.2d, Rite of Ruin's three),
+    -- in the order chosen, read by a ChoiceOrdinal. Read by
+    -- Filter.HasChosenCardType off the effect's SOURCE. Not a copiable value and per-incarnation, for chosenColors's
     -- reasons.
-    chosenCardType :: Map.Map Acquisition.Acquisition CardType.CardType,
+    chosenCardType :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty CardType.CardType),
     -- | CR 201.4: the card names chosen for this object, keyed by who chose each. THREE moments
     -- write it -- CR 614.1c's as-enters choice (Null Chamber), CR 608.2d's
     -- on-resolution one (Ancient Vendetta) and CR 702.106a's hidden agenda

@@ -87,20 +87,26 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     Common.assertCodec
       s
       ChosenQuality.codec
-      (ChosenQuality.CardType [] Nothing)
+      (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing)
       " {\"type\":\"CardType\"} "
   Spec.it s "CardType other than the listed ones (Arachne, Psionic Weaver)" $
     Common.assertCodec
       s
       ChosenQuality.codec
-      (ChosenQuality.CardType [CardType.Creature] Nothing)
+      (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [CardType.Creature] Nothing)
       " {\"type\":\"CardType\",\"value\":{\"except\":[\"Creature\"]}} "
   Spec.it s "CardType among a printed list (Season of Gathering)" $
     Common.assertCodec
       s
       ChosenQuality.codec
-      (ChosenQuality.CardType [] (Just (CardType.Artifact :| [CardType.Enchantment])))
+      (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] (Just (CardType.Artifact :| [CardType.Enchantment])))
       " {\"type\":\"CardType\",\"value\":{\"among\":[\"Artifact\",\"Enchantment\"]}} "
+  Spec.it s "CardType third and distinct among a printed list (Rite of Ruin)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.CardType ChoiceOrdinal.Third ChoiceDistinct.Distinct [] (Just (CardType.Artifact :| [CardType.Creature, CardType.Land])))
+      " {\"type\":\"CardType\",\"value\":{\"among\":[\"Artifact\",\"Creature\",\"Land\"],\"distinct\":\"Distinct\",\"ordinal\":\"Third\"}} "
   Spec.it s "Parity (Gollum, Riddle Master)" $
     Common.assertCodec
       s
