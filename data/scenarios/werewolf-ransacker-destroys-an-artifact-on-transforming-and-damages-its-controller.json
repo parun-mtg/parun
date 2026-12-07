@@ -55,7 +55,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.8a, 701.28, 603.2, 608.2c: when Afflicted Deserter transforms into Werewolf Ransacker, its controller may destroy target artifact, and the artifact's controller takes 3 damage because it was put into a graveyard",
+  "description": "CR 701.8a, 701.27a, 603.2, 608.2c: when Afflicted Deserter transforms into Werewolf Ransacker, its controller may destroy target artifact, and the artifact's controller takes 3 damage because it was put into a graveyard",
   "note": "After a turn with no spells the Deserter transforms at turn 2's upkeep; bob's Sol Ring is destroyed and bob goes to 17.",
   "timeline": [
     {

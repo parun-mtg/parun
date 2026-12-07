@@ -60,8 +60,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 602.2, 115.4, 701.12a: Beguiler of Wills' target must have power no greater than the number of creatures its controller controls, and the stolen creature changes controller",
-  "note": "Alice controls Beguiler and a Grizzly Bears, two creatures, so bob's Hill Giant (power 3) is out of reach and bob's Grizzly Bears (power 2) is the one legal target (the Giant is refused);.",
+  "description": "CR 602.2, 115.1, 613.1b: Beguiler of Wills' target must have power no greater than the number of creatures its controller controls, and the stolen creature changes controller",
+  "note": "Alice controls Beguiler and a Grizzly Bears, two creatures, so bob's Hill Giant (power 3) is out of reach and bob's Grizzly Bears (power 2) is the one legal target (the Giant is refused).",
   "timeline": [
     {
       "player": "alice",
