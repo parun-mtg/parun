@@ -1,0 +1,254 @@
+1 Abrupt Decay
+1 Aerial Predation
+1 Angel of Serenity
+1 Annihilating Fire
+1 Aquus Steed
+1 Archon of the Triumvirate
+1 Archweaver
+1 Armada Wurm
+1 Armory Guard
+1 Arrest
+1 Ash Zealot
+1 Assassin's Strike
+1 Auger Spree
+1 Avenging Arrow
+1 Axebane Guardian
+1 Axebane Stag
+1 Azor's Elocutors
+1 Azorius Arrester
+1 Azorius Charm
+1 Azorius Guildgate
+1 Azorius Justiciar
+1 Azorius Keyrune
+1 Batterhorn
+1 Bazaar Krovod
+1 Bellows Lizard
+1 Blistercoil Weird
+1 Blood Crypt
+1 Bloodfray Giant
+1 Blustersquall
+1 Brushstrider
+1 Call of the Conclave
+1 Cancel
+1 Carnival Hellsteed
+1 Catacomb Slug
+1 Centaur Healer
+1 Centaur's Herald
+1 Chaos Imps
+1 Chemister's Trick
+1 Chorus of Might
+1 Chromatic Lantern
+1 Chronic Flooding
+1 Civic Saber
+1 Cobblebrute
+1 Codex Shredder
+1 Collective Blessing
+1 Common Bond
+1 Concordia Pegasus
+1 Conjured Currency
+1 Corpsejack Menace
+1 Counterflux
+1 Coursers' Accord
+1 Cremate
+1 Crosstown Courier
+1 Cryptborn Horror
+1 Cyclonic Rift
+1 Daggerdrome Imp
+1 Dark Revenant
+1 Dead Reveler
+1 Deadbridge Goliath
+1 Death's Presence
+1 Deathrite Shaman
+1 Desecration Demon
+1 Destroy the Evidence
+1 Detention Sphere
+1 Deviant Glee
+1 Dispel
+1 Doorkeeper
+1 Downsize
+1 Drainpipe Vermin
+1 Dramatic Rescue
+1 Dreadbore
+1 Dreg Mangler
+1 Drudge Beetle
+1 Druid's Deliverance
+1 Dryad Militant
+1 Dynacharge
+1 Electrickery
+1 Epic Experiment
+1 Essence Backlash
+1 Ethereal Armor
+1 Explosive Impact
+1 Eyes in the Skies
+1 Faerie Impostor
+1 Fall of the Gavel
+1 Fencing Ace
+1 Firemind's Foresight
+1 Forest
+1 Frostburn Weird
+1 Gatecreeper Vine
+1 Giant Growth
+1 Gobbling Ooze
+1 Goblin Electromancer
+1 Goblin Rally
+1 Golgari Charm
+1 Golgari Decoy
+1 Golgari Guildgate
+1 Golgari Keyrune
+1 Golgari Longlegs
+1 Gore-House Chainwalker
+1 Grave Betrayal
+1 Grim Roustabout
+1 Grisly Salvage
+1 Grove of the Guardian
+1 Growing Ranks
+1 Guild Feud
+1 Guttersnipe
+1 Hallowed Fountain
+1 Havoc Festival
+1 Hellhole Flailer
+1 Heroes' Reunion
+1 Horncaller's Chant
+1 Hover Barrier
+1 Hussar Patrol
+1 Hypersonic Dragon
+1 Inaction Injunction
+1 Inspiration
+1 Island
+1 Isperia's Skywatch
+1 Isperia, Supreme Judge
+1 Izzet Charm
+1 Izzet Guildgate
+1 Izzet Keyrune
+1 Izzet Staticaster
+1 Jace, Architect of Thought
+1 Jarad's Orders
+1 Jarad, Golgari Lich Lord
+1 Judge's Familiar
+1 Keening Apparition
+1 Knightly Valor
+1 Korozda Guildmage
+1 Korozda Monitor
+1 Launch Party
+1 Lobber Crew
+1 Lotleth Troll
+1 Loxodon Smiter
+1 Lyev Skyknight
+1 Mana Bloom
+1 Martial Law
+1 Mercurial Chemister
+1 Mind Rot
+1 Minotaur Aggressor
+1 Mizzium Mortars
+1 Mizzium Skin
+1 Mountain
+1 Necropolis Regent
+1 New Prahv Guildmage
+1 Niv-Mizzet, Dracogenius
+1 Nivix Guildmage
+1 Nivmagus Elemental
+1 Oak Street Innkeeper
+1 Ogre Jailbreaker
+1 Overgrown Tomb
+1 Pack Rat
+1 Palisade Giant
+1 Paralyzing Grasp
+1 Perilous Shadow
+1 Phantom General
+1 Pithing Needle
+1 Plains
+1 Precinct Captain
+1 Psychic Spiral
+1 Pursuit of Flight
+1 Pyroconvergence
+1 Racecourse Fury
+1 Rakdos Cackler
+1 Rakdos Charm
+1 Rakdos Guildgate
+1 Rakdos Keyrune
+1 Rakdos Ragemutt
+1 Rakdos Ringleader
+1 Rakdos Shred-Freak
+1 Rakdos's Return
+1 Rakdos, Lord of Riots
+1 Rest in Peace
+1 Righteous Authority
+1 Risen Sanctuary
+1 Rites of Reaping
+1 Rix Maadi Guildmage
+1 Rogue's Passage
+1 Rootborn Defenses
+1 Rubbleback Rhino
+1 Runewing
+1 Savage Surge
+1 Search Warrant
+1 Search the City
+1 Security Blockade
+1 Seek the Horizon
+1 Selesnya Charm
+1 Selesnya Guildgate
+1 Selesnya Keyrune
+1 Selesnya Sentry
+1 Seller of Songbirds
+1 Sewer Shambler
+1 Shrieking Affliction
+1 Skull Rend
+1 Skyline Predator
+1 Skymark Roc
+1 Slaughter Games
+1 Slime Molding
+1 Slitherhead
+1 Sluiceway Scorpion
+1 Slum Reaper
+1 Soul Tithe
+1 Soulsworn Spirit
+1 Spawn of Rix Maadi
+1 Sphere of Safety
+1 Sphinx of the Chimes
+1 Sphinx's Revelation
+1 Splatter Thug
+1 Stab Wound
+1 Stealer of Secrets
+1 Steam Vents
+1 Stonefare Crocodile
+1 Street Spasm
+1 Street Sweeper
+1 Sundering Growth
+1 Sunspire Griffin
+1 Supreme Verdict
+1 Survey the Wreckage
+1 Swamp
+1 Swift Justice
+1 Syncopate
+1 Tablet of the Guilds
+1 Tavern Swindler
+1 Teleportal
+1 Temple Garden
+1 Tenement Crasher
+1 Terrus Wurm
+1 Thoughtflare
+1 Thrill-Kill Assassin
+1 Tower Drake
+1 Towering Indrik
+1 Trained Caracal
+1 Traitorous Instinct
+1 Transguild Promenade
+1 Treasured Find
+1 Trestle Troll
+1 Trostani's Judgment
+1 Trostani, Selesnya's Voice
+1 Ultimate Price
+1 Underworld Connections
+1 Urban Burgeoning
+1 Utvara Hellkite
+1 Vandalblast
+1 Vassal Soul
+1 Viashino Racketeer
+1 Vitu-Ghazi Guildmage
+1 Voidwielder
+1 Volatile Rig
+1 Vraska the Unseen
+1 Wayfaring Temple
+1 Wild Beastmaster
+1 Worldspine Wurm
+1 Zanikev Locust
