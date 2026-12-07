@@ -1334,8 +1334,9 @@ hasChosenColorCounts card =
 -- (Cho-Manno's Blessing), and as freezeQuantities stores a resolution's (CR
 -- 608.2h, Stave Off). The atom buried in a quality stays an offence.
 -- CR 702.14a's "landwalk of the chosen type" likewise (Traveler's Cloak), the
--- criterion its subtype twin, bare or a conjunct (Barbarian Guides), and
--- CR 702.16a's "protection from the chosen card type" (Serra's Emissary).
+-- criterion its subtype twin, bare or a conjunct (Barbarian Guides), as is a
+-- protection quality (Riders of Gavony), and CR 702.16a's "protection from
+-- the chosen card type" (Serra's Emissary).
 grantedChosen :: (Keyword.Keyword -> Bool) -> Face.Face Card.Type.Card -> Int
 grantedChosen bareKeyword card =
   let bare m = case m of
@@ -1361,7 +1362,8 @@ bareColor k = case k of
   Keyword.Hexproof quality -> quality == Just Filter.Type.HasChosenColor
   _ -> False
 
--- grantedChosen's subtype atom: a landwalk criterion, bare or a conjunct.
+-- grantedChosen's subtype atom: a landwalk criterion or a protection
+-- quality, bare or a conjunct.
 bareSubtype :: Keyword.Keyword -> Bool
 bareSubtype k =
   let baked criterion = case criterion of
@@ -1370,6 +1372,7 @@ bareSubtype k =
         _ -> False
    in case k of
         Keyword.Landwalk criterion -> baked criterion
+        Keyword.Protection protection -> baked (Protection.quality protection)
         _ -> False
 
 -- CR 205.3's chosen subtype in the same positions, plus CR 106.6's restriction,
