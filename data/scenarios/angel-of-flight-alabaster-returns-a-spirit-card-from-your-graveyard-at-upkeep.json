@@ -1,28 +1,8 @@
 {
   "board": {
     "active": "carol",
-    "turn": 1,
-    "step": "EndStep",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Angel of Flight Alabaster",
@@ -42,10 +22,7 @@
             "card": "Grizzly Bears",
             "label": "gb"
           }
-        ]
-      },
-      {
-        "name": "bob",
+        ],
         "library": [
           {
             "card": "Island"
@@ -63,15 +40,15 @@
             "card": "Island"
           }
         ],
+        "name": "alice"
+      },
+      {
         "graveyard": [
           {
             "card": "Chapel Geist",
             "label": "bg"
           }
-        ]
-      },
-      {
-        "name": "carol",
+        ],
         "library": [
           {
             "card": "Island"
@@ -89,21 +66,42 @@
             "card": "Island"
           }
         ],
+        "name": "bob"
+      },
+      {
         "graveyard": [
           {
             "card": "Chapel Geist",
             "label": "cg"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "EndStep",
+    "turn": 1
   },
   "description": "At the beginning of its controller's upkeep Angel of Flight Alabaster returns a target Spirit card from that player's graveyard to hand; a non-Spirit card there and an opponent's Spirit card are not targetable",
   "note": "CR 603.2 / 115.1 / 400.3. Alice's graveyard holds two Chapel Geists and Bears; Bears and bob's Geist are refused, one Geist returns, the other stays.",
   "timeline": [
     {
-      "turn": 2,
-      "step": "Upkeep",
       "player": "alice",
       "refuse": {
         "ChooseTargets": {
@@ -111,11 +109,11 @@
             "$gb"
           ]
         }
-      }
+      },
+      "step": "Upkeep",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "Upkeep",
       "player": "alice",
       "refuse": {
         "ChooseTargets": {
@@ -123,90 +121,92 @@
             "$bg"
           ]
         }
-      }
+      },
+      "step": "Upkeep",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "Upkeep",
-      "player": "alice",
       "do": {
         "ChooseTargets": {
           "target": [
             "$g1"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "Upkeep",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "Upkeep",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
           "card": "Chapel Geist",
-          "zone": "Hand",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
           "card": "Chapel Geist",
-          "zone": "Graveyard",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
           "card": "Grizzly Bears",
-          "zone": "Graveyard",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "Count": {
+          "card": "Chapel Geist",
+          "count": 1,
           "player": "bob",
-          "card": "Chapel Geist",
-          "zone": "Graveyard",
-          "count": 1
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "carol",
           "card": "Chapel Geist",
-          "zone": "Graveyard",
-          "count": 1
+          "count": 1,
+          "player": "carol",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
     }
   ]
 }
