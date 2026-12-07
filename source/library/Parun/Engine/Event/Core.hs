@@ -2671,8 +2671,10 @@ apply settle batch applied batchPrevented candidate event =
       -- The row's SLOTS carry CR 601.2c's target forward, which is what makes
       -- "that creature" nameable at the event (Parun.Types.ActiveReplacement.slots).
       -- A static row has none, so the event's object recipient goes under
-      -- Binding.sparedPermanent and its amount under Binding.eventAmount (CR
-      -- 614.6), Soul-Scar Mage's "that many -1/-1 counters on that creature".
+      -- Binding.sparedPermanent, its player recipient under Binding.triggerPlayer
+      -- and its amount under Binding.eventAmount (CR 614.6): Soul-Scar Mage's
+      -- "that many -1/-1 counters on that creature", Undead Alchemist's "that
+      -- player mills that many cards".
       DamageRewrite.RunEffects effects -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         case ReplacementCandidate.controller candidate of
@@ -2691,7 +2693,9 @@ apply settle batch applied batchPrevented candidate event =
                             |> PendingReplacementEffect.MkPendingReplacementEffect
                               { PendingReplacementEffect.effects = effects,
                                 PendingReplacementEffect.targets =
-                                  maybe id (Map.insert Binding.sparedPermanent . Set.singleton . Recipient.ToObject) (Recipient.objectOf (DamageEvent.target de)) (ReplacementCandidate.slots candidate),
+                                  maybe id (Map.insert Binding.sparedPermanent . Set.singleton . Recipient.ToObject) (Recipient.objectOf (DamageEvent.target de))
+                                    . maybe id (Map.insert Binding.triggerPlayer . Set.singleton . Recipient.ToPlayer) (Recipient.playerOf (DamageEvent.target de))
+                                    $ ReplacementCandidate.slots candidate,
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                 PendingReplacementEffect.origin = PendingOrigin.Ordinary,
