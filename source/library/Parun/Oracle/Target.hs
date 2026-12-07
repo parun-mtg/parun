@@ -630,7 +630,9 @@ among context s = case Map.lookup s (slots context) of
 pooled :: TargetSlot.TargetSlot -> [Text.Text]
 pooled slot = case TargetSlot.pool slot of
   Pool.Creatures -> [Text.pack "creature"]
-  Pool.Permanents -> [Text.pack "permanent"]
+  -- Free: "that permanent", or the one card type its filter names (Metallic
+  -- Mastery's "that artifact").
+  Pool.Permanents -> Text.pack "permanent" : fmap (Filter.cardType Filter.Singular) (Maybe.mapMaybe Filter.cardTypeOf (Maybe.maybeToList (TargetSlot.filter slot)))
   Pool.Spells -> [Text.pack "spell"]
   Pool.CardsInGraveyard _ -> [Text.pack "card"]
   _ -> []
