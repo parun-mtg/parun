@@ -69,7 +69,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 602.2, 608.2h, 701.20: Shrine of Piercing Vision's sacrifice ability looks at the top X cards, X its charge counters, takes one and bottoms the rest in any order",
+  "description": "CR 602.2, 608.2h: Shrine of Piercing Vision's sacrifice ability looks at the top X cards, X its charge counters, takes one and bottoms the rest in any order",
   "note": "Three counters over a five-card library: the fourth and fifth cards stay unseen on top of the bottomed three, so X is three.",
   "timeline": [
     {
