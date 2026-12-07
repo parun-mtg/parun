@@ -411,7 +411,11 @@ clause context c
       (word <> Text.pack "If " <> words' <> Text.pack ", " <> opened, ms) : trailed <> thenIf <> unlessed
   | otherwise =
       perColor context c <> do
-        predicates <- instructions context (Foldable.toList (Clause.effects c))
+        -- Free: after a payment that called the source "it", the instruction it
+        -- gates names the source again (Furnace Scamp's "you may sacrifice it.
+        -- If you do, this creature deals 3 damage to that player.").
+        named <- context : (Monad.guard (Target.self context == Text.pack "it" && Maybe.isJust (Clause.payGate c)) *> [context {Target.self = Target.ownName context}])
+        predicates <- instructions named (Foldable.toList (Clause.effects c))
         case (Clause.payGate c, Clause.optionality c, List.foldr addedTogether [] predicates) of
           (Just g, Optionality.Mandatory, together) -> paid context False g together
           -- The "may" of the instruction the payment gates, after it (Wandering
@@ -520,7 +524,9 @@ paid context mayYou g predicates
           (_, person) <- Target.player context (PayGate.payer g)
           Monad.guard (person == Target.Second)
           (body, ms) <- joined context predicates
-          [(Prose.sentence (Text.pack "you may " <> second <> each') <> Text.pack " If you do, " <> lowered context body, ms <> counted)]
+          -- The source's own name keeps its capital (Furnace Scamp).
+          let lowerOrName = if Target.self context == Text.pack "it" && Text.isPrefixOf (Target.ownName context) body then body else lowered context body
+          [(Prose.sentence (Text.pack "you may " <> second <> each') <> Text.pack " If you do, " <> lowerOrName, ms <> counted)]
         branch -> do
           (who, person) <- case (branch, PayGate.payer g) of
             (PayBranch.IfNonePaid, PlayerRef.Relative PlayerRelation.AnyPlayer) -> [(Target.MkReference (Text.pack "any player") [] Filter.Singular [], Target.Third)]
