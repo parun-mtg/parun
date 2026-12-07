@@ -1,0 +1,131 @@
+{
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Palant\u00edr of Orthanc",
+            "label": "pal"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "EndStep",
+    "active": "alice"
+  },
+  "description": "CR 603.2: Palant\u00edr of Orthanc puts an influence counter and scries 2 at your end step, and a declined mill does not happen if the opponent has you draw",
+  "note": "Bob has alice draw: she draws Hill Giant, mills nothing and bob keeps his life.",
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "bob",
+      "step": "EndStep",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChooseScry",
+          "with": [
+            [],
+            []
+          ]
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "step": "EndStep",
+      "turn": 1,
+      "do": {
+        "ChooseOptional": "Exercises"
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "check": {
+        "Counters": {
+          "object": "$pal",
+          "kind": {
+            "type": "Named",
+            "value": "influence"
+          },
+          "count": 1
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "bob"
+        }
+      }
+    }
+  ]
+}
