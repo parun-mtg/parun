@@ -75,7 +75,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.20a, 701.24c, 606.4: Tezzeret's plus one looks at five cards, may reveal one artifact card to hand and puts the rest on the bottom",
+  "description": "CR 701.20a, 606.4: Tezzeret's plus one looks at five cards, may reveal one artifact card to hand and puts the rest on the bottom",
   "timeline": [
     {
       "do": {

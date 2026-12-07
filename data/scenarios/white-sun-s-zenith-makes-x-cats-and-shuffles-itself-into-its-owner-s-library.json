@@ -73,7 +73,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 107.3, 111.1, 701.20: White Sun's Zenith creates X 2/2 white Cat creature tokens, then shuffles into its owner's library instead of staying in the graveyard",
+  "description": "CR 107.3, 111.1, 701.24c: White Sun's Zenith creates X 2/2 white Cat creature tokens, then shuffles into its owner's library instead of staying in the graveyard",
   "timeline": [
     {
       "do": {
