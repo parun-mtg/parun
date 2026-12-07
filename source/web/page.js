@@ -303,10 +303,58 @@ function idle() {
   for (const pending of root.querySelectorAll('button[aria-busy="true"]')) pending.removeAttribute("aria-busy");
 }
 
+// A tile a view moves slides from where it was (FLIP): its centre before
+// the patches, against its centre after, played back on `translate` over
+// the lift it has (a hand's playable tile). The keyed patches keep a tile's
+// node while it stays in its zone; one that changes zones is a new node, and
+// enters instead (style.css's enter). A group (a pile, or a permanent and
+// its attachments) slides as one: a tapped pile turns as a group, and a
+// tile's translate inside it would run along the turn.
+const slideMotion = matchMedia("(prefers-reduced-motion: no-preference)");
+const slideTiles = ".table .group, .table .card:not(.group > .card), .table .stack-item, .hand-cards > .card";
+const slides = new WeakMap();
+
+function centre(element) {
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return null;
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+}
+
+function tilePlaces() {
+  const places = new Map();
+  if (!slideMotion.matches || document.hidden) return places;
+  for (const tile of root.querySelectorAll(slideTiles)) {
+    const place = centre(tile);
+    if (place) places.set(tile, place);
+  }
+  return places;
+}
+
+function slide(places) {
+  const kept = [...places].filter(([tile]) => tile.isConnected);
+  for (const [tile] of kept) slides.get(tile)?.cancel();
+  const moves = [];
+  for (const [tile, was] of kept) {
+    const now = centre(tile);
+    if (!now) continue;
+    const dx = was.x - now.x;
+    const dy = was.y - now.y;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    const lift = getComputedStyle(tile).translate;
+    const [x = "0px", y = "0px"] = lift === "none" ? [] : lift.split(" ");
+    moves.push([tile, x, y, dx, dy]);
+  }
+  for (const [tile, x, y, dx, dy] of moves) {
+    const animation = tile.animate([{ translate: `calc(${x} + ${dx}px) calc(${y} + ${dy}px)` }, { translate: `${x} ${y}` }], { duration: 250, easing: "ease" });
+    slides.set(tile, animation);
+  }
+}
+
 function apply(json) {
   idle();
   const { version, patches } = JSON.parse(json);
   shownVersion = version;
+  const places = tilePlaces();
   const hadSheet = root.querySelector(".sheet-backdrop:not(.peek) .sheet") !== null;
   const before = lives();
   const docked = dockHeight();
@@ -352,6 +400,7 @@ function apply(json) {
   rekey();
   playOn();
   tickClocks();
+  slide(places);
   for (const element of arrived) {
     if (!element.isConnected) continue;
     if (element.hasAttribute("data-reveal")) element.scrollIntoView({ block: "nearest", behavior: "smooth" });
