@@ -92,7 +92,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 301.5a / 303.4b Witchbane Orb: when it enters, the Curses attached to its controller are destroyed and those attached to another player are not",
+  "description": "CR 303.4b / 109.5 Witchbane Orb: when it enters, the Curses attached to its controller are destroyed and those attached to another player are not",
   "note": "bob's Curse of Exhaustion and carol's Curse of Hospitality enchant alice; alice's Curse of Vitality and bob's Curse of Thirst enchant carol. Alice casts the Orb: both Curses on her go to their owners' graveyards, both on carol stay. Destroying every Curse would take all four; an unanswered \"you\" would take none.",
   "timeline": [
     {
