@@ -5720,7 +5720,7 @@ chosenQualityFilters :: ChosenQuality.ChosenQuality -> [(Framing, Filter.Type.Fi
 chosenQualityFilters quality = case quality of
   ChosenQuality.Colors _ _ -> []
   ChosenQuality.Subtype {} -> []
-  ChosenQuality.CardType _ _ -> []
+  ChosenQuality.CardType {} -> []
   ChosenQuality.Number {} -> []
   ChosenQuality.Parity -> []
   ChosenQuality.Word _ -> []

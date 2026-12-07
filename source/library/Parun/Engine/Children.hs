@@ -662,7 +662,7 @@ filterChildren children predicate = case predicate of
   Filter.HasChosenColor -> pure predicate
   Filter.Noted _ -> pure predicate
   Filter.HasChosenSubtype _ -> pure predicate
-  Filter.HasChosenCardType -> pure predicate
+  Filter.HasChosenCardType _ -> pure predicate
   Filter.IsExiledWithSource _ -> pure predicate
   Filter.IsLastExiledWithSource -> pure predicate
   Filter.IsChosenObject -> pure predicate
@@ -2694,7 +2694,7 @@ chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtyp
 chosenQualityChildren onListed onCards quality = case quality of
   ChosenQuality.Colors _ _ -> pure quality
   ChosenQuality.Subtype ordinal distinct family among -> ChosenQuality.Subtype ordinal distinct family <$> traverse (traverse onListed) among
-  ChosenQuality.CardType _ _ -> pure quality
+  ChosenQuality.CardType {} -> pure quality
   ChosenQuality.Number {} -> pure quality
   ChosenQuality.Parity -> pure quality
   ChosenQuality.Word _ -> pure quality

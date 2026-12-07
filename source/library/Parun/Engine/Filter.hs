@@ -2062,7 +2062,7 @@ data Context = MkContext
     -- CR 205.2a: the card type the SOURCE chose as it entered (CR 614.1c), for
     -- HasChosenCardType. Filled where sourceChosenColors above is, and Nothing
     -- everywhere else, so the atom is vacuously False there.
-    sourceChosenCardType :: Maybe CardType.CardType,
+    sourceChosenCardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
     -- CR 607.2d: the number the SOURCE last chose, for Quantity.ChosenNumber
     -- and NameStickerTest.BeginningWithChosenLetter.
     -- Filled where sourceChosenColors above is.
@@ -3030,7 +3030,7 @@ matches context view predicate = case predicate of
   -- chosen none matches nothing.
   Filter.HasChosenSubtype ordinal -> maybe False (\x -> Set.member x (subtypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenSubtype context)
   -- CR 205.2a, HasChosenSubtype's arm one characteristic over.
-  Filter.HasChosenCardType -> maybe False (\x -> Set.member x (cardTypes view)) (sourceChosenCardType context)
+  Filter.HasChosenCardType ordinal -> maybe False (\x -> Set.member x (cardTypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
   -- CR 607.2d by identity: what the source chose names an object, not a quality.
   Filter.IsChosenObject -> maybe False (\x -> Set.member x (sourceChosenObjects context)) (identity view)
   -- CR 607.2n's pile is the candidate's own row and no link to the source:
@@ -4005,7 +4005,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasChosenColor -> []
   Filter.Noted _ -> []
   Filter.HasChosenSubtype _ -> []
-  Filter.HasChosenCardType -> []
+  Filter.HasChosenCardType _ -> []
   Filter.IsExiledWithSource _ -> []
   Filter.IsLastExiledWithSource -> []
   Filter.IsChosenObject -> []
@@ -4205,7 +4205,7 @@ statesAQuality predicate = case predicate of
   -- way the card arrived at it.
   Filter.HasChosenSubtype _ -> True
   -- And a card type, one characteristic further.
-  Filter.HasChosenCardType -> True
+  Filter.HasChosenCardType _ -> True
   -- IsObject's posture: the candidate is named by identity.
   Filter.IsExiledWithSource _ -> True
   Filter.IsLastExiledWithSource -> True
@@ -4405,7 +4405,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasChosenName {} -> True
   Filter.HasChosenColor -> True
   Filter.HasChosenSubtype _ -> True
-  Filter.HasChosenCardType -> True
+  Filter.HasChosenCardType _ -> True
   -- The PERSPECTIVE player's notes, not the source's: two sources one player
   -- controls read the same ones.
   Filter.Noted _ -> False

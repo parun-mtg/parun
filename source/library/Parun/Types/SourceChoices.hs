@@ -23,8 +23,8 @@ data SourceChoices = MkSourceChoices
     colors :: Set.Set Color.Color,
     -- | CR 205.3: the chosen subtypes, in the order chosen.
     subtype :: Maybe (NonEmpty.NonEmpty Subtype.Subtype),
-    -- | CR 205.2a: the chosen card type.
-    cardType :: Maybe CardType.CardType,
+    -- | CR 205.2a: the chosen card types, in the order chosen.
+    cardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
     -- | CR 607.2d: the last chosen number.
     number :: Maybe Natural.Natural,
     -- | CR 607.5: the acquisition of the source's abilities these belong to,
