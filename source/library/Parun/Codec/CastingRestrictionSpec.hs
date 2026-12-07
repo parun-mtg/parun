@@ -6,6 +6,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastingRestriction as CastingRestriction
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatStep as CombatStep
@@ -15,12 +16,14 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Hybrid as Hybrid
+import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.TurnScope as TurnScope
@@ -132,5 +135,13 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
       CastingRestriction.codec
       (CastingRestriction.SpendOnlyOnX (ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.Black) (ManaType.Colored Color.Red))))
       " {\"type\":\"SpendOnlyOnX\",\"value\":{\"type\":\"Hybrid\",\"value\":{\"left\":{\"type\":\"Colored\",\"value\":\"Black\"},\"right\":{\"type\":\"Colored\",\"value\":\"Red\"}}}} "
+  -- Myr Superion's "Spend only mana produced by creatures to cast this spell"
+  -- (CR 601.2h).
+  Spec.it s "SpendOnly" $
+    Common.assertCodec
+      s
+      CastingRestriction.codec
+      (CastingRestriction.SpendOnly (ManaSpecification.ProducedBy (ProductionTag.CardType CardType.Creature)))
+      " {\"type\":\"SpendOnly\",\"value\":{\"type\":\"ProducedBy\",\"value\":{\"CardType\":\"Creature\"}}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s CastingRestriction.codec

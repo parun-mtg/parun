@@ -38,7 +38,7 @@ data PaymentSubject
     -- ability resolves.
     ForNeither
   | -- | CR 601.2h: the object being CAST, and the mana the cost cast for
-    -- admits (Parun.Types.AlternativeCost.spendOnly).
+    -- admits (Parun.Types.CandidateCost.spendOnly).
     Casting ObjectId.ObjectId ManaNarrowing.ManaNarrowing
   | -- | CR 602.2b: the SOURCE of the ability being activated, which is the
     -- object "activate abilities of artifacts" is about rather than the ability.

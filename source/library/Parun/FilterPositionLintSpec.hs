@@ -91,6 +91,7 @@ import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -2208,8 +2209,8 @@ productionTagPayloads key =
         Value.Number _ -> []
    in go . CardSpec.surveyedEncoding
 
--- A face naming ManaSpecification.ProducedBy anywhere but its alternative
--- costs' spend rules.
+-- A face naming ManaSpecification.ProducedBy anywhere but a spend rule on
+-- casting it: an alternative cost's, or its own CastingRestriction.SpendOnly.
 producedByOffends :: Face.Face Card.Type.Card -> Bool
 producedByOffends face =
   let producedBy = Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack "ProducedBy")))
@@ -2220,7 +2221,10 @@ producedByOffends face =
         Value.Null _ -> False
         Value.Boolean _ -> False
         Value.Number _ -> False
-   in go (CardSpec.encodeFace face {Face.alternativeCosts = []})
+      spendRule restriction = case restriction of
+        CastingRestriction.SpendOnly _ -> True
+        _ -> False
+   in go (CardSpec.encodeFace face {Face.alternativeCosts = [], Face.castingRestrictions = filter (not . spendRule) (Face.castingRestrictions face)})
 
 -- A face asking about mana from a subtype or card type
 -- Parun.Engine.Mana.productionTagsGiven never stamps, which would answer 0
@@ -2486,7 +2490,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         creatures = Filter.Type.HasCardType CardType.Creature
         -- Buried under both combinators, so a lint reading only the top of a
         -- Filter would miss it.
-        equipping quality = Keyword.Equip (Equip.MkEquip (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) [] quality EquipTarget.Creature Nothing)
+        equipping quality = Keyword.Equip (Equip.MkEquip (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) [] Nothing quality EquipTarget.Creature Nothing)
     Monad.forM_ [(Filter.Type.OfChosenPlayer, ofChosenPlayerTag), (Filter.Type.NameStartsLikeCarrierSticker, nameStartsLikeCarrierStickerTag)] $ \(atom, tag) -> do
       let buried = Filter.Type.And [Filter.Type.Or [creatures, atom]]
           offending = base {Face.keywords = Map.singleton (equipping (Just buried)) 1}
@@ -3298,7 +3302,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 406.1 / 401.2 no card anchors Shares at the exiled pool or the library tops outside a source-framed position" $ do
     let offenders = fmap fst (filter (any sourcePoolAnchorOffends . snd) pool)
     Spec.assertEqWith s "the anchor sits only where its pool is supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Exclusion Ritual", 1), ("Godsend", 1), ("Ixalan's Binding", 1), ("Mindreaver", 1), ("Skybreen", 1)]
+    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Exclusion Ritual", 1), ("Godsend", 1), ("Invader Parasite", 1), ("Ixalan's Binding", 1), ("Mindreaver", 1), ("Skybreen", 1)]
     -- The rejected side: the anchor in a spell's life-gain amount, which no source
     -- frames, beside the same anchor in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -3342,6 +3346,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
         ("With Great Power . . .", 1), -- Pariah's wording
         ("Animate Dead", 1), -- the ObjectRef of its return
+        ("Parasitic Implant", 1), -- the ObjectRef of its sacrifice
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
         ("Malfunction", 1), -- a CR 603.4 tap
         ("Abduction", 1), -- an untap in the same entering trigger
@@ -5661,18 +5666,21 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype Subtype.Cave))))) "and the same count from a Cave is not"
     Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Land)))) "a count of mana from a land is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Creature))))) "and the same count from a creature is not"
-  -- Unprinted: ManaSpecification.ProducedBy is spent only by an alternative
-  -- cost's spend rule (Security Rhox); a mana trigger's (Parun.Engine.Event.Match's
+  -- Unprinted: ManaSpecification.ProducedBy is spent only by a spend rule on
+  -- casting a spell, an alternative cost's (Security Rhox) or the spell's own
+  -- (Myr Superion); a mana trigger's (Parun.Engine.Event.Match's
   -- producedSpecified) or an activation's would go unread or unproved.
   Spec.it s "no card narrows a mana trigger or an activation to mana a kind of source produced" $ do
     ps <- S.allPrintings s corpus
     Spec.assertEqWith
       s
-      "ProducedBy rides only an alternative cost"
+      "ProducedBy rides only a spend rule on a cast"
       (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFace producedByOffends . Printing.card) ps))
       []
     rhox <- S.printingOf s registry "Security Rhox"
     Spec.assertBool s (not (producedByOffends (S.combinedFace rhox))) "Security Rhox's spend rule is accepted"
+    superion <- S.printingOf s registry "Myr Superion"
+    Spec.assertBool s (not (producedByOffends (S.combinedFace superion))) "Myr Superion's spend rule is accepted"
     throne <- S.printingOf s registry "Throne of Eldraine"
     let treasureOnly ability = ability {ActivatedAbility.restrictions = [ActivationRestriction.SpendOnly (ManaSpecification.ProducedBy (ProductionTag.Subtype Subtype.Treasure))]}
         doctored = (S.combinedFace throne) {Face.activatedAbilities = fmap treasureOnly (Face.activatedAbilities (S.combinedFace throne))}
