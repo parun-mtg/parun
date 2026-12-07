@@ -40,6 +40,6 @@ spec s = Spec.describe s "Parun.Codec.ActiveCopyCast" $ do
           ActiveCopyCast.ability = ObjectId.MkObjectId 7,
           ActiveCopyCast.recopy = Just (Condition.All [])
         }
-      " {\"timestamp\":5,\"printing\":6,\"name\":\"Lightning Bolt\",\"permission\":{\"player\":1,\"source\":2,\"expiry\":{\"type\":\"AtCleanup\"},\"spending\":\"AnyType\",\"alternativeCost\":null,\"condition\":null,\"origin\":\"Granted\",\"verb\":\"Cast\",\"increase\":0,\"increaseUnless\":null,\"landEnters\":\"Untapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[]},\"ability\":7,\"recopy\":{\"type\":\"All\",\"value\":[]}} "
+      " {\"timestamp\":5,\"printing\":6,\"name\":\"Lightning Bolt\",\"permission\":{\"player\":1,\"source\":2,\"expiry\":{\"type\":\"AtCleanup\"},\"spending\":\"AnyType\",\"alternativeCost\":null,\"condition\":null,\"origin\":\"Granted\",\"verb\":\"Cast\",\"increase\":0,\"increaseUnless\":null,\"landEnters\":\"Untapped\",\"spellEnters\":\"Untapped\",\"budget\":null,\"keywords\":[],\"resolution\":null},\"ability\":7,\"recopy\":{\"type\":\"All\",\"value\":[]}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s ActiveCopyCast.codec

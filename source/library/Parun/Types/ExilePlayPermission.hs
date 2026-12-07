@@ -130,13 +130,18 @@ data ExilePlayPermission = MkExilePlayPermission
     -- | CR 400.7h / 613.1f: the keywords a spell cast under it has from the
     -- move on, stamped by Parun.Engine.Cast.castGrantsOf -- Durnan of the
     -- Yawning Portal\'s "that spell has undaunted".
-    keywords :: [Keyword.Keyword]
+    keywords :: [Keyword.Keyword],
+    -- | CR 400.7h: the resolving spell or ability whose effect granted it,
+    -- telling one activation's grant from another's by the same source;
+    -- Nothing for a grant no resolution made. Read by
+    -- Parun.Engine.Cast.followIntoSpell.
+    resolution :: Maybe ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)
 
 -- | CR 601.3: the permission `player` holds from `source` that states nothing
 -- but the play -- no duration (CR 611.2a), no rider (CR 118.14), no cost (CR
--- 118.9), no condition, increase, entry, budget or keyword. Each grant writes over it
+-- 118.9), no condition, increase, entry, budget, keyword or resolution. Each grant writes over it
 -- what its own rule says.
 defaultValue :: PlayerId.PlayerId -> ObjectId.ObjectId -> ExilePlayPermission
 defaultValue p s =
@@ -154,5 +159,6 @@ defaultValue p s =
       landEnters = TapState.Untapped,
       spellEnters = TapState.Untapped,
       budget = Nothing,
-      keywords = []
+      keywords = [],
+      resolution = Nothing
     }
