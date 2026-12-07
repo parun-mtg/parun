@@ -110,7 +110,7 @@ created context c
       a <- Target.amounts context (Create.quantity c)
       let some q = case q of
             Quantity.Literal 1 -> [Prose.article one <> Text.pack " " <> one]
-            Quantity.Literal n | n > 1 -> [Prose.cardinal n <> Text.pack " " <> many]
+            Quantity.Literal n | n > 1 -> [Prose.cardinal n <> Text.pack " " <> many] <> (Monad.guard (elem (Create.card c) (Target.made context)) *> [Prose.cardinal n <> Text.pack " of those tokens"])
             _ -> []
       (tokens, led) <- case Target.reading a of
         Target.Stated q -> fmap (\t -> (t, [])) (some q)

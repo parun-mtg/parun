@@ -18,6 +18,7 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Count as Count
@@ -79,6 +80,9 @@ data Context = MkContext
     -- yours at (CR 705.2), which a later clause reads as "you win the flip"
     -- (Winter Sky).
     flips :: [SlotName.SlotName],
+    -- | The tokens an earlier instruction of the mode created, which a later
+    -- one may call "those tokens" (Gather the Townsfolk).
+    made :: [Card.Card],
     -- | What the instructions call the object the source is attached to (CR
     -- 303.4b, CR 301.5a): "enchanted creature", "equipped creature", or
     -- nothing for a source that attaches to nothing.

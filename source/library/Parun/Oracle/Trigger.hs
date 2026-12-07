@@ -604,7 +604,8 @@ lifeChanged tally =
 -- mastery: printed (Calculated Dismissal). Free for infusion: printed
 -- (Foolish Fate). Free for survival: printed (Cautious Survivor). Free for
 -- descend 4 and descend 8: printed (Join the Dead, Frilled Cave-Wurm). Free
--- for metalcraft: printed (Dispatch).
+-- for metalcraft: printed (Dispatch). Free for fateful hour: printed (Break of
+-- Day).
 abilityWord :: Text.Text -> [Text.Text]
 abilityWord words' =
   [Text.empty]
@@ -623,6 +624,10 @@ abilityWord words' =
     <> ( do
            Monad.guard (words' == Text.pack "there are two or more instant and/or sorcery cards in your graveyard")
            [Text.pack "Spell mastery \8212 "]
+       )
+    <> ( do
+           Monad.guard (words' == Text.pack "you have 5 or less life")
+           [Text.pack "Fateful hour \8212 "]
        )
     <> ( do
            Monad.guard (words' == Text.pack "you gained life this turn")

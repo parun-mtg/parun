@@ -44,6 +44,7 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.Create as Create
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
@@ -236,6 +237,15 @@ mode context m =
         [Prose.sentence (Text.pack "choose " <> Target.wording announced) <> separator <> body]
    in named' <> chosen
 
+-- | Whether two gates are a count at most N and the same count at least N + 1,
+-- in either order: "If you have 5 or less life, create five of those tokens
+-- instead" follows the clause gated on six or more (Gather the Townsfolk).
+complementary :: Maybe Condition.Condition -> Maybe Condition.Condition -> Bool
+complementary a b = case (a, b) of
+  (Just (Condition.Compares (Compares.MkCompares measured Comparison.AtMost (Quantity.Literal below))), Just (Condition.Compares (Compares.MkCompares measured' Comparison.AtLeast (Quantity.Literal above)))) -> measured == measured' && above == below + 1
+  (Just (Condition.Compares (Compares.MkCompares measured Comparison.AtLeast (Quantity.Literal above))), Just (Condition.Compares (Compares.MkCompares measured' Comparison.AtMost (Quantity.Literal below)))) -> measured == measured' && above == below + 1
+  _ -> False
+
 -- | A mode's clauses as the steps its text takes, each with the slots it
 -- names. A clause hanging off the one before it reads with it (CR 608.2c):
 -- "You may discard a card. If you do, draw a card." (Tweeze), "sacrifice it
@@ -248,8 +258,7 @@ steps :: Target.Context -> [(ClauseIndex.ClauseIndex, Clause.Clause Card.Card Co
 steps context cs = case cs of
   [] -> [[]]
   (_, c) : (_, d) : rest
-    | Just (Condition.Compares (Compares.MkCompares measured Comparison.AtMost (Quantity.Literal below))) <- Clause.condition c,
-      Clause.condition d == Just (Condition.Compares (Compares.MkCompares measured Comparison.AtLeast (Quantity.Literal (below + 1)))) -> do
+    | complementary (Clause.condition c) (Clause.condition d) -> do
         (first, ms) <- clause context c {Clause.condition = Nothing}
         -- The second replaces the first, so its pump is not "an additional"
         -- one (You're Not Alone).
@@ -328,7 +337,7 @@ steps context cs = case cs of
     fmap (step :) (steps (noted context [c]) rest)
 
 -- | The context once these clauses have named their objects.
-noted :: Target.Context -> [Clause.Clause card ability] -> Target.Context
+noted :: Target.Context -> [Clause.Clause Card.Card ability] -> Target.Context
 noted context = noting context . concatMap (Foldable.toList . Clause.effects)
 
 -- | A clause's one instruction, its riders aside.
@@ -611,8 +620,15 @@ instructions context es = case es of
     fmap (p :) (instructions (noting context [e]) rest)
 
 -- | The context once these instructions have named their objects.
-noting :: Target.Context -> [Effect.Effect card ability] -> Target.Context
-noting context es = context {Target.earlier = Target.earlier context <> concatMap objectsOf es, Target.pumped = Target.pumped context <> concatMap pumpedOf es, Target.flips = Target.flips context <> concatMap flipsOf es}
+noting :: Target.Context -> [Effect.Effect Card.Card ability] -> Target.Context
+noting context es = context {Target.earlier = Target.earlier context <> concatMap objectsOf es, Target.pumped = Target.pumped context <> concatMap pumpedOf es, Target.flips = Target.flips context <> concatMap flipsOf es, Target.made = Target.made context <> concatMap madeOf es}
+
+-- | The tokens an instruction creates: "Create two 1/1 white Human creature
+-- tokens. ... create five of those tokens instead." (Gather the Townsfolk).
+madeOf :: Effect.Effect Card.Card ability -> [Card.Card]
+madeOf e = case e of
+  Effect.Create c -> [Create.card c]
+  _ -> []
 
 -- | The slot an instruction binds one coin flip of yours at, won or lost (CR
 -- 705.2), if it is one: "Flip a coin. If you win the flip, ..."
