@@ -2081,6 +2081,48 @@ soulbondSpec s registry =
               Spec.assertEqWith s "CR 508.1c paired with the Hill Giant it cannot" (Combat.canAttack S.alice lumberknotId withGiantPartner) False
               Spec.assertEqWith s "CR 509.1b and it can block beside the Clone and not beside the Giant" (fmap (Combat.canBlock S.alice lumberknotId) [withClone, withGiantPartner]) [True, False]
             other -> Spec.assertFailure s ("expected the Clone as alice's one new permanent, got " <> show (length other))
+        -- CR 702.95b's partner asked of a TARGET rather than of the source: Joint
+        -- Assault {G} Instant, "Target creature gets +2/+2 until end of turn. If
+        -- it's paired with a creature, that creature also gets +2/+2 until end of
+        -- turn" (Oracle checked against api.scryfall.com 2026-12-07), its second
+        -- clause Filter.IsPairedWith at the target's slot. alice's Hill Giant 3/3
+        -- is paired with her Goblin Piker 2/1, her Craw Wurm 6/4 with nothing, and
+        -- bob's Grizzly Bears 2/2 with his Llanowar Elves 1/1, so neither "every
+        -- paired creature" nor "every creature alice controls" is the partner.
+        Spec.describe s "Joint Assault" $ do
+          let jointAssaultAt n = do
+                assault <- S.printingOf s registry "Joint Assault"
+                forest <- S.printingOf s registry "Forest"
+                giant <- S.printingOf s registry "Hill Giant"
+                piker <- S.printingOf s registry "Goblin Piker"
+                wurm <- S.printingOf s registry "Craw Wurm"
+                bears <- S.printingOf s registry "Grizzly Bears"
+                elves <- S.printingOf s registry "Llanowar Elves"
+                let (giantId, g1) = S.addPermanent giant S.alice (S.landsInPlay forest 1)
+                    (pikerId, g2) = S.addPermanent piker S.alice g1
+                    (wurmId, g3) = S.addPermanent wurm S.alice g2
+                    (bearsId, g4) = S.addPermanent bears S.bob g3
+                    (elvesId, g5) = S.addPermanent elves S.bob g4
+                    paired = Soulbond.pair S.bob bearsId elvesId (Soulbond.pair S.alice giantId pikerId g5)
+                    (gs, assaultId) = S.handOne assault paired
+                    ids = [giantId, pikerId, wurmId, bearsId, elvesId]
+                    target = Maybe.listToMaybe (drop (n :: Int) ids)
+                    -- The target pinned by identity among the offered recipients.
+                    aiming :: Prompt.Prompt r -> r
+                    aiming p = case p of
+                      Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((==) target . Recipient.objectOf) . snd) sets
+                      _ -> S.identityAnswer p
+                    after = S.runPure aiming gs (S.cast S.alice assaultId >> Stack.resolveTop >> Engine.settleForPriority)
+                pure (fmap (\oid -> S.powerToughnessOf oid after) ids)
+          Spec.it s "CR 702.95b a paired target and its partner both get +2/+2" $ do
+            sizes <- jointAssaultAt 0
+            Spec.assertEqWith s "the Giant, its partner the Piker, and no one else grow" sizes (fmap Just [(5, 5), (4, 3), (6, 4), (2, 2), (1, 1)])
+          Spec.it s "CR 702.95b targeting the partner reaches the Giant from the other side" $ do
+            sizes <- jointAssaultAt 1
+            Spec.assertEqWith s "the Piker and the Giant grow" sizes (fmap Just [(5, 5), (4, 3), (6, 4), (2, 2), (1, 1)])
+          Spec.it s "CR 702.95b an unpaired target gets +2/+2 alone" $ do
+            sizes <- jointAssaultAt 2
+            Spec.assertEqWith s "the Wurm alone grows" sizes (fmap Just [(3, 3), (2, 1), (8, 6), (2, 2), (1, 1)])
 
 graftSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graftSpec s registry =
