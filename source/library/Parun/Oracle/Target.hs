@@ -258,6 +258,7 @@ measure m = case m of
   Measure.ModesChosen -> []
   Measure.ActivatedAbilityCount -> []
   Measure.TotalToxicValue -> [Text.pack "total toxic value"]
+  Measure.CastOrdinal -> []
 
 -- | What a name or pronoun owns: "its", "Spark's".
 possessive :: Text.Text -> Text.Text

@@ -2108,6 +2108,7 @@ stubView table oid =
                 Filter.prototyped = False,
                 Filter.preparedSpell = False,
                 Filter.modesChosen = Nothing,
+                Filter.castOrdinal = Nothing,
                 Filter.insetFrames = Set.empty,
                 Filter.manaSpentTagColors = Map.empty,
                 Filter.manaSpent = Mana.MkMana [],

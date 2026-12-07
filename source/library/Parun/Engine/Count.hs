@@ -1476,6 +1476,8 @@ lastKnownView peers oid gs lastKnown =
           -- fence: no card asks it of an arrival that has left again.
           Filter.beforeMoveView = departedAs gs oid >>= orLastZoned peers gs,
           Filter.crewedThisTurn = crewedThisTurn oid gs,
+          -- CR 601.2i: a countered spell keeps its place in the turn's casts.
+          Filter.castOrdinal = Game.castOrdinalOf oid gs,
           Filter.convokedThisTurn = convokedThisTurn oid gs,
           Filter.saddledThisTurn = saddledThisTurn oid gs,
           Filter.countersMovedThisTurn = countersMovedThisTurn oid gs,
@@ -2083,6 +2085,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.preparedSpell = False,
       -- CR 601.2b's chosen modes are an OBJECT's bindings -- `tributePaid` above.
       Filter.modesChosen = Nothing,
+      -- CR 601.2i's place in the turn's casts is read by id, lastKnownView's.
+      Filter.castOrdinal = Nothing,
       -- CR 716.2b / 721.2b / 723.2b: copiable values, which the snapshot carries.
       Filter.insetFrames = insetFramesOf snapshot,
       -- CR 400.7d's mana record is a field of an OBJECT, which a

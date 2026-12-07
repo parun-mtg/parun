@@ -268,7 +268,7 @@ alike gs x y =
               -- live view laid over it differs only by what the id tells apart.
               (Filter.Engine.declaredThisTurn view, loneBlockPartners l),
               Filter.Engine.couldAttackThisTurn view,
-              Filter.Engine.leftLibraryThisTurn view,
+              (Filter.Engine.leftLibraryThisTurn view, Filter.Engine.castOrdinal view),
               -- Less each event's recipient, which is the viewed object itself.
               fmap (\ev -> ev {DamageEvent.target = Recipient.ToObject (DamageEvent.source ev)}) (Filter.Engine.dealtDamageThisTurn view),
               Filter.Engine.lostLifeThisTurn view,

@@ -4789,6 +4789,8 @@ measureReads measure = case measure of
   -- Filter.HasActivatedAbility's reads, whose field it counts.
   Measure.ActivatedAbilityCount -> everyAspect
   Measure.TotalToxicValue -> Set.singleton Keywords
+  -- CR 601.2i: a position in the turn's casts, no layer's.
+  Measure.CastOrdinal -> Set.empty
 
 -- Which aspects a Trait's values read, for Filter.Shares and
 -- Aggregation.MostSharing alike.
