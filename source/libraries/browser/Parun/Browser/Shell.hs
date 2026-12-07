@@ -134,10 +134,15 @@ data Loaded = MkLoaded
     indexing :: Maybe (Seq.Seq CardIndex.Entry, [Either Text.Text Card.Card], Double),
     -- | Why each saved deck breaks its format, by name, as checked so far.
     illegal :: Map.Map Text.Text [Text.Text],
-    -- | The saved decks still to check.
+    -- | The built formats each deck is legal in, by name, as checked so far.
+    legalIn :: Map.Map Text.Text (Set.Set Text.Text),
+    -- | The decks still to check, the saved first.
     unchecked :: [(Text.Text, FilePath)],
     -- | The legality table, once a check has loaded it (or why it did not).
     legalityTable :: Maybe (Either Text.Text LegalityTable.LegalityTable),
+    -- | Each built format's check, by its name, once a check has loaded
+    -- them (builtChecks).
+    builtChecks :: Maybe [(Text.Text, Legality.Checker)],
     -- | Each set's whole card list, by the set's code, once the decks are read.
     setLists :: Map.Map Text.Text FilePath,
     -- | How many cards each deck's main deck holds, by name, as read so far.
@@ -167,7 +172,7 @@ start = do
   -- A summary that does not read, or a game past the cap, is forgotten.
   (games, gone) <- History.loaded <$> Browser.playedGames
   mapM_ Browser.forgetPlayed gone
-  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing Map.empty [] Nothing Nothing Nothing False Nothing Map.empty [] Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named
+  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing Map.empty [] Nothing Nothing Nothing False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named
   Exception.catch (opening built >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -469,6 +474,7 @@ rememberSaved shell name typed listed = do
         deckSizes = Map.delete name (deckSizes l),
         unread = (name, path) : filter ((/= name) . fst) (unread l),
         illegal = Map.delete name (illegal l),
+        legalIn = Map.delete name (legalIn l),
         unchecked = (name, path) : filter ((/= name) . fst) (unchecked l)
       }
 
@@ -478,7 +484,7 @@ forgetSaved :: Shell -> Text.Text -> IO ()
 forgetSaved shell name = do
   Browser.forgetDeck (Text.drop (Text.length DeckBrowser.savedPrefix) name)
   IORef.modifyIORef' (yourDeck shell) (Monad.mfilter (/= name))
-  IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = fmap (Map.delete name) (deckFiles l), formats = Map.delete name (formats l), titles = Map.delete name (titles l), palette = Map.delete name (palette l), deckCurves = Map.delete name (deckCurves l), deckSizes = Map.delete name (deckSizes l), unread = filter ((/= name) . fst) (unread l), illegal = Map.delete name (illegal l), unchecked = filter ((/= name) . fst) (unchecked l)}
+  IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = fmap (Map.delete name) (deckFiles l), formats = Map.delete name (formats l), titles = Map.delete name (titles l), palette = Map.delete name (palette l), deckCurves = Map.delete name (deckCurves l), deckSizes = Map.delete name (deckSizes l), unread = filter ((/= name) . fst) (unread l), illegal = Map.delete name (illegal l), legalIn = Map.delete name (legalIn l), unchecked = filter ((/= name) . fst) (unchecked l)}
 
 -- | A deck's list, as its file holds it, if the deck is held.
 deckText :: Shell -> Text.Text -> IO (Maybe Text.Text)
@@ -522,6 +528,7 @@ catalogued shell wanted browsed = do
       { DeckBrowser.problem = Loading.problemFor Loading.MkDecks (loading now),
         DeckBrowser.palette = palette now,
         DeckBrowser.illegal = illegal now,
+        DeckBrowser.legalIn = legalIn now,
         DeckBrowser.sizes = deckSizes now,
         DeckBrowser.curves = deckCurves now,
         DeckBrowser.previews = Map.union (DeckBrowser.previews browsed) (Map.fromList read'),
@@ -715,6 +722,37 @@ deckProblems shell reg contents = case Command.loadText reg "deck" contents of
     let lookUp = either (const . pure . Left) (Legality.namedIn Browser.dataRoot) table
     (_, lines', violations) <- Legality.assess lookUp GameSettings.plain Nothing Nothing listed
     pure (lines' <> fmap Legality.explain violations, Set.fromList (Maybe.mapMaybe Legality.namedCard violations))
+
+-- | The built formats a deck list is legal in (Legality.builtFormats): those
+-- whose check finds nothing wrong. A list with a bad line is legal in none.
+legalFormats :: Shell -> Registry.Registry Identity.Identity -> Text.Text -> IO (Set.Set Text.Text)
+legalFormats shell reg contents = case Command.loadText reg "deck" contents of
+  Left _ -> pure Set.empty
+  Right listed -> do
+    checks <- checksOf shell
+    pure (Set.fromList (fmap fst (filter (\(_, checker) -> null (checker GameSettings.plain Nothing (DeckList.deck listed))) checks)))
+
+-- | Each built format's check, loaded at the first ask and kept: none where
+-- the legality table did not load, and none for a format that did not.
+checksOf :: Shell -> IO [(Text.Text, Legality.Checker)]
+checksOf shell = do
+  kept <- builtChecks <$> IORef.readIORef (loaded shell)
+  case kept of
+    Just checks -> pure checks
+    Nothing -> do
+      table <- tableOf shell
+      checks <- case table of
+        Left _ -> pure []
+        Right t -> do
+          names <- Legality.builtFormats Browser.dataRoot
+          found <- traverse (Legality.namedIn Browser.dataRoot t) names
+          pure
+            ( do
+                (name, Right checker) <- zip names found
+                pure (name, checker)
+            )
+      IORef.modifyIORef' (loaded shell) $ \l -> l {builtChecks = Just checks}
+      pure checks
 
 -- | The legality table, loaded at the first ask and kept.
 tableOf :: Shell -> IO (Either Text.Text LegalityTable.LegalityTable)
@@ -1450,7 +1488,7 @@ work shell =
                 )
         sets <- DeckBrowser.releasesOf . Encoding.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
         Monad.forM_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)
-        IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, unread = Map.toList files, unchecked = filter (DeckBrowser.isSaved . fst) (Map.toList files), setLists = lists, releases = Either.fromRight Map.empty sets}
+        IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, unread = Map.toList files, unchecked = List.sortOn (not . DeckBrowser.isSaved . fst) (Map.toList files), setLists = lists, releases = Either.fromRight Map.empty sets}
       readCards = do
         let root = Registry.rootIn Browser.dataRoot
         bundles <- traverse ByteString.readFile (Registry.bundlePaths Browser.dataRoot)
@@ -1530,21 +1568,30 @@ work shell =
                     IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Nothing, cardIndex = Just done}
                   else IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Just (built <> entries, rest, began)}
               _ -> Nothing
-            -- One saved deck checked against its format a batch.
-            checkSaved = case (registry now, unchecked now) of
+            -- One deck a batch checked against every built format, and a
+            -- saved one against its header's.
+            checkDecks = case (registry now, unchecked now) of
               (Just reg, _ : _) | ready Loading.MkRules -> Just $ do
                 let (batch, rest) = splitAt 1 (unchecked now)
                 found <- Monad.forM batch $ \(name, path) -> do
                   contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
-                  (,) name . fst <$> deckProblems shell reg contents
-                IORef.modifyIORef' (loaded shell) $ \l -> l {illegal = Map.union (Map.filter (not . null) (Map.fromList found)) (foldr (Map.delete . fst) (illegal l) batch), unchecked = rest}
+                  problems <- if DeckBrowser.isSaved name then fst <$> deckProblems shell reg contents else pure []
+                  legal <- legalFormats shell reg contents
+                  _ <- Exception.evaluate (Set.size legal)
+                  pure (name, (problems, legal))
+                IORef.modifyIORef' (loaded shell) $ \l ->
+                  l
+                    { illegal = Map.union (Map.filter (not . null) (fmap fst (Map.fromList found))) (foldr (Map.delete . fst) (illegal l) batch),
+                      legalIn = Map.union (fmap snd (Map.fromList found)) (legalIn l),
+                      unchecked = rest
+                    }
               _ -> Nothing
             steps =
               [ Monad.guard (ready Loading.MkDecks && Maybe.isNothing (deckFiles now)) >> Just readDecks,
                 Monad.guard (ready Loading.MkCards && Maybe.isNothing (cards now)) >> Just readCards
               ]
                 <> (if gameWaits then [buildRegistry, readColours] else [readColours, buildRegistry])
-                <> [buildIndex, checkSaved]
+                <> [buildIndex, checkDecks]
         case Maybe.catMaybes steps of
           step : _ -> step >> pure True
           [] -> pure False
