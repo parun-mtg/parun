@@ -15,6 +15,18 @@
           {
             "card": "Elite Vanguard",
             "label": "av"
+          },
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          },
+          {
+            "card": "Mountain",
+            "label": "m3"
           }
         ],
         "hand": [
@@ -48,7 +60,6 @@
             "card": "Island"
           }
         ],
-        "manaPool": "RRR",
         "name": "alice"
       },
       {
@@ -104,54 +115,8 @@
     "step": "PrecombatMain"
   },
   "description": "Village Cannibals gets a +1/+1 counter when another Human creature dies, whoever controls it, and none when a non-Human dies",
-  "note": "CR 700.4 / 603.10a / 205.3m. Bears dies: 2/2. Alice's Elite Vanguard dies: 3/3. Bob's Vanguard dies: 4/4.",
+  "note": "CR 603.10a / 205.3m. Three Lightning Bolts, each in its own step: the Bears dies (2/2), alice's Elite Vanguard dies (3/3), bob's Vanguard dies (4/4). Each check sits at the step after its Bolt, so it is reached whether or not a trigger used the stack.",
   "timeline": [
-    {
-      "check": {
-        "Counters": {
-          "count": 0,
-          "kind": {
-            "type": "PlusOnePlusOne"
-          },
-          "object": "$vc"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Cast": {
-          "object": "$b1",
-          "targets": [
-            "$ab"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Grizzly Bears",
-          "count": 1,
-          "player": "alice",
-          "zone": "Graveyard"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
     {
       "check": {
         "Counters": {
@@ -181,9 +146,13 @@
     {
       "do": {
         "Cast": {
-          "object": "$b2",
+          "mana": [
+            "$m1",
+            null
+          ],
+          "object": "$b1",
           "targets": [
-            "$av"
+            "$ab"
           ]
         }
       },
@@ -192,15 +161,59 @@
       "turn": 1
     },
     {
-      "do": "Pass",
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "BeginningOfCombat",
       "turn": 1
     },
     {
-      "do": "Pass",
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "$vc"
+        }
+      },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$vc",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m2",
+            null
+          ],
+          "object": "$b2",
+          "targets": [
+            "$av"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
       "turn": 1
     },
     {
@@ -214,7 +227,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     },
     {
@@ -226,12 +239,15 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     },
     {
       "do": {
         "Cast": {
+          "mana": [
+            "$m3"
+          ],
           "object": "$b3",
           "targets": [
             "$bv"
@@ -239,19 +255,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     },
     {
@@ -265,7 +269,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "EndStep",
       "turn": 1
     },
     {
@@ -277,7 +281,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "EndStep",
       "turn": 1
     }
   ]

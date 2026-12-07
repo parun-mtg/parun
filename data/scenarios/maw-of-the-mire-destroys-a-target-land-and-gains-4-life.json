@@ -103,7 +103,7 @@
     "step": "PrecombatMain"
   },
   "description": "Maw of the Mire destroys the targeted land, never a creature, and its caster gains 4 life",
-  "note": "CR 701.8a / 119.1: bob's Swamp is destroyed while alice's Island and carol's Forest stay; a creature is no legal target (refused). Alice gains 4 (15 to 19), the others' life is untouched.",
+  "note": "CR 701.8a / 119.3: bob's Swamp is destroyed while alice's Island and carol's Forest stay; a creature is no legal target (refused). Alice gains 4 (15 to 19), the others' life is untouched.",
   "timeline": [
     {
       "player": "alice",

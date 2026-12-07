@@ -109,7 +109,7 @@
     "step": "PrecombatMain"
   },
   "description": "Gnaw to the Bone gains its caster 2 life for each creature card in their own graveyard, counting no noncreature card and no opponent's card",
-  "note": "CR 119.1: the count is of creature cards in alice's graveyard only (3 of 5 cards there; bob's 2 and carol's 2 creature cards are not hers), so she gains 6. Flashback is covered elsewhere.",
+  "note": "CR 119.3: the count is of creature cards in alice's graveyard only (3 of 5 cards there; bob's 2 and carol's 2 creature cards are not hers), so she gains 6. Flashback is covered elsewhere.",
   "timeline": [
     {
       "do": {

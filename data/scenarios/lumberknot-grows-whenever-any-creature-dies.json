@@ -11,6 +11,18 @@
           {
             "card": "Grizzly Bears",
             "label": "ab"
+          },
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          },
+          {
+            "card": "Mountain",
+            "label": "m3"
           }
         ],
         "hand": [
@@ -44,7 +56,6 @@
             "card": "Island"
           }
         ],
-        "manaPool": "RRR",
         "name": "alice"
       },
       {
@@ -105,7 +116,7 @@
     "step": "PrecombatMain"
   },
   "description": "Lumberknot gets a +1/+1 counter whenever a creature dies, whoever controls it",
-  "note": "CR 700.4 / 603.10a / 122.1a. Three bolts kill alice's, bob's and carol's Bears in turn: 2/2, 3/3, 4/4. Bob's non-creature (a tapped Island) is not a creature and nothing dies there.",
+  "note": "CR 603.10a / 122.1a. Three Lightning Bolts, each in its own step, kill alice's, bob's and carol's Bears: 2/2, 3/3, 4/4. Each check sits at the step after its Bolt, so it is reached whether or not the trigger used the stack.",
   "timeline": [
     {
       "check": {
@@ -122,12 +133,11 @@
       "turn": 1
     },
     {
-      "do": {
-        "Cast": {
-          "object": "$b1",
-          "targets": [
-            "$ab"
-          ]
+      "check": {
+        "PowerToughness": {
+          "object": "$knot",
+          "power": 1,
+          "toughness": 1
         }
       },
       "player": "alice",
@@ -135,13 +145,18 @@
       "turn": 1
     },
     {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m1",
+            null
+          ],
+          "object": "$b1",
+          "targets": [
+            "$ab"
+          ]
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -157,7 +172,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "BeginningOfCombat",
       "turn": 1
     },
     {
@@ -169,12 +184,16 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "BeginningOfCombat",
       "turn": 1
     },
     {
       "do": {
         "Cast": {
+          "mana": [
+            "$m2",
+            null
+          ],
           "object": "$b2",
           "targets": [
             "$bb"
@@ -182,19 +201,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
+      "step": "BeginningOfCombat",
       "turn": 1
     },
     {
@@ -208,7 +215,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     },
     {
@@ -220,12 +227,15 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     },
     {
       "do": {
         "Cast": {
+          "mana": [
+            "$m3"
+          ],
           "object": "$b3",
           "targets": [
             "$cb"
@@ -233,19 +243,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     },
     {
@@ -259,7 +257,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "EndStep",
       "turn": 1
     },
     {
@@ -271,7 +269,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "EndStep",
       "turn": 1
     }
   ]
