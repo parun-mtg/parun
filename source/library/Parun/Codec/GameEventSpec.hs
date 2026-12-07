@@ -230,7 +230,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.Drew (Drew.MkDrew (PlayerId.MkPlayerId 3) 2))
+      (GameEvent.Drew (Drew.MkDrew (PlayerId.MkPlayerId 3) 2 False))
       " {\"type\":\"Drew\",\"value\":{\"player\":3,\"nth\":2}} "
   Spec.it s "Revealed" $
     Common.assertCodec

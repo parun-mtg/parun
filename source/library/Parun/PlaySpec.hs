@@ -129,7 +129,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "a run of one player's draws is told as one" $ do
     gs <- started s registry
-    let drew pid n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n))
+    let drew pid n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False))
         view = PlayerView.viewFor S.alice (witnessing [drew S.bob 1, drew S.bob 2, drew S.alice 1, drew S.bob 3] gs)
     Spec.assertEqWith s "told" (filter (Text.isInfixOf (Text.pack " draws ")) (told view)) [Text.pack "Player 2 draws 2 cards.", Text.pack "Player 1 draws a card.", Text.pack "Player 2 draws a card."]
 
@@ -176,7 +176,7 @@ spec s registry = Spec.describe s "Play" $ do
     -- Turn 1 begins at its first step (Turn.pregame), under its own heading.
     let opening = PlayerView.viewFor S.alice gs
         (marks, _) = Log.unseen Wording.unnamed Map.empty opening
-        logged = inOneGroup [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice), GameEvent.Drew (Drew.MkDrew S.alice 1)]
+        logged = inOneGroup [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice), GameEvent.Drew (Drew.MkDrew S.alice 1 False)]
         begun = opening {PlayerView.Type.begun = True, PlayerView.Type.witnessed = PlayerView.Type.witnessed opening <> logged}
         drawn = [Log.MkTurn 1 S.alice, Log.MkEvent Log.MkMajor (Text.pack "You draw a card.")]
     Spec.assertEqWith s "read on into turn 1" (snd (Log.unseen Wording.unnamed marks begun)) drawn

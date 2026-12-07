@@ -18,9 +18,11 @@ codec = Fields.object $ do
   player <- Fields.required "player" PlayerRelation.codec PlayerDrawsNthCard.player
   nth <- Fields.defaulted "nth" Nothing (Common.maybe Common.natural) PlayerDrawsNthCard.nth
   within <- Fields.defaulted "within" Nothing (Common.maybe StepBegins.codec) PlayerDrawsNthCard.within
+  exceptFirstInDrawStep <- Fields.defaulted "exceptFirstInDrawStep" False Common.boolean PlayerDrawsNthCard.exceptFirstInDrawStep
   pure
     PlayerDrawsNthCard.MkPlayerDrawsNthCard
       { PlayerDrawsNthCard.player = player,
         PlayerDrawsNthCard.nth = nth,
-        PlayerDrawsNthCard.within = within
+        PlayerDrawsNthCard.within = within,
+        PlayerDrawsNthCard.exceptFirstInDrawStep = exceptFirstInDrawStep
       }

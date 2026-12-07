@@ -6256,14 +6256,14 @@ drawCardSpentReturning kind settle spent pid = do
         -- already done its own work; nothing is left to do here and nothing is
         -- recorded.
         Nothing -> pure Nothing
-        Just drawer -> performDraw settle drawer
+        Just (drawer, drawn) -> performDraw settle (drawn == DrawKind.TurnBased drawer) drawer
 
 -- The draw itself, once CR 616.1's loop has left it standing. Split out so that
 -- rule 614.11's ordering is visible: the proposal above runs BEFORE the library
 -- is looked at, which is what makes a row apply "even if no cards could be drawn
 -- because there are no cards in the affected player's library".
-performDraw :: Settle.Settle -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
-performDraw settle pid = do
+performDraw :: Settle.Settle -> Bool -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
+performDraw settle turnBased pid = do
   gs <- State.get
   -- The top CARD (CR 121.1): a token shuffled in waits there for CR 704.5d (CR
   -- 111.7) and is no card. Proved by
@@ -6287,7 +6287,7 @@ performDraw settle pid = do
                 tallied = g {GameState.turn = (GameState.turn g) {TurnRegisters.drawsThisTurn = tally}}
              in -- The ordinal counts every running turn's draws (Turn.drawsThisTurn).
                 (Natural.length (Map.findWithDefault Seq.empty pid (Turn.drawsThisTurn tallied)), tallied)
-          State.modify' (Record.recordEvent (GameEvent.Drew (Drew.MkDrew pid nth)))
+          State.modify' (Record.recordEvent (GameEvent.Drew (Drew.MkDrew pid nth turnBased)))
           -- CR 121.8: drawn while a spell is being cast or an ability
           -- activated, the card is kept face down and any reveal waits for
           -- `turnUpKeptDraws`, which is handed the ordinal for the gate below.
