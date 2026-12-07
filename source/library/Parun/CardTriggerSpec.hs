@@ -84,7 +84,6 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Placement as Placement
 import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
@@ -1442,7 +1441,7 @@ matoyaTriggerSpec s registry =
           (bareBall, bare) <- scryBoardFor False 1
           let after = runBall S.alice ballId board
               baseline = runBall S.alice bareBall bare
-          Spec.assertBool s (elem (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Scry S.alice)) (S.eventsOf after)) "CR 701.22d the scry is an event"
+          Spec.assertBool s (elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 1)) (S.eventsOf after)) "CR 701.22d the scry is an event, of the one card looked at"
           Spec.assertEqWith s "Matoya drew the lone card" (S.handSize S.alice after) 1
           Spec.assertEqWith s "so alice's library is empty" (length (Game.zoneMembers Zone.Library S.alice after)) 0
           Spec.assertEqWith s "and without Matoya nothing was drawn" (S.handSize S.alice baseline) 0
@@ -1461,7 +1460,7 @@ matoyaTriggerSpec s registry =
           let after = runBall S.alice ballId board
               baseline = runBall S.alice bareBall bare
           Spec.assertEqWith s "CR 704.5b Matoya's draw off the empty library lost alice the game" (Game.stillPlaying after) [S.bob]
-          Spec.assertBool s (elem (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Scry S.alice)) (S.eventsOf after)) "CR 701.22d because the scry is still an event"
+          Spec.assertBool s (elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 0)) (S.eventsOf after)) "CR 701.22d because the scry is still an event, of no cards looked at"
           Spec.assertEqWith s "and without Matoya alice is still playing" (Game.stillPlaying baseline) [S.alice, S.bob]
 
 -- Feywild Trickster {2}{U} Creature -- Gnome Warlock 2/2, "Whenever you roll one

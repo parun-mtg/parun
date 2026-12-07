@@ -4900,7 +4900,7 @@ lifeChangedAmong direction events admits =
 -- PlayerAction.RollDice is a CountedAct only for a numbered die (CR 901.9d), so
 -- it is not here (Parun.Engine.Event.Binding.eventBindingSlotsSometimes).
 countedActions :: Set.Set PlayerAction.PlayerAction
-countedActions = Set.fromList [PlayerAction.Discover, PlayerAction.ScryToBottom]
+countedActions = Set.fromList [PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom]
 
 -- | CR 603.2: the Parun.Types.PlayerAction an event records, and who did it --
 -- GameEvent.PlayerActed's own, and a GameEvent.CountedAct's, which carries a

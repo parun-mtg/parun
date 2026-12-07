@@ -29,6 +29,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.Departure as Departure.Type
@@ -47,7 +48,6 @@ import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
@@ -717,7 +717,7 @@ spec s registry =
             let ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline k) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
                 library = Game.zoneMembers Zone.Library S.alice
                 after = S.runPure bottomAll (S.runPure bottomAll afterWindow Engine.runStep) Engine.runStep
-             in (library afterWindow, library after, filter (== GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Scry S.alice)) (S.eventsOf after))
+             in (library afterWindow, library after, filter (== GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 3)) (S.eventsOf after))
           (before, taken, scries) = upkeepWith 1
           (beforeDeclined, declined, noScries) = upkeepWith 0
       -- CR 400.7: a bottomed card is a new object, so the three leave the top by

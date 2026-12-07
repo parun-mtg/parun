@@ -8,7 +8,8 @@ module Parun.Types.PlayerAction where
 -- Parun.Types.TriggerCondition's PlayerActs. Each constructor's comment names
 -- the rule that places the moment of the act.
 data PlayerAction
-  = -- | CR 701.22d; CR 701.22b's scry 0 is none.
+  = -- | CR 701.22d; CR 701.22b's scry 0 is none. Recorded as
+    -- Parun.Types.GameEvent's CountedAct, carrying the cards looked at.
     Scry
   | -- | CR 701.25d; CR 701.25c's surveil 0 is none.
     Surveil
