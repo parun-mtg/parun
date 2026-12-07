@@ -3438,7 +3438,7 @@ details.pile[open] {
 }
 
 /* A tile flying to the zone chip it left for (page.js's fly), fixed where
-   the tile was, over everything, and gone once it lands. */
+   the tile was, over the board, and gone once it lands. */
 #app button.ghost {
   position: fixed;
   z-index: 20;
