@@ -30,6 +30,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
@@ -42,6 +43,8 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.ManaAdded as ManaAdded
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganDeclared as MulliganDeclared
@@ -761,6 +764,49 @@ spec s registry =
       Spec.assertEqWith s "CR 603.7g: alice's life total becomes 26" (S.lifeOf S.alice (upkeepWith 1)) (Just 26)
       Spec.assertEqWith s "and bob's is untouched" (S.lifeOf S.bob (upkeepWith 1)) (Just 20)
       Spec.assertEqWith s "declining the reveal leaves alice at 20" (S.lifeOf S.alice (upkeepWith 0)) (Just 20)
+    Spec.it s "CR 103.6: a revealed Chancellor of the Dross drains each opponent for 3 at the first upkeep, and declining drains nothing" $ do
+      -- 23 and 17 against the starting 20 each: the life lost is the life gained,
+      -- and the declined control, the same board with the answer alone changed,
+      -- leaves both at 20.
+      dross <- S.printingOf s registry "Chancellor of the Dross"
+      mountain <- S.printingOf s registry "Mountain"
+      let gs0 = chancellorGame dross mountain 20
+          upkeepWith k =
+            let ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline k) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
+             in throughFirstUpkeep afterWindow
+      Spec.assertEqWith s "CR 603.7g: alice gains 3" (S.lifeOf S.alice (upkeepWith 1)) (Just 23)
+      Spec.assertEqWith s "and bob loses 3" (S.lifeOf S.bob (upkeepWith 1)) (Just 17)
+      Spec.assertEqWith s "declining the reveal leaves alice at 20" (S.lifeOf S.alice (upkeepWith 0)) (Just 20)
+      Spec.assertEqWith s "and bob at 20" (S.lifeOf S.bob (upkeepWith 0)) (Just 20)
+    Spec.it s "CR 103.6: a revealed Chancellor of the Spires mills each opponent for seven at the first upkeep, and declining mills nothing" $ do
+      -- Seven off bob's library and none off alice's; the declined control, the
+      -- same board with the answer alone changed, mills no one.
+      spires <- S.printingOf s registry "Chancellor of the Spires"
+      mountain <- S.printingOf s registry "Mountain"
+      let gs0 = chancellorGame spires mountain 20
+          upkeepWith k =
+            let ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline k) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
+             in (afterWindow, throughFirstUpkeep afterWindow)
+          (windowTaken, taken) = upkeepWith 1
+          (windowDeclined, declined) = upkeepWith 0
+      Spec.assertEqWith s "CR 701.17a: bob's library is seven cards shorter" (libSize S.bob windowTaken - libSize S.bob taken) 7
+      Spec.assertEqWith s "and alice's is untouched" (libSize S.alice windowTaken - libSize S.alice taken) 0
+      Spec.assertEqWith s "declining the reveal mills bob's library by nothing" (libSize S.bob windowDeclined - libSize S.bob declined) 0
+    Spec.it s "CR 103.6: a revealed Chancellor of the Tangle adds {G} at the beginning of the first main phase, and declining adds nothing" $ do
+      -- The mana is observed as the event: it empties as the phase ends. Untap,
+      -- upkeep, draw and the first main phase are four steps.
+      tangle <- S.printingOf s registry "Chancellor of the Tangle"
+      mountain <- S.printingOf s registry "Mountain"
+      let gs0 = chancellorGame tangle mountain 20
+          addedFor k =
+            let ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline k) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
+                after = List.foldl' (\g _ -> S.runPure S.identityAnswer g Engine.runStep) afterWindow [1 :: Int .. 4]
+                manaFor event = case event of
+                  GameEvent.ManaAdded added | ManaAdded.player added == S.alice -> Set.toList (ManaAdded.mana added)
+                  _ -> []
+             in concatMap manaFor (S.eventsOf after)
+      Spec.assertEqWith s "CR 603.7g: one green mana is added for alice" (addedFor 1) [ManaType.Colored Color.Green]
+      Spec.assertEqWith s "declining the reveal adds none" (addedFor 0) []
     Spec.it s "CR 603.7b a revealed Chancellor of the Annex counters each opponent's first spell, and only that one" $ do
       -- Three seats, so "each opponent" is two: one arming per opponent, each a
       -- one-shot (CR 603.7b) watching that opponent's casts alone. Every Opt
