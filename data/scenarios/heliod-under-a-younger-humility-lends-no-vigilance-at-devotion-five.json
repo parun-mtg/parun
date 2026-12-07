@@ -5,9 +5,6 @@
       {
         "battlefield": [
           {
-            "card": "Humility"
-          },
-          {
             "card": "Glorious Anthem"
           },
           {
@@ -17,6 +14,9 @@
           {
             "card": "Heliod, God of the Sun",
             "label": "heliod"
+          },
+          {
+            "card": "Humility"
           }
         ],
         "library": [
@@ -67,8 +67,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 611.3a / 613.6: Heliod's clause is false at devotion five, so Humility's affected set reaches it as a creature and strips its vigilance grant",
-  "note": "Humility's {2}{W}{W}, Glorious Anthem's {1}{W}{W} and Heliod's {3}{W} make alice's devotion to white five; Heliod is the newest.",
+  "description": "CR 611.3a / 613.6: Heliod's clause is false at devotion five, so a younger Humility's affected set reaches it as a creature too, and the bears get no vigilance",
+  "note": "Humility's {2}{W}{W}, Glorious Anthem's {1}{W}{W} and Heliod's {3}{W} make alice's devotion to white five; Humility is the newest. Glorious Anthem's +1/+1 lands on Humility's 1/1, so Heliod is 2/2.",
   "timeline": [
     {
       "check": {
@@ -92,6 +92,18 @@
             "type": "Vigilance"
           },
           "object": "$bears"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$heliod",
+          "power": 2,
+          "toughness": 2
         }
       },
       "player": "alice",

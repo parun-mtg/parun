@@ -4304,8 +4304,10 @@ removerWaits cands gs =
 -- CR 611.3a: a part whose own clause is false is not in `gated`, so it neither
 -- removes nor shapes the board a remover's affected set is decided on (CR
 -- 613.6). Heliod at devotion five is a creature to Humility, as
--- heliod-under-a-younger-humility-lends-no-vigilance-at-devotion-five proves,
--- and a dormant remover is not one another waits for, as
+-- heliod-under-an-older-humility-lends-no-vigilance-at-devotion-five proves;
+-- a remover whose clause is true strips another object's lending ability, as
+-- goblin-king-lends-nothing-under-ray-of-frost-while-it-is-red proves; and a
+-- dormant remover is not one another waits for, as
 -- yixlid-jailer-under-ray-of-frost-while-it-is-not-red-keeps-think-twice-flashback-away
 -- proves.
 layerSixGate :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool, (ObjectId.ObjectId, Natural.Type.Natural) -> Bool)
