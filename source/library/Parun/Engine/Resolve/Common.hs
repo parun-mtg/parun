@@ -4371,9 +4371,11 @@ bindEarthbentLand resolving land gs =
 -- CR 608.2h: a lend of bound objects (LentCards.Bound) freezes the same way,
 -- its lenders the objects the resolution's slots name that its Filter
 -- matches, each read for its copiable values where it is or as it last
--- existed: Havengul Lich's rulings give it "the card as it existed in the
--- graveyard while that card is still a spell on the stack". The
--- havengul-lich-* scenarios prove it, a spell countered first included.
+-- existed, a spell as the card it was before it was cast (Game.castCardOf):
+-- Havengul Lich's rulings give it "the card as it existed in the graveyard
+-- while that card is still a spell on the stack", so an Adventure cast lends
+-- the creature's abilities (CR 716.4). The havengul-lich-* scenarios prove it,
+-- a spell countered first included.
 --
 -- CR 603.7 / 613.1f: each lent ability's arms carry the delayed ability their
 -- name means to the lender (Projection.carryingDelayed), so the receiver arms
@@ -4416,7 +4418,7 @@ expandGrant legal resolving controller source gs modification = case modificatio
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from among _ only loyalty extra)
     | Projection.freezesLend from ->
         let (lenders, lenderOf) = case from of
-              LentCards.Bound -> (Slots.matchingFromAmong legal resolving controller source gs among (Set.toAscList (Slots.effectTargetObjects (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)))), \oid -> Projection.textBoxSeed oid gs)
+              LentCards.Bound -> (Slots.matchingFromAmong legal resolving controller source gs among (Set.toAscList (Slots.effectTargetObjects (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)))), \oid -> Projection.textBoxSeed (Game.castCardOf oid gs) gs)
               _ -> (Slots.battlefieldMatching legal resolving controller source gs among, \oid -> Projection.project oid gs)
             named a = a {ActivatedAbility.name = Just (Binding.acquiredFrom resolving (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
             withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) oid gs (ActivatedAbility.modal a)}
