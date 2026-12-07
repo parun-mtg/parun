@@ -822,6 +822,15 @@ addObjectIn zone printing pid gs =
       settle obj = obj {Object.sickness = Sickness.Settled pid}
    in (oid, placed {GameState.objects = Map.adjust settle oid (GameState.objects placed)})
 
+-- CR 903.3: designate `oid`'s card as its owner's commander, by its identity --
+-- what Parun.Scenario does for a placement marked commander.
+designateCommander :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+designateCommander oid gs = case Game.lookupObject oid gs of
+  Just obj
+    | Just identity <- Object.identity obj ->
+        gs {GameState.players = Map.adjust (\p -> p {Player.commander = Set.insert identity (Player.commander p)}) (Object.owner obj) (GameState.players gs)}
+  _ -> gs
+
 -- Any printing, on the battlefield under pid's control, untapped and Settled.
 addPermanent :: Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 addPermanent = addObjectIn Zone.Battlefield

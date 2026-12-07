@@ -56,7 +56,6 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
@@ -2742,7 +2741,7 @@ judgmentOfAlexanderSpec s registry = Spec.describe s "Judgment of Alexander (CR 
     judgment <- S.printingOf s registry "Judgment of Alexander"
     let base = S.landsInPlay plains 3
         (commander, g1) = S.addPermanent jedit S.alice base
-        (wolf, g2) = S.addPermanent wolfPrinting S.bob (designateCommander commander g1)
+        (wolf, g2) = S.addPermanent wolfPrinting S.bob (S.designateCommander commander g1)
         (croc, g3) = S.addPermanent crocPrinting S.bob g2
         (g4, spellId) = S.handOne judgment g3
         shielded = PreventionSpec.castAndResolve S.identityAnswer g4 spellId
@@ -2758,15 +2757,6 @@ judgmentOfAlexanderSpec s registry = Spec.describe s "Judgment of Alexander (CR 
     Spec.assertEqWith s "and its 5 to the Crocodile" (S.damageOf croc after) (Just 5)
     Spec.assertEqWith s "from ONE trigger, the one application" resolvedTriggers 1
     Spec.assertEqWith s "alice took none of the 7" (S.lifeOf S.alice after) (Just 20)
-
--- CR 903.3: designate `oid`'s card as its owner's commander, by its identity --
--- what Parun.Scenario does for a placement marked commander.
-designateCommander :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-designateCommander oid gs = case Game.lookupObject oid gs of
-  Just obj
-    | Just identity <- Object.identity obj ->
-        gs {GameState.players = Map.adjust (\p -> p {Player.commander = Set.insert identity (Player.commander p)}) (Object.owner obj) (GameState.players gs)}
-  _ -> gs
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
