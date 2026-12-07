@@ -289,27 +289,7 @@
             "$ci1",
             "$ci2"
           ],
-          "object": "Second Guess",
-          "targets": [
-            "Benalish Knight"
-          ]
-        }
-      },
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "player": "carol",
-      "refuse": {
-        "Cast": {
-          "mana": [
-            "$ci1",
-            "$ci2"
-          ],
-          "object": "Second Guess",
-          "targets": [
-            "Ashcoat Bear"
-          ]
+          "object": "Second Guess"
         }
       },
       "step": "PrecombatMain",
