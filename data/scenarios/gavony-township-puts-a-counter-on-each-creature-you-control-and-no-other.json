@@ -94,7 +94,7 @@
     ]
   },
   "description": "Gavony Township's second ability puts a +1/+1 counter on each of alice's creatures, not on bob's or carol's, and not on the land",
-  "note": "CR 122.1a / 602.2: paying {2}{G}{W} and tapping, resolution puts one +1/+1 counter on every creature its controller controls; the land is not a creature (CR 205.2a), opposing creatures are excluded.",
+  "note": "CR 122.1a: paying {2}{G}{W} and tapping, resolution puts one +1/+1 counter on every creature its controller controls; the land is not a creature (CR 205.2a), opposing creatures are excluded.",
   "timeline": [
     {
       "turn": 1,

@@ -104,10 +104,6 @@
           "object": "$fox",
           "targets": [
             "$giant"
-          ],
-          "mana": [
-            null,
-            null
           ]
         }
       }
@@ -121,10 +117,6 @@
           "object": "$fox",
           "targets": [
             "$ring"
-          ],
-          "mana": [
-            null,
-            null
           ]
         }
       }
@@ -138,10 +130,6 @@
           "object": "$fox",
           "targets": [
             "$anthem"
-          ],
-          "mana": [
-            null,
-            null
           ]
         }
       }
