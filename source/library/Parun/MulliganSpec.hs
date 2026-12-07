@@ -24,6 +24,7 @@ import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Common as Resolve
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -300,6 +301,27 @@ takeOpeningThenDecline k p = case p of
     pure (if length seen < k then Maybe.listToMaybe candidates else Nothing)
   Prompt.DeclareMulligan {} -> pure MulliganDecision.Keep
   _ -> pure (S.identityAnswer p)
+
+-- Three seats: alice's library a Chancellor of the Annex on top, then `n`
+-- Plains; bob's and carol's `n` Islands each.
+annexGame :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
+annexGame annex plains island n =
+  let g0 = Setup.emptyGame S.threePlayers
+      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
+      withAlice = addMany plains S.alice n (addMany annex S.alice 1 g0)
+   in poolToLibrary S.carol (poolToLibrary S.bob (poolToLibrary S.alice (addMany island S.carol n (addMany island S.bob n withAlice))))
+
+-- `pid` casts `spell` holding priority, the cast's triggers are put on the
+-- stack (CR 117.5), and the stack is resolved until empty. Returns the stack
+-- as the triggers left it, before anything resolved, and the game after.
+castThenDrain :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ([ObjectId.ObjectId], GameState.GameState)
+castThenDrain pid spell gs =
+  let holding = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.priority = Just pid}}
+      placed = S.runPure S.identityAnswer holding (S.cast pid spell >> Engine.settleForPriority)
+      drain fuel g
+        | fuel <= (0 :: Int) || null (TurnRegisters.stack (GameState.turn g)) = g
+        | otherwise = drain (fuel - 1) (S.runPure S.identityAnswer g (Stack.resolveTop >> Engine.settleForPriority))
+   in (TurnRegisters.stack (GameState.turn placed), drain 10 placed)
 
 -- CR 103.8 / CR 502 / CR 503: the first turn's untap step and then its upkeep
 -- step, run whole through the engine so the upkeep's triggers are placed and
@@ -739,6 +761,34 @@ spec s registry =
       Spec.assertEqWith s "CR 603.7g: alice's life total becomes 26" (S.lifeOf S.alice (upkeepWith 1)) (Just 26)
       Spec.assertEqWith s "and bob's is untouched" (S.lifeOf S.bob (upkeepWith 1)) (Just 20)
       Spec.assertEqWith s "declining the reveal leaves alice at 20" (S.lifeOf S.alice (upkeepWith 0)) (Just 20)
+    Spec.it s "CR 603.7b a revealed Chancellor of the Annex counters each opponent's first spell, and only that one" $ do
+      -- Three seats, so "each opponent" is two: one arming per opponent, each a
+      -- one-shot (CR 603.7b) watching that opponent's casts alone. Every Opt
+      -- is cast off a lone untapped Island, so its caster can never pay the
+      -- {1} and the trigger counters whatever it watches; an Opt that resolves
+      -- draws, so the library is the observer. A single arming watching any
+      -- opponent counters bob's first and spares carol's; an arming that does
+      -- not end on firing counters bob's second.
+      annex <- S.printingOf s registry "Chancellor of the Annex"
+      plains <- S.printingOf s registry "Plains"
+      island <- S.printingOf s registry "Island"
+      opt <- S.printingOf s registry "Opt"
+      let gs0 = annexGame annex plains island 20
+          ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline 1) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob, S.carol])) []
+          (bobFirst, g1) = S.addHandCard opt S.bob afterWindow
+          (bobSecond, g2) = S.addHandCard opt S.bob g1
+          (carolFirst, g3) = S.addHandCard opt S.carol g2
+          (_, g4) = S.addPermanent island S.bob g3
+          (_, g5) = S.addPermanent island S.carol g4
+          (bobFirstStack, afterBobFirst) = castThenDrain S.bob bobFirst g5
+          (_, g6) = S.addPermanent island S.bob afterBobFirst
+          (bobSecondStack, afterBobSecond) = castThenDrain S.bob bobSecond g6
+          (carolFirstStack, afterCarolFirst) = castThenDrain S.carol carolFirst afterBobSecond
+      Spec.assertEqWith s "CR 701.20a: the card was revealed once" (revealedNames afterWindow) ["Chancellor of the Annex"]
+      Spec.assertEqWith s "CR 118.12a: bob's first Opt was countered, drawing nothing" (libSize S.bob afterBobFirst - libSize S.bob g5) 0
+      Spec.assertEqWith s "CR 603.7b: bob's second Opt resolved, drawing one" (libSize S.bob afterBobSecond - libSize S.bob g6) (-1)
+      Spec.assertEqWith s "CR 603.7b: carol's first Opt was countered too, drawing nothing" (libSize S.carol afterCarolFirst - libSize S.carol afterBobSecond) 0
+      Spec.assertEqWith s "a trigger rode each first Opt and none the second" (fmap length [bobFirstStack, bobSecondStack, carolFirstStack]) [2, 1, 2]
     Spec.it s "CR 103.6b: each card may be revealed this way only once" $ do
       -- The discriminating case. This interpreter would take the action TWICE,
       -- and the CR 103.5b window would let it (the Egret case above takes its
