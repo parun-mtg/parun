@@ -18,6 +18,10 @@
             "card": "Trespassing Souleater",
             "label": "trespassing",
             "ready": true
+          },
+          {
+            "card": "Immolating Souleater",
+            "label": "immolating"
           }
         ],
         "library": [
@@ -62,8 +66,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 107.4f, 119.4, 611.2a, 509.1b: Insatiable Souleater gains trample, Pestilent Souleater infect, and Trespassing Souleater can't be blocked, each for 2 life",
-  "note": "Bob's untapped Hill Giant could block, but bob is never asked to block Trespassing Souleater; three activations cost 6 life.",
+  "description": "CR 107.4f, 119.4, 611.2a, 509.1b: Insatiable Souleater gains trample, Pestilent Souleater infect, Trespassing Souleater can't be blocked, and Immolating Souleater gets +1/+0, each for 2 life",
+  "note": "Bob's untapped Hill Giant could block, but bob is never asked to block Trespassing Souleater; four activations cost 8 life.",
   "timeline": [
     {
       "check": {
@@ -142,6 +146,34 @@
       "turn": 1
     },
     {
+      "do": {
+        "Activate": {
+          "object": "$immolating"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$immolating",
+          "power": 2,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Keywords": {
           "count": 1,
@@ -172,7 +204,7 @@
     {
       "check": {
         "Life": {
-          "life": 14,
+          "life": 12,
           "player": "alice"
         }
       },
