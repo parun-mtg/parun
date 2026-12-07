@@ -541,9 +541,9 @@ rowNames oid gs kind row = case kind of
   StoredKind.Replacement -> Mentions.activeReplacementNames (searched oid) row
   StoredKind.DelayedTrigger -> Mentions.delayedTriggerNames (searched oid) row
   StoredKind.LaterPayment -> Mentions.activeLaterPaymentNames (searched oid) row
-  -- Names its source and the ability its recopy copies, neither a filter nor a
-  -- slot.
-  StoredKind.CopyCast -> Monoid.Any (ExilePlayPermission.source (ActiveCopyCast.permission row) == oid || ActiveCopyCast.ability row == oid)
+  -- Names its source, its granting resolution and the ability its recopy
+  -- copies, none a filter or a slot.
+  StoredKind.CopyCast -> Monoid.Any (ExilePlayPermission.source (ActiveCopyCast.permission row) == oid || ExilePlayPermission.resolution (ActiveCopyCast.permission row) == Just oid || ActiveCopyCast.ability row == oid)
   StoredKind.PendingPreventionRider -> Mentions.preventionNames (searched oid) row
   StoredKind.PendingReplacementEffect -> Mentions.pendingDamageEffectNames (searched oid) row
   StoredKind.PendingSkipEffect -> Mentions.pendingDamageEffectNames (searched oid) (PendingSkipEffect.pending row)

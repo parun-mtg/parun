@@ -167,6 +167,7 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
+import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.StackObjectKind as StackObjectKind
@@ -3586,9 +3587,13 @@ ownPlayPermission zones offered pid oid gs
 -- made under, one per distinguishable outcome, oldest first. Two differing only
 -- in WHICH grant's budget they spend are one where the two budgets have the
 -- same plays left over the same cards: Idol of Endurance activated twice.
+-- Likewise two differing only in which resolution granted them: one ability
+-- of one source armed the same delayed entries beside each (Havengul Lich
+-- activated twice). A regression fence: every card in data/cards/ granting a
+-- play beside arming a delayed ability does both in one ability (2026-12-07).
 heldOptions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ExilePlayPermission.ExilePlayPermission]
 heldOptions pid oid gs =
-  let unstamped permission = permission {ExilePlayPermission.budget = fmap (\budget -> budget {PlayBudget.granted = Timestamp.MkTimestamp 0}) (ExilePlayPermission.budget permission)}
+  let unstamped permission = permission {ExilePlayPermission.budget = fmap (\budget -> budget {PlayBudget.granted = Timestamp.MkTimestamp 0}) (ExilePlayPermission.budget permission), ExilePlayPermission.resolution = Nothing}
    in ListUtils.nubOrdOn unstamped (Expiry.openPermissions pid oid gs)
 
 -- CR 601.3: the board on which `oid` holds `permission` alone, or none where a
@@ -3891,12 +3896,19 @@ choosePlayPermission pid oid options =
 -- says the same of a land card played, and `playLand` calls this with the
 -- permanent as `new`.
 --
--- Scoped by the PERMISSION's source, which is rule 400.7h's "that effect" at the
--- granularity parun records: a row some other object installed keeps naming the
--- card, and correctly, since no rule lets it follow. Nothing for a cast the rules
--- themselves allowed (CR 601.3's first clause), where there is no granting effect
--- to have named anything, and for CR 608.2g's offer, which binds the spell
--- through Parun.Types.OfferCast's `slot` instead.
+-- Scoped to rule 400.7h's "that effect": a row some other object installed
+-- keeps naming the card, and correctly, since no rule lets it follow. A delayed
+-- entry follows only where the resolution that armed it
+-- (SourceChoices.resolution) granted the permission too, so of Havengul Lich's
+-- two activations on one card only the one the cast used finds the spell; the
+-- scenario havengul-lich-activated-twice-on-one-card-gains-the-abilities-once
+-- proves it. A floating replacement row records no resolution and follows by
+-- source alone, so one source's two grants on one card move both rows; the
+-- rows are alike there (Dire Fleet Daredevil's trigger copied), which makes it
+-- unobservable. Nothing for a cast the rules themselves allowed (CR 601.3's
+-- first clause), where there is no granting effect to have named anything, and
+-- for CR 608.2g's offer, which binds the spell through Parun.Types.OfferCast's
+-- `slot` instead.
 --
 -- Both captured environments the granting effect can leave behind are
 -- rewritten: the floating replacement store's, and a delayed triggered
@@ -3912,7 +3924,7 @@ followIntoSpell permission old new gs = case permission of
           | grantedBy (ActiveReplacement.source row) = Event.renameSlots old new row
           | otherwise = row
         followDelayed entry
-          | grantedBy (DelayedTrigger.source entry) =
+          | grantedBy (DelayedTrigger.source entry) && SourceChoices.resolution (DelayedTrigger.choices entry) == ExilePlayPermission.resolution granted =
               entry {DelayedTrigger.bindings = fmap (Binding.renameObject old new) (DelayedTrigger.bindings entry)}
           | otherwise = entry
      in gs

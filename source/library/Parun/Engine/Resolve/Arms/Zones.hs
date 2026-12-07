@@ -968,7 +968,10 @@ grantPlayFromExile resolving source controller legal (GrantPlayFromExile.MkGrant
                           ExilePlayPermission.budget = fmap (\allowance -> PlayBudget.MkPlayBudget allowance (Set.fromList targets) stamp) upTo,
                           -- CR 400.7h, carried from the opcode unread;
                           -- Parun.Engine.Cast.castGrantsOf acts on it.
-                          ExilePlayPermission.keywords = keywords
+                          ExilePlayPermission.keywords = keywords,
+                          -- CR 400.7h's "that effect": this resolution, the
+                          -- one whose delayed entries the cast's spell finds.
+                          ExilePlayPermission.resolution = Just resolving
                         }
                     -- CR 601.3: beside any permission the card already holds,
                     -- each grant being a permission of its own.

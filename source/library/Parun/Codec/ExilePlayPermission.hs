@@ -23,10 +23,10 @@ import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 -- | Every axis 'Fields.required', because none of them has a default the rules
 -- give: `spending` is CR 118.14's rider, `alternativeCost` is CR 118.9's,
 -- `increase` is CR 601.2f's, `landEnters` and `spellEnters` CR 614.1d's,
--- `budget` CR 601.3's count of plays left, `keywords` CR 400.7h's, and
--- `origin` is CR 716.3d's own question -- a permission written without any of them
--- would decode as a different permission rather than as an incomplete
--- one. The type's haddock argues each field. Unlike
+-- `budget` CR 601.3's count of plays left, `keywords` and `resolution` CR
+-- 400.7h's, and `origin` is CR 716.3d's own question -- a permission written
+-- without any of them would decode as a different permission rather than as an
+-- incomplete one. The type's haddock argues each field. Unlike
 -- Parun.Codec.GrantPlayFromExile's opcode, which elides its riders at their
 -- defaults, this is a whole game state's record of a permission already
 -- granted.
@@ -46,6 +46,7 @@ codec = Fields.object $ do
   spellEnters <- Fields.required "spellEnters" TapState.codec ExilePlayPermission.spellEnters
   budget <- Fields.required "budget" (Common.maybe PlayBudget.codec) ExilePlayPermission.budget
   keywords <- Fields.required "keywords" (Common.list Keyword.codec) ExilePlayPermission.keywords
+  resolution <- Fields.required "resolution" (Common.maybe ObjectId.codec) ExilePlayPermission.resolution
   pure
     ExilePlayPermission.MkExilePlayPermission
       { ExilePlayPermission.player = player,
@@ -61,5 +62,6 @@ codec = Fields.object $ do
         ExilePlayPermission.landEnters = landEnters,
         ExilePlayPermission.spellEnters = spellEnters,
         ExilePlayPermission.budget = budget,
-        ExilePlayPermission.keywords = keywords
+        ExilePlayPermission.keywords = keywords,
+        ExilePlayPermission.resolution = resolution
       }
