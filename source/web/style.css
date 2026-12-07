@@ -3387,6 +3387,54 @@ details.pile[open] {
   animation: enter 0.25s ease-out;
 }
 
+/* Arrows from a tile to what it targets, attacks or blocks (page.js's
+   drawPointers), over the board and under the bars and sheets. */
+#app > svg.pointers {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 30;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pointers path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.pointers marker path {
+  stroke: none;
+  opacity: 1;
+}
+
+.pointers .target {
+  stroke: var(--act);
+}
+
+.pointers marker.target path {
+  fill: var(--act);
+}
+
+.pointers .attack {
+  stroke: var(--danger);
+}
+
+.pointers marker.attack path {
+  fill: var(--danger);
+}
+
+.pointers .block {
+  stroke: var(--good);
+}
+
+.pointers marker.block path {
+  fill: var(--good);
+}
+
 /* A tile flying to the zone chip it left for (page.js's fly), fixed where
    the tile was, over everything, and gone once it lands. */
 #app button.ghost {

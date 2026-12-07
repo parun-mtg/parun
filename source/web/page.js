@@ -307,7 +307,7 @@ function idle() {
 // the patches, against its centre after, played back on `translate` over
 // the lift it has (a hand's playable tile). The keyed patches keep a tile's
 // node while it stays in its zone. One that changes zones is a new node,
-// whose data-from names the object it was (Parun.Web.Card.identity): it
+// whose data-from names the object it was (Parun.Web.Card.objectData): it
 // slides from where that object's tile was, over the board, morphing from
 // its size as a ghost of the old tile fades into its own, or grows from
 // the zone chip whose data-gave names it (Parun.Web.Card.traffic). One
@@ -443,6 +443,111 @@ function fly(element, place, width, height, target, scale, easing = "ease") {
   );
 }
 
+// Arrows from each tile to what it targets, attacks or blocks
+// (Parun.Web.Card.objectData), drawn over the board in a layer outside the
+// view's paths (at), and redrawn while the board moves: through each
+// view's slides, and on a scroll or a resize.
+const pointerKinds = [
+  ["data-targets", "target"],
+  ["data-attacks", "attack"],
+  ["data-blocks", "block"],
+];
+let pointerLayer = null;
+let pointersUntil = 0;
+let pointerFrame = 0;
+
+// What a token names, shown: an object's tile, or the pile it is hidden
+// in, or a seat by its name and life.
+function pointerEnd(token) {
+  const scope = root.firstChild;
+  if (!scope?.querySelector) return null;
+  const element = token.startsWith("p") ? scope.querySelector(`[data-seat-life="${token.slice(1)}"]`)?.closest(".who") : scope.querySelector(`[data-object="${token}"]`);
+  if (!element) return null;
+  if (centre(element)) return element;
+  const pile = element.closest("details")?.querySelector(":scope > summary");
+  return pile && centre(pile) ? pile : null;
+}
+
+// Where the line from the rect's centre toward the point leaves the rect.
+function rectEdge(rect, toward) {
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const dx = toward.x - x;
+  const dy = toward.y - y;
+  const t = Math.min(dx === 0 ? 1 : rect.width / 2 / Math.abs(dx), dy === 0 ? 1 : rect.height / 2 / Math.abs(dy), 1);
+  return { x: x + dx * t, y: y + dy * t };
+}
+
+function pointerLayerFor() {
+  if (pointerLayer?.isConnected) return pointerLayer;
+  pointerLayer = document.createElementNS(svgNamespace, "svg");
+  pointerLayer.classList.add("pointers");
+  pointerLayer.setAttribute("aria-hidden", "true");
+  const defs = document.createElementNS(svgNamespace, "defs");
+  for (const [, kind] of pointerKinds) {
+    const marker = document.createElementNS(svgNamespace, "marker");
+    for (const [name, value] of Object.entries({ id: `pointer-${kind}`, class: kind, viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "4", markerHeight: "4", orient: "auto-start-reverse" })) marker.setAttribute(name, value);
+    const head = document.createElementNS(svgNamespace, "path");
+    head.setAttribute("d", "M0 0L10 5L0 10Z");
+    marker.append(head);
+    defs.append(marker);
+  }
+  pointerLayer.append(defs);
+  root.append(pointerLayer);
+  return pointerLayer;
+}
+
+function drawPointers() {
+  const scope = root.firstChild;
+  const lines = [];
+  if (scope?.querySelectorAll) {
+    for (const [attribute, kind] of pointerKinds) {
+      for (const source of scope.querySelectorAll(`[${attribute}]`)) {
+        if (!centre(source)) continue;
+        const from = source.getBoundingClientRect();
+        for (const token of source.getAttribute(attribute).split(" ")) {
+          const end = pointerEnd(token);
+          if (end && end !== source) lines.push([kind, from, end.getBoundingClientRect()]);
+        }
+      }
+    }
+  }
+  if (lines.length === 0) {
+    pointerLayer?.remove();
+    pointerLayer = null;
+    return;
+  }
+  const layer = pointerLayerFor();
+  for (const old of layer.querySelectorAll(":scope > path")) old.remove();
+  for (const [kind, from, to] of lines) {
+    const toCentre = { x: to.left + to.width / 2, y: to.top + to.height / 2 };
+    const fromCentre = { x: from.left + from.width / 2, y: from.top + from.height / 2 };
+    const a = rectEdge(from, toCentre);
+    const b = rectEdge(to, fromCentre);
+    // A gentle bow, to one side of the straight line.
+    const bow = 0.18;
+    const c = { x: (a.x + b.x) / 2 - (b.y - a.y) * bow, y: (a.y + b.y) / 2 + (b.x - a.x) * bow };
+    const path = document.createElementNS(svgNamespace, "path");
+    path.setAttribute("class", kind);
+    path.setAttribute("d", `M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`);
+    path.setAttribute("marker-end", `url(#pointer-${kind})`);
+    layer.append(path);
+  }
+}
+
+// Redraws the arrows every frame for a while (a view's slides), then once.
+function followPointers(milliseconds) {
+  pointersUntil = Math.max(pointersUntil, performance.now() + milliseconds);
+  if (pointerFrame) return;
+  const step = () => {
+    drawPointers();
+    pointerFrame = performance.now() < pointersUntil ? requestAnimationFrame(step) : 0;
+  };
+  pointerFrame = requestAnimationFrame(step);
+}
+addEventListener("resize", () => followPointers(0));
+addEventListener("scroll", () => followPointers(0), { capture: true, passive: true });
+
 function apply(json) {
   idle();
   const { version, patches } = JSON.parse(json);
@@ -494,6 +599,7 @@ function apply(json) {
   playOn();
   tickClocks();
   slide(places);
+  followPointers(400);
   for (const element of arrived) {
     if (!element.isConnected) continue;
     if (element.hasAttribute("data-reveal")) element.scrollIntoView({ block: "nearest", behavior: "smooth" });

@@ -32,6 +32,7 @@ import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -103,7 +104,7 @@ tile naming view cue o = case ObjectView.characteristics o of
              )
           <> (Monad.guard (not (null (targetedBy view (ObjectView.object o)))) *> ["targeted"])
       )
-      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> peeking cue <> identity view o)
+      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> peeking cue <> objectData view o)
       [ Element.el "span" ["top"] [] $ [Element.el "span" ["name"] [] [Element.text (Wording.nameOf view o)]] <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
         -- Every tile has the same lines, each empty or cut short rather than
         -- moved or wrapped, so a row of them is one height.
@@ -112,13 +113,33 @@ tile naming view cue o = case ObjectView.characteristics o of
         Element.el "span" ["foot"] [] (states naming view o <> badges o <> stats o)
       ]
 
--- | The tile's object, and the one it was before a move the seat witnessed
--- (movedFrom), which page.js slides it from.
-identity :: PlayerView.PlayerView -> ObjectView.ObjectView -> [Attribute.Attribute msg]
-identity view o =
+-- | The tile's object and what page.js reads off it: the object it was
+-- before a move the seat witnessed (movedFrom), which it slides the tile
+-- from, and what it draws arrows to: what it targets (CR 115.1), attacks
+-- (CR 508.1b) or blocks (CR 509.1a), objects by id and players as "p" and
+-- their seat.
+objectData :: PlayerView.PlayerView -> ObjectView.ObjectView -> [Attribute.Attribute msg]
+objectData view o =
   let oid = ObjectView.object o
       number = Text.pack . show . ObjectId.unwrap
-   in Element.attr "data-object" (number oid) : foldMap (pure . Element.attr "data-from" . number) (movedFrom view oid)
+      player = Text.pack . ('p' :) . show . PlayerId.unwrap
+      listed name tokens = Monad.guard (not (null tokens)) *> [Element.attr name (Text.unwords tokens)]
+      aim r = case r of
+        Recipient.ToCreature x -> [number x]
+        Recipient.ToPlaneswalker x -> [number x]
+        Recipient.ToBattle x -> [number x]
+        Recipient.ToObject x -> [number x]
+        Recipient.ToPlayer p -> [player p]
+        Recipient.ToPile _ -> []
+      attacked t = case t of
+        AttackTarget.OfPlayer p -> player p
+        AttackTarget.OfPlaneswalker x -> number x
+        AttackTarget.OfBattle x -> number x
+   in Element.attr "data-object" (number oid)
+        : foldMap (pure . Element.attr "data-from" . number) (movedFrom view oid)
+          <> listed "data-targets" (concatMap aim (ObjectView.targets o))
+          <> listed "data-attacks" (foldMap (pure . attacked) (Map.lookup oid (PlayerView.attackers view)))
+          <> listed "data-blocks" (fmap number (Map.keys (Map.filter (Set.member oid) (PlayerView.blockers view))))
 
 -- | The object a move this turn or last left behind as this one (CR 400.7),
 -- where the seat witnessed it: the move's first departure and first arrival,
