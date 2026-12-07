@@ -591,10 +591,10 @@ data Filter keyword
     -- Aura card that could enchant it", the mirror of CanHostSubject above.
     -- Answered by Parun.Engine.Attach.attachableWithLastKnown, whose other half is
     -- CR 608.2h's last-known read of a host that has left the battlefield;
-    -- Parun.CardSpec rejects the atom outside a search's filter. WHICH object is
-    -- fixed is Parun.Types.Search.subject: the searching ability's own source
-    -- (Auratouched Mage) or a slot the resolution bound (Sovereigns of Lost
-    -- Alara's "that creature").
+    -- Parun.CardSpec rejects the atom outside a search's filter. WHICH object or
+    -- player is fixed is Parun.Types.Search.subject: the searching ability's own
+    -- source (Auratouched Mage) or a slot the resolution bound (Sovereigns of
+    -- Lost Alara's "that creature").
     CanAttachToSubject
   | -- | CR 303.4f / 303.4g: the candidate is an Aura that would have a legal object
     -- or player to enchant were it put onto the battlefield under some player.

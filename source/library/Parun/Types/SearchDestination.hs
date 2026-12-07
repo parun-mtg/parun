@@ -62,7 +62,7 @@ data SearchDestination
     BattlefieldAttachedOrHand
   | -- | Sovereigns of Lost Alara's "put it onto the battlefield attached to that
     -- creature", the arm above's first sentence with no "otherwise" printed
-    -- beside it.
+    -- beside it; Curse of Misfortunes' "attached to that player" too.
     --
     -- A separate arm and not BattlefieldAttachedOrHand with a flag: this card
     -- prints one sentence where that one prints two, and CR 609.3 is what decides

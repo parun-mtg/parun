@@ -5420,7 +5420,7 @@ data Framing
   | -- | CR 701.23's search filter, the one position whose evaluator supplies the
     -- object a CR 701.3a question can be asked ABOUT from the candidate's side:
     -- Parun.Engine.Resolve's Effect.Search arm overlays
-    -- Filter.View.canAttachToSubject with the object Parun.Types.Search.subject
+    -- Filter.View.canAttachToSubject with the object or player Parun.Types.Search.subject
     -- names -- the searching ability's own source, or a slot the resolution
     -- bound.
     --

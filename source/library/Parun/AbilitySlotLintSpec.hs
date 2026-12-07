@@ -141,6 +141,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
+import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
@@ -2346,6 +2347,23 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (grantedActivatorOffends resolving) "a resolving grant's activator naming opponents is rejected"
     Spec.assertBool s (grantedActivatorOffends static) "a static grant's activator naming you is rejected"
   -- CR 613.1f, swept over the pool. See resolvingTriggeredLendOffends.
+  Spec.it s "CR 608.2h no card writes a static lend of bound objects" $ do
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted staticBoundLendOffends . snd) pool)
+    Spec.assertBool s (any (CardSpec.anySurveyedOrMinted (any ((== LentCards.Bound) . CardAbilities.from) . resolvingLends) . snd) pool) "the pool has a resolving lend of bound objects"
+    Spec.assertEqWith s "no static lend lends bound objects" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The lint itself, on Koh, the Face Stealer's static lend doctored to lend
+  -- bound objects. Havengul Lich's resolving one is accepted.
+  Spec.it s "the lint itself catches a static lend of bound objects" $ do
+    koh <- S.printingOf s registry "Koh, the Face Stealer"
+    lich <- S.printingOf s registry "Havengul Lich"
+    let toBound modification = case modification of
+          Modification.GainCardAbilities lend -> Modification.GainCardAbilities lend {CardAbilities.from = LentCards.Bound}
+          _ -> modification
+        face = S.combinedFace koh
+    Spec.assertBool s (not (staticBoundLendOffends face)) "the real Koh, the Face Stealer is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace staticBoundLendOffends (Printing.card lich))) "the real Havengul Lich is accepted"
+    Spec.assertBool s (staticBoundLendOffends face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap toBound (StaticAbility.modifications a)}) (Face.staticAbilities face)}) "a static lend of bound objects is rejected"
+
   Spec.it s "CR 613.1f no card writes a resolving lend of triggered abilities" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted resolvingTriggeredLendOffends . snd) pool)
     Spec.assertBool s (any (CardSpec.anySurveyedOrMinted (not . null . resolvingLends) . snd) pool) "the pool has a resolving lend"
@@ -2366,6 +2384,19 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (resolvingTriggeredLendOffends face)) "the real Quicksilver Elemental is accepted"
     Spec.assertBool s (not (CardSpec.anyFace resolvingTriggeredLendOffends (Printing.card koh))) "the real Koh, the Face Stealer is accepted"
     Spec.assertBool s (resolvingTriggeredLendOffends face {Face.activatedAbilities = fmap doctor (Face.activatedAbilities face)}) "a resolving lend of triggered abilities is rejected"
+
+-- Unprinted: a static lend of bound objects (LentCards.Bound), which names no
+-- resolution's slots, so Parun.Engine.Projection lends nothing for it. Only a
+-- resolving lend reads them (Resolve.Common's expandGrant, Havengul Lich).
+staticBoundLendOffends :: Face.Face Card.Type.Card -> Bool
+staticBoundLendOffends face =
+  let printed = concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face)
+      granted = do
+        GrantedAbility.Static a <- concatMap CardSpec.modificationAbilities (CardSpec.grantedModifications face)
+        NonEmpty.toList (StaticAbility.modifications a)
+   in elem LentCards.Bound $ do
+        Modification.GainCardAbilities lend <- printed <> granted
+        pure (CardAbilities.from lend)
 
 -- CR 613.1f: Parun.Engine.Resolve.Common.expandGrant lends a resolving
 -- GainCardAbilities' activated abilities and keywords but no triggered
