@@ -26,6 +26,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Subtype as Subtype
@@ -37,9 +38,12 @@ deckOf = Game.sideDeckOf SideDeck.Attraction
 
 -- | CR 718.4 and the Unstable FAQ: does this player control a permanent of this
 -- subtype -- an Attraction for the roll to visit, a Contraption for the crank?
--- Read off the projection, the subtype being a characteristic.
+-- Read off the projection, the subtype being a characteristic, against one
+-- gather rather than one per permanent.
 controlsSubtype :: Subtype.Subtype -> PlayerId.PlayerId -> GameState.GameState -> Bool
-controlsSubtype subtype pid gs = any (\oid -> Set.member subtype (Projection.subtypesOf oid gs)) (Projection.controls pid gs)
+controlsSubtype subtype pid gs =
+  let cands = Projection.gather gs
+   in any (\oid -> Set.member subtype (PC.subtypes (Projection.projectFrom cands oid gs))) (Projection.controls pid gs)
 
 -- | CR 701.51b: move the top card of this player's Attraction deck onto the
 -- battlefield under their control. GameEvent.PlayerActed is recorded only when

@@ -3220,8 +3220,7 @@ conditionHolds cands gs =
               pure (k, c)
           )
       byLayer = Map.fromListWith (<>) (fmap (\c -> (gLowest c, [c])) (Map.elems reps))
-      solved = Map.Lazy.map settle byLayer
-      settled = Map.Lazy.map snd solved
+      settled = Map.Lazy.map settle byLayer
       settle peers =
         let ordered = inTimestampOrder peers
             unapplied = Map.fromList (fmap (\k -> (k, False)) (Maybe.mapMaybe gEffect ordered))
@@ -3249,7 +3248,7 @@ conditionHolds cands gs =
                           start = List.foldl' (\st c -> maybe st (\k -> Map.insert k False st) (gEffect c)) state members
                        in Either.fromRight (sweep members start) (settleFrom members start)
                in List.foldl' solve unapplied (Graph.stronglyConnComp graph)
-         in either (\visited -> (True, byComponent visited)) (\s -> (False, s)) (settleFrom ordered unapplied)
+         in either byComponent id (settleFrom ordered unapplied)
       inTimestampOrder = List.sortOn (\c -> (gTimestamp c, gEffect c))
       answerIn state c = maybe True (\k -> Map.findWithDefault True k state) (gEffect c)
       peerHolds c = answerIn (Map.Lazy.findWithDefault Map.empty (gLowest c) settled) c
@@ -3267,14 +3266,17 @@ conditionHolds cands gs =
                 | otherwise -> sameLayer c
             viewOf = viewAdmitting (View.controlGrants gs) (<= lowest) (filter lives others) gs
          in Condition.holds viewOf (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src) gs src
-      -- In a layer holding a loop, the asker takes its own answer, which a loop
-      -- applied in timestamp order need not share with a fresh read of its
-      -- peers'. Elsewhere the two agree, the answers being a fixed point.
-      asked src lowest own clause = List.find (\c -> gSource c == src && gLowest c == lowest && gClause c == Just clause && elem (gModification c) own) (Map.elems reps)
+      -- An asker whose clause the sweep settled takes that answer rather than
+      -- reading its peers again: in a layer holding a loop, one applied in
+      -- timestamp order need not match a fresh read, and elsewhere the two
+      -- agree, the answers being a fixed point. Matched on the same parts and
+      -- clause, so an asker the seed gathered differently reads afresh.
+      asked src lowest own clause = List.find (\c -> gSource c == src && gLowest c == lowest && gClause c == Just clause && sameParts own (effectModifications cands c)) (Map.elems reps)
+      sameParts xs ys = all (\x -> elem x ys) xs && all (\y -> elem y xs) ys
    in \src lowest own clause ->
-        let (looped, atLayer) = Map.Lazy.findWithDefault (False, Map.empty) lowest solved
-            loopAnswer = if looped then asked src lowest own clause >>= gEffect >>= (\k -> Map.lookup k atLayer) else Nothing
-         in Maybe.fromMaybe (holdsGiven (answerIn atLayer) src lowest own clause) loopAnswer
+        let atLayer = Map.Lazy.findWithDefault Map.empty lowest settled
+            settledAnswer = asked src lowest own clause >>= gEffect >>= (\k -> Map.lookup k atLayer)
+         in Maybe.fromMaybe (holdsGiven (answerIn atLayer) src lowest own clause) settledAnswer
 
 -- The modifications of every part of `c`'s effect (CR 613.6), `c`'s own first.
 effectModifications :: [Gathered] -> Gathered -> NonEmpty.NonEmpty Rewrite.Modification
