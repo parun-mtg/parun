@@ -10,6 +10,7 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.Recipient as Recipient
+import qualified Parun.Codec.Rounding as Rounding
 import qualified Parun.Codec.Scaling as Scaling
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -36,6 +37,7 @@ codec effectCodec =
       Arm.payload "PreventNext" Common.natural DamageRewrite.PreventNext (\x -> case x of DamageRewrite.PreventNext y -> Just y; _ -> Nothing),
       Arm.payload "PreventAllBut" Common.natural DamageRewrite.PreventAllBut (\x -> case x of DamageRewrite.PreventAllBut y -> Just y; _ -> Nothing),
       Arm.payload "PreventUpTo" Quantity.codec DamageRewrite.PreventUpTo (\x -> case x of DamageRewrite.PreventUpTo y -> Just y; _ -> Nothing),
+      Arm.payload "PreventHalf" Rounding.codec DamageRewrite.PreventHalf (\x -> case x of DamageRewrite.PreventHalf y -> Just y; _ -> Nothing),
       Arm.payload "Scale" Scaling.codec DamageRewrite.Scale (\x -> case x of DamageRewrite.Scale y -> Just y; _ -> Nothing),
       Arm.payload "Redirect" Recipient.codec DamageRewrite.Redirect (\x -> case x of DamageRewrite.Redirect y -> Just y; _ -> Nothing),
       Arm.payload "RedirectNext" redirectNext (uncurry DamageRewrite.RedirectNext) (\x -> case x of DamageRewrite.RedirectNext n y -> Just (n, y); _ -> Nothing),
@@ -63,6 +65,7 @@ tagOf x = case x of
   DamageRewrite.PreventNext {} -> "PreventNext"
   DamageRewrite.PreventAllBut {} -> "PreventAllBut"
   DamageRewrite.PreventUpTo {} -> "PreventUpTo"
+  DamageRewrite.PreventHalf {} -> "PreventHalf"
   DamageRewrite.Scale {} -> "Scale"
   DamageRewrite.Redirect {} -> "Redirect"
   DamageRewrite.RedirectNext {} -> "RedirectNext"

@@ -1513,6 +1513,7 @@ nextDamageInstance resolving source controller legal chosen (NextDamageInstance.
         -- "prevent all but 1 of that damage". Uses.Once still makes it the NEXT
         -- instance.
         NextDamageOutcome.PreventedAllBut surviving -> DamageRewrite.PreventAllBut surviving
+        NextDamageOutcome.PreventedHalf rounding -> DamageRewrite.PreventHalf rounding
         NextDamageOutcome.AlsoToSourceController -> DamageRewrite.AlsoToSourceController
       install shields = State.modify' (\g0 -> List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind rewrite Uses.Once rider printedSource describedRecipient) g0 shields)
   case direction of

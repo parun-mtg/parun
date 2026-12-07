@@ -5102,6 +5102,7 @@ damageRewriteFilters rewrite = case rewrite of
   DamageRewrite.PreventRemovingCounters _ -> []
   DamageRewrite.PreventNext _ -> []
   DamageRewrite.PreventAllBut _ -> []
+  DamageRewrite.PreventHalf _ -> []
   DamageRewrite.PreventUpTo quantity -> quantityFilters quantity
   DamageRewrite.Scale scaling -> scalingFilters scaling
   -- CR 614.1a's instead-effects hold no Filter of their own; the ones inside

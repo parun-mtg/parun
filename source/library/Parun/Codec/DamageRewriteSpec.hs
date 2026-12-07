@@ -21,6 +21,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.SlotName as SlotName
 
@@ -74,6 +75,13 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.PreventUpTo (Quantity.Literal 1))
       " {\"type\":\"PreventUpTo\",\"value\":{\"type\":\"Literal\",\"value\":1}} "
+  -- CR 615.1a / 107.1a: Gisela, Blade of Goldnight's half, rounded up.
+  Spec.it s "PreventHalf" $
+    Common.assertCodec
+      s
+      (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (DamageRewrite.PreventHalf Rounding.Up)
+      " {\"type\":\"PreventHalf\",\"value\":\"Up\"} "
   -- CR 614.1a: a flat instead-amount.
   Spec.it s "Scale, Exactly" $
     Common.assertCodec
