@@ -631,11 +631,11 @@ continuousNames oid gs row = case row of
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.modificationNames (unread oid) (Mentions.grantedAbilityNames (unread oid) (const mempty)) modification) || affectedNames oid source gs affected
 
 -- CR 707.2: the snapshot is copiable values, which hold printed text and no
--- runtime id, exactly as a printed card does.
+-- runtime id but a copied token's creator (CR 201.5a, textNames).
 copyNames :: ObjectId.ObjectId -> ActiveCopy.ActiveCopy -> Bool
 copyNames oid row = case row of
-  ActiveCopy.MkActiveCopy source _timestamp expiry covers _snapshot _turned _up ->
-    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || case covers of
+  ActiveCopy.MkActiveCopy source _timestamp expiry covers snapshot turned up ->
+    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || any (Monoid.getAny . Mentions.projectedCharacteristicsNames (idOnly oid)) (snapshot : Maybe.catMaybes [turned, up]) || case covers of
       CopyCoverage.These copied -> Set.member oid copied
       CopyCoverage.SourceHost overtaken -> Map.member oid overtaken
       CopyCoverage.Attachment host -> oid == host
@@ -943,11 +943,13 @@ attackedLastTurnNames oid entry = case entry of
 
 -- Whether any OTHER object names this one: an Aura or Equipment attached to it,
 -- which Object.attachedTo stores on the rider rather than on the host, an emblem
--- it created (CR 607.1d, Object.creator), a spell or ability on the stack that
+-- it created (CR 607.1d, Object.creator), an object whose text names it as a
+-- token's creator (CR 201.5a, textNames), a spell or ability on the stack that
 -- took it as a target (CR 601.2c) or that named it as something an instruction
 -- produced, and a spell whose gift promise is for the instance it grants (CR
 -- 702.174a, Parun.Types.KeywordInstance). Binding's other three fields carry no
--- object -- an amount, a Seq of mode indices, and a copiable-values snapshot.
+-- object -- an amount, a Seq of mode indices, and a copiable-values snapshot,
+-- but for a copied token's creator, which textNames reads off the stamp.
 --
 -- The promise arm is a REGRESSION FENCE: the one elision asking this is a mana
 -- source's (Cost.chooseSource), and no board in the suite taps one of two
@@ -982,9 +984,28 @@ namedByAnother oid gs =
                  || any (Monoid.getAny . Mentions.playerChoiceNames (unread oid)) (foldMap Map.keys (Object.chosenPlayers obj))
                  || any (Set.member oid) (Object.chosenObjects obj)
                  || Object.creator obj == Just oid
+                 || textNames oid gs obj
              )
    in any names (Map.toList (GameState.objects gs))
         || any (\lk -> (LastKnown.host lk >>= Recipient.objectOf) == Just oid) (Snapshots.lastKnown (GameState.snapshots gs))
+
+-- CR 201.5a: whether an object's text names this object as the creator of a
+-- token, baked in by id (Projection.bakeCreator): a token's own, or copiable
+-- values copied from one (CR 707.2, Game.copyStampOf). Only the id is asked
+-- after: the text's slot and history reads are the object's own, compared
+-- through its projection. Parun.ManaSourceSpec's "CR 201.5a / 601.2g an Elf a
+-- token's text names as its creator is a candidate of its own" proves the
+-- token half; the copy half, and copyNames' snapshot, are regression fences.
+textNames :: ObjectId.ObjectId -> GameState.GameState -> Object.Object -> Bool
+textNames oid gs obj =
+  let printed = case Object.source obj of
+        Source.OfToken printing -> any (Monoid.getAny . Mentions.cardNames (idOnly oid)) (Game.cardOfPrinting printing gs)
+        _ -> False
+   in printed || any (Monoid.getAny . Mentions.projectedCharacteristicsNames (idOnly oid)) (Game.copyStampOf obj)
+
+-- The question asked of text: only an id it holds outright names the object.
+idOnly :: ObjectId.ObjectId -> Mentions.Asking Monoid.Any
+idOnly oid = (unread oid) {Mentions.context = mempty, Mentions.keyed = mempty}
 
 -- Whether one slot's binding names this object.
 bindingNames :: ObjectId.ObjectId -> Binding.Binding -> Bool

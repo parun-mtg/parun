@@ -22,6 +22,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -64,6 +65,7 @@ import qualified Parun.Types.BecameBlocking as BecameBlocking
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.BlockProducer as BlockProducer
+import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
@@ -1638,6 +1640,22 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
       "and the three Elves project identically, power, toughness and abilities alike"
       (fmap (\oid -> (S.powerToughnessOf oid board, length (Projection.triggeredAbilitiesOf oid board))) (NonEmpty.toList elves))
       (replicate 3 (Just (1, 1), 0))
+    Spec.assertBool s paid "the {G} was paid"
+    Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
+
+  -- CR 201.5a: Gutter Grime's Ooze names its creator in its own text
+  -- (Projection.bakeCreator), so the Elf it names -- standing in for a creator
+  -- that is a mana source -- is a candidate of its own, and nothing on the Elf
+  -- itself says so. This turns Parun.Engine.Interchangeable's textNames
+  -- from a regression fence into a proved behaviour.
+  Spec.it s "CR 201.5a / 601.2g an Elf a token's text names as its creator is a candidate of its own" $ do
+    elf <- S.printingOf s registry "Llanowar Elves"
+    grime <- S.printingOf s registry "Gutter Grime"
+    let (elves, plain) = elfBoard elf 3
+        ooze = (Printing.card grime) {Card.Type.faces = NonEmpty.fromList (CardSpec.mintedFaces (S.combinedFace grime))}
+        (_, board) = S.addToken (Projection.bakeCreator (NonEmpty.head elves) ooze) S.alice plain
+        (offers, paid, after) = greenWindow board
+    Spec.assertEqWith s "asked once, with the named Elf beside the two that are alike" (fmap length offers) [2]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
