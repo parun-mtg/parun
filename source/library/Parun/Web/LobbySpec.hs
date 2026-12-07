@@ -514,7 +514,26 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       let shown = Html.toText (Lobby.view (name 2 "jo" (name 0 "Maya" table)))
           avatars = fmap (Text.takeWhile (/= '<')) (drop 1 (Text.Extra.splitOn ('<' :| "span class=\"avatar\">") shown))
       Spec.assertEqWith s "avatars" (take 4 avatars) (fmap Text.pack ["M", "", "J", "4"])
-      Spec.assertBool s (Text.isInfixOf (Text.pack "<datalist id=\"seat-names\">") shown) "the list offered"
+    Spec.it s "offers a seat's listed names as a visible menu, and a box below it for one typed here" $ do
+      let shown = Html.toText (Lobby.view (name 2 "jo" (name 0 "Maya" table)))
+          has = flip Text.isInfixOf shown . Text.pack
+      Spec.assertBool s (has "<select class=\"seat-name-menu\" id=\"seat-name-0\"><option value=\"\">Choose a name</option><option value=\"Aaron\">Aaron</option>") "the menu, its placeholder first"
+      Spec.assertBool s (has "<option value=\"Maya\" selected=\"\">Maya</option>") "the listed name picked"
+      Spec.assertBool s (has "<select class=\"seat-name-menu\" id=\"seat-name-2\"><option value=\"\" selected=\"\">Typed name</option>") "a typed name picks none"
+      Spec.assertBool s (has "id=\"seat-name-2-typed\"") "the box"
+      Spec.assertBool s (has "value=\"jo\"") "the typed name in its box"
+      Spec.assertBool s (has "placeholder=\"Or type one (this device only)\"") "the box says a typed name stays here"
+      Spec.assertBool s (not (has "<datalist")) "no hidden list"
+    Spec.it s "names a seat listed from its menu and typed from its box" $ do
+      let page = Lobby.view table
+          via prefix typed = do
+            path <- Html.search (Text.isPrefixOf (Text.pack prefix) . Html.toText) page
+            event <- Html.handler (Text.pack "change") path page
+            pure (take 1 (Lobby.seatNames (Lobby.update event (Text.pack typed) table)))
+      Spec.assertEqWith s "picked" (via "<select class=\"seat-name-menu\" id=\"seat-name-0\"" "Maya") (Just [listed "Maya"])
+      Spec.assertEqWith s "typed" (via "<input class=\"seat-name-input\" id=\"seat-name-0-typed\"" "Jo") (Just [Just (Name.MkTyped (Text.pack "Jo"))])
+      Spec.assertEqWith s "a listed name typed" (via "<input class=\"seat-name-input\" id=\"seat-name-0-typed\"" "Maya") (Just [listed "Maya"])
+      Spec.assertEqWith s "the menu's placeholder unnames" (via "<select class=\"seat-name-menu\" id=\"seat-name-0\"" "") (Just [Nothing])
 
   Spec.describe s "pairing" $ do
     Spec.it s "offers a Limited deck the decks naming no format that a Limited game takes" $ do
@@ -795,7 +814,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
         Spec.assertEqWith s "labelled, an unnamed seat by its number" (Lobby.seatLabels named) (fmap Text.pack ["Player 1", "Maya", "Jo", "Player 4"])
         Spec.assertEqWith s "an invited seat unnamed" (Lobby.seatNames (name 0 "Ben" (set (Lobby.MkFill 0) "invited" named))) [Nothing, listed "Maya", typedName "Jo", Nothing]
         Spec.assertEqWith s "a field for each seat named here" (fmap (\y -> has y named) ["id=\"seat-name-0\"", "id=\"seat-name-1\"", "id=\"seat-name-2\"", "id=\"seat-name-3\""]) [False, True, True, False]
-        Spec.assertEqWith s "the field" (changed "<input class=\"seat-name-input\" id=\"seat-name-2\"" named) (Just (Lobby.MkName 2))
+        Spec.assertEqWith s "the field" (changed "<select class=\"seat-name-menu\" id=\"seat-name-2\"" named, changed "<input class=\"seat-name-input\" id=\"seat-name-2-typed\"" named) (Just (Lobby.MkName 2), Just (Lobby.MkName 2))
         Spec.assertEqWith s "the seat by its name, its avatar its initial" (fmap (\y -> has y named) ["<strong class=\"seat-name\">Maya</strong>", "<span class=\"avatar\">M</span>", "<strong class=\"seat-name\">Jo</strong>", "aria-label=\"Take Jo\""]) [True, True, True, True]
 
       Spec.it s "draws each bot and the goldfish a listed name no other seat holds, once" $ do

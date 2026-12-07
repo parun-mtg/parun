@@ -1515,8 +1515,7 @@ playOnView lobby table =
    in Element.el "main" ["lobby", "new-game", "play-on"] [] . pure . Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
         [ Element.el "h1" [] [] [Element.string "Play on"],
           Element.el "p" ["muted"] [] [Element.string "From the replay's position, each seat with the deck it had there."],
-          Element.el "span" ["eyebrow"] [] [Element.string "At the table"],
-          nameList
+          Element.el "span" ["eyebrow"] [] [Element.string "At the table"]
         ]
           <> List.intersperse (Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]) (zipWith seat [0 ..] (places table))
           <> [ Element.el "fieldset" ["game-options"] [] [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"], clockMenu lobby],
@@ -1612,7 +1611,6 @@ seatsView lobby =
    in Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
         [ Element.el "h1" [] [] [Element.string "New game"],
           Element.el "span" ["eyebrow"] [] [Element.string "At the table"],
-          nameList,
           seat MkMine (avatarOf 0 (Element.string "Y")) (mine lobby) (nameField 0 : teamMenu 0) []
         ]
           <> concat
@@ -1867,35 +1865,44 @@ inviteView called i label avatar invite extra =
       <> inviteSteps i invite
       <> (Monad.guard (not (null extra)) *> [Element.el "div" ["seat-actions"] [] extra])
 
--- | The names a seat may pick (Parun.Web.Name.roster), which each
--- 'seatNameField' offers.
-nameList :: Html.Html msg
-nameList = Element.el "datalist" [] [Element.attr "id" (Text.pack "seat-names")] (fmap (\name -> Element.el "option" [] [Element.attr "value" name] []) Name.roster)
-
--- | The box a seat's name is picked from 'nameList' or typed in, its field's
--- id, the event its change sends and the name it holds.
+-- | A seat's name field: a menu of the names it may pick
+-- (Parun.Web.Name.roster) and, below it, a box for one typed, which shows
+-- only on this device; its id, the event either's change sends and the name
+-- it holds.
 seatNameField :: String -> msg -> Maybe Name.Name -> Html.Html msg
 seatNameField field event current =
-  Element.el
-    "div"
-    ["seat-name-field"]
-    []
-    [ Element.el "label" [] [Element.attr "for" (Text.pack field)] [Element.string "Name"],
-      Element.el
-        "input"
-        ["seat-name-input"]
-        [ Element.attr "id" (Text.pack field),
-          Element.attr "type" (Text.pack "text"),
-          Element.attr "list" (Text.pack "seat-names"),
-          Element.attr "autocomplete" (Text.pack "off"),
-          Element.attr "spellcheck" (Text.pack "false"),
-          Element.attr "maxlength" (Text.pack (show Name.longest)),
-          Element.attr "placeholder" (Text.pack "Pick or type a name"),
-          Element.attr "value" (maybe Text.empty Name.text current),
-          Element.on "change" event
-        ]
+  let picked = case current of
+        Just (Name.MkListed t) -> Just t
+        _ -> Nothing
+      typed = case current of
+        Just (Name.MkTyped t) -> t
+        _ -> Text.empty
+      option value label = Element.el "option" [] ([Element.attr "value" value] <> (Monad.guard (picked == Just value || (Maybe.isNothing picked && Text.null value)) *> [Element.attr "selected" Text.empty])) [Element.text label]
+   in Element.el
+        "div"
+        ["seat-name-field"]
         []
-    ]
+        [ Element.el "label" [] [Element.attr "for" (Text.pack field)] [Element.string "Name"],
+          Element.el
+            "select"
+            ["seat-name-menu"]
+            [Element.attr "id" (Text.pack field), Element.on "change" event]
+            (option Text.empty (Text.pack (if Text.null typed then "Choose a name" else "Typed name")) : fmap (\name -> option name name) Name.roster),
+          Element.el
+            "input"
+            ["seat-name-input"]
+            [ Element.attr "id" (Text.pack (field <> "-typed")),
+              Element.attr "type" (Text.pack "text"),
+              Element.attr "aria-label" (Text.pack "Or type a name, shown only on this device"),
+              Element.attr "autocomplete" (Text.pack "off"),
+              Element.attr "spellcheck" (Text.pack "false"),
+              Element.attr "maxlength" (Text.pack (show Name.longest)),
+              Element.attr "placeholder" (Text.pack "Or type one (this device only)"),
+              Element.attr "value" typed,
+              Element.on "change" event
+            ]
+            []
+        ]
 
 -- | How invite `i` connects, until it does: the link to send, the box the
 -- reply code goes in, and Connect; why the connection failed or ended; and
