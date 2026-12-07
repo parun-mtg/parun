@@ -245,8 +245,7 @@ paying tapped request =
           Just (R.Number i)
         "AnnounceHybridHalf" -> do
           shown <- Request.view request
-          let outer = tapped >>= \asked -> fmap (\v -> (v, Question.offer (Request.question asked))) (Request.view asked)
-          Offer.hybridHalf shown outer (Maybe.fromMaybe (Question.seat question) (Question.for question)) offer
+          Offer.hybridHalf shown (fmap (Question.offer . Request.question) tapped) offer
         _ -> auto request
 
 -- | A reply the seat is never asked for: the hotseat never concedes unasked

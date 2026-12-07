@@ -1209,16 +1209,18 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (all tapped others) "auto taps the three other Forests"
     Spec.assertBool s (not (tapped aimed)) "and not the Forest Overgrowth will enchant"
 
-  Spec.it s "CR 601.2b paying automatically announces Sunken Ruins' hybrid half itself" $ do
+  Spec.it s "CR 601.2b paying automatically announces Sunken Ruins' hybrid half itself, sparing the mana its spell needs" $ do
     ruins <- S.printingOf s registry "Sunken Ruins"
     swamp <- S.printingOf s registry "Swamp"
-    dandan <- S.printingOf s registry "Dandân"
+    djinn <- S.printingOf s registry "Tempest Djinn"
     let (filterLand, g0) = S.addPermanent ruins S.alice (Setup.emptyGame S.bothPlayers)
-        (_, g1) = S.addPermanent swamp S.alice g0
-        -- The hotseat at the auto level (Parun.Browser.Hotseat.exchange):
-        -- what it answers unasked, else auto's next step given the source
-        -- question it last answered, which a question auto leaves to the seat
-        -- forgets; each question the seat is left is noted.
+        (land, g1) = S.addPermanent swamp S.alice g0
+        blue = ManaType.Colored Color.Blue
+        black = ManaType.Colored Color.Black
+        -- The hotseat at the auto level (Parun.Browser.Hotseat.exchange): what
+        -- it answers unasked, else auto's next step given the source question
+        -- it last answered, forgotten at a question auto leaves to the seat;
+        -- each such question is noted, and the answer identityAnswer's.
         hotseat :: Asked.Asked GameState.GameState r -> State.State (Maybe Request.Request, [Text.Text]) r
         hotseat question = do
           let prompt = Asked.prompt question
@@ -1234,16 +1236,23 @@ spec s registry = Spec.describe s "WebQuestion" $ do
                 (_, "ChooseManaSource") -> (Just request, asked)
                 _ -> (tapped, asked)
               case reply >>= either (const Nothing) Just . Protocol.decodeAnswer prompt of
-                Just answered -> State.modify (fmap (<> [Text.pack "ok:" <> kind <> Text.pack (show reply)])) *> pure answered
-                Nothing -> State.modify (fmap (<> [kind])) *> pure (S.identityAnswer prompt)
-        cast pool = do
-          let (board, card) = S.handOne dandan (Mana.setPool S.alice (Mana.Type.MkMana (fmap ManaSourceSpec.plainOf pool)) g1)
-              ((_, paid), (_, asked)) = State.runState (Engine.runGameAsked hotseat board (S.cast S.alice card)) (Nothing, [])
-          pure (asked, paid, card)
-    (asked, paid, card) <- cast []
-    Spec.assertEqWith s "nothing asked" asked []
-    Spec.assertEqWith s "Dandân cast" (TurnRegisters.stack (GameState.turn paid)) [card]
-    Spec.assertEqWith s "the filter tapped" (fmap Object.tapped (Game.lookupObject filterLand paid)) (Just TapState.Tapped)
+                Just r -> pure r
+                Nothing -> S.identityAnswer prompt <$ State.modify (fmap (<> [kind]))
+        cast board pool =
+          let (gs, card) = S.handOne djinn (Mana.setPool S.alice (Mana.Type.MkMana (fmap ManaSourceSpec.plainOf pool)) board)
+              ((_, paid), (_, asked)) = State.runState (Engine.runGameAsked hotseat gs (S.cast S.alice card)) (Nothing, [])
+           in (asked, length (TurnRegisters.stack (GameState.turn paid)) == 1 && Maybe.isNothing (Game.lookupObject card paid), fmap Object.tapped . flip Game.lookupObject paid)
+        -- {U} floats and the Swamp makes {B}: {U} is the Djinn's, so {B}.
+        (fromSwamp, castFromSwamp, tappedFromSwamp) = cast g1 [blue]
+        -- {U}{B} float: {U} is the Djinn's and {B} spare.
+        (fromPool, castFromPool, tappedFromPool) = cast g0 [blue, black]
+    Spec.assertEqWith s "nothing asked with a Swamp" fromSwamp []
+    Spec.assertBool s castFromSwamp "the Djinn cast with a Swamp"
+    Spec.assertEqWith s "the Swamp paid the filter" (fmap tappedFromSwamp [filterLand, land]) [Just TapState.Tapped, Just TapState.Tapped]
+    Spec.assertEqWith s "nothing asked from the pool" fromPool []
+    Spec.assertBool s castFromPool "the Djinn cast from the pool"
+    Spec.assertEqWith s "the filter tapped" (tappedFromPool filterLand) (Just TapState.Tapped)
+
   Spec.it s "CR 601.2g a payment's heading names what the pool leaves owed once some is paid" $ do
     mountain <- S.printingOf s registry "Mountain"
     let (land, g0) = S.addPermanent mountain S.alice (Setup.emptyGame S.bothPlayers)

@@ -403,18 +403,15 @@ owing view offer =
             generic = sum (Either.lefts owed)
         pure (colored, generic - min generic (Natural.length unspent))
 
--- | CR 601.2b: the half of a hybrid symbol auto announces for `payer`, given
--- the source question it last answered: one the payer's pool holds, else one
--- that payment does not still owe (owing), so the mana it needs is left to
--- pay it, else the first offered.
-hybridHalf :: PlayerView.PlayerView -> Maybe (PlayerView.PlayerView, R.Reply) -> PlayerId.PlayerId -> R.Reply -> Maybe R.Reply
-hybridHalf view tapped payer offer = do
+-- | CR 601.2b: the half of a hybrid symbol auto announces, given the source
+-- question it last answered: one that payment does not still owe (owing),
+-- leaving the mana it needs to pay it, else the first offered.
+hybridHalf :: PlayerView.PlayerView -> Maybe R.Reply -> R.Reply -> Maybe R.Reply
+hybridHalf view outer offer = do
   halves <- Protocol.field "options" offer >>= Protocol.arrayOf
-  let typed = Maybe.mapMaybe (\half -> fmap (\t -> (t, half)) (decoded Codec.ManaType.codec half)) halves
-      pool = foldMap (fmap ManaUnit.manaType . Mana.unwrap . SeatView.manaPool) (List.find ((== payer) . SeatView.player) (PlayerView.seats view))
-      owed = maybe [] fst (tapped >>= uncurry owing)
-      first p = fmap snd (List.find (p . fst) typed)
-  Monad.msum [first (`elem` pool), first (`notElem` owed), Maybe.listToMaybe halves]
+  let owed = foldMap fst (outer >>= owing view)
+      spared half = maybe False (\t -> notElem t owed) (decoded Codec.ManaType.codec half)
+  Monad.mplus (List.find spared halves) (Maybe.listToMaybe halves)
 
 -- | The seat of a payment offer's payer.
 payerSeat :: PlayerView.PlayerView -> R.Reply -> Maybe SeatView.SeatView
