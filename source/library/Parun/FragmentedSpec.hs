@@ -393,6 +393,15 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     -- alice's second cast is refused.
     Spec.assertEqWith s "CR 733.3 Ephara leaves alice's repeated cast refused" (fmap fst (blinkCasts spirit omniscience (Just ephara))) [True, False]
 
+  Spec.it s "a spell's place among the turn's casts keeps a loop that casts it distinct" $ do
+    spirit <- S.printingOf s registry "Blinking Spirit"
+    omniscience <- S.printingOf s registry "Omniscience"
+    guess <- S.printingOf s registry "Second Guess"
+    -- The same loop, with Second Guess in bob's library: it can counter only
+    -- the turn's second spell (CR 601.2i), so the second cast is not the
+    -- first's state and alice keeps casting until her budget runs out.
+    Spec.assertEqWith s "CR 733.3 Second Guess keeps every cast" (blinkCasts spirit omniscience (Just guess)) (replicate budget (True, Nothing))
+
   Spec.it s "a loop through an entry-link reader recurs once the entrant has left" $ do
     animate <- S.printingOf s registry "Animate Dead"
     auramancer <- S.printingOf s registry "Auramancer"

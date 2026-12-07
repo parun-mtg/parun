@@ -143,6 +143,7 @@ import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaRestriction as ManaRestriction
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Modification as Modification
@@ -153,6 +154,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PendingEntryEffect as PendingEntryEffect
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
@@ -324,9 +326,10 @@ contextNames = context
 --     EnteredThisTurn, TappedForManaThisTurn, the
 --     crewed/convoked/saddled-the-source atoms, BecameSource), EnteredWithSource
 --     (GameState.enteredWith), CounterLinkedToSource
---     (GameState.counteredWith) and CouldAttackThisTurn
---     (TurnRegisters.couldAttackThisTurn) read a record kept per object id,
---     answered by Asking's keyed -- and the look-back atoms by its history too.
+--     (GameState.counteredWith), CouldAttackThisTurn
+--     (TurnRegisters.couldAttackThisTurn) and Measure.CastOrdinal read a
+--     record kept per object id, answered by Asking's keyed -- and the
+--     look-back atoms and the cast ordinal by its history too.
 --   * A RESOLUTION CONTEXT: the slot atoms, the slot and amount operands, the
 --     attach and search subject atoms, CantPayKeywordCost and
 --     AttachedNoLaterThanSource's baked set, answered by slotNames and
@@ -452,9 +455,9 @@ blockPermissionNames asking = Const.getConst . Children.blockPermissionChildren 
 blockRequirementNames :: (Monoid r) => Asking r -> BlockRequirement.BlockRequirement -> r
 blockRequirementNames asking = Const.getConst . Children.blockRequirementChildren (ruleVisitors asking)
 
-boundMeasureNames :: Asking r -> BoundMeasure.BoundMeasure -> r
+boundMeasureNames :: (Monoid r) => Asking r -> BoundMeasure.BoundMeasure -> r
 boundMeasureNames asking x = case x of
-  BoundMeasure.MkBoundMeasure slot _measure -> slotNames asking slot
+  BoundMeasure.MkBoundMeasure slot measure -> slotNames asking slot <> measureNames asking measure
 
 candidateIdNames :: (Monoid r) => Asking r -> CandidateId.CandidateId -> r
 candidateIdNames asking x = case x of
@@ -928,7 +931,27 @@ manaVisitors asking =
 
 measuresNames :: (Monoid r) => Asking r -> Measures.Measures -> r
 measuresNames asking x = case x of
-  Measures.MkMeasures _measure _comparison operand -> operandNames asking operand
+  Measures.MkMeasures measure _comparison operand -> measureNames asking measure <> operandNames asking operand
+
+-- Only CR 601.2i's cast ordinal reads the turn's log, by object id; every
+-- other measure reads the object's characteristics or counters.
+measureNames :: (Monoid r) => Asking r -> Measure.Measure -> r
+measureNames asking x = case x of
+  Measure.CastOrdinal -> keyed asking <> history asking HistoryRead.Casts
+  Measure.Power -> mempty
+  Measure.Toughness -> mempty
+  Measure.TotalPowerAndToughness -> mempty
+  Measure.BasePower -> mempty
+  Measure.BaseToughness -> mempty
+  Measure.ManaValue -> mempty
+  Measure.ColorCount -> mempty
+  Measure.CreatureTypeCount -> mempty
+  Measure.Loyalty -> mempty
+  Measure.UnlockedDoors -> mempty
+  Measure.LockedDoors -> mempty
+  Measure.ModesChosen -> mempty
+  Measure.ActivatedAbilityCount -> mempty
+  Measure.TotalToxicValue -> mempty
 
 -- Parun.Engine.Children's traversal at Const.
 modalNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Modal.Modal card ability -> r
@@ -983,14 +1006,15 @@ objectRefNames asking = Const.getConst . Children.objectRefChildren (objectRefVi
 operandNames :: (Monoid r) => Asking r -> Operand.Operand -> r
 operandNames asking x = case x of
   Operand.Literal _integer -> mempty
-  Operand.OfSource _measure -> mempty
-  Operand.Own _measure -> mempty
+  Operand.OfSource measure -> measureNames asking measure
+  Operand.Own measure -> measureNames asking measure
   Operand.OfBound bound -> boundMeasureNames asking bound
   Operand.AmountInSlot slot -> slotNames asking slot
   Operand.EnclosingAmount -> contextNames asking
   -- The other candidates' numbers: two objects alike in every respect read
-  -- each other's, so the answer is the same for both.
-  Operand.OfEachOtherCandidate _measure -> mempty
+  -- each other's, so the answer is the same for both, save a measure read off
+  -- the log by id.
+  Operand.OfEachOtherCandidate others -> measureNames asking (OtherCandidates.measure others)
   -- A player's number, the same for every candidate.
   Operand.Yours _measure -> mempty
   -- The source's choice, the same for every candidate.
@@ -1151,6 +1175,7 @@ quantityNames asking x =
         Quantity.PermanentsDiedThisTurn -> history asking HistoryRead.Deaths
         Quantity.DamagePreventedThisWay -> prevention asking
         Quantity.SpellsCastUsingThisTurn _ -> history asking HistoryRead.Casts
+        Quantity.Measure measure -> measureNames asking measure
         Quantity.PhasesBegunThisTurn _ -> history asking HistoryRead.StepBegins
         Quantity.EnteredThisTurn -> history asking HistoryRead.Entries
         Quantity.CountersMovedThisTurn _ _ -> history asking HistoryRead.CounterMoves
