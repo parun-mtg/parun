@@ -4858,8 +4858,10 @@ mintedRemovalRestrictionsFor keyword =
 -- nothing -- where none was. CR 702.14a's "landwalk of the chosen type"
 -- likewise (Traveler's Cloak): the granter's subtype choice, written in. CR
 -- 702.16a's "protection from the chosen card type" likewise (Serra's
--- Emissary). Parun.FilterPositionLintSpec's grantedChosen admits the bare atom alone, so
--- a card burying it is rejected rather than misread.
+-- Emissary), and "protection from creatures of the chosen type" (Riders of
+-- Gavony). Parun.FilterPositionLintSpec's grantedChosen admits the bare atom
+-- (or the subtype atom as a conjunct) alone, so a card burying it is rejected
+-- rather than misread.
 --
 -- CR 702.16p's spare (Benevolent Blessing) likewise, conjunct by conjunct: "you"
 -- is the granter's controller `you`, and Filter.AttachedNoLaterThanSource is
@@ -4890,7 +4892,9 @@ grantedBy granter chosen colorless subtype cardType number you already keyword =
 -- at all (Angelic Intervention). CR 702.11d's "hexproof from that color" (Mondo Gecko) likewise. CR 702.14a's
 -- Filter.HasChosenSubtype landwalk criterion, bare or a conjunct (Barbarian
 -- Guides' "snow landwalk of the chosen type"), with the chosen subtype written
--- in, and the empty Or, no land at all, where none was chosen. A bare
+-- in, and the empty Or, no land at all, where none was chosen. A
+-- Filter.HasChosenSubtype protection quality likewise, bare or a conjunct
+-- (Riders of Gavony's "creatures of the chosen type"). A bare
 -- Filter.HasChosenCardType protection quality with the card type its ordinal names
 -- written in, and the empty Or where none was (Serra's Emissary). A bare
 -- Filter.ManaValueParity ParityOperand.ChosenParity protection quality with
@@ -4905,10 +4909,14 @@ grantedBy granter chosen colorless subtype cardType number you already keyword =
 -- by the time the grant is projected.
 withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Keyword.Keyword -> Keyword.Keyword
 withChoices chosen colorless subtype cardType number keyword =
-  let landOf criterion = case criterion of
+  let subtypeWritten criterion = case criterion of
         Filter.HasChosenSubtype ordinal -> maybe (Filter.Or []) Filter.HasSubtype (ChoiceOrdinal.chosenAt ordinal =<< subtype)
-        Filter.And filters -> Filter.And (fmap landOf filters)
+        Filter.And filters -> Filter.And (fmap subtypeWritten filters)
         _ -> criterion
+      readsChosenSubtype criterion = case criterion of
+        Filter.HasChosenSubtype _ -> True
+        Filter.And filters -> any readsChosenSubtype filters
+        _ -> False
       noColor = Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal 0))
       readsChosenNumber quality = case quality of
         Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> True
@@ -4940,6 +4948,11 @@ withChoices chosen colorless subtype cardType number keyword =
                 protection
                   { Protection.quality = maybe (Filter.Or []) Filter.HasCardType (ChoiceOrdinal.chosenAt ordinal =<< cardType)
                   }
+          | readsChosenSubtype (Protection.quality protection) ->
+              Keyword.Protection
+                protection
+                  { Protection.quality = subtypeWritten (Protection.quality protection)
+                  }
           | Protection.quality protection == Filter.ManaValueParity ParityOperand.ChosenParity ->
               Keyword.Protection
                 protection
@@ -4951,7 +4964,7 @@ withChoices chosen colorless subtype cardType number keyword =
                   { Protection.quality = maybe (Filter.Or []) (\x -> numberWritten x (Protection.quality protection)) number
                   }
         Keyword.Hexproof (Just Filter.HasChosenColor) -> Keyword.Hexproof (Just baked)
-        Keyword.Landwalk criterion -> Keyword.Landwalk (landOf criterion)
+        Keyword.Landwalk criterion -> Keyword.Landwalk (subtypeWritten criterion)
         _ -> keyword
 
 -- CR 702.16i / 608.2h: a bare Filter.OfRelatedPlayer protection quality with
