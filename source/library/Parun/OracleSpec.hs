@@ -127,6 +127,7 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -976,8 +977,8 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Reveal Spark from your hand: Draw a card.")) (costed [CostComponent.RevealThis])
     Spec.assertEq s (Just (Text.pack "Put Spark from your graveyard on the bottom of your library: Draw a card.")) (costed [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.LibraryBottom)])
     Spec.assertEq s (Just (Text.pack "Pay {E}{E}: Draw a card.")) (costed [CostComponent.PayEnergy (CostAmount.Fixed 2)])
-    Spec.assertEq s (Just (Text.pack "Pay Spark's mana cost: Draw a card.")) (costed [CostComponent.PayManaCostOf Hop.Itself])
-    Spec.assertEq s (Just (Text.pack "Pay enchanted creature's mana cost: Draw a card.")) (costed [CostComponent.PayManaCostOf Hop.Host])
+    Spec.assertEq s (Just (Text.pack "Pay Spark's mana cost: Draw a card.")) (costed [CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Itself)])
+    Spec.assertEq s (Just (Text.pack "Pay enchanted creature's mana cost: Draw a card.")) (costed [CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host)])
     Spec.assertEq s (Just (Text.pack "Pay X {E}: Draw a card.")) (costed [CostComponent.PayEnergy (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X")))])
     Spec.assertEq s (Just (Text.pack "Get five poison counters: Draw a card.")) (costed [CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer PlayerCounterKind.Poison 5)])
     Spec.assertEq s (Just (Text.pack "Get an experience counter: Draw a card.")) (costed [CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer PlayerCounterKind.Experience 1)])
@@ -996,6 +997,8 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Untap a tapped land an opponent controls: Draw a card.")) (costed [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) (Filter.And [Filter.IsTapped, Filter.HasCardType CardType.Land, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]) Nothing TapState.Untapped)])
     Spec.assertEq s (Just (Text.pack "Exile seven other cards from your graveyard: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 7) (Filter.Not Filter.IsSource) GraveyardCostDestination.Exile (PlayerScope.Related PlayerRelation.You))])
     Spec.assertEq s (Just (Text.pack "Exile an instant or sorcery card from your graveyard: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]) GraveyardCostDestination.Exile (PlayerScope.Related PlayerRelation.You))])
+    Spec.assertEq s (Just (Text.pack "Exile a creature card from your graveyard and pay its mana cost: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.HasCardType CardType.Creature) GraveyardCostDestination.Exile (PlayerScope.Related PlayerRelation.You)), CostComponent.PayManaCostOf ManaCostSource.OfMovedCard])
+    Spec.assertEq s Nothing (costed [CostComponent.PayManaCostOf ManaCostSource.OfMovedCard])
 
   -- CR 705.1 / CR 705.2: "flip a coin", its outcome read by a later clause as
   -- won or lost (Winter Sky), and flipping a coin as a cost (Karplusan Minotaur).

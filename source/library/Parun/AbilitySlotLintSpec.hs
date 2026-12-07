@@ -149,6 +149,7 @@ import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LostPermanent as LostPermanent
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
@@ -580,6 +581,25 @@ manaExileLinkOffends surveyed =
         Filter.Type.IsExiledWithSource (ExiledPile.OfAbility name) -> [Set.member name names]
         _ -> []
    in not (null exiling) && any (or . FilterPositionLintSpec.filterAtomsOf readsPile . snd) (CardSpec.surveyedFilters surveyed)
+
+-- CR 601.2f: does a face write CostComponent.PayManaCostOf naming the moved
+-- card anywhere but beside exactly one MoveCardsFromGraveyard component moving
+-- exactly one card in an activated ability's cost? The encoding's count of the
+-- tag against the costs' is the "anywhere else".
+--
+-- Unprinted: Parun.Engine.Cost.withManaCostsOf names one card per candidate
+-- cost only for that shape, and folds only an activation's cost; this keeps
+-- every other out of card data (Back from the Brink has the shape).
+movedManaCostOffends :: CardSpec.Surveyed -> Bool
+movedManaCostOffends surveyed =
+  let face = CardSpec.surveyedFace surveyed
+      costs = fmap ActivatedAbility.cost (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face)
+      naming = filter (elem (CostComponent.PayManaCostOf ManaCostSource.OfMovedCard) . Cost.Type.components) costs
+      moving cost = do
+        CostComponent.MoveCardsFromGraveyard exile <- Cost.Type.components cost
+        pure (MoveCardsFromGraveyard.count exile)
+      written = sum (fmap (length . filter (== CostComponent.PayManaCostOf ManaCostSource.OfMovedCard) . Cost.Type.components) naming)
+   in any (\cost -> moving cost /= [CostAmount.Fixed 1]) naming || written /= CardSpec.surveyedAtoms (Text.pack "OfMovedCard") surveyed
 
 -- CR 605.1a / 601.2h: does a mana ability's yield read a slot its cost's payment
 -- binds (manaPaymentSlots) that Parun.Engine.Mana.pricedCostSlots does not
@@ -1095,6 +1115,31 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (manaExileLinkOffends (CardSpec.survey (doctored nameBoth (ExiledPile.OfAbility evidence)))) "the mana ability's own named pile is rejected"
     Spec.assertBool s (not (manaExileLinkOffends (CardSpec.survey (doctored nameBoth (ExiledPile.OfAbility unlock))))) "a pile named for its other ability is accepted"
     Spec.assertBool s (not (manaExileLinkOffends (CardSpec.survey (doctored (fmap stripped) ExiledPile.OwnAbilities)))) "the mana ability without collect evidence is accepted"
+  -- See movedManaCostOffends. When a printed card trips this, its PR names the
+  -- moved card for that shape in Parun.Engine.Cost.withManaCostsOf, proves it
+  -- on that card and deletes the lint.
+  Spec.it s "CR 601.2f no card writes a moved card's mana cost paid but beside one move of one card in an activation's cost" $ do
+    let offenders = fmap fst (filter (any movedManaCostOffends . snd) pool)
+    Spec.assertBool s (any (any (\surveyed -> CardSpec.surveyedAtoms (Text.pack "OfMovedCard") surveyed > 0) . snd) pool) "the pool pays a moved card's mana cost"
+    Spec.assertEqWith s "every moved card's mana cost is paid beside one move of one card" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The lint itself, on a doctored Back from the Brink: its own cost is
+  -- accepted; one moving two cards, one moving none, and a spell's additional
+  -- cost paying it are rejected.
+  Spec.it s "the lint itself catches a moved card's mana cost paid but beside one move of one card in an activation's cost" $ do
+    brink <- S.printingOf s registry "Back from the Brink"
+    let face = S.combinedFace brink
+        paying = CostComponent.PayManaCostOf ManaCostSource.OfMovedCard
+        recost edit = face {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = edit (Cost.Type.components (ActivatedAbility.cost ability))}}) (Face.activatedAbilities face)}
+        twice component = case component of
+          CostComponent.MoveCardsFromGraveyard exile -> CostComponent.MoveCardsFromGraveyard exile {MoveCardsFromGraveyard.count = CostAmount.Fixed 2}
+          other -> other
+        moves component = case component of
+          CostComponent.MoveCardsFromGraveyard _ -> True
+          _ -> False
+    Spec.assertBool s (not (movedManaCostOffends (CardSpec.survey face))) "the real Back from the Brink is accepted"
+    Spec.assertBool s (movedManaCostOffends (CardSpec.survey (recost (fmap twice)))) "a move of two cards is rejected"
+    Spec.assertBool s (movedManaCostOffends (CardSpec.survey (recost (filter (not . moves))))) "no move is rejected"
+    Spec.assertBool s (movedManaCostOffends (CardSpec.survey ((recost (filter (/= paying))) {Face.additionalCosts = [paying]}))) "a spell's additional cost paying it is rejected"
   -- See manaYieldSlotOffends. When a printed card trips this, its PR prices
   -- that yield in Parun.Engine.Mana.manaSuppliesGiven, proves it on that card
   -- and deletes the lint.

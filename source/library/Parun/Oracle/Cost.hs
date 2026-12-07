@@ -33,6 +33,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
@@ -94,7 +95,7 @@ cost self named c = do
     Just m
       | null (ManaCost.unwrap m) && not (null (Cost.components c)) -> [[]]
       | otherwise -> [[manaCost m]]
-  components <- traverse (component self named) (Cost.components c)
+  components <- paired self named (Cost.components c)
   -- Free: sacrificing the source after another component naming it joins
   -- that one, "Remove two pressure counters from this land and sacrifice it"
   -- (Hellion Crucible).
@@ -114,6 +115,17 @@ cost self named c = do
           Just rest <- [Text.stripPrefix (Text.pack "Sacrifice ") other]
           pure (front <> [Text.pack "Sacrifice " <> self <> Text.pack " and " <> rest] <> back)
   pure (Text.intercalate (Text.pack ", ") (mana <> joined))
+
+-- | Each component of a cost, a card it moves and then that card's mana cost
+-- paid joined as one phrase: "Exile a creature card from your graveyard and
+-- pay its mana cost" (Back from the Brink).
+paired :: Text.Text -> (k -> [Text.Text]) -> [CostComponent.CostComponent k] -> [[Text.Text]]
+paired self named cs = case cs of
+  [] -> [[]]
+  moved@(CostComponent.MoveCardsFromGraveyard _) : CostComponent.PayManaCostOf ManaCostSource.OfMovedCard : rest -> do
+    phrase <- component self named moved
+    fmap ((phrase <> Text.pack " and pay its mana cost") :) (paired self named rest)
+  one : rest -> (:) <$> component self named one <*> paired self named rest
 
 -- | Whether a cost component names the object the cost is on, so that the
 -- effect after it may call that object "it" (Mogg Mob, Triskelion).
@@ -179,8 +191,8 @@ component self named c =
         CostComponent.ReturnThis -> [Text.pack "Return " <> self <> Text.pack " to its owner's hand"]
         CostComponent.RevealThis -> [Text.pack "Reveal " <> self <> Text.pack " from your hand"]
         CostComponent.FlipCoin -> [Text.pack "Flip a coin"]
-        CostComponent.PayManaCostOf Hop.Itself -> [Text.pack "Pay " <> self <> Text.pack "'s mana cost"]
-        CostComponent.PayManaCostOf Hop.Host -> fmap (\noun -> Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost") ["creature", "artifact", "enchantment", "land", "permanent"]
+        CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Itself) -> [Text.pack "Pay " <> self <> Text.pack "'s mana cost"]
+        CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host) -> fmap (\noun -> Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost") ["creature", "artifact", "enchantment", "land", "permanent"]
         CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom zone destination) -> case (zone, destination) of
           (Zone.Battlefield, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self]
           (Zone.Battlefield, GraveyardCostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " on the bottom of its owner's library"]

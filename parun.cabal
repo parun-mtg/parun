@@ -1267,6 +1267,8 @@ library
     Parun.Codec.ManaAmong
     Parun.Codec.ManaAmongSpec
     Parun.Codec.ManaCost
+    Parun.Codec.ManaCostSource
+    Parun.Codec.ManaCostSourceSpec
     Parun.Codec.ManaCostSpec
     Parun.Codec.ManaCount
     Parun.Codec.ManaCountSpec
@@ -3328,6 +3330,7 @@ library
     Parun.Types.ManaAddition
     Parun.Types.ManaAmong
     Parun.Types.ManaCost
+    Parun.Types.ManaCostSource
     Parun.Types.ManaCount
     Parun.Types.ManaFilter
     Parun.Types.ManaInstead

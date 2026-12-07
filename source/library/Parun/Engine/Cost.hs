@@ -185,6 +185,7 @@ import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaSegment as ManaSegment
@@ -2152,17 +2153,49 @@ plus base extra =
 -- part, as the total cost is determined: the named object's mana cost through
 -- the projection (CR 707.2), any {X} in it 0 (CR 107.3h). An object with no
 -- mana cost (CR 202.1b), or no host to name, leaves the cost unpayable.
-withManaCostsOf :: ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
-withManaCostsOf srcId gs cost =
+--
+-- One cost per card the cost's MoveCardsFromGraveyard component could move,
+-- where a PayManaCostOf names that card (Back from the Brink): CR 601.2f totals
+-- the cost before CR 601.2h pays it, so the card is named as the cost is
+-- announced, its component narrowed to it, as `withOffering` names its victim.
+-- The callers offer only the payable ones, so a card whose mana cost the payer
+-- cannot meet is never offered; with no candidate, the one cost answered is
+-- unpayable. The scenarios named for Back from the Brink are the proof.
+--
+-- Unprinted: a cost naming the moved card without exactly one component moving
+-- exactly one card, answered unpayable here; Parun.AbilitySlotLintSpec's
+-- movedManaCostOffends keeps it out of card data.
+withManaCostsOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> [Cost.Cost Keyword.Type.Keyword]
+withManaCostsOf pid srcId gs cost =
   let named = do
-        CostComponent.PayManaCostOf hop <- Cost.components cost
-        pure hop
-      objectOf hop = case hop of
-        Hop.Itself -> Just srcId
-        Hop.Host -> Game.hostOf srcId gs
-      manaOf hop = fmap (Mana.substituteX 0) (objectOf hop >>= \oid -> Filter.manaCost (Projection.viewOfObject oid gs))
-      folded = cost {Cost.components = filter (\component -> case component of CostComponent.PayManaCostOf _ -> False; _ -> True) (Cost.components cost)}
-   in List.foldl' (\summed hop -> plus summed Cost.MkCost {Cost.mana = manaOf hop, Cost.components = []}) folded named
+        CostComponent.PayManaCostOf source <- Cost.components cost
+        pure source
+      kept = filter (\component -> case component of CostComponent.PayManaCostOf _ -> False; _ -> True) (Cost.components cost)
+      moving = do
+        (i, CostComponent.MoveCardsFromGraveyard exile) <- zip [0 :: Int ..] kept
+        pure (i, exile)
+      narrowed i exile cid = do
+        (j, component) <- zip [0 ..] kept
+        pure $
+          if j == i
+            then CostComponent.MoveCardsFromGraveyard exile {MoveCardsFromGraveyard.whichCards = Filter.Type.And [Filter.Type.IsObject cid, MoveCardsFromGraveyard.whichCards exile]}
+            else component
+      choices
+        | notElem ManaCostSource.OfMovedCard named = [(kept, Nothing)]
+        | otherwise = case moving of
+            [(i, exile)]
+              | MoveCardsFromGraveyard.count exile == CostAmount.Fixed 1,
+                candidates@(_ : _) <- exileCandidates Map.empty pid srcId (MoveCardsFromGraveyard.players exile) (MoveCardsFromGraveyard.whichCards exile) gs ->
+                  fmap (\cid -> (narrowed i exile cid, Just cid)) candidates
+            _ -> [(kept, Nothing)]
+      objectOf moved source = case source of
+        ManaCostSource.OfObject Hop.Itself -> Just srcId
+        ManaCostSource.OfObject Hop.Host -> Game.hostOf srcId gs
+        ManaCostSource.OfMovedCard -> moved
+      manaOf moved source = fmap (Mana.substituteX 0) (objectOf moved source >>= \oid -> Filter.manaCost (Projection.viewOfObject oid gs))
+   in do
+        (components, moved) <- choices
+        pure (List.foldl' (\summed source -> plus summed Cost.MkCost {Cost.mana = manaOf moved source, Cost.components = []}) cost {Cost.components = components} named)
 
 -- CR 101.4's "Then the actions happen simultaneously" for one player's several
 -- CR 118.12 payments: `plus` over them, with every fixed life payment summed

@@ -749,11 +749,11 @@ boundXs mCeiling floorX modal gs costXs
 -- dropped. The gate offers the activation if any is payable, and
 -- Parun.Engine.Activate.activateAbility asks which one when two are. `effects`
 -- is the player's rows (PlayerEffect.applying), taken once per enumeration.
--- A printed cost naming another object's mana cost names it here, off `srcId`
--- (Cost.withManaCostsOf).
+-- A printed cost naming another object's mana cost names it here, off `srcId`,
+-- once per card it could name (Cost.withManaCostsOf).
 costsFor :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 costsFor effects pid srcId ability gs =
-  let printed = fmap (Cost.withManaCostsOf srcId gs) (Cost.withChoices (ActivatedAbility.costChoices ability) (ActivatedAbility.cost ability))
+  let printed = concatMap (Cost.withManaCostsOf pid srcId gs) (Cost.withChoices (ActivatedAbility.costChoices ability) (ActivatedAbility.cost ability))
       alternatives = fmap (\alternative -> alternative {Cost.Type.components = Cost.Type.components alternative <> ruleComponents ability}) (PlayerEffect.alternativeActivationCosts effects pid srcId (ActivatedAbility.keyword ability) gs)
    in ListUtils.nubOrd (printed <> alternatives)
 

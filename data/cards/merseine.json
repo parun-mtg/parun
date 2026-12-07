@@ -18,7 +18,10 @@
             "components": [
               {
                 "type": "PayManaCostOf",
-                "value": "Host"
+                "value": {
+                  "type": "OfObject",
+                  "value": "Host"
+                }
               }
             ],
             "mana": []

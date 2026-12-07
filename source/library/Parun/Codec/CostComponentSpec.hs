@@ -36,6 +36,7 @@ import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.ObjectCount as ObjectCount
@@ -465,8 +466,8 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.PayManaCostOf Hop.Host)
-      " {\"type\":\"PayManaCostOf\",\"value\":\"Host\"} "
+      (CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host))
+      " {\"type\":\"PayManaCostOf\",\"value\":{\"type\":\"OfObject\",\"value\":\"Host\"}} "
   -- CR 107.3a's variable of the same cost: the amount arrives with the
   -- announcement rather than off the card (Parun.Engine.Cost.substituteX).
   Spec.it s "Waterbend of an announced X" $
