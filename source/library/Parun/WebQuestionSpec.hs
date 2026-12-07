@@ -8,6 +8,7 @@ module Parun.WebQuestionSpec where
 
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
+import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.ByteString as ByteString
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
@@ -1208,6 +1209,41 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (all tapped others) "auto taps the three other Forests"
     Spec.assertBool s (not (tapped aimed)) "and not the Forest Overgrowth will enchant"
 
+  Spec.it s "CR 601.2b paying automatically announces Sunken Ruins' hybrid half itself" $ do
+    ruins <- S.printingOf s registry "Sunken Ruins"
+    swamp <- S.printingOf s registry "Swamp"
+    dandan <- S.printingOf s registry "Dandân"
+    let (filterLand, g0) = S.addPermanent ruins S.alice (Setup.emptyGame S.bothPlayers)
+        (_, g1) = S.addPermanent swamp S.alice g0
+        -- The hotseat at the auto level (Parun.Browser.Hotseat.exchange):
+        -- what it answers unasked, else auto's next step given the source
+        -- question it last answered, which a question auto leaves to the seat
+        -- forgets; each question the seat is left is noted.
+        hotseat :: Asked.Asked GameState.GameState r -> State.State (Maybe Request.Request, [Text.Text]) r
+        hotseat question = do
+          let prompt = Asked.prompt question
+          (tapped, asked) <- State.get
+          case Protocol.requestFor question of
+            Nothing -> pure (S.identityAnswer prompt)
+            Just request -> do
+              let kind = Question.kind (Request.question request)
+                  auto = Question.Web.paying tapped request
+                  reply = Monad.mplus (Question.Web.automatic Question.Web.MkAutoPass request) auto
+              State.put $ case (auto, Text.unpack kind) of
+                (Nothing, _) -> (Nothing, asked)
+                (_, "ChooseManaSource") -> (Just request, asked)
+                _ -> (tapped, asked)
+              case reply >>= either (const Nothing) Just . Protocol.decodeAnswer prompt of
+                Just answered -> State.modify (fmap (<> [Text.pack "ok:" <> kind <> Text.pack (show reply)])) *> pure answered
+                Nothing -> State.modify (fmap (<> [kind])) *> pure (S.identityAnswer prompt)
+        cast pool = do
+          let (board, card) = S.handOne dandan (Mana.setPool S.alice (Mana.Type.MkMana (fmap ManaSourceSpec.plainOf pool)) g1)
+              ((_, paid), (_, asked)) = State.runState (Engine.runGameAsked hotseat board (S.cast S.alice card)) (Nothing, [])
+          pure (asked, paid, card)
+    (asked, paid, card) <- cast []
+    Spec.assertEqWith s "nothing asked" asked []
+    Spec.assertEqWith s "Dandân cast" (TurnRegisters.stack (GameState.turn paid)) [card]
+    Spec.assertEqWith s "the filter tapped" (fmap Object.tapped (Game.lookupObject filterLand paid)) (Just TapState.Tapped)
   Spec.it s "CR 601.2g a payment's heading names what the pool leaves owed once some is paid" $ do
     mountain <- S.printingOf s registry "Mountain"
     let (land, g0) = S.addPermanent mountain S.alice (Setup.emptyGame S.bothPlayers)
