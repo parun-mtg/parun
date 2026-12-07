@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Manor Gargoyle", "label": "g"}, {"card": "Ray of Frost", "label": "ray", "attached": "g"}], "hand": [{"card": "Murder", "label": "m"}], "manaPool": "BBB", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 611.3a / 613.8a: Ray of Frost's false clause keeps its loss of all abilities out of the view Manor Gargoyle's own clause reads, so the colourless Gargoyle keeps defender and survives Murder",
+  "note": "Ray of Frost removes abilities only while its host is red; the Gargoyle is colourless, so it keeps defender and so indestructible.",
+  "timeline": [
+    {"turn": 1, "player": "alice", "step": "PrecombatMain", "check": {"Keywords": {"object": "$g", "keyword": {"type": "Defender"}, "count": 1}}},
+    {"turn": 1, "player": "alice", "step": "PrecombatMain", "do": {"Cast": {"object": "$m"}}},
+    {"turn": 1, "player": "alice", "step": "PrecombatMain", "do": "Pass"},
+    {"turn": 1, "player": "alice", "step": "PrecombatMain", "check": {"Count": {"player": "alice", "card": "Murder", "zone": "Graveyard", "count": 1}}},
+    {"turn": 1, "player": "alice", "step": "PrecombatMain", "check": {"Count": {"player": "alice", "card": "Manor Gargoyle", "zone": "Battlefield", "count": 1}}}
+  ]
+}
