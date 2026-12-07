@@ -790,17 +790,20 @@ cues naming request chosen focused =
               )
           )
       -- CR 509.1b: only the attackers the focused blocker may block are
-      -- choosable, a group's options being that blocker's.
+      -- choosable, a group's options being that blocker's. One another
+      -- blocker blocks is marked "blocked", so the pairing shows.
+      blockable g = foldMap snd (Maybe.listToMaybe (List.genericDrop g blockers))
       attackerCue oid = do
         Monad.guard (elem oid attackers)
-        let blockable g = foldMap snd (Maybe.listToMaybe (List.genericDrop g blockers))
-            pick = do
+        let pick = do
               g <- focused
               i <- List.elemIndex oid (blockable g)
               pure (g, Int.toNaturalSaturating i)
+            blocked = any (\(g, i) -> Just g /= focused && Maybe.listToMaybe (List.genericDrop i (blockable g)) == Just oid) chosen
+            attacking = ["attacking"] <> (Monad.guard blocked *> ["blocked"])
         pure $ case pick of
-          Just (g, i) -> Card.MkCue ["attacking", if Set.member (g, i) chosen then "chosen" else "choosable"] (MkToggle g i) Nothing
-          Nothing -> reader ["attacking"] oid
+          Just (g, i) -> Card.MkCue (attacking <> [if Set.member (g, i) chosen then "chosen" else "choosable"]) (MkToggle g i) Nothing
+          Nothing -> reader attacking oid
       objectCue o =
         let oid = ObjectView.object o
          in case (blockerCue oid, attackerCue oid, Map.lookup oid objects, Map.lookup oid sources) of

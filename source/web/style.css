@@ -3716,6 +3716,12 @@ details.pile[open] {
   outline-offset: 2px;
 }
 
+/* An attacker another blocker already blocks. */
+#app button.card.attacking.blocked {
+  outline: 3px dashed var(--good);
+  outline-offset: 2px;
+}
+
 /* ---------- The side column: prompt, card, log ---------- */
 
 /* On a phone, a sheet at the foot of the screen: the prompt, then the

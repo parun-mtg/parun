@@ -137,6 +137,16 @@ toText html = case html of
         close = Text.pack "</" <> tag node <> Text.pack ">"
      in open <> foldMap toText (childList $ children node) <> close
 
+-- | The view less its root's properties of these names.
+without :: [Text.Text] -> Html msg -> Html msg
+without names html = case html of
+  MkElement node ->
+    let kept attribute = case attribute of
+          Attribute.MkProperty name _ -> notElem name names
+          Attribute.MkOn _ _ -> True
+     in MkElement node {attributes = Seq.filter kept (attributes node)}
+  MkText _ -> html
+
 escape :: Text.Text -> Text.Text
 escape = Text.concatMap $ \c -> case c of
   '&' -> Text.pack "&amp;"

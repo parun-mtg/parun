@@ -135,11 +135,22 @@ objectData view o =
         AttackTarget.OfPlayer p -> player p
         AttackTarget.OfPlaneswalker x -> number x
         AttackTarget.OfBattle x -> number x
-   in Element.attr "data-object" (number oid)
-        : foldMap (pure . Element.attr "data-from" . number) (movedFrom view oid)
+   in Element.attr objectAttribute (number oid)
+        : foldMap (pure . Element.attr fromAttribute . number) (movedFrom view oid)
           <> listed "data-targets" (concatMap aim (ObjectView.targets o))
           <> listed "data-attacks" (foldMap (pure . attacked) (Map.lookup oid (PlayerView.attackers view)))
           <> listed "data-blocks" (fmap number (Map.keys (Map.filter (Set.member oid) (PlayerView.blockers view))))
+
+-- | The attributes of objectData naming a tile's object rather than
+-- describing it, which tiles the seat cannot tell apart differ by.
+identifying :: [Text.Text]
+identifying = fmap Text.pack [objectAttribute, fromAttribute]
+
+objectAttribute :: String
+objectAttribute = "data-object"
+
+fromAttribute :: String
+fromAttribute = "data-from"
 
 -- | The object a move this turn or last left behind as this one (CR 400.7),
 -- where the seat witnessed it: the move's first departure and first arrival,
