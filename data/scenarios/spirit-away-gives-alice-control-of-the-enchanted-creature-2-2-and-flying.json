@@ -76,7 +76,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 613.2: Spirit Away gives alice control of the enchanted creature, +2/+2 and flying",
+  "description": "CR 613.1b: Spirit Away gives alice control of the enchanted creature, +2/+2 and flying",
   "note": "Alice enchants bob's Grizzly Bears: it becomes her 4/4 flier.",
   "timeline": [
     {

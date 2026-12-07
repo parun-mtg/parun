@@ -91,7 +91,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 114.1: Outwit counters a spell that targets a player but not one that targets a permanent",
+  "description": "CR 115.1: Outwit counters a spell that targets a player but not one that targets a permanent",
   "note": "Alice casts Lightning Bolt at bob's Grizzly Bears, which Outwit cannot target, then at bob himself, which it counters.",
   "timeline": [
     {

@@ -77,7 +77,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.9a: Scroll of Avacyn with an Angel draws a card and gains 5 life",
+  "description": "CR 121.1: Scroll of Avacyn with an Angel draws a card and gains 5 life",
   "note": "Alice pays {1} and sacrifices the Scroll.",
   "timeline": [
     {

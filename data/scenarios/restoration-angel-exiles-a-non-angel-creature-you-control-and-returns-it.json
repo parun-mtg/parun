@@ -85,7 +85,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.3a: Restoration Angel exiles a non-Angel creature you control and returns it",
+  "description": "CR 701.13a: Restoration Angel exiles a non-Angel creature you control and returns it",
   "note": "The tapped Bears return untapped; Serra Angel is not a legal target.",
   "timeline": [
     {

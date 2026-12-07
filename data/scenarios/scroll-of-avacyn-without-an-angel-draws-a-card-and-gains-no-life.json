@@ -73,7 +73,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.9a: Scroll of Avacyn without an Angel draws a card and gains no life",
+  "description": "CR 121.1: Scroll of Avacyn without an Angel draws a card and gains no life",
   "note": "Alice pays {1} and sacrifices the Scroll.",
   "timeline": [
     {
