@@ -10,6 +10,7 @@ module Parun.Engine.Projection where
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
@@ -3202,9 +3203,14 @@ conditionHolds cands gs =
       -- proves. A layer of n clauses settles within n + 1 sweeps when no loop
       -- joins them.
       --
-      -- Not implemented: a dependency loop among same-layer clauses that the
-      -- sweep never settles is not applied in timestamp order (CR 613.8b); it
-      -- keeps its last sweep's answers (#11463).
+      -- A layer that does not settle holds a dependency loop (CR 613.8a), so it
+      -- is solved again a component at a time: a clause depends on a peer
+      -- whose answer, flipped in any sweep's state, flips its own; the
+      -- components run dependencies first, and a loop among them that does
+      -- not settle either is applied in timestamp order (CR 613.8b), one sweep
+      -- from its members unapplied. The scenario
+      -- cr-613-8b-a-ring-of-as-long-as-clauses-applies-in-timestamp-order
+      -- proves it; docs/synthetic-readings.md has the reading.
       reps =
         Map.fromList
           ( do
@@ -3214,17 +3220,37 @@ conditionHolds cands gs =
               pure (k, c)
           )
       byLayer = Map.fromListWith (<>) (fmap (\c -> (gLowest c, [c])) (Map.elems reps))
-      settled = Map.Lazy.map settle byLayer
+      solved = Map.Lazy.map settle byLayer
+      settled = Map.Lazy.map snd solved
       settle peers =
-        let ordered = List.sortOn (\c -> (gTimestamp c, gEffect c)) peers
-            step state c = case (gEffect c, gClause c) of
-              (Just k, Just clause) -> Map.insert k (holdsGiven (answerIn state) (gSource c) (gLowest c) (effectModifications cands c) clause) state
-              _ -> state
-            sweep state = List.foldl' step state ordered
-            go budget state =
-              let state' = sweep state
-               in if budget <= (0 :: Int) || state' == state then state' else go (budget - 1) state'
-         in go (length ordered) (Map.fromList (fmap (\k -> (k, False)) (Maybe.mapMaybe gEffect ordered)))
+        let ordered = inTimestampOrder peers
+            unapplied = Map.fromList (fmap (\k -> (k, False)) (Maybe.mapMaybe gEffect ordered))
+            evalIn state c = case gClause c of
+              Just clause -> holdsGiven (answerIn state) (gSource c) (gLowest c) (effectModifications cands c) clause
+              Nothing -> True
+            step state c = maybe state (\k -> Map.insert k (evalIn state c) state) (gEffect c)
+            sweep members state = List.foldl' step state members
+            -- Right the settled state, or Left every state the sweeps visited.
+            settleFrom members start =
+              let states = take (length members + 2) (iterate (sweep members) start)
+               in case filter (uncurry (==)) (zip states (drop 1 states)) of
+                    (_, s) : _ -> Right s
+                    [] -> Left states
+            flips visited c d = case gEffect d of
+              Just kd | gEffect d /= gEffect c -> any (\s -> evalIn (Map.insert kd True s) c /= evalIn (Map.insert kd False s) c) visited
+              _ -> False
+            byComponent visited =
+              let dependencies c = Maybe.mapMaybe gEffect (filter (flips visited c) ordered)
+                  graph = Maybe.mapMaybe (\c -> fmap (\k -> (c, k, dependencies c)) (gEffect c)) ordered
+                  solve state component = case component of
+                    Graph.AcyclicSCC c -> step state c
+                    Graph.CyclicSCC cs ->
+                      let members = inTimestampOrder cs
+                          start = List.foldl' (\st c -> maybe st (\k -> Map.insert k False st) (gEffect c)) state members
+                       in Either.fromRight (sweep members start) (settleFrom members start)
+               in List.foldl' solve unapplied (Graph.stronglyConnComp graph)
+         in either (\visited -> (True, byComponent visited)) (\s -> (False, s)) (settleFrom ordered unapplied)
+      inTimestampOrder = List.sortOn (\c -> (gTimestamp c, gEffect c))
       answerIn state c = maybe True (\k -> Map.findWithDefault True k state) (gEffect c)
       peerHolds c = answerIn (Map.Lazy.findWithDefault Map.empty (gLowest c) settled) c
       -- `sameLayer` answers a peer whose clause is decided at the asker's own
@@ -3241,7 +3267,14 @@ conditionHolds cands gs =
                 | otherwise -> sameLayer c
             viewOf = viewAdmitting (View.controlGrants gs) (<= lowest) (filter lives others) gs
          in Condition.holds viewOf (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src) gs src
-   in \src lowest -> holdsGiven (answerIn (Map.Lazy.findWithDefault Map.empty lowest settled)) src lowest
+      -- In a layer holding a loop, the asker takes its own answer, which a loop
+      -- applied in timestamp order need not share with a fresh read of its
+      -- peers'. Elsewhere the two agree, the answers being a fixed point.
+      asked src lowest own clause = List.find (\c -> gSource c == src && gLowest c == lowest && gClause c == Just clause && elem (gModification c) own) (Map.elems reps)
+   in \src lowest own clause ->
+        let (looped, atLayer) = Map.Lazy.findWithDefault (False, Map.empty) lowest solved
+            loopAnswer = if looped then asked src lowest own clause >>= gEffect >>= (\k -> Map.lookup k atLayer) else Nothing
+         in Maybe.fromMaybe (holdsGiven (answerIn atLayer) src lowest own clause) loopAnswer
 
 -- The modifications of every part of `c`'s effect (CR 613.6), `c`'s own first.
 effectModifications :: [Gathered] -> Gathered -> NonEmpty.NonEmpty Rewrite.Modification
