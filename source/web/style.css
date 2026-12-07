@@ -3008,6 +3008,10 @@ details.pile[open] {
 .group {
   display: flex;
   flex-direction: column;
+  /* A tapped pile turns as one (#app button.card's tap transition). */
+  transition:
+    rotate 0.25s ease,
+    margin 0.25s ease;
 }
 
 /* Phased out (CR 702.26b) and the command zone (CR 408): rows apart from
@@ -3373,8 +3377,11 @@ details.pile[open] {
   line-height: 1.2;
   cursor: pointer;
   box-shadow: var(--shadow);
+  /* Rotate and margin ease a tap and an untap (.tapped). */
   transition:
     transform 0.2s ease,
+    rotate 0.25s ease,
+    margin 0.25s ease,
     opacity 0.2s ease,
     box-shadow 0.15s ease;
   animation: enter 0.25s ease-out;
