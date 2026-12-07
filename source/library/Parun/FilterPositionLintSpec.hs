@@ -2608,7 +2608,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Creeping Dread", 1), -- its life loss amount's Count filter, CardType at AnyBound
         ("Tibalt's Trickery", 2), -- its exile-until filter and its cast offer's filter, against its countered target
         ("Mondassian Colony Ship", 2), -- its pump's power and toughness Count filters, Controller at AnyPermanent
-        ("Reflector Mage", 1) -- its stored cast prohibition's filter, against its bounced target
+        ("Reflector Mage", 1), -- its stored cast prohibition's filter, against its bounced target
+        ("Call to the Kindred", 1) -- its put's filter, CreatureType at AnyPermanent of the host
       ]
     -- The cast trigger admits the pooled atoms alone: the same trigger asking a
     -- Bound name is an offence.
@@ -2785,6 +2786,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("The Fall of Kroog", 1), -- its land target slot, Cloak and Dagger, Entwined's shape
         ("Skulking Killer", 1), -- its clause's if, relative to the target's controller
         ("Which of You Burns Brightest?", 1), -- its damage's object, Flame Wave's sentence
+        ("Alpha Brawl", 2), -- its two loops' objects, relative to the target's controller
         ("Mutiny", 1), -- its second target slot, Bioshift's shape
         ("Bonfire of the Damned", 1) -- its damage's object, Flame Wave's sentence
       ]
@@ -3083,7 +3085,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Invasion of New Phyrexia", 1),
         ("Go-Shintai of Hidden Cruelty", 1),
         ("Scrap Welder", 1),
-        ("Unforgiving One", 1)
+        ("Unforgiving One", 1),
+        ("Beguiler of Wills", 1)
       ]
     -- The rejected side, which the sweep above cannot show while the pool has no
     -- offender: the SAME atom, buried under all three combinators, in a target
@@ -3221,7 +3224,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter cannot read" $ do
     let offenders = fmap fst (filter (any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Bow to My Command", 1), ("Curse of Clinging Webs", 1), ("Curse of Hospitality", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Trespasser's Curse", 1), ("Two Streams Facility", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Bow to My Command", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Trespasser's Curse", 1), ("Two Streams Facility", 1)]
     -- The rejected side: the atom in a spell's life-gain amount, which no source
     -- frames, and an InSlot relation in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -3337,6 +3340,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Freed from the Real", 2), -- an activated tap and untap
         ("Instill Energy", 1), -- an activated untap
         ("Burden of Guilt", 1), -- an activated tap
+        ("Call to the Kindred", 1), -- its upkeep put's filter, a Shares anchor
         ("Infinite Reflection", 1), -- a CR 707.5 copy entry, read as Pariah's is
         ("Mirrormind Crown", 1), -- a CR 614.1a token row's copied permanent, read as Pariah's is
         ("Moonlit Meditation", 1), -- Mirrormind Crown's token row, through an Aura
