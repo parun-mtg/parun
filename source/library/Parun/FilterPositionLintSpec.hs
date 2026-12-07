@@ -3344,6 +3344,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Encase in Ice", 1), -- Claustrophobia's wording
         ("Paralyze", 2), -- the entering tap and the paid untap
         ("Erosion", 1), -- the destroy a refused payment leaves
+        ("Soul Tithe", 1), -- an upkeep trigger's ForEach over its host, Erosion's atom
         ("Cooped Up", 1), -- an activated exile of its host
         ("Sigarda's Imprisonment", 1), -- Cooped Up's wording
         ("De-evolve", 1), -- an upkeep trigger's exile of its host
