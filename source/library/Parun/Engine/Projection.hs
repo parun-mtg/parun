@@ -2054,9 +2054,14 @@ viewUpTo bound cands gs = viewUpToGiven (View.controlGrants gs) bound cands gs
 -- viewUpTo with the grant list PRECOMPUTED, which the layer fold holds once per
 -- object rather than once per peer this reader is asked about.
 viewUpToGiven :: [View.ControlGrant] -> Layer.Layer -> [Gathered] -> GameState.GameState -> Count.ViewOf
-viewUpToGiven grants bound cands gs oid =
+viewUpToGiven grants bound = viewAdmitting grants (< bound)
+
+-- viewUpToGiven over the layers `admits` names: conditionHolds reads through
+-- its own layer rather than up to it.
+viewAdmitting :: [View.ControlGrant] -> (Layer.Layer -> Bool) -> [Gathered] -> GameState.GameState -> Count.ViewOf
+viewAdmitting grants admits cands gs oid =
   if Map.member oid (GameState.objects gs)
-    then Just (View.viewOfCharacteristics (viewUpToGiven grants bound cands gs) oid (noValueAt bound (projectUpTo bound cands oid gs)) (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs)
+    then Just (View.viewOfCharacteristics (viewAdmitting grants admits cands gs) oid (noValueWhere admits (projectWith admits cands oid gs)) (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs)
     else Nothing
 
 -- CR 707.2a: the replacement effects this object's copiable rules text gives it,
@@ -2525,7 +2530,7 @@ setLandSubtypeEffects gs =
 -- setLandSubtypeEffects with the "as long as" gate (CR 611.3a) left open, for a
 -- caller INSIDE the layer fold. The gated reader above is never called from
 -- anywhere the projection can reach.
-setLandSubtypeEffectsGiven :: (ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [SetEffect]
+setLandSubtypeEffectsGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [SetEffect]
 setLandSubtypeEffectsGiven functioning gs =
   let isSet = setsLandSubtype
       statics = textChangeStaticsGiven functioning gs
@@ -2598,7 +2603,7 @@ setLandSubtypeEffectsGiven functioning gs =
 -- Ashaya's Blood Moon cases the second, and data/scenarios'
 -- blood-moon-leaves-an-ashaya-made-stonework-packbeast-its-party-types the
 -- third.
-liveGiven :: (ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool) -> [SetEffect] -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural -> Bool
+liveGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [SetEffect] -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural -> Bool
 liveGiven functioning setEffs oid gs =
   let statics = textChangeStaticsGiven functioning gs
       applied = appliedSetEffects statics setEffs gs
@@ -2668,7 +2673,7 @@ liveGiven functioning setEffs oid gs =
 -- same CR 611.3a and CR 612 reads. The index marks a PRINTED ability, the one
 -- kind CR 305.7 can strip, numbered as permanentParts numbers it; gDefining
 -- marks a printed characteristic-defining one, as gatherStatic does.
-typeChangersGiven :: (ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [(Gathered, Maybe Natural.Type.Natural)]
+typeChangersGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [(Gathered, Maybe Natural.Type.Natural)]
 typeChangersGiven functioning gs =
   let statics = textChangeStaticsGiven functioning gs
       part src ts aff defining m =
@@ -2984,7 +2989,7 @@ textChangeStatics gs = textChangeStaticsGiven (conditionHolds (gatherUngated gs)
 -- cr-611-3a-a-conditional-text-change-rewrites-kird-ape-* proves the gate.
 --
 -- Not implemented: a granted static ability is not walked (gap #8083).
-textChangeStaticsGiven :: (ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered]
+textChangeStaticsGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered]
 textChangeStaticsGiven functioning gs =
   let partsOf permId = case Game.lookupObject permId gs of
         Nothing -> []
@@ -3056,8 +3061,8 @@ gatherUngated = gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning No
 -- gate reads is the widest one -- an ability wrongly kept there can only
 -- over-project the state a condition is judged against, never leave gather to
 -- re-enter itself.
-alwaysFunctioning :: ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool
-alwaysFunctioning _ _ _ = True
+alwaysFunctioning :: ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
+alwaysFunctioning _ _ _ _ = True
 
 -- Does any static ability in play carry an "as long as" clause (CR 611.3a) at
 -- all? gather's cheap structural precondition, with no projection behind it.
@@ -3122,20 +3127,27 @@ carriesCondition sa =
 
 -- CR 611.3a: is this static ability's "as long as" clause true right now?
 --
--- The VIEW is bounded at the ability's own lowest layer -- CR 613.6's decision
--- point, and where abilitiesRemovedBy judges a remover's affected set. So Kird
--- Ape's layer-7c clause reads a Forest through layers 1-6. Bounded rather than
--- full because a condition read against a projection including its OWN layer
--- would be circular, and the descending bound is what makes the nesting
--- terminate.
+-- The VIEW runs through the ability's own lowest layer -- CR 613.6's decision
+-- point -- with every effect there but the ability's own parts (`own`). So Kird
+-- Ape's layer-7c clause reads a Forest through layers 1-6 and 7c's other
+-- effects. The same layer is read because an effect there that would change the
+-- clause's answer changes the ability's existence, so CR 613.8a makes the
+-- ability depend on it and CR 613.8b applies it first: Manor Gargoyle's
+-- indestructible ends with a later "loses defender", as the scenario
+-- manor-gargoyle-loses-indestructible-with-defender proves. Its own parts are
+-- left out because an effect cannot decide its own existence, and the layers
+-- above are not read, which is what makes the nesting terminate. That exclusion
+-- is a REGRESSION FENCE: mutating it away left the suite green (2026-12-07), no
+-- card in data/cards changing its own clause's answer at its own layer.
 --
 -- CR 109.5: "you" is the SOURCE's controller, and the condition is evaluated
 -- against the source, framed by it (Parun.Engine.SourceContext): its CR 303.4b
 -- host is read live, so an Aura moved by CR 701.3a names its new host on the
 -- next pass.
-conditionHolds :: [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool
-conditionHolds cands gs src lowest =
-  let viewOf = viewUpTo lowest cands gs
+conditionHolds :: [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
+conditionHolds cands gs src lowest own =
+  let others = filter (\c -> gSource c /= src || notElem (gModification c) own) cands
+      viewOf = viewAdmitting (View.controlGrants gs) (<= lowest) others gs
    in Condition.holds viewOf (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src) gs src
 
 -- CR 614.12: the board a determination about an entering permanent reads --
@@ -3225,7 +3237,7 @@ viewAsEntering base gs =
 
 -- gather's body with both ability gates left open. Called twice by gather --
 -- once wired shut to build the list the gates read, once with the real answers.
-gatherGiven :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool) -> Maybe [Gathered] -> GameState.GameState -> [Gathered]
+gatherGiven :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> Maybe [Gathered] -> GameState.GameState -> [Gathered]
 gatherGiven stripped waited functioning seed gs =
   let setEffs = setLandSubtypeEffectsGiven functioning gs
       -- CR 305.7's post-layer-4 half, wired open in the seed pass for the reason
@@ -3456,7 +3468,7 @@ gatherGiven stripped waited functioning seed gs =
 -- gathered off the copiable values though its text is gone, which is CR 613.6.
 -- Parun.ProjectionSpec's "CR 612.6 the Shapeshifter as Lord of Atlantis pumps
 -- the other Merfolk" proves it.
-withStaticGrants :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered] -> [Gathered]
+withStaticGrants :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered] -> [Gathered]
 withStaticGrants stripped waited setStripped functioning gs base =
   let -- A stored grant's set is fixed (CR 611.2c), and permanentParts has
       -- already gathered its effect through View.grantedStaticAbilitiesOf.
@@ -3645,7 +3657,7 @@ spellStaticTypes = Set.fromList [CardType.Instant, CardType.Sorcery]
 -- carrying `name`, counting only the removers `keep` admits
 -- (abilitiesRemovedBy): every one for a printed ability, and for a granted one
 -- only those applied after the grant.
-permanentParts :: [Gathered] -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> Condition.Type.Condition -> Bool) -> [SetEffect] -> (ObjectId.ObjectId -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> [(Natural.Type.Natural, Gathered)]
+permanentParts :: [Gathered] -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [SetEffect] -> (ObjectId.ObjectId -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> [(Natural.Type.Natural, Gathered)]
 permanentParts statics stripped waited functioning setEffs setStripped gs permId =
   let printedParts printed permObj =
         -- CR 305.7's base-characteristics gate, asked per ability (liveGiven).
@@ -4220,7 +4232,7 @@ notWaited waits = maybe True (\x -> Set.notMember x waits) . gEffect
 -- conditionHolds at the ability's lowest layer, and costs the ability all its
 -- parts unconditionally: a clause that is false never let the effect start to
 -- apply.
-gatherStatic :: (Layer.Layer -> Condition.Type.Condition -> Bool) -> ObjectId.ObjectId -> Timestamp.Timestamp -> [(TextWord.TextWord, TextWord.TextWord)] -> (Layer.Layer -> Bool) -> Natural.Type.Natural -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> [Gathered]
+gatherStatic :: (Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> ObjectId.ObjectId -> Timestamp.Timestamp -> [(TextWord.TextWord, TextWord.TextWord)] -> (Layer.Layer -> Bool) -> Natural.Type.Natural -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> [Gathered]
 gatherStatic functioning src ts changes removed n sa =
   let ms = staticParts changes sa
       key = Just (src, n)
@@ -4267,9 +4279,9 @@ staticParts changes sa = StaticAbility.modifications sa >>= grantedDefiningParts
 -- 613.6's decision point -- the minimum layer over its parts. Shared so
 -- gatherStatic and setLandSubtypeEffects agree. CR 612.1: the clause is printed
 -- text like the affected clause beside it, so the same word swap reaches it.
-staticLives :: (Layer.Layer -> Condition.Type.Condition -> Bool) -> [(TextWord.TextWord, TextWord.TextWord)] -> Layer.Layer -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+staticLives :: (Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [(TextWord.TextWord, TextWord.TextWord)] -> Layer.Layer -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 staticLives functioning changes lowest sa =
-  maybe True (\c -> functioning lowest (if null changes then c else Rewrite.rewriteCondition changes c)) (StaticAbility.condition sa)
+  maybe True (\c -> functioning lowest (staticParts changes sa) (if null changes then c else Rewrite.rewriteCondition changes c)) (StaticAbility.condition sa)
 
 -- CR 122.1j's affected set: the creature the counter's bearer, an Equipment, is
 -- attached to. Named here rather than written inline so counterGathered's `at`
@@ -6628,7 +6640,11 @@ noValuePT pc
 -- comparison is the sublayer test. The precedent is noncreaturePT, CR 208.3's
 -- sibling, which the mid-fold readers already apply.
 noValueAt :: Layer.Layer -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-noValueAt bound = if bound > Layer.CharacteristicPT then noValuePT else id
+noValueAt bound = noValueWhere (< bound)
+
+-- noValueAt for a projection over the layers `admits` names.
+noValueWhere :: (Layer.Layer -> Bool) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+noValueWhere admits = if admits Layer.CharacteristicPT then noValuePT else id
 
 -- Project one object against a PRECOMPUTED candidate list. gather is
 -- oid-independent, so a whole-board sweep gathers once and folds each object

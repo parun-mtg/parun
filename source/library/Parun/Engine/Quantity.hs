@@ -701,9 +701,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- player abilities, which no layer-6 removal empties -- Altar of the
         -- Pantheon's ruling 2020-01-24, proven by
         -- data/scenarios/devotion/altar-of-the-pantheon-still-raises-devotion-after-losing-its-abilities.json.
-        -- Projection.conditionHolds hands a static ability's gate a view bounded
-        -- at that ability's own layer, which keeps a devotion-gated continuous
-        -- effect from reading its own output.
+        -- Projection.conditionHolds hands a static ability's gate a view through
+        -- that ability's own layer without its own parts, which keeps a
+        -- devotion-gated continuous effect from reading its own output.
         Quantity.Devotion (Devotion.MkDevotion ref counted) -> case yoursOf playersOf ref of
           Just pids ->
             let colors = case counted of
