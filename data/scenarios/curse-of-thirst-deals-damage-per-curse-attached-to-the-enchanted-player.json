@@ -1,0 +1,35 @@
+{
+  "description": "CR 303.4b / 701.3a Curse of Thirst: at the enchanted player's upkeep, it deals that player damage equal to the number of Curses attached to them",
+  "note": "Two Curses enchant bob, Thirst itself and carol's Hospitality; alice's Curse of Vitality enchants carol. At bob's upkeep bob takes two: a count of every Curse would be three, and a count blind to an Aura's player host would be zero. Nothing happens at carol's upkeep.",
+  "board": {
+    "active": "bob",
+    "turn": 2,
+    "step": "Untap",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Curse of Thirst", "attached": "bob" },
+          { "card": "Curse of Vitality", "attached": "carol" }
+        ],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Swamp" }, { "card": "Swamp" }, { "card": "Swamp" }, { "card": "Swamp" }]
+      },
+      {
+        "name": "carol",
+        "battlefield": [{ "card": "Curse of Hospitality", "attached": "bob" }],
+        "library": [{ "card": "Plains" }, { "card": "Plains" }, { "card": "Plains" }, { "card": "Plains" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 2, "step": "DrawStep", "player": "bob", "check": { "Life": { "player": "bob", "life": 18 } } },
+    { "turn": 2, "step": "DrawStep", "player": "bob", "check": { "Life": { "player": "carol", "life": 20 } } },
+    { "turn": 2, "step": "DrawStep", "player": "bob", "check": { "Life": { "player": "alice", "life": 20 } } },
+    { "turn": 3, "step": "DrawStep", "player": "carol", "check": { "Life": { "player": "bob", "life": 18 } } },
+    { "turn": 3, "step": "DrawStep", "player": "carol", "check": { "Life": { "player": "carol", "life": 20 } } }
+  ]
+}

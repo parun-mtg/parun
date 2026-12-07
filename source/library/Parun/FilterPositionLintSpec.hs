@@ -1740,8 +1740,9 @@ hostRelatesToBoundOffends card =
 -- mode's target slot, the position a joint check stands behind, or in an
 -- amount a resolution reads or a search's filter, where
 -- Resolve.Slots.effectContext keys slotControllers by every bound slot, a
--- player's included (Curse of Surveillance's "Curses attached to that player",
--- Curse of Misfortunes' "a Curse attached to enchanted player"); and how many
+-- player's included (Curse of Surveillance's and Curse of Thirst's "Curses
+-- attached to that player", Curse of Misfortunes' "a Curse attached to
+-- enchanted player"); and how many
 -- anywhere else.
 -- The second number is the offence: elsewhere the atom's unanswered slot is a
 -- silent True (Parun.Engine.Filter.attachedAnchored). An effect's object says
@@ -2828,6 +2829,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's atom is in an admitted position"
       attachedToBoundCounts
       [ ("Curse of Surveillance", 1), -- its draw amount
+        ("Curse of Thirst", 1), -- its damage amount
         ("Fiery Annihilation", 1), -- its second target slot
         ("Curse of Misfortunes", 1) -- its search's filter, at AnyPermanent
       ]
