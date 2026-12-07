@@ -1,0 +1,234 @@
+1 Abundant Growth
+1 Aggravate
+1 Alchemist's Apprentice
+1 Alchemist's Refuge
+1 Amass the Components
+1 Angel of Glory's Rise
+1 Angel of Jubilation
+1 Angel's Mercy
+1 Angel's Tomb
+1 Angelic Armaments
+1 Angelic Wall
+1 Appetite for Brains
+1 Arcane Melee
+1 Archangel
+1 Archwing Dragon
+1 Avacyn, Angel of Hope
+1 Banishing Stroke
+1 Banners Raised
+1 Barter in Blood
+1 Battle Hymn
+1 Bladed Bracers
+1 Blessings of Nature
+1 Blood Artist
+1 Bloodflow Connoisseur
+1 Bone Splinters
+1 Bonfire of the Damned
+1 Borderland Ranger
+1 Bower Passage
+1 Bruna, Light of Alabaster
+1 Builder's Blessing
+1 Burn at the Stake
+1 Butcher Ghoul
+1 Call to Serve
+1 Captain of the Mists
+1 Cathars' Crusade
+1 Cathedral Sanctifier
+1 Cavern of Souls
+1 Champion of Lambholt
+1 Cloudshift
+1 Commander's Authority
+1 Conjurer's Closet
+1 Corpse Traders
+1 Craterhoof Behemoth
+1 Crippling Chill
+1 Crypt Creeper
+1 Cursebreak
+1 Dangerous Wager
+1 Dark Impostor
+1 Deadeye Navigator
+1 Death Wind
+1 Defang
+1 Defy Death
+1 Demolish
+1 Demonic Rising
+1 Demonic Taskmaster
+1 Demonlord of Ashmouth
+1 Descendants' Path
+1 Descent into Madness
+1 Desolate Lighthouse
+1 Devastation Tide
+1 Devout Chaplain
+1 Diregraf Escort
+1 Divine Deflection
+1 Dread Slaver
+1 Dreadwaters
+1 Driver of the Dead
+1 Druid's Familiar
+1 Druids' Repository
+1 Dual Casting
+1 Eaten by Spiders
+1 Elgaud Shieldmate
+1 Emancipation Angel
+1 Entreat the Angels
+1 Essence Harvest
+1 Evernight Shade
+1 Exquisite Blood
+1 Falkenrath Exterminator
+1 Farbog Explorer
+1 Favorable Winds
+1 Fervent Cathar
+1 Fettergeist
+1 Fleeting Distraction
+1 Flowering Lumberknot
+1 Forest
+1 Gallows at Willow Hill
+1 Galvanic Alchemist
+1 Gang of Devils
+1 Geist Snatch
+1 Geist Trappers
+1 Ghostform
+1 Ghostly Flicker
+1 Ghostly Touch
+1 Ghoulflesh
+1 Gisela, Blade of Goldnight
+1 Gloom Surgeon
+1 Gloomwidow
+1 Goldnight Commander
+1 Goldnight Redeemer
+1 Grave Exchange
+1 Griselbrand
+1 Grounded
+1 Gryff Vanguard
+1 Guise of Fire
+1 Hanweir Lancer
+1 Harvester of Souls
+1 Haunted Guardian
+1 Havengul Skaab
+1 Havengul Vampire
+1 Heirs of Stromkirk
+1 Herald of War
+1 Holy Justiciar
+1 Homicidal Seclusion
+1 Hound of Griselbrand
+1 Howlgeist
+1 Human Frailty
+1 Hunted Ghoul
+1 Infinite Reflection
+1 Into the Void
+1 Island
+1 Joint Assault
+1 Kessig Malcontents
+1 Killing Wave
+1 Kruin Striker
+1 Lair Delve
+1 Latch Seeker
+1 Leap of Faith
+1 Lightning Mauler
+1 Lightning Prowess
+1 Lone Revenant
+1 Lunar Mystic
+1 Maalfeld Twins
+1 Mad Prophet
+1 Malicious Intent
+1 Malignus
+1 Marrow Bats
+1 Mass Appeal
+1 Mental Agony
+1 Midnight Duelist
+1 Midvast Protector
+1 Mist Raven
+1 Misthollow Griffin
+1 Moonlight Geist
+1 Moonsilver Spear
+1 Moorland Inquisitor
+1 Mountain
+1 Narstad Scrapper
+1 Natural End
+1 Nearheath Pilgrim
+1 Necrobite
+1 Nephalia Smuggler
+1 Nettle Swine
+1 Nightshade Peddler
+1 Otherworld Atlas
+1 Outwit
+1 Pathbreaker Wurm
+1 Peel from Reality
+1 Pillar of Flame
+1 Plains
+1 Polluted Dead
+1 Predator's Gambit
+1 Primal Surge
+1 Raging Poltergeist
+1 Rain of Thorns
+1 Reforge the Soul
+1 Renegade Demon
+1 Restoration Angel
+1 Revenge of the Hunted
+1 Riders of Gavony
+1 Righteous Blow
+1 Riot Ringleader
+1 Rite of Ruin
+1 Rotcrown Ghoul
+1 Rush of Blood
+1 Scalding Devil
+1 Scrapskin Drake
+1 Scroll of Avacyn
+1 Scroll of Griselbrand
+1 Searchlight Geist
+1 Second Guess
+1 Seraph Sanctuary
+1 Seraph of Dawn
+1 Sheltering Word
+1 Sigarda, Host of Herons
+1 Silverblade Paladin
+1 Slayers' Stronghold
+1 Snare the Skies
+1 Somberwald Sage
+1 Somberwald Vigilante
+1 Soul of the Harvest
+1 Soulcage Fiend
+1 Spectral Gateguards
+1 Spectral Prison
+1 Spirit Away
+1 Stern Mentor
+1 Stolen Goods
+1 Stonewright
+1 Swamp
+1 Tamiyo, the Moon Sage
+1 Tandem Lookout
+1 Temporal Mastery
+1 Terminus
+1 Terrifying Presence
+1 Thatcher Revolt
+1 Thraben Valiant
+1 Thunderbolt
+1 Thunderous Wrath
+1 Tibalt, the Fiend-Blooded
+1 Timberland Guide
+1 Tormentor's Trident
+1 Treacherous Pit-Dweller
+1 Triumph of Cruelty
+1 Triumph of Ferocity
+1 Trusted Forcemage
+1 Tyrant of Discord
+1 Ulvenwald Tracker
+1 Uncanny Speed
+1 Undead Executioner
+1 Unhallowed Pact
+1 Vanguard's Shield
+1 Vanishment
+1 Vessel of Endless Rest
+1 Vexing Devil
+1 Vigilante Justice
+1 Voice of the Provinces
+1 Vorstclaw
+1 Wandering Wolf
+1 Wild Defiance
+1 Wildwood Geist
+1 Wingcrafter
+1 Wolfir Avenger
+1 Wolfir Silverheart
+1 Yew Spirit
+1 Zealous Conscripts
+1 Zealous Strike
