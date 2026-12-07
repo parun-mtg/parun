@@ -3302,7 +3302,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 406.1 / 401.2 no card anchors Shares at the exiled pool or the library tops outside a source-framed position" $ do
     let offenders = fmap fst (filter (any sourcePoolAnchorOffends . snd) pool)
     Spec.assertEqWith s "the anchor sits only where its pool is supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Godsend", 1), ("Ixalan's Binding", 1), ("Mindreaver", 1), ("Skybreen", 1)]
+    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Godsend", 1), ("Invader Parasite", 1), ("Ixalan's Binding", 1), ("Mindreaver", 1), ("Skybreen", 1)]
     -- The rejected side: the anchor in a spell's life-gain amount, which no source
     -- frames, beside the same anchor in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -3346,6 +3346,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
         ("With Great Power . . .", 1), -- Pariah's wording
         ("Animate Dead", 1), -- the ObjectRef of its return
+        ("Parasitic Implant", 1), -- the ObjectRef of its sacrifice
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
         ("Malfunction", 1), -- a CR 603.4 tap
         ("Abduction", 1), -- an untap in the same entering trigger
