@@ -1026,7 +1026,7 @@ playerRefPositions =
         ("choose-permanents", Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.And []) (plantedPlayer "cp") (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "cp")) (Just (plantedPlayer "cp-piles")) Nothing False), [plantedPlayer "cp", plantedPlayer "cp-piles"]),
         ("discard-counted", Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (plantedPlayer "dc") one Nothing)), [plantedPlayer "dc"]),
         ("discard-any-number", Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (plantedPlayer "da") (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.And []) Nothing) Nothing)), [plantedPlayer "da"]),
-        ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) one Nothing), [plantedPlayer "ps"]),
+        ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) one Nothing CardSelection.ByChoice), [plantedPlayer "ps"]),
         ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCount.Coins one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc", FlipCoin.each = Nothing}, [plantedPlayer "fc"]),
         ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice), [plantedPlayer "cn"]),
         ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing (Just (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
@@ -5942,7 +5942,7 @@ effectFilters effect = case effect of
   Effect.Note {} -> []
   -- The edict's pool is Replacement.sacrificeCandidates', matched over the
   -- resolution's slots (Fatal Grudge).
-  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f quantity _) -> unframed (Foldable.toList who) <> [(SlotPoolFramed, f)] <> frame Unframed (quantityFilters quantity)
+  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f quantity _ _) -> unframed (Foldable.toList who) <> [(SlotPoolFramed, f)] <> frame Unframed (quantityFilters quantity)
   -- Unframed: rule 701.38b's listed choices are judged against each candidate
   -- on the battlefield, which is neither an attach destination nor a target
   -- slot.

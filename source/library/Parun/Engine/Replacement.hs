@@ -2055,13 +2055,21 @@ sacrificeCandidates you slots pid source filter_ gs = sacrificeCandidatesGiven (
 -- what a gate asking it once per ability wants.
 sacrificeCandidatesGiven :: Snapshot.Snapshot -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 sacrificeCandidatesGiven board you slots pid source filter_ gs =
-  let context = permanentContext gs you slots source
-      -- CR 608.2d: the OfEachOtherCandidate operand compares against the
-      -- permanents the edict would offer were it absent (Filter.amongCandidates).
-      -- Before CR 101.2's subtraction below: a creature that can't be sacrificed
-      -- is still among the creatures that player controls.
-      matching = List.sort (Filter.amongCandidates context (Snapshot.views board) filter_ (Projection.controlsGiven (Snapshot.grants board) pid gs))
-   in filter (\oid -> not (Set.member oid (Snapshot.unsacrificeable board))) matching
+  filter (\oid -> not (Set.member oid (Snapshot.unsacrificeable board))) (sacrificePoolGiven board you slots pid source filter_ gs)
+
+-- sacrificeCandidates before CR 101.2's subtraction: every permanent `pid`
+-- controls matching the filter, ascending, a creature that can't be sacrificed
+-- still among the creatures that player controls. What a pick nobody makes
+-- draws from: Tyrant of Discord's 2012-05-01 ruling has a player who can't
+-- sacrifice still choose a permanent at random, and nothing sacrificed.
+sacrificePool :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+sacrificePool you slots pid source filter_ gs = sacrificePoolGiven (Snapshot.onDemand gs) you slots pid source filter_ gs
+
+-- CR 608.2d: the OfEachOtherCandidate operand compares against the permanents
+-- the edict would offer were it absent (Filter.amongCandidates).
+sacrificePoolGiven :: Snapshot.Snapshot -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+sacrificePoolGiven board you slots pid source filter_ gs =
+  List.sort (Filter.amongCandidates (permanentContext gs you slots source) (Snapshot.views board) filter_ (Projection.controlsGiven (Snapshot.grants board) pid gs))
 
 -- CR 614.1c: the cards in the graveyards of the players `scope` names, read
 -- from this player's perspective (CR 109.5), that an as-enters exile may take,
