@@ -32,18 +32,6 @@
   "note": "Grizzly Bears wearing Strandwalker (4/6) blocks Serra Angel (4/4 flying): it can only block by reach, its 4 power kills the Angel, and its 6 toughness survives 4 damage.",
   "timeline": [
     {
-      "check": {
-        "PowerToughness": {
-          "object": "$bear",
-          "power": 4,
-          "toughness": 6
-        }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": {
         "Attack": [
           "$angel"
@@ -96,6 +84,18 @@
           "count": 1,
           "player": "alice",
           "zone": "Battlefield"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bear",
+          "power": 4,
+          "toughness": 6
         }
       },
       "player": "bob",

@@ -10,11 +10,13 @@
         "battlefield": [
           {
             "card": "Craw Wurm",
-            "label": "wurm"
+            "label": "wurm",
+            "ready": true
           },
           {
             "card": "Grizzly Bears",
-            "label": "bears"
+            "label": "bears",
+            "ready": true
           },
           {
             "card": "Hill Giant",

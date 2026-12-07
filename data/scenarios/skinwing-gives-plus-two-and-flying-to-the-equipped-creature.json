@@ -38,18 +38,6 @@
   "note": "Grizzly Bears wears Skinwing and attacks beside an unequipped Memnite; bob's Hill Giant is refused as the Bears' blocker and blocks Memnite, and the 4/4 Bears hits bob for 4 (16 to 12).",
   "timeline": [
     {
-      "check": {
-        "PowerToughness": {
-          "object": "$bear",
-          "power": 4,
-          "toughness": 4
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": {
         "Attack": [
           "$bear",
@@ -102,6 +90,18 @@
         "Life": {
           "life": 12,
           "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bear",
+          "power": 4,
+          "toughness": 4
         }
       },
       "player": "alice",

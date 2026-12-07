@@ -69,7 +69,7 @@
           {
             "card": "Pacifism",
             "label": "pac",
-            "attached": "$giant"
+            "attached": "giant"
           }
         ],
         "library": [

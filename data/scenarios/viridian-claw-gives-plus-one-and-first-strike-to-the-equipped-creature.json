@@ -32,18 +32,6 @@
   "note": "Grizzly Bears wearing the Claw (3/2 first strike) is blocked by Hill Giant (3/3): its 3 first-strike damage kills the Giant, which never deals its 3 to the 2-toughness Bears.",
   "timeline": [
     {
-      "check": {
-        "PowerToughness": {
-          "object": "$bear",
-          "power": 3,
-          "toughness": 2
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": {
         "Attack": [
           "$bear"
@@ -85,6 +73,18 @@
           "count": 1,
           "player": "alice",
           "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bear",
+          "power": 3,
+          "toughness": 2
         }
       },
       "player": "alice",

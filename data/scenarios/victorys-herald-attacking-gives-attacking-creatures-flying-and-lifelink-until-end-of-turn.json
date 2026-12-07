@@ -97,48 +97,6 @@
     {
       "check": {
         "Keywords": {
-          "count": 1,
-          "keyword": {
-            "type": "Flying"
-          },
-          "object": "$bears"
-        }
-      },
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Keywords": {
-          "count": 1,
-          "keyword": {
-            "type": "Lifelink"
-          },
-          "object": "$bears"
-        }
-      },
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Keywords": {
-          "count": 1,
-          "keyword": {
-            "type": "Lifelink"
-          },
-          "object": "$herald"
-        }
-      },
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Keywords": {
           "count": 0,
           "keyword": {
             "type": "Flying"

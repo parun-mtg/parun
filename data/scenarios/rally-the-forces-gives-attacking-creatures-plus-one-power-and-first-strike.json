@@ -22,7 +22,8 @@
           },
           {
             "card": "Grizzly Bears",
-            "label": "bears"
+            "label": "bears",
+            "ready": true
           },
           {
             "card": "Raging Goblin",

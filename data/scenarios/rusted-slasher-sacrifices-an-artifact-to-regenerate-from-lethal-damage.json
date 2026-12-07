@@ -15,6 +15,10 @@
           {
             "card": "Mountain",
             "label": "m"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
           }
         ],
         "hand": [
@@ -66,7 +70,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 602.2, 701.21a, 701.19a: Rusted Slasher sacrifices the artifact its controller picks to regenerate, surviving a lethal Lightning Bolt tapped and with its damage removed",
-  "note": "Spellbook is sacrificed and the Slasher, itself an artifact, is kept; the Mountain is never offered. The Bolt deals three to a 4/1, so only the shield keeps it.",
+  "note": "Spellbook is sacrificed and the Slasher, itself an artifact, is kept; the Bears and Mountain are never offered. The Bolt deals three to a 4/1, so only the shield keeps it.",
   "timeline": [
     {
       "do": {
