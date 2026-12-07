@@ -81,7 +81,7 @@
         }
       ],
       "name": "Sauron, the Dark Lord",
-      "oracleText": "x",
+      "oracleText": "Ward—Sacrifice a legendary artifact or legendary creature.\nWhenever an opponent casts a spell, amass Orcs 1.\nWhenever an Army you control deals combat damage to a player, the Ring tempts you.\nWhenever the Ring tempts you, you may discard your hand. If you do, draw four cards.",
       "power": {
         "type": "Literal",
         "value": 7

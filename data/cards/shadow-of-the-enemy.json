@@ -29,7 +29,7 @@
         }
       ],
       "name": "Shadow of the Enemy",
-      "oracleText": "x",
+      "oracleText": "Exile all creature cards from target player's graveyard. You may cast spells from among those cards for as long as they remain exiled, and mana of any type can be spent to cast them.",
       "spell": {
         "modes": [
           {

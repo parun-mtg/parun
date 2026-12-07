@@ -51,7 +51,7 @@
     "step": "PrecombatMain",
     "active": "alice"
   },
-  "description": "CR 113.6: Thranduil the Strategist gives other Elves a mana ability, not itself",
+  "description": "CR 613.1f: Thranduil the Strategist gives other Elves a mana ability, not itself",
   "note": "Thornweald Archer, an Elf with no mana ability, taps for blue; Thranduil is not offered the ability.",
   "timeline": [
     {

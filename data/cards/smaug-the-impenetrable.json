@@ -33,7 +33,7 @@
         }
       ],
       "name": "Smaug the Impenetrable",
-      "oracleText": "x",
+      "oracleText": "Flying, indestructible, haste\nWhenever Smaug is dealt noncombat damage, create that many Treasure tokens.",
       "power": {
         "type": "Literal",
         "value": 8

@@ -22,7 +22,7 @@
         }
       ],
       "name": "Thorin, King of Durin's Folk",
-      "oracleText": "x",
+      "oracleText": "Whenever Thorin or another Dwarf you control enters, create a Treasure token.\nOther Dwarves you control get +1/+0 for each artifact token you control.",
       "power": {
         "type": "Literal",
         "value": 4

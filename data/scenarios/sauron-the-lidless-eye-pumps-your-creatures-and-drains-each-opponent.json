@@ -73,7 +73,7 @@
     "step": "PrecombatMain",
     "active": "alice"
   },
-  "description": "CR 118.4: Sauron, the Lidless Eye's {1}{B}{R} gives creatures you control +2/+0 and makes each opponent lose 2 life",
+  "description": "CR 119.3: Sauron, the Lidless Eye's {1}{B}{R} gives creatures you control +2/+0 and makes each opponent lose 2 life",
   "note": "Alice's Grizzly Bears becomes 4/2, bob's does not, and both opponents, bob and carol, lose 2.",
   "timeline": [
     {

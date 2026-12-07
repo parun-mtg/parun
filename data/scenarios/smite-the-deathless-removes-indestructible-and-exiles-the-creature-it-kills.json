@@ -52,7 +52,7 @@
     "step": "PrecombatMain",
     "active": "alice"
   },
-  "description": "CR 614.6: Smite the Deathless's creature loses indestructible, so lethal damage kills it, and it is exiled instead of dying",
+  "description": "CR 614.1a: Smite the Deathless's creature loses indestructible, so lethal damage kills it, and it is exiled instead of dying",
   "note": "Darksteel Sentinel (3 toughness, indestructible) takes 3, loses indestructible, and goes to exile rather than the graveyard.",
   "timeline": [
     {

@@ -44,7 +44,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Stern Scolding counters a creature spell whose toughness is 2 or less though its power is 6",
+  "description": "Stern Scolding counters a creature spell whose toughness is 2 or less though its power is 4",
   "note": "Bob casts Alpine Grizzly (4/2); Alice counters it by the toughness half of the or.",
   "timeline": [
     {

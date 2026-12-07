@@ -22,7 +22,7 @@
         }
       ],
       "name": "Thranduil the Strategist",
-      "oracleText": "x",
+      "oracleText": "Other Elves you control have \"{T}: Add {G} or {U}.\"\nLandfall — Whenever a land you control enters, create a 1/1 green Elf creature token.",
       "power": {
         "type": "Literal",
         "value": 4

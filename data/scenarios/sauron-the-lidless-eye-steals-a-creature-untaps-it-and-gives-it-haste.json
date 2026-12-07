@@ -53,7 +53,7 @@
     "step": "PrecombatMain",
     "active": "alice"
   },
-  "description": "CR 701.12a: Sauron, the Lidless Eye gains control of target creature an opponent controls until end of turn, untaps it and gives it haste",
+  "description": "CR 611.2a: Sauron, the Lidless Eye gains control of target creature an opponent controls until end of turn, untaps it and gives it haste",
   "note": "Bob's tapped Hill Giant is untapped, hasty, and attacks bob for 3.",
   "timeline": [
     {

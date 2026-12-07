@@ -15,7 +15,7 @@
         }
       ],
       "name": "Raise the Palisade",
-      "oracleText": "x",
+      "oracleText": "Choose a creature type. Return all creatures that aren't of the chosen type to their owners' hands.",
       "spell": {
         "modes": [
           {

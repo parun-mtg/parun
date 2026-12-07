@@ -117,7 +117,7 @@
         }
       ],
       "name": "Relic of Sauron",
-      "oracleText": "x",
+      "oracleText": "{T}: Add two mana in any combination of {U}, {B}, and/or {R}.\n{3}, {T}: Draw two cards, then discard a card.",
       "typeLine": {
         "types": [
           "Artifact"
