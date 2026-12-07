@@ -54,11 +54,11 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 
-holds :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> Condition.Type.Condition -> Bool
 -- CR 113.7: the source slot names the condition's source where nothing bound
 -- it (Count.withSourceSlot), so a static's "as long as its controller ..."
 -- reads the Aura's host as its layer effect does. The predators-gambit
 -- scenarios prove it.
+holds :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> Condition.Type.Condition -> Bool
 holds viewOf context gs oid condition =
   let evaluate = Quantity.evaluate viewOf (Count.withSourceSlot context) {Filter.zeroMissingPowerToughness = True} gs oid
    in case condition of
