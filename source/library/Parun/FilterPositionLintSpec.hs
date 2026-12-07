@@ -2776,6 +2776,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Glamer Spinners", 1), -- its attach destination
         ("Sorrow's Path", 1), -- its second target slot
         ("Mark for Death", 1), -- its stored class, baked by Parun.Engine.Resolve.Common.storedClass
+        ("Concussive Bolt", 1), -- its metalcraft prohibition's stored class, Mark for Death's shape
         ("Flame Wave", 1), -- its damage's object
         ("Chandra Nalaar", 1), -- its -8, Flame Wave's sentence
         ("Chandra, Pyrogenius", 1), -- its -10, Flame Wave's sentence
