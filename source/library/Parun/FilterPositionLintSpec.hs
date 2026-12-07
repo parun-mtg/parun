@@ -2779,7 +2779,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("The Fall of Kroog", 1), -- its land target slot, Cloak and Dagger, Entwined's shape
         ("Skulking Killer", 1), -- its clause's if, relative to the target's controller
         ("Which of You Burns Brightest?", 1), -- its damage's object, Flame Wave's sentence
-        ("Mutiny", 1) -- its second target slot, Bioshift's shape
+        ("Mutiny", 1), -- its second target slot, Bioshift's shape
+        ("Bonfire of the Damned", 1) -- its damage's object, Flame Wave's sentence
       ]
     -- The REJECTING direction, hand-built for the reason every sibling lint's is:
     -- a card that offends must not be loadable, so no file can carry one. Buried
