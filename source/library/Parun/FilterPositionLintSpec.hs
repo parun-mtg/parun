@@ -2606,6 +2606,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("The End", 1), -- its search's filter, against its exiled target
         ("Crumble to Dust", 1), -- its search's filter, against its exiled target
         ("Deicide", 1), -- its search's filter, against its exiled target
+        ("Surgical Extraction", 1), -- its search's filter, against its targeted graveyard card
         ("Test of Talents", 1), -- its search's filter, against its countered target
         ("Invasive Surgery", 1), -- its search's filter, against its countered target
         ("Secret Salvage", 1), -- its search's filter, against its exiled target
