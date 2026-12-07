@@ -1,0 +1,150 @@
+1 Accorder Paladin
+1 Ardent Recruit
+1 Banishment Decree
+1 Black Sun's Zenith
+1 Bladed Sentinel
+1 Blightsteel Colossus
+1 Blightwidow
+1 Blisterstick Shaman
+1 Blue Sun's Zenith
+1 Bonehoard
+1 Brass Squire
+1 Burn the Impure
+1 Caustic Hound
+1 Choking Fumes
+1 Concussive Bolt
+1 Consecrated Sphinx
+1 Contested War Zone
+1 Copper Carapace
+1 Core Prowler
+1 Corrupted Conscience
+1 Creeping Corrosion
+1 Crush
+1 Cryptoplasm
+1 Darksteel Plate
+1 Decimator Web
+1 Distant Memories
+1 Divine Offering
+1 Dross Ripper
+1 Fangren Marauder
+1 Flayer Husk
+1 Flensermite
+1 Flesh-Eater Imp
+1 Forest
+1 Frantic Salvage
+1 Fuel for the Cause
+1 Galvanoth
+1 Glissa's Courier
+1 Glissa, the Traitor
+1 Gnathosaur
+1 Go for the Throat
+1 Goblin Wardriver
+1 Gore Vassal
+1 Green Sun's Zenith
+1 Gruesome Encore
+1 Gust-Skimmer
+1 Hellkite Igniter
+1 Hero of Bladehold
+1 Hero of Oxid Ridge
+1 Hexplate Golem
+1 Horrifying Revelation
+1 Ichor Wellspring
+1 Inkmoth Nexus
+1 Into the Core
+1 Island
+1 Kemba's Legion
+1 Knowledge Pool
+1 Koth's Courier
+1 Kuldotha Flamefiend
+1 Kuldotha Ringleader
+1 Lead the Stampede
+1 Leonin Relic-Warder
+1 Leonin Skyhunter
+1 Loxodon Partisan
+1 Lumengrid Gargoyle
+1 Magnetic Mine
+1 Massacre Wurm
+1 Master's Call
+1 Melira's Keepers
+1 Metallic Mastery
+1 Mirran Crusader
+1 Mirran Mettle
+1 Mirran Spy
+1 Mirrorworks
+1 Mitotic Manipulation
+1 Morbid Plunder
+1 Mortarpod
+1 Mountain
+1 Myr Sire
+1 Myr Turbine
+1 Myr Welder
+1 Nested Ghoul
+1 Neurok Commando
+1 Oculus
+1 Ogre Resister
+1 Peace Strider
+1 Phyresis
+1 Phyrexian Crusader
+1 Phyrexian Digester
+1 Phyrexian Hydra
+1 Phyrexian Juggernaut
+1 Phyrexian Rager
+1 Phyrexian Rebirth
+1 Phyrexian Revoker
+1 Phyrexian Vatmother
+1 Pierce Strider
+1 Piston Sledge
+1 Pistus Strike
+1 Plague Myr
+1 Plaguemaw Beast
+1 Plains
+1 Praetor's Counsel
+1 Priests of Norn
+1 Psychosis Crawler
+1 Quicksilver Geyser
+1 Quilled Slagwurm
+1 Rally the Forces
+1 Razorfield Rhino
+1 Red Sun's Zenith
+1 Rot Wolf
+1 Rusted Slasher
+1 Sangromancer
+1 Scourge Servant
+1 Septic Rats
+1 Serum Raker
+1 Shimmer Myr
+1 Shriekhorn
+1 Signal Pest
+1 Silverskin Armor
+1 Skinwing
+1 Slagstorm
+1 Sphere of the Suns
+1 Spin Engine
+1 Spine of Ish Sah
+1 Spiraling Duelist
+1 Spire Serpent
+1 Spread the Sickness
+1 Steel Sabotage
+1 Strandwalker
+1 Swamp
+1 Sword of Feast and Famine
+1 Tangle Hulk
+1 Tangle Mantis
+1 Tezzeret, Agent of Bolas
+1 Thopter Assembly
+1 Thrun, the Last Troll
+1 Tine Shrike
+1 Titan Forge
+1 Training Drone
+1 Treasure Mage
+1 Turn the Tide
+1 Unnatural Predation
+1 Vedalken Anatomist
+1 Vedalken Infuser
+1 Victory's Herald
+1 Viridian Claw
+1 Viridian Corrupter
+1 Viridian Emissary
+1 Virulent Wound
+1 Vivisection
+1 White Sun's Zenith
