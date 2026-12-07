@@ -1270,14 +1270,13 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         both = R.Array [ref first, ref second]
         offer = R.Object [(Text.pack "blockers", R.Array [R.Array [ref one, both], R.Array [ref other, both]]), (Text.pack "attackers", both)]
         request = (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) {Request.question = Question.MkQuestion S.alice (Text.pack "DeclareBlockers") offer Nothing Nothing}
-        tiles picked focused = do
-          tile <- Html.elements (Text.pack "button") (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked, Question.Web.focus = focused})
-          Monad.guard (Text.isPrefixOf (Text.pack "<button class=\"card") (Html.toText tile))
-          Just event <- [Html.handler (Text.pack "click") Seq.empty tile]
-          pure event
+        tiles picked focused =
+          Maybe.mapMaybe
+            (Html.handler (Text.pack "click") Seq.empty)
+            (filter (Text.isPrefixOf (Text.pack "<button class=\"card") . Html.toText) (Html.elements (Text.pack "button") (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked, Question.Web.focus = focused})))
         marksOn picked focused oid = fmap (Card.marks . Board.object (Question.Web.cues Wording.unnamed request picked focused)) (List.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor S.alice gs)))
     Spec.assertBool s (elem (Question.Web.MkFocus 1) (tiles Set.empty Nothing)) "the other blocker has a tile of its own"
-    Spec.assertEqWith s "attackers no blocker picks among still share one" (Text.count (Text.pack "class=\"many\"") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) 1
+    Spec.assertEqWith s "attackers no blocker picks among still share one" (length (filter (Text.isPrefixOf (Text.pack "<span class=\"many\"") . Html.toText) (Html.elements (Text.pack "span") (Question.Web.view Wording.unnamed request Question.Web.blank)))) 1
     Spec.assertBool s (elem (Question.Web.MkToggle 1 1) (tiles Set.empty (Just 1))) "so does the second attacker"
     Spec.assertEqWith s "the other blocker on the second attacker" (Question.Web.step Wording.unnamed request (picking request [Question.Web.MkFocus 1, Question.Web.MkToggle 1 1]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Array [ref other, R.Array [ref second]]]))
     Spec.assertEqWith s "the first attacker, blocked by the first blocker" (marksOn (Set.singleton (0, 0)) (Just 1) first) (Just ["attacking", "blocked", "choosable"])
