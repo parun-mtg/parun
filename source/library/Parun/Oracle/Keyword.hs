@@ -86,8 +86,10 @@ printed self keyword = case keyword of
   Keyword.Deathtouch -> [Text.pack "Deathtouch"]
   Keyword.Defender -> [Text.pack "Defender"]
   Keyword.DoubleStrike -> [Text.pack "Double strike"]
-  Keyword.Equip e -> case (Equip.quality e, Equip.target e) of
-    (Nothing, EquipTarget.Creature) -> do
+  -- An X its text defines (Equip.definedX) is spelled by the granting
+  -- clause's "where X is", which this does not render.
+  Keyword.Equip e -> case (Equip.quality e, Equip.target e, Equip.definedX e) of
+    (Nothing, EquipTarget.Creature, Nothing) -> do
       text <- case Equip.costChoices e of
         [] -> Cost.keyworded self (keywordWord self) (Text.pack "Equip") (Equip.cost e)
         -- CR 602.2b: each choice follows the rest of the cost, the whole a
@@ -568,7 +570,7 @@ numberedKeywords =
 -- from it: "Cycling {2}" (CR 702.29a).
 costedKeywords :: [Cost.Type.Cost Keyword.Keyword -> Keyword.Keyword]
 costedKeywords =
-  [ \c -> Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = [], Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing},
+  [ \c -> Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = [], Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing},
     Keyword.MoreThanMeetsTheEye,
     \c -> Keyword.Ward Ward.MkWard {Ward.cost = NonEmpty.singleton c, Ward.perEach = Nothing},
     Keyword.CumulativeUpkeep,
