@@ -238,7 +238,7 @@ stackItem naming marks texts board o =
    in Element.el
         "button"
         (["stack-item", Card.colour o] <> Card.marks cue)
-        ([Element.attr "type" (Text.pack "button"), Element.on "click" (Card.tap cue)] <> Card.peeking cue)
+        ([Element.attr "type" (Text.pack "button"), Element.on "click" (Card.tap cue)] <> Card.peeking cue <> Card.identity board o)
         ( [ Element.el "span" ["who"] [] [Element.text whose],
             Element.el "span" ["name"] [] [Element.text (Wording.nameOf board o)]
           ]

@@ -246,6 +246,7 @@ import qualified Parun.Web.BarSpec
 import qualified Parun.Web.BreathSpec
 import qualified Parun.Web.BuilderSpec
 import qualified Parun.Web.CardIndexSpec
+import qualified Parun.Web.CardSpec
 import qualified Parun.Web.ClockSpec
 import qualified Parun.Web.DeckBrowserSpec
 import qualified Parun.Web.DecksSpec
@@ -545,6 +546,7 @@ spec s dataRoot reference corpus = do
   Parun.VoteSpec.spec s registry
   Parun.Web.AppSpec.spec s
   Parun.Web.BarSpec.spec s
+  Parun.Web.CardSpec.spec s
   Parun.Web.DiffSpec.spec s
   Parun.Web.EndingSpec.spec s
   Parun.Web.HtmlSpec.spec s
