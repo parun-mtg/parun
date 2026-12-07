@@ -3194,7 +3194,7 @@ conditionHolds = conditionHoldsGiven True
 --
 -- Not implemented: a same-layer peer is asked against the list without this
 -- ability's parts but with its own same-layer peers' clauses open, one level
--- deep, rather than ordering a same-layer chain of clauses by CR 613.8 (#11424).
+-- deep, rather than ordering a same-layer chain of clauses by CR 613.8 (#11431).
 conditionHoldsGiven :: Bool -> [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
 conditionHoldsGiven sameLayer cands gs src lowest own =
   let others = filter (\c -> gSource c /= src || notElem (gModification c) own) cands
@@ -3905,7 +3905,7 @@ namedAbilityRemoval gs =
 removalsApplied :: GameState.GameState -> ([Gathered], Gathered -> Bool)
 removalsApplied gs =
   let gated = gatedGather gs
-   in (gated, notWaited (removerWaits gated gs))
+   in (gated, notWaited (removerWaits (const True) gated gs))
 
 -- gather's candidate list with the "as long as" gate (CR 611.3a) asked and CR
 -- 613.1f's layer-6 gate left open -- what the two outside-the-fold removal
@@ -4227,10 +4227,8 @@ waitsOnRemoval sa lowest = lowest == Layer.Ability && any removesAbilities (stat
 -- applies. Its own removal is no dependency, so Humility under Opalescence still
 -- applies; removals reaching each other's sources are a loop and apply in
 -- timestamp order (CR 613.8b). A removal that waited reaches nothing, so the
--- rest are re-asked without it (CR 613.8c).
---
--- Not implemented: a remover whose own "as long as" clause is false still
--- counts here, as one another removal waits for (#11424).
+-- rest are re-asked without it (CR 613.8c). A removal `live` rejects, its "as
+-- long as" clause false (CR 611.3a), neither waits nor is waited for.
 --
 -- Judged against the seed list, as abilitiesRemovedBy is. Each is asked as an
 -- unnamed ability: no ability-removing static ability in data/cards carries a
@@ -4238,9 +4236,9 @@ waitsOnRemoval sa lowest = lowest == Layer.Ability && any removesAbilities (stat
 -- proves the wait on a stored removal, and Parun.ProjectionSpec's "CR 613.8b a
 -- removal losing its own source's abilities" group the wait on another static
 -- removal, the loop and the re-ask.
-removerWaits :: [Gathered] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, Natural.Type.Natural)
-removerWaits cands gs =
-  let removers = filter (removesAbilities . gModification) cands
+removerWaits :: (Gathered -> Bool) -> [Gathered] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, Natural.Type.Natural)
+removerWaits live cands gs =
+  let removers = filter (\c -> removesAbilities (gModification c) && live c) cands
       deciding =
         Set.fromList
           ( do
@@ -4249,7 +4247,7 @@ removerWaits cands gs =
               Just k <- [gEffect c]
               pure k
           )
-      reaches keep (src, _) = abilitiesRemovedBy Nothing keep cands gs src
+      reaches keep (src, _) = abilitiesRemovedBy Nothing (\c -> live c && keep c) cands gs src
       started c = maybe True (\x -> Set.notMember x deciding) (gEffect c)
       pending = Set.filter (not . reaches started) deciding
       deps = Map.fromSet (\k -> Set.filter (\k' -> k' /= k && reaches ((== Just k') . gEffect) k) pending) pending
@@ -4281,12 +4279,21 @@ removerWaits cands gs =
 -- for one it does.
 layerSixGate :: [Gathered] -> GameState.GameState -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool, (ObjectId.ObjectId, Natural.Type.Natural) -> Bool)
 layerSixGate ungated gs =
-  let waits = removerWaits ungated gs
-      -- CR 611.3a: a remover whose own clause is false removes nothing, as
+  let -- CR 611.3a: a remover whose own clause is false removes nothing, nor is
+      -- it one another removal waits for, as
       -- manor-gargoyle-keeps-indestructible-under-ray-of-frost-while-it-is-not-red
-      -- proves. Asked once per remover rather than per ability gated.
-      dormant = Set.fromList (fmap gEffect (filter (\c -> removesAbilities (gModification c) && not (clauseHolds ungated gs c)) ungated))
-   in (\name keep -> abilitiesRemovedBy name (\c -> keep c && notWaited waits c && Set.notMember (gEffect c) dormant) ungated gs, \x -> Set.member x waits)
+      -- and yixlid-jailer-under-ray-of-frost-while-it-is-not-red-keeps-think-twice-flashback-away
+      -- prove. Asked once per remover rather than per ability gated.
+      dormant =
+        Set.fromList
+          ( do
+              c <- ungated
+              Monad.guard (removesAbilities (gModification c) && not (clauseHolds ungated gs c))
+              Just k <- [gEffect c]
+              pure k
+          )
+      waits = removerWaits (notWaited dormant) ungated gs
+   in (\name keep -> abilitiesRemovedBy name (\c -> keep c && notWaited waits c && notWaited dormant c) ungated gs, \x -> Set.member x waits)
 
 -- Is this part not one of a removal that waited (removerWaits)?
 notWaited :: Set.Set (ObjectId.ObjectId, Natural.Type.Natural) -> Gathered -> Bool
