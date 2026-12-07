@@ -1,16 +1,18 @@
 # Orchestrating a set
 
-How to run one set of #6476's ladder: every card of the set in the pool, and
-its set list committed. Read with `docs/agents/set-by-set.md`, which the
-sessions working the set's issues follow; `CLAUDE.md` and `CONTRIBUTING.md`
-apply throughout and override both except where they say otherwise. Rules
-only: the incidents behind them are in git history.
+How to run one set of a ladder: every card of the set in the pool, and its
+set list committed. The ladders are #6476 (expansion and core sets) and #8355
+(supplemental products); a set's ladder is the one listing it. Read with
+`docs/agents/set-by-set.md`, which the sessions working the set's issues
+follow; `CLAUDE.md` and `CONTRIBUTING.md` apply throughout and override both
+except where they say otherwise. Rules only: the incidents behind them are in
+git history.
 
 ## The shape
 
-A set is one **tracking issue**, a sub-issue of #6476, whose sub-issues are
-the set's units. Each unit is one issue a fresh cloud session can finish from
-its body alone, and one PR closing it. GitHub is the only progress record:
+A set is one **tracking issue**, a sub-issue of its ladder, whose sub-issues
+are the set's units. Each unit is one issue a fresh cloud session can finish
+from its body alone, and one PR closing it. GitHub is the only progress record:
 open and closed sub-issues, their blocked-by links and the tracker's census
 snapshot. No unit edits a file another unit of the set also edits for
 bookkeeping: the set's doc, `docs/sets/<set>.md`, is written once, by the
@@ -45,6 +47,10 @@ of each set the tracker completes, and ticks those; a mixed set keeps its own
 run, whose census finds the type's cards already in the pool. Its doc is
 `docs/sets/<line>.md`.
 
+A **companion** on #8355 (MTGJSON `parentCode` names an expansion or core
+set) runs only once its parent is ticked on #6476. Rank a capability issue
+by the cards it unlocks across every censused set, not the run's alone.
+
 ## Session setup
 
 A cloud session's machine is set up by `script/cloud-setup.sh`, which
@@ -68,8 +74,8 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
 ## The procedure
 
 1. **Tracker.** Open `SETNAME (SET)` with a dated plain-language summary,
-   make it a sub-issue of #6476, file the census issue under it ("Templates")
-   and label the census issue.
+   make it a sub-issue of the set's ladder, file the census issue under it
+   ("Templates") and label the census issue.
 2. **Census unit.** Diff AllPrintings' `.data[SET].cards[].name` against
    every pool card's whole name, its faces joined by ` // ` (`jq -r
    '[.faces[].name] | join(" // ")' data/cards/*.json`), never against face
@@ -128,7 +134,7 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    card name; `DecksSpec` proves each resolves), regenerates
    `data/legalities.json` with `parun ingest` (no other unit commits it),
    and writes `docs/sets/<set>.md`; once it merges, the orchestrator ticks
-   the set on #6476. The doc is the tracker's census snapshot, then
+   the set on its ladder. The doc is the tracker's census snapshot, then
    `## How it went`: a frozen record (the no-tallies rule for trackers does
    not apply) built from the tracker and its sub-issues' merged PRs, where a
    figure nobody recorded is "not recorded", never an estimate:
