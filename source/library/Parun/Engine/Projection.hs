@@ -3068,8 +3068,9 @@ wordSwapOf m = case m of
 -- an ability with no part below layer 6 (removalReaches), and the "as long as"
 -- gate (CR 611.3a) drops one whose clause is currently false. Neither of the
 -- first two touches a stored effect or a counter (CR 611.2a; CR 122.1a/613.4c).
--- The last needs a projection, so it is answered against the SEED list below,
--- which is built with every gate open -- nothing here re-enters gather.
+-- Each needs a projection, so it is answered against the SEED list below,
+-- which is built with every gate open -- nothing here re-enters gather. The
+-- layer-6 removal reads the seed with each clause asked (gatedFrom).
 gather :: GameState.GameState -> [Gathered]
 gather gs =
   let ungated = gatherUngated gs
@@ -3078,8 +3079,9 @@ gather gs =
       -- IS the ungated one.
       if any (removesAbilities . gModification) ungated || anyConditional gs || any (setsLandSubtype . gModification) ungated
         then
-          let (stripped, waited) = layerSixGate ungated gs
-           in gatherGiven stripped waited (conditionHolds ungated gs) (Just ungated) gs
+          let functioning = conditionHolds ungated gs
+              (stripped, waited) = layerSixGate functioning ungated gs
+           in gatherGiven stripped waited functioning (Just ungated) gs
         else ungated
 
 -- gather's seed pass: every effect gathered with every gate open, whatever its
@@ -3091,8 +3093,8 @@ gatherUngated = gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning No
 -- true without being looked at. What the seed pass gets, so the list the real
 -- gate reads is the widest one and never leaves gather to re-enter itself. A
 -- part kept there wrongly can make a clause asking "no other" or "has" read
--- true, so conditionHolds and layerSixGate ask each peer's own clause again
--- (clauseHolds) before reading it.
+-- true, so conditionHolds asks each peer's own clause again before reading
+-- it, and layerSixGate reads a list with every clause asked (gatedFrom).
 alwaysFunctioning :: ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
 alwaysFunctioning _ _ _ _ = True
 
@@ -3177,41 +3179,55 @@ carriesCondition sa =
 -- host is read live, so an Aura moved by CR 701.3a names its new host on the
 -- next pass.
 conditionHolds :: [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
-conditionHolds = conditionHoldsGiven True
-
--- conditionHolds, `sameLayer` saying whether a peer whose clause is decided at
--- this ability's own layer has that clause asked again.
---
--- `cands` is the seed list, every clause open (alwaysFunctioning), so a peer
--- read from it applies even when its own clause is false. Each admitted peer
--- with a clause is therefore asked it again before it is read: Ray of Frost
--- with its host not red takes nothing from Manor Gargoyle, and Heliod at
--- devotion five stays a creature for Predator's Gambit. The scenarios
--- manor-gargoyle-keeps-indestructible-under-ray-of-frost-while-it-is-not-red
--- and predators-gambit-gives-no-intimidate-beside-heliod-at-devotion-five
--- prove it. A peer decided at a lower layer is asked with this same rule, so
--- the nesting falls by a layer each time and ends.
---
--- Not implemented: a same-layer peer is asked against the list without this
--- ability's parts but with its own same-layer peers' clauses open, one level
--- deep, rather than ordering a same-layer chain of clauses by CR 613.8 (#11431).
-conditionHoldsGiven :: Bool -> [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
-conditionHoldsGiven sameLayer cands gs src lowest own =
-  let others = filter (\c -> gSource c /= src || notElem (gModification c) own) cands
-      lives c = case gClause c of
-        Nothing -> True
-        Just clause
-          | gLayer c > lowest -> True
-          | gLowest c < lowest -> clauseHolds cands gs c
-          | sameLayer -> conditionHoldsGiven False others gs (gSource c) (gLowest c) (effectModifications cands c) clause
-          | otherwise -> True
-      viewOf = viewAdmitting (View.controlGrants gs) (<= lowest) (filter lives others) gs
-   in Condition.holds viewOf (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src) gs src
-
--- CR 611.3a: is this seed part's own "as long as" clause true, asked as
--- conditionHolds asks it at the part's decision layer?
-clauseHolds :: [Gathered] -> GameState.GameState -> Gathered -> Bool
-clauseHolds cands gs c = maybe True (conditionHolds cands gs (gSource c) (gLowest c) (effectModifications cands c)) (gClause c)
+conditionHolds cands gs =
+  let -- Each keyed peer's own answer, asked once per partial application
+      -- rather than once per asker: six Kird Apes beside five Theros gods
+      -- went from 10.9s to 1.3s a scenario check on an optimized build
+      -- (2026-12-07). Lazy, and an entry reads only entries decided at a lower
+      -- layer, so the knot ends.
+      answers =
+        Map.Lazy.fromList
+          ( do
+              c <- cands
+              Just clause <- [gClause c]
+              Just k <- [gEffect c]
+              pure (k, holdsGiven True cands (gSource c) (gLowest c) (effectModifications cands c) clause)
+          )
+      peerHolds c = case gEffect c >>= (\k -> Map.Lazy.lookup k answers) of
+        Just answer -> answer
+        Nothing -> maybe True (holdsGiven True cands (gSource c) (gLowest c) (effectModifications cands c)) (gClause c)
+      -- `sameLayer` says whether a peer whose clause is decided at this
+      -- ability's own layer has that clause asked again.
+      --
+      -- `cands` is the seed list, every clause open (alwaysFunctioning), so a
+      -- peer read from it applies even when its own clause is false. Each
+      -- admitted peer with a clause is therefore asked it again before it is
+      -- read: Ray of Frost with its host not red takes nothing from Manor
+      -- Gargoyle, and Heliod at devotion five stays a creature for Predator's
+      -- Gambit. The scenarios
+      -- manor-gargoyle-keeps-indestructible-under-ray-of-frost-while-it-is-not-red
+      -- and predators-gambit-gives-no-intimidate-beside-heliod-at-devotion-five
+      -- prove it. A peer decided at a lower layer is asked with this same rule
+      -- (peerHolds), so the nesting falls by a layer each time and ends. Its
+      -- answer does not depend on the asker, whose parts all sit above the
+      -- layers that peer's view admits.
+      --
+      -- Not implemented: a same-layer peer is asked against the list without
+      -- this ability's parts but with its own same-layer peers' clauses open,
+      -- one level deep, rather than ordering a same-layer chain of clauses by
+      -- CR 613.8 (#11431).
+      holdsGiven sameLayer list src lowest own =
+        let others = filter (\c -> gSource c /= src || notElem (gModification c) own) list
+            lives c = case gClause c of
+              Nothing -> True
+              Just clause
+                | gLayer c > lowest -> True
+                | gLowest c < lowest -> peerHolds c
+                | sameLayer -> holdsGiven False others (gSource c) (gLowest c) (effectModifications list c) clause
+                | otherwise -> True
+            viewOf = viewAdmitting (View.controlGrants gs) (<= lowest) (filter lives others) gs
+         in Condition.holds viewOf (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src) gs src
+   in holdsGiven True cands
 
 -- The modifications of every part of `c`'s effect (CR 613.6), `c`'s own first.
 effectModifications :: [Gathered] -> Gathered -> NonEmpty.NonEmpty Rewrite.Modification
@@ -3809,13 +3825,13 @@ permanentParts statics stripped waited functioning setEffs setStripped gs permId
 frozenStaticParts :: ObjectId.ObjectId -> GameState.GameState -> [(Natural.Type.Natural, Timestamp.Timestamp, Rewrite.Modification, Set.Set ObjectId.ObjectId)]
 frozenStaticParts src gs =
   let cands = gather gs
-      -- gather's own seed list, and the same one it feeds its two gates.
+      -- gather's own seed list, from which it builds both gates' lists.
       ungated = gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning Nothing gs
       -- gather's "as long as" gate (CR 611.3a), shared by the two readers that
       -- must agree on it.
       functioning = conditionHolds ungated gs
       setEffs = setLandSubtypeEffectsGiven functioning gs
-      (stripped, waited) = layerSixGate ungated gs
+      (stripped, waited) = layerSixGate functioning ungated gs
       statics = textChangeStaticsGiven functioning gs
       parts = permanentParts statics stripped waited functioning setEffs (setSubtypeStripped statics ungated setEffs gs) gs src
       grants = View.controlGrants gs
@@ -3905,7 +3921,7 @@ namedAbilityRemoval gs =
 removalsApplied :: GameState.GameState -> ([Gathered], Gathered -> Bool)
 removalsApplied gs =
   let gated = gatedGather gs
-   in (gated, notWaited (removerWaits (const True) gated gs))
+   in (gated, notWaited (removerWaits gated gs))
 
 -- gather's candidate list with the "as long as" gate (CR 611.3a) asked and CR
 -- 613.1f's layer-6 gate left open -- what the two outside-the-fold removal
@@ -3916,10 +3932,17 @@ removalsApplied gs =
 -- since the seed is built with every gate open.
 gatedGather :: GameState.GameState -> [Gathered]
 gatedGather gs =
-  let ungated = gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning Nothing gs
-   in if anyConditional gs
-        then gatherGiven (\_ _ _ -> False) (const False) (conditionHolds ungated gs) Nothing gs
-        else ungated
+  let ungated = gatherUngated gs
+   in gatedFrom (conditionHolds ungated gs) ungated gs
+
+-- gatedGather given gather's seed list and its "as long as" gate, so gather's
+-- own strip gate reads the list the outside-the-fold readers do, sharing the
+-- seed and the gate's answers with gather.
+gatedFrom :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> [Gathered]
+gatedFrom functioning ungated gs =
+  if anyConditional gs
+    then gatherGiven (\_ _ _ -> False) (const False) functioning Nothing gs
+    else ungated
 
 -- abilityRemoval asked AT A TIMESTAMP: "were this object's abilities removed by a
 -- removal applied AFTER `ts`?" -- CR 613.1f's question ordered by CR 613.7. A
@@ -4227,18 +4250,17 @@ waitsOnRemoval sa lowest = lowest == Layer.Ability && any removesAbilities (stat
 -- applies. Its own removal is no dependency, so Humility under Opalescence still
 -- applies; removals reaching each other's sources are a loop and apply in
 -- timestamp order (CR 613.8b). A removal that waited reaches nothing, so the
--- rest are re-asked without it (CR 613.8c). A removal `live` rejects, its "as
--- long as" clause false (CR 611.3a), neither waits nor is waited for.
+-- rest are re-asked without it (CR 613.8c).
 --
--- Judged against the seed list, as abilitiesRemovedBy is. Each is asked as an
+-- Judged against `cands`, as abilitiesRemovedBy is. Each is asked as an
 -- unnamed ability: no ability-removing static ability in data/cards carries a
 -- name. data/scenarios/yixlid-jailer-losing-its-abilities-gives-think-twice-flashback-back.json
 -- proves the wait on a stored removal, and Parun.ProjectionSpec's "CR 613.8b a
 -- removal losing its own source's abilities" group the wait on another static
 -- removal, the loop and the re-ask.
-removerWaits :: (Gathered -> Bool) -> [Gathered] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, Natural.Type.Natural)
-removerWaits live cands gs =
-  let removers = filter (\c -> removesAbilities (gModification c) && live c) cands
+removerWaits :: [Gathered] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, Natural.Type.Natural)
+removerWaits cands gs =
+  let removers = filter (removesAbilities . gModification) cands
       deciding =
         Set.fromList
           ( do
@@ -4247,7 +4269,7 @@ removerWaits live cands gs =
               Just k <- [gEffect c]
               pure k
           )
-      reaches keep (src, _) = abilitiesRemovedBy Nothing (\c -> live c && keep c) cands gs src
+      reaches keep (src, _) = abilitiesRemovedBy Nothing keep cands gs src
       started c = maybe True (\x -> Set.notMember x deciding) (gEffect c)
       pending = Set.filter (not . reaches started) deciding
       deps = Map.fromSet (\k -> Set.filter (\k' -> k' /= k && reaches ((== Just k') . gEffect) k) pending) pending
@@ -4274,26 +4296,28 @@ removerWaits live cands gs =
          in if Set.null waits then alive else settle (Set.difference alive waits)
    in Set.difference deciding (settle pending)
 
--- gather's CR 613.1f gates, read against the seed list: `stripped` for an ability
+-- gather's CR 613.1f gates, read against `gated` (gatedFrom, given gather's
+-- seed and its "as long as" gate `functioning`): `stripped` for an ability
 -- removerWaits does not answer, counting no removal that waited, and `waited`
 -- for one it does.
-layerSixGate :: [Gathered] -> GameState.GameState -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool, (ObjectId.ObjectId, Natural.Type.Natural) -> Bool)
-layerSixGate ungated gs =
-  let -- CR 611.3a: a remover whose own clause is false removes nothing, nor is
-      -- it one another removal waits for, as
-      -- manor-gargoyle-keeps-indestructible-under-ray-of-frost-while-it-is-not-red
-      -- and yixlid-jailer-under-ray-of-frost-while-it-is-not-red-keeps-think-twice-flashback-away
-      -- prove. Asked once per remover rather than per ability gated.
-      dormant =
-        Set.fromList
-          ( do
-              c <- ungated
-              Monad.guard (removesAbilities (gModification c) && not (clauseHolds ungated gs c))
-              Just k <- [gEffect c]
-              pure k
-          )
-      waits = removerWaits (notWaited dormant) ungated gs
-   in (\name keep -> abilitiesRemovedBy name (\c -> keep c && notWaited waits c && notWaited dormant c) ungated gs, \x -> Set.member x waits)
+--
+-- CR 611.3a: a part whose own clause is false is not in `gated`, so it neither
+-- removes nor shapes the board a remover's affected set is decided on (CR
+-- 613.6). Heliod at devotion five is a creature to Humility, as
+-- heliod-under-a-younger-humility-lends-no-vigilance-at-devotion-five proves,
+-- and a dormant remover is not one another waits for, as
+-- yixlid-jailer-under-ray-of-frost-while-it-is-not-red-keeps-think-twice-flashback-away
+-- proves.
+layerSixGate :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool, (ObjectId.ObjectId, Natural.Type.Natural) -> Bool)
+layerSixGate functioning ungated gs =
+  -- With no remover in the seed there is none in `gated`, which then costs no
+  -- second walk.
+  if any (removesAbilities . gModification) ungated
+    then
+      let gated = gatedFrom functioning ungated gs
+          waits = removerWaits gated gs
+       in (\name keep -> abilitiesRemovedBy name (\c -> keep c && notWaited waits c) gated gs, \x -> Set.member x waits)
+    else (\_ _ _ -> False, const False)
 
 -- Is this part not one of a removal that waited (removerWaits)?
 notWaited :: Set.Set (ObjectId.ObjectId, Natural.Type.Natural) -> Gathered -> Bool
