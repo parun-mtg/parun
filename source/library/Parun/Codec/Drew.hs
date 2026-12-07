@@ -16,8 +16,10 @@ codec :: Codec.Codec Drew.Drew
 codec = Fields.object $ do
   player <- Fields.required "player" PlayerId.codec Drew.player
   nth <- Fields.required "nth" Common.natural Drew.nth
+  turnBased <- Fields.defaulted "turnBased" False Common.boolean Drew.turnBased
   pure
     Drew.MkDrew
       { Drew.player = player,
-        Drew.nth = nth
+        Drew.nth = nth,
+        Drew.turnBased = turnBased
       }

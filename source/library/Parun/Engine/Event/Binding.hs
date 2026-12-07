@@ -438,7 +438,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
     (DiscardSubject.Self, Batching.EachOccurrence) -> maybe Map.empty (\x -> Binding.fromChoices Map.empty (Just x) Seq.empty) announcedX
   -- The drawing player, a discarder's player slot for CR 121.1's draw (Underworld
   -- Dreams' "that player").
-  (TriggerCondition.PlayerDrawsNthCard _, GameEvent.Drew (Drew.MkDrew drawer _)) ->
+  (TriggerCondition.PlayerDrawsNthCard _, GameEvent.Drew (Drew.MkDrew drawer _ _)) ->
     Binding.setTriggerPlayer drawer Map.empty
   -- CR 607.2h's "that card": the card the linked static revealed (God-Eternal
   -- Kefnet's "copy that card"), beside the drawing player who revealed it (Sea

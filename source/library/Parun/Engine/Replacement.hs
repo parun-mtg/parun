@@ -5312,11 +5312,12 @@ asUntap event = case event of
   ProposedEvent.WouldLoseGame {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
--- asUntap's twin one event class over: the player who actually draws a card, or
--- Nothing when a replacement took the event (CR 614.6).
-asDraw :: ProposedEvent.ProposedEvent -> Maybe PlayerId.PlayerId
+-- asUntap's twin one event class over: the player who actually draws a card,
+-- and which draw it still is (DrawKind), or Nothing when a replacement took the
+-- event (CR 614.6).
+asDraw :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, DrawKind.DrawKind)
 asDraw event = case event of
-  ProposedEvent.WouldDraw pid _ -> Just pid
+  ProposedEvent.WouldDraw pid kind -> Just (pid, kind)
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing

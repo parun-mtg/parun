@@ -619,7 +619,7 @@ drawsBeforeStep drawer gs =
       drawsIn events =
         Natural.length
           ( do
-              GameEvent.Drew (Drew.MkDrew who _) <- events
+              GameEvent.Drew (Drew.MkDrew who _ _) <- events
               Monad.guard (who == drawer)
               pure ()
           )
@@ -1591,9 +1591,14 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- upkeep draw (CR 504.1), which data/scenarios/event-trigger's
         -- cr-504-1-wiretapping-fires-on-the-draw-step-s-first-draw-after-an-upkeep-draw
         -- proves.
-        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard relation nth within) -> case event of
-          GameEvent.Drew (Drew.MkDrew drawer ordinal) ->
+        --
+        -- `exceptFirstInDrawStep` drops the drawer's own CR 504.1 draw, read off
+        -- the event as Parun.Engine.Replacement's DrawR arm reads its proposal
+        -- (docs/decisions.md, "Which draw is the first one drawn in a draw step").
+        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard relation nth within exceptTurnBased) -> case event of
+          GameEvent.Drew (Drew.MkDrew drawer ordinal turnBased) ->
             PlayerRelation.holds (Game.teams gs) relation you drawer
+              && not (exceptTurnBased && turnBased)
               && case within of
                 Nothing -> maybe True (== ordinal) nth
                 Just step -> case drawsBeforeStep drawer atEvent of

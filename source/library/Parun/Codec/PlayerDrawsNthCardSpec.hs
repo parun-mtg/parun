@@ -25,7 +25,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
       ( PlayerDrawsNthCard.MkPlayerDrawsNthCard
           { PlayerDrawsNthCard.player = PlayerRelation.You,
             PlayerDrawsNthCard.nth = Just 2,
-            PlayerDrawsNthCard.within = Nothing
+            PlayerDrawsNthCard.within = Nothing,
+            PlayerDrawsNthCard.exceptFirstInDrawStep = False
           }
       )
       " {\"player\":\"You\",\"nth\":2} "
@@ -34,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
     Common.assertCodec
       s
       PlayerDrawsNthCard.codec
-      (PlayerDrawsNthCard.MkPlayerDrawsNthCard PlayerRelation.You Nothing Nothing)
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard PlayerRelation.You Nothing Nothing False)
       " {\"player\":\"You\"} "
   -- Wiretapping: the first draw of each of your draw steps.
   Spec.it s "a step writes its StepBegins" $
@@ -51,8 +52,16 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
                       StepBegins.phase = Phase.Beginning BeginningStep.DrawStep,
                       StepBegins.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)
                     }
-                )
+                ),
+            PlayerDrawsNthCard.exceptFirstInDrawStep = False
           }
       )
       " {\"player\":\"You\",\"nth\":1,\"within\":{\"phase\":{\"type\":\"Beginning\",\"value\":\"DrawStep\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
+  -- Orcish Bowmasters: every draw but the drawer's own draw-step draw.
+  Spec.it s "the draw-step exemption writes its flag" $
+    Common.assertCodec
+      s
+      PlayerDrawsNthCard.codec
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard PlayerRelation.Opponent Nothing Nothing True)
+      " {\"player\":\"Opponent\",\"exceptFirstInDrawStep\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s PlayerDrawsNthCard.codec

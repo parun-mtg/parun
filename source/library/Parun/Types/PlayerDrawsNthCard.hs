@@ -15,6 +15,11 @@ data PlayerDrawsNthCard = MkPlayerDrawsNthCard
     -- | CR 500.1: the step the draw must happen in, `nth` then counting the
     -- draws since it began -- Wiretapping's "your first card during each of
     -- your draw steps". Nothing counts across the turn.
-    within :: Maybe StepBegins.StepBegins
+    within :: Maybe StepBegins.StepBegins,
+    -- | CR 504.1: every draw but the drawer's own turn-based one fires it --
+    -- Orcish Bowmasters' "except the first one they draw in each of their draw
+    -- steps", read as Parun.Types.DrawR's flag of the same name is
+    -- (docs/decisions.md, "Which draw is the first one drawn in a draw step").
+    exceptFirstInDrawStep :: Bool
   }
   deriving (Eq, Ord, Show)
