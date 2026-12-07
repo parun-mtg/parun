@@ -188,9 +188,8 @@ view screen =
                     "section"
                     ["join-name"]
                     [Element.attr "aria-label" (Text.pack "Your name")]
-                    [ Lobby.nameList,
-                      Lobby.seatNameField "join-name" MkName (yourName screen),
-                      Element.el "p" ["muted"] [] [Element.string "Other players see a name you pick from the list; one you type shows only here."]
+                    [ Lobby.seatNameField "join-name" MkName (yourName screen),
+                      Element.el "p" ["muted"] [] [Element.string "Other players see a name you pick from the menu; one you type shows only here."]
                     ]
                 ),
                 ( Text.pack "status",

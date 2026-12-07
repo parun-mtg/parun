@@ -52,7 +52,7 @@ spec s =
             Spec.assertEqWith s "listed" (Join.yourName named) (Just (Name.MkListed (Text.pack "Maya")))
             Spec.assertEqWith s "typed" (Join.yourName (Join.update Join.MkName (Text.pack "Jo") named)) (Just (Name.MkTyped (Text.pack "Jo")))
             Spec.assertEqWith s "labelled" (Link.placeLabels seats) (fmap Text.pack ["Zoe", "You", "Player 3"])
-            Spec.assertBool s (all ((\x -> Text.isInfixOf x shown) . Text.pack) ["<span class=\"slot-title\">Zoe</span>", "<span class=\"slot-title\">You</span>", "id=\"join-name\"", "<datalist id=\"seat-names\">"]) "shown"
+            Spec.assertBool s (all ((\x -> Text.isInfixOf x shown) . Text.pack) ["<span class=\"slot-title\">Zoe</span>", "<span class=\"slot-title\">You</span>", "<select class=\"seat-name-menu\" id=\"join-name\">", "<option value=\"Maya\" selected=\"\">Maya</option>", "id=\"join-name-typed\""]) "shown"
           Spec.it s "tells the host your name again only where its lobby, new or played on, shows your seat with another" $ do
             let seated who = [place "Player 1" (Just True) False, (place "You" (Just False) False) {Link.who = who}]
                 screen named stage' who = (Join.new stage') {Join.yourName = Name.chosen (Text.pack named), Join.places = seated who}

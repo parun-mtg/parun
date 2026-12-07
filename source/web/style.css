@@ -1513,8 +1513,9 @@ main.lobby.new-game.play-on {
   width: 100%;
 }
 
-/* A seat's name, picked from the list or typed (Parun.Web.Lobby.seatNameField):
-   its box under its label, on its seat's card or atop the join screen. */
+/* A seat's name, picked from its menu or typed in the box below
+   (Parun.Web.Lobby.seatNameField), under its label, on its seat's card or atop
+   the join screen. */
 .seat-name-field {
   margin: -6px 16px 12px;
   display: grid;
