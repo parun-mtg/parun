@@ -624,6 +624,11 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                 LentCards.InGraveyards -> (Zone.Graveyard, concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) (GameState.seating gs))
                 -- Not the receiver, which has its own abilities already.
                 LentCards.OnTheBattlefield -> (Zone.Battlefield, filter (/= oid) (Set.toAscList (GameState.battlefield gs)))
+                -- Unprinted: a static lend of bound objects, which names no
+                -- resolution's slots; Parun.AbilitySlotLintSpec's "CR 608.2h no
+                -- card writes a static lend of bound objects" keeps it out of
+                -- card data. A resolving one is Resolve.Common's expandGrant.
+                LentCards.Bound -> (Zone.Stack, [])
               cards = filter (maybe False (\view -> Filter.matches context view criterion) . viewOf) lenders
               -- CR 613.8a: a permanent lends the abilities it has as this
               -- layer stands, off `resolve`'s running board (modificationReads
@@ -1072,6 +1077,18 @@ intrinsicManaAbilitiesOf pc =
 -- Nothing for both of a division, takes this one.
 lendsKind :: Maybe AbilityKind.AbilityKind -> Maybe LoyaltyKind.LoyaltyKind -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 lendsKind only loyalty a = all (== (if ManaAbility.isManaAbility a then AbilityKind.ManaAbility else AbilityKind.NonManaAbility)) only && all (== LoyaltyAbility.loyaltyKindOf (ActivatedAbility.cost a)) loyalty
+
+-- | CR 611.2c / 608.2h: whether a RESOLVING lend from these cards freezes its
+-- lenders' abilities as it resolves (Resolve.Common's expandGrant), its
+-- Filter then read against the resolution's slots, rather than walking its
+-- zone afresh as the layer applies.
+freezesLend :: LentCards.LentCards -> Bool
+freezesLend from = case from of
+  LentCards.InExile -> False
+  LentCards.TopOfYourLibrary -> False
+  LentCards.InGraveyards -> False
+  LentCards.OnTheBattlefield -> True
+  LentCards.Bound -> True
 
 -- CR 113.2c / 201.5a / 607.5: an activated ability `src` grants `receiver`,
 -- named for its granter (Binding.acquiredFrom) where another object lends it,

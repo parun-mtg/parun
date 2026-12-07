@@ -14,4 +14,7 @@ data LentCards
     InGraveyards
   | -- | CR 403.3: each permanent on the battlefield (Manascape Refractor).
     OnTheBattlefield
+  | -- | CR 608.2h: each object the resolving effect's slots name, wherever it
+    -- is, or as it last existed (Havengul Lich's "that card").
+    Bound
   deriving (Bounded, Enum, Eq, Ord, Show)

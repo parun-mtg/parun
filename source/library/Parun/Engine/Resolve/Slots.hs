@@ -196,7 +196,6 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LaterPayment as LaterPayment
-import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeExchange as LifeExchange
@@ -1246,12 +1245,13 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
      in joinTwo (Map.singleton first arity) (Map.singleton second arity)
   -- The modification's own quantities read slots too, through
   -- Projection.quantitiesOf. The per-object name is subtracted: the arm itself
-  -- binds it while it freezes, and nowhere else. A battlefield lend's Filter
-  -- is matched as the effect begins (Common.expandGrant), so its slots are
-  -- read here too: Quicksilver Elemental's "target creature".
+  -- binds it while it freezes, and nowhere else. A frozen lend's Filter is
+  -- matched as the effect begins (Common.expandGrant), so its slots are read
+  -- here too: Quicksilver Elemental's "target creature", Havengul Lich's "that
+  -- card".
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification _ each) ->
     let lenders = case modification of
-          Modification.GainCardAbilities lend | CardAbilities.from lend == LentCards.OnTheBattlefield -> filterSlotsOf (CardAbilities.cards lend)
+          Modification.GainCardAbilities lend | Projection.freezesLend (CardAbilities.from lend) -> filterSlotsOf (CardAbilities.cards lend)
           _ -> Map.empty
      in joinTwo (joinTwo (maybe id Map.delete each (joinSlots (fmap quantitySlots (Projection.quantitiesOf modification)))) (durationSlots duration)) lenders
   Effect.ChangeText (ChangeText.MkChangeText _ _ slot duration) -> joinTwo (oneSlot slot) (durationSlots duration)
