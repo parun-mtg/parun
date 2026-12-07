@@ -18,6 +18,7 @@ import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Predicate as Predicate
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.DamageKind as DamageKind
@@ -139,7 +140,7 @@ addedMana context a
 -- is not spelled out here.
 sacrificedBy :: Target.Context -> PlayerSacrifices.PlayerSacrifices -> [Predicate.Predicate]
 sacrificedBy context s = case s of
-  PlayerSacrifices.MkPlayerSacrifices who Nothing f (Quantity.Literal n) Nothing
+  PlayerSacrifices.MkPlayerSacrifices who Nothing f (Quantity.Literal n) Nothing CardSelection.ByChoice
     | slotted who -> do
         p <- Filter.phrase f (Target.keyword context)
         noun <- Cost.some n (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) p

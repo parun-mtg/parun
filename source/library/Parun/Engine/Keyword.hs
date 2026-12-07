@@ -5928,6 +5928,7 @@ annihilator n =
               (Filter.And [])
               (Quantity.Literal (toInteger n))
               Nothing
+              CardSelection.ByChoice
           )
    in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)) (Seq.singleton effect)
 

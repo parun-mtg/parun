@@ -2490,7 +2490,7 @@ decreaseSpeed resolving source controller legal d = do
 -- first, in APNAP order, and only then does anything leave the battlefield.
 -- The candidate lists are read off ONE `gs` for the same reason.
 playerSacrifices :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game ()
-playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPlayerSacrifices players who filter_ quantity mPermanents) = do
+playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPlayerSacrifices players who filter_ quantity mPermanents selection) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -2521,28 +2521,44 @@ playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPl
                 -- None for a victim this resolution can't cause to sacrifice
                 -- (Tamiyo, Collector of Tales), so nothing is asked and the
                 -- instruction falls short below.
-                let candidates
+                let slots = Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)
+                    candidates
                       | PlayerEffect.prohibitsBeingCausedTo CausedAct.Sacrifice victim controller gs = []
-                      | otherwise = Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)) victim (Just source) filter_ gs
+                      | otherwise = Replacement.sacrificeCandidates (Filter.perspective context) slots victim (Just source) filter_ gs
                     decider = Decide.deciderFor victim gs
                     -- `n > 0` above, so the clamp never decides anything here.
                     count = Integer.toNaturalSaturating n
-                picked <-
-                  if Natural.length candidates <= count
-                    then pure (Set.fromList candidates)
-                    else Game.choose (Prompt.ChooseSacrifices decider victim source candidates count (fmap (Bifunctor.second Set.fromList) made))
-                -- FILTERED AND COMPLETED, not merely filtered: an edict is not
-                -- "may", so an answer naming too few would cheat it, and CR 609.3
-                -- caps it at "as much as possible". Valid picks are honoured
-                -- first, the rest made up from the remaining candidates in the
-                -- order offered.
-                let wanted = min count (Natural.length candidates)
-                    valid = filter (\oid -> Set.member oid picked) candidates
-                    filler = filter (\oid -> List.notElem oid valid) candidates
+                chosen <- case selection of
+                  -- CR 701.21a with nobody choosing, drawn off the game's
+                  -- random source and never asked. From every permanent the
+                  -- victim controls that matches, CR 101.2's "can't" included:
+                  -- Tyrant of Discord's ruling has a player who can't sacrifice
+                  -- still choose at random, so a drawn permanent that can't be
+                  -- sacrificed is chosen and stays (CR 101.3). The scenario
+                  -- tyrant-of-discord-draws-a-permanent-that-cant-be-sacrificed-and-stops
+                  -- proves it. Narrowed to the candidates for CR 603.12's
+                  -- shortfall below; the funnel refuses such a pick anyway.
+                  CardSelection.AtRandom -> do
+                    drawn <- Game.drawDistinct Prompt.RandomObject count (Replacement.sacrificePool (Filter.perspective context) slots victim (Just source) filter_ gs)
+                    pure (filter (\oid -> List.elem oid candidates) drawn)
+                  CardSelection.ByChoice -> do
+                    picked <-
+                      if Natural.length candidates <= count
+                        then pure (Set.fromList candidates)
+                        else Game.choose (Prompt.ChooseSacrifices decider victim source candidates count (fmap (Bifunctor.second Set.fromList) made))
+                    -- FILTERED AND COMPLETED, not merely filtered: an edict is
+                    -- not "may", so an answer naming too few would cheat it, and
+                    -- CR 609.3 caps it at "as much as possible". Valid picks are
+                    -- honoured first, the rest made up from the remaining
+                    -- candidates in the order offered.
+                    let wanted = min count (Natural.length candidates)
+                        valid = filter (\oid -> Set.member oid picked) candidates
+                        filler = filter (\oid -> List.notElem oid valid) candidates
+                    pure (List.genericTake wanted (valid <> filler))
                 -- CR 603.12: too few to sacrifice is an instruction not done,
                 -- the Draw arm's shortfall (Common.instructionDone).
-                Monad.when (wanted < count) Common.fallShort
-                pure (victim, List.genericTake wanted (valid <> filler))
+                Monad.when (Natural.length chosen < count) Common.fallShort
+                pure (victim, chosen)
           _ -> pure (victim, [])
   doomed <- fmap Foldable.toList (Monad.foldM pickFor Seq.empty victims)
   picked <- State.get
