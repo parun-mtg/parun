@@ -3180,54 +3180,68 @@ carriesCondition sa =
 -- next pass.
 conditionHolds :: [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
 conditionHolds cands gs =
-  let -- Each keyed peer's own answer, asked once per partial application
-      -- rather than once per asker: six Kird Apes beside five Theros gods
-      -- went from 10.9s to 1.3s a scenario check on an optimized build
-      -- (2026-12-07). Lazy, and an entry reads only entries decided at a lower
-      -- layer, so the knot ends.
-      answers =
-        Map.Lazy.fromList
-          ( do
-              c <- cands
-              Just clause <- [gClause c]
-              Just k <- [gEffect c]
-              pure (k, holdsGiven True cands (gSource c) (gLowest c) (effectModifications cands c) clause)
-          )
-      peerHolds c = case gEffect c >>= (\k -> Map.Lazy.lookup k answers) of
-        Just answer -> answer
-        Nothing -> maybe True (holdsGiven True cands (gSource c) (gLowest c) (effectModifications cands c)) (gClause c)
-      -- `sameLayer` says whether a peer whose clause is decided at this
-      -- ability's own layer has that clause asked again.
-      --
-      -- `cands` is the seed list, every clause open (alwaysFunctioning), so a
+  let -- `cands` is the seed list, every clause open (alwaysFunctioning), so a
       -- peer read from it applies even when its own clause is false. Each
-      -- admitted peer with a clause is therefore asked it again before it is
-      -- read: Ray of Frost with its host not red takes nothing from Manor
-      -- Gargoyle, and Heliod at devotion five stays a creature for Predator's
-      -- Gambit. The scenarios
+      -- admitted peer with a clause is therefore asked it before it is read:
+      -- Ray of Frost with its host not red takes nothing from Manor Gargoyle,
+      -- and Heliod at devotion five stays a creature for Predator's Gambit. The
+      -- scenarios
       -- manor-gargoyle-keeps-indestructible-under-ray-of-frost-while-it-is-not-red
       -- and predators-gambit-gives-no-intimidate-beside-heliod-at-devotion-five
-      -- prove it. A peer decided at a lower layer is asked with this same rule
-      -- (peerHolds), so the nesting falls by a layer each time and ends. Its
+      -- prove it.
+      --
+      -- Every keyed clause is settled once per partial application rather than
+      -- once per asker, one layer at a time: a layer's answers read only lower
+      -- layers' (`settled` is lazy, so the knot ends) and, for a peer decided
+      -- at the same layer, the previous answer in a sweep run in timestamp
+      -- order from every clause false until nothing changes. A same-layer
+      -- chain ends at its dependency's answer (CR 613.8a/b): Aerial Engineer
+      -- without an artifact keeps flying off a Sakashima copying Escaped
+      -- Shapeshifter, and so off the Shapeshifter it reads, as the scenario
+      -- escaped-shapeshifter-lacks-flying-down-a-chain-ending-at-an-aerial-engineer-without-an-artifact
+      -- proves. A layer of n clauses settles within n + 1 sweeps when no loop
+      -- joins them.
+      --
+      -- Not implemented: a dependency loop among same-layer clauses that the
+      -- sweep never settles is not applied in timestamp order (CR 613.8b); it
+      -- keeps its last sweep's answers (#11463).
+      reps =
+        Map.fromList
+          ( do
+              c <- cands
+              Monad.guard (Maybe.isJust (gClause c))
+              Just k <- [gEffect c]
+              pure (k, c)
+          )
+      byLayer = Map.fromListWith (<>) (fmap (\c -> (gLowest c, [c])) (Map.elems reps))
+      settled = Map.Lazy.map settle byLayer
+      settle peers =
+        let ordered = List.sortOn (\c -> (gTimestamp c, gEffect c)) peers
+            step state c = case (gEffect c, gClause c) of
+              (Just k, Just clause) -> Map.insert k (holdsGiven (answerIn state) (gSource c) (gLowest c) (effectModifications cands c) clause) state
+              _ -> state
+            sweep state = List.foldl' step state ordered
+            go budget state =
+              let state' = sweep state
+               in if budget <= (0 :: Int) || state' == state then state' else go (budget - 1) state'
+         in go (length ordered) (Map.fromList (fmap (\k -> (k, False)) (Maybe.mapMaybe gEffect ordered)))
+      answerIn state c = maybe True (\k -> Map.findWithDefault True k state) (gEffect c)
+      peerHolds c = answerIn (Map.Lazy.findWithDefault Map.empty (gLowest c) settled) c
+      -- `sameLayer` answers a peer whose clause is decided at the asker's own
+      -- layer. A peer decided lower is settled already (peerHolds), and its
       -- answer does not depend on the asker, whose parts all sit above the
       -- layers that peer's view admits.
-      --
-      -- Not implemented: a same-layer peer is asked against the list without
-      -- this ability's parts but with its own same-layer peers' clauses open,
-      -- one level deep, rather than ordering a same-layer chain of clauses by
-      -- CR 613.8 (#11431).
-      holdsGiven sameLayer list src lowest own =
-        let others = filter (\c -> gSource c /= src || notElem (gModification c) own) list
+      holdsGiven sameLayer src lowest own =
+        let others = filter (\c -> gSource c /= src || notElem (gModification c) own) cands
             lives c = case gClause c of
               Nothing -> True
-              Just clause
+              Just _
                 | gLayer c > lowest -> True
                 | gLowest c < lowest -> peerHolds c
-                | sameLayer -> holdsGiven False others (gSource c) (gLowest c) (effectModifications list c) clause
-                | otherwise -> True
+                | otherwise -> sameLayer c
             viewOf = viewAdmitting (View.controlGrants gs) (<= lowest) (filter lives others) gs
          in Condition.holds viewOf (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src) gs src
-   in holdsGiven True cands
+   in \src lowest -> holdsGiven (answerIn (Map.Lazy.findWithDefault Map.empty lowest settled)) src lowest
 
 -- The modifications of every part of `c`'s effect (CR 613.6), `c`'s own first.
 effectModifications :: [Gathered] -> Gathered -> NonEmpty.NonEmpty Rewrite.Modification
