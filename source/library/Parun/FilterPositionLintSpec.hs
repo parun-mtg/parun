@@ -3336,6 +3336,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Bronzehide Lion", 1), -- the quoted ability its CR 611.2e return grants
         ("Freed from the Real", 2), -- an activated tap and untap
         ("Instill Energy", 1), -- an activated untap
+        ("Burden of Guilt", 1), -- an activated tap
         ("Infinite Reflection", 1), -- a CR 707.5 copy entry, read as Pariah's is
         ("Mirrormind Crown", 1), -- a CR 614.1a token row's copied permanent, read as Pariah's is
         ("Moonlit Meditation", 1), -- Mirrormind Crown's token row, through an Aura
