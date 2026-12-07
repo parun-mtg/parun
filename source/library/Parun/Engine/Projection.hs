@@ -2087,10 +2087,15 @@ viewUpToGiven grants bound = viewAdmitting grants (< bound)
 -- viewUpToGiven over the layers `admits` names: conditionHolds reads through
 -- its own layer rather than up to it.
 viewAdmitting :: [View.ControlGrant] -> (Layer.Layer -> Bool) -> [Gathered] -> GameState.GameState -> Count.ViewOf
-viewAdmitting grants admits cands gs oid =
-  if Map.member oid (GameState.objects gs)
-    then Just (View.viewOfCharacteristics (viewAdmitting grants admits cands gs) oid (noValueWhere admits (projectWith admits cands oid gs)) (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs)
-    else Nothing
+viewAdmitting grants admits cands gs =
+  let -- Bound before `oid`, so the candidate-only work is shared by every
+      -- object this view is asked about, peers included.
+      forObject = projectWith admits cands
+      viewOf oid =
+        if Map.member oid (GameState.objects gs)
+          then Just (View.viewOfCharacteristics viewOf oid (noValueWhere admits (forObject oid gs)) (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs)
+          else Nothing
+   in viewOf
 
 -- CR 707.2a: the replacement effects this object's copiable rules text gives it,
 -- staticAbilitiesOf's sibling for the ability kind CR 614 asks about, written
@@ -6003,18 +6008,30 @@ movableAspects c =
         Affected.PlayedThisWay _ -> Nothing
 
 -- Could another effect move this one's affected set at all? movableAspects above
--- with the aspects thrown away and an empty filter still counted movable.
+-- with the aspects thrown away, which is the only movesSet edge's screen, so a
+-- layer of sets reading no aspect -- Kird Ape's "this creature" -- stays off
+-- `resolve`. A CDA's set (gDefining) still counts: CR 613.3's tier is resolve's.
 staticallyMovable :: Gathered -> Bool
-staticallyMovable c = case gAffected c of
-  Affected.Matching _ -> True
-  Affected.MatchingAnywhere _ -> True
-  Affected.MatchingOffBattlefield _ _ -> True
-  Affected.TheseObjects _ -> False
-  Affected.Attached -> False
-  -- Movable, unlike Attached: WHO CONTROLS a candidate is a layer-2 effect's
-  -- business (CR 613.1b).
-  Affected.AttachedPlayerControls _ -> True
-  Affected.PlayedThisWay _ -> False
+staticallyMovable c = gDefining c || Maybe.isJust (movableAspects c)
+
+-- The only objects `c`'s affected set can ever hold, where it names them without
+-- reading a projection: a TheseObjects set's ids (CR 611.2c), and the source
+-- alone for a filter one of whose conjuncts is IsSource.
+reachOnly :: Gathered -> Maybe (Set.Set ObjectId.ObjectId)
+reachOnly c =
+  let pinsSource f = case f of
+        Filter.Type.IsSource -> True
+        Filter.Type.And fs -> any pinsSource fs
+        _ -> False
+      pinned f = if pinsSource f then Just (Set.singleton (gSource c)) else Nothing
+   in case gAffected c of
+        Affected.TheseObjects s -> Just s
+        Affected.Matching f -> pinned f
+        Affected.MatchingAnywhere f -> pinned f
+        Affected.MatchingOffBattlefield f _ -> pinned f
+        Affected.Attached -> Nothing
+        Affected.AttachedPlayerControls _ -> Nothing
+        Affected.PlayedThisWay _ -> Nothing
 
 -- The aspects one effect's parts at a layer write, and the aspects their
 -- quantities read. Both halves of CR 613.8a's clause (b) are asked of the whole
@@ -6244,6 +6261,23 @@ projectDecidingFrom finish seedOf admits cands =
       -- Sentry keeps the ping after the Sorcerer dies" proves it.
       textBoxAt ts gs o = fst (projectDecidingFrom noncreaturePT textBoxSeed (<= Layer.Text) (filter (\c -> gLayer c /= Layer.Text || gTimestamp c < ts) cands) o gs)
       countsItsOwnLayer c = not (Set.disjoint (modificationReads (gModification c)) (Map.findWithDefault Set.empty (gLayer c) writesByLayer))
+      -- A layer's candidates that can reach one object, in `cands` order (the
+      -- key): one whose set names its objects outright (reachOnly) is filed
+      -- under each of them, every other one under all. A candidate filed
+      -- elsewhere never applies to the object, so skipping it answers the same,
+      -- and spares asking n Kird Apes' sets of each of n objects.
+      indexed = zip [0 :: Int ..] cands
+      openAt = Map.fromListWith Map.union (fmap (\(i, c) -> (gLayer c, Map.singleton i c)) (filter (Maybe.isNothing . reachOnly . snd) indexed))
+      namedAt =
+        Map.fromListWith
+          (Map.unionWith Map.union)
+          ( do
+              (i, c) <- indexed
+              Just os <- [reachOnly c]
+              o <- Set.toList os
+              pure (gLayer c, Map.singleton o (Map.singleton i c))
+          )
+      reaching lyr o = Map.elems (Map.union (Map.findWithDefault Map.empty lyr openAt) (Map.findWithDefault Map.empty o (Map.findWithDefault Map.empty lyr namedAt)))
       forObject oid gs =
         let -- One grant walk per projected object, shared by every affected-set
             -- decision and every peer view the fold takes for it. A thunk,
@@ -6748,14 +6782,15 @@ projectDecidingFrom finish seedOf admits cands =
                       -- timestamp and List.sortOn is stable, so gatherStatic's
                       -- contiguity survives and effectUnits still finds each unit.
                       --
-                      -- No CR 613.3 tier here: a CDA's set is Matching or
-                      -- MatchingAnywhere, so staticallyMovable sends any layer
-                      -- holding one down `resolve`.
-                      let decided2 = List.foldl' remember decided cands
+                      -- No CR 613.3 tier here: staticallyMovable counts every
+                      -- CDA's set, so it sends any layer holding one down
+                      -- `resolve`.
+                      let reached = reaching lyr oid
+                          decided2 = List.foldl' remember decided reached
                           applies c = case gEffect c of
                             Nothing -> affectsWith grants bounded (gSource c) oid (gAffected c) gatedSeed gs
                             Just k -> Map.findWithDefault False k decided2
-                          ordered = effectUnits (List.sortOn gTimestamp (filter applies here))
+                          ordered = effectUnits (List.sortOn gTimestamp (filter applies reached))
                        in (List.foldl' (applyUnit bounded (const Nothing) oid) seeded ordered, decided2)
             (folded, decisions) = List.foldl' applyLayer (stampBase (List.foldl' applyLayer (seedOf oid gs, Map.empty) throughSetPT)) fromModify
          in (View.withAnnouncedX oid gs (finish oid gs folded), decisions)
