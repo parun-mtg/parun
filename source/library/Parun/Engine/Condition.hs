@@ -25,8 +25,8 @@
 --     answers False.
 --   * CR 604.7 settles a static ability's "as long as" clause the other way: it
 --     "can't use an object's last known information", so
---     Projection.conditionHolds passes a live Projection.viewUpTo -- bounded
---     rather than full, which is a layer question rather than a last-known one.
+--     Projection.conditionHolds passes a live Projection.viewAdmitting --
+--     bounded rather than full, which is a layer question rather than a last-known one.
 --   * CR 702.178a's max speed gate is the same static-ability genre and gets a
 --     different answer again: Projection.abilitiesGiven asks it OVER the finished
 --     projection rather than inside the fold, so there is no layer to bound
