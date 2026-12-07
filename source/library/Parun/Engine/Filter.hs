@@ -2673,6 +2673,22 @@ attachedAnchored anchor =
         -- The candidate's own host is the candidate's attachment, not an anchor.
         Anchor.Host -> Nothing
 
+-- CR 702.95b: is a candidate's partner the anchored object -- the match's
+-- source, or the object a slot of this resolution holds (CR 608.2c), read off
+-- Filter.slotObjects with no vacuous answer: a slot nobody filled holds no
+-- partner. The scenarios named for Joint Assault prove Bound.
+pairedAnchored :: Anchor.Anchor nested -> Maybe (Context -> ObjectId.ObjectId -> Bool)
+pairedAnchored anchor = case anchor of
+  Anchor.Source -> Just (\context partner -> source context == Just partner)
+  Anchor.Bound Nothing slot -> Just (\context partner -> Set.member partner (Map.findWithDefault Set.empty slot (slotObjects context)))
+  -- Unprinted: a pairing anchored anywhere else. Parun.FilterPositionLintSpec's
+  -- unread-anchor lint keeps it out of card data.
+  Anchor.Bound (Just _) _ -> Nothing
+  Anchor.Evaluated -> Nothing
+  Anchor.AnyObject {} -> Nothing
+  Anchor.YourCommander -> Nothing
+  Anchor.Host -> Nothing
+
 -- CR 205.2a: a view's card types, among the named ones where a Trait names some.
 cardTypesAmong :: Maybe (Set.Set CardType.CardType) -> View -> Set.Set CardType.CardType
 cardTypesAmong among = maybe id Set.intersection among . cardTypes
@@ -3544,11 +3560,11 @@ matches context view predicate = case predicate of
   -- before any player could receive priority, so no reader sees a lapsed row.
   Filter.IsPaired -> Maybe.isJust (paired view)
   -- CR 702.95b's "the creature another creature is paired with", asked as the
-  -- candidate's own partner against the match's source. Both creatures carry the
+  -- candidate's own partner against the anchor. Both creatures carry the
   -- record, so this answers from either side; vacuously False where the candidate
-  -- is unpaired or no source frames the match.
-  Filter.IsPairedWithSource -> case (paired view, source context) of
-    (Just pairing, Just src) -> Pairing.partner pairing == src
+  -- is unpaired or nothing fills the anchor.
+  Filter.IsPairedWith anchor -> case (paired view, pairedAnchored anchor) of
+    (Just pairing, Just anchored) -> anchored context (Pairing.partner pairing)
     _ -> False
   -- CR 509.1g: the source is among the candidate's blockers (Attacker), or
   -- among the attackers the candidate blocks (Blocker). Vacuously False where
@@ -4086,7 +4102,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsDoubleFaced -> []
   Filter.IsRingBearer -> []
   Filter.IsPaired -> []
-  Filter.IsPairedWithSource -> []
+  Filter.IsPairedWith anchor -> foldMap manaValueThresholds (anchorFilter anchor)
   Filter.BlockPartnerOfSource _ -> []
   Filter.HasDesignation _ -> []
   Filter.HasCounters {} -> []
@@ -4296,7 +4312,7 @@ statesAQuality predicate = case predicate of
   Filter.IsDoubleFaced -> True
   Filter.IsRingBearer -> True
   Filter.IsPaired -> True
-  Filter.IsPairedWithSource -> True
+  Filter.IsPairedWith _ -> True
   Filter.BlockPartnerOfSource _ -> True
   Filter.HasDesignation _ -> True
   Filter.HasCounters {} -> True
@@ -4478,7 +4494,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsDoubleFaced -> False
   Filter.IsRingBearer -> False
   Filter.IsPaired -> False
-  Filter.IsPairedWithSource -> False
+  Filter.IsPairedWith anchor -> any readsSourceValues (anchorFilter anchor)
   Filter.BlockPartnerOfSource _ -> False
   Filter.HasDesignation _ -> False
   Filter.HasCounters _ operand _ -> operandReadsSource operand
@@ -4628,7 +4644,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsDoubleFaced {} -> False
   Filter.IsRingBearer {} -> False
   Filter.IsPaired {} -> False
-  Filter.IsPairedWithSource {} -> False
+  Filter.IsPairedWith {} -> False
   Filter.BlockPartnerOfSource {} -> False
   Filter.HasDesignation {} -> False
   Filter.HasCounters {} -> False

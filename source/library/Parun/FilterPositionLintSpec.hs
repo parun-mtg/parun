@@ -1943,17 +1943,19 @@ evaluatedAtoms value =
     + decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares _ Anchor.Evaluated -> True; _ -> False) value
     + decodedAtoms "IsAttachedTo" (== Filter.Type.IsAttachedTo Anchor.Evaluated) value
 
--- How many Filter.Shares and Filter.IsAttachedTo atoms in an encoding pair an
--- anchor with a reading Parun.Engine.Filter has none for -- sharesAnchored's
--- Nothing and attachedAnchored's, which Filter.matches answers False --
+-- How many Filter.Shares, Filter.IsAttachedTo and Filter.IsPairedWith atoms in
+-- an encoding pair an anchor with a reading Parun.Engine.Filter has none for --
+-- sharesAnchored's Nothing, attachedAnchored's and pairedAnchored's, which
+-- Filter.matches answers False --
 -- and how many it carries in all.
 unreadAnchorCounts :: Value.Value -> (Int, Int)
 unreadAnchorCounts value =
   let unread atom = case atom of
         Filter.Type.Shares trait anchor -> Maybe.isNothing (Filter.sharesAnchored trait anchor)
         Filter.Type.IsAttachedTo anchor -> Maybe.isNothing (Filter.attachedAnchored anchor)
+        Filter.Type.IsPairedWith anchor -> Maybe.isNothing (Filter.pairedAnchored anchor)
         _ -> False
-      count wanted = decodedAtoms "Shares" wanted value + decodedAtoms "IsAttachedTo" wanted value
+      count wanted = decodedAtoms "Shares" wanted value + decodedAtoms "IsAttachedTo" wanted value + decodedAtoms "IsPairedWith" wanted value
    in (count unread, count (const True))
 
 -- How many of those atoms this card carries in a Count's filter, and how many
@@ -3480,7 +3482,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- A pair Filter.matches has no reading for answers False wherever it sits,
   -- so it is rejected outright rather than by position. Unprinted: the card
   -- that needs such a pair adds its reading.
-  Spec.it s "no card writes a Shares or IsAttachedTo anchor the filter context carries no values for" $ do
+  Spec.it s "no card writes a Shares, IsAttachedTo or IsPairedWith anchor the filter context carries no values for" $ do
     let encodedFace = CardSpec.encodeFace
         offenders = fmap fst (filter (any ((/= 0) . fst . unreadAnchorCounts . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "every anchored atom has a reading" (fmap (S.nameOf . Printing.card) offenders) []
@@ -3504,6 +3506,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted Shares Name at one is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Name (Anchor.Bound (Just Holder.Controller) slot))))) (1, 1)
     Spec.assertEqWith s "a planted Shares CreatureType at a Bound narrowed to the candidate's owner is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.CreatureType (Anchor.Bound (Just Holder.Owner) slot))))) (1, 1)
     Spec.assertEqWith s "a planted IsAttachedTo at a narrowed Bound is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsAttachedTo (Anchor.Bound (Just Holder.Controller) slot))))) (1, 1)
+    Spec.assertEqWith s "a planted IsPairedWith Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsPairedWith (Anchor.Bound Nothing slot))))) (0, 1)
+    Spec.assertEqWith s "a planted IsPairedWith Evaluated is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsPairedWith Anchor.Evaluated)))) (1, 1)
   -- CR 702.33d: a kicker tally names one of the face's OWN kicker keywords,
   -- joined to Parun.Engine.Cast's per-keyword map by structural equality. See
   -- timesPaidOffends for why this is read off the encoding.

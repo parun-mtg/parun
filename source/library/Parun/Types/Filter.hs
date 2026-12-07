@@ -701,11 +701,12 @@ data Filter keyword
     -- Uncharacteristic for IsRingBearer's reason: CR 702.95b makes pairing a
     -- record on the permanent rather than a copiable value.
     IsPaired
-  | -- | CR 702.95b's "the creature another creature is paired with", asked of the
-    -- CANDIDATE against the evaluation's SOURCE: IsAttachedTo Source's comparison
-    -- one relation over. Vacuously False where the candidate is unpaired or where
-    -- no source frames the match.
-    IsPairedWithSource
+  | -- | CR 702.95b: the candidate is paired with the anchored object -- Wolfir
+    -- Silverheart's "those creatures" at Source, Joint Assault's "the creature
+    -- it's paired with" at Bound. IsAttachedTo's comparison one relation over;
+    -- vacuously False where the candidate is unpaired, and where nothing fills
+    -- the anchor (Parun.Engine.Filter.pairedAnchored).
+    IsPairedWith (Anchor.Anchor (Filter keyword))
   | -- | CR 509.1g: the candidate and the evaluation's SOURCE are in one blocking
     -- relation, the candidate on this side of it: Serene Master's "target
     -- creature it's blocking" (Attacker), Knight of Dusk's "target creature
