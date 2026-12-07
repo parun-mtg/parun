@@ -1985,7 +1985,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Deathtouch -> pure keyword_
   Keyword.Defender -> pure keyword_
   Keyword.DoubleStrike -> pure keyword_
-  Keyword.Equip (Equip.MkEquip cost choices quality onto limit) -> fmap Keyword.Equip (Equip.MkEquip <$> keywordCost c cost <*> traverse (traverse (keywordCost c)) choices <*> traverse (keywordFilter c) quality <*> pure onto <*> pure limit)
+  Keyword.Equip (Equip.MkEquip cost choices defined quality onto limit) -> fmap Keyword.Equip (Equip.MkEquip <$> keywordCost c cost <*> traverse (traverse (keywordCost c)) choices <*> pure defined <*> traverse (keywordFilter c) quality <*> pure onto <*> pure limit)
   Keyword.FirstStrike -> pure keyword_
   Keyword.Flash -> pure keyword_
   Keyword.Flying -> pure keyword_

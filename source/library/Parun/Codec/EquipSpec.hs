@@ -18,6 +18,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Subtype as Subtype
 
 -- | Instantiated at 'Keyword.Keyword', the only concrete instantiation anywhere
@@ -35,12 +36,29 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
       ( Equip.MkEquip
           { Equip.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []},
             Equip.costChoices = [],
+            Equip.definedX = Nothing,
             Equip.quality = Nothing,
             Equip.target = EquipTarget.Creature,
             Equip.timesEachTurn = Nothing
           }
       )
       " {\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"quality\":null} "
+  -- CR 107.3c: Bludgeon Brawl's "equip {X} ... where X is that artifact's mana
+  -- value".
+  Spec.it s "MkEquip with a defined X" $
+    Common.assertCodec
+      s
+      codec
+      ( Equip.MkEquip
+          { Equip.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Variable]), Cost.components = []},
+            Equip.costChoices = [],
+            Equip.definedX = Just Measure.ManaValue,
+            Equip.quality = Nothing,
+            Equip.target = EquipTarget.Creature,
+            Equip.timesEachTurn = Nothing
+          }
+      )
+      " {\"cost\":{\"mana\":[{\"type\":\"Variable\"}]},\"definedX\":\"ManaValue\",\"quality\":null} "
   -- CR 702.6c: Dúnedain Blade's "Equip Human {1}".
   Spec.it s "MkEquip with a quality" $
     Common.assertCodec
@@ -49,6 +67,7 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
       ( Equip.MkEquip
           { Equip.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []},
             Equip.costChoices = [],
+            Equip.definedX = Nothing,
             Equip.quality = Just (Filter.HasSubtype Subtype.Human),
             Equip.target = EquipTarget.Creature,
             Equip.timesEachTurn = Nothing
@@ -63,6 +82,7 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
       ( Equip.MkEquip
           { Equip.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []},
             Equip.costChoices = [],
+            Equip.definedX = Nothing,
             Equip.quality = Nothing,
             Equip.target = EquipTarget.Planeswalker,
             Equip.timesEachTurn = Nothing
@@ -77,6 +97,7 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
       ( Equip.MkEquip
           { Equip.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 0]), Cost.components = []},
             Equip.costChoices = [],
+            Equip.definedX = Nothing,
             Equip.quality = Nothing,
             Equip.target = EquipTarget.Creature,
             Equip.timesEachTurn = Just 1
@@ -98,6 +119,7 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
               [ Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []}
                   :| [Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.TapThis]}]
               ],
+            Equip.definedX = Nothing,
             Equip.quality = Nothing,
             Equip.target = EquipTarget.Creature,
             Equip.timesEachTurn = Nothing

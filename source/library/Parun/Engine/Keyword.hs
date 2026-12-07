@@ -107,6 +107,7 @@ import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.DeclaredRole as DeclaredRole
+import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DestructionR as DestructionR
@@ -3039,7 +3040,8 @@ equip payload =
             Mint.oneModeTargeting (Map.singleton equipTarget slot) (Seq.singleton effect),
           -- CR 702.6a's "Activate only as a sorcery", which CR 307.5 spells out.
           ActivatedAbility.maximumX = [],
-          ActivatedAbility.definedX = Nothing,
+          -- CR 107.3c: an X the keyword's text defines, read off the Equipment.
+          ActivatedAbility.definedX = fmap (\measure -> DefinedX.MkDefinedX (Quantity.Measure measure) Nothing) (Equip.definedX payload),
           -- CR 602.5b: the rider the card prints after the keyword joins the rule's.
           ActivatedAbility.restrictions = ActivationRestriction.SorcerySpeed : fmap ActivationRestriction.TimesEachTurn (Maybe.maybeToList (Equip.timesEachTurn payload)),
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,

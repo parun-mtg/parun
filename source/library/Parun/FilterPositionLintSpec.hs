@@ -2486,7 +2486,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         creatures = Filter.Type.HasCardType CardType.Creature
         -- Buried under both combinators, so a lint reading only the top of a
         -- Filter would miss it.
-        equipping quality = Keyword.Equip (Equip.MkEquip (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) [] quality EquipTarget.Creature Nothing)
+        equipping quality = Keyword.Equip (Equip.MkEquip (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) [] Nothing quality EquipTarget.Creature Nothing)
     Monad.forM_ [(Filter.Type.OfChosenPlayer, ofChosenPlayerTag), (Filter.Type.NameStartsLikeCarrierSticker, nameStartsLikeCarrierStickerTag)] $ \(atom, tag) -> do
       let buried = Filter.Type.And [Filter.Type.Or [creatures, atom]]
           offending = base {Face.keywords = Map.singleton (equipping (Just buried)) 1}

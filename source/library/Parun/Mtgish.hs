@@ -453,7 +453,7 @@ rule face n =
           let (c, choices) = case options of
                 only :| [] -> (only, [])
                 _ -> (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}, [options])
-          keyword (Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = choices, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing})
+          keyword (Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = choices, Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing})
         _ -> keywordRule n >>= keyword
 
 -- | Two arguments.
