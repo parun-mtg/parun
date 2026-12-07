@@ -3775,6 +3775,11 @@ castsBefore spell gs =
     (_, []) -> Nothing
     (before, _) -> Just before
 
+-- CR 601.2i: `spell`'s place among every spell cast this turn, itself
+-- included; Nothing where castsBefore is. Measure.CastOrdinal's reading.
+castOrdinalOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Natural.Type.Natural
+castOrdinalOf spell = fmap ((1 +) . Natural.length) . castsBefore spell
+
 -- CR 601.2i / 400.7d: who cast `spell`, or the spell a permanent was --
 -- Object.castBy's stamp on the permanent, else the turn's log, which outlives
 -- the spell's leaving the stack -- what CR 603.10e's look-back needs once the

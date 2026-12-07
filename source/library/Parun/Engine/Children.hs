@@ -662,7 +662,7 @@ filterChildren children predicate = case predicate of
   Filter.HasChosenColor -> pure predicate
   Filter.Noted _ -> pure predicate
   Filter.HasChosenSubtype _ -> pure predicate
-  Filter.HasChosenCardType -> pure predicate
+  Filter.HasChosenCardType _ -> pure predicate
   Filter.IsExiledWithSource _ -> pure predicate
   Filter.IsLastExiledWithSource -> pure predicate
   Filter.IsChosenObject -> pure predicate
@@ -1440,8 +1440,8 @@ effectChildren c effect = case effect of
   Effect.Cloak (Cloak.MkCloak who cards shuffled named) -> fmap Effect.Cloak (Cloak.MkCloak <$> onPlayer c who <*> traverse (onObjectRef c) cards <*> pure shuffled <*> traverse (onSlot c) named)
   Effect.ManifestDread (ManifestDread.MkManifestDread who quantity named) -> fmap Effect.ManifestDread (ManifestDread.MkManifestDread <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named)
   Effect.Venture _ -> pure effect
-  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ quantity permanents) ->
-    fmap Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices <$> onPlayer c players <*> traverse (onFilter c) who <*> onFilter c filter_ <*> onQuantity c quantity <*> traverse (onSlot c) permanents)
+  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ quantity permanents selection) ->
+    fmap Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices <$> onPlayer c players <*> traverse (onFilter c) who <*> onFilter c filter_ <*> onQuantity c quantity <*> traverse (onSlot c) permanents <*> pure selection)
   Effect.Vote (Vote.MkVote starter choices secret upToOne) -> fmap Effect.Vote (Vote.MkVote <$> onPlayer c starter <*> voteChoicesChildren c choices <*> pure secret <*> pure upToOne)
   Effect.Bid (Bid.MkBid opening highBid highBidder) -> fmap Effect.Bid (Bid.MkBid <$> onQuantity c opening <*> onSlot c highBid <*> onSlot c highBidder)
   Effect.TakeExtraTurn (TakeExtraTurn.MkTakeExtraTurn who skips count) -> fmap Effect.TakeExtraTurn (TakeExtraTurn.MkTakeExtraTurn <$> onPlayer c who <*> pure skips <*> onQuantity c count)
@@ -2694,7 +2694,7 @@ chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtyp
 chosenQualityChildren onListed onCards quality = case quality of
   ChosenQuality.Colors _ _ -> pure quality
   ChosenQuality.Subtype ordinal distinct family among -> ChosenQuality.Subtype ordinal distinct family <$> traverse (traverse onListed) among
-  ChosenQuality.CardType _ _ -> pure quality
+  ChosenQuality.CardType {} -> pure quality
   ChosenQuality.Number {} -> pure quality
   ChosenQuality.Parity -> pure quality
   ChosenQuality.Word _ -> pure quality
@@ -2723,6 +2723,7 @@ damageRewriteChildren c rewrite = case rewrite of
   DamageRewrite.PreventRemovingCounters kind -> DamageRewrite.PreventRemovingCounters <$> replacementCounterKind c kind
   DamageRewrite.PreventNext _ -> pure rewrite
   DamageRewrite.PreventAllBut _ -> pure rewrite
+  DamageRewrite.PreventHalf _ -> pure rewrite
   DamageRewrite.PreventUpTo most -> DamageRewrite.PreventUpTo <$> replacementQuantity c most
   DamageRewrite.Scale scaling -> DamageRewrite.Scale <$> scalingChildren c scaling
   DamageRewrite.Redirect recipient -> DamageRewrite.Redirect <$> replacementRecipient c recipient

@@ -1284,7 +1284,7 @@ writesColors :: ChosenQuality.ChosenQuality -> Bool
 writesColors quality = case quality of
   ChosenQuality.Colors _ _ -> True
   ChosenQuality.Subtype {} -> False
-  ChosenQuality.CardType _ _ -> False
+  ChosenQuality.CardType {} -> False
   ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
@@ -1296,7 +1296,7 @@ writesSubtype :: ChosenQuality.ChosenQuality -> Bool
 writesSubtype quality = case quality of
   ChosenQuality.Colors _ _ -> False
   ChosenQuality.Subtype {} -> True
-  ChosenQuality.CardType _ _ -> False
+  ChosenQuality.CardType {} -> False
   ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
@@ -1308,7 +1308,7 @@ writesCardType :: ChosenQuality.ChosenQuality -> Bool
 writesCardType quality = case quality of
   ChosenQuality.Colors _ _ -> False
   ChosenQuality.Subtype {} -> False
-  ChosenQuality.CardType _ _ -> True
+  ChosenQuality.CardType {} -> True
   ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
@@ -1394,7 +1394,7 @@ hasChosenCardTypeCounts card =
 -- grantedChosen's card-type atom: a bare protection quality.
 bareCardType :: Keyword.Keyword -> Bool
 bareCardType k = case k of
-  Keyword.Protection protection -> Protection.quality protection == Filter.Type.HasChosenCardType
+  Keyword.Protection protection -> Protection.quality protection == Filter.Type.HasChosenCardType ChoiceOrdinal.First
   _ -> False
 
 -- CR 607.2a's last-exiled atom, spelled once: IsLastExiledWithSource's tag.
@@ -2583,6 +2583,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Key to the Side-Door", 1), -- its ability's discard cost, at AnyPermanent
         ("Jaded Response", 1), -- its counter clause's "if"'s Count filter, Color at AnyPermanent
         ("Radagast the Brown", 1), -- its from-among choice's filter, negated, CreatureType at AnyPermanent
+        ("Descendants' Path", 1), -- its cast offer's from-among filter, CreatureType at AnyPermanent
         ("Spellweaver Helix", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Search the City", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Guardian Project", 2), -- its intervening "if"'s two Count filters
@@ -5524,7 +5525,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Monad.forM_
       [ (Filter.Type.HasChosenColor, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype ChoiceOrdinal.First, ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.BasicLandType Nothing, hasChosenSubtypeCounts, hasChosenSubtypeTag),
-        (Filter.Type.HasChosenCardType, ChosenQuality.CardType [] Nothing, hasChosenCardTypeCounts, hasChosenCardTypeTag)
+        (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing, hasChosenCardTypeCounts, hasChosenCardTypeTag)
       ]
       $ \(atom, quality, counts, tag) -> do
         let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]

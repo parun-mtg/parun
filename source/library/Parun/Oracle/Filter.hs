@@ -14,10 +14,14 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -158,6 +162,10 @@ phraseJoining joining f named = case f of
   -- Free: "equipped creatures you control" (Blacksmith's Talent) or "creatures
   -- you control that are equipped" (Hexgold Hoverwings).
   Filter.HasAttached (Filter.HasSubtype Subtype.Equipment) -> [adjective (Text.pack "equipped"), qualifier (Text.pack "that's equipped") (Text.pack "that are equipped")]
+  -- Second Guess's "spell that's the second spell cast this turn".
+  Filter.Measures (Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly (Operand.Literal n)) -> do
+    nth <- Prose.ordinal n
+    [qualifier (Text.pack "that's the " <> nth <> Text.pack " spell cast this turn") (Text.pack "that are the " <> nth <> Text.pack " spell cast this turn")]
   Filter.IsTapped -> [adjective (Text.pack "tapped")]
   Filter.Not Filter.IsTapped -> [adjective (Text.pack "untapped")]
   Filter.IsAttacking Nothing -> [adjective (Text.pack "attacking")]

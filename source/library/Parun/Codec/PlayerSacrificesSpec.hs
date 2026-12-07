@@ -7,6 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -29,7 +30,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
             PlayerSacrifices.who = Nothing,
             PlayerSacrifices.filter = Filter.HasCardType CardType.Creature,
             PlayerSacrifices.quantity = Quantity.Literal 1,
-            PlayerSacrifices.permanents = Nothing
+            PlayerSacrifices.permanents = Nothing,
+            PlayerSacrifices.selection = CardSelection.ByChoice
           }
       )
       " {\"players\":{\"type\":\"EachInSlot\",\"value\":\"player\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
@@ -43,7 +45,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
             PlayerSacrifices.who = Nothing,
             PlayerSacrifices.filter = Filter.HasCardType CardType.Creature,
             PlayerSacrifices.quantity = Quantity.Literal 1,
-            PlayerSacrifices.permanents = Just (SlotName.MkSlotName (Text.pack "sacrificed"))
+            PlayerSacrifices.permanents = Just (SlotName.MkSlotName (Text.pack "sacrificed")),
+            PlayerSacrifices.selection = CardSelection.ByChoice
           }
       )
       " {\"players\":{\"type\":\"EachInSlot\",\"value\":\"player\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"permanents\":\"sacrificed\"} "
@@ -57,8 +60,24 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
             PlayerSacrifices.who = Just (Filter.TappedForManaThisTurn (Filter.HasCardType CardType.Land)),
             PlayerSacrifices.filter = Filter.HasCardType CardType.Land,
             PlayerSacrifices.quantity = Quantity.Literal 1,
-            PlayerSacrifices.permanents = Nothing
+            PlayerSacrifices.permanents = Nothing,
+            PlayerSacrifices.selection = CardSelection.ByChoice
           }
       )
       " {\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"who\":{\"type\":\"TappedForManaThisTurn\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
+  -- CR 701.21a with nobody choosing (Tyrant of Discord).
+  Spec.it s "MkPlayerSacrifices, at random" $
+    Common.assertCodec
+      s
+      PlayerSacrifices.codec
+      ( PlayerSacrifices.MkPlayerSacrifices
+          { PlayerSacrifices.players = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
+            PlayerSacrifices.who = Nothing,
+            PlayerSacrifices.filter = Filter.And [],
+            PlayerSacrifices.quantity = Quantity.Literal 1,
+            PlayerSacrifices.permanents = Just (SlotName.MkSlotName (Text.pack "sacrificed")),
+            PlayerSacrifices.selection = CardSelection.AtRandom
+          }
+      )
+      " {\"players\":{\"type\":\"InSlot\",\"value\":\"target\"},\"filter\":{\"type\":\"And\",\"value\":[]},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"permanents\":\"sacrificed\",\"selection\":\"AtRandom\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s PlayerSacrifices.codec

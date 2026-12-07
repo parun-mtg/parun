@@ -81,12 +81,15 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MayPass as MayPass
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -141,6 +144,14 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- Index is nothing but the look at the top of its library it stops at.
   Spec.it s "rejects a card at the first node it does not translate" $ do
     Spec.assertEq s (Left (Text.pack "_Action:LookAtTheTopNumberCardsOfLibrary")) (accepts index)
+
+  -- CR 601.2i: "the second spell cast this turn", every player's casts.
+  Spec.it s "reads a target spell's place among the turn's casts" $ do
+    Spec.assertEq s (Right ()) (accepts secondGuess)
+    Spec.assertEq
+      s
+      [Just (Filter.Measures (Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly (Operand.Literal 2)))]
+      (fmap TargetSlot.filter (spellSlots (translated secondGuess)))
 
   -- CR 701.17a: "Target player mills two cards."
   Spec.it s "reads milling" $ do
@@ -827,6 +838,13 @@ millstone :: (String, String)
 millstone =
   ( "{\"_OracleCard\":\"Card\",\"Name\":\"Millstone\",\"Typeline\":{\"Supertypes\":[],\"Cardtypes\":[\"Artifact\"],\"Subtypes\":[]},\"ManaCost\":[{\"_ManaSymbol\":\"ManaCostGeneric\",\"args\":2}],\"Rules\":[{\"_Rule\":\"Activated\",\"args\":[{\"_Cost\":\"And\",\"args\":[{\"_Cost\":\"PayMana\",\"args\":[{\"_ManaSymbol\":\"ManaCostGeneric\",\"args\":2}]},{\"_Cost\":\"TapPermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}}]},{\"_Actions\":\"Targeted\",\"args\":[[{\"_Target\":\"TargetPlayer\",\"args\":{\"_Players\":\"AnyPlayer\"}}],{\"_Actions\":\"ActionList\",\"args\":[{\"_Action\":\"PlayerAction\",\"args\":[{\"_Player\":\"Ref_TargetPlayer\"},{\"_Action\":\"MillNumberCards\",\"args\":{\"_GameNumber\":\"Integer\",\"args\":2}}]}]}]}]}]}",
     "{2}, {T}: Target player mills two cards."
+  )
+
+-- | Second Guess's AST, and its Oracle text.
+secondGuess :: (String, String)
+secondGuess =
+  ( "{\"_OracleCard\":\"Card\",\"Name\":\"Second Guess\",\"Typeline\":{\"Supertypes\":[],\"Cardtypes\":[\"Instant\"],\"Subtypes\":[]},\"ManaCost\":[{\"_ManaSymbol\":\"ManaCostGeneric\",\"args\":1},{\"_ManaSymbol\":\"ManaCostU\"}],\"Rules\":[{\"_Rule\":\"SpellActions\",\"args\":{\"_Actions\":\"Targeted\",\"args\":[[{\"_Target\":\"TargetSpell\",\"args\":{\"_Spells\":\"TheNthSpellCastThisTurn\",\"args\":{\"_GameNumber\":\"Integer\",\"args\":2}}}],{\"_Actions\":\"ActionList\",\"args\":[{\"_Action\":\"CounterSpell\",\"args\":{\"_Spell\":\"Ref_TargetSpell\"}}]}]}}]}",
+    "Counter target spell that's the second spell cast this turn."
   )
 
 -- | Verduran Enchantress's AST, and its Oracle text.

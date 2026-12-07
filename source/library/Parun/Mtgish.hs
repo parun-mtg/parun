@@ -136,6 +136,7 @@ import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
@@ -147,6 +148,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PayBranch as PayBranch
@@ -1962,6 +1964,10 @@ spellFilter n =
         "IsEnchantmentType" -> subtype
         "And" -> fmap Filter.And (Node.arguments n >>= traverse (Node.node >=> spellFilter))
         "Or" -> fmap Filter.Or (Node.arguments n >>= traverse (Node.node >=> spellFilter))
+        -- CR 601.2i: every player's casts this turn (Second Guess).
+        "TheNthSpellCastThisTurn" -> do
+          nth <- Node.child n >>= integer
+          Right (Filter.Measures (Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly (Operand.Literal nth)))
         _ -> Node.untranslated n
 
 -- | A description of cards in graveyards: whose graveyards (CR 404.1), and

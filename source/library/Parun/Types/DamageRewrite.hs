@@ -9,6 +9,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scaling as Scaling
 
 -- | CR 614.1a / 615.1: how a replacement or prevention effect rewrites a damage
@@ -138,6 +139,11 @@ data DamageRewrite effect
     -- Power Leak's "prevent X of that damage" is this ceiling on a CR 614.15
     -- self-replacement with Uses.Once, its X settled as the row is installed.
     PreventUpTo Quantity.Quantity
+  | -- | CR 615.1a / 107.1a: prevent half of each applicable damage event, rounded as printed.
+    --
+    -- Proved by the scenario
+    -- gisela-blade-of-goldnight-halves-the-whole-when-pariah-lands-after-her-wurm-settled.
+    PreventHalf Rounding.Rounding
   | Scale Scaling.Scaling
   | Redirect Recipient.Recipient
   | -- | CR 614.9's redirection with a REMAINING amount, PreventNext's counted twin

@@ -4866,7 +4866,7 @@ mintedRemovalRestrictionsFor keyword =
 -- `already`, the host's attachments stamped no later than the granter (CR
 -- 613.7e restamps each attach, so that is "already attached when the effect
 -- started to apply").
-grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> Keyword.Keyword -> Keyword.Keyword
+grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> Keyword.Keyword -> Keyword.Keyword
 grantedBy granter chosen colorless subtype cardType number you already keyword =
   let spare filter_ = case filter_ of
         Filter.IsSource -> Filter.IsObject granter
@@ -4891,7 +4891,7 @@ grantedBy granter chosen colorless subtype cardType number you already keyword =
 -- Filter.HasChosenSubtype landwalk criterion, bare or a conjunct (Barbarian
 -- Guides' "snow landwalk of the chosen type"), with the chosen subtype written
 -- in, and the empty Or, no land at all, where none was chosen. A bare
--- Filter.HasChosenCardType protection quality with the chosen card type
+-- Filter.HasChosenCardType protection quality with the card type its ordinal names
 -- written in, and the empty Or where none was (Serra's Emissary). A bare
 -- Filter.ManaValueParity ParityOperand.ChosenParity protection quality with
 -- the parity of the chosen number written in, and the empty Or where none was
@@ -4903,7 +4903,7 @@ grantedBy granter chosen colorless subtype cardType number you already keyword =
 -- grantedBy's first half, and Parun.Engine.Projection.freezeQuantities' whole
 -- answer for a resolution's grant (Stave Off), whose source has left the stack
 -- by the time the grant is projected.
-withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Maybe Natural.Type.Natural -> Keyword.Keyword -> Keyword.Keyword
+withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Keyword.Keyword -> Keyword.Keyword
 withChoices chosen colorless subtype cardType number keyword =
   let landOf criterion = case criterion of
         Filter.HasChosenSubtype ordinal -> maybe (Filter.Or []) Filter.HasSubtype (ChoiceOrdinal.chosenAt ordinal =<< subtype)
@@ -4935,10 +4935,10 @@ withChoices chosen colorless subtype cardType number keyword =
                 protection
                   { Protection.quality = baked
                   }
-          | Protection.quality protection == Filter.HasChosenCardType ->
+          | Filter.HasChosenCardType ordinal <- Protection.quality protection ->
               Keyword.Protection
                 protection
-                  { Protection.quality = maybe (Filter.Or []) Filter.HasCardType cardType
+                  { Protection.quality = maybe (Filter.Or []) Filter.HasCardType (ChoiceOrdinal.chosenAt ordinal =<< cardType)
                   }
           | Protection.quality protection == Filter.ManaValueParity ParityOperand.ChosenParity ->
               Keyword.Protection
@@ -5928,6 +5928,7 @@ annihilator n =
               (Filter.And [])
               (Quantity.Literal (toInteger n))
               Nothing
+              CardSelection.ByChoice
           )
    in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)) (Seq.singleton effect)
 

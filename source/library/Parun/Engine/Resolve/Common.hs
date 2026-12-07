@@ -2087,6 +2087,7 @@ damageRewriteRecipients rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> []
   DamageRewrite.PreventAllBut _ -> []
   DamageRewrite.PreventUpTo _ -> []
+  DamageRewrite.PreventHalf _ -> []
   DamageRewrite.Scale _ -> []
   -- The nested effects name objects through SLOTS rather than baked ids, and
   -- Parun.Engine.Resolve.Slots' replacementRowSlots is what reports those.
@@ -4075,7 +4076,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- the pool here exactly as it does in the executing arm, and the amount is read
         -- per victim there too. Parun.ResolveSpec's "CR 608.2d Giant Opportunity's
         -- sacrifice of two Foods is not offered with one Food" proves the count.
-        Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ quantity _) ->
+        Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ quantity _ _) ->
           let victims = playersWho viewOf context gs who (Slots.playerRefPlayers legal resolving source controller gs players)
               tooFewToGive victim = case evaluateForRecipient viewOf context gs resolving source victim quantity of
                 Just n | n > 0 -> n > List.genericLength (Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)) victim (Just source) filter_ gs)

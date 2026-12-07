@@ -2,6 +2,7 @@
 
 module Parun.Types.PlayerSacrifices where
 
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -23,6 +24,9 @@ data PlayerSacrifices = MkPlayerSacrifices
     -- the ids they held on the battlefield, so a later effect reads them off CR
     -- 608.2h's last known information -- Consume's "its power".
     -- Parun.Types.Destroy's `permanents`.
-    permanents :: Maybe SlotName.SlotName
+    permanents :: Maybe SlotName.SlotName,
+    -- | Whether each victim picks (CR 701.21a) or nothing does: Tyrant of
+    -- Discord's "chooses a permanent they control at random".
+    selection :: CardSelection.CardSelection
   }
   deriving (Eq, Ord, Show)

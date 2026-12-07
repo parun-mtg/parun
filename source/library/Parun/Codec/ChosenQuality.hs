@@ -45,9 +45,11 @@ codec =
       -- No value offers every card type (Umori, the Collector).
       cardType =
         Fields.object $
-          (,)
-            <$> Fields.defaulted "except" [] (Common.list CardType.codec) fst
-            <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) snd
+          (,,,)
+            <$> Fields.defaulted "ordinal" ChoiceOrdinal.First ChoiceOrdinal.codec (\(o, _, _, _) -> o)
+            <*> Fields.defaulted "distinct" ChoiceDistinct.MayRepeat ChoiceDistinct.codec (\(_, d, _, _) -> d)
+            <*> Fields.defaulted "except" [] (Common.list CardType.codec) (\(_, _, e, _) -> e)
+            <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) (\(_, _, _, a) -> a)
       -- An absent "most" is no maximum ("a number greater than 0"), and refused
       -- at random (ChosenQuality.Number's Unprinted).
       number =
@@ -69,7 +71,7 @@ codec =
         tagOf
         [ Arm.payload "Colors" colors (uncurry ChosenQuality.Colors) (\x -> case x of ChosenQuality.Colors range colorless -> Just (range, colorless); _ -> Nothing),
           Arm.payload "Subtype" subtype (\(ordinal, distinct, family, among) -> ChosenQuality.Subtype ordinal distinct family among) (\x -> case x of ChosenQuality.Subtype ordinal distinct family among -> Just (ordinal, distinct, family, among); _ -> Nothing),
-          Arm.optionalPayload "CardType" cardType (uncurry ChosenQuality.CardType . Maybe.fromMaybe ([], Nothing)) (\x -> case x of ChosenQuality.CardType [] Nothing -> Just Nothing; ChosenQuality.CardType except among -> Just (Just (except, among)); _ -> Nothing),
+          Arm.optionalPayload "CardType" cardType ((\(ordinal, distinct, except, among) -> ChosenQuality.CardType ordinal distinct except among) . Maybe.fromMaybe (ChoiceOrdinal.First, ChoiceDistinct.MayRepeat, [], Nothing)) (\x -> case x of ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing -> Just Nothing; ChosenQuality.CardType ordinal distinct except among -> Just (Just (ordinal, distinct, except, among)); _ -> Nothing),
           Arm.payload "Number" number (\(least, most, selection) -> ChosenQuality.Number least most selection) (\x -> case x of ChosenQuality.Number least most selection -> Just (least, most, selection); _ -> Nothing),
           Arm.nullary "Parity" ChosenQuality.Parity,
           Arm.payload "Word" (Common.nonEmpty Common.text) ChosenQuality.Word (\x -> case x of ChosenQuality.Word y -> Just y; _ -> Nothing),

@@ -156,7 +156,7 @@ codec keywordCodec =
       Arm.payload "Noted" CardName.codec Filter.Noted (\x -> case x of Filter.Noted y -> Just y; _ -> Nothing),
       -- A bare tag is the first choice, a card's only one.
       Arm.optionalPayload "HasChosenSubtype" ChoiceOrdinal.codec (Filter.HasChosenSubtype . Maybe.fromMaybe ChoiceOrdinal.First) (\x -> case x of Filter.HasChosenSubtype ChoiceOrdinal.First -> Just Nothing; Filter.HasChosenSubtype ordinal -> Just (Just ordinal); _ -> Nothing),
-      Arm.nullary "HasChosenCardType" Filter.HasChosenCardType,
+      Arm.optionalPayload "HasChosenCardType" ChoiceOrdinal.codec (Filter.HasChosenCardType . Maybe.fromMaybe ChoiceOrdinal.First) (\x -> case x of Filter.HasChosenCardType ChoiceOrdinal.First -> Just Nothing; Filter.HasChosenCardType ordinal -> Just (Just ordinal); _ -> Nothing),
       Arm.payload "IsExiledWithSource" ExiledPile.codec Filter.IsExiledWithSource (\x -> case x of Filter.IsExiledWithSource y -> Just y; _ -> Nothing),
       Arm.nullary "IsLastExiledWithSource" Filter.IsLastExiledWithSource,
       Arm.nullary "IsChosenObject" Filter.IsChosenObject,

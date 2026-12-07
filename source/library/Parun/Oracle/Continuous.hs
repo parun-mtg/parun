@@ -314,6 +314,9 @@ static context attached enchants a =
         Filter.Type.HasSupertype s -> Just (Filter.supertype s)
         Filter.Type.HasColor c -> Just (Filter.color c)
         Filter.Type.HasSubtype s -> let word = Subtype.subtypeWord s in Just ((if elem (Text.take 1 word) (fmap Text.pack ["A", "E", "I", "O", "U"]) then Text.pack "an " else Text.pack "a ") <> word)
+        -- Free: alternative qualities (Bladed Bracers' "As long as equipped
+        -- creature is a Human or an Angel, it has vigilance.").
+        Filter.Type.Or fs@(_ : _ : _) -> fmap (Prose.listing "or") (traverse quality fs)
         _ -> Nothing
    in if Set.null (StaticAbility.functionsFrom a) && Maybe.isNothing (StaticAbility.lingers a) && Maybe.isNothing (StaticAbility.name a)
         then

@@ -10,4 +10,6 @@ data ChoiceOrdinal
     First
   | -- | CR 607.2d: the second choice (Illusionary Terrain, Vision Charm).
     Second
+  | -- | CR 607.2d: the third choice (Rite of Ruin).
+    Third
   deriving (Bounded, Enum, Eq, Ord, Show)

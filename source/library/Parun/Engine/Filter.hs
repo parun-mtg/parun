@@ -943,6 +943,11 @@ data View = MkView
     -- chose; Nothing for every other candidate.
     -- Filter.IsModal and Measure.ModesChosen are the readers.
     modesChosen :: Maybe Natural.Natural,
+    -- CR 601.2i: for a spell, its place among every spell any player cast this
+    -- turn, itself included; Nothing for an object that was never cast (CR
+    -- 707.10's copy) and for a permanent, whose id is not the spell's (CR
+    -- 400.7). Measure.CastOrdinal is the reader.
+    castOrdinal :: Maybe Natural.Natural,
     -- CR 716.2a / 721.2a / 723.2a: the layouts whose inset frame this candidate
     -- has, used or not -- a spell cast as its Adventure included, CR 716.3b
     -- leaving it those characteristics. A copiable value (CR 716.2b), so a Clone
@@ -1343,6 +1348,7 @@ nobodyView =
       prototyped = False,
       preparedSpell = False,
       modesChosen = Nothing,
+      castOrdinal = Nothing,
       -- CR 109.1: a player is no object to have characteristics.
       insetFrames = Set.empty,
       -- CR 202.1a's mana cost is spent to cast a CARD, and CR 109.1's list of
@@ -2062,7 +2068,7 @@ data Context = MkContext
     -- CR 205.2a: the card type the SOURCE chose as it entered (CR 614.1c), for
     -- HasChosenCardType. Filled where sourceChosenColors above is, and Nothing
     -- everywhere else, so the atom is vacuously False there.
-    sourceChosenCardType :: Maybe CardType.CardType,
+    sourceChosenCardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
     -- CR 607.2d: the number the SOURCE last chose, for Quantity.ChosenNumber
     -- and NameStickerTest.BeginningWithChosenLetter.
     -- Filled where sourceChosenColors above is.
@@ -2359,6 +2365,7 @@ measureOf measure = case measure of
   Measure.ActivatedAbilityCount -> Just . toInteger . length . activatedAbilityKinds
   -- CR 702.164b: 0 for an object with no toxic ability.
   Measure.TotalToxicValue -> Just . toInteger . Keyword.totalToxicValue . keywords
+  Measure.CastOrdinal -> fmap toInteger . castOrdinal
 
 -- CR 306.5a: the printed loyalty a view carries for an object in zone `at`, Nothing
 -- on the battlefield (CR 306.5c). A printed X is 0 (CR 107.2) unless the stack
@@ -3046,7 +3053,7 @@ matches context view predicate = case predicate of
   -- chosen none matches nothing.
   Filter.HasChosenSubtype ordinal -> maybe False (\x -> Set.member x (subtypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenSubtype context)
   -- CR 205.2a, HasChosenSubtype's arm one characteristic over.
-  Filter.HasChosenCardType -> maybe False (\x -> Set.member x (cardTypes view)) (sourceChosenCardType context)
+  Filter.HasChosenCardType ordinal -> maybe False (\x -> Set.member x (cardTypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
   -- CR 607.2d by identity: what the source chose names an object, not a quality.
   Filter.IsChosenObject -> maybe False (\x -> Set.member x (sourceChosenObjects context)) (identity view)
   -- CR 607.2n's pile is the candidate's own row and no link to the source:
@@ -3945,6 +3952,7 @@ manaValueThresholds predicate = case predicate of
       Measure.ModesChosen -> []
       Measure.ActivatedAbilityCount -> []
       Measure.TotalToxicValue -> []
+      Measure.CastOrdinal -> []
       -- Reads power or toughness against the literal, so it bounds nothing.
       Measure.Power -> []
       Measure.Toughness -> []
@@ -4021,7 +4029,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasChosenColor -> []
   Filter.Noted _ -> []
   Filter.HasChosenSubtype _ -> []
-  Filter.HasChosenCardType -> []
+  Filter.HasChosenCardType _ -> []
   Filter.IsExiledWithSource _ -> []
   Filter.IsLastExiledWithSource -> []
   Filter.IsChosenObject -> []
@@ -4221,7 +4229,7 @@ statesAQuality predicate = case predicate of
   -- way the card arrived at it.
   Filter.HasChosenSubtype _ -> True
   -- And a card type, one characteristic further.
-  Filter.HasChosenCardType -> True
+  Filter.HasChosenCardType _ -> True
   -- IsObject's posture: the candidate is named by identity.
   Filter.IsExiledWithSource _ -> True
   Filter.IsLastExiledWithSource -> True
@@ -4421,7 +4429,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasChosenName {} -> True
   Filter.HasChosenColor -> True
   Filter.HasChosenSubtype _ -> True
-  Filter.HasChosenCardType -> True
+  Filter.HasChosenCardType _ -> True
   -- The PERSPECTIVE player's notes, not the source's: two sources one player
   -- controls read the same ones.
   Filter.Noted _ -> False

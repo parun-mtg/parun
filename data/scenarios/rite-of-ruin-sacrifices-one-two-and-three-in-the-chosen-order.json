@@ -1,0 +1,63 @@
+{
+  "description": "CR 608.2d / 701.21a Rite of Ruin: alice orders land, artifact, creature; each player sacrifices one land, then two artifacts, then three creatures, bob short of artifacts and creatures sacrificing what he can",
+  "note": "The second choice offers only the two types left, and the third, one type left, is not asked. Ornithopter, an artifact creature sacrificed as an artifact, is gone before the creatures are chosen (the card's ruling). The printed order would have taken one artifact, two creatures and both of alice's lands. Bad Moon is none of the types and stays.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "RRCCCCC",
+        "battlefield": [
+          { "card": "Forest", "label": "forest", "tapped": true },
+          { "card": "Mountain", "label": "mountain", "tapped": true },
+          { "card": "Millstone", "label": "millstone" },
+          { "card": "Jayemdae Tome", "label": "tome" },
+          { "card": "Ornithopter", "label": "thopter" },
+          { "card": "Hill Giant", "label": "giant" },
+          { "card": "Grizzly Bears", "label": "bears" },
+          { "card": "Goblin Piker", "label": "piker" },
+          { "card": "Savannah Lions", "label": "lions" }
+        ],
+        "hand": [{ "card": "Rite of Ruin", "label": "rite" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Island", "label": "island" },
+          { "card": "Millstone", "label": "bmillstone" },
+          { "card": "Grizzly Bears", "label": "bbears" },
+          { "card": "Hill Giant", "label": "bgiant" },
+          { "card": "Bad Moon", "label": "moon" }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$rite" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "ChooseCardType", "offer": { "source": "Rite of Ruin", "options": ["Artifact", "Creature", "Land"] } } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseCardType", "with": "Land" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "ChooseCardType", "offer": { "source": "Rite of Ruin", "options": ["Artifact", "Creature"] } } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseCardType", "with": "Artifact" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseSacrifices", "with": ["$forest"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseSacrifices", "with": ["$millstone", "$thopter"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "ChooseSacrifices", "offer": { "source": "Rite of Ruin", "earlier": [], "least": 3, "most": 3, "among": ["$giant", "$bears", "$piker", "$lions"] } } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseSacrifices", "with": ["$giant", "$bears", "$piker"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Forest", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Mountain", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Millstone", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Ornithopter", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Jayemdae Tome", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Hill Giant", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Goblin Piker", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Savannah Lions", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Island", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Millstone", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Hill Giant", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Bad Moon", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Rite of Ruin", "count": 1 } } }
+  ]
+}

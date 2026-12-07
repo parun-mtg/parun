@@ -4789,6 +4789,8 @@ measureReads measure = case measure of
   -- Filter.HasActivatedAbility's reads, whose field it counts.
   Measure.ActivatedAbilityCount -> everyAspect
   Measure.TotalToxicValue -> Set.singleton Keywords
+  -- CR 601.2i: a position in the turn's casts, no layer's.
+  Measure.CastOrdinal -> Set.empty
 
 -- Which aspects a Trait's values read, for Filter.Shares and
 -- Aggregation.MostSharing alike.
@@ -4890,7 +4892,7 @@ filterReads f = case f of
   -- on the Context baked at production, and CR 613.1d's layer writes the other.
   Filter.Type.HasChosenSubtype _ -> Set.singleton Subtypes
   -- HasCardType's answer, the chosen half arriving on the Context.
-  Filter.Type.HasChosenCardType -> Set.singleton Types
+  Filter.Type.HasChosenCardType _ -> Set.singleton Types
   Filter.Type.IsExiledWithSource _ -> Set.empty
   Filter.Type.IsLastExiledWithSource -> Set.empty
   Filter.Type.IsChosenObject -> Set.empty
@@ -5282,7 +5284,7 @@ filterReadsPeers f = case f of
   -- at production; the candidate's own subtypes come from its partial, so no PEER
   -- is projected.
   Filter.Type.HasChosenSubtype _ -> False
-  Filter.Type.HasChosenCardType -> False
+  Filter.Type.HasChosenCardType _ -> False
   Filter.Type.IsExiledWithSource _ -> False
   Filter.Type.IsLastExiledWithSource -> False
   Filter.Type.IsChosenObject -> False

@@ -181,9 +181,9 @@ data LastKnown = MkLastKnown
     -- | The subtypes chosen for it as it entered, `chosenColors`'s sibling for
     -- Object.chosenSubtype.
     chosenSubtype :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Subtype.Subtype)),
-    -- | The card type chosen for it as it entered, `chosenColors`'s sibling for
-    -- Object.chosenCardType.
-    chosenCardType :: !(Map.Map Acquisition.Acquisition CardType.CardType),
+    -- | The card types chosen for it, in the order chosen, `chosenColors`'s
+    -- sibling for Object.chosenCardType.
+    chosenCardType :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty CardType.CardType)),
     -- | The number last chosen for it, `chosenColors`'s sibling for
     -- Object.chosenNumber.
     chosenNumber :: !(Map.Map Acquisition.Acquisition Natural.Natural),

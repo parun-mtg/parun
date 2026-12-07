@@ -121,7 +121,7 @@ codec = Fields.object $ do
   chosenColors <- Fields.defaulted "chosenColors" (Object.chosenColors defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.set Color.codec))) Object.chosenColors
   chosenColorless <- Fields.defaulted "chosenColorless" (Object.chosenColorless defaults) (Common.keySet Acquisition.codec) Object.chosenColorless
   chosenSubtype <- Fields.defaulted "chosenSubtype" (Object.chosenSubtype defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Subtype.codec))) Object.chosenSubtype
-  chosenCardType <- Fields.defaulted "chosenCardType" (Object.chosenCardType defaults) (Common.keyedList (Common.keyValue Acquisition.codec CardType.codec)) Object.chosenCardType
+  chosenCardType <- Fields.defaulted "chosenCardType" (Object.chosenCardType defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty CardType.codec))) Object.chosenCardType
   chosenNumber <- Fields.defaulted "chosenNumber" (Object.chosenNumber defaults) (Common.keyedList (Common.keyValue Acquisition.codec Common.natural)) Object.chosenNumber
   chosenNumberBy <- Fields.defaulted "chosenNumberBy" (Object.chosenNumberBy defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) Object.chosenNumberBy
   chosenObjects <- Fields.defaulted "chosenObjects" (Object.chosenObjects defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) Object.chosenObjects

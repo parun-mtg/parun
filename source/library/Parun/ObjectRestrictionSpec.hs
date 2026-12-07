@@ -53,6 +53,7 @@ import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
@@ -205,7 +206,7 @@ offerSpec s registry = Spec.describe s "Offer" $ do
             S.bob
             (Map.singleton victimSlot (Set.singleton (Recipient.ToPlayer S.alice)))
             (Map.singleton victimSlot (Set.singleton (Recipient.ToPlayer S.alice)))
-            (Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (PlayerRef.EachInSlot victimSlot) Nothing anyCreature (Quantity.Literal 1) Nothing))
+            (Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (PlayerRef.EachInSlot victimSlot) Nothing anyCreature (Quantity.Literal 1) Nothing CardSelection.ByChoice))
         after = S.runPure S.identityAnswer gs edict
         barren = S.runPure S.identityAnswer g3 edict
     Spec.assertBool s (not (S.onBattlefield hers after)) "the creature alice owns is the one that dies"

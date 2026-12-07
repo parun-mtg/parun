@@ -2572,6 +2572,19 @@ apply settle batch applied batchPrevented candidate event =
         if stopped >= amount
           then pure Nothing
           else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = amount - stopped}))
+      -- CR 615.1a / 107.1a: Gisela, Blade of Goldnight's "prevent half that
+      -- damage, rounded up". Static like the floor above, so nothing is spent or
+      -- written back; what the row already stopped and let through of this
+      -- source's damage to this recipient in the batch counts toward the whole
+      -- it halves (Replacement.halfLeft), proved by the scenario
+      -- gisela-blade-of-goldnight-halves-the-whole-when-pariah-lands-after-her-wurm-settled.
+      DamageRewrite.PreventHalf rounding -> do
+        let amount = DamageEvent.amount de
+            -- Total on Natural: `halfLeft` is at most the event's amount.
+            stopped = Replacement.halfLeft rounding batchPrevented candidate de
+        if stopped >= amount
+          then pure Nothing
+          else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = amount - stopped}))
       -- CR 614.1a: Furnace of Rath's "it deals double that damage ... instead",
       -- and Galvanic Blast's "4 damage instead" (Scaling.Exactly). Through the
       -- same `scale` the counter and token rewrites use, so a doubling means

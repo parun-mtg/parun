@@ -855,6 +855,8 @@ engineMintedDamage rewrite = case rewrite of
   -- CR 702.64a's ceiling is the same kind of printed amount, and rule 702.64a is
   -- the rulebook rather than a card, so nothing here is baked either.
   DamageRewrite.PreventUpTo _ -> False
+  -- Gisela, Blade of Goldnight prints hers.
+  DamageRewrite.PreventHalf _ -> False
   DamageRewrite.Scale _ -> False
   DamageRewrite.Redirect _ -> True
   -- Redirect with CR 615.7's countdown: the same baked Recipient, and the
@@ -1095,6 +1097,7 @@ preventsDamage rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> True
   DamageRewrite.PreventAllBut _ -> True
   DamageRewrite.PreventUpTo _ -> True
+  DamageRewrite.PreventHalf _ -> True
   DamageRewrite.PreventRemovingShieldCounter -> True
   DamageRewrite.PreventRemovingCounters _ -> True
   DamageRewrite.Scale _ -> False
@@ -3905,6 +3908,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let prevents outcome = case outcome of
           NextDamageOutcome.Prevented -> True
           NextDamageOutcome.PreventedAllBut _ -> True
+          NextDamageOutcome.PreventedHalf _ -> True
           NextDamageOutcome.AlsoToSourceController -> False
         offends effect = case effect of
           Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ riders outcome) -> not (null riders) && not (prevents outcome)
