@@ -949,7 +949,8 @@ attackedLastTurnNames oid entry = case entry of
 -- produced, and a spell whose gift promise is for the instance it grants (CR
 -- 702.174a, Parun.Types.KeywordInstance). Binding's other three fields carry no
 -- object -- an amount, a Seq of mode indices, and a copiable-values snapshot,
--- but for a copied token's creator, which textNames reads off the stamp.
+-- but for a copied or merged token's creator, which textNames reads off the
+-- stamp.
 --
 -- The promise arm is a REGRESSION FENCE: the one elision asking this is a mana
 -- source's (Cost.chooseSource), and no board in the suite taps one of two
@@ -991,11 +992,14 @@ namedByAnother oid gs =
 
 -- CR 201.5a: whether an object's text names this object as the creator of a
 -- token, baked in by id (Projection.bakeCreator): a token's own, or copiable
--- values copied from one (CR 707.2, Game.copyStampOf). Only the id is asked
--- after: the text's slot and history reads are the object's own, compared
--- through its projection. Parun.ManaSourceSpec's "CR 201.5a / 601.2g an Elf a
--- token's text names as its creator is a candidate of its own" proves the
--- token half; the copy half, and copyNames' snapshot, are regression fences.
+-- values copied from one (CR 707.2) or merged with one on top (CR 731.2a), both
+-- stamped where Game.copyStampOf reads them. Only the id is asked after: the
+-- text's slot and history reads are the object's own, compared through its
+-- projection. Parun.ManaSourceSpec's "CR 201.5a / 601.2g an Elf a token's text
+-- names as its creator is a candidate of its own" proves the token half, and
+-- data/scenarios' "a merged permanent whose topmost component is Gutter Grime's
+-- Ooze still names that Gutter Grime" the stamp half; copyNames' snapshot is a
+-- regression fence.
 textNames :: ObjectId.ObjectId -> GameState.GameState -> Object.Object -> Bool
 textNames oid gs obj =
   let printed = case Object.source obj of
