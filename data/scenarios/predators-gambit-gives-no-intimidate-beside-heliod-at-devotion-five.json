@@ -1,0 +1,9 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Heliod, God of the Sun", "label": "heliod"}, {"card": "Glorious Anthem"}, {"card": "Glorious Anthem"}, {"card": "Grizzly Bears", "label": "bears"}, {"card": "Predator's Gambit", "attached": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "description": "CR 611.3a / 613.1d: Heliod's clause is false at devotion five, so it is a creature in the view Predator's Gambit's clause reads, and the enchanted Grizzly Bears has no intimidate",
+  "note": "Heliod's {3}{W} and two Glorious Anthems' {1}{W}{W} make alice's devotion to white five, so Heliod is another creature she controls.",
+  "timeline": [
+    {"turn": 1, "player": "alice", "step": "PrecombatMain", "check": {"Types": {"object": "$heliod", "types": ["Enchantment", "Creature"]}}},
+    {"turn": 1, "player": "alice", "step": "PrecombatMain", "check": {"Keywords": {"object": "$bears", "keyword": {"type": "Intimidate"}, "count": 0}}}
+  ]
+}

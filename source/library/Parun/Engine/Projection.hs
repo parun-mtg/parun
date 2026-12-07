@@ -1446,7 +1446,11 @@ data Gathered = MkGathered
     -- CR 613.3: from a characteristic-defining ability, so applied before
     -- every other effect in its layer (StaticAbility.characteristicDefining).
     gDefining :: Bool,
-    gModification :: Rewrite.Modification
+    gModification :: Rewrite.Modification,
+    -- The ability's "as long as" clause (CR 611.3a), as gatherStatic asked it,
+    -- so conditionHolds can ask it again of a peer; Nothing for an
+    -- unconditional effect.
+    gClause :: Maybe Condition.Type.Condition
   }
 
 -- CR 801.16: the sources of the continuous effects applying to any of these
@@ -2708,7 +2712,8 @@ typeChangersGiven functioning gs =
             gLowest = Layer.Type,
             gTimestamp = ts,
             gDefining = defining,
-            gModification = m
+            gModification = m,
+            gClause = Nothing
           }
       typeParts = filter ((== Layer.Type) . layer) . NonEmpty.toList
       keeps sa = not (any setsLandSubtype (StaticAbility.modifications sa)) && View.functionsFromZone Zone.Battlefield sa
@@ -2891,7 +2896,8 @@ setterPartsOf statics src aff gs =
             gLowest = Layer.Type,
             gTimestamp = Timestamp.MkTimestamp 0,
             gDefining = False,
-            gModification = m
+            gModification = m,
+            gClause = Nothing
           }
       changes = textChangesGiven statics src gs
       stored = fmap ContinuousEffect.modification (filter (\eff -> (ContinuousEffect.source eff == src) && (ContinuousEffect.affected eff == aff)) (StoredEffects.continuousEffects (GameState.stored gs)))
@@ -2990,7 +2996,8 @@ storedTextCandidates gs =
                       gLowest = Layer.Text,
                       gTimestamp = ContinuousEffect.timestamp eff,
                       gDefining = False,
-                      gModification = m
+                      gModification = m,
+                      gClause = Nothing
                     }
               else Nothing
    in Maybe.mapMaybe candidate (StoredEffects.continuousEffects (GameState.stored gs))
@@ -3033,7 +3040,8 @@ textChangeStaticsGiven functioning gs =
                         gLowest = Layer.Text,
                         gTimestamp = View.staticTimestampOf permId permObj gs,
                         gDefining = False,
-                        gModification = m
+                        gModification = m,
+                        gClause = Nothing
                       }
                   )
    in concatMap partsOf (View.abilitySources gs)
@@ -3081,9 +3089,10 @@ gatherUngated = gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning No
 
 -- The open "as long as" gate (CR 611.3a): every "as long as" clause answered
 -- true without being looked at. What the seed pass gets, so the list the real
--- gate reads is the widest one -- an ability wrongly kept there can only
--- over-project the state a condition is judged against, never leave gather to
--- re-enter itself.
+-- gate reads is the widest one and never leaves gather to re-enter itself. A
+-- part kept there wrongly can make a clause asking "no other" or "has" read
+-- true, so conditionHolds and layerSixGate ask each peer's own clause again
+-- (clauseHolds) before reading it.
 alwaysFunctioning :: ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
 alwaysFunctioning _ _ _ _ = True
 
@@ -3168,10 +3177,45 @@ carriesCondition sa =
 -- host is read live, so an Aura moved by CR 701.3a names its new host on the
 -- next pass.
 conditionHolds :: [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
-conditionHolds cands gs src lowest own =
+conditionHolds = conditionHoldsGiven True
+
+-- conditionHolds, `sameLayer` saying whether a peer whose clause is decided at
+-- this ability's own layer has that clause asked again.
+--
+-- `cands` is the seed list, every clause open (alwaysFunctioning), so a peer
+-- read from it applies even when its own clause is false. Each admitted peer
+-- with a clause is therefore asked it again before it is read: Ray of Frost
+-- with its host not red takes nothing from Manor Gargoyle, and Heliod at
+-- devotion five stays a creature for Predator's Gambit. The scenarios
+-- manor-gargoyle-keeps-indestructible-under-ray-of-frost-while-it-is-not-red
+-- and predators-gambit-gives-no-intimidate-beside-heliod-at-devotion-five
+-- prove it. A peer decided at a lower layer is asked with this same rule, so
+-- the nesting falls by a layer each time and ends.
+--
+-- Not implemented: a same-layer peer is asked against the list without this
+-- ability's parts but with its own same-layer peers' clauses open, one level
+-- deep, rather than ordering a same-layer chain of clauses by CR 613.8 (#11424).
+conditionHoldsGiven :: Bool -> [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
+conditionHoldsGiven sameLayer cands gs src lowest own =
   let others = filter (\c -> gSource c /= src || notElem (gModification c) own) cands
-      viewOf = viewAdmitting (View.controlGrants gs) (<= lowest) others gs
+      lives c = case gClause c of
+        Nothing -> True
+        Just clause
+          | gLayer c > lowest -> True
+          | gLowest c < lowest -> clauseHolds cands gs c
+          | sameLayer -> conditionHoldsGiven False others gs (gSource c) (gLowest c) (effectModifications cands c) clause
+          | otherwise -> True
+      viewOf = viewAdmitting (View.controlGrants gs) (<= lowest) (filter lives others) gs
    in Condition.holds viewOf (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src) gs src
+
+-- CR 611.3a: is this seed part's own "as long as" clause true, asked as
+-- conditionHolds asks it at the part's decision layer?
+clauseHolds :: [Gathered] -> GameState.GameState -> Gathered -> Bool
+clauseHolds cands gs c = maybe True (conditionHolds cands gs (gSource c) (gLowest c) (effectModifications cands c)) (gClause c)
+
+-- The modifications of every part of `c`'s effect (CR 613.6), `c`'s own first.
+effectModifications :: [Gathered] -> Gathered -> NonEmpty.NonEmpty Rewrite.Modification
+effectModifications cands c = gModification c :| fmap gModification (filter (\d -> gSource d == gSource c && gEffect d == gEffect c) cands)
 
 -- CR 614.12: the board a determination about an entering permanent reads --
 -- this state with every materialized-but-not-entered permanent taken out of the
@@ -3301,7 +3345,8 @@ gatherGiven stripped waited functioning seed gs =
                   gLowest = layer m,
                   gTimestamp = ContinuousEffect.timestamp eff,
                   gDefining = False,
-                  gModification = m
+                  gModification = m,
+                  gClause = Nothing
                 }
          in fmap one (NonEmpty.toList (grantedDefiningParts (ContinuousEffect.modification eff)))
       stored = concatMap fromStored (StoredEffects.continuousEffects (GameState.stored gs))
@@ -4184,6 +4229,9 @@ waitsOnRemoval sa lowest = lowest == Layer.Ability && any removesAbilities (stat
 -- timestamp order (CR 613.8b). A removal that waited reaches nothing, so the
 -- rest are re-asked without it (CR 613.8c).
 --
+-- Not implemented: a remover whose own "as long as" clause is false still
+-- counts here, as one another removal waits for (#11424).
+--
 -- Judged against the seed list, as abilitiesRemovedBy is. Each is asked as an
 -- unnamed ability: no ability-removing static ability in data/cards carries a
 -- name. data/scenarios/yixlid-jailer-losing-its-abilities-gives-think-twice-flashback-back.json
@@ -4234,7 +4282,11 @@ removerWaits cands gs =
 layerSixGate :: [Gathered] -> GameState.GameState -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool, (ObjectId.ObjectId, Natural.Type.Natural) -> Bool)
 layerSixGate ungated gs =
   let waits = removerWaits ungated gs
-   in (\name keep -> abilitiesRemovedBy name (\c -> keep c && notWaited waits c) ungated gs, \x -> Set.member x waits)
+      -- CR 611.3a: a remover whose own clause is false removes nothing, as
+      -- manor-gargoyle-keeps-indestructible-under-ray-of-frost-while-it-is-not-red
+      -- proves. Asked once per remover rather than per ability gated.
+      dormant = Set.fromList (fmap gEffect (filter (\c -> removesAbilities (gModification c) && not (clauseHolds ungated gs c)) ungated))
+   in (\name keep -> abilitiesRemovedBy name (\c -> keep c && notWaited waits c && Set.notMember (gEffect c) dormant) ungated gs, \x -> Set.member x waits)
 
 -- Is this part not one of a removal that waited (removerWaits)?
 notWaited :: Set.Set (ObjectId.ObjectId, Natural.Type.Natural) -> Gathered -> Bool
@@ -4278,7 +4330,8 @@ gatherStatic functioning src ts changes removed n sa =
             gLowest = lowest,
             gTimestamp = ts,
             gDefining = StaticAbility.characteristicDefining sa,
-            gModification = m2
+            gModification = m2,
+            gClause = clauseOf changes sa
           }
       parts = fmap one (NonEmpty.toList ms)
       -- The "as long as" clause (CR 611.3a), shared with
@@ -4304,7 +4357,12 @@ staticParts changes sa = StaticAbility.modifications sa >>= grantedDefiningParts
 -- text like the affected clause beside it, so the same word swap reaches it.
 staticLives :: (Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [(TextWord.TextWord, TextWord.TextWord)] -> Layer.Layer -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 staticLives functioning changes lowest sa =
-  maybe True (\c -> functioning lowest (staticParts changes sa) (if null changes then c else Rewrite.rewriteCondition changes c)) (StaticAbility.condition sa)
+  maybe True (functioning lowest (staticParts changes sa)) (clauseOf changes sa)
+
+-- CR 612.1: the ability's "as long as" clause with the source's text changes
+-- applied, since the clause is printed text too.
+clauseOf :: [(TextWord.TextWord, TextWord.TextWord)] -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe Condition.Type.Condition
+clauseOf changes sa = fmap (\c -> if null changes then c else Rewrite.rewriteCondition changes c) (StaticAbility.condition sa)
 
 -- CR 122.1j's affected set: the creature the counter's bearer, an Equipment, is
 -- attached to. Named here rather than written inline so counterGathered's `at`
@@ -4360,7 +4418,8 @@ stickerGathered gs =
             gLowest = lyr,
             gTimestamp = StickerPlacement.timestamp placement,
             gDefining = False,
-            gModification = m
+            gModification = m,
+            gClause = Nothing
           }
       itself oid = Affected.TheseObjects (Set.singleton oid)
       -- CR 123.8 / 208.3a: a creature, or a creature or Vehicle card off the
@@ -4436,7 +4495,8 @@ counterGathered gs =
                     gLowest = lyr,
                     gTimestamp = Map.findWithDefault (Object.timestamp obj) kind (Object.counterTimestamps obj),
                     gDefining = False,
-                    gModification = m
+                    gModification = m,
+                    gClause = Nothing
                   }
               deltaOf kind sign =
                 let d = sign * toInteger (Map.findWithDefault 0 kind cs)
@@ -4574,7 +4634,8 @@ bestowGathered gs =
                         gLowest = layer m,
                         gTimestamp = Object.timestamp obj,
                         gDefining = False,
-                        gModification = m
+                        gModification = m,
+                        gClause = Nothing
                       }
                 )
                 Keyword.bestowModifications
@@ -4648,7 +4709,8 @@ designationGathered gs =
                     gLowest = Layer.Ability,
                     gTimestamp = Object.timestamp obj,
                     gDefining = False,
-                    gModification = Modification.GainKeyword Keyword.Type.Menace
+                    gModification = Modification.GainKeyword Keyword.Type.Menace,
+                    gClause = Nothing
                   }
               ]
           | otherwise -> []
@@ -4682,7 +4744,7 @@ designationGathered gs =
 castGrantGathered :: GameState.GameState -> [Gathered]
 castGrantGathered gs =
   let fromObject oid obj =
-        fmap (\keyword -> (MkGathered {gEffect = Nothing, gSource = oid, gAffected = Affected.TheseObjects (Set.singleton oid), gLayer = Layer.Ability, gLowest = Layer.Ability, gTimestamp = Object.timestamp obj, gDefining = False, gModification = Modification.GainKeyword keyword})) (Object.castGrants obj)
+        fmap (\keyword -> (MkGathered {gEffect = Nothing, gSource = oid, gAffected = Affected.TheseObjects (Set.singleton oid), gLayer = Layer.Ability, gLowest = Layer.Ability, gTimestamp = Object.timestamp obj, gDefining = False, gModification = Modification.GainKeyword keyword, gClause = Nothing})) (Object.castGrants obj)
       onStack oid obj rest = if Object.zone obj == Zone.Stack then fromObject oid obj <> rest else rest
    in Map.foldrWithKey onStack [] (GameState.objects gs)
 
@@ -4714,7 +4776,8 @@ encodedGathered gs =
                     gLowest = Layer.Ability,
                     gTimestamp = Object.timestamp cardObj,
                     gDefining = False,
-                    gModification = Modification.GainAbility (GrantedAbility.Triggered (Keyword.cipherTrigger card))
+                    gModification = Modification.GainAbility (GrantedAbility.Triggered (Keyword.cipherTrigger card)),
+                    gClause = Nothing
                   }
               ]
         _ -> []
