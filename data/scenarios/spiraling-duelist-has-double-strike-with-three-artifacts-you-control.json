@@ -1,12 +1,8 @@
 {
-  "description": "CR 702.4b, 510.4, 611.3a: Spiraling Duelist deals combat damage twice only while its controller controls three or more artifacts; opponents' artifacts don't count",
-  "note": "Turn 1 alice controls two Relics while bob and carol control three, and the Duelist hits bob once (17 to 14). Ornithopter makes three, and on turn 4 it hits twice (14 to 8).",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Spiraling Duelist",
@@ -36,34 +32,33 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Darksteel Relic"
+          },
+          {
+            "card": "Darksteel Relic"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
         "life": 17,
-        "battlefield": [
-          {
-            "card": "Darksteel Relic"
-          },
-          {
-            "card": "Darksteel Relic"
-          }
-        ],
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ]
+        "name": "bob"
       },
       {
-        "name": "carol",
-        "life": 19,
         "battlefield": [
           {
             "card": "Darksteel Relic"
@@ -79,60 +74,62 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "life": 19,
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 702.4b, 510.4, 611.3a: Spiraling Duelist deals combat damage twice only while its controller controls three or more artifacts; opponents' artifacts don't count",
+  "note": "Turn 1 alice controls two Relics while bob and carol control three, and the Duelist hits bob once (17 to 14). Ornithopter makes three, and on turn 4 it hits twice (14 to 8).",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$duelist"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "ChooseAttackTarget": "$bob"
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 14
+          "life": 14,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$thopter"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Ornithopter",
@@ -140,47 +137,50 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 4,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$duelist"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 4
     },
     {
-      "turn": 4,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "ChooseAttackTarget": "$bob"
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 4
     },
     {
-      "turn": 4,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 8
+          "life": 8,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 4
     },
     {
-      "turn": 4,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "carol",
-          "life": 19
+          "life": 19,
+          "player": "carol"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 4
     }
   ]
 }

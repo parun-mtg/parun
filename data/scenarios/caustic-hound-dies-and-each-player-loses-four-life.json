@@ -1,30 +1,8 @@
 {
-  "description": "CR 700.4 / 603.6c / 119.3: when Caustic Hound dies, each player, its controller included, loses 4 life",
-  "note": "Three seats on distinct life totals: every one of them drops by exactly 4, so neither 'each opponent' nor a wrong amount passes.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
-        "life": 20,
         "battlefield": [
           {
             "card": "Caustic Hound",
@@ -48,10 +26,33 @@
             "card": "Murder",
             "label": "murder"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 20,
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Grizzly Bears"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -70,14 +71,9 @@
           }
         ],
         "life": 17,
-        "battlefield": [
-          {
-            "card": "Grizzly Bears"
-          }
-        ]
+        "name": "bob"
       },
       {
-        "name": "carol",
         "library": [
           {
             "card": "Island"
@@ -95,20 +91,24 @@
             "card": "Island"
           }
         ],
-        "life": 13
+        "life": 13,
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 700.4 / 603.6c / 119.3: when Caustic Hound dies, each player, its controller included, loses 4 life",
+  "note": "Three seats on distinct life totals: every one of them drops by exactly 4, so neither 'each opponent' nor a wrong amount passes.",
   "timeline": [
     {
       "do": {
         "Cast": {
-          "object": "$murder",
           "mana": [
             "$s1",
             "$s2",
             "$s3"
           ],
+          "object": "$murder",
           "targets": [
             "$hound"
           ]
@@ -127,10 +127,10 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "trigger of $hound"
-          ]
+          ],
+          "of": "Stack"
         }
       },
       "player": "alice",
@@ -146,8 +146,8 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
       },
       "player": "alice",
@@ -157,8 +157,8 @@
     {
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 16
+          "life": 16,
+          "player": "alice"
         }
       },
       "player": "alice",
@@ -168,8 +168,8 @@
     {
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 13
+          "life": 13,
+          "player": "bob"
         }
       },
       "player": "alice",
@@ -179,8 +179,8 @@
     {
       "check": {
         "Life": {
-          "player": "carol",
-          "life": 9
+          "life": 9,
+          "player": "carol"
         }
       },
       "player": "alice",

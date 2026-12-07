@@ -1,12 +1,8 @@
 {
-  "description": "CR 301.5a, 613.4c, 702.9b: Skinwing gives the equipped creature +2/+2 and flying, so a creature without flying or reach can't block it",
-  "note": "Grizzly Bears wears Skinwing; bob's Hill Giant is refused as its blocker, and the 4/4 Bears hits bob for 4 (16 to 12).",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -14,49 +10,57 @@
             "ready": true
           },
           {
-            "card": "Skinwing",
-            "attached": "bear"
+            "attached": "bear",
+            "card": "Skinwing"
+          },
+          {
+            "card": "Memnite",
+            "label": "mem",
+            "ready": true
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "life": 16,
         "battlefield": [
           {
             "card": "Hill Giant",
             "label": "giant"
           }
-        ]
+        ],
+        "life": 16,
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 301.5a, 613.4c, 702.9b: Skinwing gives the equipped creature +2/+2 and flying, so a creature without flying or reach can't block it",
+  "note": "Grizzly Bears wears Skinwing and attacks beside an unequipped Memnite; bob's Hill Giant is refused as the Bears' blocker and blocks Memnite, and the 4/4 Bears hits bob for 4 (16 to 12).",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$bear",
           "power": 4,
           "toughness": 4
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
-          "$bear"
+          "$bear",
+          "$mem"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
       "player": "bob",
       "refuse": {
         "Block": {
@@ -64,26 +68,45 @@
             "$bear"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
+      },
       "step": "DeclareBlockers",
-      "player": "bob",
-      "do": {
-        "Block": {}
-      }
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
+      "do": {
+        "Block": {
+          "$giant": [
+            "$mem"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Memnite",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
       "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 12
+          "life": 12,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     }
   ]
 }

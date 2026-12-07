@@ -1,12 +1,8 @@
 {
-  "description": "CR 301.5a, 613.4c, 702.7b, 510.4: Viridian Claw gives the equipped creature +1/+0 and first strike, so it kills a blocker before that blocker deals damage",
-  "note": "Grizzly Bears wearing the Claw (3/2 first strike) is blocked by Hill Giant (3/3): its 3 first-strike damage kills the Giant, which never deals its 3 to the 2-toughness Bears.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -14,61 +10,62 @@
             "ready": true
           },
           {
-            "card": "Viridian Claw",
-            "attached": "bear"
+            "attached": "bear",
+            "card": "Viridian Claw"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Hill Giant",
             "label": "giant"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 301.5a, 613.4c, 702.7b, 510.4: Viridian Claw gives the equipped creature +1/+0 and first strike, so it kills a blocker before that blocker deals damage",
+  "note": "Grizzly Bears wearing the Claw (3/2 first strike) is blocked by Hill Giant (3/3): its 3 first-strike damage kills the Giant, which never deals its 3 to the 2-toughness Bears.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$bear",
           "power": 3,
           "toughness": 2
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$bear"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "bob",
       "do": {
         "Block": {
           "$giant": [
             "$bear"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Hill Giant",
@@ -76,12 +73,12 @@
           "player": "bob",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -89,7 +86,10 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     }
   ]
 }

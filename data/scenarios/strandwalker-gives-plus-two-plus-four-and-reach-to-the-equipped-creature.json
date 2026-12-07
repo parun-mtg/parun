@@ -1,85 +1,82 @@
 {
-  "description": "CR 301.5a, 613.4c, 702.17b, 510.2: Strandwalker gives the equipped creature +2/+4 and reach, so it blocks a flier and survives",
-  "note": "Grizzly Bears wearing Strandwalker (4/6) blocks Serra Angel (4/4 flying): it can only block by reach, its 4 power kills the Angel, and its 6 toughness survives 4 damage.",
   "board": {
     "active": "bob",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Grizzly Bears",
             "label": "bear"
           },
           {
-            "card": "Strandwalker",
-            "attached": "bear"
+            "attached": "bear",
+            "card": "Strandwalker"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Serra Angel",
             "label": "angel",
             "ready": true
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 301.5a, 613.4c, 702.17b, 510.2: Strandwalker gives the equipped creature +2/+4 and reach, so it blocks a flier and survives",
+  "note": "Grizzly Bears wearing Strandwalker (4/6) blocks Serra Angel (4/4 flying): it can only block by reach, its 4 power kills the Angel, and its 6 toughness survives 4 damage.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "PowerToughness": {
           "object": "$bear",
           "power": 4,
           "toughness": 6
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "do": {
         "Attack": [
           "$angel"
         ]
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
       "do": {
         "Block": {
           "$bear": [
             "$angel"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "bob",
       "check": {
         "Damage": {
-          "object": "$bear",
-          "damage": 4
+          "damage": 4,
+          "object": "$bear"
         }
-      }
+      },
+      "player": "bob",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "bob",
       "check": {
         "Count": {
           "card": "Serra Angel",
@@ -87,12 +84,12 @@
           "player": "bob",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "bob",
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -100,7 +97,10 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
     }
   ]
 }

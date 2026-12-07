@@ -1,79 +1,77 @@
 {
-  "description": "CR 301.5a, 613.4c, 509.1b: Copper Carapace gives the equipped creature +2/+2 and it can't block; an unequipped creature still can",
-  "note": "Grizzly Bears wears the Carapace and is refused as Hill Giant's blocker; the unequipped Memnite blocks instead and dies.",
   "board": {
     "active": "bob",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "life": 18,
         "battlefield": [
           {
             "card": "Grizzly Bears",
             "label": "bear"
           },
           {
+            "attached": "bear",
             "card": "Copper Carapace",
-            "label": "carapace",
-            "attached": "bear"
+            "label": "carapace"
           },
           {
             "card": "Memnite",
             "label": "mem"
           }
-        ]
+        ],
+        "life": 18,
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Hill Giant",
             "label": "giant",
             "ready": true
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 301.5a, 613.4c, 509.1b: Copper Carapace gives the equipped creature +2/+2 and it can't block; an unequipped creature still can",
+  "note": "Grizzly Bears wears the Carapace and is refused as Hill Giant's blocker; the unequipped Memnite blocks instead and dies.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "PowerToughness": {
           "object": "$bear",
           "power": 4,
           "toughness": 4
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "PowerToughness": {
           "object": "$mem",
           "power": 1,
           "toughness": 1
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "do": {
         "Attack": [
           "$giant"
         ]
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
       "player": "alice",
       "refuse": {
         "Block": {
@@ -81,24 +79,23 @@
             "$giant"
           ]
         }
-      }
+      },
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
       "do": {
         "Block": {
           "$mem": [
             "$giant"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "bob",
       "check": {
         "Count": {
           "card": "Memnite",
@@ -106,18 +103,21 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "bob",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 18
+          "life": 18,
+          "player": "alice"
         }
-      }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
     }
   ]
 }

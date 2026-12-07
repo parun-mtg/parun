@@ -129,7 +129,7 @@
         "View": {
           "of": "Stack",
           "is": [
-            "$bolt"
+            "Lightning Bolt"
           ]
         }
       },
@@ -196,7 +196,7 @@
           "of": "Stack",
           "is": [
             "trigger of $spy",
-            "$bone"
+            "Bonesplitter"
           ]
         }
       },
@@ -223,7 +223,7 @@
         "View": {
           "of": "Stack",
           "is": [
-            "$bone"
+            "Bonesplitter"
           ]
         }
       },
