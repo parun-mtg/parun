@@ -1,0 +1,42 @@
+{
+  "faces": [
+    {
+      "castingRestrictions": [
+        {
+          "type": "SpendOnly",
+          "value": {
+            "type": "ProducedBy",
+            "value": {
+              "CardType": "Creature"
+            }
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        }
+      ],
+      "name": "Myr Superion",
+      "oracleText": "Spend only mana produced by creatures to cast this spell.",
+      "power": {
+        "type": "Literal",
+        "value": 5
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 6
+      },
+      "typeLine": {
+        "subtypes": [
+          "Myr"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

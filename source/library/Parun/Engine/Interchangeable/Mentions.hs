@@ -491,6 +491,7 @@ castingRestrictionNames asking x = case x of
   CastingRestriction.NotDuringFirstTurns _turns -> mempty
   CastingRestriction.OnlyIf condition -> conditionNames asking condition
   CastingRestriction.SpendOnlyOnX _color -> mempty
+  CastingRestriction.SpendOnly _specified -> mempty
 
 characteristicPTNames :: (Monoid r) => Asking r -> CharacteristicPT.CharacteristicPT -> r
 characteristicPTNames asking = Const.getConst . Children.characteristicPTChildren (Const.Const . quantityNames asking)

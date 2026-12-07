@@ -5,6 +5,7 @@ module Parun.Codec.CastingRestriction where
 import qualified Parun.Codec.CombatStep as CombatStep
 import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.DuringPhase as DuringPhase
+import qualified Parun.Codec.ManaSpecification as ManaSpecification
 import qualified Parun.Codec.ManaSymbol as ManaSymbol
 import qualified Parun.Codec.Phase as Phase
 import qualified Parun.Codec.TurnScope as TurnScope
@@ -25,7 +26,8 @@ codec =
       Arm.payload "DuringTurn" TurnScope.codec CastingRestriction.DuringTurn (\x -> case x of CastingRestriction.DuringTurn y -> Just y; _ -> Nothing),
       Arm.payload "NotDuringFirstTurns" Common.natural CastingRestriction.NotDuringFirstTurns (\x -> case x of CastingRestriction.NotDuringFirstTurns y -> Just y; _ -> Nothing),
       Arm.payload "OnlyIf" Condition.codec CastingRestriction.OnlyIf (\x -> case x of CastingRestriction.OnlyIf y -> Just y; _ -> Nothing),
-      Arm.payload "SpendOnlyOnX" ManaSymbol.codec CastingRestriction.SpendOnlyOnX (\x -> case x of CastingRestriction.SpendOnlyOnX y -> Just y; _ -> Nothing)
+      Arm.payload "SpendOnlyOnX" ManaSymbol.codec CastingRestriction.SpendOnlyOnX (\x -> case x of CastingRestriction.SpendOnlyOnX y -> Just y; _ -> Nothing),
+      Arm.payload "SpendOnly" ManaSpecification.codec CastingRestriction.SpendOnly (\x -> case x of CastingRestriction.SpendOnly y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: CastingRestriction.CastingRestriction -> String
@@ -39,3 +41,4 @@ tagOf x = case x of
   CastingRestriction.NotDuringFirstTurns {} -> "NotDuringFirstTurns"
   CastingRestriction.OnlyIf {} -> "OnlyIf"
   CastingRestriction.SpendOnlyOnX {} -> "SpendOnlyOnX"
+  CastingRestriction.SpendOnly {} -> "SpendOnly"

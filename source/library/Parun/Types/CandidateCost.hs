@@ -81,16 +81,17 @@ data CandidateCost = MkCandidateCost
     -- | CR 601.3d / 601.2e: the condition `instantSpeed`'s window holds under,
     -- re-asked once X is announced; Nothing where it holds under none.
     windowIf :: Maybe Condition.Condition,
-    -- | CR 601.2h: the only mana that may pay this candidate, its alternative
-    -- cost's spend rule (Parun.Types.AlternativeCost.spendOnly); Nothing for any.
-    spendOnly :: Maybe ManaSpecification.ManaSpecification
+    -- | CR 601.2h: the spend rules every mana paying this candidate obeys, its
+    -- alternative cost's (Parun.Types.AlternativeCost.spendOnly) and the
+    -- spell's own (Parun.Types.CastingRestriction.SpendOnly); empty for any.
+    spendOnly :: [ManaSpecification.ManaSpecification]
   }
   deriving (Eq, Ord, Show)
 
 -- | A candidate bringing no reduction, no window of its own, no delayed ability,
 -- no printed alternative, no grant and no spend rule.
 plain :: Maybe Keyword.Keyword -> Cost.Cost Keyword.Keyword -> CandidateCost
-plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing Nothing
+plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing []
 
 -- | CR 118.6: the unpayable cost, untagged. No gate offers it, so it is also
 -- the answer a cast's or activation's own gate refuses at Prompt.ChooseCost:

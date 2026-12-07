@@ -527,10 +527,19 @@ refusedMidPayment restriction = case restriction of
 -- The mana an activation under these restrictions may spend
 -- (PaymentSubject.Activating): every SpendOnly's narrowing, intersected.
 spendable :: ObjectId.ObjectId -> [ActivationRestriction.ActivationRestriction] -> GameState.GameState -> ManaNarrowing.ManaNarrowing
-spendable srcId restrictions gs =
-  let narrowings = do
+spendable srcId restrictions =
+  narrowingOfAll
+    srcId
+    ( do
         ActivationRestriction.SpendOnly specified <- restrictions
-        pure (narrowingFor srcId specified gs)
+        pure specified
+    )
+
+-- CR 601.2h / 602.2b: the mana every one of `srcId`'s spend rules admits, their
+-- narrowings intersected.
+narrowingOfAll :: ObjectId.ObjectId -> [ManaSpecification.ManaSpecification] -> GameState.GameState -> ManaNarrowing.ManaNarrowing
+narrowingOfAll srcId specifications gs =
+  let narrowings = fmap (\specified -> narrowingFor srcId specified gs) specifications
       types = case Maybe.mapMaybe ManaNarrowing.types narrowings of
         [] -> Nothing
         first : rest -> Just (List.foldl' Set.intersection first rest)

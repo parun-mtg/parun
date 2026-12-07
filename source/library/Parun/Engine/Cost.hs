@@ -118,6 +118,7 @@ import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.CastingPermission as CastingPermission
+import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -499,6 +500,20 @@ frontFaceKeywords oid card gs =
   let front o = o {Object.face = Just (Face.name (Card.frontFace card)), Object.facing = Facing.FaceUp, Object.exiledFaceDown = False}
    in Map.keysSet (Projection.keywordsOf oid gs {GameState.objects = Map.adjust front oid (GameState.objects gs)})
 
+-- | CR 601.2h: the face's own "Spend only ... to cast this spell" rides every
+-- candidate, the printed cost and each alternative alike, beside any spend rule
+-- an alternative brings (Myr Superion). A face whose spend rules a layer-6 wipe
+-- took (Projection.wipedFace) brings none.
+withSpendRules :: Face.Face card -> CandidateCost.CandidateCost -> CandidateCost.CandidateCost
+withSpendRules face candidate =
+  candidate
+    { CandidateCost.spendOnly =
+        CandidateCost.spendOnly candidate
+          <> do
+            CastingRestriction.SpendOnly specified <- Face.castingRestrictions face
+            pure specified
+    }
+
 -- CR 118.8 / 601.2b: one candidate per way of paying this face's CHOICE costs --
 -- Caustic Exhale's "behold a Dragon or pay {1}". Folded into every candidate
 -- rather than into the printed cost alone, `withAdditional`'s reason one field
@@ -798,7 +813,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- records which printed cost was paid; a granted one is not. Either
               -- carries its spend rule (CR 601.2h).
               alternatives =
-                fmap (\(index, alternative) -> ((untagged (withAdditional (AlternativeCost.cost alternative))) {CandidateCost.printedAlternative = index, CandidateCost.spendOnly = AlternativeCost.spendOnly alternative})) (filter (\(_, alternative) -> available alternative) (zip (fmap Just [0 ..]) (Face.alternativeCosts face) <> fmap ((,) Nothing) (PC.grantedAlternativeCosts spell)))
+                fmap (\(index, alternative) -> ((untagged (withAdditional (AlternativeCost.cost alternative))) {CandidateCost.printedAlternative = index, CandidateCost.spendOnly = Maybe.maybeToList (AlternativeCost.spendOnly alternative)})) (filter (\(_, alternative) -> available alternative) (zip (fmap Just [0 ..]) (Face.alternativeCosts face) <> fmap ((,) Nothing) (PC.grantedAlternativeCosts spell)))
               -- CR 702.103a: bestow, offered from EVERY zone the printed cost is
               -- -- "a static ability that functions in any zone from which you
               -- could play the card it's on" -- so it joins `ordinary` below
@@ -941,7 +956,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                         Nothing
                         Nothing
                         Nothing
-                        Nothing
+                        []
                  in concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
@@ -1116,7 +1131,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- Game.zoneOf's, so a CR 707.13 copy outside the game (CR 400.11)
               -- takes the `_` arm. A regression fence: none of Garth One-Eye's
               -- six cards prints a cost the graveyard arm offers.
-              concatMap (withOptionalAdditions pid oid gs) . concatMap (withOffering onStack pid oid gs) . concatMap (withFlashPermission projected pid oid face gs) . concatMap (choiceVariants face) . orConverted $ case Game.zoneOf oid gs of
+              fmap (withSpendRules face) . concatMap (withOptionalAdditions pid oid gs) . concatMap (withOffering onStack pid oid gs) . concatMap (withFlashPermission projected pid oid face gs) . concatMap (choiceVariants face) . orConverted $ case Game.zoneOf oid gs of
                 -- Three shapes, differing in what they do to the printed cost, plus
                 -- an effect's permission. Flashback (CR 702.34a) REPLACES the mana
                 -- cost, so it is wrapped by `withAdditional`, and escape (CR
@@ -1243,7 +1258,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                 Nothing
                                 Nothing
                                 Nothing
-                                Nothing
+                                []
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in concatMap
                               (\cost -> tappingNone cost : fmap (tappingOne cost) tappable)

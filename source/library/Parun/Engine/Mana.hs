@@ -2200,7 +2200,7 @@ spendableAmong subject cost pid gs = List.partition (admitsUnder subject cost pi
 --
 -- The SUBJECT can narrow the units too, ahead of any of that: its
 -- Parun.Types.ManaNarrowing (ActivationRestriction.SpendOnly,
--- AlternativeCost.spendOnly), `subjectAllows` below.
+-- CandidateCost.spendOnly), `subjectAllows` below.
 --
 -- The COST is read for one clause alone, Cultivator Drone's "or pay a cost that
 -- contains {C}" (Parun.Types.ManaRestriction.paysColorlessCosts), the one
@@ -3249,7 +3249,7 @@ plainSupplies clauses oid routes =
 -- A plain source some claim of the cost's own could take is left off, so the
 -- claims stay disjoint and CR 118.3's joint satisfiability is `claimed`'s
 -- alone. A subject narrowing its mana (ActivationRestriction.SpendOnly,
--- AlternativeCost.spendOnly) is left to the walk. Parun.ManaSpec's "plain sources" group pins this to
+-- CandidateCost.spendOnly) is left to the walk. Parun.ManaSpec's "plain sources" group pins this to
 -- the walk's answer.
 --
 -- `costClauses` is costClausesFor's answer for the subject on `gs`.
