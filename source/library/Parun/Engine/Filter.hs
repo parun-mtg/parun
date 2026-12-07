@@ -638,7 +638,8 @@ data View = MkView
     -- Parun.Engine.Resolve's Effect.Search arm is the only site that fills it,
     -- from Parun.Engine.Attach.attachableWithLastKnown -- whose live half is the
     -- same function that performs the move, and whose other half is CR 608.2h's
-    -- reading of a host that has left the battlefield. Which object is fixed is
+    -- reading of a host that has left the battlefield; a player host asks
+    -- Attach.entryAttachmentFor alone. Which object or player is fixed is
     -- Parun.Types.Search.subject, the source or a bound slot.
     --
     -- LAZY, for attachedToView's cost reason: filling it projects the candidate
@@ -2260,9 +2261,7 @@ leftOfAnchor :: Context -> Maybe SlotName.SlotName -> Maybe PlayerId.PlayerId
 leftOfAnchor context anchor =
   let named = case anchor of
         Nothing -> perspective context
-        Just slot -> case fmap Set.toList (Map.lookup slot (slotPlayers context)) of
-          Just [pid] -> Just pid
-          _ -> Nothing
+        Just slot -> slotOnePlayer slot context
    in named >>= \pid -> case break (== pid) (seated context) of
         (before, _ : after) -> Maybe.listToMaybe (after <> before)
         _ -> Nothing
@@ -2281,6 +2280,12 @@ leftOfAnchor context anchor =
 slotOneObject :: SlotName.SlotName -> Context -> Maybe ObjectId.ObjectId
 slotOneObject slot context = case Set.toList (Map.findWithDefault Set.empty slot (slotObjects context)) of
   [oid] -> Just oid
+  _ -> Nothing
+
+-- slotOneObject's player half: the ONE player a slot names, for the same readers.
+slotOnePlayer :: SlotName.SlotName -> Context -> Maybe PlayerId.PlayerId
+slotOnePlayer slot context = case Set.toList (Map.findWithDefault Set.empty slot (slotPlayers context)) of
+  [pid] -> Just pid
   _ -> Nothing
 
 -- Every measure the view has, keyed by which: what Context.sourceMeasures and

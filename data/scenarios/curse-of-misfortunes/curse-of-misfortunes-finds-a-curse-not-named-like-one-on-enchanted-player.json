@@ -1,0 +1,50 @@
+{
+  "description": "CR 303.4b / 701.23a Curse of Misfortunes finds a Curse not named like one attached to enchanted player and puts it onto the battlefield attached to that player",
+  "note": "Misfortunes enchants bob beside a Curse of Shaken Faith; carol wears a Curse of Death's Hold. So the search refuses the second Shaken Faith and the second Misfortunes (each named like a Curse on bob) and takes the Death's Hold, whose namesake is on carol, not bob. It enters attached to bob: his Bears shrink, alice's do not, and carol's stay at one Death's Hold.",
+  "board": {
+    "active": "carol",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Curse of Misfortunes", "label": "misfortunes", "attached": "bob" },
+          { "card": "Curse of Shaken Faith", "label": "faith", "attached": "bob" },
+          { "card": "Curse of Death's Hold", "label": "hold", "attached": "carol" },
+          { "card": "Grizzly Bears", "label": "abears" }
+        ],
+        "library": [
+          { "card": "Curse of Shaken Faith", "label": "faith2" },
+          { "card": "Curse of Misfortunes", "label": "misfortunes2" },
+          { "card": "Curse of Death's Hold", "label": "hold2" },
+          { "card": "Island", "label": "i1" },
+          { "card": "Island", "label": "i2" }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{ "card": "Grizzly Bears", "label": "bbears" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "carol",
+        "battlefield": [{ "card": "Grizzly Bears", "label": "cbears" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 2, "step": "Upkeep", "player": "alice", "check": { "PowerToughness": { "object": "$cbears", "power": 1, "toughness": 1 } } },
+    { "turn": 2, "step": "Upkeep", "player": "alice", "do": { "ChooseOptional": "Exercises" } },
+    { "turn": 2, "step": "Upkeep", "player": "alice", "refuse": { "Answer": { "prompt": "Search", "with": ["$faith2"] } } },
+    { "turn": 2, "step": "Upkeep", "player": "alice", "refuse": { "Answer": { "prompt": "Search", "with": ["$misfortunes2"] } } },
+    { "turn": 2, "step": "Upkeep", "player": "alice", "do": { "Answer": { "prompt": "Search", "with": ["$hold2"] } } },
+    { "turn": 2, "step": "Upkeep", "player": "alice", "check": { "PowerToughness": { "object": "$bbears", "power": 1, "toughness": 1 } } },
+    { "turn": 2, "step": "Upkeep", "player": "alice", "do": { "Answer": { "prompt": "Shuffle", "with": ["$faith2", "$misfortunes2", "$i1", "$i2"] } } },
+    { "turn": 2, "step": "Upkeep", "player": "alice", "check": { "PowerToughness": { "object": "$abears", "power": 2, "toughness": 2 } } },
+    { "turn": 2, "step": "Upkeep", "player": "alice", "check": { "PowerToughness": { "object": "$cbears", "power": 1, "toughness": 1 } } },
+    { "turn": 2, "step": "Upkeep", "player": "alice", "check": { "Count": { "card": "Curse of Death's Hold", "count": 0, "player": "alice", "zone": "Library" } } },
+    { "turn": 2, "step": "Upkeep", "player": "alice", "check": { "Count": { "card": "Curse of Shaken Faith", "count": 1, "player": "alice", "zone": "Library" } } },
+    { "turn": 2, "step": "Upkeep", "player": "alice", "check": { "Count": { "card": "Curse of Misfortunes", "count": 1, "player": "alice", "zone": "Library" } } }
+  ]
+}
