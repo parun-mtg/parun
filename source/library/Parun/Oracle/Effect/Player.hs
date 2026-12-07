@@ -115,6 +115,9 @@ addedMana context a
         -- Mana for each object counted stands alone: "Add {B} for each
         -- Swamp you control." (Cabal Coffers).
         Target.ForEach n each' -> do
+          -- Not a spread: "for each" gives every unit one choice, so a
+          -- choice per unit reads "where X is" below.
+          Monad.guard (ManaAddition.production a /= ManaProduction.AnyColor ColorSpread.AnyCombination)
           (_, phrase) <- added (ManaAddition.production a) (Quantity.Literal n)
           [(Predicate.Described, phrase <> Text.pack " for each " <> each')]
         -- One colour for every unit: "Add X mana of any one color, where X
@@ -122,6 +125,10 @@ addedMana context a
         Target.EqualTo equal
           | ManaAddition.production a == ManaProduction.AnyColor ColorSpread.OneColor ->
               [(Predicate.Described, Text.pack "X mana of any one color, where X is " <> equal)]
+          -- A choice per unit: "Add X mana in any combination of colors,
+          -- where X is ..." (Axebane Guardian, CR 105.4).
+          | ManaAddition.production a == ManaProduction.AnyColor ColorSpread.AnyCombination ->
+              [(Predicate.Described, Text.pack "X mana in any combination of colors, where X is " <> equal)]
           | otherwise -> []
       [Predicate.MkPredicate Nothing (Text.pack "add " <> phrase) [] (Target.names amount') (Just symbols) False]
   | otherwise = []
