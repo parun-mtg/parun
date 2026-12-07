@@ -42,7 +42,11 @@ import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Scenario.PromptOffer as PromptOffer
+import qualified Parun.Types.AbilityView as AbilityView
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EventGroup as EventGroup
@@ -66,6 +70,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.SeatView as SeatView
+import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TextWord as TextWord
@@ -339,7 +344,8 @@ onlyPass offer = do
 -- (none for generic mana). The payer's pool goes first against the cost; then
 -- each colored symbol still owed is paid from the source that makes the
 -- fewest of the colors still owed, then generic mana from the source that
--- makes the fewest types. A source the spell or ability being paid for
+-- makes the fewest types. A source the ability being paid for must tap is
+-- never chosen (claimedBy), and one the spell or ability being paid for
 -- targets goes last among those (aimedAt), then a tie goes to the source
 -- tapping gives up least (forgone): a noncreature, which could not attack or
 -- block, then a land, then the fewest activated abilities other than mana
@@ -349,8 +355,9 @@ onlyPass offer = do
 autoSource :: PlayerView.PlayerView -> R.Reply -> Maybe (R.Reply, Set.Set ManaType.ManaType)
 autoSource view offer = do
   (colored, generic) <- owing view offer
-  sources <- Protocol.field "sources" offer >>= Protocol.arrayOf >>= mapM manaSource
-  let wanted = Set.fromList colored
+  offered <- Protocol.field "sources" offer >>= Protocol.arrayOf >>= mapM manaSource
+  let sources = filter (\(source, _) -> maybe True (\x -> Set.notMember x (claimedBy view)) (objectOf source)) offered
+      wanted = Set.fromList colored
       makes (_, yields) = Set.fromList (concat yields)
       fewest by = Maybe.listToMaybe . List.sortOn by
       aimed (source, _) = maybe False (\x -> Set.member x (aimedAt view)) (objectOf source)
@@ -368,6 +375,17 @@ autoSource view offer = do
 -- one of them may spend what the spell is about to give it (Overgrowth).
 aimedAt :: PlayerView.PlayerView -> Set.Set ObjectId.ObjectId
 aimedAt view = Set.fromList (foldMap (Maybe.mapMaybe Recipient.objectOf . ObjectView.targets) (Maybe.listToMaybe (PlayerView.stack view)))
+
+-- | CR 601.2g-h / 107.5: the source of the ability on top of the stack where
+-- its cost holds {T}. Mana abilities come before costs, so tapping that source
+-- for mana leaves its {T} unpayable. Other components naming the source
+-- ({Q}, exert, sacrifice, return, move) can still be paid once it is tapped.
+claimedBy :: PlayerView.PlayerView -> Set.Set ObjectId.ObjectId
+claimedBy view = Set.fromList $ do
+  top <- Maybe.maybeToList (Maybe.listToMaybe (PlayerView.stack view))
+  AbilityView.MkAbilityView (Just source) (StackedAbility.Activated ability) <- Maybe.maybeToList (ObjectView.ability top)
+  Monad.guard (elem CostComponent.TapThis (Cost.components (ActivatedAbility.cost ability)))
+  pure source
 
 -- | What tapping a mana source gives up, least first: whether it is a
 -- creature, which could otherwise attack or block, whether it is not a land,

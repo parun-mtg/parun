@@ -1209,6 +1209,31 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (all tapped others) "auto taps the three other Forests"
     Spec.assertBool s (not (tapped aimed)) "and not the Forest Overgrowth will enchant"
 
+  Spec.it s "CR 601.2g-h paying automatically leaves War Room untapped for its own {T}" $ do
+    room <- S.printingOf s registry "War Room"
+    tundra <- S.printingOf s registry "Tundra"
+    traxos <- S.printingOf s registry "Traxos, Scourge Eternal"
+    mountain <- S.printingOf s registry "Mountain"
+    -- Each Tundra makes two types and War Room one, so the sort alone would
+    -- tap War Room first; a colorless commander makes its life payment 0.
+    let (source, g0) = S.addPermanent room S.alice (Setup.emptyGame S.bothPlayers)
+        (duals, g1) = List.foldl' (\(acc, g) _ -> let (o, g') = S.addPermanent tundra S.alice g in (acc <> [o], g')) ([], g0) [1 :: Int .. 3]
+        (commander, g2) = S.addObjectIn Zone.Command traxos S.alice g1
+        (_, board) = S.addLibraryCard mountain S.alice (S.designateCommander commander g2)
+        answer :: Asked.Asked GameState.GameState r -> r
+        answer question = case Asked.prompt question of
+          prompt@(Prompt.ChooseManaSource _ _ _ candidates _) ->
+            let auto = Question.Web.paying Nothing (requestFor (Asked.game question) prompt)
+             in Just (Maybe.fromMaybe (NonEmpty.head candidates) (List.find ((== auto) . Just . PromptOffer.object Protocol.namer) (NonEmpty.toList candidates)))
+          prompt -> S.identityAnswer prompt
+        draw = drop 1 (Face.activatedAbilities (S.combinedFace room))
+        resolved = case draw of
+          ability : _ -> Just (snd (Engine.runGameAskedPure answer board (do Activate.activateAbility S.alice source ability; Stack.resolveTop)))
+          [] -> Nothing
+        tapped gs oid = fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Tapped
+    Spec.assertEqWith s "War Room pays its {T}, drawing a card" (fmap (length . Game.cardsIn Zone.Hand S.alice) resolved) (Just 1)
+    Spec.assertBool s (fmap (\gs -> all (tapped gs) duals) resolved == Just True) "auto tapped the three Tundras for {3}"
+
   Spec.it s "CR 601.2b paying automatically announces Sunken Ruins' hybrid half itself, sparing the mana its spell needs" $ do
     ruins <- S.printingOf s registry "Sunken Ruins"
     swamp <- S.printingOf s registry "Swamp"
