@@ -892,16 +892,18 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.IsPaired
       " {\"type\":\"IsPaired\"} "
-  -- CR 702.95b's two questions differ by the tag alone, both being nullary, so
-  -- the pair is asserted together: a codec that confused them would read Wolfir
-  -- Silverheart's "each of those creatures" as "every paired creature".
-  Spec.it s "IsPairedWithSource, which is not IsPaired" $ do
+  Spec.it s "IsPairedWith Source" $
     Common.assertCodec
       s
       codec
-      Filter.IsPairedWithSource
-      " {\"type\":\"IsPairedWithSource\"} "
-    Spec.assertBool s (Codec.encode codec Filter.IsPairedWithSource /= Codec.encode codec Filter.IsPaired) "IsPairedWithSource and IsPaired encode differently"
+      (Filter.IsPairedWith Anchor.Source)
+      " {\"type\":\"IsPairedWith\",\"value\":{\"type\":\"Source\"}} "
+  Spec.it s "IsPairedWith Bound" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.IsPairedWith (Anchor.Bound Nothing (SlotName.MkSlotName (Text.pack "target"))))
+      " {\"type\":\"IsPairedWith\",\"value\":{\"type\":\"Bound\",\"value\":{\"slot\":\"target\"}}} "
   Spec.it s "BlockPartnerOfSource" $
     Common.assertCodec
       s

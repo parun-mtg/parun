@@ -31,7 +31,10 @@
                           }
                         },
                         {
-                          "type": "IsPairedWithSource"
+                          "type": "IsPairedWith",
+                          "value": {
+                            "type": "Source"
+                          }
                         }
                       ]
                     },
@@ -84,7 +87,10 @@
                           }
                         },
                         {
-                          "type": "IsPairedWithSource"
+                          "type": "IsPairedWith",
+                          "value": {
+                            "type": "Source"
+                          }
                         }
                       ]
                     },
