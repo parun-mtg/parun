@@ -178,6 +178,7 @@ import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.ReplacementProvenance as ReplacementProvenance
 import qualified Parun.Types.RiderObligation as RiderObligation
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Types.Scaling as Scaling
@@ -758,6 +759,7 @@ unspent rewrite = case rewrite of
   -- different time" -- so the row is never spent. One source's share at one
   -- time is `ceilingLeft`'s, which Event.loop refuses at 0.
   DamageRewrite.PreventUpTo _ -> True
+  DamageRewrite.PreventHalf _ -> True
   -- CR 122.1c's prevention is spent by the COUNTER going away, not by a number on
   -- the row: Projection.shieldOf mints it only while a counter is there, so a
   -- shield spent to nothing is gone from the gathered list rather than present and
@@ -804,6 +806,7 @@ admitsRecipient src rewrite de = case rewrite of
   DamageRewrite.PreventNext _ -> True
   DamageRewrite.PreventAllBut _ -> True
   DamageRewrite.PreventUpTo _ -> True
+  DamageRewrite.PreventHalf _ -> True
   DamageRewrite.Scale _ -> True
   DamageRewrite.Redirect _ -> True
   DamageRewrite.RedirectNext _ _ -> True
@@ -2896,6 +2899,7 @@ computedAmount :: Rewrite -> Bool
 computedAmount rewrite = case rewrite of
   DamageRewrite.PreventUpTo (Quantity.Type.Literal _) -> False
   DamageRewrite.PreventUpTo _ -> True
+  DamageRewrite.PreventHalf _ -> False
   DamageRewrite.PreventAll -> False
   DamageRewrite.PreventRemovingShieldCounter -> False
   DamageRewrite.PreventRemovingCounters _ -> False
@@ -4003,6 +4007,7 @@ remainingOf rewrite = case rewrite of
   -- CR 702.64a's ceiling stores no remainder for the same reason: rule 702.64b
   -- renews it rather than counting it down.
   DamageRewrite.PreventUpTo _ -> Nothing
+  DamageRewrite.PreventHalf _ -> Nothing
   DamageRewrite.PreventRemovingShieldCounter -> Nothing
   -- Its count is on the permanent, so `allocationSupply` reads the board for it.
   DamageRewrite.PreventRemovingCounters _ -> Nothing
@@ -4055,6 +4060,7 @@ partialCoverage gs allowances candidate event = case (ReplacementCandidate.effec
     DamageRewrite.PreventAll -> Nothing
     DamageRewrite.PreventAllBut _ -> Nothing
     DamageRewrite.PreventUpTo _ -> Nothing
+    DamageRewrite.PreventHalf _ -> Nothing
     DamageRewrite.PreventRemovingShieldCounter -> Nothing
     DamageRewrite.Scale _ -> Nothing
     DamageRewrite.Redirect _ -> Nothing
@@ -4174,6 +4180,7 @@ prevents rewrite = case rewrite of
   -- Rule 702.64a says "prevent N of that damage", so CR 615.1a makes absorb a
   -- prevention too -- which is what keeps it out of Scale.
   DamageRewrite.PreventUpTo _ -> True
+  DamageRewrite.PreventHalf _ -> True
   -- CR 122.1c says "prevent that damage", so CR 615.1a makes this one too.
   DamageRewrite.PreventRemovingShieldCounter -> True
   -- Rock Hydra says "prevent that 1 damage".
@@ -4227,6 +4234,7 @@ spentInertly rewrite = case rewrite of
   -- either, and `contestedResource` gives it no supply, so it never reaches
   -- `hitsOf`.
   DamageRewrite.PreventUpTo _ -> False
+  DamageRewrite.PreventHalf _ -> False
   -- Fog has no resource to spend at all, so this could answer either way;
   -- `contestedResource` gives it no supply and it never reaches `hitsOf`.
   DamageRewrite.PreventAll -> False
@@ -4442,6 +4450,7 @@ redirects rewrite = case rewrite of
   DamageRewrite.PreventAll -> False
   DamageRewrite.PreventAllBut _ -> False
   DamageRewrite.PreventUpTo _ -> False
+  DamageRewrite.PreventHalf _ -> False
   DamageRewrite.PreventRemovingShieldCounter -> False
   DamageRewrite.PreventRemovingCounters _ -> False
   -- CR 614.1a's two amount rewrites leave the recipient where it was, so neither
@@ -4864,11 +4873,11 @@ allocatedOut :: Map.Map CandidateId.CandidateId Natural.Type.Natural -> Replacem
 allocatedOut allowances candidate = Map.lookup (ReplacementCandidate.identity candidate) allowances == Just 0
 
 -- A damage batch's record so far: the preventions CR 615.13 reports, and what
--- each CR 615.10 floor let through (a Passage: the row, and the event as it
--- left that row). A redirect can land a second event of one source on one
+-- each CR 615.10 floor or half let through (a Passage: the row, and the event
+-- as it left that row). A redirect can land a second event of one source on one
 -- recipient at one time, which docs/decisions.md's "Whether one instruction
 -- naming a recipient twice deals one damage event" makes one event, so a row's
--- amount spans both (`ceilingLeft`, `floorLeft`).
+-- amount spans both (`ceilingLeft`, `floorLeft`, `halfLeft`).
 type Tally = ([Prevention.Prevention], [Passage])
 
 type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
@@ -4898,6 +4907,7 @@ ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect 
     DamageRewrite.PreventRemovingShieldCounter -> Nothing
     DamageRewrite.PreventNext _ -> Nothing
     DamageRewrite.PreventAllBut _ -> Nothing
+    DamageRewrite.PreventHalf _ -> Nothing
     DamageRewrite.Scale _ -> Nothing
     DamageRewrite.Redirect _ -> Nothing
     DamageRewrite.RunEffects _ -> Nothing
@@ -4925,6 +4935,7 @@ floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candid
     DamageRewrite.PreventRemovingCounters _ -> Nothing
     DamageRewrite.PreventNext _ -> Nothing
     DamageRewrite.PreventUpTo _ -> Nothing
+    DamageRewrite.PreventHalf _ -> Nothing
     DamageRewrite.Scale _ -> Nothing
     DamageRewrite.Redirect _ -> Nothing
     DamageRewrite.RunEffects _ -> Nothing
@@ -4935,15 +4946,57 @@ floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candid
     DamageRewrite.HealSourceFirst -> Nothing
   _ -> Nothing
 
--- CR 615.10: what a floor row just let through of `before`, read off the event
--- before and after as `preventionBy` reads a prevention; Nothing for a row with
--- no floor (`floorLeft`).
+-- CR 615.1a / 107.1a: how much of this event a PreventHalf row stops, given
+-- what it stopped and let through of this source's damage to this recipient
+-- earlier in the batch (`Tally`): half of the whole, rounded as printed, less
+-- what it already stopped.
+halfLeft :: Rounding.Rounding -> Tally -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> Natural.Type.Natural
+halfLeft rounding (earlier, passed) candidate de =
+  let mine = (== ReplacementCandidate.identity candidate)
+      stopped =
+        sum
+          ( do
+              prevention <- earlier
+              Monad.guard (mine (Prevention.by prevention))
+              Just n <- [Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention)]
+              pure n
+          )
+      through = sum (fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && DamageEvent.source e == DamageEvent.source de && DamageEvent.target e == DamageEvent.target de) passed))
+      whole = stopped + through + DamageEvent.amount de
+      half = case rounding of
+        Rounding.Up -> div (whole + 1) 2
+        Rounding.Down -> div whole 2
+   in min (DamageEvent.amount de) (half - min half stopped)
+
+-- CR 615.10 / 615.1a: what a floor or half row just let through of `before`,
+-- read off the event before and after as `preventionBy` reads a prevention;
+-- Nothing for any other row (`floorLeft`, `halfLeft`).
 passageBy :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Passage
-passageBy candidate before after = case before of
-  ProposedEvent.WouldDealDamage de
-    | Maybe.isJust (floorLeft mempty candidate before) ->
+passageBy candidate before after = case (ReplacementCandidate.effect candidate, before) of
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de)
+    | tallied rewrite ->
         Just (ReplacementCandidate.identity candidate, de {DamageEvent.amount = maybe 0 DamageEvent.amount (after >>= asDamageEvent)})
   _ -> Nothing
+
+-- Does `passageBy` record this row's passages? No wildcard, so a later rewrite
+-- spanning a batch is asked here.
+tallied :: Rewrite -> Bool
+tallied rewrite = case rewrite of
+  DamageRewrite.PreventAllBut _ -> True
+  DamageRewrite.PreventHalf _ -> True
+  DamageRewrite.PreventAll -> False
+  DamageRewrite.PreventRemovingShieldCounter -> False
+  DamageRewrite.PreventRemovingCounters _ -> False
+  DamageRewrite.PreventNext _ -> False
+  DamageRewrite.PreventUpTo _ -> False
+  DamageRewrite.Scale _ -> False
+  DamageRewrite.Redirect _ -> False
+  DamageRewrite.RunEffects _ -> False
+  DamageRewrite.RedirectNext _ _ -> False
+  DamageRewrite.RedirectMatching _ -> False
+  DamageRewrite.TurnFaceUp -> False
+  DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.HealSourceFirst -> False
 
 -- CR 616.1 / 101.4: group a batch by whose CR 616.1 choice each event is, in
 -- `order`, Game.apnapOrder or the order the active team named (CR 805.6,
@@ -5111,6 +5164,7 @@ contestedResource gs candidate = case ReplacementCandidate.effect candidate of
     -- recipient, which is one event (`ceilingLeft`), so there is nothing to
     -- allocate.
     DamageRewrite.PreventUpTo _ -> Nothing
+    DamageRewrite.PreventHalf _ -> Nothing
     DamageRewrite.Scale _ -> Nothing
     DamageRewrite.Redirect _ -> Nothing
     DamageRewrite.RedirectMatching _ -> Nothing

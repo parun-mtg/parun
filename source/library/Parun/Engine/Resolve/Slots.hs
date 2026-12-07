@@ -2187,6 +2187,7 @@ damageRewriteEffects rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> []
   DamageRewrite.PreventAllBut _ -> []
   DamageRewrite.PreventUpTo _ -> []
+  DamageRewrite.PreventHalf _ -> []
   DamageRewrite.Scale _ -> []
   DamageRewrite.Redirect _ -> []
   DamageRewrite.RedirectNext _ _ -> []
@@ -2218,6 +2219,7 @@ damageRewriteReads rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> ([], [])
   DamageRewrite.PreventAllBut _ -> ([], [])
   DamageRewrite.PreventUpTo quantity -> ([], [quantity])
+  DamageRewrite.PreventHalf _ -> ([], [])
   -- Taii Wakeen, Perfect Shot's "plus X".
   DamageRewrite.Scale (Scaling.AddMore quantity) -> ([], [quantity])
   DamageRewrite.Scale (Scaling.Multiply _) -> ([], [])

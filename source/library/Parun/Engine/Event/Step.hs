@@ -270,6 +270,8 @@ applyInertly candidate rewrite event = do
     DamageRewrite.PreventAllBut _ -> pure ()
     -- CR 702.64a's ceiling stores nothing either, for the arm above's reason.
     DamageRewrite.PreventUpTo _ -> pure ()
+    -- Gisela's half stores nothing and carries no additional effect either.
+    DamageRewrite.PreventHalf _ -> pure ()
     -- Fog's blanket prevention likewise carries nothing beyond the prevention:
     -- CR 615.5's authored rider rides on the CANDIDATE rather than on the
     -- rewrite, so it is `loop`'s business above -- which queues it through

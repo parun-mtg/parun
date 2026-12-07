@@ -7,6 +7,7 @@ import qualified Parun.Codec.NextDamageOutcome as NextDamageOutcome
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
+import qualified Parun.Types.Rounding as Rounding
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.NextDamageOutcome" $ do
@@ -22,6 +23,12 @@ spec s = Spec.describe s "Parun.Codec.NextDamageOutcome" $ do
       NextDamageOutcome.codec
       (NextDamageOutcome.PreventedAllBut 1)
       " {\"type\":\"PreventedAllBut\",\"value\":1} "
+  Spec.it s "PreventedHalf" $
+    Common.assertCodec
+      s
+      NextDamageOutcome.codec
+      (NextDamageOutcome.PreventedHalf Rounding.Down)
+      " {\"type\":\"PreventedHalf\",\"value\":\"Down\"} "
   Spec.it s "AlsoToSourceController" $
     Common.assertCodec
       s
