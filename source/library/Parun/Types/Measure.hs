@@ -35,4 +35,6 @@ data Measure
     ActivatedAbilityCount
   | -- | CR 702.164b: the sum of the N of every toxic ability the object has.
     TotalToxicValue
+  | -- | CR 601.2i: a spell's place among every spell cast this turn, itself included.
+    CastOrdinal
   deriving (Bounded, Enum, Eq, Ord, Show)

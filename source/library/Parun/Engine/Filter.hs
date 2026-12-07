@@ -943,6 +943,11 @@ data View = MkView
     -- chose; Nothing for every other candidate.
     -- Filter.IsModal and Measure.ModesChosen are the readers.
     modesChosen :: Maybe Natural.Natural,
+    -- CR 601.2i: for a spell, its place among every spell any player cast this
+    -- turn, itself included; Nothing for an object that was never cast (CR
+    -- 707.10's copy) and for a permanent, whose id is not the spell's (CR
+    -- 400.7). Measure.CastOrdinal is the reader.
+    castOrdinal :: Maybe Natural.Natural,
     -- CR 716.2a / 721.2a / 723.2a: the layouts whose inset frame this candidate
     -- has, used or not -- a spell cast as its Adventure included, CR 716.3b
     -- leaving it those characteristics. A copiable value (CR 716.2b), so a Clone
@@ -1343,6 +1348,7 @@ nobodyView =
       prototyped = False,
       preparedSpell = False,
       modesChosen = Nothing,
+      castOrdinal = Nothing,
       -- CR 109.1: a player is no object to have characteristics.
       insetFrames = Set.empty,
       -- CR 202.1a's mana cost is spent to cast a CARD, and CR 109.1's list of
@@ -2359,6 +2365,7 @@ measureOf measure = case measure of
   Measure.ActivatedAbilityCount -> Just . toInteger . length . activatedAbilityKinds
   -- CR 702.164b: 0 for an object with no toxic ability.
   Measure.TotalToxicValue -> Just . toInteger . Keyword.totalToxicValue . keywords
+  Measure.CastOrdinal -> fmap toInteger . castOrdinal
 
 -- CR 306.5a: the printed loyalty a view carries for an object in zone `at`, Nothing
 -- on the battlefield (CR 306.5c). A printed X is 0 (CR 107.2) unless the stack
@@ -3945,6 +3952,7 @@ manaValueThresholds predicate = case predicate of
       Measure.ModesChosen -> []
       Measure.ActivatedAbilityCount -> []
       Measure.TotalToxicValue -> []
+      Measure.CastOrdinal -> []
       -- Reads power or toughness against the literal, so it bounds nothing.
       Measure.Power -> []
       Measure.Toughness -> []

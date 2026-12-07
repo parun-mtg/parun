@@ -357,6 +357,7 @@ viewOfCardLapsed lapsed face =
           -- CR 723.3c casts a SPELL, and this builder describes a printed face.
           Filter.preparedSpell = False,
           Filter.modesChosen = Nothing,
+          Filter.castOrdinal = Nothing,
           -- A Face is one set of characteristics, so the card's inset frame is
           -- not in it; no printed card asks for one outside the game.
           Filter.insetFrames = Set.empty,
@@ -996,6 +997,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 700.2 / 700.2d: the modes the projection prints, the chosen ones
       -- off the object's bindings, live.
       Filter.modesChosen = modesChosenOf oid pc controller gs,
+      Filter.castOrdinal = Game.castOrdinalOf oid gs,
       -- CR 716.2b / 721.2b / 723.2b: copiable values, which `pc` carries.
       Filter.insetFrames = Count.insetFramesOf pc,
       -- CR 400.7d / CR 107.4h: read live off the object like `tributePaid`, and
