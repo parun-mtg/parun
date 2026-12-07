@@ -1,0 +1,17 @@
+{
+  "description": "CR 613.8a: Bludgeon Brawl depends on March of the Machines, so Millstone becomes a 2/2 artifact creature first and Brawl no longer applies to it",
+  "note": "March making Millstone a creature removes it from Brawl's \"noncreature artifact\" set, while Brawl's Equipment subtype does not change March's set, so March applies first whatever the timestamps; Brawl, the earlier here, still leaves Millstone with no Equipment subtype and no equip {X}.",
+  "board": {
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Bludgeon Brawl", "label": "brawl"}, {"card": "March of the Machines", "label": "march"}, {"card": "Millstone", "label": "stone"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$stone", "power": 2, "toughness": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$stone", "subtypes": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$stone", "keyword": {"type": "Equip", "value": {"cost": {"mana": [{"type": "Variable"}]}, "definedX": "ManaValue", "quality": null}}, "count": 0}}}
+  ]
+}

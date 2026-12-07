@@ -1,6 +1,6 @@
 {
-  "description": "CR 107.3c / 702.6a / 704.5p: Bludgeon Brawl makes Millstone equip for {2} and give +2/+0, Darksteel Relic equip for {0}, and Bonesplitter and Memnite nothing; once it leaves, Millstone falls off",
-  "note": "Alice's pool is {C}{C}{C}{W}: equipping Millstone, mana value 2, leaves {C}{W}, so the equip's X was its mana value and not announced; Disenchant spends the rest. Darksteel Relic, mana value 0, then equips for nothing. Bonesplitter is already an Equipment and Memnite a creature, so neither is affected: no equip {X}, no new subtype. With the Brawl gone Millstone is neither Equipment nor creature, so CR 704.5p unattaches it and the bear is 2/2 again.",
+  "description": "CR 107.3c / 702.6a / 704.5p: Bludgeon Brawl makes Millstone equip for {2} and give +2/+0, Darksteel Relic equip for {0}, and Bonesplitter and Memnite nothing; once it leaves, Millstone falls off; each +X/+0 reads its artifact's mana value, not the creature's",
+  "note": "Alice's pool is {C}{C}{C}{W}: equipping Millstone, mana value 2, leaves {C}{W}, so the equip's X was its mana value and not announced; Disenchant spends the rest. Darksteel Relic, mana value 0, then equips for nothing. Bonesplitter is already an Equipment and Memnite a creature, so neither is affected: no equip {X}, no new subtype. With the Brawl gone Millstone is neither Equipment nor creature, so CR 704.5p unattaches it and Memnite is 1/1 again. Millstone (2) equips Memnite (0) and Darksteel Relic (0) the bear (2), so a +X/+0 reading the equipped creature's mana value would leave Memnite 1/1 and make the bear 4/2.",
   "board": {
     "seats": [
       {"name": "alice", "manaPool": "CCCW", "hand": [{"card": "Disenchant", "label": "disenchant"}], "battlefield": [{"card": "Bludgeon Brawl", "label": "brawl"}, {"card": "Millstone", "label": "stone"}, {"card": "Darksteel Relic", "label": "relic"}, {"card": "Bonesplitter", "label": "splitter"}, {"card": "Memnite", "label": "memnite"}, {"card": "Grizzly Bears", "label": "bear"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
@@ -15,21 +15,21 @@
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$memnite", "subtypes": ["Construct"]}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$splitter", "keyword": {"type": "Equip", "value": {"cost": {"mana": [{"type": "Variable"}]}, "definedX": "ManaValue", "quality": null}}, "count": 0}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$memnite", "keyword": {"type": "Equip", "value": {"cost": {"mana": [{"type": "Variable"}]}, "definedX": "ManaValue", "quality": null}}, "count": 0}}},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$stone", "ability": 1, "targets": ["$bear"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$stone", "ability": 1, "targets": ["$memnite"]}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseManaToSpend", "with": {"manaType": {"type": "Colorless"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseManaToSpend", "with": {"manaType": {"type": "Colorless"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colorless"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "White"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "AttachedTo", "object": "$stone", "is": "$bear"}}},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$bear", "power": 4, "toughness": 2}}},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$relic", "ability": 0, "targets": ["$memnite"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "AttachedTo", "object": "$stone", "is": "$memnite"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$memnite", "power": 3, "toughness": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$relic", "ability": 0, "targets": ["$bear"]}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "AttachedTo", "object": "$relic", "is": "$memnite"}}},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$memnite", "power": 1, "toughness": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "AttachedTo", "object": "$relic", "is": "$bear"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$bear", "power": 2, "toughness": 2}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$disenchant", "targets": ["$brawl"]}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "AttachedTo", "object": "$stone", "is": null}}},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$bear", "power": 2, "toughness": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$memnite", "power": 1, "toughness": 1}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$stone", "subtypes": []}}}
   ]
 }
