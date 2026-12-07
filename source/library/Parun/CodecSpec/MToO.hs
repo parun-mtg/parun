@@ -11,6 +11,7 @@ import qualified Parun.Codec.ManaAddedCauseSpec
 import qualified Parun.Codec.ManaAddedSpec
 import qualified Parun.Codec.ManaAdditionSpec
 import qualified Parun.Codec.ManaAmongSpec
+import qualified Parun.Codec.ManaCostSourceSpec
 import qualified Parun.Codec.ManaCostSpec
 import qualified Parun.Codec.ManaCountSpec
 import qualified Parun.Codec.ManaFilterSpec
@@ -123,6 +124,7 @@ spec s = do
   Parun.Codec.ManaAddedSpec.spec s
   Parun.Codec.ManaAdditionSpec.spec s
   Parun.Codec.ManaAmongSpec.spec s
+  Parun.Codec.ManaCostSourceSpec.spec s
   Parun.Codec.ManaCostSpec.spec s
   Parun.Codec.ManaCountSpec.spec s
   Parun.Codec.ManaFilterSpec.spec s
