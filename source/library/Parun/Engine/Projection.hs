@@ -2204,9 +2204,7 @@ freezeQuantities viewOf gs announcedOn source context m =
                 q <- Game.stillPlaying gs
                 Monad.guard (PlayerRelation.holds (Filter.teams context) relation you q)
                 pure q
-              bound slot = case fmap Set.toList (Map.lookup slot (Filter.slotPlayers context)) of
-                Just [pid] -> Just pid
-                _ -> Nothing
+              bound slot = Filter.soleInSlot Filter.slotPlayers slot context
               acquisition = Game.readingAcquisition announcedOn source gs source
               chosen = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition source gs)
            in Just (Modification.GainKeyword (Keyword.withQualityPlayers related bound (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (Game.choiceWithLastKnown Chosen.Number acquisition source gs) k)))

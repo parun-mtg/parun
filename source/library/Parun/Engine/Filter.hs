@@ -1564,7 +1564,7 @@ data Context = MkContext
     -- 601.2c's target slot counted past one (Command the Dreadhorde's "those
     -- cards") and CR 115.10a's group binding (Act on Impulse's "those cards",
     -- Midnight Tilling's "from among them"). The readers that can take no more
-    -- than one ask through `slotOneObject` below rather than off this map
+    -- than one ask through `soleInSlot` below rather than off this map
     -- directly. An EMPTY set never appears -- a slot naming nothing is an absent
     -- key -- so `Map.member` and "names something" are the same question.
     --
@@ -2261,12 +2261,13 @@ leftOfAnchor :: Context -> Maybe SlotName.SlotName -> Maybe PlayerId.PlayerId
 leftOfAnchor context anchor =
   let named = case anchor of
         Nothing -> perspective context
-        Just slot -> slotOnePlayer slot context
+        Just slot -> soleInSlot slotPlayers slot context
    in named >>= \pid -> case break (== pid) (seated context) of
         (before, _ : after) -> Maybe.listToMaybe (after <> before)
         _ -> Nothing
 
--- The ONE object a slot names, for the readers that can take no more than one --
+-- The ONE object or player a slot names, `side` picking slotObjects or
+-- slotPlayers, for the readers that can take no more than one --
 -- Quantity.AgainstSlot's evaluation, Count's IsControllerOfBound. Nothing where
 -- the slot names nothing AND where it names several: a reader that cannot take a
 -- group must not silently take one of its members, which is the doctrine
@@ -2277,15 +2278,9 @@ leftOfAnchor context anchor =
 -- so a group of one answers its member here and a slot naming a player beside one
 -- object answers the object. No card reaches either: Binding.oneBySlot's note
 -- names the two lints that keep a singular read off such a slot.
-slotOneObject :: SlotName.SlotName -> Context -> Maybe ObjectId.ObjectId
-slotOneObject slot context = case Set.toList (Map.findWithDefault Set.empty slot (slotObjects context)) of
-  [oid] -> Just oid
-  _ -> Nothing
-
--- slotOneObject's player half: the ONE player a slot names, for the same readers.
-slotOnePlayer :: SlotName.SlotName -> Context -> Maybe PlayerId.PlayerId
-slotOnePlayer slot context = case Set.toList (Map.findWithDefault Set.empty slot (slotPlayers context)) of
-  [pid] -> Just pid
+soleInSlot :: (Context -> Map.Map SlotName.SlotName (Set.Set a)) -> SlotName.SlotName -> Context -> Maybe a
+soleInSlot side slot context = case Set.toList (Map.findWithDefault Set.empty slot (side context)) of
+  [x] -> Just x
   _ -> Nothing
 
 -- Every measure the view has, keyed by which: what Context.sourceMeasures and

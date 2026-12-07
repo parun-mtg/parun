@@ -2437,7 +2437,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- leg.
         --
         -- A slot read from inside a NUMBER is not one of these arms either:
-        -- Quantity.AgainstSlot reaches Filter.slotOneObject, which declines a
+        -- Quantity.AgainstSlot reaches Filter.soleInSlot, which declines a
         -- group of several as Binding.onlyOne does, and readSinglyInQuantities
         -- below is its leg. Filter.IsControllerOfBound, the third reader through
         -- that funnel, is filterSlotsReadSingly's; Filter.IsBound reads the whole
@@ -2540,7 +2540,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- The reading side's fifth carrier: a NUMBER. Resolve.quantitySlots'
         -- SlotArity.One entries are exactly the Quantity.AgainstSlot arms, which
         -- aim an inner number at the object a slot names and so reach
-        -- Parun.Engine.Filter.slotOneObject. A Quantity.InSlot reads the slot's
+        -- Parun.Engine.Filter.soleInSlot. A Quantity.InSlot reads the slot's
         -- AMOUNT instead and is reported at SlotArity.Amount, a different
         -- namespace rather than a singular read of this one; see #2772.
         --
@@ -2729,7 +2729,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (clashesIn [destruction] [TriggerCondition.LosesControl (LostPermanent.Bound elsewhereSlot)] [])) "a delayed condition naming another slot is left alone"
     -- The reading side's third carrier: a Filter an effect carries, where CR
     -- 608.2h's Filter.IsControllerOfBound reads the slot through
-    -- Parun.Engine.Filter.slotOneObject rather than through Resolve. Three boards
+    -- Parun.Engine.Filter.soleInSlot rather than through Resolve. Three boards
     -- differing in one thing each -- the ATOM against the group-tolerant
     -- Filter.IsBound, which is what proves the walk discriminates rather than
     -- reporting every slot a Filter names, and the SLOT against a name the
@@ -2778,7 +2778,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- The reading side's fifth carrier: a NUMBER. CR 115.10a's group is what an
     -- earlier effect of the same resolution bound, and Quantity.AgainstSlot aims
     -- an inner number at the ONE object a slot names, through
-    -- Parun.Engine.Filter.slotOneObject. Paired with the same number over a slot
+    -- Parun.Engine.Filter.soleInSlot. Paired with the same number over a slot
     -- the destruction never bound.
     Spec.assertBool s (clashes [destruction, counting (against destroyedSlot)]) "a singular read inside a number is caught"
     Spec.assertBool s (not (clashes [destruction, counting (against elsewhereSlot)])) "a singular read inside a number of another slot is left alone"
@@ -2792,7 +2792,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (clashes [destruction, counting (Quantity.Type.Arithmetic (Arithmetic.Negate (against destroyedSlot)))]) "a singular read nested inside a number is caught"
     -- The OTHER slot-naming arm of a number, on the same board: Quantity.InSlot
     -- reads Binding.amount through Parun.Engine.Binding.amountOf and reaches
-    -- slotOneObject nowhere, so the group a plural binder wrote at that same
+    -- soleInSlot nowhere, so the group a plural binder wrote at that same
     -- name is not what it asks for and the card is legal. The pair
     -- differs from the caught board in the ARM alone -- same slot, same opcode --
     -- so it proves the walk discriminates rather than reporting every slot a

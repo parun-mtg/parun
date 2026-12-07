@@ -367,7 +367,7 @@ moreTimes again = case again of
 
 -- The slots a Quantity reads, on both halves of Parun.Types.SlotName's one flat
 -- namespace. Quantity.objectSlots names an OBJECT and evaluates against it, so a
--- slot naming several leaves Parun.Engine.Filter.slotOneObject with nothing to
+-- slot naming several leaves Parun.Engine.Filter.soleInSlot with nothing to
 -- pick and the whole number unanswered -- SlotArity.One. Every other slot
 -- QuantitySlot.slots reports is a Quantity.InSlot, which reads the slot's AMOUNT
 -- instead (Parun.Engine.Binding.amountOf) and cannot be damaged by a plural slot
@@ -1274,7 +1274,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
       (joinTwo (joinSlots (fmap quantitySlots (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters))) (joinSlots (fmap filterSlotsOf (filter_ : Foldable.toList descriptions))))
       -- CR 701.3a's fixed host, read at arity ONE: a slot naming several objects
       -- names no one host for "an Aura card that could enchant that creature" to
-      -- be about, which is what Parun.Engine.Filter.slotOneObject already reports.
+      -- be about, which is what Parun.Engine.Filter.soleInSlot already reports.
       (maybe Map.empty oneSlot subject)
   Effect.ExileAllGraveyards -> Map.empty
   -- The whole set: the arm gives every recipient in the slot its counters.

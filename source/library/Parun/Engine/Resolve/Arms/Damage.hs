@@ -834,7 +834,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         Nothing -> Just (Recipient.ToObject source)
         Just slot ->
           let context = searchContext g
-           in maybe (fmap Recipient.ToPlayer (Filter.slotOnePlayer slot context)) (Just . Recipient.ToObject) (Filter.slotOneObject slot context)
+           in maybe (fmap Recipient.ToPlayer (Filter.soleInSlot Filter.slotPlayers slot context)) (Just . Recipient.ToObject) (Filter.soleInSlot Filter.slotObjects slot context)
       attachableTo searcher g oid host = case host of
         Recipient.ToPlayer _ -> Maybe.isJust (Attach.entryAttachmentFor searcher oid host g)
         _ -> Maybe.maybe False (\h -> Attach.attachableWithLastKnown searcher oid h g) (Recipient.objectOf host)

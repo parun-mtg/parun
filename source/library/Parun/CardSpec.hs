@@ -4600,7 +4600,7 @@ triggerConditionSlots =
 
 -- Every SlotName a Filter reads SINGLY: Parun.Engine.BoundSlots.singularSlots, the
 -- classification the engine's arity lint reads too. Parun.Engine.Count answers
--- IsControllerOfBound through Parun.Engine.Filter.slotOneObject, which declines
+-- IsControllerOfBound through Parun.Engine.Filter.soleInSlot, which declines
 -- a slot naming several objects rather than picking one of them, so the atom
 -- is False for every candidate and the count is zero, in silence.
 --

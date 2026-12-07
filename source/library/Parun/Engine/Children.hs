@@ -675,7 +675,7 @@ filterChildren children predicate = case predicate of
   Filter.IsPlayer _ -> pure predicate
   Filter.IsPlayerInRole _ -> pure predicate
   -- ONE: the controller of the one object the slot names (CR 608.2h), read
-  -- through Parun.Engine.Filter.slotOneObject.
+  -- through Parun.Engine.Filter.soleInSlot.
   Filter.IsControllerOfBound name -> fmap Filter.IsControllerOfBound (slot children SlotArity.One name)
   Filter.Controls margin f -> fmap (Filter.Controls margin) (nest children f)
   Filter.CardsInZoneAtLeast _ _ -> pure predicate
@@ -880,7 +880,7 @@ quantityChildren children quantity =
         Quantity.ManaSymbolCount _ -> pure quantity
         -- AMOUNT, for each of the six: the slot's number (Binding.amountOf), its
         -- division (CR 601.2d), whether it is bound at all (CR 701.4b), or a tally,
-        -- never one recipient, so none reaches Filter.slotOneObject.
+        -- never one recipient, so none reaches Filter.soleInSlot.
         Quantity.InSlot name -> fmap Quantity.InSlot (slot children SlotArity.Amount name)
         Quantity.Share name -> fmap Quantity.Share (slot children SlotArity.Amount name)
         Quantity.WasBound name -> fmap Quantity.WasBound (slot children SlotArity.Amount name)
@@ -968,7 +968,7 @@ quantityChildren children quantity =
         Quantity.WasCastFrom (CastFrom.MkCastFrom caster from ordinal) -> fmap Quantity.WasCastFrom (CastFrom.MkCastFrom <$> player children caster <*> traverse (inZoneChildren children) from <*> pure ordinal)
         Quantity.BlockersBeyond _ -> pure quantity
         -- ONE: the payload is read against the one object the slot names, through
-        -- Filter.slotOneObject, which declines a slot naming several.
+        -- Filter.soleInSlot, which declines a slot naming several.
         Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot name inner) -> fmap Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot <$> slot children SlotArity.One name <*> redirected children inner)
         -- CR 607.2a's pile is a relation on the board, named by no slot.
         Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile inner) -> fmap (Quantity.AgainstExiledPile . AgainstExiledPile.MkAgainstExiledPile pile) (redirected children inner)

@@ -169,8 +169,8 @@ data PlayerRef
   | -- | CR 607.2a / 108.3: the owners of the cards in exile the object a slot
     -- names links to in this pile, GO TO JAIL's "the exiled card's owner".
     OwnersOfExiledBy ExiledPile.ExiledPile SlotName.SlotName
-  | -- | CR 303.4b / 303.4m: the player the object a slot names is attached
-    -- to, Paradox Haze's "enchanted player".
+  | -- | CR 303.4b / 303.4m / 608.2h: the player the object a slot names is
+    -- attached to, or was as it left, Paradox Haze's "enchanted player".
     PlayerHostOfBound SlotName.SlotName
   | -- | CR 508.1b: the players the creature a slot names is attacking (Nothing,
     -- Capricopian), or attacked in a window (Angel of Destiny's "this turn").

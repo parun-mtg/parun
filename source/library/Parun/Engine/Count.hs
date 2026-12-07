@@ -503,7 +503,7 @@ bakePerspective viewOf context gs candidate predicate =
         -- vacuous posture above: an unanswerable atom admits no candidate rather than
         -- admitting every one.
         Filter.Type.IsControllerOfBound slot ->
-          truth (Just candidate == (Filter.slotOneObject slot context >>= viewOf >>= Filter.controller))
+          truth (Just candidate == (Filter.soleInSlot Filter.slotObjects slot context >>= viewOf >>= Filter.controller))
         -- CR 400.1 / 402.1 / 404.1: how big is THIS candidate's hand or graveyard?
         -- Baked here for the two atoms above's reason, one rule further out -- the
         -- question is about a ZONE rather than about the candidate's
@@ -728,7 +728,7 @@ aggregate quantityOf evaluated aggregation members =
 --
 -- Parun.Engine.Players.named's reading, the one every "which players" question
 -- shares; what is this position's own is how it reads a slot (slotPlayers
--- below, and Filter.slotOneObject) and a controller or owner -- off the
+-- below, and Filter.soleInSlot) and a controller or owner -- off the
 -- caller's view, since CR 613.1b makes control a layer-2 question.
 --
 -- Observable through Scope.OverPlayers, which folds the players this returns
@@ -742,7 +742,7 @@ playersFor viewOf context gs =
       { Players.perspective = Filter.perspective context,
         Players.bound = Maybe.isJust (Filter.source context),
         Players.slotPlayers = slotPlayers context gs,
-        Players.slotObject = \x -> Filter.slotOneObject x context,
+        Players.slotObject = \x -> Filter.soleInSlot Filter.slotObjects x context,
         Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot (Filter.slotObjects context)),
         Players.controllerOf = viewOf >=> Filter.controller,
         Players.ownerOf = viewOf >=> Filter.owner,
@@ -778,7 +778,7 @@ historyPlayersFor viewOf context gs =
           { Players.perspective = Filter.perspective context,
             Players.bound = Maybe.isJust (Filter.source context),
             Players.slotPlayers = slotPlayers context gs,
-            Players.slotObject = \x -> Filter.slotOneObject x context,
+            Players.slotObject = \x -> Filter.soleInSlot Filter.slotObjects x context,
             Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot (Filter.slotObjects context)),
             Players.controllerOf = viewOf >=> Filter.controller,
             Players.ownerOf = viewOf >=> Filter.owner,
