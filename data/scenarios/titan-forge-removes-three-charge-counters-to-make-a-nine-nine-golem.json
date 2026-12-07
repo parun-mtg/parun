@@ -1,0 +1,160 @@
+{
+ "description": "CR 111.1, 602.2b: Titan Forge's second ability taps it and removes three charge counters as a cost, creating a 9/9 colorless Golem artifact creature token",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Titan Forge",
+      "label": "forge",
+      "counters": [
+       {
+        "key": {
+         "type": "Named",
+         "value": "charge"
+        },
+        "value": 4
+       }
+      ]
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$forge",
+     "ability": 1,
+     "costOrder": [
+      0,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Counters": {
+     "object": "$forge",
+     "kind": {
+      "type": "Named",
+      "value": "charge"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Golem Token",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "Golem Token",
+     "power": 9,
+     "toughness": 9
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Types": {
+     "object": "Golem Token",
+     "types": [
+      "Artifact",
+      "Creature"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Subtypes": {
+     "object": "Golem Token",
+     "subtypes": [
+      "Golem"
+     ]
+    }
+   }
+  }
+ ]
+}

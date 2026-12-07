@@ -755,7 +755,14 @@ counted context n comparison k = case Count.scope n of
           Just others -> [Text.pack "another " <> others]
           Nothing ->
             let parts = Text.Extra.splitOn (' ' :| "or ") noun
-             in [before noun <> Text.pack " " <> noun] <> (Monad.guard ((number == Filter.Singular) && (comparison == Comparison.AtLeast) && (k == 1) && (length parts > 1)) *> [Text.intercalate (Text.pack " or ") (fmap (\part -> Prose.article part <> Text.pack " " <> part) parts)])
+             in [before noun <> Text.pack " " <> noun]
+                  <> (Monad.guard ((number == Filter.Singular) && (comparison == Comparison.AtLeast) && (k == 1) && (length parts > 1)) *> [Text.intercalate (Text.pack " or ") (fmap (\part -> Prose.article part <> Text.pack " " <> part) parts)])
+                  -- Free: "other" may close the count instead, "no Thopters other
+                  -- than this creature" (Thopter Assembly).
+                  <> do
+                    Monad.guard (number == Filter.Plural)
+                    others <- Maybe.maybeToList (Text.stripPrefix (Text.pack "other ") noun)
+                    [before others <> Text.pack " " <> others <> Text.pack " other than " <> Target.self context]
         let denied = do
               Monad.guard (k == 0 && elem comparison [Comparison.Exactly, Comparison.AtMost])
               one <- Filter.describe Filter.Singular Target.permanent p
