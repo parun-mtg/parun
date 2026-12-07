@@ -23,7 +23,7 @@
         }
       ],
       "name": "Hollowhenge Spirit",
-      "oracleText": "Flash\nFlying\nWhen this creature enters, remove target attacking or blocking creature from combat.",
+      "oracleText": "Flash (You may cast this spell any time you could cast an instant.)\nFlying\nWhen this creature enters, remove target attacking or blocking creature from combat.",
       "power": {
         "type": "Literal",
         "value": 2

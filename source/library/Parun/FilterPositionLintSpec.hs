@@ -2771,6 +2771,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Confusion in the Ranks", 1), -- its trigger's target slot, relative to the entering permanent's controller
         ("Grand Ossuary", 1), -- its death trigger's target slot, Necrotic Plague's shape
         ("Chandra, Pyromaster", 1), -- its +1's second target slot, Flame Wave's sentence
+        ("Huntmaster of the Fells", 1), -- Ravager's trigger's second target slot, Chandra, Pyromaster's shape
         ("Soul of Shandalar", 2), -- both abilities' second target slots, Flame Wave's sentence
         ("Cloak and Dagger, Entwined", 1), -- its trigger's second target slot, Soul of Shandalar's shape
         ("Legion's End", 1), -- its exile's object, relative to the target's controller
