@@ -80,7 +80,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.3 / 301.5c: Brass Squire's {T} ability attaches target Equipment you control to target creature you control",
+  "description": "CR 701.3: Brass Squire's {T} ability attaches target Equipment you control to target creature you control",
   "note": "Alice's Bonesplitter starts on her Grizzly Bears and ends on her Hill Giant, the Squire tapped; bob's own creature and equipment stay out of it.",
   "timeline": [
     {

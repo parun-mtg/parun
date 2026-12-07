@@ -88,7 +88,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.20 / 121.1: Frantic Salvage puts any number of target artifact cards from your graveyard on top of your library, then draws a card",
+  "description": "CR 121.1: Frantic Salvage puts any number of target artifact cards from your graveyard on top of your library, then draws a card",
   "note": "Two artifact cards and a creature card sit in alice's graveyard: both artifacts are targeted and leave it, the creature stays, and the draw takes one of the two from the top.",
   "timeline": [
     {

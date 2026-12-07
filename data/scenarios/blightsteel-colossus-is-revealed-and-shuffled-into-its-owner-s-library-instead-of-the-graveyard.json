@@ -55,7 +55,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 614.1a / 701.21 / 701.24: if Blightsteel Colossus would be put into a graveyard from anywhere, it is revealed and shuffled into its owner's library instead",
+  "description": "CR 614.1a / 701.20 / 701.24: if Blightsteel Colossus would be put into a graveyard from anywhere, it is revealed and shuffled into its owner's library instead",
   "note": "Bob sacrifices his only creature, an indestructible infect Colossus, to Diabolic Edict: it ends in his library, revealed to alice, never in his graveyard.",
   "timeline": [
     {
