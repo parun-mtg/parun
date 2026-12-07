@@ -47,6 +47,10 @@
     "name": "Amonkhet",
     "releaseDate": "2017-04-28"
   },
+  "AVR": {
+    "name": "Avacyn Restored",
+    "releaseDate": "2012-05-04"
+  },
   "BFZ": {
     "name": "Battle for Zendikar",
     "releaseDate": "2015-10-02"
