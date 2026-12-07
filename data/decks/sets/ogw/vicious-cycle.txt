@@ -1,0 +1,32 @@
+Name: Vicious Cycle
+
+1 Blighted Woodland
+1 Evolving Wilds
+2 Fertile Thicket
+9 Forest
+8 Swamp
+4 Wastes
+1 Altar's Reap
+1 Baloth Null
+2 Blisterpod
+2 Bone Splinters
+1 Brood Monitor
+1 Broodhunter Wurm
+2 Carrier Thrall
+2 Corpse Churn
+1 Dread Defiler
+1 Essence Depleter
+1 Grasp of Darkness
+1 Kozilek's Pathfinder
+2 Loam Larva
+2 Natural Connection
+2 Netcaster Spider
+1 Null Caller
+2 Oblivion Strike
+1 Pulse of Murasa
+2 Rot Shambler
+2 Seed Guardian
+1 Smothering Abomination
+2 Stalking Drone
+1 Vines of the Recluse
+1 Voracious Null

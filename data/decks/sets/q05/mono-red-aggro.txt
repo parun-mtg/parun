@@ -1,0 +1,24 @@
+Name: Mono-Red Aggro
+
+2 Castle Embereth
+16 Mountain
+4 Akoum Hellhound
+4 Anax, Hardened in the Forge
+4 Bonecrusher Giant // Stomp
+1 Embercleave
+4 Fervent Champion
+4 Kargan Intimidator
+4 Rimrock Knight // Boulder Rush
+4 Roil Eruption
+2 Shatterskull Smashing // Shatterskull, the Hammer Pass
+4 Shock
+4 Spikefield Hazard // Spikefield Cave
+3 Torbran, Thane of Red Fell
+
+Sideboard
+4 Redcap Melee
+2 Relic Robber
+2 Roiling Vortex
+2 Soul Sear
+2 Soul-Guide Lantern
+3 Thundering Rebuke

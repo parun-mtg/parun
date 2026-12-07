@@ -139,13 +139,17 @@
     "name": "Fate Reforged",
     "releaseDate": "2015-01-23"
   },
-  "GTC": {
-    "name": "Gatecrash",
-    "releaseDate": "2013-02-01"
+  "GN2": {
+    "name": "Game Night 2019",
+    "releaseDate": "2019-11-15"
   },
   "GRN": {
     "name": "Guilds of Ravnica",
     "releaseDate": "2018-10-05"
+  },
+  "GTC": {
+    "name": "Gatecrash",
+    "releaseDate": "2013-02-01"
   },
   "HOB": {
     "name": "The Hobbit",
@@ -162,6 +166,10 @@
   "IKO": {
     "name": "Ikoria: Lair of Behemoths",
     "releaseDate": "2020-04-24"
+  },
+  "ISD": {
+    "name": "Innistrad",
+    "releaseDate": "2011-09-30"
   },
   "ITP": {
     "name": "Introductory Two-Player Set",
@@ -302,6 +310,38 @@
   "PVAN": {
     "name": "Vanguard Series",
     "releaseDate": "1997-05-01"
+  },
+  "Q01": {
+    "name": "Challenger Decks 2018",
+    "releaseDate": "2018-04-06"
+  },
+  "Q02": {
+    "name": "Challenger Decks 2019",
+    "releaseDate": "2019-04-12"
+  },
+  "Q03": {
+    "name": "Challenger Decks 2019 Japan",
+    "releaseDate": "2019-11-08"
+  },
+  "Q04": {
+    "name": "Challenger Decks 2020",
+    "releaseDate": "2020-03-27"
+  },
+  "Q05": {
+    "name": "Challenger Decks 2021",
+    "releaseDate": "2021-03-02"
+  },
+  "Q06": {
+    "name": "Pioneer Challenger Decks 2021",
+    "releaseDate": "2021-10-15"
+  },
+  "Q07": {
+    "name": "Challenger Decks 2022",
+    "releaseDate": "2022-04-01"
+  },
+  "Q08": {
+    "name": "Pioneer Challenger Decks 2022",
+    "releaseDate": "2022-11-04"
   },
   "RIX": {
     "name": "Rivals of Ixalan",

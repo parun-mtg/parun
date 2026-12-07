@@ -1,0 +1,24 @@
+Name: Fate
+
+7 Forest
+17 Island
+1 Temple of Mystery
+1 Aetherspouts
+1 Curse of the Swine
+2 Divination
+2 Frost Lynx
+2 Griptide
+3 Horizon Chimera
+1 Hypnotic Siren
+2 Jace's Ingenuity
+3 Kiora's Follower
+2 Leafcrown Dryad
+2 Negate
+2 Nimbus Naiad
+2 Omenspeaker
+2 Pin to the Earth
+1 Prognostic Sphinx
+1 Prophet of Kruphix
+2 Thassa's Emissary
+3 Vaporkin
+1 Voyage's End

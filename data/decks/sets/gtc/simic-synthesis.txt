@@ -1,0 +1,30 @@
+Name: Simic Synthesis
+
+12 Forest
+13 Island
+1 Simic Guildgate
+2 Adaptive Snapjaw
+2 Bioshift
+1 Chronomaton
+1 Cloudfin Raptor
+2 Crocanura
+1 Crowned Ceratok
+2 Drakewing Krasis
+1 Elusive Krasis
+2 Encrust
+1 Fathom Mage
+2 Forced Adaptation
+1 Frilled Oculus
+1 Hindervines
+1 Ivy Lane Denizen
+2 Kraken Hatchling
+1 Leyline Phantom
+1 Merfolk of the Depths
+1 Sapphire Drake
+2 Shambleshark
+2 Simic Keyrune
+1 Sleep
+1 Tower Defense
+1 Unexpected Results
+1 Urban Evolution
+1 Zameck Guildmage

@@ -1,0 +1,19 @@
+Name: Pirates
+
+8 Island
+8 Mountain
+4 Secluded Courtyard
+4 Swiftwater Cliffs
+2 Broadside Barrage
+4 Burst Lightning
+2 Captain Howler, Sea Scourge
+3 Fearless Swashbuckler
+1 Gastal Thrillroller
+3 Inti, Seneschal of the Sun
+2 Magmatic Galleon
+4 Marauding Mako
+4 Scrounging Skyray
+2 Spell Snare
+4 Spyglass Siren
+2 Staunch Crewmate
+3 Subterranean Schooner

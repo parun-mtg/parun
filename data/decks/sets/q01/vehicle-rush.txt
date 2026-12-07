@@ -1,0 +1,33 @@
+Name: Vehicle Rush
+
+3 Aether Hub
+1 Concealed Courtyard
+1 Dragonskull Summit
+2 Evolving Wilds
+1 Inspiring Vantage
+3 Mountain
+5 Plains
+4 Spire of Industry
+1 Swamp
+3 Unclaimed Territory
+1 Aethersphere Harvester
+4 Bomat Courier
+1 Cultivator's Caravan
+3 Depala, Pilot Exemplar
+4 Heart of Kiran
+4 Lightning Strike
+2 Pia Nalaar
+4 Scrapheap Scrounger
+1 Skysovereign, Consul Flagship
+4 Toolcraft Exemplar
+4 Unlicensed Disintegration
+4 Veteran Motorist
+
+Sideboard
+1 Aethersphere Harvester
+1 Cast Out
+2 Chandra's Defeat
+2 Crook of Condemnation
+4 Duress
+3 Harsh Mentor
+2 Magma Spray

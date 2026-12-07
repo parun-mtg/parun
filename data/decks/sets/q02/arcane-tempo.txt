@@ -1,0 +1,29 @@
+Name: Arcane Tempo
+
+8 Island
+4 Izzet Guildgate
+7 Mountain
+3 Sulfur Falls
+1 Arclight Phoenix
+1 Beacon Bolt
+1 Blink of an Eye
+4 Chart a Course
+4 Crackling Drake
+2 Dive Down
+4 Goblin Electromancer
+4 Lava Coil
+2 Murmuring Mystic
+2 Niv-Mizzet, Parun
+4 Opt
+4 Radical Idea
+4 Shock
+1 The Mirari Conjecture
+
+Sideboard
+1 Beacon Bolt
+2 Disdainful Stroke
+3 Entrancing Melody
+3 Fiery Cannonade
+3 Negate
+2 Shivan Fire
+1 The Mirari Conjecture

@@ -1,0 +1,27 @@
+Name: Second Sun Control
+
+2 Field of Ruin
+2 Ipnu Rivulet
+4 Irrigated Farmland
+10 Island
+8 Plains
+4 Aether Meltdown
+3 Approach of the Second Sun
+4 Cast Out
+4 Censor
+1 Farm // Market
+3 Fumigate
+4 Glimmer of Genius
+1 Kefnet the Mindful
+4 Opt
+1 Renewed Faith
+1 Settle the Wreckage
+4 Supreme Will
+
+Sideboard
+2 Glyph Keeper
+1 Kefnet the Mindful
+4 Negate
+4 Regal Caracal
+2 Renewed Faith
+2 Spell Pierce

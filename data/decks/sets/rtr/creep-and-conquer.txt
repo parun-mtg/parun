@@ -1,0 +1,33 @@
+Name: Creep and Conquer
+
+4 Evolving Wilds
+8 Forest
+3 Golgari Guildgate
+1 Grim Backwoods
+7 Swamp
+1 Woodland Cemetery
+2 Daggerdrome Imp
+3 Dawntreader Elk
+1 Deadbridge Goliath
+1 Disciple of Bolas
+2 Dreg Mangler
+4 Drudge Beetle
+1 Druid's Familiar
+2 Golgari Charm
+3 Korozda Guildmage
+2 Slitherhead
+4 Tragic Slip
+2 Trusted Forcemage
+1 Ultimate Price
+1 Ulvenwald Tracker
+4 Vampire Nighthawk
+2 Victim of Night
+1 Wolfir Silverheart
+
+Sideboard
+2 Ghost Quarter
+3 Bramblecrush
+2 Duress
+4 Strangleroot Geist
+1 Thragtusk
+3 Vile Rebirth

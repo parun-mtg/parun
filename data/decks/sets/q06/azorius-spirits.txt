@@ -1,0 +1,28 @@
+Name: Azorius Spirits
+
+2 Glacial Fortress
+10 Island
+7 Plains
+4 Temple of Enlightenment
+1 Brazen Borrower // Petty Theft
+4 Empyrean Eagle
+4 Lofty Denial
+2 Mausoleum Wanderer
+4 Rattlechains
+2 Remorseful Cleric
+1 Selfless Spirit
+3 Shacklegeist
+4 Spectral Sailor
+2 Spell Pierce
+2 Spell Queller
+4 Supreme Phantom
+4 Watcher of the Spheres
+
+Sideboard
+3 Aether Gust
+1 Devout Decree
+3 Isolate
+2 Light of Hope
+2 Seal Away
+2 Silkwrap
+2 Spell Pierce
