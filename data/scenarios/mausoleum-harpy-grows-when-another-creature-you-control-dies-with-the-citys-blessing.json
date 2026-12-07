@@ -3,13 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "hand": [
-          {
-            "card": "Shock",
-            "label": "shock"
-          }
-        ],
         "battlefield": [
           {
             "card": "Mausoleum Harpy"
@@ -44,6 +37,12 @@
             "card": "Forest"
           }
         ],
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "shock"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -54,10 +53,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -68,7 +67,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -77,38 +77,35 @@
   "note": "Alice controls ten permanents (Harpy, Grizzly Bears, Mountain and seven Forests): blessing, so Shock killing her Bears adds a counter.",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$shock",
           "mana": [
             "$m1",
             null
           ],
+          "object": "$shock",
           "targets": [
             "$bears"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -116,12 +113,12 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Counters": {
           "count": 1,
@@ -130,19 +127,22 @@
           },
           "object": "Mausoleum Harpy"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "Mausoleum Harpy",
           "power": 4,
           "toughness": 4
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

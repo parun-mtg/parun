@@ -3,13 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "hand": [
-          {
-            "card": "Shock",
-            "label": "shock"
-          }
-        ],
         "battlefield": [
           {
             "card": "Mausoleum Harpy"
@@ -41,6 +34,12 @@
             "card": "Forest"
           }
         ],
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "shock"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -51,10 +50,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -65,7 +64,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -74,43 +74,40 @@
   "note": "Alice controls nine permanents (Harpy, Grizzly Bears, Mountain and six Forests): no blessing, so Shock killing her Bears adds no counter.",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$shock",
           "mana": [
             "$m1",
             null
           ],
+          "object": "$shock",
           "targets": [
             "$bears"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -118,12 +115,12 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Counters": {
           "count": 0,
@@ -132,19 +129,22 @@
           },
           "object": "Mausoleum Harpy"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "Mausoleum Harpy",
           "power": 3,
           "toughness": 3
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

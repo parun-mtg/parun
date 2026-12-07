@@ -62,13 +62,22 @@
                 "targetSlots": {
                   "target": {
                     "filter": {
-                      "type": "Not",
-                      "value": {
-                        "type": "IsSource"
-                      }
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "Not",
+                          "value": {
+                            "type": "IsSource"
+                          }
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        }
+                      ]
                     },
                     "pool": {
-                      "type": "Creatures"
+                      "type": "Permanents"
                     }
                   }
                 }

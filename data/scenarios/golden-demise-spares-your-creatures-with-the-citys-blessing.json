@@ -3,13 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "hand": [
-          {
-            "card": "Golden Demise",
-            "label": "gd"
-          }
-        ],
         "battlefield": [
           {
             "card": "Hill Giant",
@@ -46,6 +39,12 @@
             "card": "Forest"
           }
         ],
+        "hand": [
+          {
+            "card": "Golden Demise",
+            "label": "gd"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -56,10 +55,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Hill Giant",
@@ -79,7 +78,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -88,55 +88,52 @@
   "note": "Alice controls ten permanents, so Ascend gives the blessing: only bob's creatures shrink. Hill Giants (3/3) shrink to 1/1 where hit; Grizzly Bears (2/2) die where hit.",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$gd",
           "mana": [
             "$s1",
             "$s2",
             "$s3",
             null
-          ]
+          ],
+          "object": "$gd"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "$ag",
           "power": 3,
           "toughness": 3
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "$bg",
           "power": 1,
           "toughness": 1
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -144,12 +141,12 @@
           "player": "bob",
           "zone": "Battlefield"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -157,7 +154,10 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
