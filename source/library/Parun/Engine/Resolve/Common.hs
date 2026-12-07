@@ -4892,7 +4892,7 @@ distinctlyAssigned =
 -- One found card's move, a member of the search's batch whose board is `asOf`
 -- (Event.changeZoneInBatch). `counters` is Search.counters, frozen: what a card
 -- put onto the battlefield enters with (CR 122.6).
-putFound :: Settle.Settle -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> SearchDestination.SearchDestination -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
+putFound :: Settle.Settle -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> SearchDestination.SearchDestination -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
 putFound settle resolving asOf searcher subject destination counters cardId = case destination of
   -- Nature's Lore's "put that card onto the battlefield", and Evolving Wilds'
   -- "put it onto the battlefield tapped": CR 110.5b's default, or the card's
@@ -4912,10 +4912,11 @@ putFound settle resolving asOf searcher subject destination counters cardId = ca
   SearchDestination.Exile -> Foldable.toList <$> Event.changeZoneInBatchReturning settle asOf cardId Zone.Exile
   -- Auratouched Mage's "put that Aura card onto the battlefield attached to it",
   -- and Sovereigns of Lost Alara's "put it onto the battlefield attached to that
-  -- creature". WHICH object "it" is, is Search.subject, resolved by the arm that
-  -- ran the search -- the same value its filter asked CR 701.3a about, so the
-  -- offer and the move cannot name different hosts. A subject naming no object
-  -- is attachFound's undefined host.
+  -- creature", and Curse of Misfortunes' "attached to that player". WHICH
+  -- object or player "it" is, is Search.subject, resolved by the arm that ran
+  -- the search -- the same value its filter asked CR 701.3a about, so the offer
+  -- and the move cannot name different hosts. A subject naming nothing is
+  -- attachFound's undefined host.
   SearchDestination.BattlefieldAttached -> attachFound settle asOf searcher subject counters cardId
   -- The arm above with the card's second sentence added: "If this creature is
   -- still on the battlefield ... Otherwise, reveal the Aura card and put it into
@@ -4934,9 +4935,11 @@ putFound settle resolving asOf searcher subject destination counters cardId = ca
   -- this arm, whose filter names Filter.CanAttachToSubject, so both readings
   -- produce the same board and swapping them reddens nothing. A card whose search
   -- filter did NOT ask rule 701.3a would be its observer.
+  --
+  -- A player host is never on the battlefield, so it takes the hand branch.
   SearchDestination.BattlefieldAttachedOrHand -> do
     gs <- State.get
-    if maybe False (\host -> Set.member host (GameState.battlefield gs)) subject
+    if maybe False (\host -> Set.member host (GameState.battlefield gs)) (Recipient.objectOf =<< subject)
       then attachFound settle asOf searcher subject counters cardId
       else do
         -- CR 701.20b makes the order matter, for RevealThenHand's reason above:
@@ -4988,10 +4991,10 @@ putFound settle resolving asOf searcher subject destination counters cardId = ca
 -- zone" for an Aura, and CR 301.5e / 303.4h's unattached entry for anything
 -- else: Danitha, Benalia's Hope's Equipment with Danitha gone, which the attach
 -- scenario named for CR 301.5e proves.
-attachFound :: Settle.Settle -> GameState.GameState -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
+attachFound :: Settle.Settle -> GameState.GameState -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
 attachFound settle asOf searcher host counters cardId = do
   gs <- State.get
-  case host >>= \h -> Attach.entryAttachmentFor searcher cardId (Recipient.ToObject h) gs of
+  case host >>= \h -> Attach.entryAttachmentFor searcher cardId h gs of
     Nothing
       | Set.member Subtype.Aura (Projection.subtypesOf cardId gs) -> pure []
       | otherwise -> putOntoBattlefield settle asOf searcher TapState.Untapped counters cardId

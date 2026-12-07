@@ -120,11 +120,12 @@ data Search = MkSearch
     -- reading, frozen once on resolution (CR 608.2h); empty for every other
     -- search. Battlefield destinations only, which Parun.EffectLintSpec fences.
     counters :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Quantity.Quantity,
-    -- | The object this one instruction fixes for CR 701.3a -- the "it" in
-    -- Auratouched Mage's "an Aura card that could enchant it" and the "that
-    -- creature" in Sovereigns of Lost Alara's -- named as a slot the resolution
-    -- has bound, or 'Nothing' for the ability's own source, which is what every
-    -- card saying "it" of itself means.
+    -- | The object or player this one instruction fixes for CR 701.3a -- the
+    -- "it" in Auratouched Mage's "an Aura card that could enchant it", the "that
+    -- creature" in Sovereigns of Lost Alara's, the "that player" in Curse of
+    -- Misfortunes' (CR 303.4b) -- named as a slot the resolution has bound, or
+    -- 'Nothing' for the ability's own source, which is what every card saying
+    -- "it" of itself means.
     --
     -- ONE field for both halves of the sentence, read by
     -- Filter.CanAttachToSubject in `filter` and by the attaching arms of
@@ -132,12 +133,13 @@ data Search = MkSearch
     -- so a search whose filter asked after one object and whose destination
     -- attached to another would be a card nobody printed.
     --
-    -- A Maybe rather than a PlayerRef-shaped ref type: the host here is one
-    -- OBJECT, and the two things a printed search can mean by it are its own
-    -- source (CR 113.7) and a slot its trigger or an earlier clause bound (CR
-    -- 608.2c). A slot naming no object, or more than one, leaves the question
-    -- unanswerable, which Parun.Engine.Filter.slotOneObject reports as Nothing and
-    -- the arm reads as a search that finds nothing.
+    -- A Maybe rather than a ref type: the host here is ONE object or player,
+    -- and the two things a printed search can mean by it are its own source (CR
+    -- 113.7) and a slot its trigger or an earlier clause bound (CR 608.2c) --
+    -- Effect.BindPlayers' slot, for a player. A slot naming one object is that
+    -- object, else one player that player; naming neither, or more than one,
+    -- leaves the question unanswerable, which the arm reads as a search that
+    -- finds nothing.
     subject :: Maybe SlotName.SlotName,
     -- | CR 608.2c: the slot the found cards are bound to, as the incarnations
     -- the destination minted (CR 400.7), so a later clause or a delayed ability

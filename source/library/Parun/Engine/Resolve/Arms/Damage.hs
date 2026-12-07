@@ -810,7 +810,12 @@ search settle performManaAbility runSubgame resolving source controller legal (S
   -- where that card then goes. Lazy, so a filter that never names
   -- Filter.CanAttachToSubject pays nothing for it.
   --
-  -- A slot naming no object, or more than one, leaves rule 701.3a's question
+  -- A slot naming one PLAYER rather than an object makes that player the host
+  -- (CR 303.4b): Curse of Misfortunes' "attached to that player", the enchanted
+  -- player its BindPlayers clause bound. The scenarios
+  -- curse-of-misfortunes-* are the proof.
+  --
+  -- A slot naming no object or player, or more than one, leaves rule 701.3a's question
   -- with nothing to be about, and the atom is False for every candidate -- a
   -- search that finds nothing rather than one that finds anything. The same
   -- reading putFound takes for where the card then goes, so the offer and the
@@ -825,10 +830,17 @@ search settle performManaAbility runSubgame resolving source controller legal (S
   -- reason the slots are: the clause that chose the name is an earlier one of
   -- this same resolution.
   let searchContext g = Slots.effectContext g resolving controller source legal (Slots.slotBindings resolving g)
-      subjectOf g = maybe (Just source) (\slot -> Filter.slotOneObject slot (searchContext g)) subject
+      subjectOf g = case subject of
+        Nothing -> Just (Recipient.ToObject source)
+        Just slot ->
+          let context = searchContext g
+           in maybe (fmap Recipient.ToPlayer (Filter.slotOnePlayer slot context)) (Just . Recipient.ToObject) (Filter.slotOneObject slot context)
+      attachableTo searcher g oid host = case host of
+        Recipient.ToPlayer _ -> Maybe.isJust (Attach.entryAttachmentFor searcher oid host g)
+        _ -> Maybe.maybe False (\h -> Attach.attachableWithLastKnown searcher oid h g) (Recipient.objectOf host)
       viewOfCandidate searcher g oid =
         (Projection.viewOfObject oid g)
-          { Filter.canAttachToSubject = Maybe.maybe False (\host -> Attach.attachableWithLastKnown searcher oid host g) (subjectOf g)
+          { Filter.canAttachToSubject = Maybe.maybe False (attachableTo searcher g oid) (subjectOf g)
           }
       -- Search.descriptions: a candidate is a card some description admits,
       -- and which description each found card answers for is settled over
