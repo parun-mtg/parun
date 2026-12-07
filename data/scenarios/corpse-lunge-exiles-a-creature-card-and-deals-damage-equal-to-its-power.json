@@ -76,7 +76,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Corpse Lunge exiles Craw Wurm (power 6) from alice's graveyard as its cost and deals 6 to bob's Craw Wurm; the Grizzly Bears in the graveyard is not what's exiled",
+  "description": "Corpse Lunge exiles Craw Wurm (power 6) from alice's graveyard as its cost and deals 6 to bob's Craw Wurm",
   "timeline": [
     {
       "do": {
