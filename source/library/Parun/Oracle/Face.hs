@@ -57,7 +57,7 @@ token named card = case Card.faces card of
         keywords <- traverse named (Map.keys (Face.keywords face)) >>= List.permutations
         colors <- case Set.toList (Face.colorIndicator face) of
           [] -> [[Text.pack "colorless"]]
-          cs -> fmap (\ordered -> [Prose.listing "and" (fmap Filter.color ordered)]) (Maybe.maybeToList (colorOrder cs))
+          cs -> fmap (\ordered -> [Prose.listing "and" (fmap Filter.color ordered)]) (Maybe.maybeToList (Filter.colorOrder cs))
         -- In any order too: Oracle writes Verdant Kraken's "land creature
         -- token" where the set's order is the reverse.
         types <- List.permutations (fmap (Filter.cardType Filter.Singular) (Set.toList (TypeLine.types line)))
@@ -65,22 +65,6 @@ token named card = case Card.faces card of
             with = if null keywords then Text.empty else Text.pack " with " <> Prose.listing "and" keywords
         [(front <> Text.pack " token" <> with, front <> Text.pack " tokens" <> with)]
   _ -> []
-
--- | Colours in the order a mana cost writes them: the one turn of the colour
--- wheel (white, blue, black, red, green) spanning the fewest steps, "green
--- and white" but "white and black". A set no one turn spans most tightly is
--- not ordered here.
-colorOrder :: [Color.Color] -> Maybe [Color.Color]
-colorOrder cs =
-  let wheel = List.sort cs
-      turns = fmap (\i -> drop i wheel <> take i wheel) [0 .. length wheel - 1]
-      span' turn = case (turn, reverse turn) of
-        (first : _, final : _) -> mod (fromEnum final - fromEnum first) 5
-        _ -> 0
-   in case filter ((== minimum (fmap span' turns)) . span') turns of
-        [turn] -> Just turn
-        [] -> Just []
-        _ -> Nothing
 
 -- | A face with the given Oracle text, characteristics and keywords and nothing
 -- else. Every field is spelled out, so a field added to 'Face.Face' fails to
