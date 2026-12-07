@@ -1,0 +1,112 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Bilbo, Fellow Conspirator",
+      "oracleText": "If you would create a Food token, instead create a Food token and a Treasure token.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "TokenR",
+            "value": {
+              "matching": {
+                "whatToken": {
+                  "type": "HasSubtype",
+                  "value": "Food"
+                },
+                "whose": {
+                  "type": "You"
+                }
+              },
+              "plus": {
+                "type": "One",
+                "value": {
+                  "faces": [
+                    {
+                      "activatedAbilities": [
+                        {
+                          "cost": {
+                            "components": [
+                              {
+                                "type": "TapThis"
+                              },
+                              {
+                                "type": "SacrificeThis"
+                              }
+                            ],
+                            "mana": []
+                          },
+                          "modal": {
+                            "modes": [
+                              {
+                                "clauses": [
+                                  {
+                                    "effects": [
+                                      {
+                                        "type": "AddMana",
+                                        "value": {
+                                          "production": {
+                                            "type": "AnyColor"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "name": "Treasure Token",
+                      "typeLine": {
+                        "subtypes": [
+                          "Treasure"
+                        ],
+                        "types": [
+                          "Artifact"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Halfling",
+          "Citizen"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
