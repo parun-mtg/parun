@@ -1063,9 +1063,32 @@ bakeGranter granter =
   let effect = Identity.runIdentity . Children.effectChildren Children.effectLeaves {Children.onEffect = Identity.Identity . effect, Children.onObjectRef = Identity.Identity . ref, Children.onFilter = Identity.Identity . bake, Children.onQuantity = Identity.Identity . quantity}
       ref = Identity.runIdentity . Children.objectRefChildren Children.objectRefLeaves {Children.refFilter = Identity.Identity . bake, Children.refCondition = Identity.Identity . condition, Children.refNested = Identity.Identity . ref}
       condition = Identity.runIdentity . Children.conditionChildren Children.conditionLeaves {Children.conditionQuantity = Identity.Identity . quantity, Children.conditionNested = Identity.Identity . condition}
-      quantity = Identity.runIdentity . Children.quantityChildren (Children.descendingQuantities (Identity.Identity . quantity)) {Children.nest = Identity.Identity . bake}
-      bake = Filter.bakeBound Map.empty (Map.singleton Binding.grantingPermanent (Set.singleton granter)) Map.empty (const Nothing)
+      quantity = bakeGranterQuantity granter
+      bake = bakeGranterFilter granter
    in Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . effect, Children.modalCondition = Identity.Identity . condition}
+
+-- CR 201.5a: bakeGranter's bake into a token's characteristic-defining
+-- abilities, `creator` being the source of the ability that created it -- the
+-- rule's own Gutter Grime example. Into the token's text (CR 111.3), so a copy
+-- of the token names the same object (CR 707.2), and by id, so a creator
+-- that has left the battlefield (CR 400.7) is found by no battlefield count
+-- (Gutter Grime's ruling). data/scenarios' Gutter Grime files prove it.
+--
+-- Unprinted: the name anywhere else in a token's text, where this does not
+-- descend. Parun.AbilitySlotLintSpec's "no token names its creator outside a
+-- characteristic-defining ability" keeps it out of card data.
+bakeCreator :: ObjectId.ObjectId -> Card.Type.Card -> Card.Type.Card
+bakeCreator creator card =
+  let onFace face = face {Face.characteristicPT = fmap (Identity.runIdentity . Children.characteristicPTChildren (Identity.Identity . bakeGranterQuantity creator)) (Face.characteristicPT face)}
+   in card {Card.Type.faces = fmap onFace (Card.Type.faces card)}
+
+-- bakeGranter's bake through a Quantity, however deep.
+bakeGranterQuantity :: ObjectId.ObjectId -> Quantity.Type.Quantity -> Quantity.Type.Quantity
+bakeGranterQuantity granter = Identity.runIdentity . Children.quantityChildren (Children.descendingQuantities (Identity.Identity . bakeGranterQuantity granter)) {Children.nest = Identity.Identity . bakeGranterFilter granter}
+
+-- bakeGranter's bake of one Filter: the reserved slot named by id.
+bakeGranterFilter :: ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword
+bakeGranterFilter granter = Filter.bakeBound Map.empty (Map.singleton Binding.grantingPermanent (Set.singleton granter)) Map.empty (const Nothing)
 
 -- | CR 305.6: a land's intrinsic mana abilities, one per basic land type (the
 -- ruling on Manascape Refractor), which a lend takes beside its printed ones.

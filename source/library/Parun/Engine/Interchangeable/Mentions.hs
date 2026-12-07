@@ -45,7 +45,8 @@
 -- it reads (slotNames), and a Filter atom (filterNames). A Card it holds is
 -- printed data and names nothing -- Parun.FilterPositionLintSpec's "CR
 -- 702.119c no card writes IsObject" keeps the one runtime atom out of it --
--- so Parun.Engine.Interchangeable passes `const mempty` for it, and
+-- so Parun.Engine.Interchangeable passes `const mempty` for it, a token's own
+-- text apart (its textNames: CR 201.5a's creator, baked by id), and
 -- Parun.Engine.Fragmented cardNames. A type parameter is answered by the
 -- function the caller passes for it.
 --

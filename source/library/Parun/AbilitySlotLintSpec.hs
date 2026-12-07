@@ -2008,6 +2008,16 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (granterUnreachedOffends face)) "the real Blazing Torch, naming its granter in its cost and effect, is accepted"
     Spec.assertBool s (granterUnreachedOffends (onGrant narrowed)) "its granter in the target's filter is rejected"
     Spec.assertBool s (granterUnreachedOffends (onGrant quoting)) "its granter in a token's quoted ability is rejected"
+  -- Unprinted: see creatorUnreachedOffends.
+  Spec.it s "no token names its creator outside a characteristic-defining ability" $ do
+    Spec.assertEqWith s "no creator named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (any (creatorUnreachedOffends . CardSpec.surveyedFace) . snd) pool)) []
+  -- Gutter Grime, whose Ooze names its creator in its characteristic-defining
+  -- ability, against a token quoting "Tap Gutter Grime".
+  Spec.it s "the lint itself catches a token naming its creator outside a characteristic-defining ability" $ do
+    grime <- S.printingOf s registry "Gutter Grime"
+    let servo = (CardSpec.vanillaFace "Servo" CardSpec.instantLine) {Face.activatedAbilities = [CardSpec.oneEffectActivated Nothing (Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.grantingPermanent)))]}
+    Spec.assertBool s (not (creatorUnreachedOffends (S.combinedFace grime))) "the real Gutter Grime is accepted"
+    Spec.assertBool s (creatorUnreachedOffends (Card.combined (CardSpec.mintingSpell CardSpec.createToken servo))) "a token naming its creator in an activated ability is rejected"
   -- CR 601.2c's count, over every carrier at once: see modalCountsOffend.
   Spec.it s "every slot that may take more than one target is read where a set fits" $ do
     ps <- S.allPrintings s corpus
@@ -2487,6 +2497,18 @@ granterUnreachedOffends face =
               GrantedAbility.Triggered t <- granted
               pure (TriggeredAbility.modal t)
         )
+
+-- Unprinted: a minted face naming the object whose ability created it
+-- (Binding.grantingPermanent, CR 201.5a) anywhere but a token's
+-- characteristic-defining abilities, where Projection.bakeCreator does not
+-- descend. No printing has the shape, so this keeps it out of card data.
+creatorUnreachedOffends :: Face.Face Card.Type.Card -> Bool
+creatorUnreachedOffends face =
+  let reachable (kind, minted) = case kind of
+        CardSpec.MintedToken -> minted {Face.characteristicPT = Nothing}
+        _ -> minted
+      names = (> 0) . FilterPositionLintSpec.jsonAtoms (SlotName.unwrap Binding.grantingPermanent) . CardSpec.encodeFace . reachable
+   in any names (CardSpec.mintedFacesTagged face)
 
 -- CR 611.2b / 702.174a: Parun.Engine.Quantity.bakePlayerRef leaves
 -- PlayerRef.ChosenPlayerOfBound standing in a stored condition, where no slot

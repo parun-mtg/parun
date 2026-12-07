@@ -212,7 +212,8 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
         ref <- Maybe.maybeToList lenders
         Recipient.ToObject oid <- Common.objectRefRecipients legal resolving controller source gs ref
         pure oid
-      written = withLentTriggers gs lending card
+      -- CR 201.5a: the text names `source` where it names its creator.
+      written = Projection.bakeCreator source (withLentTriggers gs lending card)
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       -- CR 608.2h: the counts the tokens enter with, settled ONCE off the
