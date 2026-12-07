@@ -53,8 +53,8 @@ data DeckBrowser = MkDeckBrowser
     -- | The one set whose precons are shown, by its code (describe); every
     -- deck while absent. My decks ignore it.
     setFilter :: Maybe Text.Text,
-    -- | The one format whose decks are shown, as headers name it; every
-    -- deck while absent.
+    -- | The one format whose decks are shown (ofFormat); every deck while
+    -- absent.
     formatFilter :: Maybe Text.Text,
     -- | How the decks shown are ordered.
     order :: Order,
@@ -76,6 +76,9 @@ data DeckBrowser = MkDeckBrowser
     exporting :: Maybe (Text.Text, Text.Text),
     -- | Why each saved deck found to break its format does, by name.
     illegal :: Map.Map Text.Text [Text.Text],
+    -- | The built formats (Parun.Legality.builtFormats) each deck checked so
+    -- far is legal in, by name.
+    legalIn :: Map.Map Text.Text (Set.Set Text.Text),
     -- | How many cards each deck's main deck holds, by name, as read so far.
     sizes :: Map.Map Text.Text Natural.Natural,
     -- | Each deck's spells by mana value (curveOf), by name, as read so far.
@@ -173,6 +176,7 @@ new =
       importing = Nothing,
       exporting = Nothing,
       illegal = Map.empty,
+      legalIn = Map.empty,
       sizes = Map.empty,
       curves = Map.empty
     }
@@ -212,6 +216,7 @@ deleted name browser =
     { decks = Seq.filter (/= name) (decks browser),
       formats = Map.delete name (formats browser),
       titles = Map.delete name (titles browser),
+      legalIn = Map.delete name (legalIn browser),
       palette = Map.delete name (palette browser),
       previews = Map.delete name (previews browser),
       curves = Map.delete name (curves browser),
@@ -313,15 +318,14 @@ shelved offered browser = filter ((== (shelf browser == MkSaved)) . isSaved) (Fo
 
 -- | Those of the decks `offered` shown, in the order chosen: those shelved
 -- that match what is typed or name its set, hold every colour toggled on (or
--- are still to have their colours read), are of the format chosen, and,
--- among the shipped, are of the set chosen.
+-- are still to have their colours read), are of the format chosen
+-- (ofFormat), and, among the shipped, are of the set chosen.
 shown :: Seq.Seq Text.Text -> DeckBrowser -> [Text.Text]
 shown offered browser =
   let coloured name = maybe True (Set.isSubsetOf (colourFilter browser)) (Map.lookup name (palette browser))
       found name = matches (titles browser) (search browser) name || any (holds (search browser) . setTitle browser) (fst (describe (titles browser) name))
-      ofFormat name = all ((== Map.lookup name (formats browser)) . Just) (formatFilter browser)
       ofSet name = shelf browser == MkSaved || all ((== fst (describe (titles browser) name)) . Just) (setFilter browser)
-   in List.sortOn (sortKey browser) (filter (\name -> found name && coloured name && ofFormat name && ofSet name) (shelved offered browser))
+   in List.sortOn (sortKey browser) (filter (\name -> found name && coloured name && all (ofFormat browser name) (formatFilter browser) && ofSet name) (shelved offered browser))
 
 -- | Where a deck sorts in the order chosen: by its own name, any case; by
 -- play, after every deck the player played more recently.
@@ -366,10 +370,18 @@ setsOf browser =
           )
       )
 
--- | The formats the decks on the shelf shown name, and the one chosen, by
--- name.
+-- | Whether a deck is of a format: legal in it as checked (`legalIn`), or
+-- naming it in its header. A deck naming a format it breaks stays, its tile
+-- saying "Not legal".
+ofFormat :: DeckBrowser -> Text.Text -> Text.Text -> Bool
+ofFormat browser name format = Map.lookup name (formats browser) == Just format || any (Set.member format) (Map.lookup name (legalIn browser))
+
+-- | The formats a deck on the shelf shown is of (ofFormat), and the one
+-- chosen, by name.
 formatsOf :: DeckBrowser -> [Text.Text]
-formatsOf browser = Set.toList (Set.fromList (Maybe.maybeToList (formatFilter browser) <> Maybe.mapMaybe (\x -> Map.lookup x (formats browser)) (shelved (decks browser) browser)))
+formatsOf browser =
+  let shelf' = shelved (decks browser) browser
+   in Set.toList (Set.fromList (Maybe.maybeToList (formatFilter browser) <> Maybe.mapMaybe (\x -> Map.lookup x (formats browser)) shelf') <> foldMap (\x -> Map.findWithDefault Set.empty x (legalIn browser)) shelf')
 
 -- | A card of a deck's list, as a deck's detail previews it.
 data Line = MkLine
@@ -550,7 +562,7 @@ filtersView wrap extra browser =
               Element.el "input" ["search"] [Element.attr "id" (Text.pack "deck-search"), Element.attr "type" (Text.pack "search"), Element.attr "placeholder" (Text.pack "Filter decks"), Element.attr "autocomplete" (Text.pack "off"), Element.on "input" MkSearch] [],
               Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap toggle [minBound .. maxBound])
             ]
-              <> menu "deck-format" "Format" MkFormat (formatFilter browser) ((Text.empty, Text.pack "Any format") : fmap (\f -> (f, formatTitle f)) (formatsOf browser))
+              <> menu "deck-format" "Legal in" MkFormat (formatFilter browser) ((Text.empty, Text.pack "Any format") : fmap (\f -> (f, Text.pack "Legal in " <> formatTitle f)) (formatsOf browser))
               <> menu "deck-order" "Order" MkOrder (Just (orderKey (order browser))) (fmap (\o -> (orderKey o, Text.pack (orderTitle o))) [minBound .. maxBound])
               <> (if shelf browser == MkPrecons then menu "deck-set" "Set" MkSet (setFilter browser) ((Text.empty, Text.pack "Any set") : fmap (\code -> (code, setTitle browser code)) (setsOf browser)) else [])
           )

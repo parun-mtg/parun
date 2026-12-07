@@ -4,6 +4,7 @@ module Parun.Web.DeckBrowserSpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
@@ -58,6 +59,15 @@ spec s = Spec.describe s "Parun.Web.DeckBrowser" $ do
       Spec.assertEqWith s "my decks" (on DeckBrowser.MkSaved) [mine]
       Spec.assertEqWith s "any" (DeckBrowser.shown (DeckBrowser.decks dated) (DeckBrowser.update DeckBrowser.MkFormat Text.empty pick) {DeckBrowser.shelf = DeckBrowser.MkSaved}) [mine, saved]
 
+    Spec.it s "filters by the formats a deck is legal in, whatever its header names" $ do
+      let checked = (DeckBrowser.update DeckBrowser.MkFormat (Text.pack "pauper") dated) {DeckBrowser.shelf = DeckBrowser.MkSaved, DeckBrowser.formats = Map.insert saved (Text.pack "modern") (DeckBrowser.formats dated)}
+          with legal = DeckBrowser.shown (DeckBrowser.decks dated) checked {DeckBrowser.legalIn = legal}
+      Spec.assertEqWith s "unchecked: its header's only" (with Map.empty) [mine]
+      Spec.assertEqWith s "legal, a Modern header" (with (Map.singleton saved (Set.fromList [Text.pack "modern", Text.pack "pauper"]))) [mine, saved]
+      Spec.assertEqWith s "not legal" (with (Map.singleton saved (Set.singleton (Text.pack "modern")))) [mine]
+      Spec.assertEqWith s "legal, no header" (DeckBrowser.shown (DeckBrowser.decks dated) (DeckBrowser.update DeckBrowser.MkFormat (Text.pack "pauper") dated) {DeckBrowser.legalIn = Map.singleton a (Set.singleton (Text.pack "pauper"))}) [a, pauper]
+      Spec.assertEqWith s "its header's though it breaks it" (with (Map.singleton mine Set.empty)) [mine]
+
     Spec.it s "orders by name, or by when the player last played each first" $ do
       let played = dated {DeckBrowser.played = Map.fromList [(a, 1), (temper, 2)]}
           ordered which = DeckBrowser.shown (DeckBrowser.decks played) (DeckBrowser.update DeckBrowser.MkOrder (Text.pack which) played)
@@ -78,11 +88,15 @@ spec s = Spec.describe s "Parun.Web.DeckBrowser" $ do
       Spec.assertEqWith s "sets" (DeckBrowser.setsOf dated) [Text.pack "10E", Text.pack "POR"]
       Spec.assertEqWith s "named" (Text.isInfixOf (Text.pack "<option value=\"10E\">Tenth Edition</option>") (page DeckBrowser.MkPrecons)) True
       Spec.assertEqWith s "no set menu on my decks" (Text.isInfixOf (Text.pack "deck-set") (page DeckBrowser.MkSaved)) False
-      Spec.assertEqWith s "formats on my decks" (Text.isInfixOf (Text.pack "<option value=\"pauper\">Pauper</option>") (page DeckBrowser.MkSaved)) True
+      Spec.assertEqWith s "formats on my decks" (Text.isInfixOf (Text.pack "<option value=\"pauper\">Legal in Pauper</option>") (page DeckBrowser.MkSaved)) True
+
+    Spec.it s "offers each format a deck shown is legal in" $ do
+      let page = Html.toText (DeckBrowser.filtersView id [] dated {DeckBrowser.legalIn = Map.singleton a (Set.singleton (Text.pack "legacy"))})
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<option value=\"legacy\">Legal in Legacy</option>") page) "legacy"
 
     Spec.it s "keeps the format chosen in its menu on a shelf without it" $ do
       let page = Html.toText (DeckBrowser.filtersView id [] (DeckBrowser.update DeckBrowser.MkFormat (Text.pack "modern") dated))
-      Spec.assertBool s (Text.isInfixOf (Text.pack "<option value=\"modern\" selected=\"\">Modern</option>") page) "chosen"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<option value=\"modern\" selected=\"\">Legal in Modern</option>") page) "chosen"
 
   Spec.describe s "releasesOf" $ do
     Spec.it s "reads a set's name and release date by its code" $ do
