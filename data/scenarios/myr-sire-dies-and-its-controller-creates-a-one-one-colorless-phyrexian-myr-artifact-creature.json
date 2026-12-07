@@ -1,12 +1,14 @@
 {
-  "description": "CR 700.4 / 603.6c / 111.1: when Myr Sire dies, its controller creates a 1/1 colorless Phyrexian Myr artifact creature token",
-  "note": "Bob kills alice's Sire, so the token going to alice rather than to the player who killed it shows 'create' is the trigger controller's.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Myr Sire",
+            "label": "sire"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -25,15 +27,21 @@
           }
         ],
         "life": 20,
-        "battlefield": [
-          {
-            "card": "Myr Sire",
-            "label": "sire"
-          }
-        ]
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -52,21 +60,9 @@
           }
         ],
         "life": 18,
-        "battlefield": [
-          {
-            "card": "Mountain",
-            "label": "m"
-          }
-        ],
-        "hand": [
-          {
-            "card": "Lightning Bolt",
-            "label": "bolt"
-          }
-        ]
+        "name": "bob"
       },
       {
-        "name": "carol",
         "library": [
           {
             "card": "Island"
@@ -84,10 +80,14 @@
             "card": "Island"
           }
         ],
-        "life": 15
+        "life": 15,
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 700.4 / 603.6c / 111.1: when Myr Sire dies, its controller creates a 1/1 colorless Phyrexian Myr artifact creature token",
+  "note": "Bob kills alice's Sire, so the token going to alice rather than to the player who killed it shows 'create' is the trigger controller's.",
   "timeline": [
     {
       "do": "Pass",
@@ -98,10 +98,10 @@
     {
       "do": {
         "Cast": {
-          "object": "$bolt",
           "mana": [
             "$m"
           ],
+          "object": "$bolt",
           "targets": [
             "$sire"
           ]
@@ -120,10 +120,10 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "trigger of $sire"
-          ]
+          ],
+          "of": "Stack"
         }
       },
       "player": "bob",
@@ -139,8 +139,8 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
       },
       "player": "bob",
@@ -216,9 +216,9 @@
     {
       "check": {
         "View": {
-          "of": "Colors",
+          "is": [],
           "object": "Phyrexian Myr Token",
-          "is": []
+          "of": "Colors"
         }
       },
       "player": "bob",

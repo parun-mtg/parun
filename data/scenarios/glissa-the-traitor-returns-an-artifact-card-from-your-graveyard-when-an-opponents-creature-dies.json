@@ -1,30 +1,8 @@
 {
-  "description": "CR 700.4 / 603.10a / 603.5 / 115.1: whenever a creature an opponent controls dies, Glissa's controller may return a target artifact card from their own graveyard to hand; their own creature dying triggers nothing",
-  "note": "Alice's own Bears die first with the same Bolt-and-Mountain as bob's Goblin, and the stack stays empty. The trigger then refuses carol's Sol Ring and alice's nonartifact Bears card, and returns Bonesplitter while Mind Stone stays.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
-        "life": 20,
         "battlefield": [
           {
             "card": "Glissa, the Traitor",
@@ -43,16 +21,6 @@
             "label": "m2"
           }
         ],
-        "hand": [
-          {
-            "card": "Lightning Bolt",
-            "label": "bolt1"
-          },
-          {
-            "card": "Lightning Bolt",
-            "label": "bolt2"
-          }
-        ],
         "graveyard": [
           {
             "card": "Mind Stone",
@@ -66,10 +34,44 @@
             "card": "Hill Giant",
             "label": "giantcard"
           }
-        ]
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt1"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt2"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 20,
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Raging Goblin",
+            "label": "goblin"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -88,15 +90,15 @@
           }
         ],
         "life": 18,
-        "battlefield": [
-          {
-            "card": "Raging Goblin",
-            "label": "goblin"
-          }
-        ]
+        "name": "bob"
       },
       {
-        "name": "carol",
+        "graveyard": [
+          {
+            "card": "Sol Ring",
+            "label": "sol"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -115,24 +117,22 @@
           }
         ],
         "life": 15,
-        "graveyard": [
-          {
-            "card": "Sol Ring",
-            "label": "sol"
-          }
-        ]
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 700.4 / 603.10a / 603.5 / 115.1: whenever a creature an opponent controls dies, Glissa's controller may return a target artifact card from their own graveyard to hand; their own creature dying triggers nothing",
+  "note": "Alice's own Bears die first with the same Bolt-and-Mountain as bob's Goblin, and the stack stays empty. The trigger then refuses carol's Sol Ring and alice's nonartifact Bears card, and returns Bonesplitter while Mind Stone stays.",
   "timeline": [
     {
       "do": {
         "Cast": {
-          "object": "$bolt1",
           "mana": [
             "$m1",
             null
           ],
+          "object": "$bolt1",
           "targets": [
             "$abear"
           ]
@@ -151,8 +151,8 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
       },
       "player": "alice",
@@ -175,10 +175,10 @@
     {
       "do": {
         "Cast": {
-          "object": "$bolt2",
           "mana": [
             "$m2"
           ],
+          "object": "$bolt2",
           "targets": [
             "$goblin"
           ]
@@ -195,6 +195,7 @@
       "turn": 1
     },
     {
+      "player": "alice",
       "refuse": {
         "ChooseTargets": {
           "target": [
@@ -202,11 +203,11 @@
           ]
         }
       },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
     {
+      "player": "alice",
       "refuse": {
         "ChooseTargets": {
           "target": [
@@ -214,7 +215,6 @@
           ]
         }
       },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
@@ -233,10 +233,10 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "trigger of $glissa"
-          ]
+          ],
+          "of": "Stack"
         }
       },
       "player": "alice",
@@ -260,8 +260,8 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
       },
       "player": "alice",

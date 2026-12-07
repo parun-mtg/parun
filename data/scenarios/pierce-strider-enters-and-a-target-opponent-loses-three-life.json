@@ -1,30 +1,8 @@
 {
-  "description": "CR 603.6a / 115.1 / 119.3: when Pierce Strider enters, the opponent its controller targets loses 3 life; its controller is no legal target",
-  "note": "Alice may not target herself; she picks carol over bob, and only carol's life moves.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
-        "life": 20,
         "battlefield": [
           {
             "card": "Mountain",
@@ -48,10 +26,7 @@
             "card": "Pierce Strider",
             "label": "ps"
           }
-        ]
-      },
-      {
-        "name": "bob",
+        ],
         "library": [
           {
             "card": "Island"
@@ -69,10 +44,10 @@
             "card": "Island"
           }
         ],
-        "life": 18
+        "life": 20,
+        "name": "alice"
       },
       {
-        "name": "carol",
         "library": [
           {
             "card": "Island"
@@ -90,21 +65,46 @@
             "card": "Island"
           }
         ],
-        "life": 15
+        "life": 18,
+        "name": "bob"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 15,
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 603.6a / 115.1 / 119.3: when Pierce Strider enters, the opponent its controller targets loses 3 life; its controller is no legal target",
+  "note": "Alice may not target herself; she picks carol over bob, and only carol's life moves.",
   "timeline": [
     {
       "do": {
         "Cast": {
-          "object": "$ps",
           "mana": [
             "$m1",
             "$m2",
             "$m3",
             "$m4"
-          ]
+          ],
+          "object": "$ps"
         }
       },
       "player": "alice",
@@ -118,6 +118,7 @@
       "turn": 1
     },
     {
+      "player": "alice",
       "refuse": {
         "ChooseTargets": {
           "target": [
@@ -125,7 +126,6 @@
           ]
         }
       },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
@@ -144,10 +144,10 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "trigger of Pierce Strider"
-          ]
+          ],
+          "of": "Stack"
         }
       },
       "player": "alice",
@@ -163,8 +163,8 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
       },
       "player": "alice",
@@ -174,8 +174,8 @@
     {
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 20
+          "life": 20,
+          "player": "alice"
         }
       },
       "player": "alice",
@@ -185,8 +185,8 @@
     {
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 18
+          "life": 18,
+          "player": "bob"
         }
       },
       "player": "alice",
@@ -196,8 +196,8 @@
     {
       "check": {
         "Life": {
-          "player": "carol",
-          "life": 12
+          "life": 12,
+          "player": "carol"
         }
       },
       "player": "alice",

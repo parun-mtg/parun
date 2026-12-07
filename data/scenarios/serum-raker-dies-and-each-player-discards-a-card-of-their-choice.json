@@ -1,30 +1,8 @@
 {
-  "description": "CR 700.4 / 603.6c / 701.9a: when Serum Raker dies, each player, its controller included, discards a card of their own choosing",
-  "note": "Each seat holds two different cards and keeps the one it did not name, so the discard is a choice per player and reaches all three seats.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
-        "life": 20,
         "battlefield": [
           {
             "card": "Serum Raker",
@@ -48,10 +26,38 @@
             "card": "Grizzly Bears",
             "label": "ab"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 20,
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "hand": [
+          {
+            "card": "Island",
+            "label": "bi"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "bh"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -70,19 +76,19 @@
           }
         ],
         "life": 18,
-        "hand": [
-          {
-            "card": "Island",
-            "label": "bi"
-          },
-          {
-            "card": "Hill Giant",
-            "label": "bh"
-          }
-        ]
+        "name": "bob"
       },
       {
-        "name": "carol",
+        "hand": [
+          {
+            "card": "Plains",
+            "label": "cp"
+          },
+          {
+            "card": "Giant Growth",
+            "label": "cg"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -101,27 +107,21 @@
           }
         ],
         "life": 15,
-        "hand": [
-          {
-            "card": "Plains",
-            "label": "cp"
-          },
-          {
-            "card": "Giant Growth",
-            "label": "cg"
-          }
-        ]
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 700.4 / 603.6c / 701.9a: when Serum Raker dies, each player, its controller included, discards a card of their own choosing",
+  "note": "Each seat holds two different cards and keeps the one it did not name, so the discard is a choice per player and reaches all three seats.",
   "timeline": [
     {
       "do": {
         "Cast": {
-          "object": "$bolt",
           "mana": [
             "$m"
           ],
+          "object": "$bolt",
           "targets": [
             "$raker"
           ]
@@ -140,10 +140,10 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "trigger of $raker"
-          ]
+          ],
+          "of": "Stack"
         }
       },
       "player": "alice",
@@ -198,8 +198,8 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
       },
       "player": "alice",

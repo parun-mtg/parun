@@ -1,30 +1,8 @@
 {
-  "description": "CR 601.2i / 603.2 / 603.5 / 115.1: whenever its controller casts an artifact spell, Mirran Spy may untap a target creature; a nonartifact spell triggers nothing",
-  "note": "Lightning Bolt and Bonesplitter each cost one Mountain; only the artifact triggers. Alice untaps her tapped Bears while bob's tapped Hill Giant stays tapped.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
-        "life": 20,
         "battlefield": [
           {
             "card": "Mirran Spy",
@@ -53,10 +31,35 @@
             "card": "Bonesplitter",
             "label": "bone"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 20,
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "tapped": true
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -75,16 +78,9 @@
           }
         ],
         "life": 18,
-        "battlefield": [
-          {
-            "card": "Hill Giant",
-            "label": "giant",
-            "tapped": true
-          }
-        ]
+        "name": "bob"
       },
       {
-        "name": "carol",
         "library": [
           {
             "card": "Island"
@@ -102,19 +98,23 @@
             "card": "Island"
           }
         ],
-        "life": 15
+        "life": 15,
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 601.2i / 603.2 / 603.5 / 115.1: whenever its controller casts an artifact spell, Mirran Spy may untap a target creature; a nonartifact spell triggers nothing",
+  "note": "Lightning Bolt and Bonesplitter each cost one Mountain; only the artifact triggers. Alice untaps her tapped Bears while bob's tapped Hill Giant stays tapped.",
   "timeline": [
     {
       "do": {
         "Cast": {
-          "object": "$bolt",
           "mana": [
             "$m1",
             null
           ],
+          "object": "$bolt",
           "targets": [
             "$bob"
           ]
@@ -127,10 +127,10 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "Lightning Bolt"
-          ]
+          ],
+          "of": "Stack"
         }
       },
       "player": "alice",
@@ -146,8 +146,8 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
       },
       "player": "alice",
@@ -157,8 +157,8 @@
     {
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 15
+          "life": 15,
+          "player": "bob"
         }
       },
       "player": "alice",
@@ -168,10 +168,10 @@
     {
       "do": {
         "Cast": {
-          "object": "$bone",
           "mana": [
             "$m2"
-          ]
+          ],
+          "object": "$bone"
         }
       },
       "player": "alice",
@@ -193,11 +193,11 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "trigger of $spy",
             "Bonesplitter"
-          ]
+          ],
+          "of": "Stack"
         }
       },
       "player": "alice",
@@ -221,10 +221,10 @@
     {
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "Bonesplitter"
-          ]
+          ],
+          "of": "Stack"
         }
       },
       "player": "alice",
