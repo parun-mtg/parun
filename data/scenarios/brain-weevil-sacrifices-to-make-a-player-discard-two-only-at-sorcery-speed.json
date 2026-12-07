@@ -1,49 +1,19 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
-    "stack": [
-      {
-        "card": "Divination",
-        "label": "div",
-        "owner": "bob"
-      }
-    ],
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Brain Weevil",
             "label": "weevil"
           }
         ],
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "hand": [
           {
             "card": "Island"
           }
-        ]
-      },
-      {
-        "name": "bob",
-        "battlefield": [],
+        ],
         "library": [
           {
             "card": "Island"
@@ -61,6 +31,10 @@
             "card": "Island"
           }
         ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
         "hand": [
           {
             "card": "Hill Giant",
@@ -78,11 +52,7 @@
             "card": "Forest",
             "label": "f"
           }
-        ]
-      },
-      {
-        "name": "carol",
-        "battlefield": [],
+        ],
         "library": [
           {
             "card": "Island"
@@ -100,6 +70,10 @@
             "card": "Island"
           }
         ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [],
         "hand": [
           {
             "card": "Plains"
@@ -110,16 +84,40 @@
           {
             "card": "Swamp"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "carol"
       }
-    ]
+    ],
+    "stack": [
+      {
+        "card": "Divination",
+        "label": "div",
+        "owner": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
   },
   "description": "Brain Weevil's sacrifice ability is refused with a spell on the stack and in combat, then makes bob discard two at an empty-stack main phase",
   "note": "CR 307.5 / 602.5d: sorcery-timing restriction (main phase, empty stack, active player). Divination on the stack and Beginning of Combat refuse it; postcombat main sacrifices the Weevil and bob chooses two of four to discard, carol's hand is untouched.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Activate": {
@@ -128,12 +126,11 @@
             "$bob"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Brain Weevil",
@@ -141,18 +138,18 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Divination",
@@ -160,11 +157,12 @@
           "player": "bob",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
       "player": "alice",
       "refuse": {
         "Activate": {
@@ -173,12 +171,11 @@
             "$bob"
           ]
         }
-      }
+      },
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Brain Weevil",
@@ -186,12 +183,12 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
           "object": "$weevil",
@@ -199,18 +196,18 @@
             "$bob"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PostcombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PostcombatMain",
-      "player": "bob",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseDiscard",
@@ -219,12 +216,12 @@
             "$s"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Brain Weevil",
@@ -232,12 +229,12 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Hill Giant",
@@ -245,12 +242,12 @@
           "player": "bob",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Shock",
@@ -258,12 +255,12 @@
           "player": "bob",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -271,12 +268,12 @@
           "player": "bob",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Forest",
@@ -284,12 +281,12 @@
           "player": "bob",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Plains",
@@ -297,12 +294,12 @@
           "player": "carol",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Mountain",
@@ -310,12 +307,12 @@
           "player": "carol",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Swamp",
@@ -323,7 +320,10 @@
           "player": "carol",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
     }
   ]
 }

@@ -1,10 +1,8 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Stensia Bloodhall",
@@ -29,11 +27,11 @@
             "card": "Island"
           }
         ],
+        "life": 20,
         "manaPool": "CCCBR",
-        "life": 20
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Hill Giant",
@@ -57,10 +55,10 @@
             "card": "Island"
           }
         ],
-        "life": 17
+        "life": 17,
+        "name": "bob"
       },
       {
-        "name": "carol",
         "battlefield": [],
         "library": [
           {
@@ -79,107 +77,109 @@
             "card": "Island"
           }
         ],
-        "life": 13
+        "life": 13,
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "Stensia Bloodhall pays {3}{B}{R} and taps to deal 2 damage to bob, never to a creature, carol or alice",
   "note": "CR 115.1 / 120.3a: the target is a player or planeswalker, so a creature is refused; damage to a player causes that much life loss.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Activate": {
-          "object": "$hall",
           "ability": 1,
+          "mana": [
+            null
+          ],
+          "object": "$hall",
           "targets": [
             "$giant"
-          ],
-          "mana": [
-            null
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
-          "object": "$hall",
           "ability": 1,
-          "targets": [
-            "$bob"
-          ],
           "mana": [
             null
+          ],
+          "object": "$hall",
+          "targets": [
+            "$bob"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 15
+          "life": 15,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "carol",
-          "life": 13
+          "life": 13,
+          "player": "carol"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 20
+          "life": 20,
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$giant",
-          "damage": 0
+          "damage": 0,
+          "object": "$giant"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Tapped": {
           "object": "$hall",
           "tapped": true
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

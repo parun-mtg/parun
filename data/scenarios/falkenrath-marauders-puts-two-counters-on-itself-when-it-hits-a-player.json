@@ -82,7 +82,7 @@
     "step": "PrecombatMain"
   },
   "description": "Falkenrath Marauders puts two +1/+1 counters on itself when it deals combat damage to a player",
-  "note": "CR 510.2 / 603.2 / 122.1b. Bob takes 2 and the Marauders becomes 4/4; carol is untouched. Elite Vanguard stays home and gets nothing.",
+  "note": "CR 510.2 / 603.2 / 122.1a. Bob takes 2 and the Marauders becomes 4/4; carol is untouched. Elite Vanguard stays home and gets nothing.",
   "timeline": [
     {
       "check": {

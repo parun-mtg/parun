@@ -105,7 +105,7 @@
     "step": "PrecombatMain"
   },
   "description": "Lumberknot gets a +1/+1 counter whenever a creature dies, whoever controls it",
-  "note": "CR 700.4 / 603.10a / 122.1b. Three bolts kill alice's, bob's and carol's Bears in turn: 2/2, 3/3, 4/4. Bob's non-creature (a tapped Island) is not a creature and nothing dies there.",
+  "note": "CR 700.4 / 603.10a / 122.1a. Three bolts kill alice's, bob's and carol's Bears in turn: 2/2, 3/3, 4/4. Bob's non-creature (a tapped Island) is not a creature and nothing dies there.",
   "timeline": [
     {
       "check": {
