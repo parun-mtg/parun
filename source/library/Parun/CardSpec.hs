@@ -1125,6 +1125,7 @@ castingRestrictionConditions restriction = case restriction of
   CastingRestriction.NotDuringFirstTurns _ -> []
   CastingRestriction.OnlyIf condition -> [condition]
   CastingRestriction.SpendOnlyOnX _ -> []
+  CastingRestriction.SpendOnly _ -> []
 
 -- The Condition a CR 113.6g can't-be-countered clause holds (Exquisite
 -- Firecraft's spell mastery).

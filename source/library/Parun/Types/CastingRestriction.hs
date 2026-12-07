@@ -6,6 +6,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.DuringPhase as DuringPhase
+import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.TurnScope as TurnScope
@@ -25,7 +26,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 -- conjunction over every prohibition in force.
 --
 -- Open-half card data, classified rather than identified: Parun.Engine.Cast is the
--- only module that may case on it. Casing here is casing on a RESTRICTION's
+-- only module that may case on it, and Parun.Engine.Cost on its payment rules. Casing here is casing on a RESTRICTION's
 -- classification, not on an effect's identity.
 data CastingRestriction
   = -- | CR 500.1: castable only while the game is in the window the rider names,
@@ -120,4 +121,9 @@ data CastingRestriction
     -- "black and/or red". A payment rule, not a gate: Parun.Engine.Cost.confineX
     -- reads it.
     SpendOnlyOnX ManaSymbol.ManaSymbol
+  | -- | CR 601.2h: only this mana may be spent to cast the spell, whichever cost
+    -- is paid -- Myr Superion's "mana produced by creatures". The mirror of
+    -- Parun.Types.ActivationRestriction's arm of this name. A payment rule, not
+    -- a gate: Parun.Engine.Cost.withSpendRules reads it.
+    SpendOnly ManaSpecification.ManaSpecification
   deriving (Eq, Ord, Show)
