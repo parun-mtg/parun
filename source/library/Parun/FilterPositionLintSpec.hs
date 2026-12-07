@@ -1319,10 +1319,12 @@ writesCardType quality = case quality of
 -- is filled: every source-framed position (sourceFramed), plus a static grant's
 -- bare protection quality (grantedChosen) and CR 106.6's mana
 -- restriction, which Parun.Engine.Mana.admitsUnder fills off the mana unit
--- (Throne of Eldraine). Everywhere else it is a silent False.
+-- (Throne of Eldraine), and a stored player effect, whose row bakes its
+-- source's choices as it begins (Parun.Types.ActivePlayerEffect.choices, Faith's Shield).
+-- Everywhere else it is a silent False.
 hasChosenColorCounts :: CardSpec.Surveyed -> (Int, Int)
 hasChosenColorCounts card =
-  let (framed, elsewhere) = chosenValueCounts (\framing -> framing == CardSpec.ManaRestrictionFramed || sourceFramed framing) writesColors hasChosenColorTag card
+  let (framed, elsewhere) = chosenValueCounts (\framing -> elem framing [CardSpec.ManaRestrictionFramed, CardSpec.StoredPlayerEffectFramed] || sourceFramed framing) writesColors hasChosenColorTag card
       granted = grantedChosen bareColor (CardSpec.surveyedFace card)
    in (framed + granted, elsewhere - granted)
 
@@ -5445,6 +5447,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Caller of the Hunt", hasChosenSubtypeCounts, "a characteristic-defining ability's two Counts", (2, 0)),
         ("Story Circle", hasChosenColorCounts, "an activated ability's chosen damage source", (1, 0)),
         ("Avacyn, Guardian Angel", hasChosenColorCounts, "two activated abilities' damage shields", (2, 0)),
+        ("Faith's Shield", hasChosenColorCounts, "a spell's stored player protection and two resolution grants after its own choice", (3, 0)),
         ("Three Tree City", hasChosenSubtypeCounts, "a mana ability's AddMana count after its entry choice", (1, 0))
       ]
       $ \(name, counts, position, expected) -> do
