@@ -641,8 +641,8 @@ scrySpec s registry = Spec.describe s "Scry" $ do
     Spec.assertEqWith
       s
       "CR 701.22d: each seat scried"
-      (filter (\x -> elem x (fmap (GameEvent.PlayerActed . PlayerActed.MkPlayerActed PlayerAction.Scry) seats)) (S.eventsOf after))
-      (fmap (GameEvent.PlayerActed . PlayerActed.MkPlayerActed PlayerAction.Scry) seats)
+      (filter (\x -> elem x (fmap (\pid -> GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry pid 1)) seats)) (S.eventsOf after))
+      (fmap (\pid -> GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry pid 1)) seats)
     Spec.assertEqWith s "CR 603.6a: the enters trigger, and nothing else, was on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 1
 
 -- The elision half. Each case counts the scry prompts one activation raises,
@@ -694,7 +694,7 @@ scryPromptSpec s registry = Spec.describe s "ScryPrompt" $ do
         Spec.assertEqWith s "CR 614.6: two cards were drawn" (S.handSize S.alice after) 2
         Spec.assertEqWith s "and the rest stayed put" (scryLibrary after) [mountain, forest]
         Spec.assertEqWith s "nothing was looked at" looked []
-        Spec.assertBool s (notElem (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Scry S.alice)) (S.eventsOf after)) "CR 614.6 no scry happened"
+        Spec.assertBool s (not (any (\e -> fmap PlayerActed.action (Game.actOf e) == Just PlayerAction.Scry) (S.eventsOf after))) "CR 614.6 no scry happened"
       _ -> Spec.assertFailure s "expected four library cards"
   -- CR 701.22b: scry 0 is no scry event, so there is nothing for Kenessos to
   -- enlarge: nothing is looked at. Scry 1 is the pair's other half, enlarged to

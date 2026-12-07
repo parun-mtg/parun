@@ -1718,8 +1718,8 @@ eventBindingSlots cond = case cond of
   -- "blighted creature" is not this condition's to bind: the INSTRUCTING
   -- effect binds it (Parun.Types.Blight). CR 706.2's result is bound only
   -- sometimes (eventBindingSlotsSometimes). A counted act binds its count too:
-  -- CR 701.57b's discover its N, CR 701.22a's scry how many it put on the
-  -- bottom.
+  -- CR 701.57b's discover its N, CR 701.22a's scry the cards it looked at, and
+  -- a scry's bottoming how many it put there.
   TriggerCondition.PlayerActs t | Set.member (PlayerActed.action (PlayerActsTrigger.acted t)) Game.countedActions -> Set.fromList [Binding.triggerPlayer, Binding.eventAmount]
   TriggerCondition.PlayerActs _ -> Set.singleton Binding.triggerPlayer
   -- Nothing: Withengar Unbound's payload points at no one -- it grows itself.
