@@ -58,7 +58,7 @@
       "staticAbilities": [
         {
           "affected": {
-            "type": "MatchingAnywhere",
+            "type": "Matching",
             "value": {
               "type": "And",
               "value": [
