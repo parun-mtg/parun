@@ -5334,7 +5334,8 @@ blockPermissionFilters permission =
 --     709.4a's Filter.Shares Name Bound answers in its Count filter (Grim
 --     Reminder), CR 121.1's, which the Effect.Draw arm reads per drawer
 --     (Curse of Surveillance), and CR 701.17a's, which the Effect.Mill arm
---     reads per miller (Fraying Sanity); and the quantities an Effect.ModifyTarget's modification
+--     reads per miller (Fraying Sanity), CR 120.1's, which the Effect.DealDamage
+--     arm reads per recipient (Curse of Thirst); and the quantities an Effect.ModifyTarget's modification
 --     carries, which CR 608.2h locks as it resolves
 --     (Parun.Engine.Projection.freezeQuantities), so CR 205.3m's
 --     Filter.Shares CreatureType Bound answers there (Shared Animosity).
@@ -5548,8 +5549,8 @@ data Framing
     -- the overview above.
     RepeatGateFramed
   | -- | An amount evaluated in the resolution's own context: CR 119.3's
-    -- per-recipient life loss, CR 608.2h's locked modification. See the
-    -- overview above.
+    -- per-recipient life loss, CR 120.1's damage, CR 608.2h's locked
+    -- modification. See the overview above.
     ResolutionAmountFramed
   | -- | A static ability's or a combat restriction's own affected set. See the
     -- overview above.
@@ -5650,8 +5651,8 @@ sweptForSingularSlots framing = case framing of
   SlotPoolFramed -> True
   -- SWEPT for MillTallyFramed's reason: repeatIf's context carries the slots.
   RepeatGateFramed -> True
-  -- SWEPT for MillTallyFramed's reason: the LoseLife, Draw, Mill and
-  -- ModifyTarget arms read effectContext.
+  -- SWEPT for MillTallyFramed's reason: the LoseLife, Draw, Mill, DealDamage
+  -- and ModifyTarget arms read effectContext.
   ResolutionAmountFramed -> True
   -- SWEPT, as all three were while they were Unframed: the split is about CR
   -- 607.2d's chosen values, not about slots.
@@ -5860,7 +5861,7 @@ effectFilters effect = case effect of
   Effect.AttachTargetToEach (AttachTarget.MkAttachTarget _ f) -> [(AttachDestination, f)]
   -- The dealer is a SlotName and carries no Filter; a sweep of dealers is
   -- framed like a recipient's ref.
-  Effect.DealDamage (DealDamage.MkDealDamage parts _ dealers _ _ _ _) -> foldMap (frame SourceHostFramed . objectRefFilters) dealers <> foldMap (\part -> frame SourceHostFramed (objectRefFilters (DamagePart.ref part)) <> frame Unframed (quantityFilters (DamagePart.quantity part))) parts
+  Effect.DealDamage (DealDamage.MkDealDamage parts _ dealers _ _ _ _) -> foldMap (frame SourceHostFramed . objectRefFilters) dealers <> foldMap (\part -> frame SourceHostFramed (objectRefFilters (DamagePart.ref part)) <> frame ResolutionAmountFramed (quantityFilters (DamagePart.quantity part))) parts
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification ref _) ->
     frame Unframed (durationFilters duration) <> frame Unframed (modificationFilters ResolutionAmountFramed modification) <> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChangeText x -> frame Unframed (durationFilters (ChangeText.duration x))
