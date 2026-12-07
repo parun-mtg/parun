@@ -610,12 +610,14 @@ spec s = Spec.describe s "Parun.Oracle" $ do
       Spec.assertBool s (not (null rendered)) "no rendering"
       Spec.assertEq s [] (filter (Text.isInfixOf (Text.pack "\n")) rendered)
 
-  -- Protections share a line (Paladin en-Vec); a disjunction of colours reads
+  -- Protections share a line (Paladin en-Vec), colours in mana-cost order
+  -- (Phyrexian Crusader); a disjunction of colours reads
   -- "and/or" in the plural (Ignite Disorder), of other adjectives "or" (Fire at
   -- Will), of card types "and" (Devastation).
   Spec.it s "render shares a line of protections and pluralises a disjunction" $ do
     let from c = Keyword.Protection (Protection.MkProtection (Filter.HasColor c) Nothing)
     Spec.assertEq s [[Text.pack "Protection from black and from red"]] (Oracle.abilities (card Layout.Normal [[from Color.Black, from Color.Red]]))
+    Spec.assertEq s [[Text.pack "Protection from red and from white"]] (Oracle.abilities (card Layout.Normal [[from Color.White, from Color.Red]]))
     let devastation = spell [clause [destroy (ObjectRef.EachMatching (Filter.Or [Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Land])) Regenerability.Regenerable]] []
     Spec.assertEq s (Just (Text.pack "Destroy all creatures and lands.")) (Oracle.render devastation)
     let colours = Filter.Or [Filter.HasColor Color.White, Filter.HasColor Color.Blue]

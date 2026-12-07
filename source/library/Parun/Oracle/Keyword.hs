@@ -66,7 +66,7 @@ isProtection k = case k of
 
 -- | Protections all on one line, as Oracle text prints more than one:
 -- "Protection from black and from red" (Paladin en-Vec), "Protection from
--- white, from blue, and from black".
+-- white, from blue, and from black", colours in mana-cost order.
 protectionLine :: Text.Text -> [Keyword.Keyword] -> [Text.Text]
 protectionLine self protections = case protections of
   [one] -> printed self one
@@ -74,7 +74,15 @@ protectionLine self protections = case protections of
     let from k = case k of
           Keyword.Protection p | Maybe.isNothing (Protection.spares p) -> fmap (Text.pack "from " <>) (quality self (Protection.quality p))
           _ -> []
-    qs <- traverse from protections
+    let colorOf k = case k of
+          Keyword.Protection p | Filter.Type.HasColor c <- Protection.quality p, Maybe.isNothing (Protection.spares p) -> Just c
+          _ -> Nothing
+        -- Oracle orders colours as a mana cost does: "from red and from
+        -- white" (Phyrexian Crusader).
+        ordered = case traverse colorOf protections >>= Filter.colorOrder of
+          Just cs | length cs == length protections -> fmap (Keyword.Protection . (\c -> Protection.MkProtection (Filter.Type.HasColor c) Nothing)) cs
+          _ -> protections
+    qs <- traverse from ordered
     [Text.pack "Protection " <> Prose.listing "and" qs]
 
 -- | How Oracle text prints a keyword, given what the card calls itself; none

@@ -1,23 +1,18 @@
 {
-  "description": "CR 109.5 / 514.2: Turn the Tide gives creatures each of its controller's opponents controls -2/-0 until end of turn, and its own creatures nothing",
-  "note": "Three seats: bob's Craw Wurm and carol's Grizzly Bears shrink, alice's Hill Giant does not; at bob's next turn the Wurm is back to 6/4.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "UC",
-        "hand": [
-          {
-            "card": "Turn the Tide",
-            "label": "tt"
-          }
-        ],
         "battlefield": [
           {
             "card": "Hill Giant",
             "label": "giant"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Turn the Tide",
+            "label": "tt"
           }
         ],
         "library": [
@@ -45,10 +40,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "UC",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Craw Wurm",
@@ -80,10 +76,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       },
       {
-        "name": "carol",
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -115,74 +111,78 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 109.5 / 514.2: Turn the Tide gives creatures each of its controller's opponents controls -2/-0 until end of turn, and its own creatures nothing",
+  "note": "Three seats: bob's Craw Wurm and carol's Grizzly Bears shrink, alice's Hill Giant does not; at bob's next turn the Wurm is back to 6/4.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$tt"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$wurm",
           "power": 4,
           "toughness": 4
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$bears",
           "power": 0,
           "toughness": 2
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$giant",
           "power": 3,
           "toughness": 3
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 2,
-      "step": "Upkeep",
-      "player": "bob",
       "check": {
         "PowerToughness": {
           "object": "$wurm",
           "power": 6,
           "toughness": 4
         }
-      }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
     }
   ]
 }

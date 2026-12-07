@@ -1,13 +1,8 @@
 {
-  "description": "CR 115.1a / 601.2c: Crush cannot target an artifact creature, and destroys target noncreature artifact",
-  "note": "Bob's Alpha Myr is an artifact creature and is refused as Crush's target with the same red mana that then destroys his +2 Mace; the Myr and his Mind Stone, a second legal target so the target is asked, stay.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "R",
         "hand": [
           {
             "card": "Crush",
@@ -39,10 +34,11 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "R",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Alpha Myr",
@@ -82,14 +78,16 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 115.1a / 601.2c: Crush cannot target an artifact creature, and destroys target noncreature artifact",
+  "note": "Bob's Alpha Myr is an artifact creature and is refused as Crush's target with the same red mana that then destroys his +2 Mace; the Myr and his Mind Stone, a second legal target so the target is asked, stay.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
@@ -98,12 +96,11 @@
             "$myr"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$crush",
@@ -111,52 +108,55 @@
             "$mace"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Graveyard",
           "card": "+2 Mace",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Alpha Myr",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Mind Stone",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

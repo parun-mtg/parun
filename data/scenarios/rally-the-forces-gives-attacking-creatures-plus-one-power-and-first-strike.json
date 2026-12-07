@@ -1,12 +1,8 @@
 {
-  "description": "CR 702.7b / 611.2c: Rally the Forces gives each attacking creature +1/+0 and first strike until end of turn, and no other creature",
-  "note": "Alice attacks with Grizzly Bears and Raging Goblin and keeps Hill Giant home; bob's Gray Ogre blocks the Bears. First strike kills the Ogre before it strikes back, the unblocked Goblin deals 2, and neither the Giant nor the blocking Ogre gains anything.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Mountain",
@@ -65,10 +61,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Gray Ogre",
@@ -100,157 +96,161 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 702.7b / 611.2c: Rally the Forces gives each attacking creature +1/+0 and first strike until end of turn, and no other creature",
+  "note": "Alice attacks with Grizzly Bears and Raging Goblin and keeps Hill Giant home; bob's Gray Ogre blocks the Bears. First strike kills the Ogre before it strikes back, the unblocked Goblin deals 2, and neither the Giant nor the blocking Ogre gains anything.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$bears",
           "$gob"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "bob",
       "do": {
         "Block": {
           "$ogre": [
             "$bears"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$rf",
           "mana": [
             "$m1",
             "$m2",
             "$m3"
-          ]
+          ],
+          "object": "$rf"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
-      "check": {
-        "PowerToughness": {
-          "object": "$bears",
-          "power": 3,
-          "toughness": 2
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
-      "check": {
-        "Keywords": {
-          "object": "$gob",
-          "keyword": {
-            "type": "FirstStrike"
-          },
-          "count": 1
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$giant",
           "power": 3,
           "toughness": 3
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "$giant",
+          "count": 0,
           "keyword": {
             "type": "FirstStrike"
           },
-          "count": 0
+          "object": "$giant"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
       "check": {
         "Keywords": {
-          "object": "$ogre",
+          "count": 0,
           "keyword": {
             "type": "FirstStrike"
           },
-          "count": 0
+          "object": "$ogre"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 18
+          "life": 18,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Grizzly Bears",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Graveyard",
           "card": "Gray Ogre",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
+          "power": 3,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "FirstStrike"
+          },
+          "object": "$gob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     }
   ]
 }

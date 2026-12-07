@@ -1,12 +1,8 @@
 {
-  "description": "CR 122.1a / 508.1k: Choking Fumes puts a -1/-1 counter on each attacking creature, and on no creature that is not attacking",
-  "note": "Alice attacks with Craw Wurm and Grizzly Bears and keeps Hill Giant home; bob casts the Fumes after attacks with his own Savannah Lions untapped, which a counter would kill.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Craw Wurm",
@@ -48,10 +44,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Plains",
@@ -101,95 +97,99 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 122.1a / 508.1k: Choking Fumes puts a -1/-1 counter on each attacking creature, and on no creature that is not attacking",
+  "note": "Alice attacks with Craw Wurm and Grizzly Bears and keeps Hill Giant home; bob casts the Fumes after attacks with his own Savannah Lions untapped, which a counter would kill.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$wurm",
           "$bears"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "do": {
         "Cast": {
-          "object": "$cf",
           "mana": [
             "$p1",
             "$p2",
             "$p3"
-          ]
+          ],
+          "object": "$cf"
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "check": {
         "PowerToughness": {
           "object": "$wurm",
           "power": 5,
           "toughness": 3
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "check": {
         "Counters": {
-          "object": "$bears",
+          "count": 1,
           "kind": {
             "type": "MinusOneMinusOne"
           },
-          "count": 1
+          "object": "$bears"
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "check": {
         "Counters": {
-          "object": "$giant",
+          "count": 0,
           "kind": {
             "type": "MinusOneMinusOne"
           },
-          "count": 0
+          "object": "$giant"
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Savannah Lions",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     }
   ]
 }

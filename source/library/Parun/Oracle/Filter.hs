@@ -362,6 +362,22 @@ cardTypeWord t = Text.pack $ case t of
   CardType.Sorcery -> "Sorcery"
   CardType.Vanguard -> "Vanguard"
 
+-- | Colours in the order a mana cost writes them: the one turn of the colour
+-- wheel (white, blue, black, red, green) spanning the fewest steps, "green
+-- and white" but "white and black". A set no one turn spans most tightly is
+-- not ordered here.
+colorOrder :: [Color.Color] -> Maybe [Color.Color]
+colorOrder cs =
+  let wheel = List.sort cs
+      turns = fmap (\i -> drop i wheel <> take i wheel) [0 .. length wheel - 1]
+      span' turn = case (turn, reverse turn) of
+        (first : _, final : _) -> mod (fromEnum final - fromEnum first) 5
+        _ -> 0
+   in case filter ((== minimum (fmap span' turns)) . span') turns of
+        [turn] -> Just turn
+        [] -> Just []
+        _ -> Nothing
+
 -- | A colour's name, as an adjective.
 color :: Color.Color -> Text.Text
 color = Text.toLower . colorWord
