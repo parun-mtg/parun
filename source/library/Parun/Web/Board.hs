@@ -320,13 +320,15 @@ seatHead naming marks board own s =
           identity = case seat marks pid of
             Just cue -> Element.button (["who"] <> Card.marks cue) (Card.tap cue) [Element.el "span" ["seat-name"] [] [Element.text label], lifeBox]
             Nothing -> Element.el "div" ["who"] [] [Element.el "span" ["seat-name"] [] [Element.text label], lifeBox]
-          chipOf cls k v tip =
+          chipWith extra cls k v tip =
             Element.el
               "span"
               ["count", cls]
-              [Element.attr "title" (Text.pack tip)]
+              (Element.attr "title" (Text.pack tip) : extra)
               ([Element.el "span" ["k"] [] k] <> (Monad.guard (not (null v)) *> [Element.string v]))
-          chip cls = chipOf cls . pure . Element.string
+          chip cls = chipWith [] cls . pure . Element.string
+          -- A hidden zone's chip, which names its traffic (Card.traffic).
+          zoneChip z = chipWith (Card.traffic board pid z) "zone" . zoneLabel z
           counterWord = Text.unpack . Oracle.Cost.playerCounterWord
           -- CR 903.10a: the combat damage each commander has dealt the seat, in
           -- one quiet chip by the most any one has dealt, opening to each by its
@@ -408,12 +410,12 @@ seatHead naming marks board own s =
                   []
                   ( holding
                       <> commanderDamage
-                      <> [ chipOf "zone" (zoneLabel Zone.Hand "Hand") (show (SeatView.handSize s)) "Cards in hand",
-                           chipOf "zone" (zoneLabel Zone.Library "Library") (show (SeatView.librarySize s)) "Cards in library"
+                      <> [ zoneChip Zone.Hand "Hand" (show (SeatView.handSize s)) "Cards in hand",
+                           zoneChip Zone.Library "Library" (show (SeatView.librarySize s)) "Cards in library"
                          ]
-                      <> pile naming marks board Zone.Graveyard "Graveyard" (SeatView.graveyard s)
-                      <> pile naming marks board Zone.Exile "Exile" (SeatView.exile s)
-                      <> pile naming marks board Zone.Ante "Ante" (SeatView.ante s)
+                      <> pile naming marks board pid Zone.Graveyard "Graveyard" (SeatView.graveyard s)
+                      <> pile naming marks board pid Zone.Exile "Exile" (SeatView.exile s)
+                      <> pile naming marks board pid Zone.Ante "Ante" (SeatView.ante s)
                       <> designations
                   )
               ]
@@ -450,17 +452,17 @@ zoneLabel z title = case Icon.zoneIcon z of
   Just glyph -> [Icon.icon [] glyph, Element.el "span" ["sr-only"] [] [Element.string title]]
   Nothing -> [Element.string title]
 
--- | A public pile, a chip by its name and count opening to its cards;
--- nothing while it is empty.
-pile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> Zone.Zone -> String -> [ObjectView.ObjectView] -> [Html.Html msg]
-pile naming marks board z title objects = case objects of
+-- | A public pile, a chip by its name and count opening to its cards, its
+-- summary naming its traffic (Card.traffic); nothing while it is empty.
+pile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> String -> [ObjectView.ObjectView] -> [Html.Html msg]
+pile naming marks board pid z title objects = case objects of
   [] -> []
   _ ->
     [ Element.el
         "details"
         ["count", "zone", "pile"]
         []
-        [ Element.el "summary" [] [Element.attr "title" (Text.pack title)] [Element.el "span" ["k"] [] (zoneLabel z title), Element.string (show (length objects))],
+        [ Element.el "summary" [] (Element.attr "title" (Text.pack title) : Card.traffic board pid z) [Element.el "span" ["k"] [] (zoneLabel z title), Element.string (show (length objects))],
           Element.keyed "div" ["pile-cards"] [] (fmap (\o -> (key o, Card.tile naming board (object marks o) o)) (reverse objects))
         ]
     ]

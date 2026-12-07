@@ -308,11 +308,14 @@ function idle() {
 // the lift it has (a hand's playable tile). The keyed patches keep a tile's
 // node while it stays in its zone. One that changes zones is a new node,
 // whose data-from names the object it was (Parun.Web.Card.identity): it
-// slides from where that object's tile was, over the board, and one with
-// nowhere to slide from enters instead (style.css's enter). A group (a
-// pile, or a permanent and its attachments) slides as one: a tapped pile
-// turns as a group, and a tile's translate inside it would run along the
-// turn.
+// slides from where that object's tile was, over the board, morphing from
+// its size as a ghost of the old tile fades into its own, or grows from
+// the zone chip whose data-gave names it (Parun.Web.Card.traffic). One
+// with neither enters instead (style.css's enter). A tile that leaves for a
+// zone chip's data-took flies there as a ghost, a copy outside the view's
+// paths (at), and fades. A group (a pile, or a permanent and its
+// attachments) slides as one: a tapped pile turns as a group, and a tile's
+// translate inside it would run along the turn.
 const slideMotion = matchMedia("(prefers-reduced-motion: no-preference)");
 const slideTiles = ".table .group, .table .card:not(.group > .card), .table .stack-item, .hand-cards > .card";
 const slides = new WeakMap();
@@ -323,7 +326,12 @@ function centre(element) {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
 
-// Each slidable tile's centre, and each object's by its id.
+// The chip whose list (data-took or data-gave) names the object.
+function chipNaming(list, object) {
+  return root.firstChild?.querySelector?.(`[${list}~="${object}"]`) ?? null;
+}
+
+// Each slidable tile's centre, and each shown object's tile by its id.
 function tilePlaces() {
   const tiles = new Map();
   const objects = new Map();
@@ -334,7 +342,7 @@ function tilePlaces() {
   }
   for (const element of root.querySelectorAll("[data-object]")) {
     const place = centre(element);
-    if (place) objects.set(element.dataset.object, place);
+    if (place) objects.set(element.dataset.object, { element, place, width: element.offsetWidth, height: element.offsetHeight });
   }
   return { tiles, objects };
 }
@@ -343,18 +351,31 @@ function slide({ tiles, objects }) {
   if (objects.size === 0) return;
   const kept = [];
   const moved = [];
+  // A new tile's object, slid as the tile: from the object it was, else
+  // from the chip that gave it.
+  const arrive = (tile, object) => {
+    if (!object || objects.has(object.dataset.object)) return;
+    const was = object.dataset.from && objects.get(object.dataset.from);
+    if (was) {
+      moved.push([tile, was.place, object, "tile", was]);
+      return;
+    }
+    const chip = chipNaming("data-gave", object.dataset.object);
+    const place = chip && centre(chip);
+    if (place) moved.push([tile, place, object, "chip"]);
+  };
   for (const tile of root.querySelectorAll(slideTiles)) {
-    if (tiles.has(tile)) {
-      kept.push([tile, tiles.get(tile), tile, false]);
+    if (!tiles.has(tile)) {
+      arrive(tile, tile.matches("[data-object]") ? tile : tile.querySelector(":scope > [data-object]"));
       continue;
     }
-    const object = tile.matches("[data-from]") ? tile : tile.querySelector(":scope > [data-from]");
-    const was = object && objects.get(object.dataset.from);
-    if (was && !objects.has(object.dataset.object)) moved.push([tile, was, object, true]);
+    kept.push([tile, tiles.get(tile), tile, null]);
+    // An attachment arriving under a host that stays slides by itself.
+    if (tile.matches(".group")) for (const rider of tile.querySelectorAll(":scope > .card + .card")) arrive(rider, rider);
   }
   for (const [tile] of kept) slides.get(tile)?.cancel();
   const moves = [];
-  for (const [tile, was, object, across] of [...kept, ...moved]) {
+  for (const [tile, was, object, across, old] of [...kept, ...moved]) {
     const now = centre(object);
     if (!now) continue;
     const dx = was.x - now.x;
@@ -362,15 +383,64 @@ function slide({ tiles, objects }) {
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
     const lift = getComputedStyle(tile).translate;
     const [x = "0px", y = "0px"] = lift === "none" ? [] : lift.split(" ");
-    moves.push([tile, x, y, dx, dy, across]);
+    moves.push([tile, x, y, dx, dy, across, old, now, object]);
   }
-  for (const [tile, x, y, dx, dy, across] of moves) {
+  for (const [tile, x, y, dx, dy, across, old, now, object] of moves) {
     if (across) for (const entrance of tile.getAnimations({ subtree: true })) if (entrance.animationName === "enter") entrance.cancel();
     const from = { translate: `calc(${x} + ${dx}px) calc(${y} + ${dy}px)` };
     const to = { translate: `${x} ${y}` };
     if (across) from.zIndex = to.zIndex = 10;
+    if (across === "chip") from.scale = "0.3";
+    if (across === "tile") {
+      const width = object.offsetWidth;
+      const height = object.offsetHeight;
+      if (width > 0 && height > 0) {
+        from.scale = `${old.width / width} ${old.height / height}`;
+        from.opacity = 0;
+        to.scale = "1";
+        to.opacity = 1;
+        fly(old.element, old.place, old.width, old.height, now, `${width / old.width} ${height / old.height}`);
+      }
+    }
     slides.set(tile, tile.animate([from, to], { duration: across ? 350 : 250, easing: "ease" }));
   }
+  // A tile gone for a zone chip, its object no tile's data-from, flies to
+  // the chip.
+  const landed = new Set(Array.from(root.querySelectorAll("[data-from]"), (element) => element.dataset.from));
+  for (const [id, { element, place, width, height }] of objects) {
+    if (element.isConnected || landed.has(id) || !element.matches(".card, .stack-item")) continue;
+    const chip = chipNaming("data-took", id);
+    const target = chip && centre(chip);
+    if (target) fly(element, place, width, height, target, "0.3", "ease-in");
+  }
+}
+
+// A ghost of the tile flying from its place to the target, scaled there
+// and faded out.
+function fly(element, place, width, height, target, scale, easing = "ease") {
+  const ghost = element.cloneNode(true);
+  for (const tagged of [ghost, ...ghost.querySelectorAll("[data-object]")]) {
+    tagged.removeAttribute("data-object");
+    tagged.removeAttribute("data-from");
+  }
+  ghost.classList.add("ghost");
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.inert = true;
+  Object.assign(ghost.style, { left: `${place.x - width / 2}px`, top: `${place.y - height / 2}px`, width: `${width}px`, height: `${height}px` });
+  root.append(ghost);
+  const dx = target.x - place.x;
+  const dy = target.y - place.y;
+  const flight = ghost.animate(
+    [
+      { translate: "0 0", scale: "1", opacity: 1 },
+      { translate: `${dx}px ${dy}px`, scale, opacity: 0 },
+    ],
+    { duration: 350, easing },
+  );
+  flight.finished.then(
+    () => ghost.remove(),
+    () => ghost.remove(),
+  );
 }
 
 function apply(json) {

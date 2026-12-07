@@ -3387,6 +3387,17 @@ details.pile[open] {
   animation: enter 0.25s ease-out;
 }
 
+/* A tile flying to the zone chip it left for (page.js's fly), fixed where
+   the tile was, over everything, and gone once it lands. */
+#app button.ghost {
+  position: fixed;
+  z-index: 20;
+  /* Over a tapped tile's room (--tap-room) and a group's place in it. */
+  margin: 0 !important;
+  pointer-events: none;
+  animation: none;
+}
+
 /* Entrances move but never fade, so a page whose animations are held (a
    background tab) still shows everything. */
 @keyframes enter {

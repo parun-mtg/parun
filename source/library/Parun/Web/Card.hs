@@ -51,6 +51,7 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
@@ -63,6 +64,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Element as Element
@@ -127,6 +129,27 @@ movedFrom view oid =
         GameEvent.Moved m | ZoneChange.object (Moved.change m) == oid -> Just (ZoneChange.departed (Moved.change m))
         _ -> Nothing
    in Maybe.listToMaybe (Maybe.mapMaybe departed (PlayerView.witnessed view <> PlayerView.witnessedLastTurn view))
+
+-- | A zone chip's traffic, as page.js reads it: the objects that witnessed
+-- moves into the seat's zone left behind (data-took), and those that moves
+-- out of it made (data-gave).
+traffic :: PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> [Attribute.Attribute msg]
+traffic view pid z =
+  let (took, gave) = zoneTraffic view pid z
+      number = Text.pack . show . ObjectId.unwrap
+      listed name oids = Monad.guard (not (null oids)) *> [Element.attr name (Text.unwords (fmap number oids))]
+   in listed "data-took" took <> listed "data-gave" gave
+
+-- | The objects that witnessed moves into the seat's zone this turn or last
+-- left behind, and those that moves out of it made (CR 400.7), by the
+-- arrival's owner, whose zone it is (CR 400.3).
+zoneTraffic :: PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> ([ObjectId.ObjectId], [ObjectId.ObjectId])
+zoneTraffic view pid z =
+  let change logged = case LoggedEvent.event logged of
+        GameEvent.Moved m | fmap ObjectSnapshot.owner (Moved.arrived m) == Just pid -> Just (Moved.change m)
+        _ -> Nothing
+      changes = Maybe.mapMaybe change (PlayerView.witnessed view <> PlayerView.witnessedLastTurn view)
+   in (fmap ZoneChange.departed (filter ((== z) . ZoneChange.to) changes), fmap ZoneChange.object (filter ((== z) . ZoneChange.from) changes))
 
 -- | Whether the object attacks or blocks (CR 508.1, 509.1).
 combat :: PlayerView.PlayerView -> ObjectView.ObjectView -> [String]
