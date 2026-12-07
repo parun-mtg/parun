@@ -319,6 +319,17 @@ function idle() {
 const slideMotion = matchMedia("(prefers-reduced-motion: no-preference)");
 const slideTiles = ".table .group, .table .card:not(.group > .card), .table .stack-item, .hand-cards > .card";
 const slides = new WeakMap();
+// Weight: a move starts fast and settles (style.css's --settle), a card
+// landing on the battlefield carries a little past and back, its size and
+// fade settling without it (an overshoot there squashes it), a ghost
+// gathers speed into its chip, and a longer trip takes longer, within
+// bounds.
+const settle = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+const landing = "cubic-bezier(0.3, 1.15, 0.55, 1)";
+const gather = "cubic-bezier(0.5, 0, 0.8, 0.4)";
+function travel(dx, dy, shortest, longest) {
+  return Math.round(Math.min(longest, shortest + Math.hypot(dx, dy) * 0.3));
+}
 
 function centre(element) {
   const rect = element.getBoundingClientRect();
@@ -386,6 +397,8 @@ function slide({ tiles, objects }) {
     moves.push([tile, x, y, dx, dy, across, old, now, object]);
   }
   for (const [tile, x, y, dx, dy, across, old, now, object] of moves) {
+    const duration = across ? travel(dx, dy, 260, 460) : travel(dx, dy, 140, 320);
+    const easing = across && tile.closest(".battlefield") ? landing : settle;
     if (across) for (const entrance of tile.getAnimations({ subtree: true })) if (entrance.animationName === "enter") entrance.cancel();
     const from = { translate: `calc(${x} + ${dx}px) calc(${y} + ${dy}px)` };
     const to = { translate: `${x} ${y}` };
@@ -399,10 +412,17 @@ function slide({ tiles, objects }) {
         from.opacity = 0;
         to.scale = "1";
         to.opacity = 1;
-        fly(old.element, old.place, old.width, old.height, now, `${width / old.width} ${height / old.height}`);
+        fly(old.element, old.place, old.width, old.height, now, { scale: `${width / old.width} ${height / old.height}`, duration, easing: settle });
       }
     }
-    slides.set(tile, tile.animate([from, to], { duration: across ? 350 : 250, easing: "ease" }));
+    // The position on its own easing; the size and the fade on settle.
+    const { scale: fromScale, opacity: fromOpacity, ...fromPlace } = from;
+    const { scale: toScale, opacity: toOpacity, ...toPlace } = to;
+    slides.set(tile, tile.animate([fromPlace, toPlace], { duration, easing }));
+    if (fromScale !== undefined || fromOpacity !== undefined) {
+      const shape = (scale, opacity) => ({ ...(scale !== undefined && { scale }), ...(opacity !== undefined && { opacity }) });
+      tile.animate([shape(fromScale, fromOpacity), shape(toScale ?? "1", toOpacity ?? 1)], { duration, easing: settle });
+    }
   }
   // A tile gone for a zone chip, its object no tile's data-from, flies to
   // the chip.
@@ -411,13 +431,13 @@ function slide({ tiles, objects }) {
     if (element.isConnected || landed.has(id) || !element.matches(".card, .stack-item")) continue;
     const chip = chipNaming("data-took", id);
     const target = chip && centre(chip);
-    if (target) fly(element, place, width, height, target, "0.3", "ease-in");
+    if (target) fly(element, place, width, height, target, { scale: "0.3", duration: travel(target.x - place.x, target.y - place.y, 220, 380), easing: gather });
   }
 }
 
 // A ghost of the tile flying from its place to the target, scaled there
-// and faded out.
-function fly(element, place, width, height, target, scale, easing = "ease") {
+// and faded out, in the time and the easing given.
+function fly(element, place, width, height, target, { scale, duration, easing }) {
   const ghost = element.cloneNode(true);
   for (const tagged of [ghost, ...ghost.querySelectorAll("[data-object]")]) {
     tagged.removeAttribute("data-object");
@@ -435,7 +455,7 @@ function fly(element, place, width, height, target, scale, easing = "ease") {
       { translate: "0 0", scale: "1", opacity: 1 },
       { translate: `${dx}px ${dy}px`, scale, opacity: 0 },
     ],
-    { duration: 350, easing },
+    { duration, easing },
   );
   flight.finished.then(
     () => ghost.remove(),

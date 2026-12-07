@@ -102,6 +102,8 @@
      clear of an upright neighbour. Two tapped neighbours turn in parallel,
      so their edges stay apart. */
   --tap-turn: 14deg;
+  /* A move that starts fast and settles (page.js's settle). */
+  --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --tap-room: max(0px, calc((var(--card-h-size) * sin(var(--tap-turn)) - var(--card-w-size) * (1 - cos(var(--tap-turn))) - var(--gap)) / 2));
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   font-size: 15px;
@@ -3010,8 +3012,8 @@ details.pile[open] {
   flex-direction: column;
   /* A tapped pile turns as one (#app button.card's tap transition). */
   transition:
-    rotate 0.25s ease,
-    margin 0.25s ease;
+    rotate 0.25s var(--settle),
+    margin 0.25s var(--settle);
 }
 
 /* Phased out (CR 702.26b) and the command zone (CR 408): rows apart from
@@ -3380,8 +3382,8 @@ details.pile[open] {
   /* Rotate and margin ease a tap and an untap (.tapped). */
   transition:
     transform 0.2s ease,
-    rotate 0.25s ease,
-    margin 0.25s ease,
+    rotate 0.25s var(--settle),
+    margin 0.25s var(--settle),
     opacity 0.2s ease,
     box-shadow 0.15s ease;
   animation: enter 0.25s ease-out;
