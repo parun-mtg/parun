@@ -1740,18 +1740,18 @@ hostRelatesToBoundOffends card =
 
 -- How many CR 301.5a "attached to that creature" atoms this card carries in a
 -- mode's target slot, the position a joint check stands behind, or in an
--- amount a resolution reads or a search's filter, where
+-- amount a resolution reads, a search's filter or an effect's ObjectRef, where
 -- Resolve.Slots.effectContext keys slotControllers by every bound slot, a
 -- player's included (Curse of Surveillance's and Curse of Thirst's "Curses
 -- attached to that player", Curse of Misfortunes' "a Curse attached to
--- enchanted player"); and how many
--- anywhere else.
+-- enchanted player", Witchbane Orb's "all Curses attached to you"); and how
+-- many anywhere else.
 -- The second number is the offence: elsewhere the atom's unanswered slot is a
--- silent True (Parun.Engine.Filter.attachedAnchored). An effect's object says
--- it with ObjectRef.AttachedToBound.
+-- silent True (Parun.Engine.Filter.attachedAnchored). An effect's object
+-- attached to an OBJECT a slot holds says it with ObjectRef.AttachedToBound.
 attachedToBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 attachedToBoundCounts card =
-  let total wanted = sum (fmap (\(_, f) -> attachedToBoundAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.ResolutionAmountFramed, CardSpec.SearchFramed] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> attachedToBoundAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.ResolutionAmountFramed, CardSpec.SearchFramed, CardSpec.SourceHostFramed] == wanted) (CardSpec.surveyedFilters card)))
    in (total True, total False)
 
 attachedToBoundAtoms :: Value.Value -> Int
@@ -2822,7 +2822,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (controllerRelatesToBoundOffends (CardSpec.survey (S.combinedFace piker)))) "where the ungrafted card is accepted"
   -- CR 301.5a's Filter.IsAttachedTo at Bound, vacuously TRUE at an unanswered
   -- slot for ControllerRelatesToBound's reason above. See attachedToBoundOffends.
-  Spec.it s "CR 301.5a no card asks IsAttachedTo at a bound slot outside a target slot, a resolution's amount or a search's filter" $ do
+  Spec.it s "CR 301.5a no card asks IsAttachedTo at a bound slot outside a target slot, a resolution's amount, a search's filter or an effect's object" $ do
     let offenders = fmap fst (filter (any attachedToBoundOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only in an admitted position" (fmap (S.nameOf . Printing.card) offenders) []
     assertAuthors
@@ -2834,7 +2834,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ ("Curse of Surveillance", 1), -- its draw amount
         ("Curse of Thirst", 1), -- its damage amount
         ("Fiery Annihilation", 1), -- its second target slot
-        ("Curse of Misfortunes", 1) -- its search's filter, at AnyPermanent
+        ("Curse of Misfortunes", 1), -- its search's filter, at AnyPermanent
+        ("Witchbane Orb", 1) -- its Destroy's EachMatching
       ]
     piker <- S.printingOf s registry "Goblin Piker"
     let atom = Filter.Type.IsAttachedTo (Anchor.Bound Nothing (SlotName.MkSlotName (Text.pack "from")))
