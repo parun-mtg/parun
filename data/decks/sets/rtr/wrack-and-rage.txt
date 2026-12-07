@@ -1,0 +1,31 @@
+Name: Wrack and Rage
+
+1 Dragonskull Summit
+13 Mountain
+2 Rakdos Guildgate
+8 Swamp
+2 Brimstone Volley
+1 Devil's Play
+2 Hellhole Flailer
+3 Knight of Infamy
+2 Lightning Mauler
+1 Mizzium Mortars
+1 Nightbird's Clutches
+4 Pillar of Flame
+4 Rakdos Cackler
+1 Rakdos Charm
+4 Rakdos Shred-Freak
+3 Rix Maadi Guildmage
+4 Searing Spear
+2 Stonewright
+2 Stromkirk Noble
+
+Sideboard
+2 Brimstone Volley
+3 Duress
+2 Electrickery
+2 Faithless Looting
+1 Grafdigger's Cage
+2 Murder
+2 Ultimate Price
+1 Vexing Devil

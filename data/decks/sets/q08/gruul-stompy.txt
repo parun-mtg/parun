@@ -1,0 +1,24 @@
+Name: Gruul Stompy
+
+9 Forest
+4 Karplusan Forest
+7 Mountain
+4 Rockfall Vale
+1 Stomping Ground
+3 Abrade
+4 Bonecrusher Giant // Stomp
+2 Chandra, Torch of Defiance
+4 Elvish Mystic
+4 Glorybringer
+4 Llanowar Elves
+4 Lovestruck Beast // Heart's Desire
+4 Mizzium Mortars
+2 Questing Beast
+4 Scavenging Ooze
+
+Sideboard
+1 Abrade
+4 Cindervines
+4 Flame-Blessed Bolt
+3 Rending Volley
+3 Shifting Ceratops

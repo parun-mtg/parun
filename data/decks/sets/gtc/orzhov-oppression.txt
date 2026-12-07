@@ -1,0 +1,30 @@
+Name: Orzhov Oppression
+
+1 Orzhov Guildgate
+12 Plains
+13 Swamp
+2 Angelic Edict
+2 Basilica Guards
+3 Basilica Screecher
+1 Blood Reckoning
+2 Dying Wish
+1 Executioner's Swing
+1 Gift of Orzhova
+1 Guardian Lions
+1 High Priest of Penance
+1 Jayemdae Tome
+2 Kingpin's Pet
+1 Knight of Obligation
+1 Murder
+1 One Thousand Lashes
+2 Orzhov Keyrune
+1 Purge the Profane
+1 Rain of Blades
+1 Shadow Alley Denizen
+2 Silvercoat Lion
+1 Smog Elemental
+2 Syndicate Enforcer
+1 Tormented Soul
+1 Treasury Thrull
+1 Vizkopa Guildmage
+1 Zombie Goliath

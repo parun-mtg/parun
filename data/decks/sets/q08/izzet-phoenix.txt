@@ -1,0 +1,29 @@
+Name: Izzet Phoenix
+
+6 Island
+4 Mountain
+4 Shivan Reef
+1 Steam Vents
+2 Sulfur Falls
+4 Temple of Epiphany
+2 Arclight Phoenix
+4 Chart a Course
+4 Consider
+4 Crackling Drake
+2 Expressive Iteration
+2 Fiery Impulse
+2 Flame-Blessed Bolt
+3 Izzet Charm
+3 Lightning Axe
+4 Opt
+3 Pieces of the Puzzle
+2 Thing in the Ice // Awoken Horror
+4 Treasure Cruise
+
+Sideboard
+3 Abrade
+1 Invasive Surgery
+2 Lava Coil
+4 Mystical Dispute
+3 Narset, Parter of Veils
+2 Sweltering Suns

@@ -1,0 +1,49 @@
+Name: Armed and Dangerous
+
+4 Blossoming Sands
+2 Evolving Wilds
+5 Forest
+2 Jungle Hollow
+6 Plains
+1 Sandsteppe Citadel
+2 Scoured Barrens
+3 Swamp
+1 Windswept Heath
+1 Abzan Ascendancy
+1 Anafenza, Kin-Tree Spirit
+1 Avatar of the Resolute
+2 Cached Defenses
+1 Citadel Castellan
+1 Citadel Siege
+1 Collected Company
+1 Consul's Lieutenant
+1 Dragon Hunter
+1 Dromoka Warrior
+1 Dromoka's Command
+1 Dromoka, the Eternal
+1 Feat of Resistance
+1 Honored Hierarch
+2 Incremental Growth
+1 Kytheon's Irregulars
+3 Lightwalker
+1 Outland Colossus
+2 Pacifism
+1 Seeker of the Way
+1 Siege Rhino
+1 Suspension Field
+2 Topan Freeblade
+2 Ultimate Price
+2 Undercity Troll
+1 Valorous Stance
+
+Sideboard
+1 Abzan Battle Priest
+2 Abzan Falconer
+1 Anointer of Champions
+1 Debilitating Injury
+2 Disowned Ancestor
+1 Elite Scaleguard
+2 Enshrouding Mist
+2 Epic Confrontation
+2 Mighty Leap
+1 Scale Blessing

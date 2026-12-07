@@ -1,0 +1,32 @@
+Name: Thrive and Thrash
+
+2 Evolving Wilds
+10 Forest
+6 Island
+1 Mountain
+4 Simic Guildgate
+2 Acidic Slime
+4 Arbor Elf
+3 Borderland Ranger
+1 Bramblecrush
+1 Deadeye Navigator
+1 Dungeon Geists
+4 Farseek
+2 Fog Bank
+2 Ground Assault
+1 Gruul Ragebeast
+2 Mist Raven
+1 Sphinx of Uthuun
+3 Strangleroot Geist
+1 Thragtusk
+3 Urban Evolution
+4 Verdant Haven
+1 Wolfir Silverheart
+1 Yeva, Nature's Herald
+
+Sideboard
+4 Dissipate
+4 Flames of the Firebrand
+2 Naturalize
+2 Negate
+3 Rancor

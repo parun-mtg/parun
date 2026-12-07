@@ -1,0 +1,25 @@
+Name: Awakening Earth
+
+1 Breeding Pool
+8 Forest
+9 Island
+4 Temple of Mystery
+4 Thornwood Falls
+4 Chemister's Insight
+4 Frilled Mystic
+4 Growth Spiral
+1 Hydroid Krasis
+2 Incubation Druid
+4 Maraleaf Pixie
+4 Mass Manipulation
+3 Nissa, Who Shakes the World
+4 Paradise Druid
+4 Voracious Hydra
+
+Sideboard
+3 Aether Gust
+3 Cerulean Drake
+2 Disdainful Stroke
+2 Healer of the Glade
+2 Negate
+3 Veil of Summer

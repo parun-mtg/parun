@@ -1,0 +1,29 @@
+Name: Final Adventure
+
+2 Castle Locthwain
+1 Fabled Passage
+7 Forest
+3 Jungle Hollow
+8 Swamp
+2 Temple of Malady
+2 Blacklance Paragon
+2 Disfigure
+4 Edgewall Innkeeper
+2 Find // Finality
+4 Foulmire Knight // Profane Insight
+2 Knight of the Ebon Legion
+4 Lovestruck Beast // Heart's Desire
+4 Lucky Clover
+2 Midnight Reaper
+2 Murderous Rider // Swift End
+4 Order of Midnight // Alter Fate
+4 Smitten Swordmaster // Curry Favor
+1 Vraska, Golgari Queen
+
+Sideboard
+1 Cling to Dust
+4 Duress
+2 Kraul Harpooner
+2 Massacre Girl
+4 Noxious Grasp
+2 Thrashing Brontodon

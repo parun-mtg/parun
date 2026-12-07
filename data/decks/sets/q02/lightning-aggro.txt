@@ -1,0 +1,21 @@
+Name: Lightning Aggro
+
+22 Mountain
+1 Banefire
+2 Experimental Frenzy
+4 Fanatical Firebrand
+4 Ghitu Lavarunner
+4 Goblin Chainwhirler
+2 Lava Coil
+4 Lightning Strike
+1 Rekindling Phoenix
+4 Runaway Steam-Kin
+4 Shock
+4 Viashino Pyromancer
+4 Wizard's Lightning
+
+Sideboard
+4 Diamond Mare
+3 Fiery Cannonade
+4 Fight with Fire
+4 Lightning Mare

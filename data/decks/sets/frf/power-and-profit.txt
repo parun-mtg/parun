@@ -1,0 +1,48 @@
+Name: Power and Profit
+
+2 Evolving Wilds
+8 Forest
+3 Island
+2 Jungle Hollow
+4 Opulent Palace
+5 Swamp
+2 Brain Maggot
+3 Commune with the Gods
+1 Courser of Kruphix
+1 Debilitating Injury
+1 Doomwake Giant
+1 Eidolon of Blossoms
+1 Font of Fertility
+1 Gurmag Angler
+1 Herald of Torment
+1 Hero's Downfall
+1 Merciless Executioner
+1 Monastery Siege
+2 Murderous Cut
+1 Necropolis Fiend
+2 Nemesis of Mortals
+1 Nighthowler
+3 Nyx Weaver
+1 Reaper of the Wilds
+4 Satyr Wayfinder
+1 Scuttling Doom Engine
+1 Sultai Ascendancy
+2 Sultai Charm
+2 Sultai Soothsayer
+1 Whip of Erebos
+
+Sideboard
+1 Annul
+1 Baleful Eidolon
+2 Dark Betrayal
+1 Dead Drop
+1 Defend the Hearth
+1 Despise
+1 Graverobber Spider
+1 Naturalize
+1 Neutralizing Blast
+1 Noble Quarry
+1 Plummet
+1 Reviving Melody
+1 Set Adrift
+1 Typhoid Rats
