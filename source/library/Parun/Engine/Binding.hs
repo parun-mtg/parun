@@ -2011,7 +2011,7 @@ oneBySlot = Map.mapMaybe onlyOne
 -- The ONE recipient a slot names, or Nothing when it names none or several. What
 -- every reader that can point at one object and no more asks of a slot -- CR
 -- 601.2c lets a slot hold several, and a reader that cannot take them must not
--- silently take one of them. Parun.Engine.Filter.slotOneObject states the same
+-- silently take one of them. Parun.Engine.Filter.soleInSlot states the same
 -- doctrine over a Filter.Context's whole slot.
 onlyOne :: Set.Set Recipient.Recipient -> Maybe Recipient.Recipient
 onlyOne rs = case Set.toList rs of
@@ -2066,7 +2066,7 @@ recipientsBySlot targets bindings =
 -- The objects each slot names, recipientsBySlot's object half: a slot naming
 -- none is absent, so `Map.member` and "names an object" are one question. A
 -- reader that can take no more than one narrows through
--- Parun.Engine.Filter.slotOneObject; IsBound and Count's OverBound take the set,
+-- Parun.Engine.Filter.soleInSlot; IsBound and Count's OverBound take the set,
 -- so Command the Dreadhorde's "those cards" is both of its targets.
 objectsBySlot :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId)
 objectsBySlot targets bindings = objectsOfSlots (recipientsBySlot targets bindings)

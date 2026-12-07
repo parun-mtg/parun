@@ -46,7 +46,7 @@ boundSlots = Const.getConst . overBoundSlots (Const.Const . Set.singleton)
 --
 -- ONE: the atom asks a single thing of the slot -- CR 208.1's toughness, CR
 -- 110.2's one controller or one player -- and answers nothing for a slot naming
--- several (Binding.onlyOne's doctrine; Parun.Engine.Filter.slotOneObject). MANY: the atom
+-- several (Binding.onlyOne's doctrine; Parun.Engine.Filter.soleInSlot). MANY: the atom
 -- takes the whole set the slot names (IsBound, Shares Name Bound and the rest).
 -- AMOUNT: the slot holds a number (Context's boundAmounts), never a recipient.
 overBoundSlotsWith :: (Applicative f) => (SlotArity.SlotArity -> SlotName.SlotName -> f SlotName.SlotName) -> Filter.Filter Keyword.Type.Keyword -> f (Filter.Filter Keyword.Type.Keyword)

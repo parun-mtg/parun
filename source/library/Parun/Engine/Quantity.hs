@@ -417,12 +417,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         --
         -- Nothing when the slot names no object. Filter.slotObjects is empty outside a
         -- resolution and omits an illegal slot (CR 608.2b) and a player recipient, and
-        -- Filter.slotOneObject declines a slot naming SEVERAL rather than picking one
+        -- Filter.soleInSlot declines a slot naming SEVERAL rather than picking one
         -- of them -- so the four cases collapse onto the one answer, unanswered, which
         -- every caller already treats as a no-op.
         --
         -- Terminating: the payload is a strictly smaller subterm.
-        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner) -> case Filter.slotOneObject slot context of
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner) -> case Filter.soleInSlot Filter.slotObjects slot context of
           Nothing -> Nothing
           Just oid -> evaluateAgainst viewOf context gs announcedOn (Just oid) (viewOf oid) inner
         -- CR 607.2a's other half of the AgainstSlot posture: a STATIC ability has no
@@ -1669,22 +1669,21 @@ substituteAnnouncedX n quantity = case quantity of
 
 -- QuantitySlot.slots split by WHICH HALF of the binding the read is of: the
 -- subset it reports that names an OBJECT. Exactly the AgainstSlot arms, which aim an inner
--- number at the object a slot names and reach Filter.slotOneObject to find it --
+-- number at the object a slot names and reach Filter.soleInSlot to find it --
 -- and that declines a slot naming several rather than picking one of them
 -- (Binding.onlyOne's doctrine), so such a read is damaged by a plural slot.
 --
 -- The difference from QuantitySlot.slots is the InSlot arm, which reads the
 -- slot's AMOUNT (Binding.amountOf, see evaluateAgainst above) and reaches
--- slotOneObject on no
--- road at all. Parun.Types.SlotName is one flat namespace, so a card MAY name an
--- amount slot what a plural target slot is named; classifying that read as a
--- singular OBJECT read is what would reject such a card for a reason that is not
--- about it; see #2774. Resolve.quantitySlots is where the two halves are rejoined,
+-- soleInSlot on no road at all. Parun.Types.SlotName is one flat namespace,
+-- so a card MAY name an amount slot what a plural target slot is named;
+-- classifying that read as a singular OBJECT read is what would reject such a
+-- card for a reason that is not about it; see #2774. Resolve.quantitySlots is where the two halves are rejoined,
 -- as presence for the D4 dataflow lint and arity for the count lint.
 --
 -- Parun.Engine.Children's slot visitor at SlotArity.One, which is the arity it
 -- reports AgainstSlot's slot at and no other slot's: WasBound names an object
--- slot too, but asks only whether it is bound and reaches slotOneObject on no
+-- slot too, but asks only whether it is bound and reaches soleInSlot on no
 -- road, so a plural slot does not damage it.
 objectSlots :: Quantity.Quantity -> Set.Set SlotName.SlotName
 objectSlots =

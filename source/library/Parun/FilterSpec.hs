@@ -1151,8 +1151,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- can point at one object and no more declines a group rather than taking
     -- whichever member sorts first.
     Spec.it s "CR 601.2c a singular reader takes the single binding and declines the group" $ do
-      Spec.assertEqWith s "the singleton is answerable" (Filter.slotOneObject slot (bound [7])) (Just (ObjectId.MkObjectId 7))
-      Spec.assertEqWith s "and the group is not" (Filter.slotOneObject slot (bound [6, 7, 8])) Nothing
+      Spec.assertEqWith s "the singleton is answerable" (Filter.soleInSlot Filter.slotObjects slot (bound [7])) (Just (ObjectId.MkObjectId 7))
+      Spec.assertEqWith s "and the group is not" (Filter.soleInSlot Filter.slotObjects slot (bound [6, 7, 8])) Nothing
 
   -- CR 110.2 across two of one announcement's targets. blackCreature is
   -- controlled by player 0 and owned by player 1, so a reading off the wrong field
