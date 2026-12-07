@@ -303,10 +303,276 @@ function idle() {
   for (const pending of root.querySelectorAll('button[aria-busy="true"]')) pending.removeAttribute("aria-busy");
 }
 
+// A tile a view moves slides from where it was (FLIP): its centre before
+// the patches, against its centre after, played back on `translate` over
+// the lift it has (a hand's playable tile). The keyed patches keep a tile's
+// node while it stays in its zone. One that changes zones is a new node,
+// whose data-from names the object it was (Parun.Web.Card.objectData): it
+// slides from where that object's tile was, over the board, morphing from
+// its size as a ghost of the old tile fades into its own, or grows from
+// the zone chip whose data-gave names it (Parun.Web.Card.traffic). One
+// with neither enters instead (style.css's enter). A tile that leaves for a
+// zone chip's data-took flies there as a ghost, a copy outside the view's
+// paths (at), and fades. A group (a pile, or a permanent and its
+// attachments) slides as one: a tapped pile turns as a group, and a tile's
+// translate inside it would run along the turn.
+const slideMotion = matchMedia("(prefers-reduced-motion: no-preference)");
+const slideTiles = ".table .group, .table .card:not(.group > .card), .table .stack-item, .hand-cards > .card";
+const slides = new WeakMap();
+// Weight: a move starts fast and settles (style.css's --settle), a card
+// landing on the battlefield carries a little past and back, its size and
+// fade settling without it (an overshoot there squashes it), a ghost
+// gathers speed into its chip, and a longer trip takes longer, within
+// bounds.
+const settle = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+const landing = "cubic-bezier(0.3, 1.15, 0.55, 1)";
+const gather = "cubic-bezier(0.5, 0, 0.8, 0.4)";
+function travel(dx, dy, shortest, longest) {
+  return Math.round(Math.min(longest, shortest + Math.hypot(dx, dy) * 0.3));
+}
+
+function centre(element) {
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return null;
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+}
+
+// The chip whose list (data-took or data-gave) names the object.
+function chipNaming(list, object) {
+  return root.firstChild?.querySelector?.(`[${list}~="${object}"]`) ?? null;
+}
+
+// Each slidable tile's centre, and each shown object's tile by its id.
+function tilePlaces() {
+  const tiles = new Map();
+  const objects = new Map();
+  if (!slideMotion.matches || document.hidden) return { tiles, objects };
+  for (const tile of root.querySelectorAll(slideTiles)) {
+    const place = centre(tile);
+    if (place) tiles.set(tile, place);
+  }
+  for (const element of root.querySelectorAll("[data-object]")) {
+    const place = centre(element);
+    if (place) objects.set(element.dataset.object, { element, place, width: element.offsetWidth, height: element.offsetHeight });
+  }
+  return { tiles, objects };
+}
+
+function slide({ tiles, objects }) {
+  if (objects.size === 0) return;
+  const kept = [];
+  const moved = [];
+  // A new tile's object, slid as the tile: from the object it was, else
+  // from the chip that gave it.
+  const arrive = (tile, object) => {
+    if (!object || objects.has(object.dataset.object)) return;
+    const was = object.dataset.from && objects.get(object.dataset.from);
+    if (was) {
+      moved.push([tile, was.place, object, "tile", was]);
+      return;
+    }
+    const chip = chipNaming("data-gave", object.dataset.object);
+    const place = chip && centre(chip);
+    if (place) moved.push([tile, place, object, "chip"]);
+  };
+  for (const tile of root.querySelectorAll(slideTiles)) {
+    if (!tiles.has(tile)) {
+      arrive(tile, tile.matches("[data-object]") ? tile : tile.querySelector(":scope > [data-object]"));
+      continue;
+    }
+    kept.push([tile, tiles.get(tile), tile, null]);
+    // An attachment arriving under a host that stays slides by itself.
+    if (tile.matches(".group")) for (const rider of tile.querySelectorAll(":scope > .card + .card")) arrive(rider, rider);
+  }
+  for (const [tile] of kept) slides.get(tile)?.cancel();
+  const moves = [];
+  for (const [tile, was, object, across, old] of [...kept, ...moved]) {
+    const now = centre(object);
+    if (!now) continue;
+    const dx = was.x - now.x;
+    const dy = was.y - now.y;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    const lift = getComputedStyle(tile).translate;
+    const [x = "0px", y = "0px"] = lift === "none" ? [] : lift.split(" ");
+    moves.push([tile, x, y, dx, dy, across, old, now, object]);
+  }
+  for (const [tile, x, y, dx, dy, across, old, now, object] of moves) {
+    const duration = across ? travel(dx, dy, 260, 460) : travel(dx, dy, 140, 320);
+    const easing = across && tile.closest(".battlefield") ? landing : settle;
+    if (across) for (const entrance of tile.getAnimations({ subtree: true })) if (entrance.animationName === "enter") entrance.cancel();
+    const from = { translate: `calc(${x} + ${dx}px) calc(${y} + ${dy}px)` };
+    const to = { translate: `${x} ${y}` };
+    if (across) from.zIndex = to.zIndex = 10;
+    if (across === "chip") from.scale = "0.3";
+    if (across === "tile") {
+      const width = object.offsetWidth;
+      const height = object.offsetHeight;
+      if (width > 0 && height > 0) {
+        from.scale = `${old.width / width} ${old.height / height}`;
+        from.opacity = 0;
+        to.scale = "1";
+        to.opacity = 1;
+        fly(old.element, old.place, old.width, old.height, now, { scale: `${width / old.width} ${height / old.height}`, duration, easing: settle });
+      }
+    }
+    // The position on its own easing; the size and the fade on settle.
+    const { scale: fromScale, opacity: fromOpacity, ...fromPlace } = from;
+    const { scale: toScale, opacity: toOpacity, ...toPlace } = to;
+    slides.set(tile, tile.animate([fromPlace, toPlace], { duration, easing }));
+    if (fromScale !== undefined || fromOpacity !== undefined) {
+      const shape = (scale, opacity) => ({ ...(scale !== undefined && { scale }), ...(opacity !== undefined && { opacity }) });
+      tile.animate([shape(fromScale, fromOpacity), shape(toScale ?? "1", toOpacity ?? 1)], { duration, easing: settle });
+    }
+  }
+  // A tile gone for a zone chip, its object no tile's data-from, flies to
+  // the chip.
+  const landed = new Set(Array.from(root.querySelectorAll("[data-from]"), (element) => element.dataset.from));
+  for (const [id, { element, place, width, height }] of objects) {
+    if (element.isConnected || landed.has(id) || !element.matches(".card, .stack-item")) continue;
+    const chip = chipNaming("data-took", id);
+    const target = chip && centre(chip);
+    if (target) fly(element, place, width, height, target, { scale: "0.3", duration: travel(target.x - place.x, target.y - place.y, 220, 380), easing: gather });
+  }
+}
+
+// A ghost of the tile flying from its place to the target, scaled there
+// and faded out, in the time and the easing given.
+function fly(element, place, width, height, target, { scale, duration, easing }) {
+  const ghost = element.cloneNode(true);
+  for (const tagged of [ghost, ...ghost.querySelectorAll("[data-object]")]) {
+    tagged.removeAttribute("data-object");
+    tagged.removeAttribute("data-from");
+  }
+  ghost.classList.add("ghost");
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.inert = true;
+  Object.assign(ghost.style, { left: `${place.x - width / 2}px`, top: `${place.y - height / 2}px`, width: `${width}px`, height: `${height}px` });
+  root.append(ghost);
+  const dx = target.x - place.x;
+  const dy = target.y - place.y;
+  const flight = ghost.animate(
+    [
+      { translate: "0 0", scale: "1", opacity: 1 },
+      { translate: `${dx}px ${dy}px`, scale, opacity: 0 },
+    ],
+    { duration, easing },
+  );
+  flight.finished.then(
+    () => ghost.remove(),
+    () => ghost.remove(),
+  );
+}
+
+// Arrows from each tile to what it targets, attacks or blocks
+// (Parun.Web.Card.objectData), drawn over the board in a layer outside the
+// view's paths (at), and redrawn while the board moves: through each
+// view's slides, and on a scroll or a resize.
+const pointerKinds = [
+  ["data-targets", "target"],
+  ["data-attacks", "attack"],
+  ["data-blocks", "block"],
+];
+let pointerLayer = null;
+let pointersUntil = 0;
+let pointerFrame = 0;
+
+// What a token names, shown: an object's tile, or the pile it is hidden
+// in, or a seat by its name and life.
+function pointerEnd(token) {
+  const scope = root.firstChild;
+  if (!scope?.querySelector) return null;
+  const element = token.startsWith("p") ? scope.querySelector(`[data-seat-life="${token.slice(1)}"]`)?.closest(".who") : scope.querySelector(`[data-object="${token}"]`);
+  if (!element) return null;
+  if (centre(element)) return element;
+  const pile = element.closest("details")?.querySelector(":scope > summary");
+  return pile && centre(pile) ? pile : null;
+}
+
+// Where the line from the rect's centre toward the point leaves the rect.
+function rectEdge(rect, toward) {
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const dx = toward.x - x;
+  const dy = toward.y - y;
+  const t = Math.min(dx === 0 ? 1 : rect.width / 2 / Math.abs(dx), dy === 0 ? 1 : rect.height / 2 / Math.abs(dy), 1);
+  return { x: x + dx * t, y: y + dy * t };
+}
+
+function pointerLayerFor() {
+  if (pointerLayer?.isConnected) return pointerLayer;
+  pointerLayer = document.createElementNS(svgNamespace, "svg");
+  pointerLayer.classList.add("pointers");
+  pointerLayer.setAttribute("aria-hidden", "true");
+  const defs = document.createElementNS(svgNamespace, "defs");
+  for (const [, kind] of pointerKinds) {
+    const marker = document.createElementNS(svgNamespace, "marker");
+    for (const [name, value] of Object.entries({ id: `pointer-${kind}`, class: kind, viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "4", markerHeight: "4", orient: "auto-start-reverse" })) marker.setAttribute(name, value);
+    const head = document.createElementNS(svgNamespace, "path");
+    head.setAttribute("d", "M0 0L10 5L0 10Z");
+    marker.append(head);
+    defs.append(marker);
+  }
+  pointerLayer.append(defs);
+  root.append(pointerLayer);
+  return pointerLayer;
+}
+
+function drawPointers() {
+  const scope = root.firstChild;
+  const lines = [];
+  if (scope?.querySelectorAll) {
+    for (const [attribute, kind] of pointerKinds) {
+      for (const source of scope.querySelectorAll(`[${attribute}]`)) {
+        if (!centre(source)) continue;
+        const from = source.getBoundingClientRect();
+        for (const token of source.getAttribute(attribute).split(" ")) {
+          const end = pointerEnd(token);
+          if (end && end !== source) lines.push([kind, from, end.getBoundingClientRect()]);
+        }
+      }
+    }
+  }
+  if (lines.length === 0) {
+    pointerLayer?.remove();
+    pointerLayer = null;
+    return;
+  }
+  const layer = pointerLayerFor();
+  for (const old of layer.querySelectorAll(":scope > path")) old.remove();
+  for (const [kind, from, to] of lines) {
+    const toCentre = { x: to.left + to.width / 2, y: to.top + to.height / 2 };
+    const fromCentre = { x: from.left + from.width / 2, y: from.top + from.height / 2 };
+    const a = rectEdge(from, toCentre);
+    const b = rectEdge(to, fromCentre);
+    // A gentle bow, to one side of the straight line.
+    const bow = 0.18;
+    const c = { x: (a.x + b.x) / 2 - (b.y - a.y) * bow, y: (a.y + b.y) / 2 + (b.x - a.x) * bow };
+    const path = document.createElementNS(svgNamespace, "path");
+    path.setAttribute("class", kind);
+    path.setAttribute("d", `M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`);
+    path.setAttribute("marker-end", `url(#pointer-${kind})`);
+    layer.append(path);
+  }
+}
+
+// Redraws the arrows every frame for a while (a view's slides), then once.
+function followPointers(milliseconds) {
+  pointersUntil = Math.max(pointersUntil, performance.now() + milliseconds);
+  if (pointerFrame) return;
+  const step = () => {
+    drawPointers();
+    pointerFrame = performance.now() < pointersUntil ? requestAnimationFrame(step) : 0;
+  };
+  pointerFrame = requestAnimationFrame(step);
+}
+addEventListener("resize", () => followPointers(0));
+addEventListener("scroll", () => followPointers(0), { capture: true, passive: true });
+
 function apply(json) {
   idle();
   const { version, patches } = JSON.parse(json);
   shownVersion = version;
+  const places = tilePlaces();
   const hadSheet = root.querySelector(".sheet-backdrop:not(.peek) .sheet") !== null;
   const before = lives();
   const docked = dockHeight();
@@ -352,6 +618,8 @@ function apply(json) {
   rekey();
   playOn();
   tickClocks();
+  slide(places);
+  followPointers(400);
   for (const element of arrived) {
     if (!element.isConnected) continue;
     if (element.hasAttribute("data-reveal")) element.scrollIntoView({ block: "nearest", behavior: "smooth" });

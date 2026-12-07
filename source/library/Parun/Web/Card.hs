@@ -32,6 +32,7 @@ import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -44,10 +45,14 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Defense as Defense
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Loyalty as Loyalty
+import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
@@ -60,6 +65,8 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
@@ -97,7 +104,7 @@ tile naming view cue o = case ObjectView.characteristics o of
              )
           <> (Monad.guard (not (null (targetedBy view (ObjectView.object o)))) *> ["targeted"])
       )
-      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> peeking cue)
+      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> peeking cue <> objectData view o)
       [ Element.el "span" ["top"] [] $ [Element.el "span" ["name"] [] [Element.text (Wording.nameOf view o)]] <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
         -- Every tile has the same lines, each empty or cut short rather than
         -- moved or wrapped, so a row of them is one height.
@@ -105,6 +112,65 @@ tile naming view cue o = case ObjectView.characteristics o of
         Element.el "span" ["keywords"] [] [Element.text (Text.intercalate (Text.pack ", ") (tileKeywords o))],
         Element.el "span" ["foot"] [] (states naming view o <> badges o <> stats o)
       ]
+
+-- | The tile's object and what page.js reads off it: the object it was
+-- before a move the seat witnessed (movedFrom), which it slides the tile
+-- from, and what it draws arrows to: what it targets (CR 115.1), attacks
+-- (CR 508.1b) or blocks (CR 509.1a), objects by id and players as "p" and
+-- their seat.
+objectData :: PlayerView.PlayerView -> ObjectView.ObjectView -> [Attribute.Attribute msg]
+objectData view o =
+  let oid = ObjectView.object o
+      number = Text.pack . show . ObjectId.unwrap
+      player = Text.pack . ('p' :) . show . PlayerId.unwrap
+      listed name tokens = Monad.guard (not (null tokens)) *> [Element.attr name (Text.unwords tokens)]
+      aim r = case r of
+        Recipient.ToCreature x -> [number x]
+        Recipient.ToPlaneswalker x -> [number x]
+        Recipient.ToBattle x -> [number x]
+        Recipient.ToObject x -> [number x]
+        Recipient.ToPlayer p -> [player p]
+        Recipient.ToPile _ -> []
+      attacked t = case t of
+        AttackTarget.OfPlayer p -> player p
+        AttackTarget.OfPlaneswalker x -> number x
+        AttackTarget.OfBattle x -> number x
+   in Element.attr "data-object" (number oid)
+        : foldMap (pure . Element.attr "data-from" . number) (movedFrom view oid)
+          <> listed "data-targets" (concatMap aim (ObjectView.targets o))
+          <> listed "data-attacks" (foldMap (pure . attacked) (Map.lookup oid (PlayerView.attackers view)))
+          <> listed "data-blocks" (fmap number (Map.keys (Map.filter (Set.member oid) (PlayerView.blockers view))))
+
+-- | The object a move this turn or last left behind as this one (CR 400.7),
+-- where the seat witnessed it: the move's first departure and first arrival,
+-- a meld's others unpaired.
+movedFrom :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId
+movedFrom view oid =
+  let departed logged = case LoggedEvent.event logged of
+        GameEvent.Moved m | ZoneChange.object (Moved.change m) == oid -> Just (ZoneChange.departed (Moved.change m))
+        _ -> Nothing
+   in Maybe.listToMaybe (Maybe.mapMaybe departed (PlayerView.witnessed view <> PlayerView.witnessedLastTurn view))
+
+-- | A zone chip's traffic, as page.js reads it: the objects that witnessed
+-- moves into the seat's zone left behind (data-took), and those that moves
+-- out of it made (data-gave).
+traffic :: PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> [Attribute.Attribute msg]
+traffic view pid z =
+  let (took, gave) = zoneTraffic view pid z
+      number = Text.pack . show . ObjectId.unwrap
+      listed name oids = Monad.guard (not (null oids)) *> [Element.attr name (Text.unwords (fmap number oids))]
+   in listed "data-took" took <> listed "data-gave" gave
+
+-- | The objects that witnessed moves into the seat's zone this turn or last
+-- left behind, and those that moves out of it made (CR 400.7), by the
+-- arrival's owner, whose zone it is (CR 400.3).
+zoneTraffic :: PlayerView.PlayerView -> PlayerId.PlayerId -> Zone.Zone -> ([ObjectId.ObjectId], [ObjectId.ObjectId])
+zoneTraffic view pid z =
+  let change logged = case LoggedEvent.event logged of
+        GameEvent.Moved m | fmap ObjectSnapshot.owner (Moved.arrived m) == Just pid -> Just (Moved.change m)
+        _ -> Nothing
+      changes = Maybe.mapMaybe change (PlayerView.witnessed view <> PlayerView.witnessedLastTurn view)
+   in (fmap ZoneChange.departed (filter ((== z) . ZoneChange.to) changes), fmap ZoneChange.object (filter ((== z) . ZoneChange.from) changes))
 
 -- | Whether the object attacks or blocks (CR 508.1, 509.1).
 combat :: PlayerView.PlayerView -> ObjectView.ObjectView -> [String]

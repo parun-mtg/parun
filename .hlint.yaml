@@ -3,7 +3,7 @@
   - default: false
   - name:
     - ApplicativeDo
-    - CPP # Parun.Entropy's per-platform source of random bytes
+    - CPP # the Wasm export, built on GHC 10 or 9.10 (source/web/Exports.hs)
     - FlexibleContexts
     - GADTs
     - RankNTypes

@@ -102,6 +102,8 @@
      clear of an upright neighbour. Two tapped neighbours turn in parallel,
      so their edges stay apart. */
   --tap-turn: 14deg;
+  /* A move that starts fast and settles (page.js's settle). */
+  --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --tap-room: max(0px, calc((var(--card-h-size) * sin(var(--tap-turn)) - var(--card-w-size) * (1 - cos(var(--tap-turn))) - var(--gap)) / 2));
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   font-size: 15px;
@@ -3008,6 +3010,10 @@ details.pile[open] {
 .group {
   display: flex;
   flex-direction: column;
+  /* A tapped pile turns as one (#app button.card's tap transition). */
+  transition:
+    rotate 0.25s var(--settle),
+    margin 0.25s var(--settle);
 }
 
 /* Phased out (CR 702.26b) and the command zone (CR 408): rows apart from
@@ -3373,11 +3379,73 @@ details.pile[open] {
   line-height: 1.2;
   cursor: pointer;
   box-shadow: var(--shadow);
+  /* Rotate and margin ease a tap and an untap (.tapped). */
   transition:
     transform 0.2s ease,
+    rotate 0.25s var(--settle),
+    margin 0.25s var(--settle),
     opacity 0.2s ease,
     box-shadow 0.15s ease;
   animation: enter 0.25s ease-out;
+}
+
+/* Arrows from a tile to what it targets, attacks or blocks (page.js's
+   drawPointers), over the board and under the bars and sheets. */
+#app > svg.pointers {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 30;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pointers path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.pointers marker path {
+  stroke: none;
+  opacity: 1;
+}
+
+.pointers .target {
+  stroke: var(--act);
+}
+
+.pointers marker.target path {
+  fill: var(--act);
+}
+
+.pointers .attack {
+  stroke: var(--danger);
+}
+
+.pointers marker.attack path {
+  fill: var(--danger);
+}
+
+.pointers .block {
+  stroke: var(--good);
+}
+
+.pointers marker.block path {
+  fill: var(--good);
+}
+
+/* A tile flying to the zone chip it left for (page.js's fly), fixed where
+   the tile was, over the board, and gone once it lands. */
+#app button.ghost {
+  position: fixed;
+  z-index: 20;
+  /* Over a tapped tile's room (--tap-room) and a group's place in it. */
+  margin: 0 !important;
+  pointer-events: none;
+  animation: none;
 }
 
 /* Entrances move but never fade, so a page whose animations are held (a
