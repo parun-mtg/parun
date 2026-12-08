@@ -105,6 +105,7 @@
         }
       ],
       "name": "Tideforce Elemental",
+      "oracleText": "{U}, {T}: You may tap or untap another target creature.\nLandfall — Whenever a land you control enters, you may untap this creature.",
       "power": {
         "type": "Literal",
         "value": 2

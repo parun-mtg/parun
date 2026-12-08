@@ -54,6 +54,7 @@
         }
       ],
       "name": "Walking Atlas",
+      "oracleText": "{T}: You may put a land card from your hand onto the battlefield.",
       "power": {
         "type": "Literal",
         "value": 1

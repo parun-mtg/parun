@@ -133,8 +133,8 @@
                             "type": "Colors",
                             "value": {
                               "colors": [
-                                "Green",
-                                "White"
+                                "White",
+                                "Green"
                               ],
                               "mode": "Replace"
                             }
@@ -197,7 +197,7 @@
         }
       ],
       "name": "Stirring Wildwood",
-      "oracleText": "This land enters tapped.\n{T}: Add {G} or {U}.\n{2}{G}{U}: Until end of turn, this land becomes a 3/3 green and blue Elemental creature with hexproof. It's still a land.",
+      "oracleText": "This land enters tapped.\n{T}: Add {G} or {W}.\n{1}{G}{W}: Until end of turn, this land becomes a 3/4 green and white Elemental creature with reach. It's still a land.",
       "replacementEffects": [
         {
           "effect": {

@@ -15,6 +15,7 @@
         }
       ],
       "name": "Tuktuk Scrapper",
+      "oracleText": "Whenever this creature or another Ally you control enters, you may destroy target artifact. If that artifact is put into a graveyard this way, this creature deals damage to that artifact's controller equal to the number of Allies you control.",
       "power": {
         "type": "Literal",
         "value": 2

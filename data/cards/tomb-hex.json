@@ -15,6 +15,7 @@
         }
       ],
       "name": "Tomb Hex",
+      "oracleText": "Target creature gets -2/-2 until end of turn.\nLandfall — If you had a land enter the battlefield under your control this turn, that creature gets -4/-4 until end of turn instead.",
       "spell": {
         "modes": [
           {
