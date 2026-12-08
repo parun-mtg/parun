@@ -786,7 +786,8 @@ enters context board gs bearer you t event =
 --   that left in the same event is still on it. CR 801.11 cuts the pool to the
 --   range of influence of the bearer's controller first, as a target slot's
 --   is. An event no board was filed before matches nothing. Either way the
---   bearer's host (Filter.IsHostOfSource) is the one it had on `before`.
+--   bearer's host (Filter.IsHostOfSource) is the one it had on `before`, and
+--   only if it was a creature there.
 -- - Attached reads the departed host's own record of what was attached to it
 --   (LastKnown.attached), filed from the pre-move board: CR 704.5m buries an
 --   Aura and CR 704.5n unattaches an Equipment in the same SBA batch, so the
@@ -818,8 +819,16 @@ leaves bindings context before gs bearer you t event =
           && (PlayerRelation.perspectiveFree owner || maybe False (PlayerRelation.holds (Game.teams gs) owner you) (Game.ownerWithLastKnown departed gs))
       -- CR 603.10a: the bearer's host as the event found it, which CR 704.5n
       -- has since unattached it from (Unscythe, Killer of Kings' "equipped
-      -- creature"). Its scenarios under data/scenarios prove it.
-      lookedBack = maybe context (\filed -> context {Filter.sourceAttachedTo = Game.hostWithLastKnown bearer filed}) before
+      -- creature"). CR 301.5a names only a creature on that board: a host
+      -- that left in an earlier event (a new object, CR 400.7, whose old id
+      -- projects nothing) or stopped being a creature is none. Its scenarios
+      -- under data/scenarios prove it.
+      --
+      -- Unprinted: a Fortification's or an Aura's leaves trigger asking after
+      -- its host, whose host need not be a creature (CR 301.6, 303.4b);
+      -- Parun.FilterPositionLintSpec's "CR 301.5a no card but an Equipment
+      -- asks IsHostOfSource of a leaving permanent" keeps it out of card data.
+      lookedBack = maybe context (\filed -> context {Filter.sourceAttachedTo = Monad.mfilter (\host -> Projection.isCreatureOf host filed) (Game.hostWithLastKnown bearer filed)}) before
       watched departed = case LeavesTrigger.permanent t of
         LeavingPermanent.Self -> departed == bearer
         LeavingPermanent.Matching f
