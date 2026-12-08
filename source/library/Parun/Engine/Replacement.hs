@@ -271,8 +271,11 @@ asZoneChange event = case event of
 -- the split cannot be got backwards. The third reads `sources` for segment 1's
 -- reason: it is derived from the board, so it must be derived from the board a CR
 -- 608.2f batch began in.
-collect :: (ReplacementCandidate.ReplacementCandidate -> Bool) -> GameState.GameState -> [ActiveReplacement.ActiveReplacement] -> [ReplacementCandidate.ReplacementCandidate]
-collect keeps sources floating =
+--
+-- `affecting` is Projection.replacementsAffecting of `sources`, taken by the
+-- caller so that collections against one board share its walk; see #11568.
+collect :: [Projection.AffectingRow] -> (ReplacementCandidate.ReplacementCandidate -> Bool) -> GameState.GameState -> [ActiveReplacement.ActiveReplacement] -> [ReplacementCandidate.ReplacementCandidate]
+collect affecting keeps sources floating =
   let fromPermanent (instance_, (src, provenance, re)) =
         ReplacementCandidate.MkReplacementCandidate
           { -- CR 614.5 / 702.136b: one identity per INSTANCE, so a permanent
@@ -509,7 +512,7 @@ collect keeps sources floating =
       -- costly half, which Projection.replacementsOfGiven leaves a thunk; see
       -- #11528.
       permanentRow (live, row) = let candidate = fromPermanent row in if keeps candidate && live then Just candidate else Nothing
-   in Maybe.mapMaybe permanentRow (numberInstances (Projection.replacementsAffecting sources))
+   in Maybe.mapMaybe permanentRow (numberInstances affecting)
         <> filter keeps (fmap fromFloating (filter lives floating))
         <> filter keeps (fmap fromProtectedPlayer (PlayerEffect.protectionCarriers sources))
 
@@ -597,14 +600,17 @@ numberInstances =
 -- removed has no controller, so the two have to agree on which board that is.
 --
 -- `breaches` alone reads the LIVE board (`changesLoss`).
-applicable :: Maybe GameState.GameState -> GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate]
-applicable asOf gs event =
+--
+-- `affecting` is Projection.replacementsAffecting of that pre-batch board
+-- (`asOf`, else `gs`), as `collect` takes it.
+applicable :: [Projection.AffectingRow] -> Maybe GameState.GameState -> GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate]
+applicable affecting asOf gs event =
   let sources = Maybe.fromMaybe gs asOf
       -- One gather and one grant walk, shared by every candidate asked.
       viewOf = Projection.viewsOf sources
       grants = Projection.controlGrants sources
       matching candidate = applies viewOf grants sources event candidate && changesLoss gs event candidate
-   in collect matching sources (StoredEffects.replacements (GameState.stored gs))
+   in collect affecting matching sources (StoredEffects.replacements (GameState.stored gs))
 
 -- CR 120.4c / 120.4d: would a LifeLossR row change this loss, judged on the
 -- live board even where `asOf` freezes the candidates. A damage batch's
@@ -645,7 +651,7 @@ manaRewrites gs =
         ReplacementEffect.ManaR {} -> True
         _ -> False
       rows = do
-        candidate <- collect isManaR gs (StoredEffects.replacements (GameState.stored gs))
+        candidate <- collect (Projection.replacementsAffecting gs) isManaR gs (StoredEffects.replacements (GameState.stored gs))
         ReplacementEffect.ManaR row <- [ReplacementCandidate.effect candidate]
         pure (candidate, row)
       -- Each state is the rows applied so far, the type, the fixed amount and
@@ -4842,7 +4848,7 @@ allocations gs threads =
               (\(pid, ps) -> (ReplacementCandidate.identity candidate, left, pid, Set.toAscList (Set.fromList ps)))
               (Map.toList (Map.fromListWith (<>) (Maybe.mapMaybe (\(position, event) -> fmap (\pid -> (pid, [position])) (chooserOf gs (ProposedEvent.WouldDealDamage event))) hits)))
           )
-   in concatMap allocationsBy (collect (const True) gs (StoredEffects.replacements (GameState.stored gs)))
+   in concatMap allocationsBy (collect (Projection.replacementsAffecting gs) (const True) gs (StoredEffects.replacements (GameState.stored gs)))
 
 -- What a counted rewrite has left to divide: the number on its row
 -- (`remainingOf`), or the counters on its permanent for one spending those.
@@ -5122,7 +5128,7 @@ contested gs threads =
                       )
                   )
           _ -> Nothing
-      groups = concatMap contestedBy (collect (const True) gs (StoredEffects.replacements (GameState.stored gs)))
+      groups = concatMap contestedBy (collect (Projection.replacementsAffecting gs) (const True) gs (StoredEffects.replacements (GameState.stored gs)))
       merged = Map.fromListWith (<>) groups
    in fmap
         (\(pid, positions) -> (pid, Set.toAscList (Set.fromList positions)))

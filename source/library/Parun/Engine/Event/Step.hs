@@ -46,9 +46,10 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
 -- The candidates `loop` offers this event: every applicable row, minus CR 614.5's
--- already-applied set and the exclusions below.
-freshCandidates :: Maybe GameState.GameState -> GameState.GameState -> Set.Set ObjectId.ObjectId -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate]
-freshCandidates asOf gs batch allowances applied prevented split event =
+-- already-applied set and the exclusions below. `affecting` is
+-- Replacement.applicable's.
+freshCandidates :: [Projection.AffectingRow] -> Maybe GameState.GameState -> GameState.GameState -> Set.Set ObjectId.ObjectId -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate]
+freshCandidates affecting asOf gs batch allowances applied prevented split event =
   -- From scratch each iteration: collect against the CURRENT state (or, for a
   -- CR 608.2f batch, the state the batch began in), minus CR 614.5's
   -- already-applied set, and the rows spent on the event a running drain's
@@ -79,7 +80,7 @@ freshCandidates asOf gs batch allowances applied prevented split event =
       -- CR 731.3e: once every card component is split off, a row reaching only
       -- them has nothing left to move.
       cardsLeft candidate = Map.null split || not (all (\x -> Map.member x split) (cardPrintings gs event) && Replacement.cardComponentsOnly asOf gs event candidate)
-   in filter (\candidate -> unused candidate && notSibling candidate && cardsLeft candidate && not (Replacement.allocatedOut allowances candidate) && Replacement.ceilingLeft gs prevented candidate event /= Just 0) (Replacement.applicable asOf gs event)
+   in filter (\candidate -> unused candidate && notSibling candidate && cardsLeft candidate && not (Replacement.allocatedOut allowances candidate) && Replacement.ceilingLeft gs prevented candidate event /= Just 0) (Replacement.applicable affecting asOf gs event)
 
 -- CR 616.1 / 608.2f: one action creating through several createTokens calls
 -- (Event.together) is one event with one order, so of the rows the player

@@ -718,7 +718,10 @@ applyReplacementsFully settle asOf batch allowances spent = loop settle asOf bat
 loop :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread ProposedEvent.ProposedEvent], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 loop settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split event = do
   gs <- State.get
-  let fresh = Step.freshCandidates asOf gs batch allowances applied prevented split event
+  let -- One walk of the board's rows for both collections below when they
+      -- read the same board; see #11568.
+      here = Projection.replacementsAffecting gs
+      fresh = Step.freshCandidates (maybe here Projection.replacementsAffecting asOf) asOf gs batch allowances applied prevented split event
   case Replacement.highestBucket fresh of
     -- CR 616.1c / 614.12: an entering object (`diverting`, the zone it leaves)
     -- is offered to the battlefield-bound zone-change redirects once CR
@@ -739,7 +742,7 @@ loop settle asOf batch diverting allowances applied prevented exiledBy shuffling
       | Just from <- diverting,
         ProposedEvent.WouldEnter oid <- event,
         all ((== ReplacementBucket.Other) . Replacement.bucketOf) bucket -> do
-          let redirects = Step.freshCandidates Nothing gs (Set.insert oid batch) Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid)
+          let redirects = Step.freshCandidates here Nothing gs (Set.insert oid batch) Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid)
               isRedirect candidate = any ((== ReplacementCandidate.identity candidate) . ReplacementCandidate.identity) redirects
               continue redirected = case redirected of
                 Just (ProposedEvent.WouldChangeZone zc _ _ _)
@@ -4339,7 +4342,7 @@ flipOneCoin settle mFlipper called stated = case mFlipper of
           Just _ -> Map.empty
           Nothing ->
             Map.fromList
-              (fmap (\c -> (ReplacementCandidate.identity c, 0)) (filter (Replacement.substitutesAction . ReplacementCandidate.effect) (Replacement.applicable Nothing gs (ProposedEvent.WouldThrow proposed))))
+              (fmap (\c -> (ReplacementCandidate.identity c, 0)) (filter (Replacement.substitutesAction . ReplacementCandidate.effect) (Replacement.applicable (Projection.replacementsAffecting gs) Nothing gs (ProposedEvent.WouldThrow proposed))))
     (outcome, _, _, _, _, _, _, _) <- applyReplacementsFully Settle.none Nothing Set.empty kept Set.empty (ProposedEvent.WouldThrow proposed)
     -- A cancelled flip is unreachable: Parun.EffectLintSpec's "no card pairs an
     -- instruction with a rewrite the engine cannot carry out" admits

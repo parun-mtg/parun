@@ -2614,7 +2614,13 @@ eventTriggersGiven scope standing events gs =
       -- The battlefield reading is per GROUP and so is hoisted out of the block:
       -- every event in one group happened at the same time, so they share it. A
       -- group with no events cannot occur, which `eventGroups` states in the type.
-      scanBlock block later same graveyard = oncePerBatch fst (concatMap (scanOne (battlefieldAt (LoggedEvent.group (NonEmpty.head block)) gs) later same graveyard) block)
+      -- A group no trigger condition can read (Match.anyTriggerReads, which
+      -- every `fires` passes through) triggers nothing, so it is skipped before
+      -- the candidates force its whole-board sample; see #11568.
+      scanBlock block later same graveyard =
+        if any (Match.anyTriggerReads . LoggedEvent.event) block
+          then oncePerBatch fst (concatMap (scanOne (battlefieldAt (LoggedEvent.group (NonEmpty.head block)) gs) later same graveyard) block)
+          else []
    in concat (List.zipWith4 scanBlock groups laterGroups sameGroup graveyardAt)
 
 -- CR 603.2c's FIRST sentence, applied to ONE event group's matches: a

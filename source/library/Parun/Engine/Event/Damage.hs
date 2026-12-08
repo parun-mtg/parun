@@ -311,15 +311,19 @@ settlesFirst order gs threads =
 threadShapes :: [PlayerId.PlayerId] -> GameState.GameState -> [Replacement.DamageThread] -> (Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool)
 threadShapes order gs threads =
   let delivers de row = Maybe.isJust (alsoDealt gs row de) || any Replacement.redirects (Replacement.damageRewriteOf row)
-      adds thread = any (delivers (fst thread)) (threadRows gs thread)
-      lone thread = adds thread && length (threadRows gs thread) == 1
+      -- One walk of the board's rows for every thread asked; see #11568.
+      affecting = Projection.replacementsAffecting gs
+      rowsOf = threadRows affecting gs
+      adds thread = any (delivers (fst thread)) (rowsOf thread)
+      lone thread = adds thread && length (rowsOf thread) == 1
       asked = Replacement.questioned order gs threads
-      chooses thread = length (threadRows gs thread) >= 2 || elem thread asked
+      chooses thread = length (rowsOf thread) >= 2 || elem thread asked
    in (adds, lone, chooses)
 
--- The rows still applicable to a thread: those CR 614.5 has not spent on it.
-threadRows :: GameState.GameState -> Replacement.DamageThread -> [ReplacementCandidate.ReplacementCandidate]
-threadRows gs (de, spent) = filter (\row -> not (Set.member (ReplacementCandidate.identity row) spent)) (Replacement.applicable Nothing gs (ProposedEvent.WouldDealDamage de))
+-- The rows still applicable to a thread: those CR 614.5 has not spent on it,
+-- `affecting` being Projection.replacementsAffecting of `gs`.
+threadRows :: [Projection.AffectingRow] -> GameState.GameState -> Replacement.DamageThread -> [ReplacementCandidate.ReplacementCandidate]
+threadRows affecting gs (de, spent) = filter (\row -> not (Set.member (ReplacementCandidate.identity row) spent)) (Replacement.applicable affecting Nothing gs (ProposedEvent.WouldDealDamage de))
 
 -- CR 805.6: whether the order these active teammates settle in changes the
 -- game. Which of two teammates ranks first decides whether the second's
@@ -338,7 +342,8 @@ teamOrderMatters :: GameState.GameState -> [Replacement.DamageThread] -> [Player
 teamOrderMatters gs threads team =
   let (adds, lone, _) = threadShapes (Game.apnapOrder gs) gs threads
       asked = Replacement.questioned (Game.apnapOrder gs) gs threads
-      decides thread = elem thread asked || not (Replacement.interchangeable gs (threadRows gs thread))
+      rowsOf = threadRows (Projection.replacementsAffecting gs) gs
+      decides thread = elem thread asked || not (Replacement.interchangeable gs (rowsOf thread))
       ofTeam holds = do
         thread <- threads
         Monad.guard (holds thread)
@@ -350,7 +355,7 @@ teamOrderMatters gs threads team =
           ( do
               (adder, added) <- ofTeam adds
               (chooser, _) <- ofTeam decides
-              pure (adder /= chooser && any (landsFor gs chooser (fst added)) (threadRows gs added))
+              pure (adder /= chooser && any (landsFor gs chooser (fst added)) (rowsOf added))
           )
 
 -- Whether damage this row adds to or moves off `de` may land on a recipient
