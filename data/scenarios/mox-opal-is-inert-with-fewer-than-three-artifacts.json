@@ -73,16 +73,19 @@
     "step": "PrecombatMain"
   },
   "description": "Metalcraft (CR 207.2c): Mox Opal's mana ability cannot be activated while its controller controls fewer than three artifacts",
-  "note": "With three artifacts (Mox Opal and two Ornithopters) it taps for mana; with two (Mox Opal and one) it is refused.",
+  "note": "With three artifacts (Mox Opal and two Ornithopters) it taps for mana; with two (Mox Opal and one) it is not offered.",
   "timeline": [
     {
-      "player": "alice",
-      "refuse": {
-        "Activate": {
-          "ability": 0,
-          "object": "$opal"
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
         }
       },
+      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },

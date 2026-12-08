@@ -1,6 +1,6 @@
 {
  "description": "Metalcraft (CR 207.2c): Mox Opal's mana ability works while its controller controls three or more artifacts",
- "note": "With three artifacts (Mox Opal and two Ornithopters) it taps for mana; with two (Mox Opal and one) it is refused.",
+ "note": "With three artifacts (Mox Opal and two Ornithopters) it taps for mana; with two (Mox Opal and one) it is not offered.",
  "board": {
   "active": "alice",
   "step": "PrecombatMain",
@@ -78,6 +78,21 @@
   ]
  },
  "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Offered",
+     "player": "alice",
+     "is": [
+      "Pass",
+      "ActivateManaAbility $opal"
+     ]
+    }
+   }
+  },
   {
    "turn": 1,
    "step": "PrecombatMain",

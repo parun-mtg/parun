@@ -2454,6 +2454,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Petrified Hamlet", 2), -- its activation prohibition's and static ability's affected sets
         ("Sorcerous Spyglass", 1), -- its activation prohibition's affected set
         ("Stain the Mind", 1), -- its own search
+        ("Memoricide", 1), -- its own search
         ("Infinite Obliteration", 1), -- its own search
         ("Slaughter Games", 1), -- its own search
         ("Dispossess", 1), -- its own search
