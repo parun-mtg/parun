@@ -51,6 +51,7 @@ import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
@@ -61,6 +62,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
+import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -430,6 +432,17 @@ hybridHalf view outer offer = do
   let owed = foldMap fst (outer >>= owing view)
       spared half = maybe False (\t -> notElem t owed) (decoded Codec.ManaType.codec half)
   Monad.mplus (List.find spared halves) (Maybe.listToMaybe halves)
+
+-- | CR 601.2b: the route auto announces for a monocolored hybrid symbol (CR
+-- 107.4e) or a Phyrexian one (CR 107.4f): its one mana, which the engine
+-- offers only where the rest of the cost stays payable
+-- (Parun.Engine.Mana.announce), so two mana or 2 life only when no mana route
+-- is left.
+manaRoute :: R.Reply -> Maybe R.Reply
+manaRoute offer = do
+  routes <- Protocol.field "options" offer >>= Protocol.arrayOf
+  let cheap = fmap (R.Text . Text.pack) [show HybridPayment.PaysTyped, show PhyrexianPayment.PaysMana]
+  Monad.mplus (List.find (\r -> elem r cheap) routes) (Maybe.listToMaybe routes)
 
 -- | The seat of a payment offer's payer.
 payerSeat :: PlayerView.PlayerView -> R.Reply -> Maybe SeatView.SeatView
