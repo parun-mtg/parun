@@ -197,6 +197,8 @@ import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCount as KeywordCount
+import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -4634,6 +4636,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "the unprinted windows are rejected"
       (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame])
       [True, True, True, True, True, True, True, True, True, True, True, True, True, True]
+    Spec.assertEqWith
+      s
+      "an arrival window is read in every position"
+      (fmap (fmap (tallyWindowOffends . CardSpec.survey) . scopePlantings . Scope.InHistory . EventShape.CardArrivedIn . CardArrivedIn.MkCardArrivedIn Zone.Battlefield Set.empty) [WhichTurn.ThisTurn, WhichTurn.ThisGame])
+      [[False, False, False], [True, True, True]]
   -- CR 701.6a, swept over the pool. See counteredAbilityOffends.
   Spec.it s "CR 701.6a no card writes a look-back over countered abilities" $ do
     let offenders = fmap fst (filter (any counteredAbilityOffends . snd) pool)
@@ -4641,9 +4648,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "every countering look-back is over spells" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces.
   Spec.it s "the lint itself catches a look-back over countered abilities" $ do
-    let planted kind = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.Countered CounteringTrigger.defaultValue {CounteringTrigger.countered = kind})) (Filter.Type.And []) Aggregation.Members)) Nothing Nothing)))}
-    Spec.assertBool s (not ((counteredAbilityOffends . CardSpec.survey) (planted CounteredKind.Spell))) "a look-back over countered spells is accepted"
-    Spec.assertBool s ((counteredAbilityOffends . CardSpec.survey) (planted CounteredKind.Ability)) "a look-back over countered abilities is rejected"
+    let planted kind = fmap CardSpec.survey (scopePlantings (Scope.InHistory (EventShape.Countered CounteringTrigger.defaultValue {CounteringTrigger.countered = kind})))
+    Spec.assertEqWith s "a look-back over countered spells is accepted in every position" (fmap counteredAbilityOffends (planted CounteredKind.Spell)) [False, False, False]
+    Spec.assertEqWith s "a look-back over countered abilities is rejected in every position" (fmap counteredAbilityOffends (planted CounteredKind.Ability)) [True, True, True]
   -- CR 611.2a, swept over the pool. See oncePerEffectOffends.
   Spec.it s "CR 611.2a no card writes OncePerEffect where no stored row carries it" $ do
     ps <- S.allPrintings s corpus
@@ -4778,29 +4785,34 @@ damageRecipientOffends = writesQuantity ["DamageDealtThisTurn"] $ \quantity -> c
 -- your last turn or this game (Scryfall `o:"entered" o:"since your last turn"`
 -- and `o:"entered" o:"this game"`, 2026-12-06, no arrival tally).
 tallyWindowOffends :: CardSpec.Surveyed -> Bool
-tallyWindowOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded", "TimesHappened", "Count"] $ \quantity -> case quantity of
-  Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> which == WhichTurn.SinceOwnLastTurn || which == WhichTurn.ThisGame
-  Quantity.Type.LifeChanged tally -> LifeTally.turn tally == WhichTurn.SinceOwnLastTurn || LifeTally.turn tally == WhichTurn.ThisGame
-  Quantity.Type.SpellsCast tally -> SpellTally.turn tally == WhichTurn.ThisGame
-  Quantity.Type.PlayersDealtDamage tally -> DamageTally.turn tally == WhichTurn.ThisGame
-  Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> DiscardTally.turn tally == WhichTurn.LastTurn || DiscardTally.turn tally == WhichTurn.SinceOwnLastTurn || DiscardTally.way tally == DiscardWay.ExiledForMadness
-  Quantity.Type.TimesHappened times -> TimesHappened.turn times /= (if TimesHappened.happening times == Happening.Mutated then WhichTurn.ThisGame else WhichTurn.ThisTurn)
-  Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.CardArrivedIn arrival)) _ _) -> CardArrivedIn.turn arrival == WhichTurn.SinceOwnLastTurn || CardArrivedIn.turn arrival == WhichTurn.ThisGame
-  _ -> False
+tallyWindowOffends card =
+  let arrivalOffends scope = case scope of
+        Scope.InHistory (EventShape.CardArrivedIn arrival) -> CardArrivedIn.turn arrival == WhichTurn.SinceOwnLastTurn || CardArrivedIn.turn arrival == WhichTurn.ThisGame
+        _ -> False
+      quantityOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded", "TimesHappened"] $ \quantity -> case quantity of
+        Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> which == WhichTurn.SinceOwnLastTurn || which == WhichTurn.ThisGame
+        Quantity.Type.LifeChanged tally -> LifeTally.turn tally == WhichTurn.SinceOwnLastTurn || LifeTally.turn tally == WhichTurn.ThisGame
+        Quantity.Type.SpellsCast tally -> SpellTally.turn tally == WhichTurn.ThisGame
+        Quantity.Type.PlayersDealtDamage tally -> DamageTally.turn tally == WhichTurn.ThisGame
+        Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> DiscardTally.turn tally == WhichTurn.LastTurn || DiscardTally.turn tally == WhichTurn.SinceOwnLastTurn || DiscardTally.way tally == DiscardWay.ExiledForMadness
+        Quantity.Type.TimesHappened times -> TimesHappened.turn times /= (if TimesHappened.happening times == Happening.Mutated then WhichTurn.ThisGame else WhichTurn.ThisTurn)
+        _ -> False
+   in quantityOffends card || writesScope arrivalOffends card
 
 -- Unprinted: a look-back over countered abilities, which Count.snapshotView
 -- does not build (Scryfall `o:"was countered"`, 2026-12-08, Summoning Trap
--- alone).
+-- alone). Read off the scope, so a keyword's tally (Parun.Types.KeywordCount)
+-- and a pick's (Parun.Types.OnePer) are swept beside a Count's.
 counteredAbilityOffends :: CardSpec.Surveyed -> Bool
-counteredAbilityOffends = writesQuantity ["Count"] $ \quantity -> case quantity of
-  Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.Countered trigger)) _ _) -> CounteringTrigger.countered trigger == CounteredKind.Ability
+counteredAbilityOffends = writesScope $ \scope -> case scope of
+  Scope.InHistory (EventShape.Countered trigger) -> CounteringTrigger.countered trigger == CounteredKind.Ability
   _ -> False
 
 -- Does the face write a look-back over countered spells? The accepting
 -- direction's witness.
 writesCounteredSpellTally :: CardSpec.Surveyed -> Bool
-writesCounteredSpellTally = writesQuantity ["Count"] $ \quantity -> case quantity of
-  Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.Countered trigger)) _ _) -> CounteringTrigger.countered trigger == CounteredKind.Spell
+writesCounteredSpellTally = writesScope $ \scope -> case scope of
+  Scope.InHistory (EventShape.Countered trigger) -> CounteringTrigger.countered trigger == CounteredKind.Spell
   _ -> False
 
 -- Does the face write a discard tally this game? The accepting direction's
@@ -4811,11 +4823,35 @@ writesGameDiscardTally = writesQuantity ["CardsDiscarded"] $ \quantity -> case q
   _ -> False
 
 -- Does the face write a quantity, encoded under one of these tags, that
--- `offends` holds of? Read off the encoding, so every position is swept.
+-- `offends` holds of?
 writesQuantity :: [String] -> (Quantity.Type.Quantity -> Bool) -> CardSpec.Surveyed -> Bool
-writesQuantity tags offends card =
+writesQuantity = writesTagged Quantity.Codec.codec
+
+-- Does the face write a look-back scope that `offends` holds of, wherever it
+-- sits: a Count's, or the untagged Parun.Types.KeywordTally's?
+writesScope :: (Scope.Scope Keyword.Keyword -> Bool) -> CardSpec.Surveyed -> Bool
+writesScope = writesTagged (Scope.Codec.codec Keyword.Codec.codec) ["InHistory"]
+
+-- One planted face per position a look-back scope sits in: a Count, a
+-- keyword's tally (mobilize's N) and a pick's (Parun.Types.OnePer's
+-- CardType).
+scopePlantings :: Scope.Scope Keyword.Keyword -> [Face.Face Card.Type.Card]
+scopePlantings scope =
+  let you = PlayerRef.Relative PlayerRelation.You
+      tally = KeywordTally.MkKeywordTally scope (Filter.Type.And [])
+      spell effect = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton effect)}
+      pick = ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong (SlotName.MkSlotName (Text.pack "picked")) (Filter.Type.And []) HowMany.one Nothing (Just (OnePer.CardType (Just tally))) Set.empty you Nothing False CardSelection.ByChoice False)
+   in [ spell (Effect.Draw (Draw.MkDraw you (Quantity.Type.Count (Count.Type.MkCount scope (Filter.Type.And []) Aggregation.Members)) Nothing Nothing)),
+        (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.keywords = Map.singleton (Keyword.Mobilize (KeywordCount.Tally tally)) 1},
+        spell (Effect.Destroy (Destroy.MkDestroy pick Regenerability.Regenerable Nothing Nothing Nothing))
+      ]
+
+-- Does the face write a value, encoded under one of these tags, that
+-- `offends` holds of? Read off the encoding, so every position is swept.
+writesTagged :: Codec.Codec a -> [String] -> (a -> Bool) -> CardSpec.Surveyed -> Bool
+writesTagged codec tags offends card =
   let tagged o = any (\tag -> elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) (Object.unwrap o)) tags
-      here value = either (const False) offends (Codec.decode Quantity.Codec.codec value)
+      here value = either (const False) offends (Codec.decode codec value)
       sweep value = case value of
         Value.Object o -> (tagged o && here value) || any (sweep . Pair.value) (Object.unwrap o)
         Value.Array a -> any sweep (Array.unwrap a)
