@@ -2437,6 +2437,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Declaration of Naught", 1), -- its activated ability's target slot
         ("Null Chamber", 2), -- its printed player abilities
         ("Nevermore", 1), -- its printed player ability
+        ("Meddling Mage", 1), -- its printed player ability
         ("Runed Halo", 1), -- its printed player ability
         ("Alhammarret, High Arbiter", 1), -- its printed player ability
         ("Council of the Absolute", 2), -- its printed player abilities
