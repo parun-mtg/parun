@@ -2464,6 +2464,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Memoricide", 1), -- its own search
         ("Infinite Obliteration", 1), -- its own search
         ("Slaughter Games", 1), -- its own search
+        ("Thought Hemorrhage", 1), -- its own search
         ("Dispossess", 1), -- its own search
         ("Necromentia", 1), -- its own search
         ("Unmoored Ego", 1), -- its own search
