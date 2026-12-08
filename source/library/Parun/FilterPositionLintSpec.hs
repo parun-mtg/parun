@@ -2805,7 +2805,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Which of You Burns Brightest?", 1), -- its damage's object, Flame Wave's sentence
         ("Alpha Brawl", 2), -- its two loops' objects, relative to the target's controller
         ("Mutiny", 1), -- its second target slot, Bioshift's shape
-        ("Bonfire of the Damned", 1) -- its damage's object, Flame Wave's sentence
+        ("Bonfire of the Damned", 1), -- its damage's object, Flame Wave's sentence
+        ("Searing Blaze", 1) -- its second target slot, Huntmaster of the Fells's shape
       ]
     -- The REJECTING direction, hand-built for the reason every sibling lint's is:
     -- a card that offends must not be loadable, so no file can carry one. Buried
