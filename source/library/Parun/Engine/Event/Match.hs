@@ -91,9 +91,6 @@ import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterTrigger as CounterTrigger
-import qualified Parun.Types.CounteredKind as CounteredKind
-import qualified Parun.Types.Countering as Countering
-import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.CrewRole as CrewRole
 import qualified Parun.Types.Crewing as Crewing
@@ -1814,14 +1811,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- spell left the stack. A spell CR 608.2b removes is not countered (Multani's
         -- Presence's ruling) and records no event. data/scenarios/multanis-presence
         -- proves both.
-        TriggerCondition.Countered (CounteringTrigger.MkCounteringTrigger kind relation caster) ->
-          let counteredBy c =
-                PlayerRelation.holds (Game.teams gs) relation you (Countering.controller c)
-                  && PlayerRelation.holdsFor (Game.teams gs) caster (Just you) (Countering.caster c)
-           in case (kind, event) of
-                (CounteredKind.Spell, GameEvent.SpellCountered c) -> counteredBy c
-                (CounteredKind.Ability, GameEvent.AbilityCountered c) -> counteredBy c
-                _ -> False
+        TriggerCondition.Countered trigger -> Maybe.isJust (Count.countering (Game.teams gs) (Just you) trigger event)
         -- CR 615.13: a prevention effect was applied and prevented some damage, and the
         -- damage it prevented was addressed to a player the relation admits. CR 109.5 /
         -- 603.3a fix "you" as the ability's controller, exactly as a Discarder discard and

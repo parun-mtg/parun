@@ -68,6 +68,7 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLink as CounterLink
 import qualified Parun.Types.CounterLinked as CounterLinked
+import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.ExileLink as ExileLink
@@ -177,6 +178,20 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.PermanentSacrificed sacrificed] gs2)
     Spec.assertEqWith s "CR 733.3 Dargo reads the lap's sacrifice" (lap (Just dargo)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's sacrifice is unread" (lap Nothing) False
+
+  Spec.it s "a count of the turn's counterings reads the countering a lap appends" $ do
+    trap <- S.printingOf s registry "Summoning Trap"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    -- A lap in which bob counters alice's spell appends one countering to the
+    -- log (CR 701.6a). Summoning Trap, in her library, costs {0} for it, so
+    -- the lap is read; without it, nothing reads the counterings.
+    let lap reader =
+          let (bearsId, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+              gs2 = maybe gs1 (\printing -> snd (S.addLibraryCard printing S.alice gs1)) reader
+              countering = Countering.MkCountering {Countering.countered = bearsId, Countering.source = bearsId, Countering.controller = S.bob, Countering.caster = Just S.alice}
+           in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.SpellCountered countering] gs2)
+    Spec.assertEqWith s "CR 733.3 Summoning Trap reads the lap's countering" (lap (Just trap)) True
+    Spec.assertEqWith s "CR 733.3 with no reader the lap's countering is unread" (lap Nothing) False
 
   Spec.it s "an activation is refused as announced, not as a whole" $ do
     poppet <- S.printingOf s registry "Grim Poppet"

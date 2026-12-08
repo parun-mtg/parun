@@ -131,6 +131,8 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounteredKind as CounteredKind
+import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.DamageDirection as DamageDirection
@@ -4632,6 +4634,16 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "the unprinted windows are rejected"
       (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame])
       [True, True, True, True, True, True, True, True, True, True, True, True, True, True]
+  -- CR 701.6a, swept over the pool. See counteredAbilityOffends.
+  Spec.it s "CR 701.6a no card writes a look-back over countered abilities" $ do
+    let offenders = fmap fst (filter (any counteredAbilityOffends . snd) pool)
+    Spec.assertBool s (any (any writesCounteredSpellTally . snd) pool) "the pool has a card writing a look-back over countered spells"
+    Spec.assertEqWith s "every countering look-back is over spells" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction, against planted faces.
+  Spec.it s "the lint itself catches a look-back over countered abilities" $ do
+    let planted kind = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.Countered CounteringTrigger.defaultValue {CounteringTrigger.countered = kind})) (Filter.Type.And []) Aggregation.Members)) Nothing Nothing)))}
+    Spec.assertBool s (not ((counteredAbilityOffends . CardSpec.survey) (planted CounteredKind.Spell))) "a look-back over countered spells is accepted"
+    Spec.assertBool s ((counteredAbilityOffends . CardSpec.survey) (planted CounteredKind.Ability)) "a look-back over countered abilities is rejected"
   -- CR 611.2a, swept over the pool. See oncePerEffectOffends.
   Spec.it s "CR 611.2a no card writes OncePerEffect where no stored row carries it" $ do
     ps <- S.allPrintings s corpus
@@ -4774,6 +4786,21 @@ tallyWindowOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", 
   Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> DiscardTally.turn tally == WhichTurn.LastTurn || DiscardTally.turn tally == WhichTurn.SinceOwnLastTurn || DiscardTally.way tally == DiscardWay.ExiledForMadness
   Quantity.Type.TimesHappened times -> TimesHappened.turn times /= (if TimesHappened.happening times == Happening.Mutated then WhichTurn.ThisGame else WhichTurn.ThisTurn)
   Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.CardArrivedIn arrival)) _ _) -> CardArrivedIn.turn arrival == WhichTurn.SinceOwnLastTurn || CardArrivedIn.turn arrival == WhichTurn.ThisGame
+  _ -> False
+
+-- Unprinted: a look-back over countered abilities, which Count.snapshotView
+-- does not build (Scryfall `o:"was countered"`, 2026-12-08, Summoning Trap
+-- alone).
+counteredAbilityOffends :: CardSpec.Surveyed -> Bool
+counteredAbilityOffends = writesQuantity ["Count"] $ \quantity -> case quantity of
+  Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.Countered trigger)) _ _) -> CounteringTrigger.countered trigger == CounteredKind.Ability
+  _ -> False
+
+-- Does the face write a look-back over countered spells? The accepting
+-- direction's witness.
+writesCounteredSpellTally :: CardSpec.Surveyed -> Bool
+writesCounteredSpellTally = writesQuantity ["Count"] $ \quantity -> case quantity of
+  Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.Countered trigger)) _ _) -> CounteringTrigger.countered trigger == CounteredKind.Spell
   _ -> False
 
 -- Does the face write a discard tally this game? The accepting direction's
