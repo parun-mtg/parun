@@ -53,7 +53,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.13 / 702 whole card: Scrib Nibblers exiles the top card of target player's library, gaining 1 life if it is a land, and may untap when a land enters under its controller",
+  "description": "CR 701.13 / 701.26 whole card: Scrib Nibblers exiles the top card of target player's library, gaining 1 life if it is a land, and may untap when a land enters under its controller",
   "note": "Bob's library top is a Forest (alice gains 1), then a Grizzly Bears (no life). Playing a land untaps the Nibblers between the two activations.",
   "timeline": [
     {
