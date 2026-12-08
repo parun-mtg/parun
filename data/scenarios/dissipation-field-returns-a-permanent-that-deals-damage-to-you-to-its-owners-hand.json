@@ -3,6 +3,7 @@
     "active": "bob",
     "seats": [
       {
+        "name": "alice",
         "battlefield": [
           {
             "card": "Dissipation Field"
@@ -30,10 +31,10 @@
           {
             "card": "Island"
           }
-        ],
-        "name": "alice"
+        ]
       },
       {
+        "name": "bob",
         "battlefield": [
           {
             "card": "Hill Giant",
@@ -63,8 +64,7 @@
           {
             "card": "Island"
           }
-        ],
-        "name": "bob"
+        ]
       }
     ],
     "step": "PrecombatMain",
@@ -74,44 +74,44 @@
   "note": "Bob's Giant connects for 3 and goes back to bob's hand; the damage still happened.",
   "timeline": [
     {
+      "turn": 2,
+      "step": "DeclareAttackers",
+      "player": "bob",
       "do": {
         "Attack": [
           "$giant"
         ]
-      },
-      "player": "bob",
-      "step": "DeclareAttackers",
-      "turn": 2
+      }
     },
     {
-      "do": "Pass",
-      "player": "bob",
+      "turn": 2,
       "step": "CombatDamage",
-      "turn": 2
+      "player": "bob",
+      "do": "Pass"
     },
     {
+      "turn": 2,
+      "step": "EndOfCombat",
+      "player": "bob",
       "check": {
         "Count": {
           "card": "Hill Giant",
-          "count": 1,
           "player": "bob",
-          "zone": "Hand"
+          "zone": "Hand",
+          "count": 1
         }
-      },
-      "player": "bob",
-      "step": "EndOfCombat",
-      "turn": 2
+      }
     },
     {
+      "turn": 2,
+      "step": "EndOfCombat",
+      "player": "bob",
       "check": {
         "Life": {
-          "life": 17,
-          "player": "alice"
+          "player": "alice",
+          "life": 17
         }
-      },
-      "player": "bob",
-      "step": "EndOfCombat",
-      "turn": 2
+      }
     }
   ]
 }

@@ -3,6 +3,7 @@
     "active": "bob",
     "seats": [
       {
+        "name": "alice",
         "battlefield": [
           {
             "card": "Engulfing Slagwurm",
@@ -31,10 +32,10 @@
           {
             "card": "Island"
           }
-        ],
-        "name": "alice"
+        ]
       },
       {
+        "name": "bob",
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -64,8 +65,7 @@
           {
             "card": "Island"
           }
-        ],
-        "name": "bob"
+        ]
       }
     ],
     "step": "PrecombatMain",
@@ -75,56 +75,56 @@
   "note": "Bob's 2/2 Bears attacks into the Slagwurm; the trigger destroys it and alice gains 2 before damage.",
   "timeline": [
     {
+      "turn": 2,
+      "step": "DeclareAttackers",
+      "player": "bob",
       "do": {
         "Attack": [
           "$bears"
         ]
-      },
-      "player": "bob",
-      "step": "DeclareAttackers",
-      "turn": 2
+      }
     },
     {
+      "turn": 2,
+      "step": "DeclareBlockers",
+      "player": "alice",
       "do": {
         "Block": {
           "$worm": [
             "$bears"
           ]
         }
-      },
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 2
+      }
     },
     {
-      "do": "Pass",
+      "turn": 2,
+      "step": "DeclareBlockers",
       "player": "bob",
-      "step": "DeclareBlockers",
-      "turn": 2
+      "do": "Pass"
     },
     {
+      "turn": 2,
+      "step": "DeclareBlockers",
+      "player": "bob",
       "check": {
         "Count": {
           "card": "Grizzly Bears",
-          "count": 1,
           "player": "bob",
-          "zone": "Graveyard"
+          "zone": "Graveyard",
+          "count": 1
         }
-      },
-      "player": "bob",
-      "step": "DeclareBlockers",
-      "turn": 2
+      }
     },
     {
+      "turn": 2,
+      "step": "DeclareBlockers",
+      "player": "bob",
       "check": {
         "Life": {
-          "life": 22,
-          "player": "alice"
+          "player": "alice",
+          "life": 22
         }
-      },
-      "player": "bob",
-      "step": "DeclareBlockers",
-      "turn": 2
+      }
     }
   ]
 }

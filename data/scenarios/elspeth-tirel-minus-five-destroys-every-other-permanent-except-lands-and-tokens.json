@@ -3,9 +3,11 @@
     "active": "alice",
     "seats": [
       {
+        "name": "alice",
         "battlefield": [
           {
             "card": "Elspeth Tirel",
+            "label": "elspeth",
             "counters": [
               {
                 "key": {
@@ -13,8 +15,7 @@
                 },
                 "value": 6
               }
-            ],
-            "label": "elspeth"
+            ]
           },
           {
             "card": "Hill Giant",
@@ -52,10 +53,10 @@
           {
             "card": "Island"
           }
-        ],
-        "name": "alice"
+        ]
       },
       {
+        "name": "bob",
         "battlefield": [
           {
             "card": "Hill Giant",
@@ -97,8 +98,7 @@
           {
             "card": "Island"
           }
-        ],
-        "name": "bob"
+        ]
       }
     ],
     "step": "PrecombatMain"
@@ -107,125 +107,125 @@
   "note": "Creatures (alice's and bob's Giants) and a nonland noncreature (bob's Bladed Pinions) die; both lands and both tokens survive, and Elspeth is spared as the source (six loyalty, so she keeps one).",
   "timeline": [
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Activate": {
-          "ability": 2,
-          "object": "$elspeth"
+          "object": "$elspeth",
+          "ability": 2
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
-      "do": "Pass",
-      "player": "alice",
+      "turn": 1,
       "step": "PrecombatMain",
-      "turn": 1
+      "player": "alice",
+      "do": "Pass"
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
           "card": "Hill Giant",
-          "count": 1,
           "player": "alice",
-          "zone": "Graveyard"
+          "zone": "Graveyard",
+          "count": 1
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
           "card": "Hill Giant",
-          "count": 1,
           "player": "bob",
-          "zone": "Graveyard"
+          "zone": "Graveyard",
+          "count": 1
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
           "card": "Bladed Pinions",
-          "count": 1,
           "player": "bob",
-          "zone": "Graveyard"
+          "zone": "Graveyard",
+          "count": 1
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
           "card": "Plains",
-          "count": 1,
           "player": "alice",
-          "zone": "Battlefield"
+          "zone": "Battlefield",
+          "count": 1
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
           "card": "Mountain",
-          "count": 1,
           "player": "bob",
-          "zone": "Battlefield"
+          "zone": "Battlefield",
+          "count": 1
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
           "card": "Elspeth Tirel",
-          "count": 1,
           "player": "alice",
-          "zone": "Battlefield"
+          "zone": "Battlefield",
+          "count": 1
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
           "card": "Grizzly Bears",
-          "count": 1,
           "player": "alice",
-          "zone": "Battlefield"
+          "zone": "Battlefield",
+          "count": 1
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
           "card": "Grizzly Bears",
-          "count": 1,
           "player": "bob",
-          "zone": "Battlefield"
+          "zone": "Battlefield",
+          "count": 1
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     }
   ]
 }

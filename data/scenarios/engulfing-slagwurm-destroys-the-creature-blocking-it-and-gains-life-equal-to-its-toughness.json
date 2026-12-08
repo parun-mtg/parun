@@ -3,6 +3,7 @@
     "active": "alice",
     "seats": [
       {
+        "name": "alice",
         "battlefield": [
           {
             "card": "Engulfing Slagwurm",
@@ -32,10 +33,10 @@
           {
             "card": "Island"
           }
-        ],
-        "name": "alice"
+        ]
       },
       {
+        "name": "bob",
         "battlefield": [
           {
             "card": "Hill Giant",
@@ -64,8 +65,7 @@
           {
             "card": "Island"
           }
-        ],
-        "name": "bob"
+        ]
       }
     ],
     "step": "PrecombatMain"
@@ -74,56 +74,56 @@
   "note": "Bob's 3/3 Giant blocks the 7/7; the trigger destroys it and alice gains 3 before damage.",
   "timeline": [
     {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
       "do": {
         "Attack": [
           "$worm"
         ]
-      },
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "bob",
       "do": {
         "Block": {
           "$giant": [
             "$worm"
           ]
         }
-      },
-      "player": "bob",
-      "step": "DeclareBlockers",
-      "turn": 1
+      }
     },
     {
-      "do": "Pass",
+      "turn": 1,
+      "step": "DeclareBlockers",
       "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1
+      "do": "Pass"
     },
     {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "alice",
       "check": {
         "Count": {
           "card": "Hill Giant",
-          "count": 1,
           "player": "bob",
-          "zone": "Graveyard"
+          "zone": "Graveyard",
+          "count": 1
         }
-      },
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "alice",
       "check": {
         "Life": {
-          "life": 23,
-          "player": "alice"
+          "player": "alice",
+          "life": 23
         }
-      },
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1
+      }
     }
   ]
 }
