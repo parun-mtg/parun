@@ -1,0 +1,143 @@
+{
+ "description": "CR 601.2b / 118.8 / 120.3: Disaster Radius reveals a creature card from hand as an additional cost and deals damage equal to its mana value to each creature opponents control",
+ "note": "alice reveals Grizzly Bears (mana value 2) over Hill Giant: bob's Grizzly Bears dies, his Hill Giant survives with 2 damage, and alice's own Hill Giant on the battlefield takes none.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "CCCCCRR",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "ahg"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Disaster Radius",
+      "label": "dr"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "rev"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "hg"
+     },
+     {
+      "card": "Plains",
+      "label": "pl"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bb"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "bhg"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardInHand",
+     "with": "$rev"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$dr"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Damage": {
+     "object": "$bhg",
+     "damage": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Damage": {
+     "object": "$ahg",
+     "damage": 0
+    }
+   }
+  }
+ ]
+}
