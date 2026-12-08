@@ -3380,6 +3380,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Adventuring Gear", 1), -- Firebreathing's pump, from a landfall trigger
         ("Skyclave Pick-Axe", 1), -- Adventuring Gear's wording
         ("Shiv's Embrace", 1), -- Firebreathing's wording
+        ("Demonspine Whip", 1), -- Firebreathing's wording, on an Equipment's host
         ("Blessing", 1), -- Firebreathing's shape, its pump +1/+1
         ("Regeneration", 1), -- a loop whose member its shield names
         ("Ring of Xathrid", 1), -- Regeneration's wording, through an Equipment
@@ -3392,6 +3393,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cooped Up", 1), -- an activated exile of its host
         ("Sigarda's Imprisonment", 1), -- Cooped Up's wording
         ("De-evolve", 1), -- an upkeep trigger's exile of its host
+        ("Crystallization", 1), -- De-evolve's exile, in a becomes-targeted trigger
         ("Caught in the Brights", 1), -- a Vehicle-attacks trigger's exile of its host
         ("Waterknot", 1), -- Claustrophobia's wording
         ("Sleep Paralysis", 1), -- Claustrophobia's wording
