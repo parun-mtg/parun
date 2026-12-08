@@ -85,6 +85,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption
+import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -155,6 +156,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementProvenance as ReplacementProvenance
 import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Types.RuleAbilities as RuleAbilities
+import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SlotName as SlotName
@@ -3261,7 +3263,7 @@ conditionHolds cands gs =
       -- layer. A peer decided lower is settled already (peerHolds), and its
       -- answer does not depend on the asker, whose parts all sit above the
       -- layers that peer's view admits.
-      holdsGiven sameLayer src lowest own =
+      holdsGiven sameLayer src lowest own clause =
         let others = filter (\c -> gSource c /= src || notElem (gModification c) own) cands
             lives c = case gClause c of
               Nothing -> True
@@ -3269,8 +3271,11 @@ conditionHolds cands gs =
                 | gLayer c > lowest -> True
                 | gLowest c < lowest -> peerHolds c
                 | otherwise -> sameLayer c
-            viewOf = viewAdmitting (View.controlGrants gs) (<= lowest) (filter lives others) gs
-         in Condition.holds viewOf (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src) gs src
+            through = case clauseReadsThrough clause of
+              Just bound -> min lowest bound
+              Nothing -> lowest
+            viewOf = viewAdmitting (View.controlGrants gs) (<= through) (filter lives others) gs
+         in Condition.holds viewOf (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src) gs src clause
       -- An asker whose clause the sweep settled takes that answer rather than
       -- reading its peers again: in a layer holding a loop, one applied in
       -- timestamp order need not match a fresh read, and elsewhere the two
@@ -3282,6 +3287,42 @@ conditionHolds cands gs =
         let atLayer = Map.Lazy.findWithDefault Map.empty lowest settled
             settledAnswer = asked src lowest own clause >>= gEffect >>= (\k -> Map.lookup k atLayer)
          in Maybe.fromMaybe (holdsGiven (answerIn atLayer) src lowest own clause) settledAnswer
+
+-- The highest layer whose writes an "as long as" clause (CR 611.3a) can read,
+-- or Nothing where that is not known. conditionHolds reads the clause through
+-- no higher than this, since the layers above it write nothing the clause reads
+-- and so cannot change its answer (CR 613.1): Kird Ape's "you control a Forest"
+-- stops at layer 4. A performance bound, never an answer: a shape not listed
+-- here reads through its own lowest layer, so only an arm below can be wrong,
+-- and it would be by reading a characteristic a higher layer writes.
+clauseReadsThrough :: Condition.Type.Condition -> Maybe Layer.Layer
+clauseReadsThrough condition =
+  let highest xs = fmap (List.foldl' max Layer.Copy) (sequenceA xs)
+      quantity q = case q of
+        Quantity.Type.Literal _ -> Just Layer.Copy
+        -- CR 700.5: mana costs and control, which only copy, control and
+        -- text-changing effects write (Parun.Engine.Quantity's Devotion arm).
+        Quantity.Type.Devotion _ -> Just Layer.Text
+        Quantity.Type.Count (Count.Type.MkCount (Scope.InZone _) f Aggregation.Members) -> filterThrough f
+        _ -> Nothing
+      filterThrough f = case f of
+        Filter.Type.And fs -> highest (fmap filterThrough fs)
+        Filter.Type.Or fs -> highest (fmap filterThrough fs)
+        Filter.Type.Not g -> filterThrough g
+        -- CR 613.1d.
+        Filter.Type.HasCardType _ -> Just Layer.Type
+        Filter.Type.HasSupertype _ -> Just Layer.Type
+        Filter.Type.HasSubtype _ -> Just Layer.Type
+        -- CR 613.1b.
+        Filter.Type.HeldBy _ _ -> Just Layer.Control
+        Filter.Type.IsInZone _ -> Just Layer.Copy
+        _ -> Nothing
+   in case condition of
+        Condition.Type.Compares (Compares.MkCompares measured _ threshold) -> highest [quantity measured, quantity threshold]
+        Condition.Type.Any cs -> highest (fmap clauseReadsThrough cs)
+        Condition.Type.All cs -> highest (fmap clauseReadsThrough cs)
+        Condition.Type.During _ -> Just Layer.Copy
+        Condition.Type.IsPrime q -> quantity q
 
 -- The modifications of every part of `c`'s effect (CR 613.6), `c`'s own first.
 effectModifications :: [Gathered] -> Gathered -> NonEmpty.NonEmpty Rewrite.Modification
