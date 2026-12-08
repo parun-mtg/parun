@@ -216,7 +216,7 @@ zeroLoyalty gs pc oid =
       Just obj -> Projection.loyaltyOf pc obj == 0
     && case Projection.controllerOf oid gs of
       Nothing -> True
-      Just controller -> not (PlayerEffect.stateBasedActionDoesntApplyTo StateBasedAction.ZeroLoyalty controller oid gs)
+      Just controller -> not (PlayerEffect.stateBasedActionDoesntApplyTo StateBasedAction.ZeroLoyalty gs controller oid)
 
 -- CR 704.5g/h: a creature destroyed by lethal marked damage or by a deathtouch
 -- source. A DESTRUCTION -- indestructible-gated (CR 702.12b) and regeneration-
@@ -590,14 +590,15 @@ stillLegalEnchant pools gs source slot recipient = case (slot, recipient) of
 -- Spider out of its name's group, neither counted nor offered.
 legendGroups :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [(PlayerId.PlayerId, NonEmpty.NonEmpty ObjectId.ObjectId)]
 legendGroups pcs gs =
-  let legendary oid = case Map.lookup oid pcs of
+  let exempt = PlayerEffect.stateBasedActionDoesntApplyTo StateBasedAction.LegendRule gs
+      legendary oid = case Map.lookup oid pcs of
         Nothing -> []
         Just pc
           | Set.member Supertype.Legendary (PC.supertypes pc) ->
               case Projection.controllerOf oid gs of
                 Nothing -> []
                 Just controller
-                  | PlayerEffect.stateBasedActionDoesntApplyTo StateBasedAction.LegendRule controller oid gs -> []
+                  | exempt controller oid -> []
                   | otherwise -> fmap (\name -> ((controller, name), [oid])) (Set.toList (PC.names pc))
           | otherwise -> []
       keyed = concatMap legendary (Set.toList (GameState.battlefield gs))

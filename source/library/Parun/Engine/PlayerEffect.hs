@@ -1362,9 +1362,17 @@ prohibitsBecomingMonarch = forbids (== ForbiddenAct.BecomeMonarch)
 
 -- CR 704.5i / 704.5j: does the state-based action not apply to `oid`, a
 -- permanent `pid` controls (Sanctum Lurker, Hall of Echoes, Spider-Verse)? A
--- DISJUNCTION: one applicable row whose filter `oid` matches exempts it.
-stateBasedActionDoesntApplyTo :: StateBasedAction.StateBasedAction -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-stateBasedActionDoesntApplyTo action pid oid gs =
+-- DISJUNCTION: one applicable row whose filter `oid` matches exempts it. The
+-- printed rows are taken before `pid`, so a check asking about every legend on
+-- the board walks them once.
+stateBasedActionDoesntApplyTo :: StateBasedAction.StateBasedAction -> GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
+stateBasedActionDoesntApplyTo action gs =
+  let printed = printedRows gs
+   in \pid oid -> any (exemptsFrom action oid gs) (applyingGiven printed pid gs)
+
+-- Does this row exempt `oid` from the state-based action?
+exemptsFrom :: StateBasedAction.StateBasedAction -> ObjectId.ObjectId -> GameState.GameState -> (RowSource.RowSource, PlayerEffect.PlayerEffect) -> Bool
+exemptsFrom action oid gs =
   let exempts (source, effect) = case effect of
         PlayerEffect.StateBasedActionDoesntApply exempted matching -> exempted == action && matchesObjectFrom source matching oid gs
         PlayerEffect.CantSetSchemesInMotion -> False
@@ -1431,7 +1439,7 @@ stateBasedActionDoesntApplyTo action pid oid gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any exempts (applying pid gs)
+   in exempts
 
 -- | CR 500.1: are the phases of `pid`'s turn reversed right now (Topsy Turvy)?
 -- Each row applying to them reverses the order once more, so an even number

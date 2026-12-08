@@ -2089,11 +2089,11 @@ viewUpToGiven grants bound = viewAdmitting grants (< bound)
 viewAdmitting :: [View.ControlGrant] -> (Layer.Layer -> Bool) -> [Gathered] -> GameState.GameState -> Count.ViewOf
 viewAdmitting grants admits cands gs =
   let -- Bound before `oid`, so the candidate-only work is shared by every
-      -- object this view is asked about, peers included.
-      forObject = projectWith admits cands
+      -- object this view is asked about, peers included, and so is `grants`.
+      forObject = projectDecidingFrom (const grants) noncreaturePT View.copiableCharacteristics admits cands
       viewOf oid =
         if Map.member oid (GameState.objects gs)
-          then Just (View.viewOfCharacteristics viewOf oid (noValueWhere admits (forObject oid gs)) (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs)
+          then Just (View.viewOfCharacteristics viewOf oid (noValueWhere admits (fst (forObject oid gs))) (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs)
           else Nothing
    in viewOf
 
@@ -6214,7 +6214,7 @@ projectWith admits cands =
 -- here and cannot be re-derived from a layer-bounded view without contradicting
 -- either CR 613.6 or CR 613.7/613.8.
 projectDeciding :: (Layer.Layer -> Bool) -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> (PC.ProjectedCharacteristics, Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool)
-projectDeciding = projectDecidingFrom noncreaturePT View.copiableCharacteristics
+projectDeciding = projectDecidingFrom View.controlGrants noncreaturePT View.copiableCharacteristics
 
 -- CR 612.5: the seed textBoxAt folds an exchange partner from -- its copiable
 -- values while it exists, and CR 608.2h's record of them once it has left.
@@ -6222,11 +6222,12 @@ textBoxSeed :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacter
 textBoxSeed oid gs = maybe (View.copiableCharacteristics oid gs) LastKnown.copiable (Game.lastKnownOf oid gs)
 
 -- projectDeciding with its closing gate and its CR 613.2c seed named: `snapshot`
--- departs from the gate, and textBoxAt from copiableCharacteristics.
-projectDecidingFrom :: (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics) -> (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics) -> (Layer.Layer -> Bool) -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> (PC.ProjectedCharacteristics, Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool)
+-- departs from the gate, and textBoxAt from copiableCharacteristics. `grantsOf`
+-- is View.controlGrants, or the list a caller already holds for this `gs`.
+projectDecidingFrom :: (GameState.GameState -> [View.ControlGrant]) -> (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics) -> (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics) -> (Layer.Layer -> Bool) -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> (PC.ProjectedCharacteristics, Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool)
 -- Candidates-in, then a worker taking the object: everything derived from the
 -- candidate list alone is bound before `oid`, so projectAll shares it.
-projectDecidingFrom finish seedOf admits cands =
+projectDecidingFrom grantsOf finish seedOf admits cands =
   let -- Layers 4, 5 and 7a are always visited, even with no gathered effect there:
       -- an object's own CDAs are not gathered candidates.
       layers = filter admits (Set.toAscList (Set.insert Layer.Type (Set.insert Layer.Color (Set.insert Layer.CharacteristicPT (Set.fromList (fmap gLayer cands))))))
@@ -6259,7 +6260,7 @@ projectDecidingFrom finish seedOf admits cands =
       -- (CR 608.2h), since Exchange of Words' ruling keeps the survivor's text box
       -- until the enchantment itself goes. Parun.ProjectionSpec's "CR 612.5 the
       -- Sentry keeps the ping after the Sorcerer dies" proves it.
-      textBoxAt ts gs o = fst (projectDecidingFrom noncreaturePT textBoxSeed (<= Layer.Text) (filter (\c -> gLayer c /= Layer.Text || gTimestamp c < ts) cands) o gs)
+      textBoxAt ts gs o = fst (projectDecidingFrom grantsOf noncreaturePT textBoxSeed (<= Layer.Text) (filter (\c -> gLayer c /= Layer.Text || gTimestamp c < ts) cands) o gs)
       countsItsOwnLayer c = not (Set.disjoint (modificationReads (gModification c)) (Map.findWithDefault Set.empty (gLayer c) writesByLayer))
       -- A layer's candidates that can reach one object, in `cands` order (the
       -- key): one whose set names its objects outright (reachOnly) is filed
@@ -6280,9 +6281,10 @@ projectDecidingFrom finish seedOf admits cands =
       reaching lyr o = Map.elems (Map.union (Map.findWithDefault Map.empty lyr openAt) (Map.findWithDefault Map.empty o (Map.findWithDefault Map.empty lyr namedAt)))
       forObject oid gs =
         let -- One grant walk per projected object, shared by every affected-set
-            -- decision and every peer view the fold takes for it. A thunk,
-            -- so an object no effect is asked about pays nothing.
-            grants = View.controlGrants gs
+            -- decision and every peer view and snapshot the fold takes for it,
+            -- and none where the caller holds one already. A thunk, so an
+            -- object no effect is asked about pays nothing.
+            grants = grantsOf gs
             applyLayer (partial, decided) lyr =
               let -- This layer's candidates, shared by the three readers below that
                   -- ask for them.
@@ -6450,7 +6452,7 @@ projectDecidingFrom finish seedOf admits cands =
                   -- afterwards. Proved by Parun.PowerToughnessSpec's "CR 208.5
                   -- mid-fold under an anthem".
                   snapshot o =
-                    let (p, d) = projectDecidingFrom (\_ _ -> id) View.copiableCharacteristics (\l -> admits l && l < lyr) cands o gs
+                    let (p, d) = projectDecidingFrom (const grants) (\_ _ -> id) View.copiableCharacteristics (\l -> admits l && l < lyr) cands o gs
                      in (noValueAt lyr (seedFor o p), d)
                   -- Keyed rather than an association list, because resolve's ViewOf
                   -- looks an object up once per candidate a Count folds over.
