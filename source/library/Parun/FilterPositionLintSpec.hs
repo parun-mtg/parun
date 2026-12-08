@@ -352,6 +352,7 @@ sourceFramed framing = case framing of
   CardSpec.AffectedSetFramed -> True
   CardSpec.ActivationCostFramed -> True
   CardSpec.TriggerConditionFramed -> True
+  CardSpec.DepartedPermanentFramed -> True
   CardSpec.AttachingHostFramed -> True
   CardSpec.ChosenSourceFramed -> True
   CardSpec.AttachDestination -> True
@@ -635,7 +636,7 @@ yoursTag = Text.pack "Yours"
 -- match (a trigger condition, a mode's target slot), and how many elsewhere.
 yoursCounts :: CardSpec.Surveyed -> (Int, Int)
 yoursCounts card =
-  let admitted framing = elem framing [CardSpec.TriggerConditionFramed, CardSpec.InTargetSlot]
+  let admitted framing = elem framing [CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.InTargetSlot]
       total keep = sum (fmap (filterAtoms yoursTag . snd) (filter (keep . fst) (CardSpec.surveyedFilters card)))
    in (total admitted, total (not . admitted))
 
@@ -1154,7 +1155,7 @@ hasChosenNameTag = Text.pack "HasChosenName"
 -- fact answer. Widen it when a card wants one of them.
 hasChosenNameCounts :: CardSpec.Surveyed -> (Int, Int)
 hasChosenNameCounts card =
-  let total wanted = sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> elem framing [CardSpec.SearchFramed, CardSpec.MillTallyFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> elem framing [CardSpec.SearchFramed, CardSpec.MillTallyFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
    in (total True, total False)
 
 -- CR 201.4's chosen name is answerable only where Filter.Context.sourceChosenNames
@@ -1818,9 +1819,12 @@ hostOfSourceCounts = chosenValueCounts hostFramed (const False) hostOfSourceTag
 -- condition is outside: CR 704.5n leaves an Equipment unattached on the
 -- battlefield before a CR 603.10a look-back is matched, and "when enchanted
 -- creature leaves the battlefield" is TriggerCondition.Leaves of LeavingPermanent.Attached.
+-- A departed permanent's Filter is inside: Event.Match.leaves reads the host
+-- off the board before the event (Unscythe, Killer of Kings).
 hostFramed :: CardSpec.Framing -> Bool
 hostFramed framing = case framing of
   CardSpec.SourceHostFramed -> True
+  CardSpec.DepartedPermanentFramed -> True
   CardSpec.StandingHostFramed -> True
   CardSpec.InterveningFramed -> True
   CardSpec.PlayerEffectFramed -> True
@@ -3468,7 +3472,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Ephara's Enlightenment", 1), -- an entering trigger putting a counter on its host
         ("Forced Adaptation", 1), -- De-evolve's upkeep trigger, putting a counter on its host
         ("Glistening Oil", 1), -- Forced Adaptation's upkeep put, its counter a -1/-1
-        ("Crab Umbra", 1) -- Instill Energy's activated untap
+        ("Crab Umbra", 1), -- Instill Energy's activated untap
+        ("Unscythe, Killer of Kings", 1) -- a dies trigger's departed permanent, its host looked back at (CR 603.10a)
       ]
     -- The rejected side, which the sweep above cannot show while the pool has no
     -- offender: the same atom planted in a SPELL's target slot -- the position a
@@ -4087,6 +4092,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         (CardSpec.ManaRestrictionFramed, [bound]),
         (CardSpec.SpentOnFramed, [bound]),
         (CardSpec.TriggerConditionFramed, [bound]),
+        (CardSpec.DepartedPermanentFramed, [bound]),
         (CardSpec.AttachingHostFramed, [bound]),
         (CardSpec.StoredClassFramed, [bound]),
         (CardSpec.StoredBlockersFramed, [bound]),
@@ -4270,7 +4276,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         atoms = decodedAtoms "CrewedThisTurn" bySource
         admitted c =
           sum
-            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed]) (CardSpec.surveyedFilters c)))
+            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed]) (CardSpec.surveyedFilters c)))
         outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's crewing is filled" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4357,7 +4363,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let atoms = jsonAtoms (Text.pack "BecameSource")
         admitted c =
           sum
-            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed]) (CardSpec.surveyedFilters c)))
+            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed]) (CardSpec.surveyedFilters c)))
         outside c = CardSpec.surveyedAtoms (Text.pack "BecameSource") c - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's earlier incarnation is filled" (fmap (S.nameOf . Printing.card) offenders) []

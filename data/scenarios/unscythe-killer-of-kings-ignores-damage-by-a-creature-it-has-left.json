@@ -1,0 +1,31 @@
+{
+  "description": "Unscythe, Killer of Kings does not trigger for a creature damaged by a creature it was attached to earlier but no longer is",
+  "note": "Unscythe's ruling: creatures it was attached to earlier in the turn are not asked. Prodigal Sorcerer pings the Bears while equipped, Unscythe moves to the Hill Giant, and Prodigal Pyromancer kills the Bears with no prompt.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Prodigal Sorcerer", "label": "sorcerer", "ready": true }, { "card": "Hill Giant", "label": "giant" }, { "card": "Prodigal Pyromancer", "label": "pyromancer", "ready": true }, { "card": "Unscythe, Killer of Kings", "label": "scythe", "attached": "sorcerer" }],
+        "manaPool": "CC",
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{ "card": "Grizzly Bears", "label": "bears" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$sorcerer", "targets": ["$bears"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$scythe", "targets": ["$giant"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$pyromancer", "targets": ["$bears"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Zombie Token", "count": 0 } } }
+  ]
+}

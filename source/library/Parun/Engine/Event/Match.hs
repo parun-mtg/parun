@@ -785,7 +785,8 @@ enters context board gs bearer you t event =
 --   before the event (CR 603.10a), whose every permanent is a candidate: one
 --   that left in the same event is still on it. CR 801.11 cuts the pool to the
 --   range of influence of the bearer's controller first, as a target slot's
---   is. An event no board was filed before matches nothing.
+--   is. An event no board was filed before matches nothing. Either way the
+--   bearer's host (Filter.IsHostOfSource) is the one it had on `before`.
 -- - Attached reads the departed host's own record of what was attached to it
 --   (LastKnown.attached), filed from the pre-move board: CR 704.5m buries an
 --   Aura and CR 704.5n unattaches an Equipment in the same SBA batch, so the
@@ -815,6 +816,10 @@ leaves bindings context before gs bearer you t event =
       reaches to departed (OwnedZone.MkOwnedZone zone owner) =
         to == zone
           && (PlayerRelation.perspectiveFree owner || maybe False (PlayerRelation.holds (Game.teams gs) owner you) (Game.ownerWithLastKnown departed gs))
+      -- CR 603.10a: the bearer's host as the event found it, which CR 704.5n
+      -- has since unattached it from (Unscythe, Killer of Kings' "equipped
+      -- creature"). Its scenarios under data/scenarios prove it.
+      lookedBack = maybe context (\filed -> context {Filter.sourceAttachedTo = Game.hostWithLastKnown bearer filed}) before
       watched departed = case LeavesTrigger.permanent t of
         LeavingPermanent.Self -> departed == bearer
         LeavingPermanent.Matching f
@@ -824,9 +829,9 @@ leaves bindings context before gs bearer you t event =
                     let grants = ProjectionView.controlGrants filed
                         reach = Plane.rangePerspective bearer you gs
                         pool = filter (\oid -> all (\p -> ProjectionView.objectInRangeGiven grants p oid filed) reach) (Set.toList (GameState.battlefield filed))
-                     in elem departed (Filter.amongCandidates context (Projection.viewsOf filed) f pool)
+                     in elem departed (Filter.amongCandidates lookedBack (Projection.viewsOf filed) f pool)
               _ -> False
-          | otherwise -> maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnown departed gs departed)
+          | otherwise -> maybe False (\view -> Filter.matches lookedBack view f) (Projection.viewWithLastKnown departed gs departed)
         LeavingPermanent.Attached -> maybe False (Set.member bearer . LastKnown.attached) (Game.lastKnownOf departed gs)
         LeavingPermanent.Haunted -> Map.lookup bearer (GameState.haunting gs) == Just departed
         LeavingPermanent.Bound slot -> Map.lookup slot (Binding.objectSlots bindings) == Just departed

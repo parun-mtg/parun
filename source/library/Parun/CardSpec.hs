@@ -4495,7 +4495,7 @@ triggerConditionFilters triggerCondition =
         -- control", Tameshi's "noncreature permanents"), read off last known
         -- information; the other subjects carry none.
         TriggerCondition.Leaves t -> case LeavesTrigger.permanent t of
-          LeavingPermanent.Matching f -> unframed [f]
+          LeavingPermanent.Matching f -> [(DepartedPermanentFramed, f)]
           _ -> []
         TriggerCondition.SelfRevealedForMiracle -> []
         TriggerCondition.RevealedThisWay r -> unframed [RevealedThisWay.card r]
@@ -5360,6 +5360,9 @@ blockPermissionFilters permission =
 --     condition, matched by Parun.Engine.Event.Match against the bearer through
 --     Parun.Engine.SourceContext, which fills the bearer's CR 607.2d choices
 --     (Kindred Discovery). Unframed's answer for every other atom.
+--   * DepartedPermanentFramed -- a leaves-the-battlefield trigger's departed
+--     permanent Filter, TriggerConditionFramed's frame with the bearer's host
+--     read off the board before the event (CR 603.10a, Event.Match.leaves).
 --   * AttachingHostFramed -- the host Filter of an AttachmentEnd.Neither
 --     trigger condition, which Parun.Engine.Event.Match frames with the
 --     attachment bound at Binding.attachingObject (Eriette, the Beguiler's
@@ -5565,6 +5568,9 @@ data Framing
     SpentOnFramed
   | -- | A triggered ability's own trigger condition. See the overview above.
     TriggerConditionFramed
+  | -- | A leaves-the-battlefield trigger's departed permanent Filter. See the
+    -- overview above.
+    DepartedPermanentFramed
   | -- | The host Filter of a bystander's attachment trigger. See the overview
     -- above.
     AttachingHostFramed
@@ -5664,6 +5670,7 @@ sweptForSingularSlots framing = case framing of
   -- commanders, not about slots.
   SpentOnFramed -> True
   TriggerConditionFramed -> True
+  DepartedPermanentFramed -> True
   -- SWEPT: the framing fills one slot, Binding.attachingObject.
   AttachingHostFramed -> True
   -- SWEPT, as it was while Unframed: the split is about CR 110.2's bake.
