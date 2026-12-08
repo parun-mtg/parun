@@ -9,6 +9,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Expiry as Expiry
@@ -282,6 +283,8 @@ lastKnownFrom gs oid obj =
         (Object.goadedBy obj)
         -- CR 903.3's designation, read while the object still names its card.
         (Commander.isCommander oid gs)
+        -- CR 702.82b's count, per-incarnation (CR 400.7).
+        (Binding.amountOf Binding.sacrificedCount (Object.bindings obj))
 
 -- | An object leaves the GAME rather than a zone -- CR 800.4a's first clause,
 -- or CR 730.4a's crossing into a subgame -- at the instant `asOf` describes,

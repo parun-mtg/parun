@@ -855,7 +855,8 @@ lastKnownRiderSpec s registry =
                     LastKnown.designations = Set.empty,
                     LastKnown.designationValues = Map.empty,
                     LastKnown.goadedBy = Set.empty,
-                    LastKnown.commander = False
+                    LastKnown.commander = False,
+                    LastKnown.sacrificedCount = Nothing
                   }
               humbled = S.withHumility humility equipped
               planted =

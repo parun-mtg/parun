@@ -338,6 +338,10 @@ data LastKnown = MkLastKnown
     -- as it left, the designation being the card's and the record holding no
     -- identity. What My Champion Stands Supreme's "when your commander leaves the
     -- battlefield" asks (data/scenarios/archenemy).
-    commander :: !Bool
+    commander :: !Bool,
+    -- | CR 614.1c / 702.82b: how many permanents it sacrificed as it entered --
+    -- Binding.sacrificedCount as it left, so an enters trigger whose source is
+    -- gone still reads it (Quantity.InSlot; Marrow Chomper).
+    sacrificedCount :: !(Maybe Natural.Natural)
   }
   deriving (Eq, Ord, Show)
