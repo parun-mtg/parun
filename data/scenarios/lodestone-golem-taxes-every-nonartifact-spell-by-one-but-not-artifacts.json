@@ -113,7 +113,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2f, 118.7, 117.7: Lodestone Golem makes every player's nonartifact spells cost {1} more, so alice's Grizzly Bears and bob's Lightning Bolt are refused at their printed cost, Bears is cast once alice has one more, and her Sol Ring (an artifact) is cast for its printed {1}",
+  "description": "CR 601.2f, 118.7: Lodestone Golem makes every player's nonartifact spells cost {1} more, so alice's Grizzly Bears and bob's Lightning Bolt are refused at their printed cost, Bears is cast once alice has one more, and her Sol Ring (an artifact) is cast for its printed {1}",
   "note": "Alice has two untapped Forests, exactly Grizzly Bears's printed cost; Sol Ring costs {1} and is cast with one, then pays the extra. Bob's one untapped Mountain is exactly Bolt's printed cost.",
   "timeline": [
     {
