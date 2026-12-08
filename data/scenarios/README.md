@@ -158,7 +158,7 @@ subdirectory named for that spec.
   changing the board until the move is legal. At priority, a refused
   `Cast`, `PlayLand` or `Activate` the engine does not offer is refused
   already; one it offers is taken, its targets and `x` sent to the engine whether
-  offered or not, and must leave the stack and the player's hand and
+  offered or not, and so is a count a fixed-count slot does not take, and must leave the stack and the player's hand and
   battlefield as they were. At any other prompt, a refused move naming
   something the prompt did not offer (a summoning-sick attacker, a target no
   slot admits) is refused already, and the prompt takes the next entry. The

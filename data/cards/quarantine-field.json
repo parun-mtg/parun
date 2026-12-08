@@ -83,12 +83,15 @@
                 "targetSlots": {
                   "targets": {
                     "count": {
-                      "type": "UpToComputed",
+                      "type": "Computed",
                       "value": {
-                        "type": "ObjectCounters",
+                        "type": "UpTo",
                         "value": {
-                          "type": "Named",
-                          "value": "isolation"
+                          "type": "ObjectCounters",
+                          "value": {
+                            "type": "Named",
+                            "value": "isolation"
+                          }
                         }
                       }
                     },

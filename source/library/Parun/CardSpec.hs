@@ -1929,7 +1929,7 @@ countReadsX count = case count of
   -- A computed count reads X only where the number it counts by does -- Mogis's
   -- Marauder's devotion does not, and a count reading CR 107.3m's inherited X
   -- would.
-  SlotCount.UpToComputed quantity -> Set.member Binding.variableX (QuantitySlot.slots quantity)
+  SlotCount.Computed howMany -> any (Set.member Binding.variableX . QuantitySlot.slots) (HowMany.quantity howMany)
 
 -- Every ReplacementEffect a card AUTHORS: the ones it PRINTS
 -- (Face.replacementEffects, Eon Hub's) and the ones an effect of its own

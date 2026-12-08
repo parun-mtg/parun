@@ -123,29 +123,32 @@
                 "targetSlots": {
                   "targets": {
                     "count": {
-                      "type": "UpToComputed",
+                      "type": "Computed",
                       "value": {
-                        "type": "Count",
+                        "type": "UpTo",
                         "value": {
-                          "aggregation": {
-                            "type": "Distinct",
-                            "value": "Colors"
-                          },
-                          "filter": {
-                            "type": "HeldBy",
-                            "value": {
-                              "holder": "Controller",
-                              "relation": "You"
-                            }
-                          },
-                          "scope": {
-                            "type": "InZone",
-                            "value": {
-                              "player": {
-                                "type": "Relative",
-                                "value": "AnyPlayer"
-                              },
-                              "zone": "Battlefield"
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Distinct",
+                              "value": "Colors"
+                            },
+                            "filter": {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            },
+                            "scope": {
+                              "type": "InZone",
+                              "value": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Battlefield"
+                              }
                             }
                           }
                         }

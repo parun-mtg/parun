@@ -57,12 +57,15 @@
                 "targetSlots": {
                   "targets": {
                     "count": {
-                      "type": "UpToComputed",
+                      "type": "Computed",
                       "value": {
-                        "type": "OpponentsAttackedThisTurn",
+                        "type": "UpTo",
                         "value": {
-                          "type": "Relative",
-                          "value": "You"
+                          "type": "OpponentsAttackedThisTurn",
+                          "value": {
+                            "type": "Relative",
+                            "value": "You"
+                          }
                         }
                       }
                     },
