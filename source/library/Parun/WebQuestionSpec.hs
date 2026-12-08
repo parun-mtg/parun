@@ -1242,30 +1242,9 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         (land, g1) = S.addPermanent swamp S.alice g0
         blue = ManaType.Colored Color.Blue
         black = ManaType.Colored Color.Black
-        -- The hotseat at the auto level (Parun.Browser.Hotseat.exchange): what
-        -- it answers unasked, else auto's next step given the source question
-        -- it last answered, forgotten at a question auto leaves to the seat;
-        -- each such question is noted, and the answer identityAnswer's.
-        hotseat :: Asked.Asked GameState.GameState r -> State.State (Maybe Request.Request, [Text.Text]) r
-        hotseat question = do
-          let prompt = Asked.prompt question
-          (tapped, asked) <- State.get
-          case Protocol.requestFor question of
-            Nothing -> pure (S.identityAnswer prompt)
-            Just request -> do
-              let kind = Question.kind (Request.question request)
-                  auto = Question.Web.paying tapped request
-                  reply = Monad.mplus (Question.Web.automatic Question.Web.MkAutoPass request) auto
-              State.put $ case (auto, Text.unpack kind) of
-                (Nothing, _) -> (Nothing, asked)
-                (_, "ChooseManaSource") -> (Just request, asked)
-                _ -> (tapped, asked)
-              case reply >>= either (const Nothing) Just . Protocol.decodeAnswer prompt of
-                Just r -> pure r
-                Nothing -> S.identityAnswer prompt <$ State.modify (fmap (<> [kind]))
         cast board pool =
           let (gs, card) = S.handOne djinn (Mana.setPool S.alice (Mana.Type.MkMana (fmap ManaSourceSpec.plainOf pool)) board)
-              ((_, paid), (_, asked)) = State.runState (Engine.runGameAsked hotseat gs (S.cast S.alice card)) (Nothing, [])
+              ((_, paid), (_, asked)) = State.runState (Engine.runGameAsked autoHotseat gs (S.cast S.alice card)) (Nothing, [])
            in (asked, length (TurnRegisters.stack (GameState.turn paid)) == 1 && Maybe.isNothing (Game.lookupObject card paid), fmap Object.tapped . flip Game.lookupObject paid)
         -- {U} floats and the Swamp makes {B}: {U} is the Djinn's, so {B}.
         (fromSwamp, castFromSwamp, tappedFromSwamp) = cast g1 [blue]
@@ -1277,6 +1256,40 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "nothing asked from the pool" fromPool []
     Spec.assertBool s castFromPool "the Djinn cast from the pool"
     Spec.assertEqWith s "the filter tapped" (tappedFromPool filterLand) (Just TapState.Tapped)
+
+  Spec.it s "CR 601.2b paying automatically announces a monocolored hybrid or Phyrexian symbol's mana route, paying life only where no mana route is left" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    plains <- S.printingOf s registry "Plains"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    javelin <- S.printingOf s registry "Flame Javelin"
+    aggression <- S.printingOf s registry "Act of Aggression"
+    let -- Alice's lands, beside a creature of Bob's for Act of Aggression.
+        lands = List.foldl' (\(acc, g) p -> let (o, g') = S.addPermanent p S.alice g in (acc <> [o], g')) ([], snd (S.addPermanent bears S.bob (Setup.emptyGame S.bothPlayers)))
+        -- What the seat is asked casting the card, whether it is cast, which
+        -- lands tapped, and Alice's life.
+        cast card names =
+          let (ids, board) = lands names
+              (gs, oid) = S.handOne card board
+              ((_, paid), (_, asked)) = State.runState (Engine.runGameAsked autoHotseat gs (S.cast S.alice oid)) (Nothing, [])
+           in (filter (Text.isPrefixOf (Text.pack "Announce")) asked, Maybe.isNothing (Game.lookupObject oid paid), fmap (\x -> fmap Object.tapped (Game.lookupObject x paid)) ids, S.lifeOf S.alice paid)
+        tapped = Just TapState.Tapped
+        untapped = Just TapState.Untapped
+    -- {2/R}{2/R}{2/R}: either route pays each symbol, and {R} is the cheaper.
+    let (javelinAsked, javelinCast, javelinTapped, _) = cast javelin (replicate 3 mountain <> replicate 3 plains)
+    Spec.assertEqWith s "nothing announced asked for Flame Javelin" javelinAsked []
+    Spec.assertBool s javelinCast "Flame Javelin cast"
+    Spec.assertEqWith s "the Mountains paid {R}{R}{R}" javelinTapped (replicate 3 tapped <> replicate 3 untapped)
+    -- {3}{R/P}{R/P} from five Mountains: mana for both.
+    let (fiveAsked, fiveCast, fiveTapped, fiveLife) = cast aggression (replicate 5 mountain)
+    Spec.assertEqWith s "nothing announced asked for Act of Aggression" fiveAsked []
+    Spec.assertBool s fiveCast "Act of Aggression cast"
+    Spec.assertEqWith s "five Mountains paid it" fiveTapped (replicate 5 tapped)
+    Spec.assertEqWith s "and no life" fiveLife (Just 20)
+    -- From four, the first symbol's mana leaves only life for the second.
+    let (fourAsked, fourCast, _, fourLife) = cast aggression (replicate 4 mountain)
+    Spec.assertEqWith s "nothing asked from four" fourAsked []
+    Spec.assertBool s fourCast "cast from four"
+    Spec.assertEqWith s "2 life for the one symbol" fourLife (Just 18)
 
   Spec.it s "CR 601.2g a payment's heading names what the pool leaves owed once some is paid" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -1618,6 +1631,28 @@ isCard html = Text.isPrefixOf (Text.pack "<button class=\"card ") (Html.toText h
 
 -- | CR 103.8: the game in the first turn's precombat main phase, past the
 -- untap step a fresh game waits at before it begins.
+-- | The hotseat at the auto level (Parun.Browser.Hotseat.exchange): what it
+-- answers unasked, else auto's next step given the source question it last
+-- answered, forgotten at a question auto leaves to the seat; each such
+-- question is noted, and the answer identityAnswer's.
+autoHotseat :: Asked.Asked GameState.GameState r -> State.State (Maybe Request.Request, [Text.Text]) r
+autoHotseat question = do
+  let prompt = Asked.prompt question
+  (tapped, asked) <- State.get
+  case Protocol.requestFor question of
+    Nothing -> pure (S.identityAnswer prompt)
+    Just request -> do
+      let kind = Question.kind (Request.question request)
+          auto = Question.Web.paying tapped request
+          reply = Monad.mplus (Question.Web.automatic Question.Web.MkAutoPass request) auto
+      State.put $ case (auto, Text.unpack kind) of
+        (Nothing, _) -> (Nothing, asked)
+        (_, "ChooseManaSource") -> (Just request, asked)
+        _ -> (tapped, asked)
+      case reply >>= either (const Nothing) Just . Protocol.decodeAnswer prompt of
+        Just r -> pure r
+        Nothing -> S.identityAnswer prompt <$ State.modify (fmap (<> [kind]))
+
 inMain :: GameState.GameState -> GameState.GameState
 inMain gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.phase = Phase.PrecombatMain, TurnRegisters.remaining = Seq.drop 1 (Seq.dropWhileL (/= Phase.PrecombatMain) (TurnRegisters.remaining (GameState.turn gs)))}}
 

@@ -226,7 +226,8 @@ passesFor stop request =
 -- question auto last answered for the seat: auto's next source, the mana
 -- that source makes (CR 605.3b) of the colors it was tapped for, the most
 -- of those and the fewest others, the half of a hybrid symbol
--- (Offer.hybridHalf), or paying once the cost is covered.
+-- (Offer.hybridHalf), a monocolored hybrid or Phyrexian symbol's mana route
+-- (Offer.manaRoute), or paying once the cost is covered.
 paying :: Maybe Request.Request -> Request.Request -> Maybe R.Reply
 paying tapped request =
   let question = Request.question request
@@ -246,6 +247,8 @@ paying tapped request =
         "AnnounceHybridHalf" -> do
           shown <- Request.view request
           Offer.hybridHalf shown (fmap (Question.offer . Request.question) tapped) offer
+        "AnnounceHybridPayment" -> Offer.manaRoute offer
+        "AnnouncePhyrexianPayment" -> Offer.manaRoute offer
         _ -> auto request
 
 -- | A reply the seat is never asked for: the hotseat never concedes unasked
