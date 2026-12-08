@@ -95,7 +95,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.9, 701.8: Brainbite has its caster choose the card the opponent discards, then draws a card",
+  "description": "CR 701.20a, 701.9a: Brainbite has its caster choose the card the opponent discards, then draws a card",
   "note": "Bob holds two distinct cards; alice chooses the second, not index 0. Alice's library top is Forest, so the draw is observable.",
   "timeline": [
     {

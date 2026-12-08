@@ -120,7 +120,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.9, 701.9b: Drastic Revelation discards the hand, draws seven, then discards three of those at random",
+  "description": "CR 701.9a, 701.9b: Drastic Revelation discards the hand, draws seven, then discards three of those at random",
   "note": "Alice's Plains and Forest are discarded before the draw, so neither can be among the three random discards; the seven drawn cards are all different and the answers pick the second, fourth and fifth, not the first.",
   "timeline": [
     {

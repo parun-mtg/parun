@@ -101,7 +101,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.2, 105.4: Defiler of Souls' trigger on another player's upkeep has that player sacrifice a monocolored creature",
+  "description": "CR 105.2a, 603.2: Defiler of Souls' trigger on another player's upkeep has that player sacrifice a monocolored creature",
   "note": "Bob holds two monocolored creatures, a green-white one and a colourless one; the engine refuses the multicolored and colourless sacrifices, and the answer picks the Grizzly Bears of the two legal ones.",
   "timeline": [
     {

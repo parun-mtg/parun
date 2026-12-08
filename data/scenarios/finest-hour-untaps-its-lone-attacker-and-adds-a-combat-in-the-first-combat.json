@@ -91,7 +91,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 506.4, 508.1, 702.83: Finest Hour untaps a creature that attacks alone in the first combat phase and adds a combat phase; exalted also applies",
+  "description": "CR 500.8, 702.83: Finest Hour untaps a creature that attacks alone in the first combat phase and adds a combat phase; exalted also applies",
   "note": "Alice attacks with Grizzly Bears alone; exalted makes it 3/3 and the second trigger untaps it so it attacks alone again in the extra combat, where exalted applies and nothing untaps: exalted's first +1/+1 lasts all turn, so bob takes 3 then 4.",
   "timeline": [
     {

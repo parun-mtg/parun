@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.46, 700.2: Etherwrought Page's upkeep trigger lets you choose surveil 1, which moves the looked-at card to the graveyard",
+  "description": "CR 701.25a, 700.2: Etherwrought Page's upkeep trigger lets you choose surveil 1, which moves the looked-at card to the graveyard",
   "note": "Alice chooses the surveil mode on her second upkeep; neither life total moves and her library's top Forest goes to the graveyard.",
   "timeline": [
     {
