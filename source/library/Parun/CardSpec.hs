@@ -2606,7 +2606,7 @@ reservedSlots =
       Binding.discoveredCards,
       Binding.eventAmount,
       Binding.preventedDamageSource,
-      Binding.sacrificedCount,
+      Binding.sacrificedAsEntered,
       Binding.devouredCount,
       Binding.devouredThisWay,
       Binding.sacrificedPermanent,
@@ -2666,9 +2666,9 @@ reservedSlots =
 powerToughnessSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 powerToughnessSlots card =
   Set.unions
-    [ maybe Set.empty (QuantitySlot.slots . Power.unwrap) (Face.power card),
-      maybe Set.empty (QuantitySlot.slots . Toughness.unwrap) (Face.toughness card),
-      Set.unions (fmap QuantitySlot.slots (characteristicQuantities card))
+    [ maybe Set.empty (QuantitySlot.allSlots . Power.unwrap) (Face.power card),
+      maybe Set.empty (QuantitySlot.allSlots . Toughness.unwrap) (Face.toughness card),
+      Set.unions (fmap QuantitySlot.allSlots (characteristicQuantities card))
     ]
 
 -- Every face a card MINTS, transitively: the faces of every token (CR 111.1)
@@ -9023,7 +9023,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- resolution to bind anything: CR 604.3's characteristic-defining P/T. A CDA is
   -- a static ability, so there is no earlier effect of a resolution to mint its
   -- slot -- the only writer is the ENGINE, which is what a reserved name means.
-  -- Wood Elemental's is Binding.sacrificedCount.
+  -- Wood Elemental's is Binding.sacrificedAsEntered.
   --
   -- Not folded into the mode lint below: that one compares reads against a
   -- card's DECLARED slots, and a CDA declares none, so its whole available side
@@ -9040,9 +9040,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     woodElemental <- S.printingOf s registry "Wood Elemental"
     Spec.assertEqWith
       s
-      "Wood Elemental's CDA reads the as-enters sacrifice count"
+      "Wood Elemental's CDA reads the as-enters sacrifices"
       (powerToughnessSlots (S.combinedFace woodElemental))
-      (Set.singleton Binding.sacrificedCount)
+      (Set.singleton Binding.sacrificedAsEntered)
   -- The sweep above passes VACUOUSLY: no committed card declares a reserved
   -- slot anywhere, so on its own it proves nothing about the lint. Proven
   -- here instead against hand-built offenders, in the posture the

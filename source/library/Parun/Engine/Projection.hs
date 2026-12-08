@@ -6231,6 +6231,12 @@ objectSnapshotFrom cands oid gs =
 -- CR 604.3a(3): a CDA affects no other object, so the Filter.Context is the
 -- object's OWN controller, not the source's (CR 109.5).
 --
+-- Its slot objects are the object's own bindings': a static ability has no
+-- resolution to bind any, and the reserved ones the engine stamps on the
+-- permanent are the only slots a CDA may name (Parun.CardSpec's "a printed or
+-- characteristic-defining P/T reads only reserved slots") -- Wood Elemental's
+-- Binding.sacrificedAsEntered.
+--
 -- Parun.ProjectionSpec's "CR 613.8a a P/T-defining ability reads the power
 -- another one defines" is what proves clause (c) reaches this sublayer, and its
 -- CR 613.8b sibling what proves the loop falls back to timestamp order.
@@ -6238,7 +6244,7 @@ applyCharacteristicPT :: Count.ViewOf -> GameState.GameState -> ObjectId.ObjectI
 applyCharacteristicPT viewOf gs oid pc = case PC.characteristicPT pc of
   Nothing -> pc
   Just cda ->
-    let context = SourceContext.sourceContext viewOf gs (View.controllerOf oid gs) oid
+    let context = (SourceContext.sourceContext viewOf gs (View.controllerOf oid gs) oid) {Filter.slotObjects = foldMap (Binding.slotObjects . Object.bindings) (Game.lookupObject oid gs)}
      in pc
           { PC.power = Just (Quantity.determine viewOf context gs oid (CharacteristicPT.power cda)),
             PC.toughness = Just (Quantity.determine viewOf context gs oid (CharacteristicPT.toughness cda))

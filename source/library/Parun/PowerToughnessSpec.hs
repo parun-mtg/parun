@@ -57,6 +57,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Choices as Choices
@@ -96,6 +97,7 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -797,15 +799,10 @@ handOfThePraetorsSpec s registry = Spec.describe s "Hand of the Praetors" $ do
 -- Elemental's power and toughness are each equal to the number of Forests
 -- sacrificed as it entered." Oracle text verified against Scryfall.
 --
--- The first CDA in the pool whose quantity is a Quantity.InSlot. That is the arm
--- whose Nothing means "unanswered" outright: the entry replacement
--- (EntryRewrite.SacrificeAnyNumber) stamps the count on the permanent it made,
--- so an incarnation that never entered has nothing to read and CR 208.2a's last
--- sentence -- "if the ability needs to use a number that can't be determined,
--- including inside a calculation, use 0 instead of that number" -- supplies the
--- 0. Parun.Engine.Quantity.determine is where that happens; the first test below
--- is what proves it for this arm, as Monstrous War-Leech's empty graveyard above
--- does for an Aggregation.Greatest over no candidates.
+-- Its CDA counts the Forests among the permanents the entry replacement
+-- (EntryRewrite.SacrificeAnyNumber) stamped on the permanent it made, so an
+-- incarnation that never entered has nothing to count: CR 208.2a's 0. The first
+-- test below is what proves it.
 --
 -- It is also the first card whose Filter reads CR 110.5's tap status
 -- (Filter.IsTapped, spelled `Not IsTapped` for "untapped").
@@ -822,14 +819,14 @@ woodElementalSpec s registry = Spec.describe s "Wood Elemental" $ do
     forest <- S.printingOf s registry "Forest"
     woodElemental <- S.printingOf s registry "Wood Elemental"
     let (gs, held) = S.handOne woodElemental (S.landsInPlay forest 8)
-    Spec.assertEqWith s "the seed is the slot the entry replacement fills" (PC.characteristicPT (Projection.baseCharacteristics (Game.faceOf held gs) held gs)) (Just (CharacteristicPT.MkCharacteristicPT sacrificedCount sacrificedCount))
+    Spec.assertEqWith s "the seed is the slot the entry replacement fills" (PC.characteristicPT (Projection.baseCharacteristics (Game.faceOf held gs) held gs)) (Just (CharacteristicPT.MkCharacteristicPT sacrificedForests sacrificedForests))
     Spec.assertEqWith s "0/0" (S.powerToughnessOf held gs) (Just (0, 0))
 
--- Parun.Engine.Binding.sacrificedCount as a Quantity, which is what Wood
--- Elemental's characteristicPT holds. Spelled out here rather than imported from
--- the engine so the assertion is against the NAME the card data commits to.
-sacrificedCount :: Quantity.Type.Quantity
-sacrificedCount = Quantity.Type.InSlot (SlotName.MkSlotName (Text.pack "thatMany"))
+-- The Forests among Parun.Engine.Binding.sacrificedAsEntered, which is what
+-- Wood Elemental's characteristicPT holds. Spelled out here rather than imported
+-- from the engine so the assertion is against the NAME the card data commits to.
+sacrificedForests :: Quantity.Type.Quantity
+sacrificedForests = Quantity.Type.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound (SlotName.MkSlotName (Text.pack "thatSacrificedAsEntered"))) (Filter.Type.HasSubtype Subtype.Forest) Aggregation.Members)
 
 -- The newest battlefield permanent with this printed name -- ids ascend, and CR
 -- 400.7 mints a fresh one on every zone change, so the id a cast was handed

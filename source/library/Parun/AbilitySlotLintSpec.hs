@@ -1492,16 +1492,16 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Set.unions
             [ if any CardSpec.collectsEvidenceAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.collectedEvidence else Set.empty,
               if any CardSpec.waterbendsAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.waterbendCost else Set.empty,
-              -- CR 614.1c / 702.82b: an as-enters sacrifice stamps its count
-              -- on the permanent, the source every ability of it reads first: a
-              -- printed one's (Wood Elemental) apart from devour's sum (Marrow
-              -- Chomper).
+              -- CR 614.1c / 702.82b: an as-enters sacrifice stamps what it
+              -- sacrificed on the permanent, the source every ability of it
+              -- reads first (Wood Elemental), and devour its sum besides
+              -- (Marrow Chomper).
               Set.fromList (concatMap sacrificeSlots (fmap PrintedReplacement.effect (Face.replacementEffects face) <> concatMap (\k -> KeywordExpansion.replacements (Keyword.Engine.expansionOf k) 1) (Map.keys (Face.keywords face))))
             ]
         sacrificeSlots effect = case effect of
           ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber row)) -> case SacrificeAnyNumber.cause row of
-            SacrificeCause.Devour -> [Binding.devouredCount]
-            SacrificeCause.Ordinary -> [Binding.sacrificedCount]
+            SacrificeCause.Devour -> [Binding.sacrificedAsEntered, Binding.devouredCount]
+            SacrificeCause.Ordinary -> [Binding.sacrificedAsEntered]
           _ -> []
         -- CR 107.3m: an enters-the-battlefield trigger's effects read the X
         -- announced for the spell (Engine.placeBorne's enteredX), so a face

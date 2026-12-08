@@ -1409,9 +1409,9 @@ apply settle batch applied batchPrevented candidate event =
       -- Wood Elemental is the same rewrite reading its count somewhere else: "As
       -- this creature enters, sacrifice any number of untapped Forests. Wood
       -- Elemental's power and toughness are each equal to the number of Forests
-      -- sacrificed as it entered." No counters, so `kind` is Nothing and the count
-      -- is left for the card's characteristic-defining ability (CR 208.2a) to read
-      -- back out of Binding.sacrificedCount.
+      -- sacrificed as it entered." No counters, so `kind` is Nothing and the
+      -- sacrificed permanents are left for the card's characteristic-defining
+      -- ability (CR 208.2a) to count out of Binding.sacrificedAsEntered.
       --
       -- An entry arm that PERFORMS a game action rather than stamping a value --
       -- the amplify and exile arms below are the others -- which is why this
@@ -1527,24 +1527,24 @@ apply settle batch applied batchPrevented candidate event =
             -- here moves one.
             let many = Natural.length chosen
             -- Recorded on the entering permanent BEFORE the counters, and
-            -- unconditionally, so a card that reads the count rather than
-            -- spending it on counters has it (Wood Elemental). See
-            -- Binding.sacrificedCount for why 0 is recorded rather than left
-            -- absent.
+            -- unconditionally, so a card that reads the sacrifice rather than
+            -- spending it on counters has it (Wood Elemental).
             --
-            -- A devour row ADDS to Binding.devouredCount: CR 702.82b's "it
-            -- devoured" is every creature sacrificed to any of its devour
-            -- abilities, each counting for one (Jund's ruling), so a second
-            -- instance must not overwrite the first. A card's own row
-            -- overwrites Binding.sacrificedCount, there being one per card.
+            -- Every row ADDS its sacrificed permanents to
+            -- Binding.sacrificedAsEntered, devour's included: "Forests
+            -- sacrificed as it entered" names no ability (CR 614.1c, 702.82a).
+            -- data/scenarios/planechase/wood-elemental-under-jund-counts-a-devoured-forest.json
+            -- proves it. A devour row also ADDS to Binding.devouredCount: CR
+            -- 702.82b's "it devoured" is every creature sacrificed to any of its
+            -- devour abilities, each counting for one (Jund's ruling), so a
+            -- second instance must not overwrite the first.
             -- data/scenarios/planechase/marrow-chomper-under-jund-gains-life-for-both-devours.json
             -- proves the sum.
-            --
-            -- Not implemented: a Forest devoured as Wood Elemental enters
-            -- counting toward its "Forests sacrificed as it entered" (#11627).
-            let note obj = case cause of
-                  SacrificeCause.Devour -> obj {Object.bindings = Map.insert Binding.devouredCount (Binding.toAmount (many + Maybe.fromMaybe 0 (Binding.amountOf Binding.devouredCount (Object.bindings obj)))) (Object.bindings obj)}
-                  SacrificeCause.Ordinary -> obj {Object.bindings = Map.insert Binding.sacrificedCount (Binding.toAmount many) (Object.bindings obj)}
+            let sacrificed bindings = Map.insert Binding.sacrificedAsEntered (Binding.toObjects (Foldable.fold (Binding.objectsOf Binding.sacrificedAsEntered bindings) <> Seq.fromList (Set.toAscList chosen))) bindings
+                devoured bindings = case cause of
+                  SacrificeCause.Devour -> Map.insert Binding.devouredCount (Binding.toAmount (many + Maybe.fromMaybe 0 (Binding.amountOf Binding.devouredCount bindings))) bindings
+                  SacrificeCause.Ordinary -> bindings
+                note obj = obj {Object.bindings = devoured (sacrificed (Object.bindings obj))}
             State.modify' $ \gs2 -> gs2 {GameState.objects = Map.adjust note oid (GameState.objects gs2)}
             -- CR 702.82a's "N +1/+1 counters ... for each creature sacrificed this
             -- way": the multiplier scales the COUNTERS, never the recorded count,

@@ -451,37 +451,29 @@ eventAmount = SlotName.MkSlotName (Text.pack "thatMuch")
 preventedDamageSource :: SlotName.SlotName
 preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 
--- CR 614.1c: the reserved slot under which a card's own as-enters sacrifice
--- records HOW MANY permanents were sacrificed -- Wood Elemental's "the number of
--- Forests sacrificed as it entered". Devour's sacrifices are `devouredCount`'s
--- instead, so a devour granted beside the card's own sacrifice (Jund on a Wood
--- Elemental) leaves this count alone. Stamped by Parun.Engine.Event's
--- EntryRewrite.SacrificeAnyNumber arm on the entering permanent itself, so the
--- card reads an ordinary Quantity.InSlot rather than a "how many did I eat"
--- opcode. Second of eventAmount's kind, and read the same way.
+-- CR 614.1c: the reserved slot under which a permanent records the permanents
+-- sacrificed as it entered, by every as-enters sacrifice it has -- its own row
+-- and devour's alike (CR 702.82a), so Wood Elemental's "the number of Forests
+-- sacrificed as it entered" counts a Forest Jund's granted devour ate. A group
+-- of DEPARTURES (CR 400.7), so its Scope.OverBound count reads each one's CR
+-- 608.2h last known information. Stamped by Parun.Engine.Event's
+-- EntryRewrite.SacrificeAnyNumber arm on the entering permanent itself, which
+-- is where Parun.Engine.Projection.applyCharacteristicPT reads it.
 --
 -- Stamped on the PERMANENT and not on the spell that made it: CR 400.7 mints a
--- new object on every zone change, so the count belongs to the incarnation that
--- entered. That is also what makes CR 208.2a bite, since a Wood Elemental that
--- has not entered -- one on the stack, or in any other zone, where CR 604.3 still
--- runs its characteristic-defining ability -- carries no such binding, and the
--- number of Forests it sacrificed as it entered genuinely cannot be determined.
---
--- Stamped even when NONE were sacrificed. A permanent that entered having
--- sacrificed nothing has a determinable count of 0, which is a different fact
--- from a Wood Elemental that never entered at all, and only the arithmetic
--- coincides.
+-- new object on every zone change, so the record belongs to the incarnation
+-- that entered, and one that has not entered counts nothing (CR 208.2a).
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as eventAmount.
-sacrificedCount :: SlotName.SlotName
-sacrificedCount = SlotName.MkSlotName (Text.pack "thatMany")
+sacrificedAsEntered :: SlotName.SlotName
+sacrificedAsEntered = SlotName.MkSlotName (Text.pack "thatSacrificedAsEntered")
 
 -- CR 702.82b: the reserved slot under which a permanent records how many
 -- permanents it devoured -- Marrow Chomper's "each creature it devoured". The
 -- SUM over every devour instance it has (Jund's granted devour beside a printed
 -- one), each sacrifice counting for the one instance it was made to. Stamped
--- like `sacrificedCount`, 0 included, and kept in CR 608.2h's record
+-- on the permanent like `sacrificedAsEntered`, 0 included, and kept in CR 608.2h's record
 -- (LastKnown.devouredCount). Not a target: the same sweep as eventAmount.
 devouredCount :: SlotName.SlotName
 devouredCount = SlotName.MkSlotName (Text.pack "thatManyDevoured")
@@ -516,7 +508,7 @@ devouredThisWay = SlotName.MkSlotName (Text.pack "thatManyDevouredThisWay")
 -- 608.2h without any of this.
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as sacrificedCount above.
+-- targetSlots may name it" sweep as sacrificedAsEntered above.
 sacrificedPermanent :: SlotName.SlotName
 sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 
