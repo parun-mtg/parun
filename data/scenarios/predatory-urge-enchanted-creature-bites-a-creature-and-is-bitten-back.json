@@ -100,7 +100,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "Enchanted Hill Giant (3/3) gains a tap ability: it deals 3 to Grizzly Bears and the Bears (2/2) deal 2 back to it (CR 120.3, 702.1d-style granted ability).",
+  "description": "Enchanted Hill Giant (3/3) gains a tap ability: it deals 3 to Grizzly Bears and the Bears (2/2) deal 2 back to it (CR 120.3).",
   "timeline": [
     {
       "do": {
