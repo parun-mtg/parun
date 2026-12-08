@@ -98,7 +98,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 717.3 / 509.1b whole card: Zulaport Enforcer's evasion switches on at level 3, not at level 1-2",
+  "description": "CR 711.2 / 509.1b whole card: Zulaport Enforcer's evasion switches on at level 3, not at level 1-2",
   "note": "Levels 0, 1 and 3 attack; a Grizzly Bears (green) may block the first two but is refused against the level 3 Enforcer, while a black Walking Corpse may block it.",
   "timeline": [
     {

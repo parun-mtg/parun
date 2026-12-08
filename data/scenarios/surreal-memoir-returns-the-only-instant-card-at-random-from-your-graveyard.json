@@ -74,7 +74,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.19 whole card: Surreal Memoir returns an instant card from its controller's graveyard to hand, never a creature or sorcery card",
+  "description": "CR 608.2c whole card: Surreal Memoir returns an instant card from its controller's graveyard to hand, never a creature or sorcery card",
   "note": "Only Lightning Bolt is an instant; the Bears, Divination and the opponent's Counterspell stay.",
   "timeline": [
     {

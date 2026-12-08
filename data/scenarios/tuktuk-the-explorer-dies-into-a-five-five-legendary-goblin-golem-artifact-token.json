@@ -64,7 +64,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.10a whole card: Tuktuk the Explorer's death makes the legendary 5/5 colorless Goblin Golem artifact creature Tuktuk the Returned",
+  "description": "CR 603.6c whole card: Tuktuk the Explorer's death makes the legendary 5/5 colorless Goblin Golem artifact creature Tuktuk the Returned",
   "note": "A Lightning Bolt kills the 1/1; the token is checked for its name, types, supertype and P/T.",
   "timeline": [
     {
