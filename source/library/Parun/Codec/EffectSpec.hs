@@ -1519,7 +1519,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       ( Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")),
+            { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
+              OfferCast.outsideTheGame = False,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.defaultValue,
@@ -1538,7 +1539,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       ( Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")),
+            { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
+              OfferCast.outsideTheGame = False,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer =

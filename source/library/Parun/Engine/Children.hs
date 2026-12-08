@@ -1451,11 +1451,12 @@ effectChildren c effect = case effect of
   Effect.PutSticker (PutSticker.MkPutSticker who ref kinds cap free bound optional) ->
     fmap Effect.PutSticker (PutSticker.MkPutSticker <$> onPlayer c who <*> onObjectRef c ref <*> pure kinds <*> traverse (onQuantity c) cap <*> pure free <*> traverse (onSlot c) bound <*> pure optional)
   Effect.Shuffle who -> fmap Effect.Shuffle (onPlayer c who)
-  Effect.OfferCast (OfferCast.MkOfferCast ref caster optionality verb offer repetition copied controlWhileResolving named) ->
+  Effect.OfferCast (OfferCast.MkOfferCast ref outside caster optionality verb offer repetition copied controlWhileResolving named) ->
     fmap
       Effect.OfferCast
       ( OfferCast.MkOfferCast
-          <$> onObjectRef c ref
+          <$> traverse (onObjectRef c) ref
+          <*> pure outside
           <*> onPlayer c caster
           <*> pure optionality
           <*> pure verb

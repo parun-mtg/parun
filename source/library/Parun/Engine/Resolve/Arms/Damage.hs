@@ -1256,7 +1256,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             (Nothing, _) -> pure []
             (Just (Just arrival, revealIt), Nothing) -> Event.bringChosen (Event.arrivalOf arrival) revealIt searcher foundOutside
             (Just (Nothing, revealIt), Nothing) -> do
-              held <- Maybe.catMaybes <$> traverse (Event.holdFound searcher) foundOutside
+              held <- Maybe.catMaybes <$> traverse (Event.holdFound Game.freshObjectId searcher) foundOutside
               Monad.when revealIt (Monad.mapM_ (Event.revealResolving resolving searcher) held)
               pure held
             (Just _, Just agent) -> [] <$ (Common.exileFoundFor agent . Seq.fromList =<< Event.bringChosen (Event.arrivalOf OutsideDestination.Exile) False searcher foundOutside)

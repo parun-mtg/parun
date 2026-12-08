@@ -35,6 +35,7 @@ import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Move as Event
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
@@ -806,13 +807,13 @@ shuffle resolving source controller legal ref = do
   Monad.forM_ (filter (\x -> Set.member x named) (Game.apnapOrder gs)) Event.shuffleLibrary
 
 offerCastArm :: (Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
-offerCastArm offerCast runSubgame resolving source controller legal chosen (OfferCast.MkOfferCast ref caster optionality verb offer repetition copied controlWhileResolving slot) = do
+offerCastArm offerCast runSubgame resolving source controller legal chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving slot) = do
   -- Named HERE rather than inside offerCast so that one function takes the
   -- objects and never the reference: CR 608.2g's offer over a set (Shell of the
   -- Last Kappa) and over one target (Tinybones, the Pickpocket) are then the
   -- same call. Asked, since CR 608.2d's choice may name the card: Word of
   -- Command's "choose a card from it" out of the hand its look bound.
-  named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+  named <- maybe (pure []) (Common.askingObjects Common.Present Nothing resolving source controller legal chosen) ref
   gs <- State.get
   let -- The SAME context the reference above was gathered through, so an offer
       -- whose restriction reads the source (CR 702.85a) answers what the walk
@@ -832,15 +833,18 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
       ability = Game.lookupObject resolving gs
       spent = maybe (Mana.Type.MkMana []) Object.manaSpent ability
       onX = Maybe.fromMaybe spent (ability >>= Object.manaSpentOnX)
-      affordable oid = not (CastOffer.payableFromSpent offer) || maybe False (Mana.couldPayFrom onX . Face.manaCost . Card.combined) (Game.cardOf oid gs)
+      affordable board oid = not (CastOffer.payableFromSpent offer) || maybe False (Mana.couldPayFrom onX . Face.manaCost . Card.combined) (Game.cardOf oid board)
   -- CR 608.2g names "a player", and a reference resolving to nobody offers the
-  -- cast to nobody.
+  -- cast to nobody. CR 400.11: the cards outside the game are the caster's own,
+  -- each stood in by an object (Event.holdOwned) the cast brings in.
   spells <-
     concat
       <$> Monad.forM
         (Slots.playerRefPlayers legal resolving source controller gs caster)
-        ( \pid ->
-            offerCast runSubgame context evaluate (filter affordable named) pid optionality verb (if controlWhileResolving then Just controller else Nothing) repetition copied offer
+        ( \pid -> do
+            outside <- if outsideTheGame then Event.holdOwned source pid else pure []
+            live <- State.get
+            offerCast runSubgame context evaluate (filter (affordable live) (named <> outside)) pid optionality verb (if controlWhileResolving then Just controller else Nothing) repetition copied offer
         )
   -- CR 400.7h: the rest of the effect names the spells, bindObjects's shape.
   Common.bindObjects resolving slot spells

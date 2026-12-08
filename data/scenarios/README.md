@@ -25,8 +25,8 @@ subdirectory named for that spec.
   in the command zone (CR 718.2, 904.3): `[{ "key": "Scheme", "value":
   [...] }]`, and a `startingDeck` counted by name (CR 103.2a, `[{ "key":
   "Plains", "value": 199 }]`), the cards it has `outsideTheGame`, counted
-  likewise (CR 400.11a), which a wish, Learn or a search outside the game
-  reads, and the `dungeons` it owns outside the game by name (CR 309.2,
+  likewise (CR 400.11a), which a wish, Learn, a search outside the game or
+  an offer to cast from there reads, and the `dungeons` it owns outside the game by name (CR 309.2,
   `["Undercity"]`), which a venture enters; none places anything. A
   placement names its `card` and may give a `label`, `tapped`, `ready` (CR
   302.6), `damage`, `counters`, `token` (CR 111.1, battlefield only), a

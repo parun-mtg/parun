@@ -30,7 +30,8 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
-          { OfferCast.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")),
+          { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
+            OfferCast.outsideTheGame = False,
             OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
             OfferCast.optionality = CastObligation.Optional,
             OfferCast.offer = CastOffer.defaultValue,
@@ -48,7 +49,8 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
-          { OfferCast.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")),
+          { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
+            OfferCast.outsideTheGame = False,
             OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
             OfferCast.optionality = CastObligation.Optional,
             OfferCast.offer =
@@ -78,7 +80,8 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
-          { OfferCast.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed")),
+          { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed"))),
+            OfferCast.outsideTheGame = False,
             OfferCast.caster = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer")),
             OfferCast.optionality = CastObligation.Mandatory,
             OfferCast.offer =
@@ -108,7 +111,8 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
-          { OfferCast.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")),
+          { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
+            OfferCast.outsideTheGame = False,
             OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
             OfferCast.optionality = CastObligation.Optional,
             OfferCast.offer = CastOffer.defaultValue,
@@ -126,7 +130,8 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
-          { OfferCast.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")),
+          { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
+            OfferCast.outsideTheGame = False,
             OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
             OfferCast.optionality = CastObligation.Optional,
             OfferCast.offer = CastOffer.defaultValue,
@@ -144,7 +149,8 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       s
       OfferCast.codec
       ( OfferCast.MkOfferCast
-          { OfferCast.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")),
+          { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
+            OfferCast.outsideTheGame = False,
             OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
             OfferCast.optionality = CastObligation.Optional,
             OfferCast.offer = CastOffer.defaultValue,
@@ -156,6 +162,32 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
           }
       )
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"slot\":\"spell\"} "
+  -- CR 400.11's key, Spawnsire of Ulamog's "cards you own outside the game",
+  -- with no ref.
+  Spec.it s "MkOfferCast, outsideTheGame written" $
+    Common.assertCodec
+      s
+      OfferCast.codec
+      ( OfferCast.MkOfferCast
+          { OfferCast.ref = Nothing,
+            OfferCast.outsideTheGame = True,
+            OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
+            OfferCast.optionality = CastObligation.Optional,
+            OfferCast.offer = CastOffer.defaultValue,
+            OfferCast.repetition = CastRepetition.Once,
+            OfferCast.copied = False,
+            OfferCast.verb = PermissionVerb.Cast,
+            OfferCast.controlWhileResolving = False,
+            OfferCast.slot = Nothing
+          }
+      )
+      " {\"outsideTheGame\":true} "
+  -- An offer of nothing: neither a ref nor outsideTheGame.
+  Spec.it s "rejects an offer naming no cards" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode OfferCast.codec =<< Common.parse (Text.pack "{}")))
+      "expected a decode failure"
   -- Unprinted: an offer to cast a card as an Adventure, so refused.
   Spec.it s "rejects casting as an Adventure" $
     Spec.assertBool
