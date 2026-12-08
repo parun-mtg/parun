@@ -2677,7 +2677,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.ModularSunburst -> pure rewrite
   -- CR 702.54a: bloodthirst reads whether an opponent was dealt damage this turn.
   EntryRewrite.Bloodthirst _ -> rewrite <$ replacementLooksBack c HistoryRead.Damage
-  EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber filter_ each) -> fmap EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber <$> replacementFilter c filter_ <*> pure each)
+  EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber filter_ each coEntering) -> fmap EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber <$> replacementFilter c filter_ <*> pure each <*> pure coEntering)
   EntryRewrite.Tribute _ -> pure rewrite
   EntryRewrite.Compleated _ -> pure rewrite
   EntryRewrite.EntersTapState _ -> pure rewrite

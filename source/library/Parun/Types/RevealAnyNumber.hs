@@ -3,6 +3,7 @@
 module Parun.Types.RevealAnyNumber where
 
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.CoEntering as CoEntering
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -15,6 +16,9 @@ data RevealAnyNumber = MkRevealAnyNumber
     filter :: Filter.Filter Keyword.Keyword,
     -- | CR 702.38a's amplify N: how many +1/+1 counters each revealed card buys
     -- (1 for Arsenal Thresher).
-    each :: Natural.Natural
+    each :: Natural.Natural,
+    -- | Whether a card entering beside the revealing permanent may be shown:
+    -- Arsenal Thresher's may, amplify's may not (CR 702.38a).
+    coEntering :: CoEntering.CoEntering
   }
   deriving (Eq, Ord, Show)

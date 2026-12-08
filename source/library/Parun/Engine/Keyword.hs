@@ -66,6 +66,7 @@ import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
+import qualified Parun.Types.CoEntering as CoEntering
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CombatRestriction as CombatRestriction
@@ -599,8 +600,10 @@ expansionOf keyword = case keyword of
         --
         -- Rule 702.38a's "share a creature type with it" is Shares CreatureType
         -- Source: the offer is matched with the ENTERING object as the source
-        -- (Parun.Engine.Replacement.revealableFromHand).
-        KeywordExpansion.replacements = perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber (Filter.Shares Trait.CreatureType Anchor.Source) n)))]
+        -- (Parun.Engine.Replacement.revealableFromHand), and its "any other cards
+        -- that are entering the battlefield at the same time" is
+        -- CoEntering.Unrevealable.
+        KeywordExpansion.replacements = perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber (Filter.Shares Trait.CreatureType Anchor.Source) n CoEntering.Unrevealable)))]
       }
   Keyword.Provoke -> mempty {KeywordExpansion.triggered = perInstance [provoke]}
   Keyword.Storm ->

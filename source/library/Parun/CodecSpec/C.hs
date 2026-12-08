@@ -63,6 +63,7 @@ import qualified Parun.Codec.ClassLevelSpec
 import qualified Parun.Codec.ClauseIndexSpec
 import qualified Parun.Codec.ClauseSpec
 import qualified Parun.Codec.CloakSpec
+import qualified Parun.Codec.CoEnteringSpec
 import qualified Parun.Codec.CoinFaceSpec
 import qualified Parun.Codec.CoinFlipTriggerSpec
 import qualified Parun.Codec.CoinFlippedSpec
@@ -225,6 +226,7 @@ spec s = do
   Parun.Codec.ClauseIndexSpec.spec s
   Parun.Codec.ClauseSpec.spec s
   Parun.Codec.CloakSpec.spec s
+  Parun.Codec.CoEnteringSpec.spec s
   Parun.Codec.CoinFaceSpec.spec s
   Parun.Codec.CoinFlippedSpec.spec s
   Parun.Codec.CoinReadingSpec.spec s

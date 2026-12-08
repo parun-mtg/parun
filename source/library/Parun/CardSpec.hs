@@ -4945,7 +4945,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- is a Quantity and so reaches Filters the way withCountersFilters' do.
   EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber f kind each _) -> unframed [f] <> concatMap counterKindFilters (Maybe.maybeToList kind) <> quantityFilters each
   EntryRewrite.SacrificeToEnter (SacrificeToEnter.MkSacrificeToEnter _ f) -> unframed [f]
-  EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber f _) -> unframed [f]
+  EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber f _ _) -> unframed [f]
   -- CR 614.1c's as-enters effects hold no Filter of their own; the ones inside
   -- them are reached as ordinary effect filters, through cardResolutionEffects.
   EntryRewrite.RunEffects _ -> []

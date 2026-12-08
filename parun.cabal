@@ -517,6 +517,8 @@ library
     Parun.Codec.ClauseSpec
     Parun.Codec.Cloak
     Parun.Codec.CloakSpec
+    Parun.Codec.CoEntering
+    Parun.Codec.CoEnteringSpec
     Parun.Codec.CoinFace
     Parun.Codec.CoinFaceSpec
     Parun.Codec.CoinFlipped
@@ -2900,6 +2902,7 @@ library
     Parun.Types.Clause
     Parun.Types.ClauseIndex
     Parun.Types.Cloak
+    Parun.Types.CoEntering
     Parun.Types.CoinFace
     Parun.Types.CoinFlipped
     Parun.Types.CoinFlipTrigger
