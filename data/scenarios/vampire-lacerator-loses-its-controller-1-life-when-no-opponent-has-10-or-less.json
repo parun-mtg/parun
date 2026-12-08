@@ -1,0 +1,45 @@
+{
+  "board": {
+    "active": "carol",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Vampire Lacerator"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "life": 20,
+        "name": "bob"
+      },
+      {
+        "life": 11,
+        "name": "carol"
+      }
+    ],
+    "step": "EndStep",
+    "turn": 1
+  },
+  "description": "Vampire Lacerator: lose 1 life at upkeep unless an opponent has 10 or less life; both opponents have 11+",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    }
+  ]
+}
