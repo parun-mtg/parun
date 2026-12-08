@@ -67,7 +67,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.7, 118.8, 608.2h: Flesh Allergy sacrifices a creature as a cost, destroys the target, and its controller loses life equal to every creature that died this turn, the cost's and the target included",
+  "description": "CR 701.21, 118.8, 608.2h: Flesh Allergy sacrifices a creature as a cost, destroys the target, and its controller loses life equal to every creature that died this turn, the cost's and the target included",
   "note": "A Shock kills bob's Bears first, so three creatures die by the time the spell resolves: the Bears, the sacrificed Memnite and carol's Hill Giant. Carol loses 3 and bob, whose Bears died, loses nothing.",
   "timeline": [
     {
