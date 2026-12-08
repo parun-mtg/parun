@@ -15,6 +15,7 @@
         }
       ],
       "name": "Quest for Renewal",
+      "oracleText": "Whenever a creature you control becomes tapped, you may put a quest counter on this enchantment.\nAs long as there are four or more quest counters on this enchantment, untap all creatures you control during each other player's untap step.",
       "triggeredAbilities": [
         {
           "condition": {

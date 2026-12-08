@@ -3,6 +3,9 @@
     {
       "keywords": [
         {
+          "type": "Flying"
+        },
+        {
           "type": "Multikicker",
           "value": {
             "mana": [
@@ -15,9 +18,6 @@
               }
             ]
           }
-        },
-        {
-          "type": "Flying"
         }
       ],
       "manaCost": [
@@ -34,6 +34,7 @@
         }
       ],
       "name": "Lightkeeper of Emeria",
+      "oracleText": "Multikicker {W} (You may pay an additional {W} any number of times as you cast this spell.)\nFlying\nWhen this creature enters, you gain 2 life for each time it was kicked.",
       "power": {
         "type": "Literal",
         "value": 2

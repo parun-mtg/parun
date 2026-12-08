@@ -3,6 +3,13 @@
     {
       "keywords": [
         {
+          "type": "Landwalk",
+          "value": {
+            "type": "HasSubtype",
+            "value": "Swamp"
+          }
+        },
+        {
           "type": "Multikicker",
           "value": {
             "mana": [
@@ -19,13 +26,6 @@
               }
             ]
           }
-        },
-        {
-          "type": "Landwalk",
-          "value": {
-            "type": "HasSubtype",
-            "value": "Swamp"
-          }
         }
       ],
       "manaCost": [
@@ -38,6 +38,7 @@
         }
       ],
       "name": "Quag Vampires",
+      "oracleText": "Multikicker {1}{B} (You may pay an additional {1}{B} any number of times as you cast this spell.)\nSwampwalk (This creature can't be blocked as long as defending player controls a Swamp.)\nThis creature enters with a +1/+1 counter on it for each time it was kicked.",
       "power": {
         "type": "Literal",
         "value": 1
