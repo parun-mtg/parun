@@ -401,8 +401,10 @@ bringChosen arrival revealIt pid chosen =
 -- out there: the object is in no zone's membership (GameState.outsideCopies,
 -- `mintOutside`'s placement) and spends nothing, and GameState.outsideFinds
 -- names the card, which a move of the object brings in (`bringFound`).
--- Nothing for a card in a game on hold that is no longer there. `mint` draws
--- the id: Game.freshObjectId for a find every seat is shown.
+-- Nothing for a card in a game on hold that is no longer there. A melded or
+-- merged main-game permanent is found whole, and a move brings every card of it
+-- (CR 713.8, 731.3), as `bringChosen` does a wish's. `mint` draws the id:
+-- Game.freshObjectId for a find every seat is shown.
 holdFound :: (GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)) -> PlayerId.PlayerId -> OutsideCard.OutsideCard -> Game.Type.Game (Maybe ObjectId.ObjectId)
 holdFound mint pid card = do
   gs <- State.get
@@ -411,8 +413,8 @@ holdFound mint pid card = do
         OutsideCard.InAnotherGame outerId -> OutsideObject.printing <$> Map.lookup outerId (GameState.outsideObjects gs)
   Monad.forM printed $ \printingId -> State.state (standIn mint pid printingId card)
 
--- CR 400.11 / 608.2g: a `holdFound` object for each card `pid` owns outside the
--- game, one per copy, for an offer ranging over them to cast
+-- CR 400.11 / 608.2g: a `standInLone` object for each card `pid` owns outside
+-- the game, one per copy, for an offer ranging over them to cast
 -- (Parun.Types.OfferCast's outsideTheGame); a cast spends its card
 -- (Event.castFromOutside) and `discardOutsideFinds` drops the rest as the
 -- resolution ends. Only `pid` is shown them, so their ids are
@@ -422,7 +424,29 @@ holdOwned :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.
 holdOwned source pid = do
   gs <- State.get
   let copies = Map.toAscList (outsideOffer (Filter.Type.And []) source pid gs)
-  Maybe.catMaybes <$> traverse (holdFound Game.freshHiddenId pid) (concatMap (\(card, n) -> List.genericReplicate n card) copies)
+  Maybe.catMaybes <$> traverse (State.state . standInLone pid) (concatMap (\(card, n) -> List.genericReplicate n card) copies)
+
+-- CR 601.2a / 305.1: a `standIn` for a card `pid` may cast or play from outside
+-- the game, its id Game.freshHiddenId's. A main-game card's keeps its identity
+-- (Game.representComponent), kept because CR 108.3 states it, as
+-- `bringInFrom`'s arrival does; no scenario observes it.
+--
+-- A melded or merged main-game permanent is not stood in for: it is one object
+-- of several cards, and casting or playing moves one card. docs/decisions.md,
+-- "Whether a subgame's play permission reaches a merged main-game permanent".
+-- Parun.OutsideTheGameSpec's Spawnsire of Ulamog case proves it.
+standInLone :: PlayerId.PlayerId -> OutsideCard.OutsideCard -> GameState.GameState -> (Maybe ObjectId.ObjectId, GameState.GameState)
+standInLone pid card gs =
+  let lone = case card of
+        OutsideCard.InPool printingId -> Just (printingId, Nothing)
+        OutsideCard.InAnotherGame outerId -> case OutsideObject.cards <$> Map.lookup outerId (GameState.outsideObjects gs) of
+          Just (one :| []) -> Just (ComponentCard.printing one, Just one)
+          _ -> Nothing
+   in case lone of
+        Nothing -> (Nothing, gs)
+        Just (printingId, kept) ->
+          let (oid, g1) = standIn Game.freshHiddenId pid printingId card gs
+           in (Just oid, g1 {GameState.objects = Map.adjust (\obj -> maybe obj (\one -> Game.representComponent (MergeComponent.OfCard one) obj) kept) oid (GameState.objects g1)})
 
 -- `holdFound`'s object for one card outside the game, of this printing, its id
 -- from `mint`: in `objects`, GameState.outsideCopies and GameState.outsideFinds,
@@ -455,12 +479,7 @@ standIn mint pid printingId card gs =
 --
 -- A main-game card's stand-in is its printed card face up, whatever its facing
 -- out there: it is played face up, and CR 601.3 asks whether that spell may be
--- cast. It keeps the card's identity, kept because CR 108.3 states it, as
--- `bringInFrom`'s arrival does; no scenario observes it.
---
--- A melded or merged main-game permanent is not stood in for: it is one object
--- of several cards, and CR 601.2a and 305.1 move one card. docs/decisions.md,
--- "Whether a subgame's play permission reaches a merged main-game permanent".
+-- cast. `standInLone` makes each, so a melded or merged one has none.
 --
 -- Beside them, `standInCopies`'s copies for the player's StoredEffects.copyCasts
 -- rows.
@@ -487,16 +506,7 @@ standInCopies pid gs =
 offerOwned :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 offerOwned pid gs0 =
   let gs = discardOutsideFinds gs0
-      standing card = case card of
-        OutsideCard.InPool printingId -> Just (printingId, Nothing)
-        OutsideCard.InAnotherGame outerId -> case OutsideObject.cards <$> Map.lookup outerId (GameState.outsideObjects gs) of
-          Just (one :| []) -> Just (ComponentCard.printing one, Just one)
-          _ -> Nothing
-      offer g card = case standing card of
-        Nothing -> g
-        Just (printingId, kept) ->
-          let (oid, g1) = standIn Game.freshHiddenId pid printingId card g
-           in g1 {GameState.objects = Map.adjust (\obj -> maybe obj (\one -> Game.representComponent (MergeComponent.OfCard one) obj) kept) oid (GameState.objects g1)}
+      offer g card = snd (standInLone pid card g)
    in case PlayerEffect.outsideGrants pid gs of
         [] -> gs
         source : _ -> Foldable.foldl' offer gs (eligible (Filter.Type.And []) source pid gs)

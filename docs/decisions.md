@@ -3185,8 +3185,9 @@ Entries are ordered by the first rule each cites.
 - **Rejected**: Playing its topmost card or its combined face. The rest of
   the object would have to stay in the main game while CR 730.4a takes the
   object out of it, and a meld's combined face is no card to cast.
-- **Site**: `Parun.Engine.Event.Outside.offerOutside`, a FENCE: no scenario puts a
-  merged permanent outside a subgame beside a Holodeck.
+- **Site**: `Parun.Engine.Event.Outside.standInLone`, which The Holodeck's
+  offer and Spawnsire of Ulamog's cast both take; `Parun.OutsideTheGameSpec`'s
+  Spawnsire case proves it.
 - **Issue**: #8449.
 
 ## Whether a reversed action restarts the pass count
