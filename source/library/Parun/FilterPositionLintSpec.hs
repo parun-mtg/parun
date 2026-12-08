@@ -181,7 +181,9 @@ import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.Layer as Layer
+import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
+import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
@@ -277,6 +279,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
+import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -1800,6 +1803,21 @@ controllerRelatesToBoundOffends card =
   let (slotted, elsewhere) = controllerRelatesToBoundCounts card
    in elsewhere /= 0 || slotted + elsewhere /= relatesToBoundAtoms Hop.Itself (CardSpec.surveyedEncoding card)
 
+-- Does a face's leaves trigger (CR 603.10a) ask IsHostOfSource of the leaving permanent?
+leavesAsksHost :: Face.Face Card.Type.Card -> Bool
+leavesAsksHost =
+  let asks condition = case condition of
+        TriggerCondition.Leaves t -> case LeavesTrigger.permanent t of
+          LeavingPermanent.Matching f -> jsonAtoms hostOfSourceTag (Codec.encode (Filter.Codec.codec Keyword.Codec.codec) f) > 0
+          _ -> False
+        TriggerCondition.AnyOf cs -> any asks cs
+        _ -> False
+   in any (asks . TriggeredAbility.condition) . Face.triggeredAbilities
+
+-- leavesAsksHost on a face that is not an Equipment (CR 301.5a).
+leavesHostOffends :: Face.Face Card.Type.Card -> Bool
+leavesHostOffends face = leavesAsksHost face && notElem Subtype.Equipment (TypeLine.subtypes (Face.typeLine face))
+
 -- The CR 303.4b tag, spelled once.
 hostOfSourceTag :: Text.Text
 hostOfSourceTag = Text.pack "IsHostOfSource"
@@ -1820,7 +1838,8 @@ hostOfSourceCounts = chosenValueCounts hostFramed (const False) hostOfSourceTag
 -- battlefield before a CR 603.10a look-back is matched, and "when enchanted
 -- creature leaves the battlefield" is TriggerCondition.Leaves of LeavingPermanent.Attached.
 -- A departed permanent's Filter is inside: Event.Match.leaves reads the host
--- off the board before the event (Unscythe, Killer of Kings).
+-- off the board before the event, provided it is a creature there (Unscythe,
+-- Killer of Kings).
 hostFramed :: CardSpec.Framing -> Bool
 hostFramed framing = case framing of
   CardSpec.SourceHostFramed -> True
@@ -2303,6 +2322,20 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       (any (CardSpec.anyFace (any isAnyOf . conditions) . Printing.card) ps)
       "the pool has a card with an AnyOf condition to lint"
     Spec.assertEqWith s "every AnyOf holds only event triggers, flat, batched alike" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 301.5a: Parun.Engine.Event.Match.leaves reads a leaving permanent's
+  -- looked-back IsHostOfSource as a creature, which only an Equipment's host
+  -- must be (CR 301.6, 303.4b). Accepted: Unscythe, Killer of Kings.
+  Spec.it s "CR 301.5a no card but an Equipment asks IsHostOfSource of a leaving permanent" $ do
+    ps <- S.allPrintings s corpus
+    let offenders = filter (CardSpec.anyFace leavesHostOffends . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace leavesAsksHost . Printing.card) ps) "the pool has a card asking after a leaving permanent's host to lint"
+    Spec.assertEqWith s "every such card is an Equipment" (fmap (S.nameOf . Printing.card) offenders) []
+    -- The lint's own proof: the same trigger on an Aura.
+    scythe <- S.printingOf s registry "Unscythe, Killer of Kings"
+    let face = S.combinedFace scythe
+        aura = face {Face.typeLine = (Face.typeLine face) {TypeLine.subtypes = [Subtype.Aura]}}
+    Spec.assertBool s (not (leavesHostOffends face)) "the control: the Equipment is accepted"
+    Spec.assertBool s (leavesHostOffends aura) "the same trigger on an Aura offends"
   -- The REJECTING direction, against hand-built offenders rather than card files,
   -- as the repeated-face-name lint above does it.
   Spec.it s "the lint itself catches a state trigger and a nested AnyOf inside an AnyOf" $ do
