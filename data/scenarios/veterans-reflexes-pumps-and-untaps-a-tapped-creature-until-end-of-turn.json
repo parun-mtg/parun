@@ -43,6 +43,10 @@
             "card": "Grizzly Bears",
             "label": "bears",
             "tapped": true
+          },
+          {
+            "card": "Millstone",
+            "label": "relic"
           }
         ],
         "hand": [],
@@ -93,7 +97,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 611.2a, 514.2, 701.26b, 601.2c: Veteran's Reflexes gives its target +1/+1 until end of turn and untaps that creature only; the bonus ends at cleanup",
-  "note": "Alice's Hill Giant, bob's Grizzly Bears and carol's Air Elemental are all tapped; only the target untaps or grows.",
+  "note": "Alice's Hill Giant, bob's Grizzly Bears and carol's Air Elemental are all tapped; only the target untaps or grows. Bob's Millstone is refused as a non-creature.",
   "timeline": [
     {
       "check": {
@@ -103,6 +107,22 @@
         }
       },
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$p1"
+          ],
+          "object": "$reflex",
+          "targets": [
+            "$relic"
+          ]
+        }
+      },
       "step": "PrecombatMain",
       "turn": 1
     },

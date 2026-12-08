@@ -53,6 +53,11 @@
           {
             "card": "Grizzly Bears",
             "label": "bears"
+          },
+          {
+            "card": "Millstone",
+            "label": "relic",
+            "tapped": true
           }
         ],
         "hand": [],
@@ -109,7 +114,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 603.6a, 603.5, 601.2c, 108.3, 701.8a: when Surrakar Banisher enters, alice may return a tapped creature to its owner's hand, not its controller's; an untapped creature is not a legal target",
-  "note": "Hill Giant is carol's but bob controls it, so it goes to carol's hand; bob's untapped Grizzly Bears is refused and carol's tapped Air Elemental is not chosen.",
+  "note": "Hill Giant is carol's but bob controls it, so it goes to carol's hand; bob's untapped Grizzly Bears is refused and carol's tapped Air Elemental is not chosen. Bob's tapped Millstone is a noncreature and is refused.",
   "timeline": [
     {
       "do": {
@@ -140,6 +145,18 @@
         "ChooseTargets": {
           "target": [
             "$bears"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "ChooseTargets": {
+          "target": [
+            "$relic"
           ]
         }
       },
