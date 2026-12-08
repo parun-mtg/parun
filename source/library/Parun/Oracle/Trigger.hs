@@ -158,7 +158,12 @@ event context creature c =
             -- Waverider) and not on older ones (Ajani's Chosen).
             "an enchantment you control" -> recurring <> ["Constellation \8212 Whenever"]
             _ -> recurring
-          [other (opening' <> " " <> subject <> " enters") [(becameSlot, word)]]
+          -- CR 603.6d: an entrant that is tapped as it arrives reads "enters
+          -- tapped" (Amulet of Vigor), not "a tapped permanent enters".
+          let (noun, verb) = case List.stripPrefix "a tapped " subject of
+                Just rest -> ("a " <> rest, "enters tapped")
+                Nothing -> (subject, "enters")
+          [other (opening' <> " " <> noun <> " " <> verb) [(becameSlot, word)]]
         -- A disjunction with a kind described further names each kind in full and
         -- spells CR 700.4's event out, Oracle text having no land "die": "another
         -- creature you control or a land you control is put into a graveyard from
