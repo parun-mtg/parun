@@ -1,0 +1,233 @@
+1 Affa Guard Hound
+1 Akoum Boulderfoot
+1 All Is Dust
+1 Ancient Stirrings
+1 Angelheart Vial
+1 Arrogant Bloodlord
+1 Artisan of Kozilek
+1 Aura Finesse
+1 Aura Gnarlid
+1 Awakening Zone
+1 Bala Ged Scorpion
+1 Baneful Omen
+1 Battle Rampart
+1 Battle-Rattle Shaman
+1 Bear Umbra
+1 Beastbreaker of Bala Ged
+1 Bloodrite Invoker
+1 Bloodthrone Vampire
+1 Boar Umbra
+1 Bramblesnap
+1 Brimstone Mage
+1 Brood Birthing
+1 Broodwarden
+1 Cadaver Imp
+1 Caravan Escort
+1 Cast Through Time
+1 Champion's Drake
+1 Conquering Manticore
+1 Consume the Meek
+1 Consuming Vapors
+1 Contaminated Ground
+1 Coralhelm Commander
+1 Corpsehatch
+1 Crab Umbra
+1 Curse of Wizardry
+1 Daggerback Basilisk
+1 Dawnglare Invoker
+1 Death Cultist
+1 Deathless Angel
+1 Demonic Appetite
+1 Demystify
+1 Deprive
+1 Devastating Summons
+1 Disaster Radius
+1 Distortion Strike
+1 Domestication
+1 Dormant Gomazoa
+1 Drake Umbra
+1 Drana, Kalastria Bloodchief
+1 Dread Drone
+1 Dreamstone Hedron
+1 Echo Mage
+1 Eel Umbra
+1 Eland Umbra
+1 Eldrazi Conscription
+1 Eldrazi Temple
+1 Emerge Unscathed
+1 Emrakul's Hatcher
+1 Emrakul, the Aeons Torn
+1 Enatu Golem
+1 Enclave Cryptologist
+1 Escaped Null
+1 Essence Feed
+1 Evolving Wilds
+1 Explosive Revelation
+1 Fissure Vent
+1 Flame Slash
+1 Fleeting Distraction
+1 Forest
+1 Forked Bolt
+1 Frostwind Invoker
+1 Gelatinous Genesis
+1 Gideon Jura
+1 Gigantomancer
+1 Gloomhunter
+1 Glory Seeker
+1 Goblin Arsonist
+1 Goblin Tunneler
+1 Gravitational Shift
+1 Gravity Well
+1 Grotag Siege-Runner
+1 Growth Spasm
+1 Guard Duty
+1 Guard Gomazoa
+1 Guul Draz Assassin
+1 Hada Spy Patrol
+1 Halimar Wavewatch
+1 Hand of Emrakul
+1 Harmless Assault
+1 Haze Frog
+1 Heat Ray
+1 Hedron Matrix
+1 Hedron-Field Purists
+1 Hellcarver Demon
+1 Hellion Eruption
+1 Hyena Umbra
+1 Ikiral Outrider
+1 Induce Despair
+1 Inquisition of Kozilek
+1 Irresistible Prey
+1 Island
+1 It That Betrays
+1 Jaddi Lifestrider
+1 Joraga Treespeaker
+1 Jwari Scuttler
+1 Kabira Vindicator
+1 Kargan Dragonlord
+1 Kazandu Tuskcaller
+1 Keening Stone
+1 Khalni Hydra
+1 Kiln Fiend
+1 Knight of Cliffhaven
+1 Kor Line-Slinger
+1 Kor Spiritdancer
+1 Kozilek's Predator
+1 Kozilek, Butcher of Truth
+1 Lagac Lizard
+1 Last Kiss
+1 Lavafume Invoker
+1 Lay Bare
+1 Leaf Arrow
+1 Lighthouse Chronologist
+1 Lightmine Field
+1 Linvala, Keeper of Silence
+1 Living Destiny
+1 Lone Missionary
+1 Lord of Shatterskull Pass
+1 Luminous Wake
+1 Lust for War
+1 Magmaw
+1 Makindi Griffin
+1 Mammoth Umbra
+1 Merfolk Observer
+1 Merfolk Skyscout
+1 Might of the Masses
+1 Mnemonic Wall
+1 Momentous Fall
+1 Mortician Beetle
+1 Mountain
+1 Mul Daya Channelers
+1 Narcolepsy
+1 Naturalize
+1 Near-Death Experience
+1 Nema Siltlurker
+1 Nest Invader
+1 Nighthaze
+1 Nirkana Cutthroat
+1 Nirkana Revenant
+1 Nomads' Assembly
+1 Not of This World
+1 Null Champion
+1 Ogre Sentry
+1 Ogre's Cleaver
+1 Ondu Giant
+1 Oust
+1 Overgrown Battlement
+1 Pathrazer of Ulamog
+1 Pawn of Ulamog
+1 Pelakka Wurm
+1 Pennon Blade
+1 Perish the Thought
+1 Pestilence Demon
+1 Phantasmal Abomination
+1 Plains
+1 Prey's Vengeance
+1 Prophetic Prism
+1 Puncturing Light
+1 Rage Nimbus
+1 Raid Bombardment
+1 Rapacious One
+1 Reality Spasm
+1 Realms Uncharted
+1 Recurring Insight
+1 Regress
+1 Reinforced Bulwark
+1 Renegade Doppelganger
+1 Repay in Kind
+1 Repel the Darkness
+1 Runed Servitor
+1 Sarkhan the Mad
+1 Sea Gate Oracle
+1 See Beyond
+1 Shared Discovery
+1 Shrivel
+1 Skeletal Wurm
+1 Skittering Invasion
+1 Skywatcher Adept
+1 Smite
+1 Snake Umbra
+1 Soul's Attendant
+1 Soulbound Guardians
+1 Soulsurge Elemental
+1 Spawning Breath
+1 Spawnsire of Ulamog
+1 Sphinx of Magosi
+1 Sphinx-Bone Wand
+1 Spider Umbra
+1 Splinter Twin
+1 Sporecap Spider
+1 Staggershock
+1 Stalwart Shield-Bearers
+1 Stomper Cub
+1 Student of Warfare
+1 Suffer the Past
+1 Surrakar Spellblade
+1 Surreal Memoir
+1 Survival Cache
+1 Swamp
+1 Tajuru Preserver
+1 Thought Gorger
+1 Time of Heroes
+1 Totem-Guide Hartebeest
+1 Training Grounds
+1 Traitorous Instinct
+1 Transcendent Master
+1 Tuktuk the Explorer
+1 Ulamog's Crusher
+1 Ulamog, the Infinite Gyre
+1 Umbra Mystic
+1 Unified Will
+1 Valakut Fireboar
+1 Vendetta
+1 Venerated Teacher
+1 Vengevine
+1 Vent Sentinel
+1 Virulent Swipe
+1 Wall of Omens
+1 Warmonger's Chariot
+1 Wildheart Invoker
+1 World at War
+1 Wrap in Flames
+1 Zof Shade
+1 Zulaport Enforcer
