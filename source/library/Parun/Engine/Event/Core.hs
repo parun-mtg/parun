@@ -2307,16 +2307,18 @@ apply settle batch applied batchPrevented candidate event =
                 _ -> declined
             -- CR 701.4a: the reveal above, with the permanents the controller
             -- controls offered beside the hand, on the same prompt and posture.
-            -- A beheld permanent is only chosen, so nothing is logged for it.
+            -- A beheld permanent is only chosen, so nothing is logged for it; a
+            -- card chosen from the hand half is revealed, its move made or not.
             EntryPrice.Behold filter_ -> do
-              let candidates = Replacement.beholdableOnEntry controller oid filter_ gs
+              let fromHand = Replacement.revealableFromHand CoEntering.Revealable controller oid filter_ gs
+                  candidates = Replacement.beholdableOnEntry controller oid filter_ gs
               answer <- case NonEmpty.nonEmpty candidates of
                 Nothing -> pure Nothing
                 Just offered -> Game.choose (Prompt.ChooseRevealOnEntry (Decide.deciderFor controller gs) controller oid offered)
               case answer of
                 Just shown
                   | List.elem shown candidates ->
-                      Monad.when (fmap Object.zone (Game.lookupObject shown gs) == Just Zone.Hand) (Reveal.reveal RevealCause.Ordinary controller shown) >> bought
+                      Monad.when (List.elem shown fromHand) (Reveal.reveal RevealCause.Ordinary controller shown) >> bought
                 _ -> declined
             -- CR 614.13a: the behold's board and posture, the chosen permanent
             -- returned HERE, inside the entry, so the counter it buys is on the

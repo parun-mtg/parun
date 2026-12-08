@@ -1,0 +1,169 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ornithopter",
+            "label": "ornithopter"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ghalta, Stampede Tyrant",
+            "label": "ghalta"
+          },
+          {
+            "card": "Clone",
+            "label": "clone"
+          },
+          {
+            "card": "Arsenal Thresher",
+            "label": "arsenal-thresher"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "sol-ring"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "GGGGGGGG",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Arsenal Thresher entering beside a Clone of an Ornithopter is not offered it",
+  "note": "Gatherer ruling: another artifact card entering from your hand at the same time may be revealed for Arsenal Thresher; what is revealed is the card in hand (CR 614.12). Ghalta's trigger moves Clone first, and it enters as a copy of Ornithopter; in hand it is no artifact card, so only Memnite and Sol Ring are offered.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$ghalta"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardsInHand",
+          "with": [
+            "$arsenal-thresher",
+            "$clone"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseCopyTarget": "$ornithopter"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseAnyNumberToReveal",
+            "offer": {
+              "source": "Arsenal Thresher",
+              "purpose": "ToReveal",
+              "earlier": [],
+              "least": 0,
+              "among": [
+                "$memnite",
+                "$sol-ring"
+              ]
+            }
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAnyNumberToReveal",
+          "with": [
+            "$memnite",
+            "$sol-ring"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "Clone",
+          "Arsenal Thresher"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 2,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "Arsenal Thresher"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
