@@ -1656,9 +1656,9 @@ copiableCharacteristicsFlipped oid gs =
 -- copiableMintsType, and
 -- Parun.Engine.PlayerEffect's playerAbilitiesOf -- so that no two of them can
 -- answer differently about one object. Four of the eight are disjuncts of ONE
--- predicate (Parun.Engine.Projection.replacementsAffecting's baseHas), which is
--- what makes a per-reader fork a bug waiting rather than a style question: that
--- predicate's
+-- gate (Parun.Engine.Projection.replacementsAffecting's baseHas and
+-- grantorHas), which is what makes a per-reader fork a bug waiting rather than
+-- a style question: that gate's
 -- False SKIPS the projection, so a reader left behind hides a copy's ability
 -- rather than reporting it.
 --
