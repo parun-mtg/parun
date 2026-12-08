@@ -44,6 +44,7 @@
               "rewrite": {
                 "type": "RevealAnyNumber",
                 "value": {
+                  "coEntering": "Revealable",
                   "each": 1,
                   "filter": {
                     "type": "HasCardType",

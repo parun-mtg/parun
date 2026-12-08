@@ -21,6 +21,7 @@ import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.CoEntering as CoEntering
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
@@ -328,8 +329,8 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     Common.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber (Filter.HasCardType CardType.Artifact) 1))
-      " {\"type\":\"RevealAnyNumber\",\"value\":{\"each\":1,\"filter\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}}} "
+      (EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber (Filter.HasCardType CardType.Artifact) 1 CoEntering.Revealable))
+      " {\"type\":\"RevealAnyNumber\",\"value\":{\"coEntering\":\"Revealable\",\"each\":1,\"filter\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}}} "
   -- CR 614.1c / 701.21a: an as-enters sacrifice of any number, carrying both the
   -- criterion the chosen permanents must match -- Shimatsu the Bloodcloaked's is
   -- "any number of permanents", the empty conjunction -- and the counter kind the

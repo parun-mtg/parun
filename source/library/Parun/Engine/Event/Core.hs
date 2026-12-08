@@ -109,6 +109,7 @@ import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.CoEntering as CoEntering
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyRecipient as CopyRecipient
@@ -1634,9 +1635,9 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- WHICH CARDS is Replacement.revealableFromHand, read HERE at CR 614.12a's
       -- moment for OrTapped's reveal reason: an entry replacement applied before
-      -- this one can have moved a card (CR 614.13). Rule 702.38a's exclusion of
-      -- cards entering beside this one falls out of that read; the helper says
-      -- why.
+      -- this one can have moved a card (CR 614.13). Whether a card entering
+      -- beside this one may be shown is the row's `coEntering`: amplify's may
+      -- not (CR 702.38a), Arsenal Thresher's may; the helper says how.
       --
       -- AMPLIFY'S CREATURE TYPES are the ENTERING object's own, off its CR 613
       -- projection (Projection.withCharacteristicsOf) rather than off the
@@ -1651,7 +1652,7 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- The counters go through addEnteringCounters, so CR 614.16 reaches them in
       -- the entry's own CR 616.1 pool exactly as it reaches devour's.
-      EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber criterion n) -> do
+      EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber criterion n coEntering) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         case Projection.controllerOf oid gs of
@@ -1661,7 +1662,7 @@ apply settle batch applied batchPrevented candidate event =
           -- guessing whose hand "your hand" means, and so places no counters.
           Nothing -> pure (Just event)
           Just controller -> do
-            let offered = Replacement.revealableFromHand controller oid criterion gs
+            let offered = Replacement.revealableFromHand coEntering controller oid criterion gs
             chosen <-
               -- Where the rules leave nothing to ask, don't prompt: with no
               -- candidate the empty set is the only answer. ONE candidate is
@@ -2284,8 +2285,9 @@ apply settle batch applied batchPrevented candidate event =
               -- The hand is read HERE, at CR 614.12a's moment, and not off any
               -- earlier snapshot: an entry replacement applied before this one
               -- can have moved a card (CR 614.13), and the offer must be what the
-              -- player actually holds as the choice is made.
-              let candidates = Replacement.revealableFromHand controller oid filter_ gs
+              -- player actually holds as the choice is made, a card entering beside
+              -- this one included (Port Town's ruling).
+              let candidates = Replacement.revealableFromHand CoEntering.Revealable controller oid filter_ gs
               answer <- case NonEmpty.nonEmpty candidates of
                 -- Holding nothing that matches, declining is the only legal
                 -- answer -- a forced selection rather than an elision of options

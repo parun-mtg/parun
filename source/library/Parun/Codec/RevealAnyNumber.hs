@@ -3,6 +3,7 @@
 
 module Parun.Codec.RevealAnyNumber where
 
+import qualified Parun.Codec.CoEntering as CoEntering
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,8 +17,10 @@ codec :: Codec.Codec RevealAnyNumber.RevealAnyNumber
 codec = Fields.object $ do
   each <- Fields.required "each" Common.natural RevealAnyNumber.each
   filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) RevealAnyNumber.filter
+  coEntering <- Fields.required "coEntering" CoEntering.codec RevealAnyNumber.coEntering
   pure
     RevealAnyNumber.MkRevealAnyNumber
       { RevealAnyNumber.each = each,
-        RevealAnyNumber.filter = filter_
+        RevealAnyNumber.filter = filter_,
+        RevealAnyNumber.coEntering = coEntering
       }

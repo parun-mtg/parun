@@ -76,6 +76,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
+import qualified Parun.Types.CoEntering as CoEntering
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -3859,18 +3860,27 @@ linkedTrigger whenYouDo
 -- creature type with it" reads as Shares CreatureType Source; the amplify
 -- scenarios under data/scenarios/entry-replacement prove it.
 --
--- Rule 702.38a's "you can't reveal this card or any other cards that are
--- entering the battlefield at the same time" needs nothing written: this engine
--- materializes every member of the batch on the battlefield before the entry
--- loop runs (Parun.Engine.Event.Core.runEntry), so neither the entering card
--- nor one entering beside it is in a hand for the walk below to find. Arsenal
--- Thresher's "other" falls out the same way.
-revealableFromHand :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-revealableFromHand pid entering filter_ gs =
+-- The hand is CR 614.12's, Projection.boardAsEntering's: the choice is made
+-- before the permanent enters, so a card entering beside it from that hand is
+-- still there to reveal whether its own move came first or not (Arsenal
+-- Thresher's and Port Town's rulings). The entering object itself never is:
+-- Arsenal Thresher's "other". CoEntering.Unrevealable is CR 702.38a's
+-- exclusion of the rest of the move: the batch already moved
+-- (Scratch.enteringBeside) and the members not yet moved
+-- (Scratch.enteringPending). The arsenal-thresher(s)-entering-*,
+-- port-town-entering-beside-* and cr-702-38a-a-beast-*-together-* scenarios
+-- prove each leg.
+revealableFromHand :: CoEntering.CoEntering -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+revealableFromHand coEntering pid entering filter_ gs =
   let viewOf = Projection.viewsOf gs
       context = Projection.withCharacteristicsOf entering gs (Filter.contextIn gs Nothing (Just entering))
       matching oid = Filter.matches context (viewOf oid) filter_
-   in filter matching (Game.cardsIn Zone.Hand pid gs)
+      scratch = GameState.scratch gs
+      together = Set.union (Scratch.enteringBeside scratch) (Map.keysSet (Scratch.enteringPending scratch))
+      offerable oid = case coEntering of
+        CoEntering.Revealable -> oid /= entering
+        CoEntering.Unrevealable -> oid /= entering && not (Set.member oid together)
+   in filter (\oid -> offerable oid && matching oid) (Game.cardsIn Zone.Hand pid (Projection.boardAsEntering gs))
 
 -- CR 701.4a: what a player may behold as a permanent enters -- revealableFromHand
 -- above, then the permanents they control matched the same way, in id order.
@@ -3880,7 +3890,7 @@ revealableFromHand pid entering filter_ gs =
 -- lands that are entering at the same time").
 -- theorists-sanctum-co-entering-with-jace-enters-tapped proves the batch half.
 beholdableOnEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-beholdableOnEntry pid entering filter_ gs = revealableFromHand pid entering filter_ gs <> controlledOnEntry pid filter_ gs
+beholdableOnEntry pid entering filter_ gs = revealableFromHand CoEntering.Revealable pid entering filter_ gs <> controlledOnEntry pid filter_ gs
 
 -- The permanents a player controls matching a Filter, on CR 614.12a's board:
 -- beholdableOnEntry's board half, and the permanents an
