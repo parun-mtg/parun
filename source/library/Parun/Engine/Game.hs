@@ -597,6 +597,7 @@ blankScratch =
       Scratch.arrivals = Nothing,
       Scratch.payingOnResolution = False,
       Scratch.causing = Nothing,
+      Scratch.destroying = Nothing,
       Scratch.contested = Map.empty,
       Scratch.ambientAmounts = Map.empty,
       Scratch.enteringBeside = Set.empty,
@@ -4357,7 +4358,7 @@ departures which gs =
 -- than in each of them.
 movedChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedChange event = case event of
-  GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _) -> Just change
+  GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _) -> Just change
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing

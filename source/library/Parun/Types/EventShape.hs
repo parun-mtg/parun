@@ -7,6 +7,7 @@ import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.MovedBetween as MovedBetween
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.Zone as Zone
 
@@ -112,4 +113,8 @@ data EventShape keyword
     -- caster against CR 109.5's "you" as TriggerCondition.Countered does
     -- (Summoning Trap).
     Countered CounteringTrigger.CounteringTrigger
+  | -- | CR 701.8a / 608.2i: a permanent was destroyed by a spell or ability a
+    -- player the relation admits controlled (CR 609.1), each member the
+    -- permanent as it last existed (Cobra Trap).
+    Destroyed PlayerRelation.PlayerRelation
   deriving (Eq, Ord, Show)

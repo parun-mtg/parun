@@ -45,6 +45,10 @@ data Scratch = MkScratch
     -- record as their cause. Nothing outside one, and inside a cost's payment outside a
     -- resolution (Parun.Engine.Cost.payComponent).
     causing :: !(Maybe Cause.Cause),
+    -- | CR 701.8a: the permanent whose destruction's graveyard move is under
+    -- way (Parun.Engine.Event.Destruction.destroying), which Moved.destroyed
+    -- records. Nothing outside one.
+    destroying :: !(Maybe ObjectId.ObjectId),
     -- | CR 616.1 and Lich's Mirror's ruling: the objects a state-based action
     -- check moves, keyed to the source of the replacement whose effects run in
     -- place of a loss in that check, or to Nothing once kept for the check. A

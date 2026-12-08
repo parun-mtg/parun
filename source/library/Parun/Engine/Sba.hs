@@ -1151,7 +1151,7 @@ checkOnce instead boards = do
   -- CR 704.5g/h: the destructions settled above go to their graveyards, with
   -- the put-into-graveyard batch's board for CR 704.3's reason. A member Lich's
   -- Mirror's reset took is gone, and the move finds nothing (CR 614.7).
-  Monad.mapM_ (\oid -> Event.changeZoneInBatch Settle.none gs oid Zone.Graveyard) standing
+  Monad.mapM_ (\oid -> Event.destroying oid (Event.changeZoneInBatch Settle.none gs oid Zone.Graveyard)) standing
   -- CR 704.5s / 715.4: the Saga's controller SACRIFICES it. Neither a
   -- put-into-graveyard nor a destruction, so it joins neither batch above -- CR
   -- 701.21a is its own game action, ungated by indestructible and offering

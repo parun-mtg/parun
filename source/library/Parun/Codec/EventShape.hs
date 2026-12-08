@@ -8,6 +8,7 @@ import qualified Parun.Codec.CardArrivedIn as CardArrivedIn
 import qualified Parun.Codec.CastWindow as CastWindow
 import qualified Parun.Codec.CounteringTrigger as CounteringTrigger
 import qualified Parun.Codec.MovedBetween as MovedBetween
+import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Arm as Arm
@@ -31,7 +32,8 @@ codec keywordCodec =
       Arm.nullary "TurnedFaceUp" EventShape.TurnedFaceUp,
       Arm.payload "SourceDealtDamage" (SourceDealtDamage.codec keywordCodec) EventShape.SourceDealtDamage (\x -> case x of EventShape.SourceDealtDamage y -> Just y; _ -> Nothing),
       Arm.nullary "PermanentDealtDamage" EventShape.PermanentDealtDamage,
-      Arm.payload "Countered" CounteringTrigger.codec EventShape.Countered (\x -> case x of EventShape.Countered y -> Just y; _ -> Nothing)
+      Arm.payload "Countered" CounteringTrigger.codec EventShape.Countered (\x -> case x of EventShape.Countered y -> Just y; _ -> Nothing),
+      Arm.payload "Destroyed" PlayerRelation.codec EventShape.Destroyed (\x -> case x of EventShape.Destroyed y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: EventShape.EventShape keyword -> String
@@ -47,3 +49,4 @@ tagOf x = case x of
   EventShape.SourceDealtDamage {} -> "SourceDealtDamage"
   EventShape.PermanentDealtDamage -> "PermanentDealtDamage"
   EventShape.Countered {} -> "Countered"
+  EventShape.Destroyed {} -> "Destroyed"

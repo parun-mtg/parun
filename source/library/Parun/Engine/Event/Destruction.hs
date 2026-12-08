@@ -20,6 +20,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.ReplacedDestruction as ReplacedDestruction
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -169,7 +170,7 @@ destroyIn settle asOf cause regenerability oids = Record.simultaneously $ do
       -- the destruction is honoured. changeZone is a no-op for an object already
       -- gone, which is what makes naming the batch's members up front safe.
       Just target -> do
-        arrived <- Core.changeZoneInBatchReturning settle gs target Zone.Graveyard
+        arrived <- destroying target (Core.changeZoneInBatchReturning settle gs target Zone.Graveyard)
         pure (Just (target, arrived))
   Caused.asPartOf gs cause (Settle.queued settle)
   State.modify' (\g -> setQueue (before <> queue g) g)
@@ -187,3 +188,15 @@ destructionsStanding :: GameState.GameState -> DestructionCause.DestructionCause
 destructionsStanding asOf cause regenerability oids = do
   live <- State.get
   fmap Maybe.catMaybes (Monad.mapM (resolveDestruction (Just asOf) cause regenerability) (Caused.doomedAmong live asOf oids))
+
+-- CR 701.8a: run `move`, the graveyard move of `oid`'s standing destruction,
+-- under Scratch.destroying, which Moved.destroyed records. destroyIn and
+-- Parun.Engine.Sba's CR 704.5g/h move are the two callers.
+destroying :: ObjectId.ObjectId -> Game.Type.Game a -> Game.Type.Game a
+destroying oid move = do
+  let setDestroying x g = g {GameState.scratch = (GameState.scratch g) {Scratch.destroying = x}}
+  saved <- State.gets (Scratch.destroying . GameState.scratch)
+  State.modify' (setDestroying (Just oid))
+  result <- move
+  State.modify' (setDestroying saved)
+  pure result

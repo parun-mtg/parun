@@ -54,6 +54,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControlMargin as ControlMargin
@@ -861,7 +862,7 @@ slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) 
 -- count's own, which a damage recipient is judged in (CR 109.5's "you").
 snapshotView :: ViewOf -> Filter.Context -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> GameEvent.GameEvent -> Maybe Filter.View
 snapshotView viewOf context gs shape event = case event of
-  GameEvent.Moved (Moved.MkMoved zc snapshot _ _ _ _ seenArriving _ arrivedAs _) -> case shape of
+  GameEvent.Moved (Moved.MkMoved zc snapshot _ _ _ _ seenArriving causer destroyed arrivedAs _) -> case shape of
     EventShape.MovedBetween (MovedBetween.MkMovedBetween from to) ->
       if ZoneChange.from zc == from && ZoneChange.to zc == to then Just (departedView viewOf gs zc snapshot) else Nothing
     -- CR 603.6c: to another zone, so Event.recordMintedArrival's same-zone
@@ -903,6 +904,14 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
+    -- CR 701.8a / 609.1: a destruction a spell or ability made, judged by its
+    -- controller as the effect was applied; a CR 704.5g/h destruction has no
+    -- cause and counts under no relation. The permanent as it last existed, so
+    -- "under your control" is its controller as it was destroyed.
+    EventShape.Destroyed relation ->
+      if destroyed && any (PlayerRelation.holdsFor (Game.teams gs) relation (Filter.perspective context) . Just . Cause.controller) causer
+        then Just (departedView viewOf gs zc snapshot)
+        else Nothing
   -- CR 120.1 / 608.2i: the source as it dealt the damage, off the event's
   -- deal-time riders, so a creature that has since died or changed hands still
   -- counts under the player who controlled it then (Excess's ruling,
@@ -939,6 +948,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.Sacrificed -> Nothing
     EventShape.TurnedFaceUp -> Nothing
     EventShape.Countered {} -> Nothing
+    EventShape.Destroyed _ -> Nothing
   -- CR 615.13's record names two ids, a recipient and an amount, and snapshots no
   -- characteristics, so there is nothing for a Filter to look at.
   GameEvent.DamagePrevented {} -> Nothing
@@ -993,6 +1003,7 @@ snapshotView viewOf context gs shape event = case event of
           EventShape.SourceDealtDamage {} -> Nothing
           EventShape.PermanentDealtDamage -> Nothing
           EventShape.Countered {} -> Nothing
+          EventShape.Destroyed _ -> Nothing
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
@@ -1035,6 +1046,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
+    EventShape.Destroyed _ -> Nothing
   GameEvent.BecameBlocking {} -> Nothing
   GameEvent.BlocksDeclared {} -> Nothing
   GameEvent.AttackerBlocked {} -> Nothing
@@ -1069,6 +1081,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
+    EventShape.Destroyed _ -> Nothing
   GameEvent.PermanentActed _ -> Nothing
   GameEvent.Transformed {} -> Nothing
   GameEvent.BecameDesignated {} -> Nothing
@@ -1095,6 +1108,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
+    EventShape.Destroyed _ -> Nothing
   GameEvent.AbilityTriggered {} -> Nothing
   GameEvent.AbilityActivated _ -> Nothing
   GameEvent.LifeLost {} -> Nothing
@@ -1130,6 +1144,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
+    EventShape.Destroyed _ -> Nothing
   -- CR 122.1's counters on a player name no object.
   GameEvent.PlayerCountersPut {} -> Nothing
   -- CR 122 / 608.2i: the placement's arm above run backwards -- the object as
@@ -1156,6 +1171,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
+    EventShape.Destroyed _ -> Nothing
   -- A control change names two players and one object by id, snapshots no
   -- characteristics, and no EventShape names it.
   GameEvent.ControlChanged {} -> Nothing
@@ -1247,6 +1263,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
+    EventShape.Destroyed _ -> Nothing
 
 -- CR 701.6a: snapshotView's countered-spell arm, the spell as it last existed
 -- where `countering` admits the event.
@@ -1263,6 +1280,7 @@ counteredView viewOf context gs shape event = case shape of
   EventShape.TurnedFaceUp -> Nothing
   EventShape.SourceDealtDamage {} -> Nothing
   EventShape.PermanentDealtDamage -> Nothing
+  EventShape.Destroyed _ -> Nothing
 
 -- | CR 701.6a: the countering this event records, where it is of the kind
 -- `trigger` names, by a spell or ability a player it relates to `you`
@@ -1314,6 +1332,7 @@ oncePerObject shape = case shape of
   EventShape.Sacrificed -> False
   EventShape.TurnedFaceUp -> False
   EventShape.Countered {} -> False
+  EventShape.Destroyed _ -> False
 
 -- CR 110.2 / 608.2i: an arrival under the controller it entered under, so
 -- "entered the battlefield under your control this turn" still counts one

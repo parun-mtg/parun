@@ -5923,6 +5923,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                     Monad.forM_ (Object.attachedTo obj) (Caused.unattach lki oid)
                   seenArriving <- State.gets (Visibility.seenByEveryone newId)
                   causer <- State.gets (Scratch.causing . GameState.scratch)
+                  destroying <- State.gets (Scratch.destroying . GameState.scratch)
                   underWay <- State.gets (Scratch.activating . GameState.scratch)
                   -- CR 608.2i: the arrival as it stands, after runEntry above.
                   arrivedAs <- State.gets (Projection.objectSnapshot newId)
@@ -5943,6 +5944,9 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                         Moved.revealed = revealedLeaving,
                         Moved.seenArriving = seenArriving,
                         Moved.causedBy = causer,
+                        -- CR 614.6: a destruction a replacement sent elsewhere
+                        -- never happened.
+                        Moved.destroyed = destroying == Just oid && fromZone == Zone.Battlefield && dest == Zone.Graveyard,
                         Moved.arrived = arrivedAs,
                         Moved.whileActivating = underWay
                       }
