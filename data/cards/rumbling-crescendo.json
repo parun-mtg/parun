@@ -41,12 +41,15 @@
                 "targetSlots": {
                   "lands": {
                     "count": {
-                      "type": "UpToComputed",
+                      "type": "Computed",
                       "value": {
-                        "type": "ObjectCounters",
+                        "type": "UpTo",
                         "value": {
-                          "type": "Named",
-                          "value": "verse"
+                          "type": "ObjectCounters",
+                          "value": {
+                            "type": "Named",
+                            "value": "verse"
+                          }
                         }
                       }
                     },

@@ -2,7 +2,7 @@
 
 module Parun.Codec.SlotCount where
 
-import qualified Parun.Codec.Quantity as Quantity
+import qualified Parun.Codec.HowMany as HowMany
 import qualified Parun.Codec.TargetCount as TargetCount
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -18,7 +18,7 @@ codec =
     [ Arm.payload "Printed" TargetCount.codec SlotCount.Printed (\x -> case x of SlotCount.Printed y -> Just y; _ -> Nothing),
       Arm.nullary "AnnouncedX" SlotCount.AnnouncedX,
       Arm.nullary "UpToAnnouncedX" SlotCount.UpToAnnouncedX,
-      Arm.payload "UpToComputed" Quantity.codec SlotCount.UpToComputed (\x -> case x of SlotCount.UpToComputed y -> Just y; _ -> Nothing)
+      Arm.payload "Computed" HowMany.codec SlotCount.Computed (\x -> case x of SlotCount.Computed y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: SlotCount.SlotCount -> String
@@ -26,4 +26,4 @@ tagOf x = case x of
   SlotCount.Printed {} -> "Printed"
   SlotCount.AnnouncedX {} -> "AnnouncedX"
   SlotCount.UpToAnnouncedX {} -> "UpToAnnouncedX"
-  SlotCount.UpToComputed {} -> "UpToComputed"
+  SlotCount.Computed {} -> "Computed"

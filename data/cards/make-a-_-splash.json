@@ -96,10 +96,13 @@
                 "targetSlots": {
                   "targets": {
                     "count": {
-                      "type": "UpToComputed",
+                      "type": "Computed",
                       "value": {
-                        "type": "LettersOnNameStickers",
-                        "value": "u"
+                        "type": "UpTo",
+                        "value": {
+                          "type": "LettersOnNameStickers",
+                          "value": "u"
+                        }
                       }
                     },
                     "pool": {

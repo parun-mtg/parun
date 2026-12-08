@@ -92,14 +92,17 @@
                 "targetSlots": {
                   "creatures": {
                     "count": {
-                      "type": "UpToComputed",
+                      "type": "Computed",
                       "value": {
-                        "type": "TimesHappened",
+                        "type": "UpTo",
                         "value": {
-                          "happening": {
-                            "type": "Mutated"
-                          },
-                          "turn": "ThisGame"
+                          "type": "TimesHappened",
+                          "value": {
+                            "happening": {
+                              "type": "Mutated"
+                            },
+                            "turn": "ThisGame"
+                          }
                         }
                       }
                     },
