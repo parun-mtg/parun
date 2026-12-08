@@ -69,10 +69,13 @@
                 "targetSlots": {
                   "target": {
                     "count": {
-                      "type": "UpToComputed",
+                      "type": "Computed",
                       "value": {
-                        "type": "InSlot",
-                        "value": "times"
+                        "type": "UpTo",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "times"
+                        }
                       }
                     },
                     "filter": {

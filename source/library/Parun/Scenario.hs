@@ -1893,17 +1893,19 @@ answerActionChoice key verb choices asked =
               updateChoices (\current -> current {Choices.targetsBySlot = Map.withoutKeys (Choices.targetsBySlot current) spent})
               pure counts
         Prompt.Type.ChooseTargets _ _ _ offered -> case (Choices.targets choices, Map.toList offered) of
-          (Just targets, [(slot, (count, candidates))])
-            | Natural.length targets == count -> do
-                undoing <- State.gets reversing
-                let unoffered ref = case undoing of
-                      -- A refused move's illegal target goes to the engine,
-                      -- whose CR 601.2e check is what reverses it.
-                      Just _ -> fmap (either Recipient.ToPlayer Recipient.ToObject) (resolveEither ref gs)
-                      Nothing -> unexpected
+          (Just targets, [(slot, (count, candidates))]) -> do
+            undoing <- State.gets reversing
+            -- A refused move's illegal target, or its count where the slot's
+            -- count left nothing to announce (Comet Storm's), goes to the
+            -- engine, whose CR 601.2e check is what reverses it.
+            let undone = Maybe.isJust undoing
+                unoffered ref = if undone then fmap (either Recipient.ToPlayer Recipient.ToObject) (resolveEither ref gs) else unexpected
+            if Natural.length targets /= count && not undone
+              then unexpected
+              else do
                 resolved <- mapM (\ref -> resolveRecipient gs ref candidates (unoffered ref)) targets
                 let selected = Set.fromList resolved
-                if Natural.length selected == count
+                if Natural.length selected == Natural.length targets && (undone || Natural.length selected == count)
                   then do
                     updateChoices (\current -> current {Choices.targets = Nothing})
                     pure (Map.singleton slot selected)

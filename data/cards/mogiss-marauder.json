@@ -78,19 +78,22 @@
                 "targetSlots": {
                   "targets": {
                     "count": {
-                      "type": "UpToComputed",
+                      "type": "Computed",
                       "value": {
-                        "type": "Devotion",
+                        "type": "UpTo",
                         "value": {
-                          "colors": {
-                            "type": "Listed",
-                            "value": [
-                              "Black"
-                            ]
-                          },
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
+                          "type": "Devotion",
+                          "value": {
+                            "colors": {
+                              "type": "Listed",
+                              "value": [
+                                "Black"
+                              ]
+                            },
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
                           }
                         }
                       }

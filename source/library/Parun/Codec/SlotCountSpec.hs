@@ -10,6 +10,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DevotionColors as DevotionColors
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -45,7 +46,14 @@ spec s = Spec.describe s "Parun.Codec.SlotCount" $ do
     Common.assertCodec
       s
       SlotCount.codec
-      (SlotCount.UpToComputed (Quantity.Devotion (Devotion.MkDevotion (PlayerRef.Relative PlayerRelation.You) (DevotionColors.Listed (Set.singleton Color.Black)))))
-      " {\"type\":\"UpToComputed\",\"value\":{\"type\":\"Devotion\",\"value\":{\"colors\":{\"type\":\"Listed\",\"value\":[\"Black\"]},\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
+      (SlotCount.Computed (HowMany.UpTo (Just (Quantity.Devotion (Devotion.MkDevotion (PlayerRef.Relative PlayerRelation.You) (DevotionColors.Listed (Set.singleton Color.Black)))))))
+      " {\"type\":\"Computed\",\"value\":{\"type\":\"UpTo\",\"value\":{\"type\":\"Devotion\",\"value\":{\"colors\":{\"type\":\"Listed\",\"value\":[\"Black\"]},\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}}}} "
+  -- Comet Storm's "choose another target for each time this spell was kicked".
+  Spec.it s "exactly a computed number" $
+    Common.assertCodec
+      s
+      SlotCount.codec
+      (SlotCount.Computed (HowMany.Exactly (Quantity.Literal 2)))
+      " {\"type\":\"Computed\",\"value\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":2}}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s SlotCount.codec

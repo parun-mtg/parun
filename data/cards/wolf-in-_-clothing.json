@@ -43,10 +43,13 @@
                 "targetSlots": {
                   "targets": {
                     "count": {
-                      "type": "UpToComputed",
+                      "type": "Computed",
                       "value": {
-                        "type": "UniqueVowelsOnSticker",
-                        "value": "placed"
+                        "type": "UpTo",
+                        "value": {
+                          "type": "UniqueVowelsOnSticker",
+                          "value": "placed"
+                        }
                       }
                     },
                     "pool": {

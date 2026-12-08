@@ -96,17 +96,20 @@
             "targetSlots": {
               "targets": {
                 "count": {
-                  "type": "UpToComputed",
+                  "type": "Computed",
                   "value": {
-                    "type": "Plus",
+                    "type": "UpTo",
                     "value": {
-                      "left": {
-                        "type": "InSlot",
-                        "value": "X"
-                      },
-                      "right": {
-                        "type": "InSlot",
-                        "value": "X"
+                      "type": "Plus",
+                      "value": {
+                        "left": {
+                          "type": "InSlot",
+                          "value": "X"
+                        },
+                        "right": {
+                          "type": "InSlot",
+                          "value": "X"
+                        }
                       }
                     }
                   }

@@ -1799,7 +1799,7 @@ finiteRange counting announced candidates count =
         SlotCount.AnnouncedX -> True
         SlotCount.UpToAnnouncedX -> True
         SlotCount.Printed _ -> False
-        SlotCount.UpToComputed _ -> False
+        SlotCount.Computed _ -> False
       known = if readsX then announced else Just 0
       sizes range most = [TargetCount.least range .. min most candidates]
       within sizes_ = if sum (fmap (choose candidates) sizes_) <= subsetBudget then Just sizes_ else Nothing
