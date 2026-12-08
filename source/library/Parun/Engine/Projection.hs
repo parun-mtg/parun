@@ -1682,8 +1682,11 @@ viewOfUnstackedAbility activator source facts cost gs =
 -- bounded counterpart for callers INSIDE it. Both are Count.ViewOf, so picking
 -- the wrong one is a silent wrong answer, and a non-terminating one for a caller
 -- inside the fold (see viewOfCharacteristics).
+--
+-- viewsOf's sharing: a Count folding over a board through one partial
+-- application gathers once, not once per object; see #11528.
 fullView :: GameState.GameState -> Count.ViewOf
-fullView gs oid = Just (viewOfObject oid gs)
+fullView gs = let viewOf = viewsOf gs in Just . viewOf
 
 -- fullView against a pre-projected board and a precomputed grant list, for a
 -- reader that is handed one view per candidate of a loop (affectsOn).
@@ -7109,29 +7112,35 @@ abilitiesGiven pcs oid gs = View.abilitiesFromCharacteristics (fullView gs) (pro
 -- "only" rather than a proved behaviour. What IS proved is the empty-set limb,
 -- by Parun.ZoneReplacementSpec's Rest in Peace pair.
 replacementsOf :: Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> [(ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))]
-replacementsOf = replacementsOfGiven Map.empty
+replacementsOf zone oid gs = fmap snd (filter fst (replacementsOfGiven Map.empty zone oid gs))
 
 -- The same rows off a board the CALLER has already projected. replacementsAffecting
 -- is why it exists: its walk asks this of every battlefield permanent, and a fresh
 -- `project` apiece was one gather per permanent; see #435. projectGiven is the snapshot
 -- argument, and the empty map above is its own fallback.
-replacementsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> [(ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))]
+--
+-- Each row comes with whether its "as long as" clause holds (CR 611.3a), as a
+-- THUNK, rather than filtered on it: Replacement.collect asks a row whether it
+-- matches the event first, so a check land's clause, counting the board, is
+-- not evaluated for every token entering beside it; see #11528.
+replacementsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> [(Bool, (ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))))]
 replacementsOfGiven pcs zone oid gs =
   let pc = projectGiven pcs oid gs
       -- CR 113.6b first and CR 611.3a second: which zone the row functions
       -- from, then whether its clause holds there (printedRowLives argues the
       -- board that reads against).
-      lives pr = functionsFromZoneOfRow zone pr && printedRowLives oid gs pr
+      printed pr = (printedRowLives oid gs pr, (ReplacementProvenance.Printed, PrintedReplacement.effect pr))
+      minted re = (True, (ReplacementProvenance.Minted, re))
    in -- The one place the two provenances are told apart, which is why the mark
       -- is made HERE rather than inferred downstream: the first segment is the
       -- card's own rules text and every segment after it is a rule minting a row
       -- onto the permanent. See Parun.Types.ReplacementProvenance.
-      fmap ((,) ReplacementProvenance.Printed . PrintedReplacement.effect) (filter lives (PC.replacementEffects pc))
-        <> fmap ((,) ReplacementProvenance.Minted) (intrinsicReplacementsOf (Game.announcedXOf oid gs) (phyrexianLifePaidOf oid gs) (Game.lookupObject oid gs >>= Object.castUsing) pc)
-        <> fmap ((,) ReplacementProvenance.Minted) (shieldOf oid gs)
-        <> fmap ((,) ReplacementProvenance.Minted) (finalityOf oid gs)
-        <> fmap ((,) ReplacementProvenance.Minted) (stunOf oid gs)
-        <> fmap ((,) ReplacementProvenance.Minted) (turnUpOf oid gs)
+      fmap printed (filter (functionsFromZoneOfRow zone) (PC.replacementEffects pc))
+        <> fmap minted (intrinsicReplacementsOf (Game.announcedXOf oid gs) (phyrexianLifePaidOf oid gs) (Game.lookupObject oid gs >>= Object.castUsing) pc)
+        <> fmap minted (shieldOf oid gs)
+        <> fmap minted (finalityOf oid gs)
+        <> fmap minted (stunOf oid gs)
+        <> fmap minted (turnUpOf oid gs)
 
 -- The "as long as" clause (CR 611.3a), asked of one printed row against the
 -- board the event would happen on.
@@ -7517,7 +7526,7 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
 -- No face is looked up here any more: each of those four readers falls back to
 -- the printed face on its own, and an object that has none answers False from
 -- inside them rather than from a guard around the lot.
-replacementsAffecting :: GameState.GameState -> [(ObjectId.ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))]
+replacementsAffecting :: GameState.GameState -> [(Bool, (ObjectId.ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))))]
 replacementsAffecting gs =
   let onBattlefield = Set.toList (GameState.battlefield gs)
       -- CR 122.1c's pair, CR 122.1h's row and CR 122.1d's row are minted from
@@ -7556,7 +7565,7 @@ replacementsAffecting gs =
       -- still pays nothing. Same answers, for the reason at projectGiven -- this
       -- and replacementsOfGiven are pure functions of the same GameState.
       pcs = projectAll gs
-      forOne zone oid = fmap (\(provenance, re) -> (oid, provenance, re)) (replacementsOfGiven pcs zone oid gs)
+      forOne zone oid = fmap (\(live, (provenance, re)) -> (live, (oid, provenance, re))) (replacementsOfGiven pcs zone oid gs)
       -- The grantors standing where `baseHas` cannot see them, asked all three
       -- of baseHas's grantor disjuncts again: a stored effect and an
       -- off-battlefield static ability write the same modifications a
@@ -7645,8 +7654,8 @@ replacementsAffecting gs =
           Nothing -> []
           Just face ->
             fmap
-              (\pr -> (oid, ReplacementProvenance.Printed, PrintedReplacement.effect pr))
-              (filter (\pr -> statesZoneOfRow zone pr && printedRowLives oid gs pr) (Face.replacementEffects face))
+              (\pr -> (printedRowLives oid gs pr, (oid, ReplacementProvenance.Printed, PrintedReplacement.effect pr)))
+              (filter (statesZoneOfRow zone) (Face.replacementEffects face))
       -- The stack has a default where the four zones above have none, so it gets
       -- its own arm: CR 113.6's first sentence functions an instant's or a
       -- sorcery's abilities while the object is on the stack, and CR 113.6b's
@@ -7666,8 +7675,8 @@ replacementsAffecting gs =
                     then isSpellStatic
                     else statesZoneOfRow Zone.Stack pr
              in fmap
-                  (\pr -> (oid, ReplacementProvenance.Printed, PrintedReplacement.effect pr))
-                  (filter (\pr -> keeps pr && printedRowLives oid gs pr) (Face.replacementEffects face))
+                  (\pr -> (printedRowLives oid gs pr, (oid, ReplacementProvenance.Printed, PrintedReplacement.effect pr)))
+                  (filter keeps (Face.replacementEffects face))
       -- CR 702.35a's replacement, minted for a card in a HAND rather than read
       -- off its printed list -- `statedFrom`'s sibling, and one of the two
       -- places a rule mints a row into a zone the two projecting walks above do
@@ -7683,7 +7692,7 @@ replacementsAffecting gs =
       --
       -- ReplacementProvenance.Minted, replacementsOfGiven's mark for every row a
       -- rule writes onto an object rather than a face printing it.
-      mintedInHand oid = fmap (\re -> (oid, ReplacementProvenance.Minted, re)) (Keyword.handReplacementsOf (handMintingKeywordsGiven handGrantInForce oid gs))
+      mintedInHand oid = fmap (\re -> (True, (oid, ReplacementProvenance.Minted, re))) (Keyword.handReplacementsOf (handMintingKeywordsGiven handGrantInForce oid gs))
       -- A thunk, so the grantor walk runs once per gather rather than per card.
       handGrantInForce = madnessGrantInForce gs
       -- CR 702.52a's replacement, minted for a card in a GRAVEYARD --
@@ -7710,7 +7719,7 @@ replacementsAffecting gs =
         Nothing -> []
         Just face
           | not (mintsOffBattlefield Keyword.graveyardReplacementsOf graveyardGrantInForce face) -> []
-          | otherwise -> fmap (\re -> (oid, ReplacementProvenance.Minted, re)) (Keyword.graveyardReplacementsOf (Map.keysSet (keywordsOf oid gs)))
+          | otherwise -> fmap (\re -> (True, (oid, ReplacementProvenance.Minted, re))) (Keyword.graveyardReplacementsOf (Map.keysSet (keywordsOf oid gs)))
       -- Does anything grant a keyword that mints a graveyard row? A thunk: only
       -- a graveyard card whose ability face has no such keyword forces it.
       graveyardGrantInForce = mintingGrantInForce Keyword.graveyardReplacementsOf gs

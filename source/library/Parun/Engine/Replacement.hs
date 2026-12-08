@@ -271,8 +271,8 @@ asZoneChange event = case event of
 -- the split cannot be got backwards. The third reads `sources` for segment 1's
 -- reason: it is derived from the board, so it must be derived from the board a CR
 -- 608.2f batch began in.
-collect :: GameState.GameState -> [ActiveReplacement.ActiveReplacement] -> [ReplacementCandidate.ReplacementCandidate]
-collect sources floating =
+collect :: (ReplacementCandidate.ReplacementCandidate -> Bool) -> GameState.GameState -> [ActiveReplacement.ActiveReplacement] -> [ReplacementCandidate.ReplacementCandidate]
+collect keeps sources floating =
   let fromPermanent (instance_, (src, provenance, re)) =
         ReplacementCandidate.MkReplacementCandidate
           { -- CR 614.5 / 702.136b: one identity per INSTANCE, so a permanent
@@ -505,9 +505,13 @@ collect sources floating =
               (Projection.boardAsEntering sources)
               (ActiveReplacement.source active)
               condition
-   in fmap fromPermanent (numberInstances (Projection.replacementsAffecting sources))
-        <> fmap fromFloating (filter lives floating)
-        <> fmap fromProtectedPlayer (PlayerEffect.protectionCarriers sources)
+      -- `keeps` before a permanent's row's CR 611.3a clause, which is the
+      -- costly half, which Projection.replacementsOfGiven leaves a thunk; see
+      -- #11528.
+      permanentRow (live, row) = let candidate = fromPermanent row in if keeps candidate && live then Just candidate else Nothing
+   in Maybe.mapMaybe permanentRow (numberInstances (Projection.replacementsAffecting sources))
+        <> filter keeps (fmap fromFloating (filter lives floating))
+        <> filter keeps (fmap fromProtectedPlayer (PlayerEffect.protectionCarriers sources))
 
 -- CR 615.5: the additional effect a PERMANENT's static prevention ability
 -- prints, packaged with the environment it will run in.
@@ -568,11 +572,15 @@ printedRider src you re = case re of
 -- replacement's position mid-loop. What the ordinal DOES prove is the duplicate
 -- itself -- dropping it to a constant reddens Parun.ReplacementSpec's two
 -- "CR 702.136b riot twice" cases.
-numberInstances :: [(ObjectId.ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))] -> [(InstanceOrdinal.InstanceOrdinal, (ObjectId.ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))))]
+--
+-- Only LIVE rows count (CR 611.3a), and lazily: a row's ordinal forces the
+-- clauses of the rows equal to it before it, and nothing else, so `collect`
+-- can ask whether a row matches before asking whether it lives.
+numberInstances :: [(Bool, (ObjectId.ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))))] -> [(Bool, (InstanceOrdinal.InstanceOrdinal, (ObjectId.ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))))]
 numberInstances =
-  let step seen row =
-        let n = Map.findWithDefault 0 row seen
-         in (Map.insert row (n + 1) seen, (InstanceOrdinal.MkInstanceOrdinal n, row))
+  let step seen (live, row) =
+        let before = Map.findWithDefault [] row seen
+         in (Map.insert row (live : before) seen, (live, (InstanceOrdinal.MkInstanceOrdinal (List.genericLength (filter id before)), row)))
    in snd . List.mapAccumL step Map.empty
 
 -- The candidates that apply to this event. `asOf` is Nothing for a lone event
@@ -595,8 +603,8 @@ applicable asOf gs event =
       -- One gather and one grant walk, shared by every candidate asked.
       viewOf = Projection.viewsOf sources
       grants = Projection.controlGrants sources
-      asMatching candidate = if applies viewOf grants sources event candidate && changesLoss gs event candidate then Just candidate else Nothing
-   in Maybe.mapMaybe asMatching (collect sources (StoredEffects.replacements (GameState.stored gs)))
+      matching candidate = applies viewOf grants sources event candidate && changesLoss gs event candidate
+   in collect matching sources (StoredEffects.replacements (GameState.stored gs))
 
 -- CR 120.4c / 120.4d: would a LifeLossR row change this loss, judged on the
 -- live board even where `asOf` freezes the candidates. A damage batch's
@@ -633,8 +641,11 @@ changesLoss gs event candidate = case (ReplacementCandidate.effect candidate, ev
 manaRewrites :: GameState.GameState -> ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)]
 manaRewrites gs =
   let viewOf = Projection.viewsOf gs
+      isManaR candidate = case ReplacementCandidate.effect candidate of
+        ReplacementEffect.ManaR {} -> True
+        _ -> False
       rows = do
-        candidate <- collect gs (StoredEffects.replacements (GameState.stored gs))
+        candidate <- collect isManaR gs (StoredEffects.replacements (GameState.stored gs))
         ReplacementEffect.ManaR row <- [ReplacementCandidate.effect candidate]
         pure (candidate, row)
       -- Each state is the rows applied so far, the type, the fixed amount and
@@ -4831,7 +4842,7 @@ allocations gs threads =
               (\(pid, ps) -> (ReplacementCandidate.identity candidate, left, pid, Set.toAscList (Set.fromList ps)))
               (Map.toList (Map.fromListWith (<>) (Maybe.mapMaybe (\(position, event) -> fmap (\pid -> (pid, [position])) (chooserOf gs (ProposedEvent.WouldDealDamage event))) hits)))
           )
-   in concatMap allocationsBy (collect gs (StoredEffects.replacements (GameState.stored gs)))
+   in concatMap allocationsBy (collect (const True) gs (StoredEffects.replacements (GameState.stored gs)))
 
 -- What a counted rewrite has left to divide: the number on its row
 -- (`remainingOf`), or the counters on its permanent for one spending those.
@@ -5111,7 +5122,7 @@ contested gs threads =
                       )
                   )
           _ -> Nothing
-      groups = concatMap contestedBy (collect gs (StoredEffects.replacements (GameState.stored gs)))
+      groups = concatMap contestedBy (collect (const True) gs (StoredEffects.replacements (GameState.stored gs)))
       merged = Map.fromListWith (<>) groups
    in fmap
         (\(pid, positions) -> (pid, Set.toAscList (Set.fromList positions)))
