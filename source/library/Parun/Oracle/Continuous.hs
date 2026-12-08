@@ -80,7 +80,13 @@ modifications origin number each context ms =
   let verb one many = Text.pack $ case number of
         Filter.Singular -> one
         Filter.Plural -> many
-      part group = case group of
+      -- CR 702.11b: hexproof's own text, which Vines of Vastwood prints in
+      -- place of the keyword.
+      part group = base group <> hexproofText group
+      hexproofText group = case group of
+        [Modification.GainKeyword (Keyword.Hexproof Nothing)] | origin == Created -> [(Text.pack "can't be the target of spells or abilities your opponents control", MkTrailing Text.empty Text.empty)]
+        _ -> []
+      base group = case group of
         [Modification.ModifyPowerToughness pt] -> do
           (change, trailing) <- powerToughness context (ModifyPowerToughness.power pt) (ModifyPowerToughness.toughness pt)
           [(verb "gets " (if each then "each get " else "get ") <> change, trailing)]
