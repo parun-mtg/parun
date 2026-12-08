@@ -33,7 +33,7 @@
         }
       ],
       "name": "Giant Ambush Beetle",
-      "oracleText": "",
+      "oracleText": "Haste\nWhen this creature enters, you may have target creature block it this turn if able.",
       "power": {
         "type": "Literal",
         "value": 4

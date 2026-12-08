@@ -237,6 +237,7 @@
         }
       ],
       "name": "Lich Lord of Unx",
+      "oracleText": "{U}{B}, {T}: Create a 1/1 blue and black Zombie Wizard creature token.\n{U}{U}{B}{B}: Target player loses X life and mills X cards, where X is the number of Zombies you control.",
       "power": {
         "type": "Literal",
         "value": 2

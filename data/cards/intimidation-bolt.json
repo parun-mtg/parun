@@ -22,6 +22,7 @@
         }
       ],
       "name": "Intimidation Bolt",
+      "oracleText": "Intimidation Bolt deals 3 damage to target creature. Other creatures can't attack this turn.",
       "spell": {
         "modes": [
           {

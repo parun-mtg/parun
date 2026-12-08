@@ -36,6 +36,7 @@
         }
       ],
       "name": "Identity Crisis",
+      "oracleText": "Exile all cards from target player's hand and graveyard.",
       "spell": {
         "modes": [
           {

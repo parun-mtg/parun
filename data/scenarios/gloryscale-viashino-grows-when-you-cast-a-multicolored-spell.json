@@ -62,7 +62,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2 / 700.8: Gloryscale Viashino gets +3/+3 until end of turn when you cast a multicolored spell, not a monocolored one",
+  "description": "CR 603.2 / 105.2b: Gloryscale Viashino gets +3/+3 until end of turn when you cast a multicolored spell, not a monocolored one",
   "note": "Memnite leaves it 3/3; Putrid Leech (black-green) makes it 6/6 until bob's turn.",
   "timeline": [
     {

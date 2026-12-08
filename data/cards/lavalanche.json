@@ -28,6 +28,7 @@
         }
       ],
       "name": "Lavalanche",
+      "oracleText": "Lavalanche deals X damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.",
       "spell": {
         "modes": [
           {

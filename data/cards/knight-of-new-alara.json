@@ -22,6 +22,7 @@
         }
       ],
       "name": "Knight of New Alara",
+      "oracleText": "Each other multicolored creature you control gets +1/+1 for each of its colors.",
       "power": {
         "type": "Literal",
         "value": 2

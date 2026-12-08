@@ -37,6 +37,7 @@
         }
       ],
       "name": "Karrthus, Tyrant of Jund",
+      "oracleText": "Flying, haste\nWhen Karrthus enters, gain control of all Dragons, then untap all Dragons.\nOther Dragon creatures you control have haste.",
       "power": {
         "type": "Literal",
         "value": 7
