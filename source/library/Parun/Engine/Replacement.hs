@@ -188,7 +188,6 @@ import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
 import qualified Parun.Types.Timestamp as Timestamp
@@ -1516,9 +1515,10 @@ admitsEntry gs oid rewrite = case rewrite of
   -- CR 614.1a states no condition: too few candidates is the card's "if you
   -- don't" branch, settled in Parun.Engine.Event's arm rather than here.
   EntryRewrite.SacrificeToEnter {} -> True
-  -- CR 702.38a states no condition of its own, the arm above's answer: an empty
-  -- hand is nothing to reveal rather than a row that does not apply.
-  EntryRewrite.Amplify _ -> True
+  -- CR 702.38a / 614.1c state no condition of their own, the arm above's
+  -- answer: an empty hand is nothing to reveal rather than a row that does not
+  -- apply.
+  EntryRewrite.RevealAnyNumber _ -> True
   -- CR 614.1c states no condition of its own: "as this creature enters, exile an
   -- instant or sorcery card from your graveyard" is unconditional. An empty
   -- graveyard is nothing to exile rather than a row that does not apply, which CR
@@ -1702,7 +1702,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.Sunburst -> Nothing
   EntryRewrite.ModularSunburst -> Nothing
   EntryRewrite.Bloodthirst _ -> Nothing
-  EntryRewrite.Amplify _ -> Nothing
+  EntryRewrite.RevealAnyNumber _ -> Nothing
   EntryRewrite.Tribute _ -> Nothing
   EntryRewrite.Compleated _ -> Nothing
   EntryRewrite.EntersTapState _ -> Nothing
@@ -2371,7 +2371,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeToEnter {})) -> ReplacementBucket.Other
   -- CR 616.1e for the arm above's reason: what the permanent enters WITH is
   -- neither whose it is, what it copies nor which face is up.
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.Amplify _)) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RevealAnyNumber _)) -> ReplacementBucket.Other
   -- CR 616.1e for the arm above's reason, one zone over: which card leaves a
   -- graveyard is neither whose the permanent is, what it copies nor which face is
   -- up.
@@ -2562,11 +2562,12 @@ readsApplier re = case re of
   -- CR 614.1a: NO, for the arm above's reason -- the sacrificing player is the
   -- ENTERING object's controller and the criterion rides the effect.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeToEnter {})) -> False
-  -- CR 702.38a: NO despite showing a card, for the arm above's reason. The hand
-  -- looked at is the ENTERING object's controller's, read live off the board at
-  -- CR 614.12a's moment, and the multiplier rides the effect. Two such rows would
+  -- CR 614.1c / 702.38a: NO despite showing a card, for the arm above's reason.
+  -- The hand looked at is the ENTERING object's controller's, read live off the
+  -- board at CR 614.12a's moment, and the criterion and multiplier ride the
+  -- effect. Two such rows would
   -- offer the same player the same cards.
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.Amplify _)) -> False
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RevealAnyNumber _)) -> False
   -- CR 614.1c: NO despite spending a card, for SacrificeAnyNumber's reason. The
   -- chooser is the ENTERING object's controller, and the graveyards looked at
   -- are the ones the effect's scope names from that player's perspective (CR
@@ -3327,7 +3328,7 @@ entryAccess gs seat oid =
         EntryRewrite.Sunburst -> mempty
         EntryRewrite.ModularSunburst -> mempty
         EntryRewrite.Bloodthirst _ -> reading [Elsewhere]
-        EntryRewrite.Amplify _ -> reading [InHands]
+        EntryRewrite.RevealAnyNumber _ -> reading [InHands]
         EntryRewrite.Tribute _ -> seeingEverything
         EntryRewrite.Compleated _ -> mempty
         EntryRewrite.EntersTapState _ -> mempty
@@ -3519,7 +3520,7 @@ recordsAChoice effect = case effect of
     EntryRewrite.Sunburst -> False
     EntryRewrite.ModularSunburst -> False
     EntryRewrite.Bloodthirst _ -> False
-    EntryRewrite.Amplify _ -> False
+    EntryRewrite.RevealAnyNumber _ -> False
     EntryRewrite.Tribute _ -> False
     EntryRewrite.Compleated _ -> False
     EntryRewrite.EntersTapState _ -> False
@@ -3849,14 +3850,26 @@ linkedTrigger whenYouDo
 -- and names no zone, so a continuous effect that made a card a Kithkin card
 -- reaches it in a hand.
 --
--- No perspective and no source in the context (CR 109.5): the printed filter
--- states a quality of the card ("a Kithkin card") and names no player, so
--- HeldBy Controller and IsSource are vacuously False. Whose hand is asked by the zone
--- lookup instead, which is the whole of the "from your hand" in the sentence.
-revealableFromHand :: PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-revealableFromHand pid filter_ gs =
+-- No perspective in the context (CR 109.5): the printed filter states a
+-- quality of the card ("a Kithkin card") and names no player, so HeldBy
+-- Controller is vacuously False. Whose hand is asked by the zone lookup
+-- instead, which is the whole of the "from your hand" in the sentence. The
+-- ENTERING object is the source, its projected characteristics framed
+-- (Projection.withCharacteristicsOf), which is what CR 702.38a's "share a
+-- creature type with it" reads as Shares CreatureType Source; the amplify
+-- scenarios under data/scenarios/entry-replacement prove it.
+--
+-- Rule 702.38a's "you can't reveal this card or any other cards that are
+-- entering the battlefield at the same time" needs nothing written: this engine
+-- materializes every member of the batch on the battlefield before the entry
+-- loop runs (Parun.Engine.Event.Core.runEntry), so neither the entering card
+-- nor one entering beside it is in a hand for the walk below to find. Arsenal
+-- Thresher's "other" falls out the same way.
+revealableFromHand :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+revealableFromHand pid entering filter_ gs =
   let viewOf = Projection.viewsOf gs
-      matching oid = Filter.matches (Filter.contextIn gs Nothing Nothing) (viewOf oid) filter_
+      context = Projection.withCharacteristicsOf entering gs (Filter.contextIn gs Nothing (Just entering))
+      matching oid = Filter.matches context (viewOf oid) filter_
    in filter matching (Game.cardsIn Zone.Hand pid gs)
 
 -- CR 701.4a: what a player may behold as a permanent enters -- revealableFromHand
@@ -3866,8 +3879,8 @@ revealableFromHand pid filter_ gs =
 -- it is there to choose (Drowned Catacomb, Gatherer 2009-10-01: "It won't see
 -- lands that are entering at the same time").
 -- theorists-sanctum-co-entering-with-jace-enters-tapped proves the batch half.
-beholdableOnEntry :: PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-beholdableOnEntry pid filter_ gs = revealableFromHand pid filter_ gs <> controlledOnEntry pid filter_ gs
+beholdableOnEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+beholdableOnEntry pid entering filter_ gs = revealableFromHand pid entering filter_ gs <> controlledOnEntry pid filter_ gs
 
 -- The permanents a player controls matching a Filter, on CR 614.12a's board:
 -- beholdableOnEntry's board half, and the permanents an
@@ -3881,29 +3894,6 @@ controlledOnEntry pid filter_ gs =
       matching oid = Filter.matches (Filter.contextIn gs Nothing Nothing) (viewOf oid) filter_
       board = GameState.battlefield (Projection.boardAsEntering gs)
    in filter (\oid -> Set.member oid board && matching oid) (List.sort (Projection.controls pid gs))
-
--- CR 702.38a: the cards a player may reveal from their hand for an amplify
--- ability -- the ones sharing a creature type with the entering object.
--- revealableFromHand above with a set intersection where that one has a Filter,
--- and for the reason Parun.Types.EntryRewrite's Amplify arm gives: the criterion
--- names the ENTERING object's creature types, which no Filter an entry
--- replacement carries can say.
---
--- Matched through each card's own CR 613 projection, revealableFromHand's
--- reading, so a continuous effect that made a card a Dragon card reaches it in a
--- hand. The types on the other side are the caller's, read off the entering
--- object's projection at CR 614.12a's moment.
---
--- Rule 702.38a's "you can't reveal this card or any other cards that are
--- entering the battlefield at the same time" needs nothing written: this engine
--- materializes every member of the batch on the battlefield before the entry
--- loop runs (Parun.Engine.Event.Core.runEntry), so no card entering beside this one is
--- in a hand for the walk below to find.
-amplifiableFromHand :: PlayerId.PlayerId -> Set.Set Subtype.Subtype -> GameState.GameState -> [ObjectId.ObjectId]
-amplifiableFromHand pid types gs =
-  let viewOf = Projection.viewsOf gs
-      sharing oid = not (Set.disjoint types (Filter.subtypes (viewOf oid)))
-   in filter sharing (Game.cardsIn Zone.Hand pid gs)
 
 -- CR 614.3: a floating replacement whose `uses` is Once is spent by being
 -- applied. A permanent's STATIC replacement ability has no use count at all --

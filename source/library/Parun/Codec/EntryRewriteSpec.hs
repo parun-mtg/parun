@@ -44,6 +44,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeToEnter as SacrificeToEnter
@@ -323,18 +324,16 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.UnderControlOf PlayerRelation.Opponent)
       " {\"type\":\"UnderControlOf\",\"value\":\"Opponent\"} "
+  Spec.it s "RevealAnyNumber (Arsenal Thresher)" $
+    Common.assertCodec
+      s
+      (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber (Filter.HasCardType CardType.Artifact) 1))
+      " {\"type\":\"RevealAnyNumber\",\"value\":{\"each\":1,\"filter\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}}} "
   -- CR 614.1c / 701.21a: an as-enters sacrifice of any number, carrying both the
   -- criterion the chosen permanents must match -- Shimatsu the Bloodcloaked's is
   -- "any number of permanents", the empty conjunction -- and the counter kind the
   -- count buys.
-  -- CR 702.38a's minted row: the multiplier alone, the criterion being the
-  -- entering object's own creature types rather than anything the row carries.
-  Spec.it s "Amplify (Feral Throwback)" $
-    Common.assertCodec
-      s
-      (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.Amplify 2)
-      " {\"type\":\"Amplify\",\"value\":2} "
   Spec.it s "SacrificeAnyNumber (Shimatsu the Bloodcloaked)" $
     Common.assertCodec
       s

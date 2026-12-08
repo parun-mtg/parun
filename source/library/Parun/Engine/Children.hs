@@ -461,6 +461,7 @@ import qualified Parun.Types.ReselectAttack as ReselectAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollExtreme as RollExtreme
@@ -2676,7 +2677,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.ModularSunburst -> pure rewrite
   -- CR 702.54a: bloodthirst reads whether an opponent was dealt damage this turn.
   EntryRewrite.Bloodthirst _ -> rewrite <$ replacementLooksBack c HistoryRead.Damage
-  EntryRewrite.Amplify _ -> pure rewrite
+  EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber filter_ each) -> fmap EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber <$> replacementFilter c filter_ <*> pure each)
   EntryRewrite.Tribute _ -> pure rewrite
   EntryRewrite.Compleated _ -> pure rewrite
   EntryRewrite.EntersTapState _ -> pure rewrite

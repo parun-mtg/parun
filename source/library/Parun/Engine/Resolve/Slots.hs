@@ -283,6 +283,7 @@ import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollExtreme as RollExtreme
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
@@ -1879,9 +1880,8 @@ entryRewriteReads rewrite = case rewrite of
   -- slot exactly as the WithCounters arm above is.
   EntryRewrite.SacrificeAnyNumber sacrifice -> ([SacrificeAnyNumber.filter sacrifice], [SacrificeAnyNumber.each sacrifice])
   EntryRewrite.SacrificeToEnter sacrifice -> ([SacrificeToEnter.filter sacrifice], [])
-  -- CR 702.38a names no slot: its offer is a set of creature types read off the
-  -- entering object's projection, never a Filter a resolution could bind.
-  EntryRewrite.Amplify _ -> ([], [])
+  -- The cards the reveal may show, the sacrifice's shape one zone over.
+  EntryRewrite.RevealAnyNumber reveal -> ([RevealAnyNumber.filter reveal], [])
   -- The cards the exile may take, and the count beside them, a Quantity read at
   -- the entry exactly as the WithCounters arm's above is.
   EntryRewrite.ExileFromGraveyard exile -> ([ExileFromGraveyard.filter exile], Foldable.toList (HowMany.quantity (ExileFromGraveyard.count exile)) <> [ExileFromGraveyard.each exile])
@@ -2157,7 +2157,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.UnderControlOf _ -> []
   EntryRewrite.SacrificeAnyNumber _ -> []
   EntryRewrite.SacrificeToEnter _ -> []
-  EntryRewrite.Amplify _ -> []
+  EntryRewrite.RevealAnyNumber _ -> []
   EntryRewrite.ExileFromGraveyard _ -> []
   EntryRewrite.EntersAttachedTo _ -> []
   EntryRewrite.Riot -> []

@@ -4098,10 +4098,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         (CardSpec.StoredBlockersFramed, [bound]),
         (CardSpec.ChosenSourceFramed, [bound])
       ]
-  -- A comparison against the SOURCE's measures, names (CR 702.60a's ripple) or
-  -- colours (CR 702.78a's conspire) is answerable only where the CONTEXT
-  -- supplies them: Parun.Engine.Projection.withCharacteristicsOf fills all three
-  -- together, for every context Projection.sourceContext frames and for CR
+  -- A comparison against the SOURCE's measures, names (CR 702.60a's ripple),
+  -- colours (CR 702.78a's conspire) or creature types (CR 702.38a's amplify) is
+  -- answerable only where the CONTEXT supplies them:
+  -- Parun.Engine.Projection.withCharacteristicsOf fills them together, for every context Projection.sourceContext frames and for CR
   -- 509.1b's pairwise walks, and they are empty inside the CR 613 layer fold
   -- (but for the names Projection.applyModification fills, which Marvin,
   -- Murderous Mimic's static lend reads) and in a bare Filter.contextFor -- so
@@ -4120,7 +4120,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- this is what keeps that true.
   Spec.it s "CR 702.134a / 702.60a / 702.78a no card compares against the source outside the positions that fill it" $ do
     let ofSource = Value.String (String.MkString (Text.pack "OfSource"))
-        needles = ofSource : fmap (\trait -> atomJson (Filter.Type.Shares trait Anchor.Source)) [Trait.Name, Trait.Color, Trait.Sector]
+        needles = ofSource : fmap (\trait -> atomJson (Filter.Type.Shares trait Anchor.Source)) [Trait.Name, Trait.Color, Trait.Sector, Trait.CreatureType]
         encoded = CardSpec.surveyedEncoding
         pairwise e needle c = sum (fmap (occurrences needle . atomJson) (concatMap pairwiseFilters (Face.combatRestrictions (CardSpec.surveyedFace c)))) + evasionBlockerAtoms needle e
         pairwiseFilters r = case r of

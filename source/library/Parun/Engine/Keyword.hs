@@ -249,6 +249,7 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
@@ -596,10 +597,10 @@ expansionOf keyword = case keyword of
         -- ONE ROW PER INSTANCE, riot's reading and rule 702.38b's own words: each
         -- instance works separately, so two amplifies are two separate reveals.
         --
-        -- Rule 702.38a's "share a creature type with it" is left to the row's
-        -- application (Parun.Engine.Event.Core): the types are the ENTERING object's, which
-        -- nothing knowable from a keyword and a count can answer.
-        KeywordExpansion.replacements = perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.Amplify n))]
+        -- Rule 702.38a's "share a creature type with it" is Shares CreatureType
+        -- Source: the offer is matched with the ENTERING object as the source
+        -- (Parun.Engine.Replacement.revealableFromHand).
+        KeywordExpansion.replacements = perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber (Filter.Shares Trait.CreatureType Anchor.Source) n)))]
       }
   Keyword.Provoke -> mempty {KeywordExpansion.triggered = perInstance [provoke]}
   Keyword.Storm ->

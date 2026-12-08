@@ -1900,7 +1900,8 @@ readsCastBoard pc =
 -- names as the source's (CR 613), through its last known information once it
 -- has left (viewWithLastKnownAnywhere): CR 608.2b's re-check and CR 608.2h's
 -- effects alike: the fields the source-comparison atoms read (Filter.Measures'
--- OfSource operand and Filter.Shares Source's colours, names and sectors).
+-- OfSource operand and Filter.Shares Source's colours, names, sectors and
+-- creature types).
 -- Leaves every other field alone, so CR 509.1b's pairwise restrictions, framed
 -- by the creature being compared rather than by an ability's source, take these
 -- and not its choices.
@@ -1915,6 +1916,7 @@ withCharacteristicsOf object gs context =
           Filter.sourceColors = foldMap Filter.colors view,
           Filter.sourceSectors = foldMap (Sector.sectorsIn . Filter.designations) view,
           Filter.sourceNames = foldMap Filter.names view,
+          Filter.sourceCreatureTypes = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) view,
           Filter.sourceDealtDamage = Count.dealtDamageTo object gs,
           Filter.sourceDealtDamageEarlier = Count.dealtDamageEarlier object gs,
           Filter.sourceCrewed = Count.crewedThisTurn object gs,

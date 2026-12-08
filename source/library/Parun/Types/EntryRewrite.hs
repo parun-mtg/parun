@@ -17,6 +17,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Types.TapState as TapState
@@ -153,16 +154,10 @@ data EntryRewrite ability effect
   | -- | CR 702.54a via CR 614.1c: bloodthirst N, minted from the projection, with
     -- Nothing standing for CR 702.54b's "bloodthirst X".
     Bloodthirst (Maybe Natural.Natural)
-  | -- | CR 702.38a via CR 614.1c: amplify N, minted from the projection --
-    -- SacrificeAnyNumber's shape one zone over, revealing rather than spending.
-    --
-    -- Nullary but for the multiplier: rule 702.38a's offer is "cards from your
-    -- hand that share a creature type with it", and the creature types are the
-    -- ENTERING object's, read off its projection where the row applies
-    -- (Parun.Engine.Event.Core) rather than baked into a Filter here --
-    -- Filter.Shares CreatureType Bound names a resolution's slot, and an entry
-    -- replacement has none.
-    Amplify Natural.Natural
+  | -- | CR 614.1c / 702.38a / Arsenal Thresher: reveal any number of matching
+    -- cards from hand as this enters, for +1/+1 counters per card revealed.
+    -- Amplify's row is minted from the projection (Parun.Engine.Keyword).
+    RevealAnyNumber RevealAnyNumber.RevealAnyNumber
   | -- | CR 702.104a via CR 614.1c: tribute N, minted from the projection --
     -- Unleash's offer made to somebody else. The entering permanent's controller
     -- chooses an opponent (CR 702.104a), and THAT opponent decides whether the N

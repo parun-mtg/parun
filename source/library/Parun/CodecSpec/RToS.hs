@@ -40,6 +40,7 @@ import qualified Parun.Codec.RetainedCharacteristicSpec
 import qualified Parun.Codec.ReturnEndingSpec
 import qualified Parun.Codec.ReturnPermanentsSpec
 import qualified Parun.Codec.ReturnWatchSpec
+import qualified Parun.Codec.RevealAnyNumberSpec
 import qualified Parun.Codec.RevealCauseSpec
 import qualified Parun.Codec.RevealObligationSpec
 import qualified Parun.Codec.RevealSpec
@@ -178,6 +179,7 @@ spec s = do
   Parun.Codec.ReturnEndingSpec.spec s
   Parun.Codec.ReturnPermanentsSpec.spec s
   Parun.Codec.ReturnWatchSpec.spec s
+  Parun.Codec.RevealAnyNumberSpec.spec s
   Parun.Codec.RevealCauseSpec.spec s
   Parun.Codec.RevealTimingSpec.spec s
   Parun.Codec.RevealedThisWaySpec.spec s
