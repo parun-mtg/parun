@@ -2619,6 +2619,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Light-Paws, Emperor's Voice", 1), -- its search's filter, negated, at AnyPermanent
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
         ("Frostpyre Arcanist", 1), -- its search's filter, at AnyGraveyardCard
+        ("Pyromancer Ascension", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
         ("Dragonlord Kolaghan", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
         ("Creeping Dread", 1), -- its life loss amount's Count filter, CardType at AnyBound
         ("Tibalt's Trickery", 2), -- its exile-until filter and its cast offer's filter, against its countered target
