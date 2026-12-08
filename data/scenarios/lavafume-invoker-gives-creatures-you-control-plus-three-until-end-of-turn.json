@@ -157,6 +157,18 @@
       "check": {
         "PowerToughness": {
           "object": "$bears",
+          "power": 5,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
           "power": 2,
           "toughness": 2
         }

@@ -176,6 +176,20 @@
     {
       "check": {
         "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Flying"
+          },
+          "object": "$bears"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
           "count": 0,
           "keyword": {
             "type": "Flying"
