@@ -2662,14 +2662,17 @@ reservedSlots =
 -- The binding slots a card's power, toughness and characteristic-defining P/T
 -- READ. The available side is the reserved set alone: CR 604.3 makes a CDA a
 -- static ability, so there is no resolution whose earlier effect could mint a
--- slot for it the way Resolve.definedSlots does for a spell's payload.
+-- slot for it the way Resolve.definedSlots does for a spell's payload. Every
+-- read Resolve.quantitySlots sees, a Count's Filter included: Gutter Grime's
+-- Ooze reads its granter through an IsBound.
 powerToughnessSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 powerToughnessSlots card =
-  Set.unions
-    [ maybe Set.empty (QuantitySlot.allSlots . Power.unwrap) (Face.power card),
-      maybe Set.empty (QuantitySlot.allSlots . Toughness.unwrap) (Face.toughness card),
-      Set.unions (fmap QuantitySlot.allSlots (characteristicQuantities card))
-    ]
+  let quantityReads = Map.keysSet . Resolve.quantitySlots
+   in Set.unions
+        [ maybe Set.empty (quantityReads . Power.unwrap) (Face.power card),
+          maybe Set.empty (quantityReads . Toughness.unwrap) (Face.toughness card),
+          Set.unions (fmap quantityReads (characteristicQuantities card))
+        ]
 
 -- Every face a card MINTS, transitively: the faces of every token (CR 111.1)
 -- and emblem (CR 114.1) its own effects create, plus everything those mint in
@@ -9036,13 +9039,21 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = filter (anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no card's CDA names a slot nothing fills" (fmap (S.nameOf . Printing.card) offenders) []
     -- The sweep above would pass vacuously if powerToughnessSlots reported
-    -- nothing at all, so the one card that does read a slot is named here.
+    -- nothing at all, so Wood Elemental is named here, and Gutter Grime's Ooze
+    -- for a read through a Count's Filter. The Ooze is a minted face, which the
+    -- sweep leaves alone: a token's P/T may read the resolution creating it.
     woodElemental <- S.printingOf s registry "Wood Elemental"
     Spec.assertEqWith
       s
       "Wood Elemental's CDA reads the as-enters sacrifices"
       (powerToughnessSlots (S.combinedFace woodElemental))
       (Set.singleton Binding.sacrificedAsEntered)
+    gutterGrime <- S.printingOf s registry "Gutter Grime"
+    Spec.assertEqWith
+      s
+      "Gutter Grime's Ooze reads its granter in a Count's Filter"
+      (foldMap powerToughnessSlots (mintedFaces (S.combinedFace gutterGrime)))
+      (Set.singleton Binding.grantingPermanent)
   -- The sweep above passes VACUOUSLY: no committed card declares a reserved
   -- slot anywhere, so on its own it proves nothing about the lint. Proven
   -- here instead against hand-built offenders, in the posture the

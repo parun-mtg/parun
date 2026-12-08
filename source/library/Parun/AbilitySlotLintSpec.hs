@@ -214,6 +214,7 @@ import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
@@ -1492,16 +1493,18 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Set.unions
             [ if any CardSpec.collectsEvidenceAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.collectedEvidence else Set.empty,
               if any CardSpec.waterbendsAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.waterbendCost else Set.empty,
-              -- CR 614.1c / 702.82b: an as-enters sacrifice stamps what it
-              -- sacrificed on the permanent, the source every ability of it
-              -- reads first (Wood Elemental), and devour its sum besides
-              -- (Marrow Chomper).
+              -- CR 702.82b: devour stamps its sum on the permanent, the
+              -- source a trigger's Quantity.InSlot reads first (Marrow
+              -- Chomper). Not Binding.sacrificedAsEntered: a trigger's
+              -- slot objects are its own, so only the permanent's
+              -- characteristic-defining ability reads that record
+              -- (Projection.applyCharacteristicPT).
               Set.fromList (concatMap sacrificeSlots (fmap PrintedReplacement.effect (Face.replacementEffects face) <> concatMap (\k -> KeywordExpansion.replacements (Keyword.Engine.expansionOf k) 1) (Map.keys (Face.keywords face))))
             ]
         sacrificeSlots effect = case effect of
           ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber row)) -> case SacrificeAnyNumber.cause row of
-            SacrificeCause.Devour -> [Binding.sacrificedAsEntered, Binding.devouredCount]
-            SacrificeCause.Ordinary -> [Binding.sacrificedAsEntered]
+            SacrificeCause.Devour -> [Binding.devouredCount]
+            SacrificeCause.Ordinary -> []
           _ -> []
         -- CR 107.3m: an enters-the-battlefield trigger's effects read the X
         -- announced for the spell (Engine.placeBorne's enteredX), so a face
@@ -1521,6 +1524,17 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "no dangling triggered-ability slot" (fmap (S.nameOf . Printing.card) offenders) []
     Spec.assertBool s (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))))) "a token's dies trigger reading thatPlayer is caught"
     Spec.assertBool s (not (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Mint.dealsCombatDamageToAPlayer)))) "and its combat-damage trigger reading thatPlayer is accepted"
+    -- Marrow Chomper's enters trigger doctored to draw by a count of the
+    -- permanents sacrificed as it entered, which a trigger cannot read (gap
+    -- #11636, Voracious Dragon's "Goblins it devoured").
+    chomper <- S.printingOf s registry "Marrow Chomper"
+    let drawingBy quantity = (S.combinedFace chomper) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) quantity Nothing Nothing))]}
+        goblins = Filter.Type.HasSubtype Subtype.Goblin
+        countOf scope filter_ = Quantity.Type.Count (Count.Type.MkCount scope filter_ Aggregation.Members)
+        battlefield = Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
+    Spec.assertBool s (not (cardOffends (drawingBy (Quantity.Type.InSlot Binding.devouredCount)))) "a devour trigger reading how many it devoured is accepted"
+    Spec.assertBool s (cardOffends (drawingBy (countOf (Scope.OverBound BoundReading.AsBound Binding.sacrificedAsEntered) goblins))) "and one counting the sacrificed record by its scope is caught"
+    Spec.assertBool s (cardOffends (drawingBy (countOf battlefield (Filter.Type.And [goblins, Filter.Type.IsBound Binding.sacrificedAsEntered])))) "and so is one naming it in a Filter"
   -- The sweep above passes VACUOUSLY: no committed card misauthors the
   -- pairing, so the sweep proves nothing about the lint. Both directions are
   -- proven here instead, against a hand-built offender (never a card file --
