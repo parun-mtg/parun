@@ -63,7 +63,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2 / 122.1f: Relic Putrescence's trigger gives the controller of the enchanted artifact a poison counter whenever it becomes tapped",
+  "description": "CR 603.2 / 122.1: Relic Putrescence's trigger gives the controller of the enchanted artifact a poison counter whenever it becomes tapped",
   "final": [
     {
       "PlayerCounters": {

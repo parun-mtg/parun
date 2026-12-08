@@ -75,7 +75,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.6 / 303.4 / 613.1e: Nim Deathmantle's trigger pays {4} to return a nontoken creature put into its controller's graveyard and attach the Equipment, which makes it a black Zombie",
+  "description": "CR 603.6 / 301.5 / 613.1e: Nim Deathmantle's trigger pays {4} to return a nontoken creature put into its controller's graveyard and attach the Equipment, which makes it a black Zombie",
   "note": "alice's Grizzly Bears dies to her Shock; she pays {4} (four Plains) and it returns attached to the Deathmantle as a 4/4 black Zombie with intimidate.",
   "timeline": [
     {

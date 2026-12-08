@@ -51,7 +51,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 303.4 / 611.2a: Ogre Geargrabber's attack trigger takes control of an opponent's Equipment until end of turn and attaches it to the Ogre; losing control unattaches it",
+  "description": "CR 301.5 / 611.2a: Ogre Geargrabber's attack trigger takes control of an opponent's Equipment until end of turn and attaches it to the Ogre; losing control unattaches it",
   "note": "bob's Bonesplitter is attached to his Grizzly Bears. During alice's combat the Ogre holds it; after the turn it is bob's again and attached to nothing, not to his Bears or to the Ogre.",
   "timeline": [
     {
