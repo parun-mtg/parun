@@ -4417,7 +4417,7 @@ targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser 
         SlotCount.Printed _ -> pure n
         SlotCount.AnnouncedX -> pure n
         SlotCount.UpToAnnouncedX -> pure n
-        SlotCount.UpToComputed bound -> SlotCount.UpToComputed <$> permissionQuantity c bound
+        SlotCount.Computed bound -> SlotCount.Computed <$> howManyChildren (permissionQuantity c) bound
       perPlayerChildren (PlayerSlot.MkPlayerSlot players thatPlayer) =
         PlayerSlot.MkPlayerSlot players <$> permissionSlot c thatPlayer
    in TargetSlot.MkTargetSlot
