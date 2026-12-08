@@ -1637,12 +1637,8 @@ viewOfObject oid gs = viewOfObjectGiven Map.empty (View.controlGrants gs) oid gs
 -- or a graveyard pays for nothing on the battlefield. Bind the partial
 -- application outside the loop, or nothing is shared.
 viewsOf :: GameState.GameState -> ObjectId.ObjectId -> Filter.View
-viewsOf gs = viewsOfSettled (settleOf gs) gs
-
--- viewsOf over a settle of the same `gs`.
-viewsOfSettled :: Settle -> GameState.GameState -> ObjectId.ObjectId -> Filter.View
-viewsOfSettled s gs =
-  let cands = settleGathered s
+viewsOf gs =
+  let cands = gather gs
       grants = View.controlGrants gs
       viewOf oid = View.viewOfCharacteristics (Just . viewOf) oid (projectFrom cands oid gs) (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
    in viewOf
@@ -2562,13 +2558,12 @@ type SetEffect = (ObjectId.ObjectId, Maybe Natural.Type.Natural, Affected.Affect
 -- 305.7 either. The seed costs a whole extra walk, so it is spent only on a
 -- board that has a conditional static ability at all.
 setLandSubtypeEffects :: GameState.GameState -> [SetEffect]
-setLandSubtypeEffects gs = setLandSubtypeEffectsSettled (settleOf gs) gs
-
--- setLandSubtypeEffects over a settle of the same `gs`. The gate is asked only
--- of an ability with a clause (staticLives), so a board with none never forces
--- the seed.
-setLandSubtypeEffectsSettled :: Settle -> GameState.GameState -> [SetEffect]
-setLandSubtypeEffectsSettled s = setLandSubtypeEffectsGiven (settleGate s)
+setLandSubtypeEffects gs =
+  let functioning =
+        if anyConditional gs
+          then conditionHolds (gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning Nothing gs) gs
+          else alwaysFunctioning
+   in setLandSubtypeEffectsGiven functioning gs
 
 -- setLandSubtypeEffects with the "as long as" gate (CR 611.3a) left open, for a
 -- caller INSIDE the layer fold. The gated reader above is never called from
@@ -3090,49 +3085,15 @@ wordSwapOf m = case m of
 gather :: GameState.GameState -> [Gathered]
 gather gs =
   let ungated = gatherUngated gs
-      functioning = conditionHolds ungated gs
-   in gatheredFrom ungated functioning (gatedFrom functioning ungated gs) gs
-
--- One state's "as long as" settle (CR 611.3a), shared by every whole-board
--- reader of that state: gather's seed list, the gate answered against it, the
--- list with the gate asked, and gather's answer. Each field is a thunk until
--- read, so a reader pays only for what it reads. Build it with `settleOf` and
--- read it only against the state it was built from.
-data Settle = MkSettle
-  { -- gatherUngated's list.
-    settleSeed :: [Gathered],
-    -- conditionHolds over the seed, its clauses settled once for every asker.
-    settleGate :: ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool,
-    -- gatedFrom's list: the gate asked, CR 613.1f's layer-6 gate left open.
-    settleGated :: [Gathered],
-    -- gather's list.
-    settleGathered :: [Gathered]
-  }
-
--- The settle of `gs`.
-settleOf :: GameState.GameState -> Settle
-settleOf gs =
-  let ungated = gatherUngated gs
-      functioning = conditionHolds ungated gs
-      gated = gatedFrom functioning ungated gs
-   in MkSettle
-        { settleSeed = ungated,
-          settleGate = functioning,
-          settleGated = gated,
-          settleGathered = gatheredFrom ungated functioning gated gs
-        }
-
--- gather's list from its seed, "as long as" gate and gated list.
-gatheredFrom :: [Gathered] -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> [Gathered]
-gatheredFrom ungated functioning gated gs =
-  -- Almost every board has no ability-removing effect, no conditional static
-  -- ability and nothing setting a land's subtype, and then the gathered list IS
-  -- the ungated one.
-  if any (removesAbilities . gModification) ungated || anyConditional gs || any (setsLandSubtype . gModification) ungated
-    then
-      let (stripped, waited) = layerSixGate ungated gated gs
-       in gatherGiven stripped waited functioning (Just ungated) gs
-    else ungated
+   in -- Almost every board has no ability-removing effect, no conditional static
+      -- ability and nothing setting a land's subtype, and then the gathered list
+      -- IS the ungated one.
+      if any (removesAbilities . gModification) ungated || anyConditional gs || any (setsLandSubtype . gModification) ungated
+        then
+          let functioning = conditionHolds ungated gs
+              (stripped, waited) = layerSixGate functioning ungated gs
+           in gatherGiven stripped waited functioning (Just ungated) gs
+        else ungated
 
 -- gather's seed pass: every effect gathered with every gate open, whatever its
 -- "as long as" clause (CR 611.3a) and whatever removes it (CR 613.1f, 305.7).
@@ -3961,15 +3922,14 @@ permanentParts statics stripped waited functioning setEffs setStripped gs permId
 -- single-modification effects without the split being observable.
 frozenStaticParts :: ObjectId.ObjectId -> GameState.GameState -> [(Natural.Type.Natural, Timestamp.Timestamp, Rewrite.Modification, Set.Set ObjectId.ObjectId)]
 frozenStaticParts src gs =
-  let settled = settleOf gs
-      cands = settleGathered settled
+  let cands = gather gs
       -- gather's own seed list, from which it builds both gates' lists.
-      ungated = settleSeed settled
+      ungated = gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning Nothing gs
       -- gather's "as long as" gate (CR 611.3a), shared by the two readers that
       -- must agree on it.
-      functioning = settleGate settled
+      functioning = conditionHolds ungated gs
       setEffs = setLandSubtypeEffectsGiven functioning gs
-      (stripped, waited) = layerSixGate ungated (settleGated settled) gs
+      (stripped, waited) = layerSixGate functioning ungated gs
       statics = textChangeStaticsGiven functioning gs
       parts = permanentParts statics stripped waited functioning setEffs (setSubtypeStripped statics ungated setEffs gs) gs src
       grants = View.controlGrants gs
@@ -4036,12 +3996,8 @@ abilityRemoval gs = namedAbilityRemoval gs Nothing
 -- abilityRemoval does. Parun.ActivateSpec's Synthetic Grounded Sentry and
 -- Synthetic Hushed Warden groups prove it.
 namedAbilityRemoval :: GameState.GameState -> Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> Bool
-namedAbilityRemoval gs = namedAbilityRemovalSettled (settleOf gs) gs
-
--- namedAbilityRemoval over a settle of the same `gs`.
-namedAbilityRemovalSettled :: Settle -> GameState.GameState -> Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> Bool
-namedAbilityRemovalSettled s gs =
-  let (gated, applied) = removalsApplied s gs
+namedAbilityRemoval gs =
+  let (gated, applied) = removalsApplied gs
       wiped = any (\c -> wipesAbilities (gModification c) && applied c) gated
       named =
         Set.fromList
@@ -4058,21 +4014,31 @@ namedAbilityRemovalSettled s gs =
           then abilitiesRemovedBy name applied gated gs
           else const False
 
--- The settle's gated list, with which of its parts are not a removal that
--- waited (removerWaits): what the outside-the-fold removal readers count.
-removalsApplied :: Settle -> GameState.GameState -> ([Gathered], Gathered -> Bool)
-removalsApplied s gs =
-  let gated = settleGated s
-   in (gated, notWaited (removerWaits gated gs))
-
 -- gather's candidate list with the "as long as" gate (CR 611.3a) asked and CR
--- 613.1f's layer-6 gate left open -- what the two outside-the-fold removal
--- readers above share (settleGated), and gather's own strip gate reads. The
--- layer-6 gate stays open for abilityRemoval's stated reason; CR 305.7's
--- post-layer-4 gate stays open beside it, this list being what such a gate
--- would have to project against. The "as long as" gate is answered against the
--- seed list, well-founded for gather's reason, since the seed is built with
--- every gate open.
+-- 613.1f's layer-6 gate left open (gatedFrom), with which of its parts are not
+-- a removal that waited (removerWaits): what the two outside-the-fold removal
+-- readers count. The layer-6 gate stays open for abilityRemoval's stated
+-- reason; CR 305.7's post-layer-4 gate stays open beside it, this list being
+-- what such a gate would have to project against. The "as long as" gate is
+-- answered against the seed list, well-founded for gather's reason, since the
+-- seed is built with every gate open.
+--
+-- With no remover in the seed there is none in the gated list, which the gate
+-- only narrows, so the readers get an empty list and no clause is settled:
+-- otherwise every permanent with a player ability (Erebos, God of the Dead)
+-- would settle the whole board's clauses for PlayerEffect.printedRows.
+removalsApplied :: GameState.GameState -> ([Gathered], Gathered -> Bool)
+removalsApplied gs =
+  let ungated = gatherUngated gs
+   in if any (removesAbilities . gModification) ungated
+        then
+          let gated = gatedFrom (conditionHolds ungated gs) ungated gs
+           in (gated, notWaited (removerWaits gated gs))
+        else ([], const True)
+
+-- removalsApplied's gated list given gather's seed list and its "as long as"
+-- gate, so gather's own strip gate reads the list the outside-the-fold readers
+-- do, sharing the seed and the gate's answers with gather.
 gatedFrom :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> [Gathered]
 gatedFrom functioning ungated gs =
   if anyConditional gs
@@ -4102,7 +4068,7 @@ abilityRemovalAfter gs = namedAbilityRemovalAfter gs Nothing
 -- namedAbilityRemoval asks abilityRemoval's question.
 namedAbilityRemovalAfter :: GameState.GameState -> Maybe AbilityName.AbilityName -> Timestamp.Timestamp -> ObjectId.ObjectId -> Bool
 namedAbilityRemovalAfter gs =
-  let (gated, applied) = removalsApplied (settleOf gs) gs
+  let (gated, applied) = removalsApplied gs
       wiped = any (\c -> wipesAbilities (gModification c) && applied c) gated
       named =
         Set.fromList
@@ -4431,8 +4397,8 @@ removerWaits cands gs =
          in if Set.null waits then alive else settle (Set.difference alive waits)
    in Set.difference deciding (settle pending)
 
--- gather's CR 613.1f gates, read against `gated` (settleGated, the seed with
--- its "as long as" gate asked): `stripped` for an ability
+-- gather's CR 613.1f gates, read against `gated` (gatedFrom, given gather's
+-- seed and its "as long as" gate `functioning`): `stripped` for an ability
 -- removerWaits does not answer, counting no removal that waited, and `waited`
 -- for one it does.
 --
@@ -4445,13 +4411,14 @@ removerWaits cands gs =
 -- dormant remover is not one another waits for, as
 -- yixlid-jailer-under-ray-of-frost-while-it-is-not-red-keeps-think-twice-flashback-away
 -- proves.
-layerSixGate :: [Gathered] -> [Gathered] -> GameState.GameState -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool, (ObjectId.ObjectId, Natural.Type.Natural) -> Bool)
-layerSixGate ungated gated gs =
+layerSixGate :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool, (ObjectId.ObjectId, Natural.Type.Natural) -> Bool)
+layerSixGate functioning ungated gs =
   -- With no remover in the seed there is none in `gated`, which then costs no
   -- second walk.
   if any (removesAbilities . gModification) ungated
     then
-      let waits = removerWaits gated gs
+      let gated = gatedFrom functioning ungated gs
+          waits = removerWaits gated gs
        in (\name keep -> abilitiesRemovedBy name (\c -> keep c && notWaited waits c) gated gs, \x -> Set.member x waits)
     else (\_ _ _ -> False, const False)
 
@@ -6963,12 +6930,8 @@ projectAll = fst . projectBoard
 -- until read: an enumeration may ask about any card off the battlefield and
 -- usually reads few of them (#6472).
 projectBoard :: GameState.GameState -> (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics)
-projectBoard gs = projectBoardSettled (settleOf gs) gs
-
--- projectBoard over a settle of the same `gs`.
-projectBoardSettled :: Settle -> GameState.GameState -> (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics)
-projectBoardSettled s gs =
-  let cands = settleGathered s
+projectBoard gs =
+  let cands = gather gs
       -- Bound separately, NOT inlined: projectWith does its candidate-only work
       -- when applied to `cands`, so this sharing spans every object on the board.
       forObject = projectFrom cands

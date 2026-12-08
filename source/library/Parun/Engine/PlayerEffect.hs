@@ -373,20 +373,15 @@ type PrintedRow = (Timestamp.Timestamp, RowSource.RowSource, Maybe AbilityName.A
 -- UNSORTED and UNFILTERED. Both are `applying`'s job, and neither reader may
 -- assume the other's.
 printedRows :: GameState.GameState -> [PrintedRow]
-printedRows gs = printedRowsSettled (Projection.settleOf gs) gs
-
--- printedRows over a settle of the same `gs`, so its two gates share the "as
--- long as" answers (CR 611.3a) the caller's projection already settled.
-printedRowsSettled :: Projection.Settle -> GameState.GameState -> [PrintedRow]
-printedRowsSettled settled gs =
+printedRows gs =
   let -- Hoisted out of the walk exactly as Projection.gather hoists it: an
       -- inlined call would recompute the whole game's LandSubtype Replace list once
       -- per permanent.
-      setEffs = Projection.setLandSubtypeEffectsSettled settled gs
+      setEffs = Projection.setLandSubtypeEffects gs
       -- Hoisted for the same reason, and a thunk until a permanent that actually
       -- has a player ability forces it -- so the ordinary board pays nothing for
       -- the CR 604.2 question below.
-      removed = Projection.namedAbilityRemovalSettled settled gs
+      removed = Projection.namedAbilityRemoval gs
       fromPermanent oid = case filter (functionsIn oid gs) (playerAbilitiesOf oid gs) of
         -- The overwhelming majority of permanents: no ability, so no
         -- controller projection and no CR 305.7 check is paid for.
