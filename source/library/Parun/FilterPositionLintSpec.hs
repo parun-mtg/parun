@@ -3354,6 +3354,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Parasitic Implant", 1), -- the ObjectRef of its sacrifice
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
         ("Malfunction", 1), -- a CR 603.4 tap
+        ("Narcolepsy", 1), -- a CR 603.4 tap in a trigger on each upkeep
         ("Abduction", 1), -- an untap in the same entering trigger
         ("Runner's Bane", 1), -- the tap in its entering trigger
         ("Carry Away", 1), -- a CR 603.4 Effect.Unattach

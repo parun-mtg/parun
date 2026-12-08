@@ -1,0 +1,144 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Lighthouse Chronologist",
+            "counters": [
+              {
+                "key": {
+                  "type": "Level"
+                },
+                "value": 3
+              }
+            ],
+            "label": "c3"
+          },
+          {
+            "card": "Lighthouse Chronologist",
+            "counters": [
+              {
+                "key": {
+                  "type": "Level"
+                },
+                "value": 4
+              }
+            ],
+            "label": "c4"
+          },
+          {
+            "card": "Lighthouse Chronologist",
+            "counters": [
+              {
+                "key": {
+                  "type": "Level"
+                },
+                "value": 7
+              }
+            ],
+            "label": "c7"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Lighthouse Chronologist is 1/3 below level 4, 2/4 at levels 4 to 6 and 3/5 from level 7",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$c3",
+          "power": 1,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$c4",
+          "power": 2,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$c7",
+          "power": 3,
+          "toughness": 5
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
