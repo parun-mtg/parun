@@ -201,6 +201,8 @@ import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Sacrifice as Sacrifice
+import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
+import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scope as Scope
@@ -1490,14 +1492,17 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Set.unions
             [ if any CardSpec.collectsEvidenceAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.collectedEvidence else Set.empty,
               if any CardSpec.waterbendsAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.waterbendCost else Set.empty,
-              -- CR 614.1c / 702.82b: an as-enters sacrifice, printed (Wood
-              -- Elemental) or devour's, stamps its count on the permanent, the
-              -- source every ability of it reads first (Marrow Chomper).
-              if any sacrificesAsItEnters (fmap PrintedReplacement.effect (Face.replacementEffects face) <> concatMap (\k -> KeywordExpansion.replacements (Keyword.Engine.expansionOf k) 1) (Map.keys (Face.keywords face))) then Set.singleton Binding.sacrificedCount else Set.empty
+              -- CR 614.1c / 702.82b: an as-enters sacrifice stamps its count
+              -- on the permanent, the source every ability of it reads first: a
+              -- printed one's (Wood Elemental) apart from devour's sum (Marrow
+              -- Chomper).
+              Set.fromList (concatMap sacrificeSlots (fmap PrintedReplacement.effect (Face.replacementEffects face) <> concatMap (\k -> KeywordExpansion.replacements (Keyword.Engine.expansionOf k) 1) (Map.keys (Face.keywords face))))
             ]
-        sacrificesAsItEnters effect = case effect of
-          ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber {})) -> True
-          _ -> False
+        sacrificeSlots effect = case effect of
+          ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber row)) -> case SacrificeAnyNumber.cause row of
+            SacrificeCause.Devour -> [Binding.devouredCount]
+            SacrificeCause.Ordinary -> [Binding.sacrificedCount]
+          _ -> []
         -- CR 107.3m: an enters-the-battlefield trigger's effects read the X
         -- announced for the spell (Engine.placeBorne's enteredX), so a face
         -- whose spell cost declares X may read it there (Pin Collection);

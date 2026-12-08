@@ -70,7 +70,7 @@
                               },
                               "quantity": {
                                 "type": "InSlot",
-                                "value": "thatMany"
+                                "value": "thatManyDevoured"
                               }
                             }
                           }

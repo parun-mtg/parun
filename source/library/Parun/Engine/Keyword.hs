@@ -910,16 +910,17 @@ expansionOf keyword = case keyword of
         -- clause, so two devours are two independent sacrifices each buying its own
         -- counters.
         --
-        -- Rule 702.82b's "it devoured" needs nothing minted here: the row's own
-        -- application records the count at Binding.sacrificedCount, which a card reads
-        -- back as a quantity (Marrow Chomper). That is also where rule 702.82b's
-        -- RESTATED N reads from -- Thromok the Insatiable's "devour X, where X is the
-        -- number of creatures devoured this way" -- the multiplier being evaluated
-        -- against the entering permanent after the choice is made.
+        -- Rule 702.82b's "it devoured" needs nothing minted here: each row's own
+        -- application adds its count to Binding.devouredCount, which a card reads
+        -- back as a quantity (Marrow Chomper). Rule 702.82b's RESTATED N --
+        -- Thromok the Insatiable's "devour X, where X is the number of creatures
+        -- devoured this way" -- is the one instance's count instead,
+        -- Binding.devouredThisWay, bound as the multiplier is evaluated after the
+        -- choice is made.
         KeywordExpansion.replacements =
           let each = case Devour.count devour of
                 DevourCount.Fixed n -> Quantity.Literal (toInteger n)
-                DevourCount.Devoured -> Quantity.InSlot Binding.sacrificedCount
+                DevourCount.Devoured -> Quantity.InSlot Binding.devouredThisWay
            in perInstance [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber {SacrificeAnyNumber.filter = Maybe.fromMaybe (Filter.HasCardType CardType.Creature) (Devour.quality devour), SacrificeAnyNumber.kind = Just CounterKind.PlusOnePlusOne, SacrificeAnyNumber.each = each, SacrificeAnyNumber.cause = SacrificeCause.Devour})))]
       }
   Keyword.Exalted -> mempty {KeywordExpansion.triggered = perInstance [exalted]}

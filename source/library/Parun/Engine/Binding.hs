@@ -451,9 +451,11 @@ eventAmount = SlotName.MkSlotName (Text.pack "thatMuch")
 preventedDamageSource :: SlotName.SlotName
 preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 
--- CR 614.1c: the reserved slot under which an as-enters sacrifice records HOW
--- MANY permanents were sacrificed -- Wood Elemental's "the number of Forests
--- sacrificed as it entered". Stamped by Parun.Engine.Event's
+-- CR 614.1c: the reserved slot under which a card's own as-enters sacrifice
+-- records HOW MANY permanents were sacrificed -- Wood Elemental's "the number of
+-- Forests sacrificed as it entered". Devour's sacrifices are `devouredCount`'s
+-- instead, so a devour granted beside the card's own sacrifice (Jund on a Wood
+-- Elemental) leaves this count alone. Stamped by Parun.Engine.Event's
 -- EntryRewrite.SacrificeAnyNumber arm on the entering permanent itself, so the
 -- card reads an ordinary Quantity.InSlot rather than a "how many did I eat"
 -- opcode. Second of eventAmount's kind, and read the same way.
@@ -474,6 +476,23 @@ preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 -- targetSlots may name it" sweep as eventAmount.
 sacrificedCount :: SlotName.SlotName
 sacrificedCount = SlotName.MkSlotName (Text.pack "thatMany")
+
+-- CR 702.82b: the reserved slot under which a permanent records how many
+-- permanents it devoured -- Marrow Chomper's "each creature it devoured". The
+-- SUM over every devour instance it has (Jund's granted devour beside a printed
+-- one), each sacrifice counting for the one instance it was made to. Stamped
+-- like `sacrificedCount`, 0 included, and kept in CR 608.2h's record
+-- (LastKnown.devouredCount). Not a target: the same sweep as eventAmount.
+devouredCount :: SlotName.SlotName
+devouredCount = SlotName.MkSlotName (Text.pack "thatManyDevoured")
+
+-- CR 702.82b: ONE devour instance's count, "devoured this way" -- what Thromok
+-- the Insatiable's restated N reads, which `devouredCount`'s sum would
+-- overstate under a second instance. Bound only in the context its own
+-- multiplier is evaluated in (Parun.Engine.Event's SacrificeAnyNumber arm),
+-- never on an object. Not a target: the same sweep as eventAmount.
+devouredThisWay :: SlotName.SlotName
+devouredThisWay = SlotName.MkSlotName (Text.pack "thatManyDevouredThisWay")
 
 -- CR 701.21a: the reserved slot under which the permanent a COST payment
 -- sacrificed is bound -- "the sacrificed creature" in Jarad, Golgari Lich Lord's
