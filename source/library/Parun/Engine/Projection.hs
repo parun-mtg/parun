@@ -107,6 +107,7 @@ import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteredZone as EnteredZone
+import qualified Parun.Types.EntryOrigin as EntryOrigin
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EventShape as EventShape
@@ -3379,6 +3380,15 @@ effectModifications cands c = gModification c :| fmap gModification (filter (\d 
 -- embodiment-of-agonies-returned-from-a-graveyard-counts-its-own-mana-cost and
 -- undergrowth-scavengers-returned-together-count-each-other prove it.
 --
+-- A sibling is also the card it was there, not the permanent it became: its
+-- object is a new incarnation in that zone (CR 400.7), so neither its copy
+-- stamp nor a battlefield-only effect reaches its view (the Arsenal Thresher
+-- and Port Town rulings reveal a card entering from hand).
+-- arsenal-thresher-entering-beside-a-clone-of-an-ornithopter-is-not-offered-it
+-- proves it, and port-town-entering-beside-a-forest-dryad-made-an-island-is-not-offered
+-- the battlefield subtraction. The subjects keep their objects: each is
+-- mid-entry, and its own replacements read them.
+--
 -- Answers `gs` unchanged outside an entry loop, where both sets are empty, so
 -- the ordinary board is untouched.
 boardAsEntering :: GameState.GameState -> GameState.GameState
@@ -3388,9 +3398,11 @@ boardAsEntering gs =
       siblings = Map.restrictKeys (Scratch.enteredFrom (GameState.scratch gs)) (Scratch.enteringBeside (GameState.scratch gs))
       origins = Map.union (Map.mapMaybe id subjects) siblings
       returned = Map.foldrWithKey Game.returnToOrigin gs origins
+      asCard origin obj = (Object.newIncarnation obj) {Object.zone = EntryOrigin.zone origin}
+      cards = Map.foldrWithKey (\oid origin -> Map.adjust (asCard origin) oid) (GameState.objects gs) siblings
    in if Set.null entering
         then gs
-        else returned {GameState.battlefield = Set.difference (GameState.battlefield gs) entering}
+        else returned {GameState.battlefield = Set.difference (GameState.battlefield gs) entering, GameState.objects = cards}
 
 -- CR 614.12 / 113.6: `base` for a determination made while an entry loop runs.
 -- A running loop's subject is materialized but not on the battlefield, so its

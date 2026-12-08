@@ -1,0 +1,114 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Dryad of the Ilysian Grove",
+            "label": "dryad"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Jadzi, Oracle of Arcavios",
+            "label": "jadzi"
+          },
+          {
+            "card": "Forest",
+            "label": "forest"
+          },
+          {
+            "card": "Port Town",
+            "label": "port-town"
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "manaPool": "GGGG",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Port Town entering beside a Forest Dryad made an Island is not offered it",
+  "note": "Gatherer ruling: Port Town may reveal a Plains or Island card entering from your hand at the same time; what is revealed is the card in hand (CR 614.12). Journey to the Oracle moves the Forest before Port Town, and on the battlefield Dryad of the Ilysian Grove makes it every basic land type; in hand it is no Island, so nothing is offered and Port Town enters tapped.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "face": "Journey to the Oracle",
+          "object": "$jadzi"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardsInHand",
+          "with": [
+            "$forest",
+            "$port-town"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "Forest",
+          "Port Town"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "Port Town",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

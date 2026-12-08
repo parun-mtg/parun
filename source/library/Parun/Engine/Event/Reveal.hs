@@ -420,10 +420,16 @@ offerMiracleReveal pid drawn = do
 -- (Projection.projectShown) rather than CR 708.2's nameless 2/2.
 -- data/scenarios/visibility's CR 708.9, 701.20a and 701.40g Witnessed cases
 -- prove it.
+--
+-- The snapshot is read over Projection.boardAsEntering, the board an entry
+-- replacement's offer is read on (CR 614.12), so a card revealed as it enters
+-- beside another is shown as the card in its origin zone, not the permanent it
+-- became; arsenal-thresher-entering-beside-a-metamorph-copying-bears-reveals-a-metamorph
+-- proves it. Outside an entry loop that board is `gs`.
 reveal :: RevealCause.RevealCause -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 reveal cause pid oid = do
   gs <- State.get
-  Monad.mapM_ (State.modify' . Record.recordEvent) (revealedOn cause pid oid gs)
+  Monad.mapM_ (State.modify' . Record.recordEvent) (revealedOn cause pid oid (Projection.boardAsEntering gs))
 
 -- | CR 701.20a: an effect's reveal, kept "for as long as necessary to complete
 -- the parts of the effect that card is relevant to" -- read as the rest of the

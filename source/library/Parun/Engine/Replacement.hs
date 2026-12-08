@@ -3863,7 +3863,8 @@ linkedTrigger whenYouDo
 -- The hand is CR 614.12's, Projection.boardAsEntering's: the choice is made
 -- before the permanent enters, so a card entering beside it from that hand is
 -- still there to reveal whether its own move came first or not (Arsenal
--- Thresher's and Port Town's rulings). The entering object itself never is:
+-- Thresher's and Port Town's rulings), and is judged as that card, projected
+-- over the same board. The entering object itself never is:
 -- Arsenal Thresher's "other". CoEntering.Unrevealable is CR 702.38a's
 -- exclusion of the rest of the move: the batch already moved
 -- (Scratch.enteringBeside) and the members not yet moved
@@ -3872,7 +3873,8 @@ linkedTrigger whenYouDo
 -- prove each leg.
 revealableFromHand :: CoEntering.CoEntering -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 revealableFromHand coEntering pid entering filter_ gs =
-  let viewOf = Projection.viewsOf gs
+  let board = Projection.boardAsEntering gs
+      viewOf = Projection.viewsOf board
       context = Projection.withCharacteristicsOf entering gs (Filter.contextIn gs Nothing (Just entering))
       matching oid = Filter.matches context (viewOf oid) filter_
       scratch = GameState.scratch gs
@@ -3880,7 +3882,7 @@ revealableFromHand coEntering pid entering filter_ gs =
       offerable oid = case coEntering of
         CoEntering.Revealable -> oid /= entering
         CoEntering.Unrevealable -> oid /= entering && not (Set.member oid together)
-   in filter (\oid -> offerable oid && matching oid) (Game.cardsIn Zone.Hand pid (Projection.boardAsEntering gs))
+   in filter (\oid -> offerable oid && matching oid) (Game.cardsIn Zone.Hand pid board)
 
 -- CR 701.4a: what a player may behold as a permanent enters -- revealableFromHand
 -- above, then the permanents they control matched the same way, in id order.
