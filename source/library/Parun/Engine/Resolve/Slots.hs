@@ -1102,7 +1102,7 @@ effectPlayerRefs effect = case effect of
   Effect.SetOwner (SetOwner.MkSetOwner player _) -> [player]
   Effect.ExchangeOwnership {} -> []
   Effect.Shuffle ref -> [ref]
-  Effect.OfferCast (OfferCast.MkOfferCast _ caster _ _ _ _ _ _ _) -> [caster]
+  Effect.OfferCast (OfferCast.MkOfferCast _ _ caster _ _ _ _ _ _ _) -> [caster]
   Effect.OfferNamedCopy {} -> []
   Effect.OfferNotedCopy {} -> []
   -- CR 601.3's "that player", the seat the permission is written for.
@@ -1631,7 +1631,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- This one is a read, bound by an earlier effect of the list (CR 400.7) where
   -- it names a slot at all.
   -- And the slots Rod of Absorption's total reads (its X).
-  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ repetition _ _ _) -> joinTwo (objectRefSlots ref) (repetitionSlots repetition)
+  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ _ repetition _ _ _) -> joinTwo (maybe Map.empty objectRefSlots ref) (repetitionSlots repetition)
   -- A reference pick's bound, CreateCopy's originalQuantities.
   Effect.OfferNamedCopy x -> joinSlots (fmap quantitySlots (namedCopyQuantities x))
   Effect.OfferNotedCopy {} -> Map.empty

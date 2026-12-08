@@ -7861,7 +7861,8 @@ miracle cost =
   let offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = ObjectRef.InSlot Binding.triggerSource,
+            { OfferCast.ref = Just (ObjectRef.InSlot Binding.triggerSource),
+              OfferCast.outsideTheGame = False,
               -- Rule 702.94a's "YOU may cast it": the revealer, who is the
               -- trigger's controller, and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
@@ -8295,7 +8296,8 @@ cascade =
       offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong cascadeExiled match),
+            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong cascadeExiled match)),
+              OfferCast.outsideTheGame = False,
               -- Rule 702.85a's "YOU may cast it": the caster, who is the
               -- trigger's controller.
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
@@ -8396,7 +8398,8 @@ ripple n =
       offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong rippleRevealed (Filter.Shares Trait.Name Anchor.Source)),
+            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong rippleRevealed (Filter.Shares Trait.Name Anchor.Source))),
+              OfferCast.outsideTheGame = False,
               -- Rule 702.60a's "YOU may cast": the caster, who is the trigger's
               -- controller.
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
@@ -8505,7 +8508,8 @@ suspendLastCounter keyword =
   let effect =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = ObjectRef.InSlot Binding.triggerSource,
+            { OfferCast.ref = Just (ObjectRef.InSlot Binding.triggerSource),
+              OfferCast.outsideTheGame = False,
               -- Rule 702.62a's "YOU may play it": the card's owner, who is this
               -- trigger's controller, and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
@@ -8583,7 +8587,8 @@ reboundUpkeep =
   let effect =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = ObjectRef.InSlot reboundSlot,
+            { OfferCast.ref = Just (ObjectRef.InSlot reboundSlot),
+              OfferCast.outsideTheGame = False,
               -- Rule 702.88a's "YOU may cast": the delayed ability's controller,
               -- and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
@@ -8635,7 +8640,8 @@ cipherTrigger card =
   let effect =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = ObjectRef.EachCardEncodedOnSource (Just (Filter.IsObject card)),
+            { OfferCast.ref = Just (ObjectRef.EachCardEncodedOnSource (Just (Filter.IsObject card))),
+              OfferCast.outsideTheGame = False,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
@@ -8741,7 +8747,8 @@ paradigmCopy =
   let effect =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = ObjectRef.InSlot paradigmSlot,
+            { OfferCast.ref = Just (ObjectRef.InSlot paradigmSlot),
+              OfferCast.outsideTheGame = False,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
@@ -8790,7 +8797,8 @@ madnessCast manaCost payload =
       offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = ObjectRef.InSlot Binding.triggerSource,
+            { OfferCast.ref = Just (ObjectRef.InSlot Binding.triggerSource),
+              OfferCast.outsideTheGame = False,
               -- Rule 702.35a's "ITS OWNER may cast it": a card in exile has no
               -- controller (CR 108.4), so CR 108.4a makes the owner this
               -- trigger's controller and the two seats coincide.

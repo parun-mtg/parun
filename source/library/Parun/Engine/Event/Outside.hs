@@ -401,14 +401,28 @@ bringChosen arrival revealIt pid chosen =
 -- out there: the object is in no zone's membership (GameState.outsideCopies,
 -- `mintOutside`'s placement) and spends nothing, and GameState.outsideFinds
 -- names the card, which a move of the object brings in (`bringFound`).
--- Nothing for a card in a game on hold that is no longer there.
-holdFound :: PlayerId.PlayerId -> OutsideCard.OutsideCard -> Game.Type.Game (Maybe ObjectId.ObjectId)
-holdFound pid card = do
+-- Nothing for a card in a game on hold that is no longer there. `mint` draws
+-- the id: Game.freshObjectId for a find every seat is shown.
+holdFound :: (GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)) -> PlayerId.PlayerId -> OutsideCard.OutsideCard -> Game.Type.Game (Maybe ObjectId.ObjectId)
+holdFound mint pid card = do
   gs <- State.get
   let printed = case card of
         OutsideCard.InPool printingId -> Just printingId
         OutsideCard.InAnotherGame outerId -> OutsideObject.printing <$> Map.lookup outerId (GameState.outsideObjects gs)
-  Monad.forM printed $ \printingId -> State.state (standIn Game.freshObjectId pid printingId card)
+  Monad.forM printed $ \printingId -> State.state (standIn mint pid printingId card)
+
+-- CR 400.11 / 608.2g: a `holdFound` object for each card `pid` owns outside the
+-- game, one per copy, for an offer ranging over them to cast
+-- (Parun.Types.OfferCast's outsideTheGame); a cast spends its card
+-- (Event.castFromOutside) and `discardOutsideFinds` drops the rest as the
+-- resolution ends. Only `pid` is shown them, so their ids are
+-- Game.freshHiddenId's, `offerOutside`'s reason. `eligible` admits the cards,
+-- so a Commander game offers none (CR 903.11).
+holdOwned :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
+holdOwned source pid = do
+  gs <- State.get
+  let copies = Map.toAscList (outsideOffer (Filter.Type.And []) source pid gs)
+  Maybe.catMaybes <$> traverse (holdFound Game.freshHiddenId pid) (concatMap (\(card, n) -> List.genericReplicate n card) copies)
 
 -- `holdFound`'s object for one card outside the game, of this printing, its id
 -- from `mint`: in `objects`, GameState.outsideCopies and GameState.outsideFinds,

@@ -27,7 +27,7 @@ data FromOutsideTheGame = MkFromOutsideTheGame
     -- A Natural rather than Parun.Types.Search's Maybe Quantity: every printing
     -- states a literal count, and none states "any number" of cards it puts in
     -- (MTGJSON dump of 2026-08-23, text "outside the game"; Spawnsire of
-    -- Ulamog's "any number" CASTS, which is not this instruction).
+    -- Ulamog's "any number" CASTS, Parun.Types.OfferCast's outsideTheGame).
     count :: Natural.Natural,
     -- | Whether the printed count is "up to", a ceiling the player chooses
     -- within -- Research's. Parun.Types.Search.upTo's reading: without it the

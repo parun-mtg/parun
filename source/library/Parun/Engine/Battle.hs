@@ -314,7 +314,8 @@ siegeDefeat =
       offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = ObjectRef.InSlot Binding.became,
+            { OfferCast.ref = Just (ObjectRef.InSlot Binding.became),
+              OfferCast.outsideTheGame = False,
               -- Rule 310.12b's "YOU may cast it": the trigger's controller, which
               -- is the resolving controller, and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,

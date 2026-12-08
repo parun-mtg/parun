@@ -129,7 +129,8 @@ data GameState = MkGameState
     outsideCopies :: Set.Set ObjectId.ObjectId,
     -- | CR 400.11 / 701.23j: the card outside the game each of those objects
     -- stands for, where a search revealed it there and left it for a later
-    -- clause of the same resolution to bring in (Event.holdFound), or where a
+    -- clause of the same resolution to bring in (Event.holdFound), where an
+    -- offer to cast ranges over it as it resolves (Event.holdOwned), or where a
     -- permission lets a player play it at priority (Event.offerOutside).
     outsideFinds :: Map.Map ObjectId.ObjectId OutsideCard.OutsideCard,
     -- | CR 601.3 / 707.13: the objects in GameState.outsideCopies that stand, while

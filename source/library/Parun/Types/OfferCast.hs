@@ -10,8 +10,8 @@ import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 
--- | CR 608.2g: offer a player the cast of the objects a reference names, under
--- CR 310.12b's riders.
+-- | CR 608.2g: offer a player the cast of the objects a reference names, or of
+-- the cards they own outside the game, under CR 310.12b's riders.
 data OfferCast = MkOfferCast
   { -- | WHICH cards are on offer. An ObjectRef and not a SlotName because CR
     -- 601.3's offer ranges over a SET as often as over one card -- Shell of the
@@ -23,7 +23,14 @@ data OfferCast = MkOfferCast
     -- the whole set to the caster as one Prompt.ChooseOfferedCastSpell, and the
     -- `repetition` field below says whether that choice is asked once or over
     -- again.
-    ref :: ObjectRef.ObjectRef,
+    --
+    -- Nothing where the offer names no object in the game, which only
+    -- `outsideTheGame` below makes an offer of anything.
+    ref :: Maybe ObjectRef.ObjectRef,
+    -- | CR 400.11: whether the offer also ranges over the cards the caster owns
+    -- outside the game (Spawnsire of Ulamog), Parun.Types.CastFromZone's
+    -- `outsideTheGame` beside `ref` as it is beside that type's `from`.
+    outsideTheGame :: Bool,
     -- | WHO casts. Rule 608.2g says "a player" rather than the resolving
     -- controller, and CR 601.2's announcements then belong to whoever that is --
     -- Wild Evocation's "that player casts it" is the upkeep player, not the
