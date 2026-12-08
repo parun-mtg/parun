@@ -4014,28 +4014,31 @@ namedAbilityRemoval gs =
           then abilitiesRemovedBy name applied gated gs
           else const False
 
--- gatedGather's list, with which of its parts are not a removal that waited
--- (removerWaits): what the outside-the-fold removal readers count.
+-- gather's candidate list with the "as long as" gate (CR 611.3a) asked and CR
+-- 613.1f's layer-6 gate left open (gatedFrom), with which of its parts are not
+-- a removal that waited (removerWaits): what the two outside-the-fold removal
+-- readers count. The layer-6 gate stays open for abilityRemoval's stated
+-- reason; CR 305.7's post-layer-4 gate stays open beside it, this list being
+-- what such a gate would have to project against. The "as long as" gate is
+-- answered against the seed list, well-founded for gather's reason, since the
+-- seed is built with every gate open.
+--
+-- With no remover in the seed there is none in the gated list, which the gate
+-- only narrows, so the readers get an empty list and no clause is settled:
+-- otherwise every permanent with a player ability (Erebos, God of the Dead)
+-- would settle the whole board's clauses for PlayerEffect.printedRows.
 removalsApplied :: GameState.GameState -> ([Gathered], Gathered -> Bool)
 removalsApplied gs =
-  let gated = gatedGather gs
-   in (gated, notWaited (removerWaits gated gs))
-
--- gather's candidate list with the "as long as" gate (CR 611.3a) asked and CR
--- 613.1f's layer-6 gate left open -- what the two outside-the-fold removal
--- readers below share. The layer-6 gate stays open for abilityRemoval's stated
--- reason; CR 305.7's post-layer-4 gate stays open beside it, this list being
--- what such a gate would have to project against. The "as long as" gate (CR
--- 611.3a) is answered against the seed list, well-founded for gather's reason,
--- since the seed is built with every gate open.
-gatedGather :: GameState.GameState -> [Gathered]
-gatedGather gs =
   let ungated = gatherUngated gs
-   in gatedFrom (conditionHolds ungated gs) ungated gs
+   in if any (removesAbilities . gModification) ungated
+        then
+          let gated = gatedFrom (conditionHolds ungated gs) ungated gs
+           in (gated, notWaited (removerWaits gated gs))
+        else ([], const True)
 
--- gatedGather given gather's seed list and its "as long as" gate, so gather's
--- own strip gate reads the list the outside-the-fold readers do, sharing the
--- seed and the gate's answers with gather.
+-- removalsApplied's gated list given gather's seed list and its "as long as"
+-- gate, so gather's own strip gate reads the list the outside-the-fold readers
+-- do, sharing the seed and the gate's answers with gather.
 gatedFrom :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> [Gathered]
 gatedFrom functioning ungated gs =
   if anyConditional gs
