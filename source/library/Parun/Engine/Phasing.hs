@@ -236,8 +236,8 @@ recordActs action oids gs = List.foldl' (\g oid -> Event.recordEvent (GameEvent.
 -- redundant, which is why membership answers this rather than the count the
 -- projection carries.
 --
--- Ascending, so the writes are deterministic. One gather and one grant walk for
--- the whole battlefield rather than one per permanent; see #11568.
+-- Ascending, so the writes are deterministic. One gather and one grant walk
+-- serve every permanent asked.
 phasingOut :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 phasingOut pid gs =
   let projected = Projection.projectFrom (Projection.gather gs)
