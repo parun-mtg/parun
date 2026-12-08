@@ -37,7 +37,7 @@ flag pedantic
   manual: True
 
 common warnings
-  build-depends: base ^>={4.20.2, 4.21.1, 4.22.0, 4.23.0}
+  build-depends: base ^>={4.20.2, 4.21.1, 4.22.0}
   default-language: Haskell2010
   ghc-options:
     -Weverything
@@ -3965,7 +3965,7 @@ library
       Parun.Entropy.Draw
 
   if arch(wasm32)
-    build-depends: ghc-experimental ^>={9.1003.0, 10.100.0}
+    build-depends: ghc-experimental ^>=9.1003.0
     hs-source-dirs: source/libraries/trustworthy-wasm
     -- cabal-gild: discover source/libraries/trustworthy-wasm
     exposed-modules:

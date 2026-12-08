@@ -142,6 +142,8 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
+          # Compilers with the native big-integer backend, where built.
+          native = ghc-int-native-nix.packages.${system} or { };
           ci = pkgs.mkShell {
             nativeBuildInputs = [
               pkgs.cabal-install
@@ -156,7 +158,6 @@
           wasm =
             let
               meta = ghc-wasm-meta.packages.${system};
-              native = ghc-int-native-nix.packages.${system} or { };
               hasNative = native ? wasm32-wasi-ghc-native-9_10;
             in
             pkgs.mkShell {
@@ -176,6 +177,16 @@
                 meta.wasmtime
               ];
             };
+
+          # Fully static Linux executables (`--enable-executable-static`), for
+          # the downloadable build. The native big-integer backend keeps GMP
+          # (LGPL) out of them.
+          static = pkgs.mkShell {
+            nativeBuildInputs = [
+              native.ghc-musl-native-9_10
+              pkgs.cabal-install
+            ];
+          };
         in
         {
           inherit ci wasm;
@@ -207,6 +218,9 @@
               fi
             '';
           };
+        }
+        // nixpkgs.lib.optionalAttrs (native ? ghc-musl-native-9_10) {
+          inherit static;
         }
       );
     };
