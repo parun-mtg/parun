@@ -67,7 +67,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 400.11, 608.2g: Spawnsire of Ulamog's {20} casts any number of Eldrazi spells from among the cards its controller owns outside the game, a sorcery among them, without paying their mana costs",
-  "note": "The {20} empties the pool, so each cast is free or not at all. Grizzly Bears outside the game is not an Eldrazi, the Breaker in hand is in the game, and Deathless Behemoth is bob's: the offer names none of them, and each Breaker out there is offered and cast. All Is Dust is a sorcery, cast while the ability resolves (CR 608.2g), and resolving makes bob sacrifice the green Bears.",
+  "note": "The {20} empties the pool, so each cast is free or not at all. Grizzly Bears outside the game is not an Eldrazi, the Breaker in hand is in the game, and Deathless Behemoth is bob's: the offer names none of them, and each Breaker out there is offered and cast. All Is Dust is a sorcery, cast while the ability resolves (CR 608.2g), and resolving makes bob sacrifice the green Bears. Each cast spends its card: only the Grizzly Bears is left outside the game.",
   "timeline": [
     {
       "do": {
@@ -292,6 +292,23 @@
           "count": 1,
           "player": "alice",
           "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "Grizzly Bears",
+              1
+            ]
+          ],
+          "of": "OutsideTheGame",
+          "player": "alice"
         }
       },
       "player": "alice",

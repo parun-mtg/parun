@@ -51,4 +51,6 @@ data View
     Speed
   | -- | CR 101.4: this turn's prompts other than priority, in the order asked, by decider and kind.
     Asked
+  | -- | CR 400.11a: the cards in a player's sideboard, as `[card, copies]`.
+    OutsideTheGame
   deriving (Bounded, Enum, Eq, Ord, Show)

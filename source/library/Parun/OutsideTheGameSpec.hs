@@ -710,6 +710,50 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 730.4a: it is gone from the main game" (Map.member township (GameState.objects after)) False
     Spec.assertEqWith s "and neither card is on her battlefield" (hanweirIn Zone.Battlefield) []
     Spec.assertEqWith s "CR 730.1b: alice won the subgame, so only bob paid" (S.lifeOf S.alice after, S.lifeOf S.bob after) (Just 20, Just 10)
+  -- CR 601.2a over CR 730.4: Spawnsire of Ulamog's {20} casts Eldrazi cards
+  -- alice owns from outside the game, and in a subgame that reaches her
+  -- main-game permanents. A melded Hanweir, the Writhing Township is an Eldrazi
+  -- Ooze, but one object of two cards, and a cast moves one card: nothing stands
+  -- in for it (docs/decisions.md, "Whether a subgame's play permission reaches a
+  -- merged main-game permanent"). Her main-game Breaker of Armies is one card,
+  -- and is cast. The answerer casts the township whenever it is offered.
+  Spec.it s "CR 601.2a/730.4 Spawnsire of Ulamog in a subgame cannot cast a melded main-game Hanweir, and casts a lone main-game Eldrazi" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    wastes <- S.printingOf s registry "Wastes"
+    battlements <- S.printingOf s registry "Hanweir Battlements"
+    garrison <- S.printingOf s registry "Hanweir Garrison"
+    breaker <- S.printingOf s registry "Breaker of Armies"
+    spawnsire <- S.printingOf s registry "Spawnsire of Ulamog"
+    let (townshipId, melded) = meldedBoard (Setup.emptyGame S.bothPlayers) battlements garrison mountain
+        (breakerId, parent) = S.addPermanent breaker S.alice melded
+        (spawnsireId, sub1) = S.addPermanent spawnsire S.alice (S.landsFor wastes S.alice 20 (Setup.subgameStateFrom S.alice parent))
+        sub =
+          sub1
+            { GameState.turn =
+                (GameState.turn sub1)
+                  { TurnRegisters.phase = Phase.PrecombatMain,
+                    TurnRegisters.activePlayer = S.alice,
+                    TurnRegisters.priority = Just S.alice
+                  }
+            }
+        townshipName = CardName.MkCardName (Text.pack "Hanweir, the Writhing Township")
+        answer :: Prompt.Prompt r -> r
+        answer p = case p of
+          Prompt.ChooseOfferedCastSpell _ _ offered -> Maybe.fromMaybe (NonEmpty.head offered) (List.find ((== townshipName) . snd) (NonEmpty.toList offered))
+          Prompt.OfferedCast {} -> OptionalDecision.Exercises
+          _ -> S.identityAnswer p
+        after = case List.unsnoc (Projection.abilitiesOf spawnsireId sub) of
+          Nothing -> sub
+          Just (_, casting) -> S.runPure answer sub (do Activate.activateAbility S.alice spawnsireId casting; Stack.resolveTop)
+        stacked = Maybe.mapMaybe (\oid -> fmap (S.nameOf . Printing.card) (Game.printingOfObject oid after)) (TurnRegisters.stack (GameState.turn after))
+        outside oid = Map.member oid (GameState.outsideObjects after)
+    -- The gameplay-level claims, first.
+    Spec.assertEqWith s "CR 601.2a: the one spell cast from the main game is the Breaker, not the township" stacked [S.nameOf (Printing.card breaker)]
+    Spec.assertEqWith s "CR 730.4a: the township, both its cards, stays in the main game" (fmap outside townshipId) (Just True)
+    -- What the claims rest on.
+    Spec.assertBool s (Maybe.isJust townshipId) "the meld happened"
+    Spec.assertEqWith s "the township and the Breaker were outside the subgame as it began" (fmap (\x -> Map.member x (GameState.outsideObjects sub)) townshipId, Map.member breakerId (GameState.outsideObjects sub)) (Just True, True)
+    Spec.assertEqWith s "CR 730.4a: the cast Breaker is spent from the main game" (outside breakerId) False
   -- CR 730.4a's wider half: main-game abilities "trigger on objects leaving a
   -- main-game ZONE", not only the battlefield. alice's Spirit Mascot ({R}{W}
   -- creature, "Whenever one or more cards leave your graveyard, put a +1/+1

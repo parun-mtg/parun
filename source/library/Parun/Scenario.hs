@@ -2657,6 +2657,11 @@ renderView gs asked viewIs =
         View.Speed -> do
           pid <- needPlayer
           pure (maybe ReplyType.Null (ReplyType.Number . toInteger) (Map.lookup pid (GameState.players gs) >>= Player.speed))
+        View.OutsideTheGame -> do
+          pid <- needPlayer
+          let pool = foldMap (Map.toAscList . Map.filter (> 0) . Player.outsideTheGame) (Map.lookup pid (GameState.players gs))
+              nameOf printingId = maybe (Text.pack "unknown") (CardName.unwrap . Face.name . NonEmpty.head . Card.faces . Printing.card) (Game.printingOf printingId gs)
+          pure (ReplyType.Array (fmap (\(printingId, n) -> ReplyType.Array [ReplyType.Text (nameOf printingId), ReplyType.Number (toInteger n)]) pool))
         View.Daytime -> pure (maybe ReplyType.Null (encoded Codec.Daytime.codec) (GameState.daytime gs))
         View.Protector -> do
           oid <- needObject
