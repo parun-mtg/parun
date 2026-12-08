@@ -20,6 +20,7 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
@@ -476,7 +477,16 @@ object context determiner ref = case ref of
     All -> do
       p <- Filter.phrase f (keyword context)
       text <- Filter.describe Filter.Plural permanent p
-      [MkReference (Text.pack "all " <> text) [] Filter.Plural []]
+      -- "all other permanents except for lands and tokens" (Elspeth Tirel) for the
+      -- two negations "nonland, nontoken" conjoins.
+      let exceptions = [Filter.Type.Not (Filter.Type.HasCardType CardType.Land), Filter.Type.Not Filter.Type.IsToken]
+          excepting = case f of
+            Filter.Type.And fs | all (\e -> elem e fs) exceptions -> do
+              q <- Filter.phrase (Filter.Type.And (filter (\e -> notElem e exceptions) fs)) (keyword context)
+              rest <- Filter.describe Filter.Plural permanent q
+              [MkReference (Text.pack "all " <> rest <> Text.pack " except for lands and tokens") [] Filter.Plural []]
+            _ -> []
+      excepting <> [MkReference (Text.pack "all " <> text) [] Filter.Plural []]
     Affected -> do
       p <- Filter.phrase f (keyword context)
       text <- Filter.describe Filter.Plural permanent p
