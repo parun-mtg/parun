@@ -2904,7 +2904,9 @@ Entries are ordered by the first rule each cites.
   a row's queued instruction makes keeps that cause too (The Darkness
   Crystal's gain, Enduring Angel's life total). What else a row
   does in an event's place (Chains of Mephistopheles' discard, dredge's mill)
-  stays the row's ability's. So is a sacrifice an as-enters row performs
+  stays the row's ability's, but for umbra armor's destruction of its Aura,
+  which Hyena Umbra's ruling (2024-06-07) forces to be the replaced
+  destruction's cause's, none for lethal damage's. So is a sacrifice an as-enters row performs
   (devour, Heart of Yavimaya), so Tamiyo, Collector of Tales stops neither
   when an opponent's spell puts the permanent onto the battlefield. A
   prevention's additional effect (CR 615.5) is the instruction of the spell

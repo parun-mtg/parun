@@ -195,10 +195,10 @@ designateProtector oid = do
 
 -- What replaced `oid`'s destruction, queued for the drain with `oid` under
 -- Binding.sparedPermanent and the row's source under Binding.triggerSource
--- (DestructionRewrite.RunEffects, UmbraArmor), `applied` being Step.spentWith's.
--- Nothing without a controller.
-queueInstead :: Set.Set CandidateId.CandidateId -> ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Seq.Seq (Effect.Type.Effect Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-queueInstead applied candidate oid effects =
+-- (DestructionRewrite.RunEffects, UmbraArmor), `applied` being Step.spentWith's
+-- and `origin` the drain's (PendingOrigin). Nothing without a controller.
+queueInstead :: PendingOrigin.PendingOrigin -> Set.Set CandidateId.CandidateId -> ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Seq.Seq (Effect.Type.Effect Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+queueInstead origin applied candidate oid effects =
   Foldable.for_ (ReplacementCandidate.controller candidate) $ \controller ->
     State.modify' $ \g ->
       g
@@ -214,7 +214,7 @@ queueInstead applied candidate oid effects =
                             $ ReplacementCandidate.slots candidate,
                         PendingReplacementEffect.controller = controller,
                         PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                        PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                        PendingReplacementEffect.origin = origin,
                         PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
                         PendingReplacementEffect.amount = Nothing,
                         PendingReplacementEffect.spent = Step.spentWith candidate applied
