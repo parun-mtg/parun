@@ -109,27 +109,30 @@
                 "targetSlots": {
                   "targets": {
                     "count": {
-                      "type": "UpToComputed",
+                      "type": "Computed",
                       "value": {
-                        "type": "TimesPaid",
+                        "type": "UpTo",
                         "value": {
-                          "type": "OfKeyword",
+                          "type": "TimesPaid",
                           "value": {
-                            "type": "Multikicker",
+                            "type": "OfKeyword",
                             "value": {
-                              "mana": [
-                                {
-                                  "type": "Generic",
-                                  "value": 1
-                                },
-                                {
-                                  "type": "OfType",
-                                  "value": {
-                                    "type": "Colored",
-                                    "value": "White"
+                              "type": "Multikicker",
+                              "value": {
+                                "mana": [
+                                  {
+                                    "type": "Generic",
+                                    "value": 1
+                                  },
+                                  {
+                                    "type": "OfType",
+                                    "value": {
+                                      "type": "Colored",
+                                      "value": "White"
+                                    }
                                   }
-                                }
-                              ]
+                                ]
+                              }
                             }
                           }
                         }
