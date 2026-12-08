@@ -22,6 +22,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ProjectedCharacteristics as PC
 
 -- CR 702.61a: is a spell with split second on the stack right now?
 --
@@ -48,5 +49,8 @@ import qualified Parun.Types.Keyword as Keyword
 -- permanent" group is what proves this reader sees it.
 inForce :: GameState.GameState -> Bool
 inForce gs =
-  let onStack oid = Map.member Keyword.SplitSecond (Projection.keywordsOf oid gs)
+  let -- One gather for every object on the stack rather than one apiece: a stack
+      -- of many triggers asked this for every legal-action menu; see #11541.
+      projected = Projection.projectFrom (Projection.gather gs)
+      onStack oid = Map.member Keyword.SplitSecond (PC.keywords (projected oid gs))
    in any onStack (Game.allStacks gs)

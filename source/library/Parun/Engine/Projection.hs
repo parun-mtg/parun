@@ -7506,10 +7506,11 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
 -- Corpsejack Menace case is what proves it; before #3371 the merge WAS an
 -- uncovered route, and this enumeration was false.
 --
--- The three grantor disjuncts are asked of the BATTLEFIELD, which is not where
--- every grant comes from, so the gate mirrors the REST of gatherGiven's arms
--- beside them: storedWrites is its `stored` arm (CR 611.2a) and elsewhereGrants
--- its emblem, stack, graveyard, hand and library arms (CR 114.4, CR 113.6).
+-- The three grantor limbs (grantorHas) are asked of the BATTLEFIELD, which is
+-- not where every grant comes from, so the gate mirrors the REST of
+-- gatherGiven's arms beside them: storedWrites is its `stored` arm (CR
+-- 611.2a) and elsewhereGrants its emblem, stack, graveyard, hand and library
+-- arms (CR 114.4, CR 113.6).
 -- Parun.ProjectionSpec's three "still prevents the damage" boards are one each.
 -- A third disjunct sits beside them for a question that is not about a grant at
 -- all -- an emblem carrying its OWN printed row -- and the walk widens with it;
@@ -7548,29 +7549,32 @@ replacementsAffecting gs =
           -- appears in any base face's list.
           || copiableMintsType oid gs
           || anyCopiableKeyword Keyword.mintsReplacement oid gs
-          || any (any (grantsKeywordWhere Keyword.mintsReplacement) . StaticAbility.modifications) (View.staticAbilitiesOf oid gs)
-          -- The type disjunct above reads a COPIABLE value, so a permanent that
-          -- is a Saga, a planeswalker or a battle only at layer 4 (CR 613.1d)
-          -- passes it no more than the printed read it replaced did. This is
-          -- that permanent's route in, asked of the GRANTOR rather than the
-          -- grantee for the reason the keyword disjunct one line up is: a static
-          -- ability's affected set is not known without the projection this gate
-          -- exists to skip, so any board holding a granting ability is gathered
-          -- whole.
-          || any (any grantsMintingType . StaticAbility.modifications) (View.staticAbilitiesOf oid gs)
-          -- A QUOTED replacement ability a static ability grants (CR 613.1f),
-          -- asked of the grantor for the two disjuncts' reason above.
-          -- Parun.CommanderSpec's Master Chef case proves it.
-          || any (any grantsReplacement . StaticAbility.modifications) (View.staticAbilitiesOf oid gs)
-      -- ONE whole-board projection for the whole walk rather than one gather per
-      -- permanent -- see #435 -- and a THUNK: the short-circuit below is what decides
-      -- whether any of it is forced, so a board carrying no replacement effect
-      -- still pays nothing. Same answers, for the reason at projectGiven -- this
-      -- and replacementsOfGiven are pure functions of the same GameState.
-      pcs = projectAll gs
+      -- A static ability granting what `mints` names: a keyword minting a
+      -- replacement, a type minting one -- the route in for a permanent that is
+      -- a Saga, a planeswalker or a battle only at layer 4 (CR 613.1d), which
+      -- the copiable type disjunct above cannot see -- or a QUOTED replacement
+      -- ability (CR 613.1f; Parun.CommanderSpec's Master Chef case proves it).
+      -- Asked of the GRANTOR rather than the grantee: a static ability's
+      -- affected set is not known without the projection this gate exists to
+      -- skip, so a board holding a grantor is walked whole.
+      grantorHas oid = any (any mints . StaticAbility.modifications) (View.staticAbilitiesOf oid gs)
+      -- With no grantor anywhere, a permanent's rows are its own, so only the
+      -- permanents `baseHas` admits are walked, against ONE gather; with one,
+      -- every permanent is, against ONE whole-board projection rather than a
+      -- gather per permanent (#435). A board of token copies beside a check land
+      -- projected every copy for the land's row alone; see #11541. Both are
+      -- THUNKS, which the short-circuit below decides whether to force. Same
+      -- answers, for the reason at projectGiven -- this and replacementsOfGiven
+      -- are pure functions of the same GameState.
+      granted = any grantorHas onBattlefield || elsewhereHas
+      walked = if granted then onBattlefield else filter baseHas onBattlefield
+      pcs =
+        if granted
+          then projectAll gs
+          else let cands = gather gs in Map.fromList (fmap (\oid -> (oid, projectFrom cands oid gs)) walked)
       forOne zone oid = fmap (\(live, (provenance, re)) -> (live, (oid, provenance, re))) (replacementsOfGiven pcs zone oid gs)
-      -- The grantors standing where `baseHas` cannot see them, asked all three
-      -- of baseHas's grantor disjuncts again: a stored effect and an
+      -- The grantors standing where `grantorHas` cannot see them, asked its
+      -- three limbs (`mints`) again: a stored effect and an
       -- off-battlefield static ability write the same modifications a
       -- permanent's static ability does. Parun.ZoneReplacementSpec's Can't Stay
       -- Away case proves the grantsReplacement limb. A sticker's grant
@@ -7742,9 +7746,9 @@ replacementsAffecting gs =
       -- stack, so it costs what gatherGiven's stating walks cost and answers []
       -- on a board with no such row without any of the reads baseHas makes.
       onBoard =
-        if not (any baseHas onBattlefield || elsewhereHas || any commandZoneHas inCommand)
+        if not (granted || not (null walked) || any commandZoneHas inCommand)
           then []
-          else concatMap (forOne Zone.Battlefield) onBattlefield <> concatMap (forOne Zone.Command) inCommand
+          else concatMap (forOne Zone.Battlefield) walked <> concatMap (forOne Zone.Command) inCommand
    in onBoard <> stated
 
 -- The keywords of a card in a hand that CR 702.35a's discard replacement is
