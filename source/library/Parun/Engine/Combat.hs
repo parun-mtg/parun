@@ -316,14 +316,16 @@ attackTargetAllowed barred oid target = not (Set.member (oid, target) barred)
 -- CR 310.9b's first sentence drops one that is also a battle an attacking player
 -- (CR 506.2, 805.10a) protects: its protector can never attack it, as either
 -- kind. The designation is asked first, so a board with no battle projects
--- nothing more.
+-- nothing more. One gather serves every permanent asked.
 attackablePlaneswalkers :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 attackablePlaneswalkers defender gs =
   let attacking = Turn.activePlayers gs
+      projected = Projection.projectFrom (Projection.gather gs)
       protectedByAttacker oid =
         maybe False (\x -> List.elem x attacking) (Battle.protectorOf oid gs)
-          && Battle.isBattle (Projection.project oid gs)
-   in filter (\oid -> Projection.isPlaneswalkerOf oid gs && not (protectedByAttacker oid)) (Projection.controls defender gs)
+          && Battle.isBattle (projected oid gs)
+      isPlaneswalker oid = Set.member CardType.Planeswalker (PC.cardTypes (projected oid gs))
+   in filter (\oid -> isPlaneswalker oid && not (protectedByAttacker oid)) (Projection.controls defender gs)
 
 -- CR 310.5 / CR 508.1b: the battles a defending player PROTECTS, in ascending id
 -- order.
