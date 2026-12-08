@@ -29,10 +29,10 @@ import qualified Parun.Codec.Filter as Filter.Codec
 import qualified Parun.Codec.GrantedAbility as GrantedAbility.Codec
 import qualified Parun.Codec.Keyword as Keyword.Codec
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator.Codec
+import qualified Parun.Codec.KeywordTally as KeywordTally.Codec
 import qualified Parun.Codec.Modification as Modification.Codec
 import qualified Parun.Codec.Operand as Operand.Codec
 import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
-import qualified Parun.Codec.Quantity as Quantity.Codec
 import qualified Parun.Codec.Subtype as Subtype.Codec
 import qualified Parun.Codec.TriggerCondition as TriggerCondition.Codec
 import qualified Parun.Engine.Binding as Binding
@@ -102,6 +102,7 @@ import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chooser as Chooser
+import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ChosenQuality as ChosenQuality
@@ -176,7 +177,9 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
+import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -205,6 +208,7 @@ import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OtherCandidates as OtherCandidates
@@ -2239,21 +2243,24 @@ untaggedTagOffends face =
 -- How many Filter.IsFaceDown atoms an encoding asks of an object that may have
 -- left a zone other than the battlefield, read off its CR 608.2h record
 -- (Count.lastKnownView): a Count over a slot's bound objects, a look-back over
--- departures from such a zone, and a card-zone leaves trigger's card. The
--- OverBound arm also refuses a battlefield departure and a live arrival, the
--- safe direction: no card asks IsFaceDown there either.
+-- departures from such a zone, and a card-zone leaves trigger's card. A
+-- Count's payload and a Parun.Types.KeywordTally (mobilize's N, a pick's
+-- OnePer.CardType) both encode as an untagged {scope, filter}, so one arm
+-- reads both. The OverBound arm also refuses a battlefield departure and a
+-- live arrival, the safe direction: no card asks IsFaceDown there either.
 departedFaceDownReads :: Value.Value -> Int
 departedFaceDownReads value =
   let tagged tag o = elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) (Object.unwrap o)
       faceDown = occurrences (atomJson Filter.Type.IsFaceDown) . atomJson
+      untagged o = notElem (String.MkString (Text.pack "type")) (fmap Pair.name (Object.unwrap o))
       here = case value of
         Value.Object o
-          | tagged "Count" o -> either (const 0) countReads (Codec.decode Quantity.Codec.codec value)
           | tagged "LeavesZone" o -> either (const 0) leavesReads (Codec.decode TriggerCondition.Codec.codec value)
+          | untagged o -> either (const 0) tallyReads (Codec.decode (KeywordTally.Codec.codec Keyword.Codec.codec) value)
         _ -> 0
-      countReads quantity = case quantity of
-        Quantity.Type.Count c | readsDeparture (Count.Type.scope c) -> faceDown (Count.Type.filter c)
-        _ -> 0
+      tallyReads tally
+        | readsDeparture (KeywordTally.scope tally) = faceDown (KeywordTally.filter tally)
+        | otherwise = 0
       readsDeparture scope = case scope of
         Scope.OverBound _ _ -> True
         Scope.InHistory (EventShape.MovedFrom zone) -> zone /= Zone.Battlefield
@@ -5739,6 +5746,19 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                   pure (ability {TriggeredAbility.condition = TriggerCondition.LeavesZone t {LeavesZoneTrigger.from = zone, LeavesZoneTrigger.card = ActingPermanent.Matching Filter.Type.IsFaceDown}})
             }
     Spec.assertEqWith s "a card leaving exile asked IsFaceDown is seen" (asked (leaving Zone.Exile)) 1
+    -- A keyword tally encodes untagged (Parun.Codec.KeywordTally): one planted
+    -- face per position it sits in, a keyword's N and a pick's OnePer.CardType.
+    let fromHand = KeywordTally.MkKeywordTally (Scope.InHistory (EventShape.MovedFrom Zone.Hand)) (Filter.Type.And [Filter.Type.Or [Filter.Type.IsFaceDown]])
+        mobilizing tally = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.keywords = Map.singleton (Keyword.Mobilize (KeywordCount.Tally tally)) 1}
+        picking tally =
+          let you = PlayerRef.Relative PlayerRelation.You
+              pick = ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong (SlotName.MkSlotName (Text.pack "picked")) (Filter.Type.And []) HowMany.one Nothing (Just (OnePer.CardType (Just tally))) Set.empty you Nothing False CardSelection.ByChoice False)
+           in (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy pick Regenerability.Regenerable Nothing Nothing Nothing)))}
+        leftBattlefield = fromHand {KeywordTally.scope = Scope.InHistory (EventShape.MovedFrom Zone.Battlefield)}
+    Spec.assertEqWith s "a mobilize tally over cards that left a hand asked IsFaceDown is seen" (asked (mobilizing fromHand)) 1
+    Spec.assertEqWith s "and so is a pick's tally" (asked (picking fromHand)) 1
+    Spec.assertEqWith s "but not a mobilize tally over permanents that left the battlefield" (asked (mobilizing leftBattlefield)) 0
+    Spec.assertEqWith s "nor a pick's" (asked (picking leftBattlefield)) 0
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 spec s registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
