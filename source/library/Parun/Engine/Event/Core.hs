@@ -81,7 +81,6 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
-import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
@@ -212,6 +211,7 @@ import qualified Parun.Types.ReplacementBucket as ReplacementBucket
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RestrictedAction as RestrictedAction
+import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealTiming as RevealTiming
 import qualified Parun.Types.Revealed as Revealed
@@ -1609,10 +1609,10 @@ apply settle batch applied batchPrevented candidate event =
                 -- SacrificeAnyNumber arm's reading.
                 Caused.causedBy (Caused.candidateCause candidate) (sacrificeAll settle (fmap ((,) controller) chosen))
                 pure (Just event)
-      -- CR 702.38a: amplify N (Feral Throwback). "As this object enters, reveal
-      -- any number of cards from your hand that share a creature type with it.
-      -- This permanent enters with N +1/+1 counters on it for each card revealed
-      -- this way."
+      -- CR 614.1c / 702.38a: amplify N (Feral Throwback), and Arsenal Thresher's
+      -- "you may reveal any number of other artifact cards from your hand. This
+      -- creature enters with a +1/+1 counter on it for each card revealed this
+      -- way."
       --
       -- The SacrificeAnyNumber arm above one zone over, and the difference is
       -- that revealing SPENDS nothing (CR 701.20b): no card moves, so CR 614.12b's
@@ -1620,17 +1620,18 @@ apply settle batch applied batchPrevented candidate event =
       -- be revealed again by the next member of the batch, which is the rules
       -- answer rather than an omission.
       --
-      -- WHICH CARDS is Replacement.amplifiableFromHand, read HERE at CR 614.12a's
+      -- WHICH CARDS is Replacement.revealableFromHand, read HERE at CR 614.12a's
       -- moment for OrTapped's reveal reason: an entry replacement applied before
       -- this one can have moved a card (CR 614.13). Rule 702.38a's exclusion of
       -- cards entering beside this one falls out of that read; the helper says
       -- why.
       --
-      -- THE CREATURE TYPES are the ENTERING object's own, off its CR 613
-      -- projection (Projection.subtypesOf) rather than off the printed face, which
-      -- is what rule 702.38a's "with it" asks for. Not proven on a board: no test
-      -- here enters a copy of an amplify creature or one a continuous effect
-      -- retyped, so this is the right door rather than a demonstrated behaviour.
+      -- AMPLIFY'S CREATURE TYPES are the ENTERING object's own, off its CR 613
+      -- projection (Projection.withCharacteristicsOf) rather than off the
+      -- printed face, which is what rule 702.38a's "with it" asks for. Not
+      -- proven on a board: no test here enters a copy of an amplify creature or
+      -- one a continuous effect retyped, so this is the right door rather than
+      -- a demonstrated behaviour.
       --
       -- Through `reveal`, CR 701.20a's own funnel, so every shown card reaches the
       -- public log -- OrTapped's reveal road, and a reveal is not a cost
@@ -1638,7 +1639,7 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- The counters go through addEnteringCounters, so CR 614.16 reaches them in
       -- the entry's own CR 616.1 pool exactly as it reaches devour's.
-      EntryRewrite.Amplify n -> do
+      EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber criterion n) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         case Projection.controllerOf oid gs of
@@ -1648,8 +1649,7 @@ apply settle batch applied batchPrevented candidate event =
           -- guessing whose hand "your hand" means, and so places no counters.
           Nothing -> pure (Just event)
           Just controller -> do
-            let types = Set.filter Subtype.Engine.isCreatureType (Projection.subtypesOf oid gs)
-                offered = Replacement.amplifiableFromHand controller types gs
+            let offered = Replacement.revealableFromHand controller oid criterion gs
             chosen <-
               -- Where the rules leave nothing to ask, don't prompt: with no
               -- candidate the empty set is the only answer. ONE candidate is
@@ -1661,7 +1661,7 @@ apply settle batch applied batchPrevented candidate event =
                   answer <- Game.choose (Prompt.ChooseAnyNumber (Decide.deciderFor controller gs) controller oid AnyNumberOf.ToReveal offered Nothing Seq.empty)
                   -- FILTERED, NOT TRUSTED (#222): an answer naming a card that
                   -- was never offered would otherwise buy counters with a card
-                  -- sharing no creature type, or with a card in another hand.
+                  -- the criterion refuses, or with a card in another hand.
                   pure (Set.intersection answer (Set.fromList offered))
             Monad.mapM_ (Reveal.reveal RevealCause.Ordinary controller) (Set.toAscList chosen)
             -- "N +1/+1 counters for each card revealed this way": the multiplier
@@ -2273,7 +2273,7 @@ apply settle batch applied batchPrevented candidate event =
               -- earlier snapshot: an entry replacement applied before this one
               -- can have moved a card (CR 614.13), and the offer must be what the
               -- player actually holds as the choice is made.
-              let candidates = Replacement.revealableFromHand controller filter_ gs
+              let candidates = Replacement.revealableFromHand controller oid filter_ gs
               answer <- case NonEmpty.nonEmpty candidates of
                 -- Holding nothing that matches, declining is the only legal
                 -- answer -- a forced selection rather than an elision of options
@@ -2295,7 +2295,7 @@ apply settle batch applied batchPrevented candidate event =
             -- controls offered beside the hand, on the same prompt and posture.
             -- A beheld permanent is only chosen, so nothing is logged for it.
             EntryPrice.Behold filter_ -> do
-              let candidates = Replacement.beholdableOnEntry controller filter_ gs
+              let candidates = Replacement.beholdableOnEntry controller oid filter_ gs
               answer <- case NonEmpty.nonEmpty candidates of
                 Nothing -> pure Nothing
                 Just offered -> Game.choose (Prompt.ChooseRevealOnEntry (Decide.deciderFor controller gs) controller oid offered)

@@ -15,6 +15,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.OrTapped as OrTapped
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.Quantity as Quantity
+import qualified Parun.Codec.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Codec.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Codec.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Codec.WithCounters as WithCounters
@@ -59,7 +60,7 @@ codec abilityCodec effectCodec =
       -- "value" key, and the payload is that keyword's carried through.
       Arm.optionalPayload "Bloodthirst" Common.natural EntryRewrite.Bloodthirst (\x -> case x of EntryRewrite.Bloodthirst y -> Just y; _ -> Nothing),
       Arm.payload "Tribute" Common.natural EntryRewrite.Tribute (\x -> case x of EntryRewrite.Tribute y -> Just y; _ -> Nothing),
-      Arm.payload "Amplify" Common.natural EntryRewrite.Amplify (\x -> case x of EntryRewrite.Amplify y -> Just y; _ -> Nothing),
+      Arm.payload "RevealAnyNumber" RevealAnyNumber.codec EntryRewrite.RevealAnyNumber (\x -> case x of EntryRewrite.RevealAnyNumber y -> Just y; _ -> Nothing),
       Arm.payload "Compleated" Common.natural EntryRewrite.Compleated (\x -> case x of EntryRewrite.Compleated y -> Just y; _ -> Nothing),
       Arm.nullary "Tapped" (EntryRewrite.EntersTapState TapState.Tapped),
       Arm.nullary "Untapped" (EntryRewrite.EntersTapState TapState.Untapped),
@@ -97,7 +98,7 @@ tagOf x = case x of
   EntryRewrite.ModularSunburst {} -> "ModularSunburst"
   EntryRewrite.Bloodthirst {} -> "Bloodthirst"
   EntryRewrite.Tribute {} -> "Tribute"
-  EntryRewrite.Amplify {} -> "Amplify"
+  EntryRewrite.RevealAnyNumber {} -> "RevealAnyNumber"
   EntryRewrite.Compleated {} -> "Compleated"
   EntryRewrite.EntersTapState TapState.Tapped -> "Tapped"
   EntryRewrite.EntersTapState TapState.Untapped -> "Untapped"

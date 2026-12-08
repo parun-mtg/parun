@@ -36,6 +36,7 @@ import qualified Parun.ReplacementSpec as ReplacementSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
@@ -63,9 +64,11 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Response as Response
+import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
@@ -1269,7 +1272,7 @@ amplifySpec s _ = Spec.describe s "Amplify (CR 702.38)" $ do
       s
       "amplify 2 held twice mints two rows"
       (Keyword.Engine.mintedReplacementsFor (Keyword.Amplify 2) 2)
-      (replicate 2 (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.Amplify 2))))
+      (replicate 2 (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber (Filter.Type.Shares Trait.CreatureType Anchor.Source) 2)))))
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do

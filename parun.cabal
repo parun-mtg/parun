@@ -1768,6 +1768,8 @@ library
     Parun.Codec.ReturnWatch
     Parun.Codec.ReturnWatchSpec
     Parun.Codec.Reveal
+    Parun.Codec.RevealAnyNumber
+    Parun.Codec.RevealAnyNumberSpec
     Parun.Codec.RevealCause
     Parun.Codec.RevealCauseSpec
     Parun.Codec.Revealed
@@ -3630,6 +3632,7 @@ library
     Parun.Types.ReturnPermanents
     Parun.Types.ReturnWatch
     Parun.Types.Reveal
+    Parun.Types.RevealAnyNumber
     Parun.Types.RevealCause
     Parun.Types.Revealed
     Parun.Types.RevealedThisWay

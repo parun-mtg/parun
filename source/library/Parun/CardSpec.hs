@@ -505,6 +505,7 @@ import qualified Parun.Types.ReselectAttack as ReselectAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollDie as RollDie
@@ -4942,7 +4943,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- is a Quantity and so reaches Filters the way withCountersFilters' do.
   EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber f kind each _) -> unframed [f] <> concatMap counterKindFilters (Maybe.maybeToList kind) <> quantityFilters each
   EntryRewrite.SacrificeToEnter (SacrificeToEnter.MkSacrificeToEnter _ f) -> unframed [f]
-  EntryRewrite.Amplify _ -> []
+  EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber f _) -> unframed [f]
   -- CR 614.1c's as-enters effects hold no Filter of their own; the ones inside
   -- them are reached as ordinary effect filters, through cardResolutionEffects.
   EntryRewrite.RunEffects _ -> []
