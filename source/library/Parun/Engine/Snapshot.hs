@@ -59,14 +59,19 @@ data Snapshot = MkSnapshot
 -- The snapshot of `gs` over a board, off-battlefield map and grant list the
 -- caller already took of that same `gs`.
 given :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> Snapshot
-given pcs offBoard_ grants_ gs =
-  let fresh = Projection.viewsOf gs
+given pcs offBoard_ grants_ gs = givenSettled (Projection.settleOf gs) pcs offBoard_ grants_ gs
+
+-- `given` over a settle of the same `gs`, which its fresh views and player
+-- rows share (CR 611.3a's "as long as" answers settled once per state).
+givenSettled :: Projection.Settle -> Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> Snapshot
+givenSettled settled pcs offBoard_ grants_ gs =
+  let fresh = Projection.viewsOfSettled settled gs
       battlefield = Set.toList (GameState.battlefield gs)
       -- One view per projected object, each built when first read and then
       -- shared, so a pool every ability walks (a crew cost's) builds each
       -- view once per enumeration rather than once per ability (#6483).
       viewed = Map.Lazy.fromSet (\oid -> Projection.viewOfObjectGiven pcs grants_ oid gs) (Map.keysSet pcs)
-      printed = PlayerEffect.printedRows gs
+      printed = PlayerEffect.printedRowsSettled settled gs
    in MkSnapshot
         { projected = pcs,
           offBoard = offBoard_,
@@ -81,12 +86,17 @@ given pcs offBoard_ grants_ gs =
 -- The whole board projected at once: for a caller about to ask about most of
 -- the battlefield.
 whole :: GameState.GameState -> Snapshot
-whole gs = let (pcs, offBoard_) = Projection.projectBoard gs in given pcs offBoard_ (Projection.controlGrants gs) gs
+whole gs =
+  let settled = Projection.settleOf gs
+      (pcs, offBoard_) = Projection.projectBoardSettled settled gs
+   in givenSettled settled pcs offBoard_ (Projection.controlGrants gs) gs
 
 -- Each object projected only when asked about: for a caller asking about one
 -- object, where projecting the rest would be waste.
 onDemand :: GameState.GameState -> Snapshot
-onDemand gs = given Map.empty (Projection.projectOffBoard gs) (Projection.controlGrants gs) gs
+onDemand gs =
+  let settled = Projection.settleOf gs
+   in givenSettled settled Map.empty (snd (Projection.projectBoardSettled settled gs)) (Projection.controlGrants gs) gs
 
 -- `pid`'s CR 613.10 / 613.11 player rows off the snapshot of `gs`, gathered on
 -- the spot for a player it does not list.

@@ -4703,10 +4703,11 @@ lifeTotalOf pid gs = case Map.lookup pid (GameState.players gs) of
 -- the cost's own half alone; `canPayReading` asks the latter's the same way.
 canPaySomeCompletion :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 canPaySomeCompletion slots subject spending pid oid total_ substitute cost gs =
-  let (pcs, offBoard) = Projection.projectBoard gs
+  let settled = Projection.settleOf gs
+      (pcs, offBoard) = Projection.projectBoardSettled settled gs
       grants = Projection.controlGrants gs
       sources = supplyManaSourcesGiven (manaActivationsFor grants (ActivationProhibition.gathered gs) (PlayerEffect.applying pid gs) pcs offBoard pid gs) grants pcs offBoard pid gs
-   in canPaySomeCompletionGiven slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses sources) pid subject gs) sources (Snapshot.given pcs offBoard grants gs) pid oid total_ substitute cost gs
+   in canPaySomeCompletionGiven slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses sources) pid subject gs) sources (Snapshot.givenSettled settled pcs offBoard grants gs) pid oid total_ substitute cost gs
 
 -- CR 116.2c / 119.4: the life `pid` may pay for mana right now, off the same list
 -- at priority (Action.legalActions) and in a payment (`payManaWindowThen`).
