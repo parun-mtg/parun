@@ -3022,7 +3022,7 @@ protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Irid
 -- are Akroma, Angel of Wrath Avatar's, two branches of a random group, and
 -- Eight-and-a-Half-Tails Avatar's five, one drawn at random.
 protectionListed :: Set.Set CardName.CardName
-protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Blood Baron of Vizkopa", "Council Guardian", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Mirran Crusader", "Paladin en-Vec", "Phyrexian Crusader", "Sword of Feast and Famine", "Sword of Forge and Frontier", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
+protectionListed = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma, Angel of Fury", "Akroma, Angel of Wrath Avatar", "Akroma's Memorial", "Animar, Soul of Elements", "Blood Baron of Vizkopa", "Council Guardian", "Eight-and-a-Half-Tails Avatar", "Great Sable Stag", "Mirran Crusader", "Paladin en-Vec", "Phyrexian Crusader", "Sword of Body and Mind", "Sword of Feast and Famine", "Sword of Forge and Frontier", "Sword of Light and Shadow", "Sword of Once and Future", "Sword of War and Peace", "Sword of Wealth and Power", "Ureni, the Song Unending"])
 
 -- The qualities of each protection group a face prints: its own keywords, each
 -- static ability's grants, and every grant its resolution effects make.
