@@ -25,16 +25,36 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1731533236,
-        "narHash": "sha256-l0KFg5HjrsfsO/JpG+r7fRrqm12kzFHyUHqHCVpMMbI=",
+        "lastModified": 1794427683,
+        "narHash": "sha256-o7ey9gEilsxaifqJWnBDlYSKbNWYQYtKwDyXeZU2kaU=",
         "owner": "numtide",
         "repo": "flake-utils",
-        "rev": "11707dc2f618dd54ca8739b309ec4fc024de578b",
+        "rev": "cd489559845d81f673a12885576016c65cbe9363",
         "type": "github"
       },
       "original": {
         "owner": "numtide",
         "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "ghc-int-native-nix": {
+      "inputs": {
+        "ghc-wasm-meta": [
+          "ghc-wasm-meta"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796728165,
+        "narHash": "sha256-5ZXxhXQxNI09VnwZKa++lB0bPTwkZnxtCLIEe6LsHOw=",
+        "owner": "tfausak",
+        "repo": "ghc-int-native-nix",
+        "rev": "9486f4bb630148db08996b091328ac5dffbf4a03",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tfausak",
+        "repo": "ghc-int-native-nix",
         "type": "github"
       }
     },
@@ -46,11 +66,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1791804790,
-        "narHash": "sha256-Bi4vIdDi1kp21EwXoYOQJQZFvETRhPBC2QIFdu8A5K8=",
+        "lastModified": 1796598245,
+        "narHash": "sha256-dIRqkqTXK8Ze0JA/GzIT348/ArVJ8VYESeIcBpU90j4=",
         "owner": "haskell-wasm",
         "repo": "ghc-wasm-meta",
-        "rev": "8079eb96bbc63823d99ad8acaff0765532625474",
+        "rev": "6900cbe85411a6ee8a0b39b6696f224356b1f134",
         "type": "github"
       },
       "original": {
@@ -78,17 +98,18 @@
     "root": {
       "inputs": {
         "cabal-gild": "cabal-gild",
+        "ghc-int-native-nix": "ghc-int-native-nix",
         "ghc-wasm-meta": "ghc-wasm-meta",
         "nixpkgs": "nixpkgs"
       }
     },
     "systems": {
       "locked": {
-        "lastModified": 1681028828,
-        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "lastModified": 1791244623,
+        "narHash": "sha256-uuanbkFk8a313Zfrxdcz8Us/yQtaxNnKJtX8v0ZPpd8=",
         "owner": "nix-systems",
         "repo": "default",
-        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "rev": "d36eeed142f88b5a636f2e3856a53c61654cf29b",
         "type": "github"
       },
       "original": {
