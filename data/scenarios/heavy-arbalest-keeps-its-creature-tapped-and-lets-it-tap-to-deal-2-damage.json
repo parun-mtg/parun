@@ -1,0 +1,109 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "stuck",
+            "tapped": true
+          },
+          {
+            "attached": "stuck",
+            "card": "Heavy Arbalest",
+            "label": "arb1"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "free",
+            "tapped": true
+          },
+          {
+            "card": "Hill Giant",
+            "label": "shooter",
+            "ready": true
+          },
+          {
+            "attached": "shooter",
+            "card": "Heavy Arbalest",
+            "label": "arb2"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "Untap"
+  },
+  "description": "CR 502.3, 613.1f, 602.2: Heavy Arbalest's equipped creature does not untap and has a tap ability dealing 2 damage to any target",
+  "note": "The equipped Bears stay tapped through the untap step while the unequipped one untaps; a third equipped creature that is untapped shoots bob for 2.",
+  "timeline": [
+    {
+      "check": {
+        "Tapped": {
+          "object": "$stuck",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$free",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$shooter",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$shooter",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
