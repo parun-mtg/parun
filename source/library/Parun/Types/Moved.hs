@@ -78,6 +78,11 @@ data Moved = MkMoved
     -- resolving spell or ability (Tamiyo, Collector of Tales'
     -- ruling of 2019-05-03).
     causedBy :: Maybe Cause.Cause,
+    -- | CR 701.8a / 614.6: this move is a destruction, the permanent going to
+    -- its owner's graveyard from the battlefield (Scratch.destroying). False
+    -- for a sacrifice, a CR 704.5 put-into-graveyard and a destruction a
+    -- replacement sent elsewhere.
+    destroyed :: Bool,
     -- | CR 608.2i: the leading arrival as it stood once the move finished,
     -- which `characteristics`, the departing object's, is not (CR 707.5's copy
     -- entering). Nothing where it no longer existed, and on a hand-built event.
@@ -92,7 +97,7 @@ data Moved = MkMoved
 -- | The ordinary move: one departure, one arrival, no CR 713.8 split. Every
 -- construction site but Parun.Engine.Event's zone-change funnel uses this.
 moved :: ZoneChange.ZoneChange -> ProjectedCharacteristics.ProjectedCharacteristics -> Moved
-moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, revealed = False, seenArriving = False, causedBy = Nothing, arrived = Nothing, whileActivating = []}
+moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, revealed = False, seenArriving = False, causedBy = Nothing, destroyed = False, arrived = Nothing, whileActivating = []}
 
 -- | CR 400.7e's "the new object it became", in the plural CR 713.8c asks for:
 -- every incarnation this move minted, first arrival first. A singleton for every

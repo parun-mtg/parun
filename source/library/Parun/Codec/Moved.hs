@@ -37,6 +37,8 @@ codec = Fields.object $ do
   seenArriving <- Fields.defaulted "seenArriving" False Common.boolean Moved.seenArriving
   -- Defaulted for the same reason: only a move an effect made sets it.
   causedBy <- Fields.defaulted "causedBy" Nothing (Common.maybe Cause.codec) Moved.causedBy
+  -- Defaulted for the same reason: only a destruction sets it.
+  destroyed <- Fields.defaulted "destroyed" False Common.boolean Moved.destroyed
   -- Defaulted for the same reason: a hand-built event leaves it unset.
   arrived <- Fields.defaulted "arrived" Nothing (Common.maybe ObjectSnapshot.codec) Moved.arrived
   -- Defaulted for the same reason: only a move made while an ability is
@@ -52,6 +54,7 @@ codec = Fields.object $ do
         Moved.revealed = revealed,
         Moved.seenArriving = seenArriving,
         Moved.causedBy = causedBy,
+        Moved.destroyed = destroyed,
         Moved.arrived = arrived,
         Moved.whileActivating = whileActivating
       }

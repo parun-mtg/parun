@@ -780,6 +780,7 @@ eventShapeNames asking x = case x of
   EventShape.SourceDealtDamage _sourceDealtDamage -> history asking HistoryRead.Damage
   EventShape.PermanentDealtDamage -> history asking HistoryRead.Damage
   EventShape.Countered _counteringTrigger -> history asking HistoryRead.Counterings
+  EventShape.Destroyed _playerRelation -> history asking HistoryRead.Moves
 
 faceNames :: (Monoid r) => Asking r -> (card -> r) -> Face.Face card -> r
 faceNames asking onCard =

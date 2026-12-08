@@ -39,6 +39,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
+            Moved.destroyed = False,
             Moved.arrived = Nothing,
             Moved.whileActivating = []
           }
@@ -62,6 +63,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
+            Moved.destroyed = False,
             Moved.arrived = Nothing,
             Moved.whileActivating = []
           }
@@ -85,6 +87,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
+            Moved.destroyed = False,
             Moved.arrived = Nothing,
             Moved.whileActivating = []
           }
@@ -108,6 +111,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
+            Moved.destroyed = False,
             Moved.arrived = Nothing,
             Moved.whileActivating = []
           }
@@ -131,6 +135,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = True,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
+            Moved.destroyed = False,
             Moved.arrived = Nothing,
             Moved.whileActivating = []
           }
@@ -154,6 +159,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = True,
             Moved.causedBy = Nothing,
+            Moved.destroyed = False,
             Moved.arrived = Nothing,
             Moved.whileActivating = []
           }
@@ -177,6 +183,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Just (Cause.MkCause (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) (Just KeywordFamily.Champion) Nothing),
+            Moved.destroyed = False,
             Moved.arrived = Nothing,
             Moved.whileActivating = []
           }
@@ -200,6 +207,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
+            Moved.destroyed = False,
             Moved.arrived =
               Just
                 ObjectSnapshot.MkObjectSnapshot
@@ -219,6 +227,16 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
           <> ",\"otherArrivals\":[],\"arrived\":{\"object\":2,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":1,\"owner\":0,\"zone\":\"Battlefield\"}}"
+      )
+  -- CR 701.8a's destruction, the one shape the defaulted key appears in.
+  Spec.it s "MkMoved, CR 701.8a's destruction" $
+    Common.assertCodec
+      s
+      Moved.codec
+      ((Moved.moved (ZoneChange.MkZoneChange (ObjectId.MkObjectId 1) (ObjectId.MkObjectId 2) Zone.Battlefield Zone.Graveyard) ProjectedCharacteristicsSpec.testCharacteristics) {Moved.destroyed = True})
+      ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Battlefield\",\"to\":\"Graveyard\"},\"characteristics\":"
+          <> ProjectedCharacteristicsSpec.testCharacteristicsJson
+          <> ",\"otherArrivals\":[],\"destroyed\":true}"
       )
   -- CR 602.2's activation under way, the one shape the defaulted key appears
   -- in: Market Gnome exiled to pay a craft cost.

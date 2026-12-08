@@ -104,4 +104,11 @@ spec s = Spec.describe s "Parun.Codec.EventShape" $ do
       (EventShape.codec Keyword.codec)
       (EventShape.Countered CounteringTrigger.MkCounteringTrigger {CounteringTrigger.countered = CounteredKind.Spell, CounteringTrigger.counterer = PlayerRelation.Opponent, CounteringTrigger.caster = PlayerRelation.You})
       " {\"type\":\"Countered\",\"value\":{\"counterer\":\"Opponent\",\"caster\":\"You\"}} "
+  -- CR 701.8a: Cobra Trap's destruction by an opponent's spell or ability.
+  Spec.it s "Destroyed" $
+    Common.assertCodec
+      s
+      (EventShape.codec Keyword.codec)
+      (EventShape.Destroyed PlayerRelation.Opponent)
+      " {\"type\":\"Destroyed\",\"value\":\"Opponent\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s (EventShape.codec Keyword.codec)

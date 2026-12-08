@@ -312,6 +312,7 @@ withoutAnnouncement before entry between closed =
         substituting <- mapOf (Scratch.substituting . GameState.scratch)
         spentReplacements <- one (Scratch.spentReplacements . GameState.scratch)
         activating <- one (Scratch.activating . GameState.scratch)
+        destroying <- one (Scratch.destroying . GameState.scratch)
         casting <- one (Scratch.casting . GameState.scratch)
         -- Written only once a reversal is over, which no announcement spans.
         undone <- one (Bookkeeping.undone . GameState.bookkeeping)
@@ -379,6 +380,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.arrivals = arrivals,
                     Scratch.payingOnResolution = payingOnResolution,
                     Scratch.causing = causing,
+                    Scratch.destroying = destroying,
                     Scratch.contested = contested,
                     Scratch.ambientAmounts = ambientAmounts,
                     Scratch.enteringBeside = enteringBeside,

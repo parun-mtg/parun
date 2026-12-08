@@ -3462,6 +3462,7 @@ zoneAccess over criterion =
           EventShape.SourceDealtDamage _ -> seeingEverything
           EventShape.PermanentDealtDamage -> seeingEverything
           EventShape.Countered _ -> mempty
+          EventShape.Destroyed _ -> moves Zone.Battlefield
         Scope.OverPlayers _
           | asksNothing criterion -> mempty
         _ -> seeingEverything
