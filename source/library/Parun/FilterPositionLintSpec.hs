@@ -2815,6 +2815,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Alpha Brawl", 2), -- its two loops' objects, relative to the target's controller
         ("Mutiny", 1), -- its second target slot, Bioshift's shape
         ("Bonfire of the Damned", 1), -- its damage's object, Flame Wave's sentence
+        ("Lavalanche", 1), -- its damage's object, Bonfire of the Damned's sentence
         ("Searing Blaze", 1) -- its second target slot, Huntmaster of the Fells's shape
       ]
     -- The REJECTING direction, hand-built for the reason every sibling lint's is:
