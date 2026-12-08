@@ -63,6 +63,9 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.CounteredKind as CounteredKind
+import qualified Parun.Types.Countering as Countering
+import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.DamageEvent as DamageEvent
@@ -115,6 +118,7 @@ import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TappedForMana as TappedForMana
+import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TypeLine as TypeLine
@@ -898,6 +902,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
+    EventShape.Countered {} -> Nothing
   -- CR 120.1 / 608.2i: the source as it dealt the damage, off the event's
   -- deal-time riders, so a creature that has since died or changed hands still
   -- counts under the player who controlled it then (Excess's ruling,
@@ -933,6 +938,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
     EventShape.TurnedFaceUp -> Nothing
+    EventShape.Countered {} -> Nothing
   -- CR 615.13's record names two ids, a recipient and an amount, and snapshots no
   -- characteristics, so there is nothing for a Filter to look at.
   GameEvent.DamagePrevented {} -> Nothing
@@ -986,6 +992,7 @@ snapshotView viewOf context gs shape event = case event of
           EventShape.TurnedFaceUp -> Nothing
           EventShape.SourceDealtDamage {} -> Nothing
           EventShape.PermanentDealtDamage -> Nothing
+          EventShape.Countered {} -> Nothing
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
@@ -1027,17 +1034,20 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
+    EventShape.Countered {} -> Nothing
   GameEvent.BecameBlocking {} -> Nothing
   GameEvent.BlocksDeclared {} -> Nothing
   GameEvent.AttackerBlocked {} -> Nothing
   GameEvent.AttackerUnblocked _ -> Nothing
-  -- A countering (CR 701.6a) does move the spell, but this event is not that
-  -- move: Event.counter records a Moved event alongside this one, and matching
-  -- both would count one countering twice. It carries no snapshot either.
-  -- Becomes a real view the day an EventShape names countering (#162).
-  GameEvent.SpellCountered _ -> Nothing
-  -- The sibling has no Moved event beside it either, CR 701.6a removing the
-  -- ability from the stack rather than moving it, and carries no snapshot for the same reason.
+  -- CR 701.6a / 608.2h: the countered spell as it last existed, off the
+  -- record its zone change files under its id, under EventShape.Countered
+  -- alone; the Moved event beside this one answers the zone shapes.
+  -- data/scenarios/summoning-trap proves it.
+  GameEvent.SpellCountered _ -> counteredView viewOf context gs shape event
+  -- Unprinted: a look-back over countered abilities (Scryfall `o:"was
+  -- countered"`, 2026-12-08, Summoning Trap alone); Parun.EffectLintSpec's
+  -- "no card writes a look-back over countered abilities" keeps it out of
+  -- card data.
   GameEvent.AbilityCountered _ -> Nothing
   GameEvent.HalfUnlocked {} -> Nothing
   -- CR 708.7 / 608.2i: the permanent as it is or last was, controlled by the
@@ -1058,6 +1068,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.Sacrificed -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
+    EventShape.Countered {} -> Nothing
   GameEvent.PermanentActed _ -> Nothing
   GameEvent.Transformed {} -> Nothing
   GameEvent.BecameDesignated {} -> Nothing
@@ -1083,6 +1094,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
+    EventShape.Countered {} -> Nothing
   GameEvent.AbilityTriggered {} -> Nothing
   GameEvent.AbilityActivated _ -> Nothing
   GameEvent.LifeLost {} -> Nothing
@@ -1117,6 +1129,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
+    EventShape.Countered {} -> Nothing
   -- CR 122.1's counters on a player name no object.
   GameEvent.PlayerCountersPut {} -> Nothing
   -- CR 122 / 608.2i: the placement's arm above run backwards -- the object as
@@ -1142,6 +1155,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
+    EventShape.Countered {} -> Nothing
   -- A control change names two players and one object by id, snapshots no
   -- characteristics, and no EventShape names it.
   GameEvent.ControlChanged {} -> Nothing
@@ -1232,6 +1246,38 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
+    EventShape.Countered {} -> Nothing
+
+-- CR 701.6a: snapshotView's countered-spell arm, the spell as it last existed
+-- where `countering` admits the event.
+counteredView :: ViewOf -> Filter.Context -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> GameEvent.GameEvent -> Maybe Filter.View
+counteredView viewOf context gs shape event = case shape of
+  EventShape.Countered trigger -> countering (Game.teams gs) (Filter.perspective context) trigger event >>= orLastKnown viewOf gs . Countering.countered
+  EventShape.MovedBetween {} -> Nothing
+  EventShape.MovedFrom {} -> Nothing
+  EventShape.CardArrivedIn {} -> Nothing
+  EventShape.SpellCast _ -> Nothing
+  EventShape.AttackerDeclared _ -> Nothing
+  EventShape.CountersMoved -> Nothing
+  EventShape.Sacrificed -> Nothing
+  EventShape.TurnedFaceUp -> Nothing
+  EventShape.SourceDealtDamage {} -> Nothing
+  EventShape.PermanentDealtDamage -> Nothing
+
+-- | CR 701.6a: the countering this event records, where it is of the kind
+-- `trigger` names, by a spell or ability a player it relates to `you`
+-- controlled as it countered, of a spell cast by one it relates to `you` (CR
+-- 603.10e). The one judge of a Parun.Types.CounteringTrigger, for
+-- TriggerCondition.Countered and EventShape.Countered alike.
+countering :: Teams.Teams -> Maybe PlayerId.PlayerId -> CounteringTrigger.CounteringTrigger -> GameEvent.GameEvent -> Maybe Countering.Countering
+countering teams you (CounteringTrigger.MkCounteringTrigger kind counterer caster) event =
+  let admitted c
+        | PlayerRelation.holdsFor teams counterer you (Just (Countering.controller c)) && PlayerRelation.holdsFor teams caster you (Countering.caster c) = Just c
+        | otherwise = Nothing
+   in case (kind, event) of
+        (CounteredKind.Spell, GameEvent.SpellCountered c) -> admitted c
+        (CounteredKind.Ability, GameEvent.AbilityCountered c) -> admitted c
+        _ -> Nothing
 
 -- CR 120.3 / 608.2i: a damaged permanent as it was dealt this damage, over
 -- `view`, its view as it is or last was: the damageable card types and the
@@ -1267,6 +1313,7 @@ oncePerObject shape = case shape of
   EventShape.CountersMoved -> False
   EventShape.Sacrificed -> False
   EventShape.TurnedFaceUp -> False
+  EventShape.Countered {} -> False
 
 -- CR 110.2 / 608.2i: an arrival under the controller it entered under, so
 -- "entered the battlefield under your control this turn" still counts one

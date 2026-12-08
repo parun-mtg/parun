@@ -32,6 +32,8 @@ data HistoryRead
     Convokes
   | -- | Counters put on or removed from objects and players (CR 122).
     CounterMoves
+  | -- | Spells and abilities countered (CR 701.6a).
+    Counterings
   | -- | Vehicles crewed, and creatures crewing them (CR 702.122a).
     Crews
   | -- | Crimes committed (CR 700.13).

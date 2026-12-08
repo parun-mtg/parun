@@ -6,6 +6,7 @@ import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.AttackWindow as AttackWindow
 import qualified Parun.Codec.CardArrivedIn as CardArrivedIn
 import qualified Parun.Codec.CastWindow as CastWindow
+import qualified Parun.Codec.CounteringTrigger as CounteringTrigger
 import qualified Parun.Codec.MovedBetween as MovedBetween
 import qualified Parun.Codec.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Codec.Zone as Zone
@@ -29,7 +30,8 @@ codec keywordCodec =
       Arm.nullary "Sacrificed" EventShape.Sacrificed,
       Arm.nullary "TurnedFaceUp" EventShape.TurnedFaceUp,
       Arm.payload "SourceDealtDamage" (SourceDealtDamage.codec keywordCodec) EventShape.SourceDealtDamage (\x -> case x of EventShape.SourceDealtDamage y -> Just y; _ -> Nothing),
-      Arm.nullary "PermanentDealtDamage" EventShape.PermanentDealtDamage
+      Arm.nullary "PermanentDealtDamage" EventShape.PermanentDealtDamage,
+      Arm.payload "Countered" CounteringTrigger.codec EventShape.Countered (\x -> case x of EventShape.Countered y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: EventShape.EventShape keyword -> String
@@ -44,3 +46,4 @@ tagOf x = case x of
   EventShape.TurnedFaceUp -> "TurnedFaceUp"
   EventShape.SourceDealtDamage {} -> "SourceDealtDamage"
   EventShape.PermanentDealtDamage -> "PermanentDealtDamage"
+  EventShape.Countered {} -> "Countered"

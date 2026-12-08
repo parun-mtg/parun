@@ -5,6 +5,7 @@ module Parun.Types.EventShape where
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.Zone as Zone
@@ -17,7 +18,8 @@ import qualified Parun.Types.Zone as Zone
 --
 -- Only the zone changes, GameEvent.LeftTheGame, the cast, the attacker
 -- declaration, the counter placement and removal, the sacrifice, the turn face
--- up, combat damage dealt by a source and damage to a permanent have a shape:
+-- up, combat damage dealt by a source, damage to a permanent and the countering
+-- have a shape:
 -- every other GameEvent constructor is recorded in the log with no EventShape
 -- arm, so a count cannot fold over any of them (#162).
 --
@@ -105,4 +107,9 @@ data EventShape keyword
     -- permanent a member once (Rith, Liberated Primeval's "a creature or
     -- planeswalker an opponent controlled was dealt excess damage").
     PermanentDealtDamage
+  | -- | CR 701.6a / 608.2i: a spell was countered, each member the spell as
+    -- it last existed, the payload judging the counterer's controller and the
+    -- caster against CR 109.5's "you" as TriggerCondition.Countered does
+    -- (Summoning Trap).
+    Countered CounteringTrigger.CounteringTrigger
   deriving (Eq, Ord, Show)

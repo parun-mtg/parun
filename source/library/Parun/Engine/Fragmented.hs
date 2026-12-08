@@ -578,6 +578,7 @@ records reading event = case reading of
   HistoryRead.CoinFlips -> coinFlipped event
   HistoryRead.Convokes -> convoked event
   HistoryRead.CounterMoves -> countersMoved event
+  HistoryRead.Counterings -> spellOrAbilityCountered event
   HistoryRead.Crews -> crewed event
   HistoryRead.Crimes -> Maybe.isJust (Game.criminal event)
   HistoryRead.Damage -> dealtDamage event
@@ -684,6 +685,12 @@ convoked event = case event of
 turnedFaceUp :: GameEvent.GameEvent -> Bool
 turnedFaceUp event = case event of
   GameEvent.TurnedFaceUp {} -> True
+  _ -> False
+
+spellOrAbilityCountered :: GameEvent.GameEvent -> Bool
+spellOrAbilityCountered event = case event of
+  GameEvent.SpellCountered {} -> True
+  GameEvent.AbilityCountered {} -> True
   _ -> False
 
 sacrificed :: GameEvent.GameEvent -> Bool

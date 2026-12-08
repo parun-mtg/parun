@@ -11,6 +11,8 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.CounteredKind as CounteredKind
+import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.EventShape as EventShape
@@ -95,4 +97,11 @@ spec s = Spec.describe s "Parun.Codec.EventShape" $ do
       (EventShape.codec Keyword.codec)
       EventShape.PermanentDealtDamage
       " {\"type\":\"PermanentDealtDamage\"} "
+  -- CR 701.6a: Summoning Trap's spell, the defaulted kind left out.
+  Spec.it s "Countered" $
+    Common.assertCodec
+      s
+      (EventShape.codec Keyword.codec)
+      (EventShape.Countered CounteringTrigger.MkCounteringTrigger {CounteringTrigger.countered = CounteredKind.Spell, CounteringTrigger.counterer = PlayerRelation.Opponent, CounteringTrigger.caster = PlayerRelation.You})
+      " {\"type\":\"Countered\",\"value\":{\"counterer\":\"Opponent\",\"caster\":\"You\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s (EventShape.codec Keyword.codec)
