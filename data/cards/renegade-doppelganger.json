@@ -68,7 +68,6 @@
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
-                          "exceptions": [],
                           "original": {
                             "type": "OfObject",
                             "value": {

@@ -137,7 +137,6 @@
                 "type": "Activated",
                 "value": {
                   "cost": {
-                    "components": [],
                     "mana": [
                       {
                         "type": "OfType",

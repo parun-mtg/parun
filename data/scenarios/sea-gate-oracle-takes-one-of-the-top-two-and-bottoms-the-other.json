@@ -49,7 +49,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.6a, 701.20: when Sea Gate Oracle enters, alice looks at her top two cards, puts the one she picks into her hand and the other on the bottom",
+  "description": "CR 603.6a: when Sea Gate Oracle enters, alice looks at her top two cards, puts the one she picks into her hand and the other on the bottom",
   "timeline": [
     {
       "turn": 1,

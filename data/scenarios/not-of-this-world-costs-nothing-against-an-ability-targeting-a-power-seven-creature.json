@@ -68,7 +68,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 118.9, 601.2f: aimed at bob's ability that targets Colossus of Sardia (power 9), Not of This World costs {7} less, so alice casts it with an empty pool and counters it",
+  "description": "CR 601.2f: aimed at bob's ability that targets Colossus of Sardia (power 9), Not of This World costs {7} less, so alice casts it with an empty pool and counters it",
   "timeline": [
     {
       "turn": 1,
