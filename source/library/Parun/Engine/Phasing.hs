@@ -122,6 +122,7 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prohibition as Prohibition
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.ReturnEnding as ReturnEnding
@@ -235,12 +236,15 @@ recordActs action oids gs = List.foldl' (\g oid -> Event.recordEvent (GameEvent.
 -- redundant, which is why membership answers this rather than the count the
 -- projection carries.
 --
--- Ascending, so the writes are deterministic.
+-- Ascending, so the writes are deterministic. One gather and one grant walk for
+-- the whole battlefield rather than one per permanent; see #11568.
 phasingOut :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 phasingOut pid gs =
-  let mine oid =
-        Projection.hasKeyword Keyword.Phasing oid gs
-          && Projection.controllerOf oid gs == Just pid
+  let projected = Projection.projectFrom (Projection.gather gs)
+      grants = Projection.controlGrants gs
+      mine oid =
+        Map.member Keyword.Phasing (PC.keywords (projected oid gs))
+          && Projection.controllerOfGiven grants oid gs == Just pid
    in filter mine (Set.toAscList (GameState.battlefield gs))
 
 -- CR 702.26g: `hosts`, plus every Aura or Equipment attached to one of them,

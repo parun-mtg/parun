@@ -6183,8 +6183,12 @@ shownBoard oid gs = case Game.lookupObject oid gs of
 -- | One object as it stands on this board, through the projection; Nothing
 -- where it does not exist.
 objectSnapshot :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectSnapshot.ObjectSnapshot
-objectSnapshot oid gs =
-  let pc = project oid gs
+objectSnapshot oid gs = objectSnapshotFrom (gather gs) oid gs
+
+-- objectSnapshot against a gather of the same `gs` the caller already took.
+objectSnapshotFrom :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectSnapshot.ObjectSnapshot
+objectSnapshotFrom cands oid gs =
+  let pc = projectFrom cands oid gs
    in fmap
         ( \o ->
             ObjectSnapshot.MkObjectSnapshot
@@ -7481,6 +7485,10 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
     -- same projection as CR 306.5b's, and lost the same way.
     <> Saga.entryReplacementsOf pc
 
+-- One row replacementsAffecting answers: whether its CR 611.3a clause holds,
+-- and its source, provenance and effect.
+type AffectingRow = (Bool, (ObjectId.ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))))
+
 -- CR 614.1: every replacement effect active on the battlefield -- plus the
 -- emblems and vanguard cards CR 113.6p keeps working in the command zone, see the walk -- PAIRED
 -- WITH ITS SOURCE, since a ControllerRelation pattern (CR 109.5's "you") is
@@ -7530,7 +7538,7 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
 -- No face is looked up here any more: each of those four readers falls back to
 -- the printed face on its own, and an object that has none answers False from
 -- inside them rather than from a guard around the lot.
-replacementsAffecting :: GameState.GameState -> [(Bool, (ObjectId.ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))))]
+replacementsAffecting :: GameState.GameState -> [AffectingRow]
 replacementsAffecting gs =
   let onBattlefield = Set.toList (GameState.battlefield gs)
       -- CR 122.1c's pair, CR 122.1h's row and CR 122.1d's row are minted from
