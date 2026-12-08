@@ -456,9 +456,16 @@ preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 -- and devour's alike (CR 702.82a), so Wood Elemental's "the number of Forests
 -- sacrificed as it entered" counts a Forest Jund's granted devour ate. A group
 -- of DEPARTURES (CR 400.7), so its Scope.OverBound count reads each one's CR
--- 608.2h last known information. Stamped by Parun.Engine.Event's
--- EntryRewrite.SacrificeAnyNumber arm on the entering permanent itself, which
--- is where Parun.Engine.Projection.applyCharacteristicPT reads it.
+-- 608.2h last known information:
+-- data/scenarios/planechase/wood-elemental-under-jund-counts-a-devoured-forest-token-by-last-known-information.json
+-- proves it. Stamped by Parun.Engine.Event's EntryRewrite.SacrificeAnyNumber
+-- arm on the entering permanent itself, which is where
+-- Parun.Engine.Projection.applyCharacteristicPT reads it, the only reader: a
+-- trigger's slot objects are its own, and Parun.AbilitySlotLintSpec's triggered
+-- lint rejects one naming this slot.
+--
+-- Not implemented: a record of the devoured permanents alone, for a trigger to
+-- count by a quality (#11636).
 --
 -- Stamped on the PERMANENT and not on the spell that made it: CR 400.7 mints a
 -- new object on every zone change, so the record belongs to the incarnation
