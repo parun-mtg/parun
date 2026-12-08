@@ -37,6 +37,7 @@ import qualified Parun.Engine.Dice as Dice
 import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Create as Event
+import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Flip as Event
 import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Propose as Event
@@ -153,6 +154,7 @@ import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
@@ -1119,6 +1121,7 @@ runDamageRewriteEffect runSubgame pending = do
       ambient a g = g {GameState.scratch = (GameState.scratch g) {Scratch.ambientAmounts = a}}
       wasSpent = Scratch.spentReplacements (GameState.scratch gs)
       spentOn s g = g {GameState.scratch = (GameState.scratch g) {Scratch.spentReplacements = s}}
+      run = Monad.void (Event.payingOnResolution False (runCarrying runSubgame src (PendingReplacementEffect.controller pending) Map.empty targets (PendingReplacementEffect.effects pending)))
   -- CR 607.5: the effects read the source's links as the abilities it had as
   -- they began, so Olag, Ludevic's Hubris's counters, put after it becomes a
   -- copy, still count the cards exiled with it. data/scenarios/
@@ -1128,7 +1131,15 @@ runDamageRewriteEffect runSubgame pending = do
   State.modify' (substituting (Map.alter (const (PendingReplacementEffect.replaced pending)) src wasSubstituting))
   State.modify' (ambient (maybe id (Map.insert Binding.eventAmount) (PendingReplacementEffect.amount pending) wasAmbient))
   State.modify' (spentOn (Set.union wasSpent (PendingReplacementEffect.spent pending)))
-  Monad.void (Event.payingOnResolution False (runCarrying runSubgame src (PendingReplacementEffect.controller pending) Map.empty targets (PendingReplacementEffect.effects pending)))
+  case PendingReplacementEffect.origin pending of
+    -- CR 702.89a: "destroy this Aura" changes the replaced destruction, so its
+    -- cause destroys the Aura, and nothing does for lethal damage's (Hyena
+    -- Umbra's ruling of 2024-06-07). data/scenarios/cobra-trap's hyena-umbra
+    -- scenarios prove it.
+    PendingOrigin.UmbraArmor -> Event.causedBy (PendingReplacementEffect.replaced pending) (Event.destroy (settleWith runSubgame) Regenerability.Regenerable [src])
+    PendingOrigin.Ordinary -> run
+    PendingOrigin.ZoneChangeRider -> run
+    PendingOrigin.AsTransforms -> run
   State.modify' (spentOn wasSpent)
   State.modify' (ambient wasAmbient)
   State.modify' (substituting wasSubstituting)

@@ -45,7 +45,7 @@ data Scratch = MkScratch
     -- record as their cause. Nothing outside one, and inside a cost's payment outside a
     -- resolution (Parun.Engine.Cost.payComponent).
     causing :: !(Maybe Cause.Cause),
-    -- | CR 701.8a: the permanent whose destruction's graveyard move is under
+    -- | CR 701.8a: the permanent whose destruction's move is under
     -- way (Parun.Engine.Event.Destruction.destroying), which Moved.destroyed
     -- records. Nothing outside one.
     destroying :: !(Maybe ObjectId.ObjectId),

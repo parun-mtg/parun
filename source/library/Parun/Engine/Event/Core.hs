@@ -127,7 +127,6 @@ import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Designation as Designation
-import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.DieRollR as DieRollR
@@ -182,7 +181,6 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PayOffer as PayOffer
@@ -209,7 +207,6 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.ReplacedDestruction as ReplacedDestruction
 import qualified Parun.Types.ReplacementBucket as ReplacementBucket
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
@@ -2794,22 +2791,25 @@ apply settle batch applied batchPrevented candidate event =
       -- which is the whole difference from the two arms above; Replacement.scopes
       -- is what paired them.
       --
-      -- The Aura's destruction is a Destroy effect QUEUED as RunEffects' below
-      -- is, so it runs in the destruction's own event (destroyIn, Sba.checkOnce)
-      -- and Lich's Mirror's reset in the same check contests it as it does
-      -- Crackling Emergence's sacrifice, on that event's board and by its cause
+      -- The Aura's destruction is QUEUED as RunEffects' below is, so it runs in
+      -- the destruction's own event (destroyIn, Sba.checkOnce) and Lich's
+      -- Mirror's reset in the same check contests it as it does Crackling
+      -- Emergence's sacrifice, on that event's board and by its cause
       -- (asPartOf). Through the `destroy` funnel, so rule
       -- 702.89a's own destruction is itself replaceable (a regeneration shield
       -- on the Aura) and CR 400.7's graveyard incarnation is minted as on any
       -- other road. Parun.ScenarioSpec's cr-616-1-lich-s-mirror-*-hyena-umbra-*
-      -- pair proves the contest.
+      -- pair proves the contest. PendingOrigin.UmbraArmor has the drain perform
+      -- it as the replaced destruction's cause, not as the row's (Hyena Umbra's
+      -- ruling of 2024-06-07); data/scenarios/cobra-trap's hyena-umbra
+      -- scenarios prove it.
       --
       -- `consume` is skipped for the shield arm's reason: the row is the Aura's
       -- own static ability, which CandidateId.OfPermanent makes a no-op, and the
       -- Aura leaving the battlefield is what takes the row away.
       DestructionRewrite.UmbraArmor -> do
         State.modify' (\gs -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.damage = 0}) oid (GameState.objects gs)})
-        Entry.queueInstead applied candidate oid (Seq.singleton (Effect.Type.Destroy (Destroy.MkDestroy (ObjectRef.InSlot Binding.triggerSource) Regenerability.Regenerable Nothing Nothing Nothing)))
+        Entry.queueInstead PendingOrigin.UmbraArmor applied candidate oid Seq.empty
         pure Nothing
       -- CR 614.1a / 701.69a: Pyramids' "remove all damage marked on it
       -- instead", and nothing else -- no tap and no removal from combat, which
@@ -2835,7 +2835,7 @@ apply settle batch applied batchPrevented candidate event =
       -- nobody to perform them; the destruction is replaced all the same.
       DestructionRewrite.RunEffects effects -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        Entry.queueInstead applied candidate oid effects
+        Entry.queueInstead PendingOrigin.Ordinary applied candidate oid effects
         pure Nothing
     -- Unreachable: `applies` admits DestructionR only against WouldBeDestroyed.
     (ReplacementEffect.DestructionR _, _) -> pure (Just event)
@@ -2868,7 +2868,7 @@ apply settle batch applied batchPrevented candidate event =
       -- reason. `consume` spends only a resolution's row; a static one is kept.
       UntapRewrite.RunEffects effects -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        Entry.queueInstead applied candidate oid effects
+        Entry.queueInstead PendingOrigin.Ordinary applied candidate oid effects
         pure Nothing
     -- Unreachable: `applies` admits UntapR only against WouldUntap.
     (ReplacementEffect.UntapR _, _) -> pure (Just event)
@@ -5944,9 +5944,9 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                         Moved.revealed = revealedLeaving,
                         Moved.seenArriving = seenArriving,
                         Moved.causedBy = causer,
-                        -- CR 614.6: a destruction a replacement sent elsewhere
-                        -- never happened.
-                        Moved.destroyed = destroying == Just oid && fromZone == Zone.Battlefield && dest == Zone.Graveyard,
+                        -- CR 701.8b / 614.6: wherever a replacement sends it
+                        -- (Rest in Peace's ruling of 2018-03-16).
+                        Moved.destroyed = destroying == Just oid && fromZone == Zone.Battlefield,
                         Moved.arrived = arrivedAs,
                         Moved.whileActivating = underWay
                       }

@@ -1,0 +1,220 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mind Stone",
+            "label": "ms"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "gb"
+          },
+          {
+            "attached": "bgb",
+            "card": "Hyena Umbra",
+            "label": "hu"
+          },
+          {
+            "card": "Forest",
+            "label": "af0"
+          },
+          {
+            "card": "Plains",
+            "label": "ap"
+          },
+          {
+            "card": "Savannah",
+            "label": "sav"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Cobra Trap",
+            "label": "ct"
+          },
+          {
+            "card": "Naturalize",
+            "label": "an"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "bf0"
+          },
+          {
+            "card": "Forest",
+            "label": "bf1"
+          },
+          {
+            "card": "Swamp",
+            "label": "bs"
+          },
+          {
+            "card": "Mountain",
+            "label": "bm"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bgb"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Naturalize",
+            "label": "bn"
+          },
+          {
+            "card": "Doom Blade",
+            "label": "db"
+          },
+          {
+            "card": "Angrath's Rampage",
+            "label": "ar"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "lb"
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Mind Stone",
+            "label": "cms"
+          },
+          {
+            "card": "Forest",
+            "label": "cf0"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 1
+  },
+  "description": "CR 702.89a, 704.5g: Cobra Trap's {G} is refused when its caster's umbra armor Aura was destroyed instead of an opponent's creature dealt lethal damage by that opponent's spell",
+  "note": "Alice's Hyena Umbra enchants bob's Grizzly Bears, a 3/3; bob's Lightning Bolt deals it lethal damage, and the game rules, not the Bolt, destroy the Umbra instead (Hyena Umbra's ruling of 2024-06-07).",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$bm",
+            null
+          ],
+          "object": "$lb",
+          "targets": [
+            "$bgb"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hyena Umbra",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$af0",
+            null
+          ],
+          "object": "$ct"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

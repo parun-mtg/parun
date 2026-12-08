@@ -78,10 +78,10 @@ data Moved = MkMoved
     -- resolving spell or ability (Tamiyo, Collector of Tales'
     -- ruling of 2019-05-03).
     causedBy :: Maybe Cause.Cause,
-    -- | CR 701.8a / 614.6: this move is a destruction, the permanent going to
-    -- its owner's graveyard from the battlefield (Scratch.destroying). False
-    -- for a sacrifice, a CR 704.5 put-into-graveyard and a destruction a
-    -- replacement sent elsewhere.
+    -- | CR 701.8a / 614.6: this move is a destruction, the permanent leaving
+    -- the battlefield for its owner's graveyard or wherever a replacement sends
+    -- it (Scratch.destroying; Rest in Peace's ruling of 2018-03-16). False for
+    -- a sacrifice and a CR 704.5 put-into-graveyard.
     destroyed :: Bool,
     -- | CR 608.2i: the leading arrival as it stood once the move finished,
     -- which `characteristics`, the departing object's, is not (CR 707.5's copy
