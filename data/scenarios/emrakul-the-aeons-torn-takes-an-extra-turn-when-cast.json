@@ -1,0 +1,208 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Wastes",
+            "label": "w1",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w2",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w3",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w4",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w5",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w6",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w7",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w8",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w9",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w10",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w11",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w12",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w13",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w14",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w15",
+            "ready": true
+          }
+        ],
+        "graveyard": [],
+        "hand": [
+          {
+            "card": "Emrakul, the Aeons Torn",
+            "label": "emrakul"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "graveyard": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Emrakul, the Aeons Torn",
+  "note": "Casting Emrakul gives alice the next turn too: turn 2 is hers, not bob's.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$w1",
+            "$w2",
+            "$w3",
+            "$w4",
+            "$w5",
+            "$w6",
+            "$w7",
+            "$w8",
+            "$w9",
+            "$w10",
+            "$w11",
+            "$w12",
+            "$w13",
+            "$w14",
+            "$w15"
+          ],
+          "object": "$emrakul"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Emrakul, the Aeons Torn",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "alice",
+          "of": "ActivePlayer"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}
