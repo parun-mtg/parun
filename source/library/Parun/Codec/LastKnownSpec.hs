@@ -131,7 +131,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.designationValues = Map.singleton Designation.Monstrous 3,
           LastKnown.goadedBy = Set.singleton (PlayerId.MkPlayerId 2),
           LastKnown.commander = True,
-          LastKnown.sacrificedCount = Just 2
+          LastKnown.devouredCount = Just 2
         }
       ( " {\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
@@ -158,7 +158,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           <> ",\"chosenModes\":[{\"key\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}},\"value\":{\"2\":3}}]"
           <> ",\"controlClock\":[{\"player\":1,\"clock\":\"SinceLastUpkeep\"}]"
           <> ",\"zone\":\"Battlefield\",\"home\":\"Command\",\"pile\":6"
-          <> ",\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"tapped\":true,\"faceDown\":true,\"designations\":[\"Monstrous\",\"Suspected\"],\"designationValues\":[{\"designation\":\"Monstrous\",\"value\":3}],\"goadedBy\":[2],\"commander\":true,\"sacrificedCount\":2} "
+          <> ",\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"tapped\":true,\"faceDown\":true,\"designations\":[\"Monstrous\",\"Suspected\"],\"designationValues\":[{\"designation\":\"Monstrous\",\"value\":3}],\"goadedBy\":[2],\"commander\":true,\"devouredCount\":2} "
       )
   -- CR 109.3: neither an attachment nor a chosen name is a characteristic, and
   -- most objects have neither, so the absent case is written out rather than left
@@ -212,7 +212,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.designationValues = Map.empty,
           LastKnown.goadedBy = Set.empty,
           LastKnown.commander = False,
-          LastKnown.sacrificedCount = Nothing
+          LastKnown.devouredCount = Nothing
         }
       ( " {\"characteristics\":"
           <> minimalJson

@@ -284,7 +284,7 @@ lastKnownFrom gs oid obj =
         -- CR 903.3's designation, read while the object still names its card.
         (Commander.isCommander oid gs)
         -- CR 702.82b's count, per-incarnation (CR 400.7).
-        (Binding.amountOf Binding.sacrificedCount (Object.bindings obj))
+        (Binding.amountOf Binding.devouredCount (Object.bindings obj))
 
 -- | An object leaves the GAME rather than a zone -- CR 800.4a's first clause,
 -- or CR 730.4a's crossing into a subgame -- at the instant `asOf` describes,

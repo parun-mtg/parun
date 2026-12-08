@@ -21,7 +21,7 @@ data SacrificeAnyNumber = MkSacrificeAnyNumber
     -- (Wood Elemental).
     --
     -- A Quantity and not a Natural, evaluated against the ENTERING permanent
-    -- after the choice is made, so it may name Parun.Engine.Binding.sacrificedCount
+    -- after the choice is made, so it may name Parun.Engine.Binding.devouredThisWay
     -- and be the count itself -- Thromok the Insatiable's "devour X, where X is
     -- the number of creatures devoured this way", which Parun.ReplacementSpec's
     -- "CR 702.82b sixteen +1/+1 counters" proves. Parun.Engine.Event.Core multiplies by

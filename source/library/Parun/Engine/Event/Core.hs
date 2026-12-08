@@ -1530,25 +1530,37 @@ apply settle batch applied batchPrevented candidate event =
             -- spending it on counters has it (Wood Elemental). See
             -- Binding.sacrificedCount for why 0 is recorded rather than left
             -- absent.
-            State.modify' $ \gs2 ->
-              let note obj = obj {Object.bindings = Map.insert Binding.sacrificedCount (Binding.toAmount many) (Object.bindings obj)}
-               in gs2 {GameState.objects = Map.adjust note oid (GameState.objects gs2)}
+            --
+            -- A devour row ADDS to Binding.devouredCount: CR 702.82b's "it
+            -- devoured" is every creature sacrificed to any of its devour
+            -- abilities, each counting for one (Jund's ruling), so a second
+            -- instance must not overwrite the first. A card's own row
+            -- overwrites Binding.sacrificedCount, there being one per card.
+            -- data/scenarios/planechase/marrow-chomper-under-jund-gains-life-for-both-devours.json
+            -- proves the sum.
+            --
+            -- Not implemented: a Forest devoured as Wood Elemental enters
+            -- counting toward its "Forests sacrificed as it entered" (#11627).
+            let note obj = case cause of
+                  SacrificeCause.Devour -> obj {Object.bindings = Map.insert Binding.devouredCount (Binding.toAmount (many + Maybe.fromMaybe 0 (Binding.amountOf Binding.devouredCount (Object.bindings obj)))) (Object.bindings obj)}
+                  SacrificeCause.Ordinary -> obj {Object.bindings = Map.insert Binding.sacrificedCount (Binding.toAmount many) (Object.bindings obj)}
+            State.modify' $ \gs2 -> gs2 {GameState.objects = Map.adjust note oid (GameState.objects gs2)}
             -- CR 702.82a's "N +1/+1 counters ... for each creature sacrificed this
             -- way": the multiplier scales the COUNTERS, never the recorded count,
             -- which rule 702.82b keeps as the number of permanents. Shimatsu the
             -- Bloodcloaked's "that many" is this with `each` at 1.
             --
-            -- Evaluated HERE rather than where the row was read, and after the
-            -- binding above: rule 702.82b's restated N is the sacrifice's own
-            -- count (Thromok the Insatiable), so a multiplier naming
-            -- Binding.sacrificedCount must see what this application just wrote.
+            -- Evaluated HERE rather than where the row was read: rule 702.82b's
+            -- restated N is this instance's own count (Thromok the Insatiable),
+            -- bound as Binding.devouredThisWay in the context alone, so another
+            -- instance's sacrifices never reach it.
             -- The board is Projection.boardAsEntering and the view
             -- Projection.viewAsEntering's, placeEntryCounters' pair. An
             -- unevaluable multiplier places nothing, the WithCounters arm's
             -- posture.
             gs3 <- State.get
             let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs3
-                context = Replacement.candidateContext gs3 candidate
+                context = (Replacement.candidateContext gs3 candidate) {Filter.boundAmounts = Map.insert Binding.devouredThisWay many (Filter.boundAmounts (Replacement.candidateContext gs3 candidate))}
                 scale = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate viewOf context (Projection.boardAsEntering gs3) oid each)
             Monad.mapM_ (\k -> Counters.addEnteringCounters Nothing oid k (scale * many)) kind
             pure (Just event)
