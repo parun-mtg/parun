@@ -353,9 +353,17 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 730.5's resumed resolution: a wish inside the subgame took the
         -- spell's own card, and what the resolution bound since is filed there.
         -- Parun.OutsideTheGameSpec's Synthetic Subgame Tithe case proves it.
+        --
+        -- A SOURCE already gone answers Binding.sacrificedCount from its last
+        -- known information (CR 608.2h): Marrow Chomper's "each creature it
+        -- devoured" with the Chomper bounced in response.
+        -- data/scenarios/marrow-chomper-still-gains-life-after-it-leaves.json is
+        -- the proof. That slot alone: the rest of a permanent's bindings are a
+        -- past resolution's scratch, which would shadow a fresh one's.
         Quantity.InSlot slot ->
           let boundOn holder = Binding.amountOf slot (maybe (Map.findWithDefault Map.empty holder (GameState.detachedBindings gs)) Object.bindings (Game.lookupObject holder gs))
-           in fmap toInteger (Foldable.asum [mOid >>= boundOn, boundOn announcedOn, Map.lookup slot (Filter.boundAmounts context), Map.lookup slot (Scratch.ambientAmounts (GameState.scratch gs))])
+              lastKnownOn holder = if slot == Binding.sacrificedCount then LastKnown.sacrificedCount =<< Game.lastKnownOf holder gs else Nothing
+           in fmap toInteger (Foldable.asum [mOid >>= boundOn, boundOn announcedOn, mOid >>= lastKnownOn, Map.lookup slot (Filter.boundAmounts context), Map.lookup slot (Scratch.ambientAmounts (GameState.scratch gs))])
         -- CR 601.2d: the recipient's part of the slot's announced division, which
         -- the caller applying the effect to that recipient hands over.
         Quantity.Share slot -> fmap toInteger (Map.lookup slot (Filter.shares context))

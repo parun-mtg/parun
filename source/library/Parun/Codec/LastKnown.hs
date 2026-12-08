@@ -86,6 +86,7 @@ codec = Fields.object $ do
   designationValues <- Fields.defaulted "designationValues" Map.empty (Common.keyedList Object.designationValue) LastKnown.designationValues
   goadedBy <- Fields.defaulted "goadedBy" Set.empty (Common.set PlayerId.codec) LastKnown.goadedBy
   commander <- Fields.defaulted "commander" False Common.boolean LastKnown.commander
+  sacrificedCount <- Fields.defaulted "sacrificedCount" Nothing (Common.maybe Common.natural) LastKnown.sacrificedCount
   pure
     LastKnown.MkLastKnown
       { LastKnown.characteristics = characteristics,
@@ -131,5 +132,6 @@ codec = Fields.object $ do
         LastKnown.designations = designations,
         LastKnown.designationValues = designationValues,
         LastKnown.goadedBy = goadedBy,
-        LastKnown.commander = commander
+        LastKnown.commander = commander,
+        LastKnown.sacrificedCount = sacrificedCount
       }
