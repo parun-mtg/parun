@@ -1,0 +1,412 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Trample"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 6
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Liege of the Tangle",
+      "oracleText": "Trample\nWhenever this creature deals combat damage to a player, you may choose any number of target lands you control and put an awakening counter on each of them. Each of those lands is an 8/8 green Elemental creature for as long as it has an awakening counter on it. They're still lands.",
+      "power": {
+        "type": "Literal",
+        "value": 8
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 8
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "DealsDamage",
+            "value": {
+              "actor": {
+                "type": "Self"
+              },
+              "kind": "Combat",
+              "recipients": [
+                {
+                  "type": "Player",
+                  "value": {
+                    "type": "Relative",
+                    "value": "AnyPlayer"
+                  }
+                }
+              ]
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "PutCounters",
+                              "value": {
+                                "kind": {
+                                  "type": "Named",
+                                  "value": "awakening"
+                                },
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 1
+                                },
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "land"
+                                }
+                              }
+                            },
+                            {
+                              "type": "ModifyTarget",
+                              "value": {
+                                "duration": {
+                                  "type": "ForAsLongAs",
+                                  "value": {
+                                    "type": "Compares",
+                                    "value": {
+                                      "comparison": "AtLeast",
+                                      "measured": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "IsBound",
+                                                "value": "land"
+                                              },
+                                              {
+                                                "type": "HasCounters",
+                                                "value": {
+                                                  "kind": {
+                                                    "type": "Named",
+                                                    "value": "awakening"
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "scope": {
+                                            "type": "InZone",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "AnyPlayer"
+                                              },
+                                              "zone": "Battlefield"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "threshold": {
+                                        "type": "Literal",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                },
+                                "modification": {
+                                  "type": "CardType",
+                                  "value": {
+                                    "cardType": "Creature",
+                                    "mode": "InAddition"
+                                  }
+                                },
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "land"
+                                }
+                              }
+                            },
+                            {
+                              "type": "ModifyTarget",
+                              "value": {
+                                "duration": {
+                                  "type": "ForAsLongAs",
+                                  "value": {
+                                    "type": "Compares",
+                                    "value": {
+                                      "comparison": "AtLeast",
+                                      "measured": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "IsBound",
+                                                "value": "land"
+                                              },
+                                              {
+                                                "type": "HasCounters",
+                                                "value": {
+                                                  "kind": {
+                                                    "type": "Named",
+                                                    "value": "awakening"
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "scope": {
+                                            "type": "InZone",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "AnyPlayer"
+                                              },
+                                              "zone": "Battlefield"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "threshold": {
+                                        "type": "Literal",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                },
+                                "modification": {
+                                  "type": "CreatureSubtype",
+                                  "value": {
+                                    "mode": "InAddition",
+                                    "subtype": "Elemental"
+                                  }
+                                },
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "land"
+                                }
+                              }
+                            },
+                            {
+                              "type": "ModifyTarget",
+                              "value": {
+                                "duration": {
+                                  "type": "ForAsLongAs",
+                                  "value": {
+                                    "type": "Compares",
+                                    "value": {
+                                      "comparison": "AtLeast",
+                                      "measured": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "IsBound",
+                                                "value": "land"
+                                              },
+                                              {
+                                                "type": "HasCounters",
+                                                "value": {
+                                                  "kind": {
+                                                    "type": "Named",
+                                                    "value": "awakening"
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "scope": {
+                                            "type": "InZone",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "AnyPlayer"
+                                              },
+                                              "zone": "Battlefield"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "threshold": {
+                                        "type": "Literal",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                },
+                                "modification": {
+                                  "type": "Colors",
+                                  "value": {
+                                    "colors": [
+                                      "Green"
+                                    ],
+                                    "mode": "Replace"
+                                  }
+                                },
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "land"
+                                }
+                              }
+                            },
+                            {
+                              "type": "ModifyTarget",
+                              "value": {
+                                "duration": {
+                                  "type": "ForAsLongAs",
+                                  "value": {
+                                    "type": "Compares",
+                                    "value": {
+                                      "comparison": "AtLeast",
+                                      "measured": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "IsBound",
+                                                "value": "land"
+                                              },
+                                              {
+                                                "type": "HasCounters",
+                                                "value": {
+                                                  "kind": {
+                                                    "type": "Named",
+                                                    "value": "awakening"
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "scope": {
+                                            "type": "InZone",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "AnyPlayer"
+                                              },
+                                              "zone": "Battlefield"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "threshold": {
+                                        "type": "Literal",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                },
+                                "modification": {
+                                  "type": "SetBasePowerToughness",
+                                  "value": {
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 8
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 8
+                                    }
+                                  }
+                                },
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "land"
+                                }
+                              }
+                            }
+                          ],
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "slot": "land"
+                        }
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "count": {
+                      "type": "Printed",
+                      "value": {
+                        "least": 0
+                      }
+                    },
+                    "filter": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Land"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        }
+                      ]
+                    },
+                    "pool": {
+                      "type": "Permanents"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Elemental"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
