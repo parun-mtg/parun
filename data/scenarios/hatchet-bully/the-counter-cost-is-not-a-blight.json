@@ -1,0 +1,30 @@
+{
+  "description": "Hatchet Bully's counter goes on itself, its only creature, and is not a blight: a Synthetic Blight Chronicler does not trigger",
+  "note": "CR 701.68d's blight event is the keyword action's alone; the Chronicler (Whenever a player blights, you draw a card and you lose 1 life) would leave bob at 19. With one candidate the choice is not asked. The 2/2 Bully still deals 2 to the 1/3 Chronicler.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "RRR",
+        "battlefield": [{ "card": "Hatchet Bully", "label": "bully", "ready": true }],
+        "library": [{ "card": "Mountain" }, { "card": "Mountain" }, { "card": "Mountain" }]
+      },
+      {
+        "name": "bob",
+        "battlefield": [{ "card": "Synthetic Blight Chronicler", "label": "chron" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$bully", "ability": 0, "targets": ["$chron"], "costOrder": [0, 1] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "$bully", "kind": { "type": "MinusOneMinusOne" }, "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$bully", "power": 2, "toughness": 2 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "bob", "life": 20 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Damage": { "object": "$chron", "damage": 2 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": [] } } }
+  ]
+}

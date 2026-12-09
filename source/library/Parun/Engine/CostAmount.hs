@@ -11,6 +11,7 @@ import qualified Data.Monoid as Monoid
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
@@ -74,7 +75,7 @@ traverseAmount f component = case component of
   CostComponent.PayLife amount -> CostComponent.PayLife <$> f amount
   CostComponent.PayEnergy amount -> CostComponent.PayEnergy <$> f amount
   CostComponent.RemoveLoyaltyFromThis amount -> CostComponent.RemoveLoyaltyFromThis <$> f amount
-  CostComponent.Blight amount -> CostComponent.Blight <$> f amount
+  CostComponent.Blight blight -> (\amount -> CostComponent.Blight blight {BlightCost.amount = amount}) <$> f (BlightCost.amount blight)
   -- The announcement fixes CR 701.67b's ceiling exactly as it fixes the {X}
   -- that licence scopes.
   CostComponent.Waterbend amount -> CostComponent.Waterbend <$> f amount
