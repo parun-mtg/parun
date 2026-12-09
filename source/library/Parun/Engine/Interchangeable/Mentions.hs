@@ -210,6 +210,8 @@ data Asking r = MkAsking
     names :: (ObjectId.ObjectId -> Bool) -> r,
     -- | A slot read, or an atom reading the resolution context.
     context :: r,
+    -- | A slot read, by the slot's name, beside `context`.
+    slotRead :: SlotName.SlotName -> r,
     -- | A Filter atom reading a record kept per object id, which whole-object
     -- Eq does not compare.
     keyed :: r,
@@ -234,6 +236,7 @@ combinedBackFaces =
         MkAsking
           { names = const mempty,
             context = mempty,
+            slotRead = const mempty,
             keyed = mempty,
             history = const mempty,
             prevention = mempty,
@@ -249,6 +252,7 @@ readsPrevention =
         MkAsking
           { names = const mempty,
             context = mempty,
+            slotRead = const mempty,
             keyed = mempty,
             history = const mempty,
             prevention = Monoid.Any True,
@@ -268,6 +272,7 @@ readsSourceLinks =
   MkAsking
     { names = const mempty,
       context = mempty,
+      slotRead = const mempty,
       keyed = mempty,
       history = const mempty,
       prevention = mempty,
@@ -275,9 +280,9 @@ readsSourceLinks =
       melded = id
     }
 
--- Whether reading this slot might name the object.
-slotNames :: Asking r -> SlotName.SlotName -> r
-slotNames asking _slot = contextNames asking
+-- Whether reading this slot might name the object, and the slot read.
+slotNames :: (Semigroup r) => Asking r -> SlotName.SlotName -> r
+slotNames asking named = contextNames asking <> slotRead asking named
 
 -- The slot a relation atom's actor reads.
 actorNames :: (Monoid r) => Asking r -> Actor.Actor -> r
@@ -439,7 +444,7 @@ rulePermissionNames asking = Const.getConst . Children.rulePermissionChildren (r
 attackRequirementNames :: (Monoid r) => Asking r -> AttackRequirement.AttackRequirement -> r
 attackRequirementNames asking = Const.getConst . Children.attackRequirementChildren (ruleVisitors asking)
 
-attackingPlayersNames :: Asking r -> AttackingPlayers.AttackingPlayers -> r
+attackingPlayersNames :: (Semigroup r) => Asking r -> AttackingPlayers.AttackingPlayers -> r
 attackingPlayersNames asking x = case x of
   AttackingPlayers.MkAttackingPlayers _relation attacked -> slotNames asking attacked
 
@@ -589,7 +594,7 @@ copyVisitors asking onAbility onEffect =
 costNames :: (Monoid r) => Asking r -> (keyword -> r) -> Cost.Cost keyword -> r
 costNames asking onKeyword = Const.getConst . Children.costChildren (costVisitors asking onKeyword)
 
-costBasisNames :: Asking r -> CostBasis.CostBasis -> r
+costBasisNames :: (Semigroup r) => Asking r -> CostBasis.CostBasis -> r
 costBasisNames asking x = case x of
   CostBasis.MkCostBasis slot _reducedBy -> slotNames asking slot
 

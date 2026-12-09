@@ -45,10 +45,10 @@ sourceContext viewOf gs perspective source =
 -- | sourceContext for one of `source`'s STATIC abilities (CR 604.1): an "as
 -- long as" clause (CR 611.3a) or a characteristic-defining P/T (CR 604.3). A
 -- static ability has no resolution to bind a slot, so its slot objects are the
--- ones the engine stamped on the object itself, the reserved slots
--- Parun.CardSpec's "a printed or characteristic-defining P/T, or a static
--- ability's condition, reads only reserved slots" admits: Wood Elemental's
+-- ones the engine stamped on the object itself: Wood Elemental's
 -- Binding.sacrificedAsEntered, Hellkite Hatchling's Binding.devoured.
+-- Parun.AbilitySlotLintSpec's "every slot a static ability reads is one its
+-- frame seeds" holds a condition to them.
 staticContext :: Count.ViewOf -> GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
 staticContext viewOf gs perspective source =
   (sourceContext viewOf gs perspective source) {Filter.slotObjects = foldMap (Binding.slotObjects . Object.bindings) (Game.lookupObject source gs)}

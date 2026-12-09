@@ -555,6 +555,7 @@ historyReads =
   Mentions.MkAsking
     { Mentions.names = const Set.empty,
       Mentions.context = Set.empty,
+      Mentions.slotRead = const Set.empty,
       Mentions.keyed = Set.empty,
       Mentions.history = Set.singleton,
       Mentions.prevention = Set.empty,

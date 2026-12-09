@@ -1037,7 +1037,11 @@ loyaltyRemoved = SlotName.MkSlotName (Text.pack "thatManyLoyaltyRemoved")
 -- `o:beheld -t:instant -t:sorcery`, 2026-09-25, returns no permanent that reads
 -- it. A permanent printing "if a [quality] was beheld" would want it here.
 paidCostRecord :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
-paidCostRecord bindings = Map.restrictKeys bindings (Set.fromList [collectedEvidence, waterbendCost, revealedCard, returnedPermanent])
+paidCostRecord bindings = Map.restrictKeys bindings paidCostRecordSlots
+
+-- The slots paidCostRecord keeps.
+paidCostRecordSlots :: Set.Set SlotName.SlotName
+paidCostRecordSlots = Set.fromList [collectedEvidence, waterbendCost, revealedCard, returnedPermanent]
 
 -- CR 400.7d / 609.7a: what of paidCostRecord an ability the permanent TRIGGERS
 -- carries. Not returnedPermanent: only the entry replacement reads it, and an
