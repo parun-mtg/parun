@@ -262,18 +262,19 @@ qualifier o m = MkPhrase [] [] [MkQualifier o m]
 
 -- | What keeps a group apart, as words after its noun: "with different names"
 -- (CR 201.2b, Behold the Sinister Six!, Transmutation Font), "with different
--- mana values" (Long Rest), "with different controllers" (Cloud's Limit Break).
+-- mana values" (Long Rest), "with different controllers" (Cloud's Limit Break),
+-- "that share no creature types" (Rivals' Duel).
 apart :: DifferentIn.DifferentIn -> Qualifier
 apart axis =
-  let axisWords = case axis of
-        DifferentIn.Names -> "names"
-        DifferentIn.Powers -> "powers"
-        DifferentIn.ManaValues -> "mana values"
-        DifferentIn.Toughnesses -> "toughnesses"
-        DifferentIn.CardTypes -> "card types"
-        DifferentIn.Controllers -> "controllers"
-   in let words_ = Text.pack ("with different " <> axisWords)
-       in MkQualifier words_ words_
+  let words_ = Text.pack $ case axis of
+        DifferentIn.Names -> "with different names"
+        DifferentIn.Powers -> "with different powers"
+        DifferentIn.ManaValues -> "with different mana values"
+        DifferentIn.Toughnesses -> "with different toughnesses"
+        DifferentIn.CardTypes -> "with different card types"
+        DifferentIn.CreatureTypes -> "that share no creature types"
+        DifferentIn.Controllers -> "with different controllers"
+   in MkQualifier words_ words_
 
 -- | The card type a filter names, if that is all it names.
 cardTypeOf :: Filter.Filter k -> Maybe CardType.CardType

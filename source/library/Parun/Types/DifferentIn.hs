@@ -21,6 +21,8 @@ data DifferentIn
     Toughnesses
   | -- | The Karst, Enchanted's "don't share ... card type" (CR 205.2a).
     CardTypes
+  | -- | Rivals' Duel's "share no creature types" (CR 205.3m).
+    CreatureTypes
   | -- | Cloud's Limit Break's "with different controllers" (CR 110.2).
     Controllers
   deriving (Bounded, Enum, Eq, Ord, Show)

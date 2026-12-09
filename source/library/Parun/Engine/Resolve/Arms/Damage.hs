@@ -311,10 +311,19 @@ fight runPreventionRiders settleWith runSubgame resolving source controller lega
       group hop slot =
         let named = maybe (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal)) Foldable.toList (Slots.slotGroup slot resolving gs)
          in Maybe.mapMaybe (fighter hop) (ListUtils.nubOrd named)
+      -- One slot named as both holds the pair itself (Rivals' Duel), and a
+      -- slot left holding one creature leaves it no pair (CR 701.14b).
+      both slot = case ListUtils.nubOrd (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal)) of
+        [one, two] -> (,) <$> fighter Hop.Itself one <*> fighter Hop.Itself two
+        _ -> Nothing
   pairs <-
     if paired
       then pairFighters controller (group firstHop firstSlot) (group Hop.Itself secondSlot)
-      else pure (Maybe.maybeToList ((,) <$> single firstHop firstSlot <*> single Hop.Itself secondSlot))
+      else
+        pure . Maybe.maybeToList $
+          if firstSlot == secondSlot
+            then both firstSlot
+            else (,) <$> single firstHop firstSlot <*> single Hop.Itself secondSlot
   excessDealt <- case pairs of
     [] -> pure 0
     -- The excess is the first pair's: Parun.Codec.Fight refuses a paired
