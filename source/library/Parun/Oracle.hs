@@ -331,11 +331,16 @@ triggered context creature t
       stated <- Effect.modal after (TriggeredAbility.modal t)
       -- Free: a triggered ability's opening draw leaves out its "you" or keeps
       -- it (Insight), and a draw step's draws "an additional card" (Howling
-      -- Mine).
+      -- Mine) or "two additional cards" (Font of Mythos).
       kept <-
         stated : (Monad.guard (Text.isPrefixOf (Text.pack "Draw ") stated) *> [Text.pack "You " <> Prose.decapitalise stated])
       effect <-
-        kept : (Monad.guard (Trigger.drawStep (TriggeredAbility.condition t)) *> [Text.Extra.replace (' ' :| "a card") (Text.pack " an additional card") kept])
+        kept
+          : ( Monad.guard (Trigger.drawStep (TriggeredAbility.condition t))
+                *> [ Text.Extra.replace (' ' :| "a card") (Text.pack " an additional card") kept,
+                     Text.Extra.replace (' ' :| "two cards") (Text.pack " two additional cards") kept
+                   ]
+            )
       let named' = Text.isPrefixOf (Target.self after) effect && Target.self after /= Text.pack "it"
       -- An ability word heads an ability whose effect ends in its condition
       -- (Old-Growth Educator's Infusion), as it heads an intervening "if".
