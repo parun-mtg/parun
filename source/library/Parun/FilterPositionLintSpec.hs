@@ -382,6 +382,8 @@ sourceFramed framing = case framing of
   -- Unframed's posture, kept when it was split off for CR 205.2a's bound
   -- comparison: refusing the atom only narrows what a card may write.
   CardSpec.SlotPoolFramed -> False
+  -- Unframed's posture likewise, kept when it was split off for CR 205.3m's.
+  CardSpec.ChosenEntryHostFramed -> False
   -- Conservative, Unframed's posture: matched through
   -- Projection.sourceContext, which reads the source's CR 607.2d choices live,
   -- not as the resolution saw them (CR 608.2h); the bake fixes only colours.
@@ -1249,7 +1251,7 @@ chosenValueCounts admitted answers tag card
           inAbility = total (\framing -> not (admitted framing) && framing /= CardSpec.KeywordFramed) (concatMap abilityAnswered abilityModals)
           -- Unframed alone, where an ability admits more: a spell that has
           -- resolved leaves no source for a stored position to read later.
-          unframedInSpell = total (\framing -> not (admitted framing) && elem framing [CardSpec.Unframed, CardSpec.SlotPoolFramed]) (afterChoice answers (Face.spell (CardSpec.surveyedFace card)))
+          unframedInSpell = total (\framing -> not (admitted framing) && elem framing [CardSpec.Unframed, CardSpec.SlotPoolFramed, CardSpec.ChosenEntryHostFramed]) (afterChoice answers (Face.spell (CardSpec.surveyedFace card)))
           answerable = inAbility + unframedInSpell
        in (total admitted (CardSpec.surveyedFilters card) - inSpell + answerable, total (not . admitted) (CardSpec.surveyedFilters card) + inSpell - answerable)
 
@@ -1682,12 +1684,14 @@ yourCommanderOffends card =
 -- Parun.Engine.Resolve.Slots.effectContext -- in a target slot (Unbury), read
 -- through Parun.Engine.Target.slotContext, or in a pool matched through
 -- Projection.contextWithSlots over the same slots, a CR 118.12 gate's cost
--- (Braids, Arisen Nightmare) or a CR 701.21a edict's filter (Fatal Grudge): the fillers of
+-- (Braids, Arisen Nightmare) or a CR 701.21a edict's filter (Fatal Grudge), or
+-- CR 303.4f's host filter, matched through Resolve.Slots.matchingFromAmong
+-- (Reins of the Vinesteed): the fillers of
 -- Filter.Context.slotCreatureTypes, slotCardTypes and slotColors. And how many anywhere else, where the atom
 -- is a silent True. The second number is the offence.
 boundCreatureTypeCounts :: CardSpec.Surveyed -> (Int, Int)
 boundCreatureTypeCounts card =
-  let total wanted = sum (fmap (\(_, f) -> boundCreatureTypeAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.MillTallyFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.InTargetSlot, CardSpec.SlotPoolFramed] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> boundCreatureTypeAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.MillTallyFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.InTargetSlot, CardSpec.SlotPoolFramed, CardSpec.ChosenEntryHostFramed] == wanted) (CardSpec.surveyedFilters card)))
    in (total True, total False)
 
 -- The atom outside those positions, or the traversal and the codec disagreeing
@@ -2733,6 +2737,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Braids, Arisen Nightmare's CR 205.2a atom is in its opponents' gate cost" (boundCreatureTypeCounts (CardSpec.survey (S.combinedFace braids))) (1, 0)
     grudge <- S.printingOf s registry "Fatal Grudge"
     Spec.assertEqWith s "Fatal Grudge's CR 205.2a atom is in its edict's filter" (boundCreatureTypeCounts (CardSpec.survey (S.combinedFace grudge))) (1, 0)
+    reins <- S.printingOf s registry "Reins of the Vinesteed"
+    Spec.assertEqWith s "Reins of the Vinesteed's atom is in its return's host filter" (boundCreatureTypeCounts (CardSpec.survey (S.combinedFace reins))) (1, 0)
     -- The lint's own proof, the pair differing in one position: the same atom in
     -- a static restriction's affected set, read through a bare contextFor.
     Spec.assertBool s (boundCreatureTypeOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
@@ -3978,7 +3984,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- Every position a card may write a CounterKind in, each named for the
         -- traversal that has to reach it. An arm that stops digging names itself.
         walked =
-          [ ("EntryRiders' kinds", holds (CardSpec.riderFilters riders)),
+          [ ("EntryRiders' kinds", holds (CardSpec.riderFilters CardSpec.Unframed riders)),
             ("Effect.PutCounters' kind", holds (CardSpec.effectFilters (Effect.PutCounters (PutCounters.MkPutCounters kind [] one anywhere Nothing Nothing Nothing)))),
             ("Effect.RemoveCounters' kind", holds (CardSpec.effectFilters (Effect.RemoveCounters (RemoveCounters.MkRemoveCounters kind one (ObjectRef.InSlot slot) Nothing)))),
             ("Effect.RemoveCountersAmong' kind", holds (CardSpec.effectFilters (Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong (RemovalCount.Exactly one) anywhere (WhichCounters.OfKind kind) Nothing)))),
@@ -4148,7 +4154,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         (CardSpec.AttachingHostFramed, [bound]),
         (CardSpec.StoredClassFramed, [bound]),
         (CardSpec.StoredBlockersFramed, [bound]),
-        (CardSpec.ChosenSourceFramed, [bound])
+        (CardSpec.ChosenSourceFramed, [bound]),
+        (CardSpec.ChosenEntryHostFramed, [bound])
       ]
   -- A comparison against the SOURCE's measures, names (CR 702.60a's ripple),
   -- colours (CR 702.78a's conspire) or creature types (CR 702.38a's amplify) is
