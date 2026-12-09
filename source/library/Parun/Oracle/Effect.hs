@@ -786,8 +786,16 @@ modified context m more = do
         change' : (Monad.guard narrower *> [additional])
   change <- if among then [changed, Text.pack "also " <> changed] else [changed]
   lasting <- Continuous.duration (ModifyTarget.duration m)
+  -- Free: a slot of any number of targets is chosen first and then changed one
+  -- by one, "Choose any number of target creatures. Each of those creatures
+  -- gains persist until end of turn." (Cauldron Haze).
+  let chosenFirst = case Text.stripPrefix (Text.pack "any number of target ") (Target.wording who) of
+        Just kinds | Target.number who == Filter.Plural -> do
+          (single, singleDefined) <- Continuous.modifications Continuous.Created Filter.Singular distributed context (ModifyTarget.modification m : more)
+          pure (Text.pack "choose " <> Target.wording who <> Text.pack ". each of those " <> kinds <> Text.pack " " <> single <> singleDefined)
+        _ -> []
   case lasting of
-    Nothing -> [Predicate.MkPredicate (Just who) (change <> defined) [] [] Nothing False]
+    Nothing -> Predicate.MkPredicate (Just who) (change <> defined) [] [] Nothing False : fmap (\text -> Predicate.MkPredicate Nothing text [] (Target.mentions who) Nothing False) chosenFirst
     -- Free: the duration ends the sentence (Giant Growth) or opens it
     -- (Aspirant's Ascent), and a "for each" stands before it (Naya
     -- Charger) or after it (Ral's Staticaster).
@@ -795,6 +803,7 @@ modified context m more = do
       [ Predicate.MkPredicate (Just who) (change <> Text.pack " " <> period <> defined) [] [] Nothing False,
         Predicate.MkPredicate Nothing (period <> Text.pack ", " <> Target.wording who <> Text.pack " " <> change <> defined) [] (Target.mentions who) Nothing False
       ]
+        <> fmap (\text -> Predicate.MkPredicate Nothing (text <> Text.pack " " <> period) [] (Target.mentions who) Nothing False) chosenFirst
         <> (Monad.guard (Text.isPrefixOf (Text.pack " for each ") defined) *> [Predicate.MkPredicate (Just who) (change <> defined <> Text.pack " " <> period) [] [] Nothing False])
         -- Vines of Vastwood: hexproof spelled out ends "this turn" (CR 702.11b).
         <> (Monad.guard (Text.isPrefixOf (Text.pack "can't be the target of ") change) *> [Predicate.MkPredicate (Just who) (change <> Text.pack " this turn" <> defined) [] [] Nothing False])
