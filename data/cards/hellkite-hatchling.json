@@ -51,8 +51,20 @@
             "value": {
               "comparison": "AtLeast",
               "measured": {
-                "type": "BoundCount",
-                "value": "thatDevoured"
+                "type": "Count",
+                "value": {
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  },
+                  "scope": {
+                    "type": "OverBound",
+                    "value": "thatDevoured"
+                  }
+                }
               },
               "threshold": {
                 "type": "Literal",
