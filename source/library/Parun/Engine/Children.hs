@@ -80,6 +80,7 @@ import qualified Parun.Types.BindLeaders as BindLeaders
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Blight as Blight
+import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockPermission as BlockPermission
@@ -2268,7 +2269,7 @@ costComponentChildren c component = case component of
   CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents n which criterion spread) -> fmap CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents <$> objectCountChildren c n <*> whichCountersChildren c which <*> costFilter c criterion <*> pure spread)
   CostComponent.PutCountersOnThis counters -> CostComponent.PutCountersOnThis <$> countersOnThisChildren c counters
   CostComponent.PutCountersOnPayer _ -> pure component
-  CostComponent.Blight amount -> CostComponent.Blight <$> costAmountChildren c amount
+  CostComponent.Blight (BlightCost.MkBlightCost amount keywordAction) -> fmap CostComponent.Blight (BlightCost.MkBlightCost <$> costAmountChildren c amount <*> pure keywordAction)
   CostComponent.Forage foods -> CostComponent.Forage <$> costFilter c foods
   CostComponent.FlipCoin -> pure component
   CostComponent.MoveThisFrom _ -> pure component

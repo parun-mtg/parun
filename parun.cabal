@@ -365,6 +365,7 @@ library
     Parun.Codec.BindPlayers
     Parun.Codec.BindPlayersSpec
     Parun.Codec.Blight
+    Parun.Codec.BlightCost
     Parun.Codec.BlockChoice
     Parun.Codec.BlockCost
     Parun.Codec.BlockCostSpec
@@ -2815,6 +2816,7 @@ library
     Parun.Types.BindLeaders
     Parun.Types.BindPlayers
     Parun.Types.Blight
+    Parun.Types.BlightCost
     Parun.Types.BlockChoice
     Parun.Types.BlockCost
     Parun.Types.BlockCount

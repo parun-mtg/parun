@@ -11,8 +11,10 @@
               {
                 "type": "Blight",
                 "value": {
-                  "type": "Fixed",
-                  "value": 1
+                  "amount": {
+                    "type": "Fixed",
+                    "value": 1
+                  }
                 }
               }
             ],
@@ -53,8 +55,10 @@
               {
                 "type": "Blight",
                 "value": {
-                  "type": "Fixed",
-                  "value": 2
+                  "amount": {
+                    "type": "Fixed",
+                    "value": 2
+                  }
                 }
               }
             ],

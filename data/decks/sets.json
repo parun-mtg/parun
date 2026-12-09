@@ -466,5 +466,9 @@
   "CON": {
     "name": "Conflux",
     "releaseDate": "2009-02-06"
+  },
+  "ALA": {
+    "name": "Shards of Alara",
+    "releaseDate": "2008-10-03"
   }
 }

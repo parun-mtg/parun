@@ -1636,7 +1636,7 @@ blight resolving source controller legal (Blight.Type.MkBlight ref quantity mSlo
   blightedCreatures <- Event.simultaneously . fmap Maybe.catMaybes . Monad.forM blighters $ \pid ->
     case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
       Nothing -> pure Nothing -- unevaluable quantity: no-op (the powerOf posture)
-      Just n -> Blight.blight pool (Event.resolvingCounterCause pid gs) resolving (Integer.toNaturalSaturating n)
+      Just n -> Blight.blight True pool (Event.resolvingCounterCause pid gs) resolving (Integer.toNaturalSaturating n)
   -- CR 701.68c: "the blighted creature" is the object the blighting player chose
   -- to put the counters on, bound for a later clause of this same resolution to
   -- read (CR 608.2c) -- Grub, Notorious Auntie's token copy of it. Bound off the
