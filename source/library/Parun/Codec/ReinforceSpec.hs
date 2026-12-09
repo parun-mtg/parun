@@ -27,9 +27,21 @@ spec s = Spec.describe s "Parun.Codec.Reinforce" $ do
       s
       codec
       ( Reinforce.MkReinforce
-          { Reinforce.amount = 2,
+          { Reinforce.amount = Just 2,
             Reinforce.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []}
           }
       )
       " {\"amount\":2,\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+  -- Swell of Courage's "Reinforce X--{X}{W}{W}": no amount key, read as the X
+  -- announced with the cost.
+  Spec.it s "MkReinforce with X" $
+    Common.assertCodec
+      s
+      codec
+      ( Reinforce.MkReinforce
+          { Reinforce.amount = Nothing,
+            Reinforce.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Variable]), Cost.components = []}
+          }
+      )
+      " {\"cost\":{\"mana\":[{\"type\":\"Variable\"}]}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

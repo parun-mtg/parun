@@ -214,10 +214,10 @@ payloaded line =
         (n, rest)
           | not (Text.null rest) ->
               ( do
-                  a <- number n
+                  a <- if Text.toUpper n == Text.pack "X" then [Nothing] else Just <$> number n
                   c <- cost (Text.drop 1 rest)
                   f <- Oracle.Keyword.numberedCostedKeywords
-                  pure (f a c)
+                  Maybe.maybeToList (f a c)
               )
           | otherwise ->
               ( do

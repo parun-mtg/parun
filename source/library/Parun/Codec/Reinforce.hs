@@ -12,9 +12,9 @@ import qualified Parun.Types.Reinforce as Reinforce
 
 -- | A bare object keyed by the record's field names, replacing the two-element
 -- array this payload used to be (#1464). The keyword codec is a PARAMETER; see
--- Parun.Codec.Filter's header.
+-- Parun.Codec.Filter's header. An absent amount is "Reinforce X".
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Reinforce.Reinforce keyword)
 codec keywordCodec = Fields.object $ do
-  amount <- Fields.required "amount" Common.natural Reinforce.amount
+  amount <- Fields.optional "amount" Common.natural Reinforce.amount
   cost <- Fields.required "cost" (Cost.codec keywordCodec) Reinforce.cost
   pure Reinforce.MkReinforce {Reinforce.amount = amount, Reinforce.cost = cost}
