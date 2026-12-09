@@ -3399,6 +3399,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       hostOfSourceCounts
       [ ("Clout of the Dominus", 2), -- Edge of the Divinity's wording
         ("Ray of Frost", 3), -- a CR 604.2 clause, a CR 603.4 clause and an Effect.Tap's ObjectRef
+        ("Scourge of the Nobilis", 2), -- two CR 604.2 clauses, one per colour of its host
         ("Edge of the Divinity", 2), -- a CR 604.2 clause per colour, Ray of Frost's static
         ("Favor of the Overbeing", 2), -- Edge of the Divinity's wording
         ("Gift of the Deity", 2), -- Edge of the Divinity's wording
