@@ -5089,9 +5089,9 @@ paymentReaches which subject = case subject of
     Nothing -> True
     Just named -> named == kind
   PaymentSubject.Unlocking _ -> False
-  PaymentSubject.TurningFaceUp _ _ -> False
+  PaymentSubject.TurningFaceUp {} -> False
   PaymentSubject.Foretelling _ -> False
-  PaymentSubject.ForNeither -> False
+  PaymentSubject.ForNeither _ -> False
 
 -- CR 104.2b / 104.3: does an effect say this player can't win, or can't lose,
 -- the game? Read by Parun.Engine.Sba's CR 704.5 losses and Parun.Engine.Resolve.Effect's
@@ -5304,7 +5304,7 @@ spendManaAsThoughForGiven general pid subject gs = case subject of
   PaymentSubject.Unlocking {} -> general
   PaymentSubject.TurningFaceUp {} -> general
   PaymentSubject.Foretelling {} -> general
-  PaymentSubject.ForNeither -> general
+  PaymentSubject.ForNeither _ -> general
 
 -- spendManaAsThoughFor's clauses for a cast of `oid`, `here` being its
 -- Projection.project on `gs`.

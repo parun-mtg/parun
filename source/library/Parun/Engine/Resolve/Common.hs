@@ -195,6 +195,7 @@ import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
+import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
@@ -5620,6 +5621,16 @@ gateCostOf resolving source controller legal gate gs =
       slots = Binding.recipientsBySlot bound live
    in (slots, costs)
 
+-- CR 118.12: what this gate's payment is for, with its printed {X} kept for
+-- Rosheen Meanderer's "costs that contain {X}" once gateCostOf has substituted
+-- it (Cost.announcingFor): Power Sink's "unless its controller pays {X}".
+--
+-- Unprinted: a choice of costs only some of which contain {X}, which this
+-- reads as all containing it. Parun.CardSpec's "CR 118.12 no card writes a
+-- choice of costs only some of which contain {X}" keeps it out of card data.
+gateSubject :: PayGate.PayGate -> PaymentSubject.PaymentSubject
+gateSubject gate = foldr Cost.announcingFor (PaymentSubject.ForNeither ManaNarrowing.none) (CostChoice.unwrap (PayGate.cost gate))
+
 -- CR 118.3 / 800.4f for one seat, before any offer: could this payer pay any
 -- of this gate's options against the board as it stands? Parun.Engine.Resolve.chosenBranch
 -- asks it per announcing seat, CR 608.2d's "can't choose an option that's ...
@@ -5627,7 +5638,7 @@ gateCostOf resolving source controller legal gate gs =
 gateAffordable :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> PayGate.PayGate -> GameState.GameState -> Bool
 gateAffordable resolving source controller legal payer gate gs =
   let (slots, options) = gateCostOf resolving source controller legal gate gs
-   in elem payer (Game.stillPlaying gs) && any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots PaymentSubject.ForNeither payer source cost gs) options
+   in elem payer (Game.stillPlaying gs) && any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots (gateSubject gate) payer source cost gs) options
 
 -- CR 101.2 / 118.12: whether this resolution, controlled by `controller`, may
 -- cause `payer` to pay `cost`: not where an effect says it can't cause them to
@@ -5656,7 +5667,7 @@ payGateAgreed :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> 
 payGateAgreed resolving source controller offer earlier payer gate slots owed options = do
   gs <- State.get
   let total cost = maybe cost (\x -> Cost.plus x cost) owed
-      payable = filter (\cost -> causablyPaid controller payer gs (total cost) && Cost.canPayReading slots PaymentSubject.ForNeither payer source (total cost) gs) (NonEmpty.toList options)
+      payable = filter (\cost -> causablyPaid controller payer gs (total cost) && Cost.canPayReading slots (gateSubject gate) payer source (total cost) gs) (NonEmpty.toList options)
   if notElem payer (Game.stillPlaying gs)
     then pure Nothing
     else do

@@ -2264,24 +2264,22 @@ spendableAmong subject cost pid gs = List.partition (admitsUnder subject cost pi
 -- (Parun.Types.ManaRestriction.paysCostsContaining), the one question asked of
 -- the payment's symbols rather than of what it is for. Cost.substituteX has
 -- already turned an {X} into generic mana, so the symbols are also read off
--- the cost as announced (Parun.Types.ManaNarrowing.announcedCost). Not
--- implemented: the announced cost of a special action, a CR 118.12 payment or
--- a mana ability, none of which carries one (#11722).
+-- the cost as announced (Parun.Types.ManaNarrowing.announcedCost).
 admitsUnder :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId.PlayerId -> GameState.GameState -> ManaUnit.ManaUnit -> Bool
 admitsUnder subject cost pid gs =
   let paidFor = case subject of
-        PaymentSubject.ForNeither -> Nothing
+        PaymentSubject.ForNeither _ -> Nothing
         PaymentSubject.Casting oid _ -> Just (ManaRestriction.casts, oid)
         PaymentSubject.Activating oid _ _ _ _ -> Just (ManaRestriction.activations, oid)
         PaymentSubject.Unlocking oid -> Just (ManaRestriction.unlocks, oid)
-        PaymentSubject.TurningFaceUp oid _ -> Just (ManaRestriction.turnsFaceUp, oid)
+        PaymentSubject.TurningFaceUp oid _ _ -> Just (ManaRestriction.turnsFaceUp, oid)
         PaymentSubject.Foretelling oid -> Just (ManaRestriction.foretells, oid)
       -- The halves asked of the ACTION rather than of an object, no view
       -- needed: CR 717.2c's keyword stamp against the designator, and CR
       -- 708.7's turn-face-up procedure.
       byAction restriction = case subject of
         PaymentSubject.Activating _ _ _ stamp _ -> any (\designator -> any (Keyword.Engine.designates designator) stamp) (ManaRestriction.keywordActivations restriction)
-        PaymentSubject.TurningFaceUp _ procedure -> Set.member procedure (ManaRestriction.turnUpProcedures restriction)
+        PaymentSubject.TurningFaceUp _ procedure _ -> Set.member procedure (ManaRestriction.turnUpProcedures restriction)
         _ -> False
       -- CR 601.2a before CR 601.2h: a cast's gate asks of the card the payment
       -- will ask of the spell, so a grant confined to the hand (Dream
@@ -2330,9 +2328,9 @@ narrowingOf :: PaymentSubject.PaymentSubject -> ManaNarrowing.ManaNarrowing
 narrowingOf subject = case subject of
   PaymentSubject.Activating _ _ _ _ narrowing -> narrowing
   PaymentSubject.Casting _ narrowing -> narrowing
-  PaymentSubject.ForNeither -> ManaNarrowing.none
+  PaymentSubject.ForNeither narrowing -> narrowing
   PaymentSubject.Unlocking _ -> ManaNarrowing.none
-  PaymentSubject.TurningFaceUp _ _ -> ManaNarrowing.none
+  PaymentSubject.TurningFaceUp _ _ narrowing -> narrowing
   PaymentSubject.Foretelling _ -> ManaNarrowing.none
 
 -- CR 601.2a before CR 601.2g: a source activated DURING this payment makes its
@@ -3201,7 +3199,7 @@ hybridHalves a b = if a == b then [a] else [a, b]
 -- cost, and a caller with a subject wants canPayCommitting below, which is what
 -- Parun.Engine.Cost.canPay takes.
 canPay :: Capacity -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
-canPay capacity pid = canPayCommitting PaymentSubject.ForNeither capacity ManaSpending.AsProduced pid 0 0 []
+canPay capacity pid = canPayCommitting (PaymentSubject.ForNeither ManaNarrowing.none) capacity ManaSpending.AsProduced pid 0 0 []
 
 -- The same question with the payer's CR 118.14 permission and with resources
 -- already spoken for: `spending`, which `relax` applies to the demands;
@@ -4238,10 +4236,22 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- A nested source's subject carries no keyword stamp: Sorcerer Class's
       -- CR 717.2c clause names a class level bar, whose ability sets a level and
       -- so is no mana ability (CR 605.1a).
-      subjects = Set.toList (Set.fromList (subject : fmap (\oid -> PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none) sources))
+      subjects = Set.toList (Set.fromList (subject : fmap nestedSubject sources))
+      -- A nested source's payment keeps the {X} its route prints, which its
+      -- supply at X = 0 still carries (`announcing` in manaSuppliesGiven), for
+      -- Rosheen Meanderer's mana: Wizard's Rockets' "{X}, {T}, Sacrifice this
+      -- artifact".
+      nestedSubject oid = PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing (Map.findWithDefault ManaNarrowing.none oid announcedBy)
+      announcedBy =
+        Map.fromList
+          ( do
+              (oid, supplies) <- zip sources (sourceSupplies swept)
+              (_, _, manaCost, _) <- take 1 (filter (\(_, yield, _, _) -> Maybe.isJust (yieldX yield)) supplies)
+              pure (oid, ManaNarrowing.none {ManaNarrowing.announcedCost = manaCost})
+          )
       --
       -- Only the outer subject's cost is the one being paid; a nested source's
-      -- is its mana ability's, asked of as having no {C} and no {X} (gap #11722).
+      -- is its mana ability's, asked of as having no {C} beyond its narrowing.
       --
       -- Unprinted: a mana ability whose cost contains {C}. Parun.CardSpec's "CR
       -- 106.6 no card writes a mana ability whose cost contains {C}" keeps it
@@ -4417,7 +4427,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- What a position reads of the option holding it: its supplies, demands
       -- and doublings, and of its payment (`subjectAt`) only CR 609.4b's
       -- clauses about it (`servesAt`) and which supplies admit it (`admits`).
-      subjectOf oid = PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none
+      subjectOf = nestedSubject
       admitSets = Set.toList (Set.fromList (fmap supplyAdmits (pooled <> concatMap (\(_, option) -> optionSupplies option <> concatMap (concat . Map.elems) (optionDoublings option)) (concat options))))
       standing (oid, lender) = (Map.lookup (oid, lender) activatingAt, fmap (Set.member (subjectOf oid)) admitSets)
       placed (key, option) = (standing key, optionSupplies option, optionDemands option, optionDoublings option)
@@ -4466,7 +4476,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
               <> concatMap (\(k, (_, option)) -> fmap ((,) k) (optionSupplies option)) ranked,
             concatMap (\(k, (_, option)) -> fmap ((,) k) (optionDemands option)) ranked,
             costPosition,
-            Map.fromList ((costPosition, (subject, Nothing)) : fmap (\(k, ((oid, lender), _)) -> (k, (PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none, lender))) ranked),
+            Map.fromList ((costPosition, (subject, Nothing)) : fmap (\(k, ((oid, lender), _)) -> (k, (nestedSubject oid, lender))) ranked),
             sum (fmap (optionLife . snd) taken),
             concatMap (\(k, (_, option)) -> fmap ((,) k) (optionDoublings option)) ranked
           )

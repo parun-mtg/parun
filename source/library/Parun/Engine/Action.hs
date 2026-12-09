@@ -36,6 +36,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
@@ -372,7 +373,7 @@ legalMenuGiven snapshot pid gs =
       -- action; like one it uses no stack and the player keeps priority.
       shownDieRerolls =
         ListUtils.nubOrd
-          (fmap (\(stated, _, die, _) -> Action.RerollShownDie stated die) (filter (\(stated, offer, _, _) -> (Projection.controllerOf stated gs == Just pid) && Dice.withinLimit gs pid (Just stated) offer && all (\cost -> Cost.canPay PaymentSubject.ForNeither pid stated cost gs) (ModifiedRoll.cost offer)) (Dice.shownDieRerolls gs)))
+          (fmap (\(stated, _, die, _) -> Action.RerollShownDie stated die) (filter (\(stated, offer, _, _) -> (Projection.controllerOf stated gs == Just pid) && Dice.withinLimit gs pid (Just stated) offer && all (\cost -> Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) pid stated cost gs) (ModifiedRoll.cost offer)) (Dice.shownDieRerolls gs)))
       -- CR 116.2j / 702.106c: any time they have priority, CR 116.2b's window.
       conspiracies = fmap Action.TurnConspiracyFaceUp (Conspiracy.turnable pid gs)
       -- CR 702.29a: a HAND is a source of activations too, not just the

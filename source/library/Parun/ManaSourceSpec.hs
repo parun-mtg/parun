@@ -96,6 +96,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -279,7 +280,7 @@ sharedVictimSpec s registry = Spec.describe s "Two mana sources over one creatur
   Spec.it s "CR 601.2g the window offers both sources, then neither" $ do
     board <- sharedVictimBoard s registry 1
     let cost = ManaCost.MkManaCost [ManaSymbol.Generic 4]
-        offers = State.execState (Engine.runGame ManaSpec.recordingManaSources board (Cost.payMana S.manaPerformer PaymentSubject.ForNeither ManaSpending.AsProduced S.alice cost)) []
+        offers = State.execState (Engine.runGame ManaSpec.recordingManaSources board (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice cost)) []
     Spec.assertEqWith s "two candidates, then the one the sacrifice did not spend" (fmap length offers) [2, 1]
 
 -- Alice's Ashnod's Altar, her Phyrexian Tower and `victims` Goblin Pikers.
@@ -488,7 +489,7 @@ villageRitesSpec s registry = Spec.describe s "A cost's own sacrifice and its so
     piker <- S.printingOf s registry "Goblin Piker"
     let pays victims =
           let (gs, oid) = S.handOne rites (ManaSpec.alicePermanents (tower : replicate victims piker))
-           in any (\cost -> Cost.canPay PaymentSubject.ForNeither S.alice oid cost gs) (Cost.costsFor S.alice (S.printingName rites) oid gs)
+           in any (\cost -> Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) S.alice oid cost gs) (Cost.costsFor S.alice (S.printingName rites) oid gs)
     Spec.assertBool s (not (pays 1)) "one Piker is not enough"
     Spec.assertBool s (pays 2) "two are"
 
@@ -2222,7 +2223,7 @@ greenWindow = greenWindowOf S.alice
 greenWindowOf :: PlayerId.PlayerId -> GameState.GameState -> ([[ObjectId.ObjectId]], Bool, GameState.GameState)
 greenWindowOf payer board =
   let cost = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
-      ((paid, after), offers) = State.runState (Engine.runGame ManaSpec.recordingManaSources board (Cost.payMana S.manaPerformer PaymentSubject.ForNeither ManaSpending.AsProduced payer cost)) []
+      ((paid, after), offers) = State.runState (Engine.runGame ManaSpec.recordingManaSources board (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced payer cost)) []
    in (offers, paid, after)
 
 -- How many of these permanents are tapped.

@@ -26,6 +26,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Types.Game as Game
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
+import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PaymentSubject as PaymentSubject
@@ -62,7 +63,7 @@ offerToEnd resolution gs = List.find ((== resolution) . PaidExpiry.resolution . 
 canEnd :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canEnd pid resolution gs = case offerToEnd resolution gs of
   Nothing -> False
-  Just (source, offer) -> PaidExpiry.player offer == pid && Cost.canPay PaymentSubject.ForNeither pid source (PaidExpiry.cost offer) gs
+  Just (source, offer) -> PaidExpiry.player offer == pid && Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) pid source (PaidExpiry.cost offer) gs
 
 -- Every offer this player may pay to end right now, each as its source and its
 -- resolution, in store order -- what Action.EndEffect is built from,
@@ -99,5 +100,5 @@ endEffect perform pid resolution = do
   case offerToEnd resolution before of
     Nothing -> pure ()
     Just (source, offer) -> do
-      paid <- Cost.payAction perform before PaymentSubject.ForNeither 0 pid source (PaidExpiry.cost offer)
+      paid <- Cost.payAction perform before (PaymentSubject.ForNeither ManaNarrowing.none) 0 pid source (PaidExpiry.cost offer)
       Monad.forM_ paid $ \_ -> State.modify' (Expiry.sweep (Expiry.PaidFor resolution))

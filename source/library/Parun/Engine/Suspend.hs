@@ -35,6 +35,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
+import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PlayerId as PlayerId
@@ -98,7 +99,7 @@ canSuspend offBoard pid oid gs = case suspendOf offBoard oid gs of
   Just ability ->
     elem oid (Game.zoneMembers Zone.Hand pid gs)
       && maybe False (\card -> Cast.couldBeginToCast pid oid (Face.name (Card.combined card)) gs) (Game.cardOfHandMember oid gs)
-      && Cost.actionPayableAt PaymentSubject.ForNeither (SuspendCounters.leastX (Suspend.counters ability)) pid oid (Suspend.cost ability) gs
+      && Cost.actionPayableAt (PaymentSubject.ForNeither ManaNarrowing.none) (SuspendCounters.leastX (Suspend.counters ability)) pid oid (Suspend.cost ability) gs
 
 -- Every card this player may suspend right now -- what Action.Suspend is built
 -- from, and the shape Plot.plottable and Foretell.foretellable have.
@@ -153,7 +154,7 @@ suspend perform pid oid = do
     -- forever out of the pool. No printed suspend line states a ceiling --
     -- Scryfall `keyword:suspend o:"suspend x"`, 2026-09-17, five cards, each
     -- stating a floor and no maximum.
-    paid <- Cost.payAction perform before PaymentSubject.ForNeither (SuspendCounters.leastX (Suspend.counters ability)) pid oid (Suspend.cost ability)
+    paid <- Cost.payAction perform before (PaymentSubject.ForNeither ManaNarrowing.none) (SuspendCounters.leastX (Suspend.counters ability)) pid oid (Suspend.cost ability)
     Monad.forM_ paid $ \announcedX -> do
       -- Rule 107.3i: one announcement, both halves of "Suspend X--{X}...".
       let counters = case Suspend.counters ability of
