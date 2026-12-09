@@ -353,10 +353,17 @@ decliner row = case ReplacementCandidate.effect row of
   _ -> Nothing
 
 -- The rows reaching this damage that their controller may decline, whose
--- answer is that player's for this recipient alone (Replacement.oneThreadPerRecipient).
-declinable :: GameState.GameState -> DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId
-declinable gs de =
-  Set.fromList (fmap ReplacementCandidate.identity (filter (Maybe.isJust . decliner) (Replacement.applicable (Projection.replacementsAffecting gs) Nothing gs (ProposedEvent.WouldDealDamage de))))
+-- answer is that player's for this recipient alone (Replacement.oneThreadPerRecipient):
+-- every one on joined parts, and on a lone part only those already answered
+-- for this source and recipient in the batch (Replacement.earlierAnswer),
+-- whose answer covers it. Proved by the scenarios
+-- battletide-alchemist-declined-for-another-player-gives-no-answer-to-a-part-moved-onto-hers
+-- and battletide-alchemist-not-asked-again-for-a-part-moved-onto-an-unhit-player.
+declinable :: Replacement.Tally -> GameState.GameState -> Bool -> DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId
+declinable tally gs joined de =
+  let event = ProposedEvent.WouldDealDamage de
+      answered row = joined || Maybe.isJust (Replacement.earlierAnswer tally row event)
+   in Set.fromList (fmap ReplacementCandidate.identity (filter (\row -> Maybe.isJust (decliner row) && answered row) (Replacement.applicable (Projection.replacementsAffecting gs) Nothing gs event)))
 
 -- The rows still applicable to a thread: those CR 614.5 has not spent on it
 -- and no earlier answer in the batch declined (Replacement.declinedEarlier),

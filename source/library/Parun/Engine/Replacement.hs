@@ -4165,26 +4165,29 @@ splitDamage covered event = case event of
 -- second: an unmoved split rejoins in Event.chooseAndApply, and halves two
 -- redirects land together join earlier, in Event.settleThreads.
 oneEventPerRecipient :: [DamageEvent.DamageEvent] -> [DamageEvent.DamageEvent]
-oneEventPerRecipient = fmap fst . oneThreadPerRecipient (const Set.empty) . fmap (\event -> (event, Set.empty))
+oneEventPerRecipient = fmap fst . oneThreadPerRecipient (\_ _ -> Set.empty) . fmap (\event -> (event, Set.empty))
 
 -- `oneEventPerRecipient` over threads still to settle: the joined thread carries
 -- every effect that applied to any part, since each modified the one event (CR
--- 614.5), except the rows `perPlayer` names for the joined event, whose
--- controller may decline them: Battletide Alchemist's choice is made for each
--- player separately (its ruling), so a part moved off another player carries
--- no answer for this one, and `earlierAnswer` supplies one already given here.
--- docs/decisions.md, "Whether one instruction naming a recipient twice deals
--- one damage event". Event.settleThreads joins what redirects landed together
--- before their next CR 616.1 loop, so a flat bonus there applies once.
-oneThreadPerRecipient :: (DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId) -> [DamageThread] -> [DamageThread]
+-- 614.5), except the rows `perPlayer` names for it, whose controller may
+-- decline them: Battletide Alchemist's choice is made for each player
+-- separately (its ruling), so a part moved off another player carries no
+-- answer for this one, and `earlierAnswer` supplies one already given here.
+-- `perPlayer` is told whether parts joined: a lone part joins only an event
+-- this recipient already settled in the batch, so it drops just the rows
+-- answered there, and keeps the rest under CR 614.5. docs/decisions.md,
+-- "Whether one instruction naming a recipient twice deals one damage event".
+-- Event.settleThreads joins what redirects landed together before their next
+-- CR 616.1 loop, so a flat bonus there applies once.
+oneThreadPerRecipient :: (Bool -> DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId) -> [DamageThread] -> [DamageThread]
 oneThreadPerRecipient perPlayer threads =
   let key event = event {DamageEvent.amount = 0}
       sharing event = filter (\(other, _) -> key other == key event) threads
       join thread = case sharing (fst thread) of
         parts@(_ : _ : _) ->
           let joined = (fst thread) {DamageEvent.amount = sum (fmap (DamageEvent.amount . fst) parts)}
-           in (joined, Set.difference (Set.unions (fmap snd parts)) (perPlayer joined))
-        _ -> thread
+           in (joined, Set.difference (Set.unions (fmap snd parts)) (perPlayer True joined))
+        _ -> (fst thread, Set.difference (snd thread) (perPlayer False (fst thread)))
    in fmap join (ListUtils.nubOrdOn (key . fst) threads)
 
 -- CR 615.1a: is this damage rewrite a PREVENTION effect, rather than one of CR
@@ -4771,6 +4774,9 @@ questioned order gs threads =
 -- positions, and both `contested` and `allocations` read the chooser off each
 -- hit's recipient, so no later seat's answer can move an event this seat has
 -- already divided its countdown over.
+--
+-- Reading the live board instead is proved wrong by the scenario
+-- eye-for-an-eye-added-after-a-shared-shield-takes-what-is-left.
 askSeat :: GameState.GameState -> (DamageThread -> Bool) -> ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)) -> PlayerId.PlayerId -> Game.Type.Game ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
 askSeat gs asked (batch, allowances) pid = do
   ordered <- case lookup pid (fst (batchQuestions asked gs batch)) of

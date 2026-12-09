@@ -138,7 +138,7 @@ settleThreads named earlier threads = do
         pure (dealt0 <> survivors, added0 <> added, prevented1)
   ((dealt, added, prevented), later) <- Replacement.orderBatch order first (Damage.settlingSeat order earlier gs threads) step ([], [], earlier) threads
   settled <- State.get
-  let waiting = Replacement.oneThreadPerRecipient (Damage.declinable settled) (added <> later)
+  let waiting = Replacement.oneThreadPerRecipient (Damage.declinable prevented settled) (added <> later)
   if null waiting
     then pure (dealt, prevented)
     else do
