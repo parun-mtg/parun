@@ -5034,6 +5034,16 @@ earlierAnswer (earlier, passed) candidate event = case event of
      in if prevented then Just True else if through then Just False else Nothing
   _ -> Nothing
 
+-- CR 616.1: an optional row whose controller already let this source's damage
+-- to this recipient through in the batch (`earlierAnswer`) modifies nothing, so
+-- it is no effect "attempting to modify" the event: neither offered in CR
+-- 616.1's choice nor counted among a thread's rows (Event.Step.freshCandidates,
+-- Event.Damage.threadRows). Proved by the scenarios
+-- battletide-alchemist-declined-once-raises-no-order-question-for-more-damage-joining-it
+-- and battletide-alchemist-declined-once-lets-more-damage-wait-to-join-a-later-seat-s-move.
+declinedEarlier :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Bool
+declinedEarlier tally candidate event = earlierAnswer tally candidate event == Just False
+
 -- Does `passageBy` record this row's passages? No wildcard, so a later rewrite
 -- spanning a batch is asked here.
 tallied :: Rewrite -> Bool
