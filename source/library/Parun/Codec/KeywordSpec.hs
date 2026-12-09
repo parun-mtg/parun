@@ -1016,7 +1016,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- CR 702.77a writes BOTH an N and a cost, so the array carries two fields the
   -- way cycling's and morph's do, and both must survive the round trip.
   Spec.it s "Reinforce carries its N and its cost" $ do
-    let reinforce n g = Keyword.Reinforce (Reinforce.MkReinforce n (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic g])) []))
+    let reinforce n g = Keyword.Reinforce (Reinforce.MkReinforce (Just n) (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic g])) []))
     Common.assertCodec
       s
       Keyword.codec

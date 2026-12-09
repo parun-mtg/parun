@@ -1882,7 +1882,7 @@ cycling cost searchFor =
 --
 -- Quantity.Literal and not a counter reading: N is written on the card, where
 -- modular's count is measured off the dying permanent.
-reinforce :: Natural.Type.Natural -> Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+reinforce :: Maybe Natural.Type.Natural -> Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 reinforce n cost =
   let slot = TargetSlot.required Pool.Creatures Nothing
       effect =
@@ -1890,7 +1890,8 @@ reinforce n cost =
           ( PutCounters.MkPutCounters
               CounterKind.PlusOnePlusOne
               []
-              (Quantity.Literal (toInteger n))
+              -- Reinforce X reads the X announced with the cost (CR 107.3a, 602.2b).
+              (maybe (Quantity.InSlot Binding.variableX) (Quantity.Literal . toInteger) n)
               (ObjectRef.InSlot reinforceTarget)
               Nothing
               Nothing

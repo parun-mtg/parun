@@ -214,7 +214,7 @@ printed self keyword = case keyword of
   Keyword.Prowl c -> Cost.keyworded self (keywordWord self) (Text.pack "Prowl") c
   Keyword.Reinforce r -> do
     text <- Cost.cost self (keywordWord self) (Reinforce.cost r)
-    [numbered "Reinforce" (Reinforce.amount r) <> Text.pack "\8212" <> text]
+    [maybe (Text.pack "Reinforce X") (numbered "Reinforce") (Reinforce.amount r) <> Text.pack "\8212" <> text]
   Keyword.Conspire -> [Text.pack "Conspire"]
   Keyword.Persist -> [Text.pack "Persist"]
   Keyword.Wither -> [Text.pack "Wither"]
@@ -636,11 +636,12 @@ costedKeywords =
 
 -- | The keywords 'printed' answers for with a number and a cost, each as the
 -- function from them: "Reinforce 1\8212{1}{W}" (CR 702.77a), "Suspend
--- 4\8212{G}" (CR 702.62a).
-numberedCostedKeywords :: [Natural.Natural -> Cost.Type.Cost Keyword.Keyword -> Keyword.Keyword]
+-- 4\8212{G}" (CR 702.62a). Nothing is an N printed X ("Reinforce X\8212{X}{W}{W}"),
+-- answered by the keywords 'printed' renders that way.
+numberedCostedKeywords :: [Maybe Natural.Natural -> Cost.Type.Cost Keyword.Keyword -> Maybe Keyword.Keyword]
 numberedCostedKeywords =
-  [ \n c -> Keyword.Reinforce Reinforce.MkReinforce {Reinforce.amount = n, Reinforce.cost = c},
-    \n c -> Keyword.Suspend (Just Suspend.MkSuspend {Suspend.counters = SuspendCounters.Literal n, Suspend.cost = c})
+  [ \n c -> Just (Keyword.Reinforce Reinforce.MkReinforce {Reinforce.amount = n, Reinforce.cost = c}),
+    \n c -> fmap (\m -> Keyword.Suspend (Just Suspend.MkSuspend {Suspend.counters = SuspendCounters.Literal m, Suspend.cost = c})) n
   ]
 
 -- | A component exiling cards from a graveyard as one exiling other cards
