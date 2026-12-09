@@ -865,9 +865,13 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       -- Priced on the first cards of each size alone, which is every yield a
       -- count of them gives; a yield reading what the cards are, rather than
       -- how many, would be understated, which only refuses a payment.
+      --
+      -- Minus the card being cast (Game.beingCast), which CR 601.2a has on the
+      -- stack by the time the ability resolves: data/scenarios/mana's
+      -- cr-601-2a-sacellum-godspeaker-does-not-reveal-the-spell-being-cast.
       revealed option = case pricedEffectSlot (concatMap (Foldable.toList . Clause.effects . fst) (ManaOption.steps option)) of
         Just (slot, filter_) ->
-          let candidates = Slots.handCardsOf (Projection.sourceContext gs (Just pid) oid) gs pid filter_
+          let candidates = filter (not . Game.beingCast gs) (Slots.handCardsOf (Projection.sourceContext gs (Just pid) oid) gs pid filter_)
               pricedWith picked = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (bound picked) gs pcs oid (shown picked)))
               -- CR 701.20a: a card in a hand counts only once revealed
               -- (Count.arrivedFindable), so the board is priced as the reveal

@@ -1,0 +1,158 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Sacellum Godspeaker",
+            "label": "speaker",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest3",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest4",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest5",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Craw Wurm",
+            "label": "wurm"
+          },
+          {
+            "card": "Shivan Dragon",
+            "label": "dragon"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2a Sacellum Godspeaker reveals another big creature card to cast Craw Wurm",
+  "final": [
+    {
+      "Count": {
+        "card": "Craw Wurm",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Shivan Dragon",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    }
+  ],
+  "note": "Godspeaker can reveal Shivan Dragon but not Craw Wurm, which is on the stack once its cast begins: {G} plus five Forests pays the Wurm's {4}{G}{G}. Its pair with four Forests is offered no cast.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $wurm",
+            "ActivateManaAbility $speaker",
+            "ActivateManaAbility $forest1",
+            "ActivateManaAbility $forest2",
+            "ActivateManaAbility $forest3",
+            "ActivateManaAbility $forest4",
+            "ActivateManaAbility $forest5"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$speaker",
+            "$forest1",
+            "$forest2",
+            "$forest3",
+            "$forest4",
+            "$forest5"
+          ],
+          "object": "$wurm"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardsInHand",
+          "with": [
+            "$dragon"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

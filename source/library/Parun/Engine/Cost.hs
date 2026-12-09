@@ -4763,17 +4763,22 @@ payLifeForMana perform pid life manaType = do
 -- CR 601.2a: does the move that puts a cast on the stack leave `pid`'s supply
 -- sweep on `gs` as it is? A cast's gate takes that sweep on a board one step
 -- ahead of the move (Game.beingCast), and the move reaches the sweep only
--- through a rider read after it (ActivationRestriction.readsCastMove) or a
--- cost drawing on the card being cast (drawsOnCards). True where no route of
--- any of Mana.candidatesGiven's carries either, the components effects add
+-- through a rider read after it (ActivationRestriction.readsCastMove), a
+-- cost drawing on the card being cast (drawsOnCards) or a yield priced on
+-- cards revealed from the hand (Mana.pricedEffectSlot). True where no route of
+-- any of Mana.candidatesGiven's carries any, the components effects add
 -- included. `effects` is `pid`'s PlayerEffect.applying list on `gs`, and
 -- `grants`, `pcs` and `off` Mana.candidatesGiven's on it.
 castMoveQuiet :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Bool
 castMoveQuiet effects grants pcs off pid gs =
   let Mana.MkCandidates own others offBoard routesBoard = Mana.candidatesGiven grants pcs off pid gs
-      quiet oid (cost, restrictions, ability, _) =
+      quiet oid (cost, restrictions, ability, steps) =
         let adjustments = manaActivationAdjustmentsGiven effects pid (ActivatedAbility.keyword =<< ability) (ActivatedAbility.name =<< ability) oid gs
-         in not (any ActivationRestriction.readsCastMove restrictions || any drawsOnCards (Cost.components (plusComponents adjustments cost)))
+         in not
+              ( any ActivationRestriction.readsCastMove restrictions
+                  || any drawsOnCards (Cost.components (plusComponents adjustments cost))
+                  || Maybe.isJust (Mana.pricedEffectSlot (concatMap (Foldable.toList . Clause.effects . fst) steps))
+              )
    in all (\oid -> all (quiet oid) (Mana.manaRoutesOfGiven (Mana.sourceProjection routesBoard oid gs) oid gs)) (own <> others <> offBoard)
 
 -- CR 601.2a: does this component choose among, or name, cards off the
