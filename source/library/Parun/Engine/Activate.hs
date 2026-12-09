@@ -328,6 +328,9 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- no choice; data/scenarios/caller-of-the-untamed-chooses-its-card-as-x-is-defined.json
       -- proves the timing.
       let definingCandidates = Cost.definingCandidates pid srcId ability gs
+          -- CR 107.3: the chosen cost's {X}, kept for CR 106.6 once X is
+          -- substituted (Cost.announcing).
+          paying = Cost.announcing printedCost spendable
       mDefining <- case definingCandidates of
         Just (first : rest@(_ : _)) -> Just <$> Game.choose (Prompt.ChoosePermanent decider pid srcId (first :| rest) Seq.empty Nothing)
         Just [only] -> pure (Just only)
@@ -413,7 +416,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- one predicate over one cost instead of two spellings of when the gate
       -- applies.
       -- An answer outside the offered costs is rejected, ChooseCost's contract.
-      if xWithdrawn || unchosen || undefinedX || overCeiling || underFloor || not (Modal.selectionSatisfiedBy legal settledSelection chosenModes) || (length offeredCosts > 1 && notElem printedCost offeredCosts) || not (Activatable.payableCost aimable stamp (ActivatedAbility.name ability) spendable pid srcId gs announcedAtX)
+      if xWithdrawn || unchosen || undefinedX || overCeiling || underFloor || not (Modal.selectionSatisfiedBy legal settledSelection chosenModes) || (length offeredCosts > 1 && notElem printedCost offeredCosts) || not (Activatable.payableCost aimable stamp (ActivatedAbility.name ability) paying pid srcId gs announcedAtX)
         then reject -- the whole activation is a no-op
         else do
           -- CR 118.13a's announcement, which names an activated ability's
@@ -457,7 +460,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- (Cost.substitutedManas): a half this offer makes payable is a half
           -- CR 601.2b leaves to the payer rather than to the fallback.
           let totalledCost = Cost.plusComponents gathered announcedAtX
-          (announcedCost, _) <- Cost.announce (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid srcId (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalledCost) Map.empty pid srcId gs) (Cost.totalManas gathered)) totalledCost
+          (announcedCost, _) <- Cost.announce (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) ManaSpending.AsProduced pid srcId (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalledCost) Map.empty pid srcId gs) (Cost.totalManas gathered)) totalledCost
           (chosen, drawn, seats) <- Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId seed (Maybe.fromMaybe 0 mAmount) slots sets
           if not (Target.selectionLegal StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Just pid) seed srcId (Maybe.fromMaybe 0 mAmount) slots sets chosen gs)
             then reject -- the whole activation is a no-op
@@ -563,7 +566,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- (Cost.paySubstituting). The bindings the substitution makes are
                   -- dropped -- no printing reads back which permanents a waterbend
                   -- cost tapped, where CR 702.51c's convoke does.
-                  (payment, _) <- Cost.paySubstituting (refused . completedBy) (Resolve.performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) (Just abilId) ManaSpending.AsProduced pid srcId (Cost.announceSubstitutions Cost.statedSubstitutions pid srcId) (Cost.substitutesOffered Cost.statedSubstitutions pid srcId paidCost) paidCost
+                  (payment, _) <- Cost.paySubstituting (refused . completedBy) (Resolve.performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) (Just abilId) ManaSpending.AsProduced pid srcId (Cost.announceSubstitutions Cost.statedSubstitutions pid srcId) (Cost.substitutesOffered Cost.statedSubstitutions pid srcId paidCost) paidCost
                   completed <- State.gets completedBy
                   case payment of
                     -- CR 602.2b / 601.2i: record that the ability has become
@@ -587,7 +590,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                       -- (Object.manaSpentOnX), split off CR 601.2f's total the mana
                       -- was spent against, an increase's included.
                       xNow <- State.gets (Game.lookupObject abilId >=> (Binding.amountOf Binding.variableX . Object.bindings))
-                      Cost.recordXShares (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid abilId (Slots.hasRead StaticRead.ReadsManaSpentOnX (Modal.allEffects (ActivatedAbility.modal ability))) ((\x paid -> Cost.splitX Nothing x CostAdjustments.Engine.noAdjustments paid paid) <$> xNow <*> Cost.Type.mana paidCost)
+                      Cost.recordXShares (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) ManaSpending.AsProduced pid abilId (Slots.hasRead StaticRead.ReadsManaSpentOnX (Modal.allEffects (ActivatedAbility.modal ability))) ((\x paid -> Cost.splitX Nothing x CostAdjustments.Engine.noAdjustments paid paid) <$> xNow <*> Cost.Type.mana paidCost)
                       -- CR 602.5b: record that THIS ability of this permanent has now
                       -- been activated, which is the whole of both counted riders'
                       -- storage -- see ActivationRestriction.recordActivation, the

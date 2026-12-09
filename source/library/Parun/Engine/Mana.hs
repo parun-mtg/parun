@@ -43,6 +43,7 @@ import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaCount as ManaCount
 import qualified Parun.Engine.ManaFilter as ManaFilter
+import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Plane as Plane
@@ -2259,8 +2260,13 @@ spendableAmong subject cost pid gs = List.partition (admitsUnder subject cost pi
 -- CandidateCost.spendOnly), `subjectAllows` below.
 --
 -- The COST is read for one clause alone, Cultivator Drone's "or pay a cost that
--- contains {C}" (Parun.Types.ManaRestriction.paysColorlessCosts), the one
--- question asked of the payment's symbols rather than of what it is for.
+-- contains {C}" and Rosheen Meanderer's "costs that contain {X}"
+-- (Parun.Types.ManaRestriction.paysCostsContaining), the one question asked of
+-- the payment's symbols rather than of what it is for. Cost.substituteX has
+-- already turned an {X} into generic mana, so the symbols are also read off
+-- the cost as announced (Parun.Types.ManaNarrowing.announcedCost). Not
+-- implemented: the announced cost of a special action, a CR 118.12 payment or
+-- a mana ability, none of which carries one (#11722).
 admitsUnder :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId.PlayerId -> GameState.GameState -> ManaUnit.ManaUnit -> Bool
 admitsUnder subject cost pid gs =
   let paidFor = case subject of
@@ -2286,12 +2292,12 @@ admitsUnder subject cost pid gs =
         PaymentSubject.Casting oid _ -> Game.asSpell pid oid gs
         _ -> gs
       asked = fmap (\(half, oid) -> (half, Filter.contextIn board (Just pid) Nothing, Projection.viewOfObject oid board)) paidFor
-      -- CR 107.4c: the {C} symbol, and not a hybrid naming colorless.
-      colorlessCost = elem (ManaSymbol.OfType ManaType.Colorless) (ManaCost.unwrap cost)
+      symbols = ManaCost.unwrap cost <> ManaCost.unwrap (ManaNarrowing.announcedCost (narrowingOf subject))
+      contains kind = any (ManaSymbolText.isOfKind kind) symbols
    in \unit ->
         let admits restriction =
               let named =
-                    byAction restriction || (colorlessCost && ManaRestriction.paysColorlessCosts restriction) || case asked of
+                    byAction restriction || any contains (ManaRestriction.paysCostsContaining restriction) || case asked of
                       Nothing -> False
                       Just (half, context, view) -> case half restriction of
                         Nothing -> False
@@ -2313,6 +2319,11 @@ subjectAllows subject unit =
   let narrowing = narrowingOf subject
    in maybe True (Set.member (ManaUnit.manaType unit)) (ManaNarrowing.types narrowing)
         && Set.isSubsetOf (ManaNarrowing.tags narrowing) (ManaUnit.tags unit)
+
+-- Does this narrowing admit every mana (subjectAllows)? Its announced cost
+-- narrows nothing.
+narrowsNothing :: ManaNarrowing.ManaNarrowing -> Bool
+narrowsNothing narrowing = Maybe.isNothing (ManaNarrowing.types narrowing) && Set.null (ManaNarrowing.tags narrowing)
 
 -- The mana a subject's own spend rule narrows its payment to.
 narrowingOf :: PaymentSubject.PaymentSubject -> ManaNarrowing.ManaNarrowing
@@ -3328,7 +3339,7 @@ plainPayable subject spending costClauses swept pid committed committedEnergy cl
             demandedIn subset = Natural.length (filter (\x -> elem x subset) wanted_)
          in sourceLifePayable swept (committed + life)
               && all (\subset -> demandedIn subset <= couldServe subset) (List.subsequences (Set.toList (Set.fromList wanted_)))
-   in narrowingOf subject == ManaNarrowing.none
+   in narrowsNothing (narrowingOf subject)
         && Claim.satisfiable claimed
         && committedEnergy <= Game.energyOf pid gs
         && any payable (resolutions spending cost)
@@ -4230,7 +4241,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       subjects = Set.toList (Set.fromList (subject : fmap (\oid -> PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none) sources))
       --
       -- Only the outer subject's cost is the one being paid; a nested source's
-      -- is its mana ability's, asked of as having no {C}.
+      -- is its mana ability's, asked of as having no {C} and no {X} (gap #11722).
       --
       -- Unprinted: a mana ability whose cost contains {C}. Parun.CardSpec's "CR
       -- 106.6 no card writes a mana ability whose cost contains {C}" keeps it
@@ -4241,7 +4252,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- one shared set rather than one walk of every payment per unit: the
       -- sources' own subjects narrow nothing, so the walk was one per unit per
       -- source (#6432).
-      (narrowed, unnarrowedList) = List.partition ((/= ManaNarrowing.none) . narrowingOf) subjects
+      (narrowed, unnarrowedList) = List.partition (not . narrowsNothing . narrowingOf) subjects
       unnarrowed = Set.fromList unnarrowedList
       admitting unit =
         if Set.null (ManaUnit.restrictions unit)

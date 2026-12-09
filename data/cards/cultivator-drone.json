@@ -58,7 +58,11 @@
                                 }
                               }
                             },
-                            "paysColorlessCosts": true
+                            "paysCostsContaining": [
+                              {
+                                "type": "ColorlessSymbol"
+                              }
+                            ]
                           }
                         }
                       }

@@ -162,7 +162,11 @@
                       }
                     }
                   },
-                  "paysColorlessCosts": true
+                  "paysCostsContaining": [
+                    {
+                      "type": "ColorlessSymbol"
+                    }
+                  ]
                 },
                 "retention": "Ordinary",
                 "rider": null,

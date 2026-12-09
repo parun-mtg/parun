@@ -16,6 +16,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
+import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ObjectId as ObjectId
@@ -75,14 +76,14 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
         { ManaUnit.manaType = ManaType.Colorless,
           ManaUnit.tags = Set.empty,
           ManaUnit.retention = ManaRetention.Ordinary,
-          ManaUnit.restrictions = Set.fromList [ManaRestriction.none {ManaRestriction.paysColorlessCosts = True}, ManaRestriction.onlyCasts (Filter.And [])],
+          ManaUnit.restrictions = Set.fromList [ManaRestriction.none {ManaRestriction.paysCostsContaining = Set.singleton ManaSymbolKind.ColorlessSymbol}, ManaRestriction.onlyCasts (Filter.And [])],
           ManaUnit.rider = Nothing,
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Nothing,
           ManaUnit.sourceLastExiled = Nothing,
           ManaUnit.producer = Nothing
         }
-      " {\"manaType\":{\"type\":\"Colorless\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":{\"paysColorlessCosts\":true},\"moreRestrictions\":[{\"casts\":{\"type\":\"And\",\"value\":[]}}],\"rider\":null,\"sourceChoices\":null} "
+      " {\"manaType\":{\"type\":\"Colorless\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":{\"paysCostsContaining\":[{\"type\":\"ColorlessSymbol\"}]},\"moreRestrictions\":[{\"casts\":{\"type\":\"And\",\"value\":[]}}],\"rider\":null,\"sourceChoices\":null} "
   -- Pyromancer's Goggles' red: CR 106.6's third shape, written only when set.
   Spec.it s "mana carrying a spend trigger" $
     Common.assertCodec

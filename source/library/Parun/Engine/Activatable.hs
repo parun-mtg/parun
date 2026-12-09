@@ -506,7 +506,7 @@ payableCostAt aimable x stamp named spendable pid srcId gs =
 -- gs`'s own answer, which a per-ability loop takes once.
 payableCostAtGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Mana.Sources -> Snapshot.Snapshot -> Natural.Type.Natural -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostAtGiven effects aimable sources board x stamp named spendable pid srcId gs cost =
-  let subject = PaymentSubject.Activating srcId AbilityKind.NonManaAbility named stamp spendable
+  let subject = PaymentSubject.Activating srcId AbilityKind.NonManaAbility named stamp (Cost.announcing cost spendable)
       costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
    in aimingSomewhere effects (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable stamp named (Loyalty.loyaltyKindOf cost) pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots subject ManaSpending.AsProduced costClauses sources board pid srcId (Cost.totalManas adjustments) (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs) totalled gs)
 

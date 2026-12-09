@@ -801,9 +801,10 @@ bindAnnounced counts oid gs
 
 -- CR 601.2h: the mana a candidate's spend rules admit (CandidateCost.spendOnly),
 -- Security Rhox's "Spend only mana produced by Treasures to cast it this way"
--- and Myr Superion's "Spend only mana produced by creatures to cast this spell".
+-- and Myr Superion's "Spend only mana produced by creatures to cast this spell",
+-- beside the candidate's {X} (Cost.announcing).
 candidateNarrowing :: ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> ManaNarrowing.ManaNarrowing
-candidateNarrowing oid gs candidate = ActivationRestriction.narrowingOfAll oid (CandidateCost.spendOnly candidate) gs
+candidateNarrowing oid gs candidate = Cost.announcing (CandidateCost.cost candidate) (ActivationRestriction.narrowingOfAll oid (CandidateCost.spendOnly candidate) gs)
 
 -- `payableCostAt` once every count beside X is announced.
 payableCountedAtGiven :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Snapshot.Snapshot -> Mana.Sources -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
