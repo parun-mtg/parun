@@ -24,7 +24,7 @@ build() {
   local start end
   start=$(date +%s.%N)
   cabal build all -v1 --project-file="$builddir/measure.project" \
-    --builddir="$builddir" --jobs="$jobs" --semaphore >"$builddir/fanout.log" 2>&1
+    --builddir="$builddir" --jobs="$jobs" >"$builddir/fanout.log" 2>&1
   end=$(date +%s.%N)
   printf '%5d modules %3d components %6.1fs' \
     "$(grep -c ' Compiling ' "$builddir/fanout.log" || true)" \

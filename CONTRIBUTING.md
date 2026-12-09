@@ -6,9 +6,11 @@ To set up the local development environment, use [Nix][1] (`nix develop`) or
 ``` sh
 cabal configure \
   --flags=pedantic \
-  --jobs \
-  --semaphore
+  --ghc-options=-j
 ```
+
+On x86_64-linux the shell's GHC is the integer-native musl one that links the
+downloadable build statically, so `--semaphore` cannot work there (`flake.nix`).
 
 Use all the normal Cabal commands like `cabal build`. Builds are unoptimized
 (`cabal.project`), which keeps a rebuild to the modules an edit reaches; CI

@@ -18,7 +18,7 @@ on:
         default: true
         type: boolean
 env:
-  # Track the GHC that nixpkgs' default package set uses.
+  # The version of the flake's integer-native GHC.
   GHC: 9.10.3
 jobs:
   # GHC from ghcup rather than Nix, whose binaries load their libraries from

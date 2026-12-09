@@ -45,46 +45,6 @@
       };
     in
     {
-      packages = forAllSystems (
-        system:
-        let
-          pkgs = nixpkgs.legacyPackages.${system};
-          parun = pkgs.lib.pipe (pkgs.haskellPackages.callCabal2nix "parun" source { }) [
-            # Nothing in the tree uses Template Haskell, so the dynamic objects
-            # GHC builds alongside the static ones are never loaded. cabal.project
-            # says the same thing for local builds; this builder runs Setup
-            # directly and never reads that file.
-            pkgs.haskell.lib.compose.disableSharedExecutables
-            pkgs.haskell.lib.compose.disableSharedLibraries
-            (pkgs.haskell.lib.compose.enableCabalFlag "pedantic")
-            (pkgs.haskell.lib.compose.overrideCabal (old: {
-              # Setup test runs only test-suite stanzas, and there are none:
-              # run the suite through the binary the build already linked.
-              checkPhase = ''
-                runHook preCheck
-                dist/build/parun/parun test --data "$PWD/data" --timeout 120s
-                runHook postCheck
-              '';
-              # Each shell's tab completion, printed by the binary just built.
-              buildTools = (old.buildTools or [ ]) ++ [ pkgs.installShellFiles ];
-              postInstall = (old.postInstall or "") + ''
-                installShellCompletion --cmd parun \
-                  --bash <("$out/bin/parun" completion bash) \
-                  --fish <("$out/bin/parun" completion fish) \
-                  --zsh <("$out/bin/parun" completion zsh)
-              '';
-            }))
-          ];
-        in
-        {
-          default = parun;
-          benchmark = pkgs.runCommand "parun-benchmark-results" { } ''
-            mkdir -p "$out"
-            ${parun}/bin/parun bench --data ${source}/data --json "$out/bench.json" +RTS -T
-          '';
-        }
-      );
-
       checks = forAllSystems (
         system:
         let
@@ -147,10 +107,16 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           native = ghc-int-native-nix.packages.${system};
+
+          # On Linux, the integer-native musl GHC that links the downloadable
+          # build fully statically (`--enable-executable-static`), so a change
+          # that breaks that build or pulls GMP (LGPL) in fails CI and every
+          # local build. Its sem_open names differ from the glibc cabal's, so
+          # `--semaphore` cannot work here. nixpkgs' HLS does not match it.
           ci = pkgs.mkShell {
             nativeBuildInputs = [
               pkgs.cabal-install
-              pkgs.ghc
+              (native.ghc-musl-native-9_10 or pkgs.ghc)
             ];
           };
 
@@ -166,16 +132,6 @@
             };
 
             nativeBuildInputs = [ native.all_native_9_10 ];
-          };
-
-          # Fully static Linux executables (`--enable-executable-static`), for
-          # the downloadable build. The native big-integer backend keeps GMP
-          # (LGPL) out of them.
-          static = pkgs.mkShell {
-            nativeBuildInputs = [
-              native.ghc-musl-native-9_10
-              pkgs.cabal-install
-            ];
           };
         in
         {
@@ -210,7 +166,7 @@
           };
         }
         // nixpkgs.lib.optionalAttrs (native ? ghc-musl-native-9_10) {
-          inherit static;
+          static = ci;
         }
       );
     };
