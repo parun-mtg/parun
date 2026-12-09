@@ -21,7 +21,9 @@ import qualified Parun.Types.SlotName as SlotName
 -- Those creatures fight each other", whose restriction on the pair is a
 -- Parun.Types.Together on its one slot; with either gone, neither fights (CR
 -- 701.14b). data/scenarios/rivals-duel-fights-an-elf-and-a-goblin.json proves
--- it.
+-- the pair, and data/scenarios/rivals-duel-deals-no-damage-to-or-by-a-lone-survivor.json
+-- the lone survivor. Parun.EffectLintSpec's "no card fights one slot as both
+-- creatures but a plural target slot" keeps the shape on a target slot.
 --
 -- Not an ordered pair in any rules sense -- CR 701.14a's damage is simultaneous
 -- and symmetric -- so `first` and `second` name the card's own two clauses rather

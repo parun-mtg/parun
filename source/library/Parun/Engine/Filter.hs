@@ -4740,14 +4740,16 @@ traitValues trait view = case trait of
 differingOf :: Set.Set DifferentIn.DifferentIn -> View -> Maybe (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))
 differingOf axes view =
   let number axis = foldMap (Set.singleton . (,) axis . DifferingValue.MkNumber)
-      valuesOf axis = case axis of
-        DifferentIn.Names -> Set.map ((,) axis . DifferingValue.MkName) (names view)
-        DifferentIn.Powers -> number axis (power view)
-        DifferentIn.ManaValues -> number axis (manaValue view)
-        DifferentIn.Toughnesses -> number axis (toughness view)
-        DifferentIn.CardTypes -> Set.map ((,) axis . DifferingValue.MkCardType) (cardTypes view)
-        DifferentIn.CreatureTypes -> Set.map ((,) axis . DifferingValue.MkSubtype) (Set.filter Subtype.Engine.isCreatureType (subtypes view))
-        DifferentIn.Controllers -> foldMap (Set.singleton . (,) axis . DifferingValue.MkPlayer) (controller view)
+      valuesOf axis =
+        let trait t = Set.map ((,) axis) (traitValues t view)
+         in case axis of
+              DifferentIn.Names -> trait Trait.Name
+              DifferentIn.Powers -> number axis (power view)
+              DifferentIn.ManaValues -> number axis (manaValue view)
+              DifferentIn.Toughnesses -> number axis (toughness view)
+              DifferentIn.CardTypes -> Set.map ((,) axis . DifferingValue.MkCardType) (cardTypes view)
+              DifferentIn.CreatureTypes -> trait Trait.CreatureType
+              DifferentIn.Controllers -> trait Trait.Controller
    in if Set.member DifferentIn.Names axes && Set.null (names view)
         then Nothing
         else Just (foldMap valuesOf axes)

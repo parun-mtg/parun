@@ -312,7 +312,9 @@ fight runPreventionRiders settleWith runSubgame resolving source controller lega
         let named = maybe (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal)) Foldable.toList (Slots.slotGroup slot resolving gs)
          in Maybe.mapMaybe (fighter hop) (ListUtils.nubOrd named)
       -- One slot named as both holds the pair itself (Rivals' Duel), and a
-      -- slot left holding one creature leaves it no pair (CR 701.14b).
+      -- slot left holding one creature leaves it no pair (CR 701.14b), which
+      -- data/scenarios/rivals-duel-deals-no-damage-to-or-by-a-lone-survivor.json
+      -- proves.
       both slot = case ListUtils.nubOrd (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal)) of
         [one, two] -> (,) <$> fighter Hop.Itself one <*> fighter Hop.Itself two
         _ -> Nothing
