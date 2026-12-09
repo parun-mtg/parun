@@ -24,16 +24,10 @@ jobs:
   # GHC from ghcup rather than Nix, whose binaries load their libraries from
   # /nix/store: these are the binaries a user downloads. Haskell libraries link
   # statically (cabal.project); only the system's C libraries stay dynamic.
-  # Linux builds in the static job instead.
-  portable:
-    name: Build ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - macos-latest
-          - windows-latest
-    runs-on: ${{ matrix.os }}
+  # Linux builds in the static job instead, Windows in the windows job.
+  macos:
+    name: Build macos-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
         with:
@@ -70,6 +64,54 @@ jobs:
           path: |
             ${{ steps.haskell.outputs.cabal-store }}
             dist-newstyle
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+  # GHC's integer-native Windows bindist rather than ghcup's GHC, which
+  # links GMP (LGPL) statically into the binary. The bindist is relocatable,
+  # so it needs no configure step; cabal is the runner's own. Every
+  # dependency ships with GHC, so the cabal store stays empty.
+  windows:
+    name: Build windows-latest
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error \
+            "https://downloads.haskell.org/~ghc/$GHC/ghc-$GHC-x86_64-unknown-mingw32-int_native.tar.xz" \
+            | tar --extract --xz
+          echo "$RUNNER_TEMP\\ghc-$GHC-x86_64-unknown-mingw32\\bin" >> "$GITHUB_PATH"
+      - run: |
+          ghc --version
+          cabal --version
+          test "$(ghc --numeric-version)" = "$GHC"
+      - id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: dist-newstyle
+          key: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ env.GHC }}-${{ inputs.ref }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ env.GHC }}-
+      - run: cabal configure --enable-optimization --flags=pedantic --jobs --semaphore
+      - run: cabal build all
+      - if: inputs.test
+        run: cabal run parun -- test --timeout=30s
+      - run: mkdir artifact
+      - run: cp "$(cabal list-bin -v0 parun)" artifact
+      - run: "! grep --quiet __gmp artifact/parun.exe"
+      # Tarred to match the other platforms' artifacts.
+      - run: tar --create --file artifact.tar --verbose artifact
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}
+          path: artifact.tar
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: dist-newstyle
           key: ${{ steps.cache.outputs.cache-primary-key }}
   # Linux links fully statically, against musl, with the integer-native GHC
   # of the flake's static shell: glibc does not link statically, and ghcup's
