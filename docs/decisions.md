@@ -344,7 +344,11 @@ Entries are ordered by the first rule each cites.
   aimed back at its recipient splits nothing, so a flat bonus such as
   Pyromancer's Gauntlet's applies to the one event once (CR 614.5). Parts
   redirects land on one recipient join before its replacements apply, carrying
-  every effect that applied to any part, so the bonus applies once there too.
+  every effect that applied to any part, so the bonus applies once there too,
+  but a row its controller may decline: Battletide Alchemist's choice is made
+  for each player separately (its ruling), so a part declined or prevented
+  for another player brings no answer for this one, and the row asks once on
+  the joined event unless already answered there.
 - **Rejected**: Two events, which applies CR 615.10 twice; Savage Alliance's two
   events come from two instructions, which agrees with this. A key without the
   source: combat and fights have several dealers.
@@ -360,8 +364,11 @@ Entries are ordered by the first rule each cites.
   `Parun.Engine.Event.Core.chooseAndApply`, proved by the scenarios
   `harms-way-back-onto-its-recipient-takes-pyromancers-gauntlet-once-*`; the
   join before replacements at `Parun.Engine.Event.Deal.settleThreads`, proved by
-  `harms-way-twice-onto-one-recipient-takes-pyromancers-gauntlet-once`.
-- **Issue**: #2586, #6251, #6267.
+  `harms-way-twice-onto-one-recipient-takes-pyromancers-gauntlet-once`; the
+  declinable row it drops at `Parun.Engine.Replacement.oneThreadPerRecipient`,
+  proved by
+  `battletide-alchemist-asked-again-for-a-player-whose-unasked-damage-a-move-joins`.
+- **Issue**: #2586, #6251, #6267, #11783.
 
 ## Whether damage a replacement adds joins a division already owed
 
@@ -399,6 +406,8 @@ Entries are ordered by the first rule each cites.
   `harms-way-onto-a-shielded-player-joins-a-division-already-owed`; for a
   row its chooser may decline,
   `battletide-alchemist-asks-its-active-controller-before-a-later-seat-moves-damage`,
+  `battletide-alchemist-asks-its-active-controller-before-a-later-seat-divides-a-shield`
+  (the division asked in its seat's turn, at `Parun.Engine.Replacement.orderBatch`),
   `battletide-alchemist-on-another-player-s-damage-waits-behind-an-earlier-seat`
   and `battletide-alchemist-on-another-player-s-damage-asks-in-its-controller-s-seat`,
   its answer covering what joins at `Parun.Engine.Replacement.earlierAnswer`,
@@ -407,7 +416,7 @@ Entries are ordered by the first rule each cites.
   for a team, the `cr-805-6` damage-choice pair in `data/scenarios/team`,
   `cr-805-6-damage-a-teammate-s-own-battletide-alchemist-raises-the-order` and
   `cr-805-6-damage-a-teammate-s-alchemist-on-an-opponent-s-damage-raises-the-order`.
-- **Issue**: #5991, #6047, #9273, #11775, #11780.
+- **Issue**: #5991, #6047, #9273, #11775, #11780, #11783.
 
 ## Which seat's simultaneous as-enters effects apply first
 

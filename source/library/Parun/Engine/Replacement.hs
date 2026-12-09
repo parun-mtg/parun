@@ -4165,17 +4165,26 @@ splitDamage covered event = case event of
 -- second: an unmoved split rejoins in Event.chooseAndApply, and halves two
 -- redirects land together join earlier, in Event.settleThreads.
 oneEventPerRecipient :: [DamageEvent.DamageEvent] -> [DamageEvent.DamageEvent]
-oneEventPerRecipient = fmap fst . oneThreadPerRecipient . fmap (\event -> (event, Set.empty))
+oneEventPerRecipient = fmap fst . oneThreadPerRecipient (const Set.empty) . fmap (\event -> (event, Set.empty))
 
 -- `oneEventPerRecipient` over threads still to settle: the joined thread carries
 -- every effect that applied to any part, since each modified the one event (CR
--- 614.5). Event.settleThreads joins what redirects landed together before their
--- next CR 616.1 loop, so a flat bonus there applies once.
-oneThreadPerRecipient :: [DamageThread] -> [DamageThread]
-oneThreadPerRecipient threads =
+-- 614.5), except the rows `perPlayer` names for the joined event, whose
+-- controller may decline them: Battletide Alchemist's choice is made for each
+-- player separately (its ruling), so a part moved off another player carries
+-- no answer for this one, and `earlierAnswer` supplies one already given here.
+-- docs/decisions.md, "Whether one instruction naming a recipient twice deals
+-- one damage event". Event.settleThreads joins what redirects landed together
+-- before their next CR 616.1 loop, so a flat bonus there applies once.
+oneThreadPerRecipient :: (DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId) -> [DamageThread] -> [DamageThread]
+oneThreadPerRecipient perPlayer threads =
   let key event = event {DamageEvent.amount = 0}
       sharing event = filter (\(other, _) -> key other == key event) threads
-      join (event, _) = (event {DamageEvent.amount = sum (fmap (DamageEvent.amount . fst) (sharing event))}, Set.unions (fmap snd (sharing event)))
+      join thread = case sharing (fst thread) of
+        parts@(_ : _ : _) ->
+          let joined = (fst thread) {DamageEvent.amount = sum (fmap (DamageEvent.amount . fst) parts)}
+           in (joined, Set.difference (Set.unions (fmap snd parts)) (perPlayer joined))
+        _ -> thread
    in fmap join (ListUtils.nubOrdOn (key . fst) threads)
 
 -- CR 615.1a: is this damage rewrite a PREVENTION effect, rather than one of CR
@@ -4696,12 +4705,14 @@ groupPreventions ps =
 --
 -- CR 616.1's APNAP clause is honoured here too, and over the WHOLE batch rather
 -- than only over the shield questions: `byApnap` groups the batch by chooser
--- before anything is asked and `askSeat` exhausts one seat's questions before
--- the next's, so every question one player is owed -- CR 615.7's division, CR
--- 122.1c's order and each of their events' CR 616.1 choices alike -- is asked
--- before the next player's. A lone ProposedEvent still has exactly one affected object
--- and therefore one chooser, which is why the batch is the only place the clause
--- can be honoured at all.
+-- before anything is asked, and the batch is walked turn by turn (CR 101.4):
+-- `askSeat` asks one seat's division and order, then `settle` runs the threads
+-- taking that turn (`turnOf`, Event.Damage.settlingSeat), whose CR 616.1
+-- choices and "may" questions are asked there, before the next seat's division.
+-- A lone ProposedEvent still has exactly one affected object and therefore one
+-- chooser, which is why the batch is the only place the clause can be honoured
+-- at all. Proved by the scenario
+-- battletide-alchemist-asks-its-active-controller-before-a-later-seat-divides-a-shield.
 --
 -- The two rules settle DIFFERENT LEVELS and so cannot contend for this list. CR
 -- 615.7's freedom is entirely within one chooser: `contested` and `allocations`
@@ -4713,25 +4724,28 @@ groupPreventions ps =
 -- 101.4c is the rule that licenses it: a player making several simultaneous
 -- choices makes them in the order specified, or chooses the order themselves.
 --
--- `asked` narrows the questions to those touching a thread it admits
--- (Event.settleThreads). Answers each thread with its division, in batch order.
-orderBatch :: [PlayerId.PlayerId] -> (DamageThread -> Bool) -> [DamageThread] -> Game.Type.Game [(DamageThread, Map.Map CandidateId.CandidateId Natural.Type.Natural)]
-orderBatch order asked threads = do
+-- `asked` narrows the questions to those touching a thread it admits, and only
+-- those threads are settled (Event.settleThreads); answers what `settle` built
+-- and the threads left waiting, in batch order. Every question is read off the
+-- board as the batch began: a division is of what each shield had then, less
+-- what earlier seats committed (`askAllocation`), though their threads have
+-- since spent some of it.
+orderBatch :: [PlayerId.PlayerId] -> (DamageThread -> Bool) -> (DamageThread -> Int) -> (a -> (DamageThread, Map.Map CandidateId.CandidateId Natural.Type.Natural) -> Game.Type.Game a) -> a -> [DamageThread] -> Game.Type.Game (a, [DamageThread])
+orderBatch order asked turnOf settle start threads = do
   gs <- State.get
   -- Sorted FIRST: `contested` and `allocations` both report batch positions, so
   -- they have to see the list `askOne` will splice into.
   let sorted = byApnap order gs threads
       (orders, divisions) = batchQuestions asked gs sorted
-      seats =
-        List.sortOn
-          (seatOf order)
-          ( Set.toList
-              ( Set.fromList
-                  (fmap fst orders <> fmap (\(_, _, pid, _) -> pid) divisions)
-              )
-          )
-  (ordered, allowances) <- Monad.foldM (askSeat asked) (sorted, Map.empty) seats
-  pure (zipWith (\i thread -> (thread, Map.findWithDefault Map.empty i allowances)) [0 ..] ordered)
+      seats = List.sortOn (seatOf order) (ListUtils.nubOrd (fmap fst orders <> fmap (\(_, _, pid, _) -> pid) divisions))
+      turns = Set.toAscList (Set.fromList (fmap (seatOf order) seats <> fmap turnOf (filter asked sorted)))
+      takeTurn (batch, allowances, built) turn = do
+        (ordered, divided) <- Monad.foldM (askSeat gs asked) (batch, allowances) (filter ((== turn) . seatOf order) seats)
+        let due = fmap (\(i, thread) -> (thread, Map.findWithDefault Map.empty i divided)) (filter (\(_, thread) -> asked thread && turnOf thread == turn) (zip [0 ..] ordered))
+        settled <- Monad.foldM settle built due
+        pure (ordered, divided, settled)
+  (final, _, result) <- Monad.foldM takeTurn (sorted, Map.empty, start) turns
+  pure (result, filter (not . asked) final)
 
 -- A damage event settling in a batch, with the rows CR 614.5 keeps from applying
 -- to it again. Two equal events can differ in the second, so the pair travels
@@ -4746,7 +4760,8 @@ questioned order gs threads =
       positions = Set.fromList (concatMap snd orders <> concatMap (\(_, _, _, ps) -> ps) divisions)
    in fmap snd (filter (\(i, _) -> Set.member i positions) (zip [0 ..] sorted))
 
--- Every question one seat is owed about this batch, asked before the next
+-- Every division and order one seat is owed about this batch, read off `gs`,
+-- the board as the batch began (`orderBatch`), and asked before the next
 -- seat's: CR 616.1's APNAP clause, which is why the two kinds are folded
 -- together here rather than swept for separately.
 --
@@ -4756,14 +4771,12 @@ questioned order gs threads =
 -- positions, and both `contested` and `allocations` read the chooser off each
 -- hit's recipient, so no later seat's answer can move an event this seat has
 -- already divided its countdown over.
-askSeat :: (DamageThread -> Bool) -> ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)) -> PlayerId.PlayerId -> Game.Type.Game ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
-askSeat asked (batch, allowances) pid = do
-  before <- State.get
-  ordered <- case lookup pid (fst (batchQuestions asked before batch)) of
+askSeat :: GameState.GameState -> (DamageThread -> Bool) -> ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)) -> PlayerId.PlayerId -> Game.Type.Game ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
+askSeat gs asked (batch, allowances) pid = do
+  ordered <- case lookup pid (fst (batchQuestions asked gs batch)) of
     Nothing -> pure batch
     Just positions -> askOne batch (pid, positions)
-  after <- State.get
-  divided <- Monad.foldM (askAllocation ordered) allowances (filter (\(_, _, chooser, _) -> chooser == pid) (snd (batchQuestions asked after ordered)))
+  divided <- Monad.foldM (askAllocation ordered) allowances (filter (\(_, _, chooser, _) -> chooser == pid) (snd (batchQuestions asked gs ordered)))
   pure (ordered, divided)
 
 -- `contested` and `allocations`, narrowed to the questions touching a thread

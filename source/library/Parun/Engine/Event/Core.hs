@@ -703,9 +703,9 @@ applyReplacementsIn settle asOf batch spent event = do
 -- The last component is CR 614.5's applied set where the event ended, `spent`
 -- included, which drawInstruction hands to the instruction's draws.
 --
--- `allowances` is CR 615.7's division of each contested countdown, settled for
--- the whole batch before any of it was asked (Replacement.orderBatch) and
--- carried in per event: it caps what a countdown covers here, and a share of 0
+-- `allowances` is CR 615.7's division of each contested countdown, settled in
+-- its chooser's turn before that seat's events are asked (Replacement.orderBatch)
+-- and carried in per event: it caps what a countdown covers here, and a share of 0
 -- keeps its row out of CR 616.1's offer entirely. Empty for every caller but
 -- the batch, which is every caller but resolveDamage.
 applyReplacementsFully :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> Set.Set CandidateId.CandidateId -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread ProposedEvent.ProposedEvent], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
