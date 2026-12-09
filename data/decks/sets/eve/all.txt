@@ -1,0 +1,180 @@
+1 Aerie Ouphes
+1 Altar Golem
+1 Antler Skulkin
+1 Archon of Justice
+1 Ashling, the Extinguisher
+1 Balefire Liege
+1 Ballynock Trapper
+1 Banishing Knack
+1 Battlegate Mimic
+1 Batwing Brume
+1 Beckon Apparition
+1 Belligerent Hatchling
+1 Bloodied Ghost
+1 Bloom Tender
+1 Cache Raiders
+1 Call the Skybreaker
+1 Canker Abomination
+1 Cankerous Thirst
+1 Cascade Bluffs
+1 Cauldron Haze
+1 Cenn's Enlistment
+1 Chaotic Backlash
+1 Cinder Pyromancer
+1 Clout of the Dominus
+1 Cold-Eyed Selkie
+1 Crackleburr
+1 Crag Puca
+1 Creakwood Ghoul
+1 Creakwood Liege
+1 Crumbling Ashes
+1 Deathbringer Liege
+1 Deity of Scars
+1 Desecrator Hag
+1 Divinity of Pride
+1 Dominus of Fealty
+1 Doomgape
+1 Double Cleave
+1 Drain the Well
+1 Dream Fracture
+1 Dream Thief
+1 Duergar Assailant
+1 Duergar Cave-Guard
+1 Duergar Hedge-Mage
+1 Duergar Mine-Captain
+1 Duskdale Wurm
+1 Edge of the Divinity
+1 Endless Horizons
+1 Endure
+1 Evershrike
+1 Fable of Wolf and Owl
+1 Fang Skulkin
+1 Favor of the Overbeing
+1 Fetid Heath
+1 Fiery Bombardment
+1 Figure of Destiny
+1 Fire at Will
+1 Flame Jab
+1 Flickerwisp
+1 Flooded Grove
+1 Gift of the Deity
+1 Gilder Bairn
+1 Glamerdye
+1 Glen Elendra Archmage
+1 Grazing Kelpie
+1 Groundling Pouncer
+1 Gwyllion Hedge-Mage
+1 Hag Hedge-Mage
+1 Hallowed Burial
+1 Harvest Gwyllion
+1 Hatchet Bully
+1 Hateflayer
+1 Hearthfire Hobgoblin
+1 Heartlash Cinder
+1 Helix Pinnacle
+1 Hobgoblin Dragoon
+1 Hoof Skulkin
+1 Hotheaded Giant
+1 Idle Thoughts
+1 Impelled Giant
+1 Indigo Faerie
+1 Inside Out
+1 Inundate
+1 Invert the Skies
+1 Jawbone Skulkin
+1 Kithkin Spellduster
+1 Kithkin Zealot
+1 Leering Emblem
+1 Light from Within
+1 Lingering Tormentor
+1 Loyal Gyrfalcon
+1 Marshdrinker Giant
+1 Merrow Bonegnawer
+1 Merrow Levitator
+1 Mindwrack Liege
+1 Mirror Sheen
+1 Monstrify
+1 Moonhold
+1 Murkfiend Liege
+1 Necroskitter
+1 Needle Specter
+1 Nettle Sentinel
+1 Nightmare Incursion
+1 Nightsky Mimic
+1 Nip Gwyllion
+1 Nobilis of War
+1 Noggle Bandit
+1 Noggle Bridgebreaker
+1 Noggle Hedge-Mage
+1 Noggle Ransacker
+1 Noxious Hatchling
+1 Nucklavee
+1 Odious Trow
+1 Oona's Grace
+1 Outrage Shaman
+1 Overbeing of Myth
+1 Patrol Signaler
+1 Phosphorescent Feast
+1 Primalcrux
+1 Puncture Blast
+1 Pyrrhic Revival
+1 Quillspike
+1 Raven's Crime
+1 Razorfin Abolisher
+1 Recumbent Bliss
+1 Regal Force
+1 Rekindled Flame
+1 Rendclaw Trow
+1 Restless Apparition
+1 Rise of the Hobgoblins
+1 Riverfall Mimic
+1 Rugged Prairie
+1 Sanity Grinding
+1 Sapling of Colfenor
+1 Savage Conception
+1 Scarecrone
+1 Scourge of the Nobilis
+1 Selkie Hedge-Mage
+1 Shell Skulkin
+1 Shorecrasher Mimic
+1 Shrewd Hatchling
+1 Slippery Bogle
+1 Smoldering Butcher
+1 Snakeform
+1 Soot Imp
+1 Soul Reap
+1 Soul Snuffers
+1 Spirit of the Hearth
+1 Spitemare
+1 Spitting Image
+1 Springjack Pasture
+1 Springjack Shepherd
+1 Stalker Hag
+1 Stigma Lasher
+1 Stillmoon Cavalier
+1 Stream Hopper
+1 Sturdy Hatchling
+1 Suture Spirit
+1 Swirling Spriggan
+1 Syphon Life
+1 Talara's Bane
+1 Talara's Battalion
+1 Talonrend
+1 Thunderblust
+1 Tilling Treefolk
+1 Trapjaw Kelpie
+1 Twilight Mire
+1 Twinblade Slasher
+1 Umbra Stalker
+1 Unmake
+1 Unnerving Assault
+1 Unwilling Recruit
+1 Voracious Hatchling
+1 Wake Thrasher
+1 Ward of Bones
+1 Waves of Aggression
+1 Wickerbough Elder
+1 Wilderness Hypnotist
+1 Wistful Selkie
+1 Woodlurker Mimic
+1 Worm Harvest
