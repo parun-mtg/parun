@@ -3123,14 +3123,14 @@ protectionOffences face =
 -- 122.1b's keyword counter carries a whole Keyword) and each kind's entrant gate
 -- (CR 614.12), the COUNTS it holds (CR 122.6, each a Quantity, which may carry a
 -- Count whose Filter is card text), and the host filter CR 303.4f's choice is
--- narrowed by.
--- One function so the three effect arms that carry a rider cannot sweep
--- different halves of it.
-riderFilters :: EntryRiders.EntryRiders Quantity.Type.Quantity (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
-riderFilters riders =
+-- narrowed by, under the framing the carrying arm's reader earns it.
+-- One function so the effect arms that carry a rider cannot sweep different
+-- halves of it.
+riderFilters :: Framing -> EntryRiders.EntryRiders Quantity.Type.Quantity (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
+riderFilters hostFraming riders =
   let hostFilters host = case host of
         EntryHost.Specified _ -> []
-        EntryHost.Chosen _ _ f -> [(Unframed, f)]
+        EntryHost.Chosen _ _ f -> [(hostFraming, f)]
    in concatMap (counterKindFilters . EntryCounter.kind) (Map.keys (EntryRiders.counters riders))
         <> concatMap (foldMap (\f -> [(Unframed, f)]) . EntryCounter.onlyIf) (Map.keys (EntryRiders.counters riders))
         <> concatMap quantityFilters (Map.elems (EntryRiders.counters riders))
@@ -5348,6 +5348,11 @@ blockPermissionFilters permission =
 --     builds (Braids, Arisen Nightmare), and CR 701.21a's edict filter, through
 --     Replacement.sacrificeCandidates (Fatal Grudge). Unframed until that lint
 --     admitted it, and Unframed's posture in every other lint.
+--   * ChosenEntryHostFramed -- EntryHost.Chosen's filter on a MoveToZone or a
+--     CreateCopy, matched through Resolve.Slots.matchingFromAmong in the
+--     resolution's own context, so CR 205.3m's Filter.Shares CreatureType Bound
+--     answers there (Reins of the Vinesteed). Unframed's posture in every other
+--     lint, as SlotPoolFramed's.
 --   * RepeatGateFramed -- a RepeatIf's condition, read by
 --     Parun.Engine.Resolve.Arms.Zones.repeatIf through Resolve.Slots.effectContext
 --     and a view filling Filter.View.hasEntryHost, which no other position does
@@ -5604,6 +5609,9 @@ data Framing
     StoredBlockersFramed
   | -- | CR 609.7a's chosen source. See the overview above.
     ChosenSourceFramed
+  | -- | CR 303.4f's host filter, matched in the resolution's own context. See
+    -- the overview above.
+    ChosenEntryHostFramed
   -- Bounded and Enum so the framing coverage case below enumerates
   -- [minBound .. maxBound] rather than a hand-kept list: a constructor added
   -- here joins that case with no edit, which is the tripwire a hand-kept list
@@ -5703,6 +5711,8 @@ sweptForSingularSlots framing = case framing of
   -- SWEPT, as it was while Unframed: the split is about CR 607.2d's chosen
   -- values, not about slots.
   ChosenSourceFramed -> True
+  -- SWEPT for MillTallyFramed's reason: matchingFromAmong reads effectContext.
+  ChosenEntryHostFramed -> True
 
 -- filterSlotsReadSingly against a TAGGED position, and the one funnel every
 -- reader of that walk goes through, so two routes to the same keyword filter
@@ -6006,7 +6016,7 @@ effectFilters effect = case effect of
   -- -- a keys-only sweep would leave the counts unlinted. Swept for the reason
   -- canHostSubjects sweeps the same shape -- the lint is about the positions a
   -- card author can write, not about which of them the pool has used.
-  Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ riders _ _ placement _ _) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters riders <> concatMap quantityFilters (Resolve.placementQuantities placement))
+  Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ riders _ _ placement _ _) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters ChosenEntryHostFramed riders <> concatMap quantityFilters (Resolve.placementQuantities placement))
   Effect.Draw (Draw.MkDraw _ quantity _ _) -> frame ResolutionAmountFramed (quantityFilters quantity)
   -- The tally's Filter is a position a card author writes, so the lint reaches
   -- it: rule 729.1's "nonland card" is one of these, and Predict's chosen name
@@ -6055,7 +6065,7 @@ effectFilters effect = case effect of
   Effect.DecreaseSpeed d -> frame Unframed (quantityFilters (SpeedDecrease.quantity d))
   -- CR 111.1's token is a whole card, and every Filter position it has is one a
   -- card author can write -- the same nesting Parun.Codec's round trip walks.
-  Effect.Create (Create.MkCreate quantity card riders _ _ _ _ die lenders) -> frame Unframed (quantityFilters quantity <> foldMap (quantityFilters . ShownDie.result) die <> riderFilters riders) <> frame SourceHostFramed (foldMap objectRefFilters lenders) <> overFaces cardFilters card
+  Effect.Create (Create.MkCreate quantity card riders _ _ _ _ die lenders) -> frame Unframed (quantityFilters quantity <> foldMap (quantityFilters . ShownDie.result) die <> riderFilters Unframed riders) <> frame SourceHostFramed (foldMap objectRefFilters lenders) <> overFaces cardFilters card
   -- A DUPLICATE names an object rather than writing a card out, so the Filters
   -- it can carry are the ref's, framed the way CreateCopy's arm below frames its
   -- own.
@@ -6064,7 +6074,7 @@ effectFilters effect = case effect of
   -- count's and the riders' Filters are as much card text as Create's. The
   -- exceptions frame themselves, BecomeCopy's arm below.
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) ->
-    frame Unframed (quantityFilters quantity <> riderFilters riders <> copyOriginalReferenceFilters original)
+    frame Unframed (quantityFilters quantity <> riderFilters ChosenEntryHostFramed riders <> copyOriginalReferenceFilters original)
       <> frame SourceHostFramed (copyOriginalFilters original)
       <> concatMap copyExceptionFilters exceptions
       <> concat
@@ -6184,7 +6194,7 @@ effectFilters effect = case effect of
   Effect.Transform ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Convert ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Flip ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.Meld (Meld.MkMeld ref card riders) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters riders) <> overFaces cardFilters card
+  Effect.Meld (Meld.MkMeld ref card riders) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters Unframed riders) <> overFaces cardFilters card
   Effect.PhaseOut (PhaseOut.MkPhaseOut ref _duration _slot _phasesIn) -> frame SourceHostFramed (objectRefFilters ref)
   Effect.AddPhases _ -> []
   Effect.AddStep _ -> []
