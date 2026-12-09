@@ -3,7 +3,7 @@
 The Conflux (CON) cards not yet in the pool. Derived 2026-12-09 from
 MTGJSON's set list (AllPrintings 5.3.0+20261206) against `data/cards/` at
 c9f1d1ae (census #11648, tracker #11641). The set list is
-`data/decks/sets/con/all.txt`, which the suite reads, so every card of the
+`data/decks/sets/con_/all.txt`, which the suite reads, so every card of the
 set stays in the pool.
 
 CON has 145 whole card names (all normal layout). The census counted 113
@@ -22,7 +22,7 @@ missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/con/` holds only
+None is committed: decks are optional, so `data/decks/sets/con_/` holds only
 the set list, 145 names.
 
 ## How it went
