@@ -34,17 +34,18 @@ codec =
             <*> Fields.defaulted "exiledInstead" False Common.boolean (\(_, _, _, _, _, _, e) -> e)
       flash =
         Fields.object $
-          (,,,)
-            <$> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) (\(c, _, _, _) -> c)
-            <*> Fields.defaulted "additionalMana" Nothing (Common.maybe ManaCost.codec) (\(_, m, _, _) -> m)
-            <*> Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) (\(_, _, k, _) -> k)
-            <*> Fields.defaulted "outsideSorceryTiming" Nothing (Common.maybe AbilityName.codec) (\(_, _, _, a) -> a)
+          (,,,,)
+            <$> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) (\(c, _, _, _, _) -> c)
+            <*> Fields.defaulted "additionalMana" Nothing (Common.maybe ManaCost.codec) (\(_, m, _, _, _) -> m)
+            <*> Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) (\(_, _, k, _, _) -> k)
+            <*> Fields.defaulted "outsideSorceryTiming" Nothing (Common.maybe AbilityName.codec) (\(_, _, _, a, _) -> a)
+            <*> Fields.defaulted "alternativeCost" Nothing (Common.maybe PermissionCost.codec) (\(_, _, _, _, p) -> p)
    in Arm.tagged
         tagOf
         [ Arm.nullary "CastFromLibraryWhileSearching" CastingPermission.CastFromLibraryWhileSearching,
           Arm.payload "CastFrom" castFrom (\(z, k, f, c, w, a, e) -> CastingPermission.CastFrom z k f c w a e) (\x -> case x of CastingPermission.CastFrom z k f c w a e -> Just (z, k, f, c, w, a, e); _ -> Nothing),
           Arm.nullary "PlayFromGraveyard" CastingPermission.PlayFromGraveyard,
-          Arm.payload "CastAsThoughItHadFlash" flash (\(c, m, k, a) -> CastingPermission.CastAsThoughItHadFlash c m k a) (\x -> case x of CastingPermission.CastAsThoughItHadFlash c m k a -> Just (c, m, k, a); _ -> Nothing)
+          Arm.payload "CastAsThoughItHadFlash" flash (\(c, m, k, a, p) -> CastingPermission.CastAsThoughItHadFlash c m k a p) (\x -> case x of CastingPermission.CastAsThoughItHadFlash c m k a p -> Just (c, m, k, a, p); _ -> Nothing)
         ]
 
 tagOf :: CastingPermission.CastingPermission -> String

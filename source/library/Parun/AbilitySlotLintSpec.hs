@@ -885,7 +885,7 @@ castArmedAbilities :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityNam
 castArmedAbilities card =
   Set.fromList
     ( do
-        CastingPermission.CastAsThoughItHadFlash _ _ _ (Just name) <- Face.castingPermissions card
+        CastingPermission.CastAsThoughItHadFlash _ _ _ (Just name) _ <- Face.castingPermissions card
         pure name
     )
 
