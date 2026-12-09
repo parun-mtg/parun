@@ -2659,19 +2659,22 @@ reservedSlots =
       Binding.attachingObject
     ]
 
--- The binding slots a card's power, toughness and characteristic-defining P/T
--- READ. The available side is the reserved set alone: CR 604.3 makes a CDA a
--- static ability, so there is no resolution whose earlier effect could mint a
--- slot for it the way Resolve.definedSlots does for a spell's payload. Every
--- read Resolve.quantitySlots sees, a Count's Filter included: Gutter Grime's
--- Ooze reads its granter through an IsBound.
-powerToughnessSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
-powerToughnessSlots card =
+-- The binding slots a card's power, toughness, characteristic-defining P/T and
+-- printed static abilities' conditions READ. The available side is the reserved
+-- set alone: CR 604.1 and 604.3 make each a static ability, so there is no
+-- resolution whose earlier effect could mint a slot for it the way
+-- Resolve.definedSlots does for a spell's payload
+-- (Parun.Engine.SourceContext.staticContext). Every read Resolve.quantitySlots
+-- and Resolve.conditionSlots see, a Count's Filter included: Gutter Grime's Ooze
+-- reads its granter through an IsBound.
+staticReadSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
+staticReadSlots card =
   let quantityReads = Map.keysSet . Resolve.quantitySlots
    in Set.unions
         [ maybe Set.empty (quantityReads . Power.unwrap) (Face.power card),
           maybe Set.empty (quantityReads . Toughness.unwrap) (Face.toughness card),
-          Set.unions (fmap quantityReads (characteristicQuantities card))
+          Set.unions (fmap quantityReads (characteristicQuantities card)),
+          Set.unions (fmap (Map.keysSet . Resolve.conditionSlots) (Maybe.mapMaybe StaticAbility.condition (Face.staticAbilities card)))
         ]
 
 -- Every face a card MINTS, transitively: the faces of every token (CR 111.1)
@@ -9022,37 +9025,46 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "a reserved slot on a minted EMBLEM's face is caught"
       (caught (overMint armEmblem traveler))
       offended
-  -- The read half of the same dataflow question, for the one carrier that has no
-  -- resolution to bind anything: CR 604.3's characteristic-defining P/T. A CDA is
-  -- a static ability, so there is no earlier effect of a resolution to mint its
-  -- slot -- the only writer is the ENGINE, which is what a reserved name means.
-  -- Wood Elemental's is Binding.sacrificedAsEntered.
+  -- The read half of the same dataflow question, for the carriers that have no
+  -- resolution to bind anything: CR 604.3's characteristic-defining P/T and a
+  -- static ability's "as long as" clause (CR 611.3a). Each is a static ability,
+  -- so there is no earlier effect of a resolution to mint its slot -- the only
+  -- writer is the ENGINE, which is what a reserved name means. Wood Elemental's
+  -- is Binding.sacrificedAsEntered, Hellkite Hatchling's Binding.devoured.
   --
   -- Not folded into the mode lint below: that one compares reads against a
-  -- card's DECLARED slots, and a CDA declares none, so its whole available side
-  -- is the reserved set. The printed boxes are swept alongside the CDA because a
-  -- slot named there reaches the same evaluator (Parun.Engine.Projection.View.seedCharacteristicPT
-  -- substitutes only into a Star).
-  Spec.it s "a printed or characteristic-defining P/T reads only reserved slots" $ do
+  -- card's DECLARED slots, and a static ability declares none, so its whole
+  -- available side is the reserved set. The printed boxes are swept alongside
+  -- the CDA because a slot named there reaches the same evaluator
+  -- (Parun.Engine.Projection.View.seedCharacteristicPT substitutes only into a
+  -- Star).
+  Spec.it s "a printed or characteristic-defining P/T, or a static ability's condition, reads only reserved slots" $ do
     ps <- S.allPrintings s corpus
-    let offends card = not (Set.isSubsetOf (powerToughnessSlots card) reservedSlots)
+    let offends card = not (Set.isSubsetOf (staticReadSlots card) reservedSlots)
         offenders = filter (anyFace offends . Printing.card) ps
-    Spec.assertEqWith s "no card's CDA names a slot nothing fills" (fmap (S.nameOf . Printing.card) offenders) []
-    -- The sweep above would pass vacuously if powerToughnessSlots reported
-    -- nothing at all, so Wood Elemental is named here, and Gutter Grime's Ooze
-    -- for a read through a Count's Filter. The Ooze is a minted face, which the
-    -- sweep leaves alone: a token's P/T may read the resolution creating it.
+    Spec.assertEqWith s "no card's static read names a slot nothing fills" (fmap (S.nameOf . Printing.card) offenders) []
+    -- The sweep above would pass vacuously if staticReadSlots reported
+    -- nothing at all, so Wood Elemental and Hellkite Hatchling are named here,
+    -- and Gutter Grime's Ooze for a read through a Count's Filter. The Ooze is
+    -- a minted face, which the sweep leaves alone: a token's P/T may read the
+    -- resolution creating it.
     woodElemental <- S.printingOf s registry "Wood Elemental"
     Spec.assertEqWith
       s
       "Wood Elemental's CDA reads the as-enters sacrifices"
-      (powerToughnessSlots (S.combinedFace woodElemental))
+      (staticReadSlots (S.combinedFace woodElemental))
       (Set.singleton Binding.sacrificedAsEntered)
+    hatchling <- S.printingOf s registry "Hellkite Hatchling"
+    Spec.assertEqWith
+      s
+      "Hellkite Hatchling's static condition reads what it devoured"
+      (staticReadSlots (S.combinedFace hatchling))
+      (Set.singleton Binding.devoured)
     gutterGrime <- S.printingOf s registry "Gutter Grime"
     Spec.assertEqWith
       s
       "Gutter Grime's Ooze reads its granter in a Count's Filter"
-      (foldMap powerToughnessSlots (mintedFaces (S.combinedFace gutterGrime)))
+      (foldMap staticReadSlots (mintedFaces (S.combinedFace gutterGrime)))
       (Set.singleton Binding.grantingPermanent)
   -- The sweep above passes VACUOUSLY: no committed card declares a reserved
   -- slot anywhere, so on its own it proves nothing about the lint. Proven

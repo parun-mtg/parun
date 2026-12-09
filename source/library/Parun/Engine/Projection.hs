@@ -3281,7 +3281,7 @@ conditionHolds cands gs =
               Just bound -> min lowest bound
               Nothing -> lowest
             viewOf = viewAdmitting (View.controlGrants gs) (<= through) (filter lives others) gs
-         in Condition.holds viewOf (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src) gs src clause
+         in Condition.holds viewOf (SourceContext.staticContext viewOf gs (View.controllerOf src gs) src) gs src clause
       -- An asker whose clause the sweep settled takes that answer rather than
       -- reading its peers again: in a layer holding a loop, one applied in
       -- timestamp order need not match a fresh read, and elsewhere the two
@@ -6243,11 +6243,8 @@ objectSnapshotFrom cands oid gs =
 -- CR 604.3a(3): a CDA affects no other object, so the Filter.Context is the
 -- object's OWN controller, not the source's (CR 109.5).
 --
--- Its slot objects are the object's own bindings': a static ability has no
--- resolution to bind any, and the reserved ones the engine stamps on the
--- permanent are the only slots a CDA may name (Parun.CardSpec's "a printed or
--- characteristic-defining P/T reads only reserved slots") -- Wood Elemental's
--- Binding.sacrificedAsEntered.
+-- Its slot objects are the object's own bindings' (SourceContext.staticContext)
+-- -- Wood Elemental's Binding.sacrificedAsEntered.
 --
 -- Parun.ProjectionSpec's "CR 613.8a a P/T-defining ability reads the power
 -- another one defines" is what proves clause (c) reaches this sublayer, and its
@@ -6256,7 +6253,7 @@ applyCharacteristicPT :: Count.ViewOf -> GameState.GameState -> ObjectId.ObjectI
 applyCharacteristicPT viewOf gs oid pc = case PC.characteristicPT pc of
   Nothing -> pc
   Just cda ->
-    let context = (SourceContext.sourceContext viewOf gs (View.controllerOf oid gs) oid) {Filter.slotObjects = foldMap (Binding.slotObjects . Object.bindings) (Game.lookupObject oid gs)}
+    let context = SourceContext.staticContext viewOf gs (View.controllerOf oid gs) oid
      in pc
           { PC.power = Just (Quantity.determine viewOf context gs oid (CharacteristicPT.power cda)),
             PC.toughness = Just (Quantity.determine viewOf context gs oid (CharacteristicPT.toughness cda))

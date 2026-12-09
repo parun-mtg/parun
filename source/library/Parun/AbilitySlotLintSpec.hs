@@ -1497,8 +1497,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               -- ability it triggers that reads it
               -- (Event.Trigger.devouredRecord). Not
               -- Binding.sacrificedAsEntered: a trigger's slot objects are
-              -- its own, so only the permanent's characteristic-defining
-              -- ability reads that record (Projection.applyCharacteristicPT).
+              -- its own, so only the permanent's static abilities read that
+              -- record (SourceContext.staticContext).
               Set.fromList (concatMap sacrificeSlots (fmap PrintedReplacement.effect (Face.replacementEffects face) <> concatMap (\k -> KeywordExpansion.replacements (Keyword.Engine.expansionOf k) 1) (Map.keys (Face.keywords face))))
             ]
         sacrificeSlots effect = case effect of
