@@ -2858,6 +2858,26 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardMovesOntoGroupUnasked (binding MovedKinds.EachAbsentKind)) "and onto a slot a plural move bound is rejected"
     Spec.assertEqWith s "and the asked arms onto a group are accepted" (fmap (\kinds -> cardMovesOntoGroupUnasked (moving kinds group)) asked) [False, False, False]
     Spec.assertEqWith s "and onto plural slots too" (fmap (\kinds -> (cardMovesOntoGroupUnasked (targeting (TargetSlot.upTo 2 Pool.Creatures Nothing) kinds), cardMovesOntoGroupUnasked (binding kinds))) asked) (replicate 3 (False, False))
+  -- Unprinted: one slot named as both a fight's creatures (Parun.Types.Fight)
+  -- on anything but a target slot of its own mode that several targets fill:
+  -- `self` named twice, or a slot an earlier instruction bound. Scryfall
+  -- `o:"fight each other" o:"two target creatures"` finds only Rivals' Duel and
+  -- `o:"fights itself"` nothing (2026-12-09); a printing of either shape deletes
+  -- this.
+  Spec.it s "no card fights one slot as both creatures but a plural target slot" $ do
+    duel <- S.printingOf s registry "Rivals' Duel"
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted cardFightsOneSlotOffTarget . snd) pool)
+        self = SlotName.MkSlotName (Text.pack "self")
+        pair = SlotName.MkSlotName (Text.pack "pair")
+        fightOver slot = Effect.Fight (Fight.MkFight slot slot Hop.Itself Nothing False)
+        targeting slot = (CardSpec.vanillaFace "Duel" CardSpec.instantLine) {Face.spell = Mint.oneModeTargeting (Map.singleton pair slot) (Seq.singleton (fightOver pair))}
+        bound = (CardSpec.vanillaFace "Duel" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList [Effect.Tap (Tap.MkTap (ObjectRef.EachMatching (Filter.Type.And [])) (Just pair) Nothing), fightOver pair])}
+    Spec.assertBool s (CardSpec.anyFace (any oneSlotFight . CardSpec.cardResolutionEffects) (Printing.card duel)) "Rivals' Duel is a one-slot fight to lint"
+    Spec.assertEqWith s "a one-slot fight names a plural target slot" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertBool s (not (cardFightsOneSlotOffTarget (targeting (TargetSlot.upTo 2 Pool.Creatures Nothing)))) "a slot several targets fill is accepted"
+    Spec.assertBool s (cardFightsOneSlotOffTarget (targeting (TargetSlot.required Pool.Creatures Nothing))) "and a one-target slot is rejected"
+    Spec.assertBool s (cardFightsOneSlotOffTarget ((CardSpec.vanillaFace "Duel" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (fightOver self))})) "and self as both is rejected"
+    Spec.assertBool s (cardFightsOneSlotOffTarget bound) "and a slot a move bound is rejected"
   -- EndChosenBy asks a player which END of a library a card arrives at (CR
   -- 401.2), and only a library HAS ends -- so on any other destination it would
   -- put a question on the wire with no board behind it. A stated position on a
@@ -5399,6 +5419,34 @@ cardMovesOntoGroupUnasked face =
         Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ to) -> unasked kinds && ontoGroup to
         _ -> False
    in any offends effects
+
+-- A fight naming one slot as both its creatures.
+oneSlotFight :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+oneSlotFight effect = case effect of
+  Effect.Fight (Fight.MkFight one two _ _ False) -> one == two
+  _ -> False
+
+-- Does a face carry a one-slot fight anywhere but in a mode whose own target
+-- slot of that name several targets fill? Parun.Engine.Resolve.Arms.Damage's
+-- `both` reads the pair off the slot's legal targets, so any other slot would
+-- fight nothing. A count, so a fight outside every mode (a replacement's, a
+-- static's) is an offender too.
+cardFightsOneSlotOffTarget :: Face.Face Card.Type.Card -> Bool
+cardFightsOneSlotOffTarget face =
+  let modals =
+        CardSpec.faceModals face
+          <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face)
+          <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
+      targeted mode effect = case effect of
+        Effect.Fight (Fight.MkFight one _ _ _ _) -> maybe False (SlotCount.plural . TargetSlot.count) (Map.lookup one (Mode.targetSlots mode))
+        _ -> False
+      accepted = do
+        modal <- modals
+        mode <- Foldable.toList (Modal.modes modal)
+        effect <- concatMap CardSpec.effectWithNested (concatMap (Foldable.toList . Clause.effects) (Mode.clauses mode))
+        Monad.guard (oneSlotFight effect && targeted mode effect)
+        pure ()
+   in length (filter oneSlotFight (CardSpec.cardResolutionEffects face)) > length accepted
 
 takesAtMostOne :: PlayerRef.PlayerRef -> Quantity.Type.Quantity -> Bool
 takesAtMostOne player quantity = case quantity of
