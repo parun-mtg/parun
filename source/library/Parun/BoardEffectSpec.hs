@@ -2424,6 +2424,34 @@ whimsOfTheFatesSpec s registry =
           Spec.assertEqWith s "alice sacrifices her third pile of four" (length alicesLeft) 2
           Spec.assertEqWith s "bob's third pile is empty" (fmap (\x -> S.onBattlefield x after) [bobGiant, bobBears]) [True, True]
 
+-- Plague of Vermin {6}{B} Sorcery: "Starting with you, each player may pay any
+-- amount of life. Repeat this process until no one pays life. ..." (Oracle text
+-- checked against api.scryfall.com 2026-12-09.) A scenario's entries are keyed
+-- per player, so only a recording answerer sees the order across players.
+--
+-- bob is the active player and alice casts it, so "starting with you" (alice,
+-- bob, carol) differs from turn order from the active player (bob, carol,
+-- alice). The first payer asked pays 1 and every other answer is 0, so a second
+-- round is asked, and it starts with alice again.
+plagueOfVerminSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+plagueOfVerminSpec s registry =
+  let told :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
+      told p = case p of
+        Prompt.ChooseNumber decider _ _ _ _ _ -> do
+          State.modify (<> [Decider.unwrap decider])
+          State.gets (\asked -> if length asked == 1 then 1 else 0)
+        _ -> pure (S.identityAnswer p)
+   in Spec.describe s "PlagueOfVermin"
+        . Spec.it s "CR 608.2c each round starts with the caster, not the active player"
+        $ do
+          plague <- S.printingOf s registry "Plague of Vermin"
+          swamp <- S.printingOf s registry "Swamp"
+          let lands = S.landsFor swamp S.alice 7 S.threePlayerGame
+              (withSpell, spell) = S.handOne plague lands
+              gs = withSpell {GameState.turn = (GameState.turn withSpell) {TurnRegisters.activePlayer = S.bob, TurnRegisters.priority = Just S.alice}}
+              asked = State.execState (Engine.runGame told gs (S.cast S.alice spell >> Engine.priorityLoop)) []
+          Spec.assertEqWith s "alice, bob, carol, then alice, bob, carol again" asked [S.alice, S.bob, S.carol, S.alice, S.bob, S.carol]
+
 -- Spawnbroker {2}{U} 1/1 (Magic Origins; Oracle checked against Scryfall
 -- 2026-10-08): "When this creature enters, you may exchange control of target
 -- creature you control and target creature with power less than or equal to that
@@ -2551,6 +2579,7 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   summonValeforSpec s registry
   standOrFallSpec s registry
   whimsOfTheFatesSpec s registry
+  plagueOfVerminSpec s registry
   hostileNegotiationsSpec s registry
   banisherPriestSpec s registry
   levelerSpec s registry

@@ -1862,6 +1862,13 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
 -- whose twin cr-107-14-two-e-makes-it-a-real-choice-and-the-aetherjet-is-a-2-2.json
 -- is asked.
 --
+-- What is bound is the life the payer LOST, which a replacement can grow,
+-- shrink or remove (CR 614.6): docs/decisions.md, "How much life a replaced
+-- payment pays". Cost.spendEnergy runs no replacement, so energy paid is the
+-- amount chosen.
+-- The Plague of Vermin scenarios with Ashiok, Wicked Manipulator and Bloodletter
+-- of Aclazotz prove it.
+--
 -- A linked payment (CR 607.2d) records the amount PAID on the source, as
 -- Effect.ChooseQuality's linked number is recorded, for Quantity.ChosenNumber
 -- to read; even at zero, so a later reading finds 0 rather than an earlier
@@ -1878,14 +1885,13 @@ payAny settle resolving source controller legal (PayAny.MkPayAny resource slot l
           ask = case resource of
             PaidResource.Energy -> Prompt.ChoosePaidEnergy (Decide.deciderFor payer gs) payer resolving have
             PaidResource.Life -> Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just have)
-      paid <-
+      chosen <-
         if have == 0
           then pure 0
           else fmap (min have) (Game.choose ask)
       case resource of
-        PaidResource.Energy -> Cost.spendEnergy payer paid
-        PaidResource.Life -> Event.payLife settle payer paid
-      pure paid
+        PaidResource.Energy -> chosen <$ Cost.spendEnergy payer chosen
+        PaidResource.Life -> Event.payLife settle payer chosen
   -- Bound onto this effect's SOURCE even when nothing was paid, Effect.Destroy's
   -- count for its reason: zero is an answer, where an unbound slot would leave a
   -- later clause's quantity unevaluable instead.
