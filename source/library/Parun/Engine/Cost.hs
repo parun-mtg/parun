@@ -8126,7 +8126,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                   -- alike in the activator's own part: Spectral Searchlight's "any
                   -- color they choose" (Parun.ManaSpec's Spectral Searchlight group).
                   let shareAt i ref option = Map.lookup ref . snd =<< Maybe.listToMaybe (drop i (ManaOption.steps option))
-                      pickShare i ref recipient mana = case ListUtils.nubOrdOn (shareAt i ref) pricedShares of
+                      pickShare shares i ref recipient mana = case ListUtils.nubOrdOn (shareAt i ref) shares of
                         representative : more@(_ : _) | ref /= you -> do
                           gsNow <- State.get
                           picked <- chooseManaYield recipient oid (representative :| more) gsNow
@@ -8143,7 +8143,27 @@ tapForManaWith perform window inFlight refused activator oid = do
                       -- read the card it was acquired from (CR 605.3b leaves no
                       -- ability object to carry it).
                       reader = ActivatedAbility.name =<< ManaOption.ability chosen
-                      step (answers, bound, filled, made) (cIdx, (i, (clause, share))) = do
+                      -- CR 608.2c: a count reading a slot the clause's own earlier
+                      -- effects bound is read once they have run: Sacellum
+                      -- Godspeaker's "for each card revealed this way"
+                      -- (data/scenarios/sacellum-godspeaker-*). Once they bind
+                      -- anything, the chosen route is priced again with those slots
+                      -- beside the cost's, on the board they left, which holds the
+                      -- reveal Count.findableAfterMove reads. Shares differing in the
+                      -- activator's own part are a CR 608.2d choice, asked now.
+                      repriced i bound bound1 offeredShare gsNow
+                        | bound1 == bound = pure (offeredShare, pricedShares)
+                        | otherwise =
+                            let slotted = Map.union paid (fmap Binding.paidRecipients bound1)
+                                shareOf option = maybe Map.empty snd (Maybe.listToMaybe (drop i (ManaOption.steps option)))
+                                ownAt = Map.filterWithKey (\ref _ -> ref == you) . shareOf
+                                candidates = filter (\option -> ManaOption.ability option == ManaOption.ability pricedChosen) (fmap snd (Mana.manaRepricingsGiven slotted gsNow Map.empty oid gsNow))
+                                settle picked = (shareOf picked, filter (\option -> ownAt option == ownAt picked) candidates)
+                             in case ListUtils.nubOrdOn ownAt candidates of
+                                  [] -> pure (offeredShare, pricedShares)
+                                  [route] -> pure (settle route)
+                                  route : routes -> settle <$> chooseManaYield controller oid (route :| routes) gsNow
+                      step (answers, bound, filled, made) (cIdx, (i, (clause, offeredShare))) = do
                         holds <- happens clause
                         (admitted, answers2) <- if holds then gated cIdx answers clause else pure (False, answers)
                         if not admitted
@@ -8152,8 +8172,9 @@ tapForManaWith perform window inFlight refused activator oid = do
                             let (leading, trailing) = List.break (Maybe.isJust . ManaAbility.manaProduced) (Foldable.toList (Clause.effects clause))
                             bound1 <- ManaAbilityPerformer.effects perform oid reader controller bound leading
                             gsNow <- State.get
+                            (share, sharesNow) <- repriced i bound bound1 offeredShare gsNow
                             let chosenPlayers = Map.filter (not . Set.null) (fmap (Set.fromList . Maybe.mapMaybe Recipient.playerOf . Set.toList) bound1)
-                            parts <- traverse (\(ref, mana) -> traverse (\recipient -> fmap ((,) recipient) (pickShare i ref recipient mana)) (Mana.recipientsOf controller chosenPlayers gsNow ref)) (Map.toList share)
+                            parts <- traverse (\(ref, mana) -> traverse (\recipient -> fmap ((,) recipient) (pickShare sharesNow i ref recipient mana)) (Mana.recipientsOf controller chosenPlayers gsNow ref)) (Map.toList share)
                             let shares = concat parts
                                 -- CR 106.12a's "produced", once per addition whoever's
                                 -- pool it reached: the first recipient's pick, or the
