@@ -97,6 +97,7 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
+import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
@@ -150,6 +151,7 @@ import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LostPermanent as LostPermanent
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -201,6 +203,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
@@ -623,6 +626,24 @@ manaYieldSlotOffends ability =
   let readOf addition = QuantitySlot.slots (ManaAddition.count addition) <> Map.keysSet (Resolve.productionSlots (ManaAddition.production addition))
       yieldReads = foldMap readOf (Maybe.mapMaybe ManaAbility.manaProduced (Modal.allEffects (ActivatedAbility.modal ability)))
    in ManaAbility.isManaAbility ability && not (Set.null (Set.difference (Set.intersection yieldReads manaPaymentSlots) (Mana.pricedCostSlots (ActivatedAbility.cost ability))))
+
+-- CR 605.3a / 608.2c: does one mode of a mana ability have a yield read a slot
+-- one of its effects binds, other than the one Parun.Engine.Mana.pricedEffectSlot
+-- prices?
+--
+-- Unprinted: a yield reading cards a player other than the payer chooses, a
+-- fixed or capped number of them, cards from another zone, or cards only
+-- looked at. Parun.Engine.Mana.manaSuppliesGiven supplies it as the offer
+-- prices it, with the slot unbound, so a cast it would pay for goes unoffered;
+-- this keeps the shape out of card data.
+manaYieldBindingOffends :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+manaYieldBindingOffends ability =
+  let offends mode =
+        let effects = concatMap (Foldable.toList . Clause.effects) (Mode.clauses mode)
+            readOf addition = Map.keysSet (Resolve.quantitySlots (ManaAddition.count addition)) <> Map.keysSet (Resolve.productionSlots (ManaAddition.production addition))
+            offending = Set.intersection (foldMap readOf (Maybe.mapMaybe ManaAbility.manaProduced effects)) (foldMap Resolve.boundSlots effects)
+         in not (Set.null offending) && Just offending /= fmap (Set.singleton . fst) (Mana.pricedEffectSlot effects)
+   in ManaAbility.isManaAbility ability && any offends (Modal.modes (ActivatedAbility.modal ability))
 
 -- The slots Parun.Engine.Cost.payComponent's arms bind.
 manaPaymentSlots :: Set.Set SlotName.SlotName
@@ -1222,6 +1243,35 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "life equal to the sacrificed permanent's mana value is rejected" (verdicts (onClauses (gaining sacrificedValue)) pasture) [False, True]
     Spec.assertEqWith s "a clause condition reading it is rejected" (verdicts (onClauses gated) pasture) [True, True]
     Spec.assertEqWith s "the counters a cost removed, an amount, are accepted" (verdicts (onClauses (gaining (Quantity.Type.InSlot Binding.removedCounters))) pasture) [False, False]
+  -- See manaYieldBindingOffends. When a printed card trips this, its PR prices
+  -- the binding in Parun.Engine.Mana.pricedEffectSlot, proves it on that card
+  -- and narrows the lint.
+  Spec.it s "CR 605.3a no card writes a mana ability whose yield reads an unpriced slot its effect binds" $ do
+    ps <- S.allPrintings s corpus
+    let abilities face = Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face
+        offenders = filter (CardSpec.anyFace (any manaYieldBindingOffends . abilities) . Printing.card) ps
+    Spec.assertEqWith s "no mana ability's yield reads an unpriced effect binding" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The lint itself, on a doctored Sacellum Godspeaker ("Reveal any number of
+  -- creature cards with power 5 or greater from your hand. Add {G} for each
+  -- card revealed this way").
+  Spec.it s "the lint itself catches a mana ability whose yield reads an unpriced slot its effect binds" $ do
+    speaker <- S.printingOf s registry "Sacellum Godspeaker"
+    let manaOf printing = filter ManaAbility.isManaAbility (Face.activatedAbilities (S.combinedFace printing))
+        onEffects f ability =
+          let modal = ActivatedAbility.modal ability
+           in ability {ActivatedAbility.modal = modal {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap f (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes modal)}}
+        onChosen f effect = case effect of
+          Effect.Reveal reveal
+            | ObjectRef.ChosenCardInHand chosen <- Reveal.ref reveal -> Effect.Reveal reveal {Reveal.ref = ObjectRef.ChosenCardInHand (f chosen)}
+          _ -> effect
+        looked effect = case effect of
+          Effect.Reveal (Reveal.MkReveal ref (Just slot) _) -> Effect.LookAt (LookAt.MkLookAt ref slot (PlayerRef.Relative PlayerRelation.You))
+          _ -> effect
+        verdicts edit = fmap (manaYieldBindingOffends . edit) (manaOf speaker)
+    Spec.assertEqWith s "the real card is accepted" (verdicts id) [False]
+    Spec.assertEqWith s "exactly one card is rejected" (verdicts (onEffects (onChosen (\chosen -> chosen {ChosenCardInHand.count = HowMany.Exactly (Quantity.Type.Literal 1)})))) [True]
+    Spec.assertEqWith s "an opponent's choice is rejected" (verdicts (onEffects (onChosen (\chosen -> chosen {ChosenCardInHand.player = PlayerRef.Relative PlayerRelation.Opponent})))) [True]
+    Spec.assertEqWith s "a look in place of the reveal is rejected" (verdicts (onEffects looked)) [True]
   -- The granted half (namedGrantedActivationCriteria) on The Dominion Bracelet,
   -- whose one static ability grants "dominate" and the cost reduction naming
   -- it. Renaming either side dangles; so does splitting the grant across two
