@@ -73,6 +73,7 @@ import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.Types.BindAmount as BindAmount
+import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -1407,6 +1408,25 @@ batchScoped condition = case condition of
 eventGroups :: [LoggedEvent.LoggedEvent] -> [NonEmpty.NonEmpty LoggedEvent.LoggedEvent]
 eventGroups = NonEmpty.groupBy (\a b -> LoggedEvent.group a == LoggedEvent.group b)
 
+-- CR 702.82b: the permanents the bearer devoured (Binding.devoured), carried
+-- onto an ability it triggers that reads them -- Voracious Dragon's "Goblins it
+-- devoured", whose slot objects are its own (Resolve.Slots.slotBindings). Off
+-- the bearer's last known information once it is gone (CR 608.2h). Only where
+-- read, arrivalsIfRead's reason: bound unread, the devoured would be sources
+-- the ability refers to (CR 609.7a).
+-- data/scenarios/voracious-dragon-deals-twice-the-goblins-it-devoured.json
+-- proves the carry, and
+-- voracious-dragon-dead-before-its-trigger-still-counts-the-goblins-it-devoured
+-- the last-known half.
+devouredRecord :: GameState.GameState -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName Binding.Type.Binding
+devouredRecord gs oid ability
+  | Map.member Binding.devoured (Slots.triggeredAbilitySlots ability) =
+      let record = case Game.lookupObject oid gs of
+            Just obj -> Maybe.fromMaybe Seq.empty (Binding.objectsOf Binding.devoured (Object.bindings obj))
+            Nothing -> foldMap (Seq.fromList . Set.toAscList . LastKnown.devoured) (Game.lastKnownOf oid gs)
+       in Map.singleton Binding.devoured (Binding.toObjects record)
+  | otherwise = Map.empty
+
 -- CR 609.7a: a Leaves trigger's CR 400.7e new objects, Binding.became and the
 -- Attached form's Binding.departedCard, kept only where the ability reads them.
 -- Rancor's and Journey to Eternity's "return it" refer to that card; Doomed
@@ -2514,8 +2534,9 @@ eventTriggersGiven scope standing events gs =
                 && Match.bearerTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
             -- CR 400.7d: an ability of a permanent may read what costs were
             -- paid for the spell it was, so the bearer's record rides on every
-            -- ability it triggers (Binding.triggeredCostRecord).
-            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.union (Binding.triggeredCostRecord bindings) (arrivalsIfRead ab (Event.Binding.eventBindingsOver board gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event))) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
+            -- ability it triggers (Binding.triggeredCostRecord); and what it
+            -- devoured on each that reads it (devouredRecord).
+            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [Binding.triggeredCostRecord bindings, devouredRecord gs oid ab, arrivalsIfRead ab (Event.Binding.eventBindingsOver board gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event)]) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names (docs/decisions.md,
@@ -3595,7 +3616,8 @@ stateTriggersOn given gs =
             -- a triggered ability.
             armed (before, ab) = 1 + length (filter (ab ==) before) > instancesOnStack oid ab
             -- CR 400.7d, the event scan's stamp above on this road too. A
-            -- fence: no state trigger in data/cards/ reads the record.
+            -- fence: no state trigger in data/cards/ reads the record, nor
+            -- what its bearer devoured (devouredRecord).
             pend ab = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe Map.empty (Binding.triggeredCostRecord . Object.bindings) (Game.lookupObject oid gs)) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing
             -- CR 603.2d: a state trigger triggers additional times like any other,
             -- on a permanent; CR 603.8 holds each back while any is on the stack.

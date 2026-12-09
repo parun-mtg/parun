@@ -914,8 +914,8 @@ expansionOf keyword = case keyword of
         -- counters.
         --
         -- Rule 702.82b's "it devoured" needs nothing minted here: each row's own
-        -- application adds its count to Binding.devouredCount, which a card reads
-        -- back as a quantity (Marrow Chomper). Rule 702.82b's RESTATED N --
+        -- application adds its sacrifices to Binding.devoured, which a card
+        -- counts (Marrow Chomper, Voracious Dragon). Rule 702.82b's RESTATED N --
         -- Thromok the Insatiable's "devour X, where X is the number of creatures
         -- devoured this way" -- is the one instance's count instead,
         -- Binding.devouredThisWay, bound as the multiplier is evaluated after the

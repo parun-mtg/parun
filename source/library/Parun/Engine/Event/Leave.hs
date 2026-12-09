@@ -4,6 +4,7 @@
 -- (CR 608.2h, 800.4a, 611.2a).
 module Parun.Engine.Event.Leave where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -283,8 +284,8 @@ lastKnownFrom gs oid obj =
         (Object.goadedBy obj)
         -- CR 903.3's designation, read while the object still names its card.
         (Commander.isCommander oid gs)
-        -- CR 702.82b's count, per-incarnation (CR 400.7).
-        (Binding.amountOf Binding.devouredCount (Object.bindings obj))
+        -- CR 702.82b's record, per-incarnation (CR 400.7).
+        (foldMap (Set.fromList . Foldable.toList) (Binding.objectsOf Binding.devoured (Object.bindings obj)))
 
 -- | An object leaves the GAME rather than a zone -- CR 800.4a's first clause,
 -- or CR 730.4a's crossing into a subgame -- at the instant `asOf` describes,

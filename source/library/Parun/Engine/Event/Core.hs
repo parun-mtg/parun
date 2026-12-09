@@ -1534,16 +1534,17 @@ apply settle batch applied batchPrevented candidate event =
             -- Binding.sacrificedAsEntered, devour's included: "Forests
             -- sacrificed as it entered" names no ability (CR 614.1c, 702.82a).
             -- data/scenarios/planechase/wood-elemental-under-jund-counts-a-devoured-forest.json
-            -- proves it. A devour row also ADDS to Binding.devouredCount: CR
+            -- proves it. A devour row also ADDS them to Binding.devoured: CR
             -- 702.82b's "it devoured" is every creature sacrificed to any of its
-            -- devour abilities, each counting for one (Jund's ruling), so a
-            -- second instance must not overwrite the first.
+            -- devour abilities (Jund's ruling), so a second instance must not
+            -- overwrite the first.
             -- data/scenarios/planechase/marrow-chomper-under-jund-gains-life-for-both-devours.json
-            -- proves the sum.
-            let sacrificed bindings = Map.insert Binding.sacrificedAsEntered (Binding.toObjects (Foldable.fold (Binding.objectsOf Binding.sacrificedAsEntered bindings) <> Seq.fromList (Set.toAscList chosen))) bindings
-                devoured bindings = case cause of
-                  SacrificeCause.Devour -> Map.insert Binding.devouredCount (Binding.toAmount (many + Maybe.fromMaybe 0 (Binding.amountOf Binding.devouredCount bindings))) bindings
-                  SacrificeCause.Ordinary -> bindings
+            -- proves the union.
+            let adding slot bindings = Map.insert slot (Binding.toObjects (Foldable.fold (Binding.objectsOf slot bindings) <> Seq.fromList (Set.toAscList chosen))) bindings
+                sacrificed = adding Binding.sacrificedAsEntered
+                devoured = case cause of
+                  SacrificeCause.Devour -> adding Binding.devoured
+                  SacrificeCause.Ordinary -> id
                 note obj = obj {Object.bindings = devoured (sacrificed (Object.bindings obj))}
             State.modify' $ \gs2 -> gs2 {GameState.objects = Map.adjust note oid (GameState.objects gs2)}
             -- CR 702.82a's "N +1/+1 counters ... for each creature sacrificed this

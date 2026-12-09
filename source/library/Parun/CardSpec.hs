@@ -2607,7 +2607,7 @@ reservedSlots =
       Binding.eventAmount,
       Binding.preventedDamageSource,
       Binding.sacrificedAsEntered,
-      Binding.devouredCount,
+      Binding.devoured,
       Binding.devouredThisWay,
       Binding.sacrificedPermanent,
       Binding.returnedPermanent,

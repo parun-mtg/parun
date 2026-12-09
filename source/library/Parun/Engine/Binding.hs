@@ -462,10 +462,8 @@ preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 -- arm on the entering permanent itself, which is where
 -- Parun.Engine.Projection.applyCharacteristicPT reads it, the only reader: a
 -- trigger's slot objects are its own, and Parun.AbilitySlotLintSpec's triggered
--- lint rejects one naming this slot.
---
--- Not implemented: a record of the devoured permanents alone, for a trigger to
--- count by a quality (#11636).
+-- lint rejects one naming this slot: a trigger counting what it devoured reads
+-- `devoured`.
 --
 -- Stamped on the PERMANENT and not on the spell that made it: CR 400.7 mints a
 -- new object on every zone change, so the record belongs to the incarnation
@@ -476,17 +474,21 @@ preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 sacrificedAsEntered :: SlotName.SlotName
 sacrificedAsEntered = SlotName.MkSlotName (Text.pack "thatSacrificedAsEntered")
 
--- CR 702.82b: the reserved slot under which a permanent records how many
--- permanents it devoured -- Marrow Chomper's "each creature it devoured". The
--- SUM over every devour instance it has (Jund's granted devour beside a printed
--- one), each sacrifice counting for the one instance it was made to. Stamped
--- on the permanent like `sacrificedAsEntered`, 0 included, and kept in CR 608.2h's record
--- (LastKnown.devouredCount). Not a target: the same sweep as eventAmount.
-devouredCount :: SlotName.SlotName
-devouredCount = SlotName.MkSlotName (Text.pack "thatManyDevoured")
+-- CR 702.82b: the reserved slot under which a permanent records the permanents
+-- it devoured -- every one sacrificed to any devour instance it has (Jund's
+-- granted devour beside a printed one), and no other as-enters sacrifice, which
+-- `sacrificedAsEntered` holds. Stamped on the permanent like that record, kept
+-- in CR 608.2h's (LastKnown.devoured), and carried onto each ability the
+-- permanent triggers that reads it (Parun.Engine.Event.Trigger.devouredRecord):
+-- Marrow Chomper's "each creature it devoured" counts it, Voracious Dragon's
+-- "Goblins it devoured" counts its members' last known information by a
+-- quality (data/scenarios/voracious-dragon-*). Not a target: the same sweep as
+-- eventAmount.
+devoured :: SlotName.SlotName
+devoured = SlotName.MkSlotName (Text.pack "thatDevoured")
 
 -- CR 702.82b: ONE devour instance's count, "devoured this way" -- what Thromok
--- the Insatiable's restated N reads, which `devouredCount`'s sum would
+-- the Insatiable's restated N reads, which counting `devoured` would
 -- overstate under a second instance. Bound only in the context its own
 -- multiplier is evaluated in (Parun.Engine.Event's SacrificeAnyNumber arm),
 -- never on an object. Not a target: the same sweep as eventAmount.
