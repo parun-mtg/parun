@@ -380,14 +380,14 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand (CostAmount.Fixed 1) (Filter.And [])))
+      (CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand (CostAmount.Fixed 1) (Filter.And []) Nothing))
       " {\"type\":\"ExileCardsFromHand\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"And\",\"value\":[]}}} "
   -- CR 701.20a out of the hand: ExileCardsFromHand's count and criterion.
   Spec.it s "RevealCardsFromHand" $
     Common.assertCodec
       s
       codec
-      (CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand (CostAmount.Fixed 1) (Filter.HasCardType CardType.Creature)))
+      (CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand (CostAmount.Fixed 1) (Filter.HasCardType CardType.Creature) Nothing))
       " {\"type\":\"RevealCardsFromHand\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 701.4a over the hand and the battlefield at once: a count and a
   -- criterion.

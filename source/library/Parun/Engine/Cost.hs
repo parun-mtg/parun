@@ -2848,8 +2848,10 @@ componentStatesHiddenQuality component = case component of
   -- The third: CR 701.20a reveals out of the same hidden hand, and the criterion
   -- decides -- Living Destiny's "a creature card" states a quality. CR 701.20b
   -- leaving the card in the hand does not matter here: rule 118.8c asks what the
-  -- cost's cards are described BY, not where they end up.
-  CostComponent.RevealCardsFromHand reveal -> Filter.statesAQuality (CardsFromHand.whichCards reveal)
+  -- cost's cards are described BY, not where they end up. A shared colour states
+  -- one too, DiscardCards' shared name; a FENCE, Illuminated Folio's cost being
+  -- an activated ability's, which CR 118.8c never asks about.
+  CostComponent.RevealCardsFromHand reveal -> Filter.statesAQuality (CardsFromHand.whichCards reveal) || Maybe.isJust (CardsFromHand.sharing reveal)
   -- The fourth: CR 118.12's hand-to-battlefield cost reads the same hidden zone,
   -- and every printing of it names a quality -- Hakbal of the Surging Soul's "a
   -- land card". The DESTINATION is not what rule 118.8c asks about; the zone the
@@ -3866,10 +3868,10 @@ claimOfGiven board slots pid oid component gs =
         -- The pool excludes the card being CAST as well as the object the cost is on
         -- (Game.beingCast), so a spell being offered is not fuel for the source that would
         -- pay for it: CR 601.2a has it on the stack by the time CR 601.2h pays.
-        CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand (CostAmount.Fixed n) criterion) ->
+        CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand (CostAmount.Fixed n) criterion _) ->
           claim (ClaimAxis.Removal Zone.Hand) (Set.fromList (exileFromHandCandidates slots pid oid criterion gs)) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
-        CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand (CostAmount.Announced _) _) -> Nothing
+        CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand (CostAmount.Announced _) _ _) -> Nothing
         CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) criterion _ scope) ->
           claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList (exileCandidatesGiven board slots pid oid scope criterion gs)) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
@@ -5544,15 +5546,19 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- ReturnPermanents arm's note above: relaxing this arm to True leaves
   -- Parun.CostSpec's Cadaverous Bloom cases green, the empty claim pool refusing
   -- the same activation. A FENCE, not proven behaviour.
-  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion) ->
+  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion _) ->
     payableAnnounced amount (\n -> Natural.length (exileFromHandCandidates slots pid oid criterion gs) >= n)
   -- CR 118.3: payable only if the hand holds that many cards the criterion
   -- admits, the arm above's reading. What it decides is the OFFER: `payComponent`
   -- below answers Unpaid on too small a pool anyway, so a caster with no creature card is refused
   -- either way -- Parun.CostSpec's "CR 118.3 the cast is not offered at all" is the
   -- assertion this arm alone reddens, and the two beneath it hold without it.
-  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion) ->
-    payableAnnounced amount (\n -> Natural.length (revealFromHandCandidates slots pid oid criterion gs) >= n)
+  --
+  -- Where the cards must share a trait (CR 105.2), DiscardCards' largest group
+  -- above, so Illuminated Folio is not offered out of a hand of no shared colour:
+  -- the scenario illuminated-folio-is-not-offered-without-two-cards-sharing-a-color.
+  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion sharing) ->
+    payableAnnounced amount (\n -> sharingCount sharing (revealFromHandCandidates slots pid oid criterion gs) gs >= n)
   -- CR 118.3: payable only if the payer's hand and battlefield together hold at
   -- least `n` objects the criterion admits, RevealCardsFromHand's arm above over
   -- CR 701.4a's two zones at once. What it decides is the OFFER;
@@ -8895,7 +8901,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- are asked at once as Prompt.ChooseExiles, ExilePermanents' elision and
   -- reject-not-repair posture, and exiled as ONE event (Event.changeZonesTogether),
   -- MoveCardsFromGraveyard's reason.
-  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion) -> paidAnnounced amount $ \n -> do
+  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion _) -> paidAnnounced amount $ \n -> do
     gs <- State.get
     let candidates = exileFromHandCandidates slots pid oid criterion gs
         decider = Decide.deciderFor pid gs
@@ -8935,11 +8941,16 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- and
   -- cost/cr-701-20a-lasting-reveal-martyr-of-sands-revealed-cards-stay-revealed-while-its-ability-is-on
   -- are the proof.
-  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion) -> paidAnnounced amount $ \n -> do
+  --
+  -- A shared trait is asked of the chosen cards, DiscardCards' reject-not-repair:
+  -- Illuminated Folio's two cards of no common colour are unpaid, the scenario
+  -- illuminated-folio-refuses-two-cards-sharing-no-color.
+  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion sharing) -> paidAnnounced amount $ \n -> do
     gs <- State.get
     picked <- pickDistinct (\decider who -> Prompt.ChooseCardInHand decider who oid) pid (revealFromHandCandidates slots pid oid criterion gs) n
     case picked of
       Nothing -> pure Payment.Unpaid
+      Just chosen | not (sharesOne sharing chosen gs) -> pure Payment.Unpaid
       Just chosen -> do
         Monad.forM_ chosen (revealPaying paidFor pid)
         pure (Payment.Paid (Binding.paidObjects Binding.revealedCard (Set.fromList (fmap Recipient.ToObject chosen))))

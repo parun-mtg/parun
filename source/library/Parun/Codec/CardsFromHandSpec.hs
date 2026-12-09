@@ -2,6 +2,7 @@
 
 module Parun.Codec.CardsFromHandSpec where
 
+import qualified Data.Either as Either
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CardsFromHand as CardsFromHand
@@ -15,6 +16,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Trait as Trait
 
 -- | Instantiated at 'Keyword.Keyword', the only concrete instantiation anywhere
 -- in the pool.
@@ -30,7 +32,8 @@ spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
       codec
       ( CardsFromHand.MkCardsFromHand
           { CardsFromHand.count = CostAmount.Fixed 1,
-            CardsFromHand.whichCards = Filter.And []
+            CardsFromHand.whichCards = Filter.And [],
+            CardsFromHand.sharing = Nothing
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
@@ -41,8 +44,27 @@ spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
       codec
       ( CardsFromHand.MkCardsFromHand
           { CardsFromHand.count = CostAmount.Announced (SlotName.MkSlotName (Text.pack "exiled")),
-            CardsFromHand.whichCards = Filter.HasColor Color.Black
+            CardsFromHand.whichCards = Filter.HasColor Color.Black,
+            CardsFromHand.sharing = Nothing
           }
       )
       " {\"count\":{\"type\":\"Announced\",\"value\":\"exiled\"},\"whichCards\":{\"type\":\"HasColor\",\"value\":\"Black\"}} "
+  -- CR 105.2: Illuminated Folio's "two cards from your hand that share a color".
+  Spec.it s "Sharing" $
+    Common.assertCodec
+      s
+      codec
+      ( CardsFromHand.MkCardsFromHand
+          { CardsFromHand.count = CostAmount.Fixed 2,
+            CardsFromHand.whichCards = Filter.And [],
+            CardsFromHand.sharing = Just Trait.Color
+          }
+      )
+      " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"sharing\":{\"type\":\"Color\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
+  -- Unprinted: a shared trait on an exile from hand, so refused.
+  Spec.it s "exileCodec rejects sharing" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode (CardsFromHand.exileCodec Keyword.codec) =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Fixed\",\"value\":2},\"sharing\":{\"type\":\"Color\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}}")))
+      "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

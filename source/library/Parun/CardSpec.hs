@@ -3738,9 +3738,9 @@ costComponentFilters component = case component of
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards _ f _ _) -> [f]
   CostComponent.PutCardFromHandOntoBattlefield f -> [f]
   -- CR 406.2 out of the hand: Cadaverous Bloom's "a card".
-  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand _ f) -> [f]
+  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand _ f _) -> [f]
   -- CR 701.20a out of the hand: Living Destiny's "a creature card".
-  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand _ f) -> [f]
+  CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand _ f _) -> [f]
   -- CR 701.4a over the hand and the battlefield at once: Caustic Exhale's "a
   -- Dragon".
   CostComponent.Behold behold -> [Behold.whichObjects behold]
