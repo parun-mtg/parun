@@ -3435,6 +3435,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("De-evolve", 1), -- an upkeep trigger's exile of its host
         ("Crystallization", 1), -- De-evolve's exile, in a becomes-targeted trigger
         ("Caught in the Brights", 1), -- a Vehicle-attacks trigger's exile of its host
+        ("Yoke of the Damned", 1), -- a dies trigger's destroy of its host
         ("Waterknot", 1), -- Claustrophobia's wording
         ("Sleep Paralysis", 1), -- Claustrophobia's wording
         ("Capture Sphere", 1), -- Claustrophobia's wording
