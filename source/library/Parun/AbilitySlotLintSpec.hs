@@ -1493,17 +1493,17 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Set.unions
             [ if any CardSpec.collectsEvidenceAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.collectedEvidence else Set.empty,
               if any CardSpec.waterbendsAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.waterbendCost else Set.empty,
-              -- CR 702.82b: devour stamps its sum on the permanent, the
-              -- source a trigger's Quantity.InSlot reads first (Marrow
-              -- Chomper). Not Binding.sacrificedAsEntered: a trigger's
-              -- slot objects are its own, so only the permanent's
-              -- characteristic-defining ability reads that record
-              -- (Projection.applyCharacteristicPT).
+              -- CR 702.82b: what the permanent devoured rides on each
+              -- ability it triggers that reads it
+              -- (Event.Trigger.devouredRecord). Not
+              -- Binding.sacrificedAsEntered: a trigger's slot objects are
+              -- its own, so only the permanent's characteristic-defining
+              -- ability reads that record (Projection.applyCharacteristicPT).
               Set.fromList (concatMap sacrificeSlots (fmap PrintedReplacement.effect (Face.replacementEffects face) <> concatMap (\k -> KeywordExpansion.replacements (Keyword.Engine.expansionOf k) 1) (Map.keys (Face.keywords face))))
             ]
         sacrificeSlots effect = case effect of
           ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber row)) -> case SacrificeAnyNumber.cause row of
-            SacrificeCause.Devour -> [Binding.devouredCount]
+            SacrificeCause.Devour -> [Binding.devoured]
             SacrificeCause.Ordinary -> []
           _ -> []
         -- CR 107.3m: an enters-the-battlefield trigger's effects read the X
@@ -1525,14 +1525,14 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))))) "a token's dies trigger reading thatPlayer is caught"
     Spec.assertBool s (not (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Mint.dealsCombatDamageToAPlayer)))) "and its combat-damage trigger reading thatPlayer is accepted"
     -- Marrow Chomper's enters trigger doctored to draw by a count of the
-    -- permanents sacrificed as it entered, which a trigger cannot read (gap
-    -- #11636, Voracious Dragon's "Goblins it devoured").
+    -- permanents sacrificed as it entered, which a trigger cannot read, beside
+    -- the Goblins it devoured, which it can (Voracious Dragon).
     chomper <- S.printingOf s registry "Marrow Chomper"
     let drawingBy quantity = (S.combinedFace chomper) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) quantity Nothing Nothing))]}
         goblins = Filter.Type.HasSubtype Subtype.Goblin
         countOf scope filter_ = Quantity.Type.Count (Count.Type.MkCount scope filter_ Aggregation.Members)
         battlefield = Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
-    Spec.assertBool s (not (cardOffends (drawingBy (Quantity.Type.InSlot Binding.devouredCount)))) "a devour trigger reading how many it devoured is accepted"
+    Spec.assertBool s (not (cardOffends (drawingBy (countOf (Scope.OverBound BoundReading.AsBound Binding.devoured) goblins)))) "a devour trigger counting the Goblins it devoured is accepted"
     Spec.assertBool s (cardOffends (drawingBy (countOf (Scope.OverBound BoundReading.AsBound Binding.sacrificedAsEntered) goblins))) "and one counting the sacrificed record by its scope is caught"
     Spec.assertBool s (cardOffends (drawingBy (countOf battlefield (Filter.Type.And [goblins, Filter.Type.IsBound Binding.sacrificedAsEntered])))) "and so is one naming it in a Filter"
   -- The sweep above passes VACUOUSLY: no committed card misauthors the

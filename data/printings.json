@@ -11176,6 +11176,7 @@
       "92": {"card":"Soul's Majesty"},
       "37": {"card":"Unsummon"},
       "19": {"card":"Valiant Guard"},
+      "75": {"card":"Voracious Dragon"},
       "39": {"card":"Worldly Counsel"}
     },
     "CP1": {
@@ -11618,6 +11619,7 @@
       "28": {"card":"Test of Faith"},
       "61": {"card":"Thunder Dragon"},
       "38": {"card":"Treetop Village"},
+      "56": {"card":"Voracious Dragon"},
       "9": {"card":"White Knight"},
       "15": {"card":"Wilt-Leaf Cavaliers"}
     },
@@ -33237,6 +33239,7 @@
       "MIR-202": {"card":"Volcanic Geyser"},
       "8ED-231": {"card":"Volcanic Hammer"},
       "WTH-29": {"card":"Volunteer Reserves"},
+      "CON-75": {"card":"Voracious Dragon"},
       "M20-201": {"card":"Vorstclaw"},
       "M21-43": {"card":"Vryn Wingmare"},
       "THS-183": {"card":"Vulpine Goliath"},
