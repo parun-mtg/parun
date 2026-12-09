@@ -294,7 +294,7 @@ asDealt before after de =
 -- a division already owed". Seats rank by `order` (settleThreads).
 settlesFirst :: [PlayerId.PlayerId] -> GameState.GameState -> [Replacement.DamageThread] -> Replacement.DamageThread -> Bool
 settlesFirst order gs threads =
-  let (adds, lone, chooses) = threadShapes order gs threads
+  let (adds, lone, chooses, _) = threadShapes order gs threads
       rank = Replacement.apnapRank order gs . fst
       adding = filter adds threads
       seat = minimum (fmap rank adding)
@@ -307,8 +307,11 @@ settlesFirst order gs threads =
 
 -- What settlesFirst reads of each thread: whether a row of it adds or moves
 -- damage, whether that row is its only one, and whether its chooser has a
--- question or a CR 616.1 choice there.
-threadShapes :: [PlayerId.PlayerId] -> GameState.GameState -> [Replacement.DamageThread] -> (Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool)
+-- question or a CR 616.1 choice there; and, last, whether it has a question,
+-- CR 616.1's order choice aside. A row of the chooser's own that it may decline
+-- (Battletide Alchemist's "may", CR 615.1a) is such a question; one of another
+-- player's is not the chooser's, so it gives the thread no turn.
+threadShapes :: [PlayerId.PlayerId] -> GameState.GameState -> [Replacement.DamageThread] -> (Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool)
 threadShapes order gs threads =
   let delivers de row = Maybe.isJust (alsoDealt gs row de) || any Replacement.redirects (Replacement.damageRewriteOf row)
       -- One walk of the board's rows for every thread asked; see #11568.
@@ -317,8 +320,12 @@ threadShapes order gs threads =
       adds thread = any (delivers (fst thread)) (rowsOf thread)
       lone thread = adds thread && length (rowsOf thread) == 1
       asked = Replacement.questioned order gs threads
-      chooses thread = length (rowsOf thread) >= 2 || elem thread asked
-   in (adds, lone, chooses)
+      declinable thread row = case ReplacementCandidate.effect row of
+        ReplacementEffect.DamageR r -> DamageR.optional r && Maybe.isJust (ReplacementCandidate.controller row) && ReplacementCandidate.controller row == Replacement.chooserOf gs (ProposedEvent.WouldDealDamage (fst thread))
+        _ -> False
+      asks thread = elem thread asked || any (declinable thread) (rowsOf thread)
+      chooses thread = length (rowsOf thread) >= 2 || asks thread
+   in (adds, lone, chooses, asks)
 
 -- The rows still applicable to a thread: those CR 614.5 has not spent on it,
 -- `affecting` being Projection.replacementsAffecting of `gs`.
@@ -340,10 +347,9 @@ threadRows affecting gs (de, spent) = filter (\row -> not (Set.member (Replaceme
 -- cr-805-6-damage-a-teammate-with-no-choice-raises-no-order prove each.
 teamOrderMatters :: GameState.GameState -> [Replacement.DamageThread] -> [PlayerId.PlayerId] -> Bool
 teamOrderMatters gs threads team =
-  let (adds, lone, _) = threadShapes (Game.apnapOrder gs) gs threads
-      asked = Replacement.questioned (Game.apnapOrder gs) gs threads
+  let (adds, lone, _, asks) = threadShapes (Game.apnapOrder gs) gs threads
       rowsOf = threadRows (Projection.replacementsAffecting gs) gs
-      decides thread = elem thread asked || not (Replacement.interchangeable gs (rowsOf thread))
+      decides thread = asks thread || not (Replacement.interchangeable gs (rowsOf thread))
       ofTeam holds = do
         thread <- threads
         Monad.guard (holds thread)

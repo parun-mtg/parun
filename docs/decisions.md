@@ -391,8 +391,12 @@ Entries are ordered by the first rule each cites.
   `eye-for-an-eye-waits-behind-an-earlier-seats-own-choice`; for a move,
   `harms-way-onto-a-shielded-creature-joins-the-shields-division` and
   `harms-way-onto-a-shielded-player-joins-a-division-already-owed`; for a
-  team, the `cr-805-6` damage-choice pair in `data/scenarios/team`.
-- **Issue**: #5991, #6047, #9273.
+  row its chooser may decline,
+  `battletide-alchemist-asks-its-active-controller-before-a-later-seat-moves-damage`
+  and `battletide-alchemist-on-another-player-s-damage-waits-behind-an-earlier-seat`;
+  for a team, the `cr-805-6` damage-choice pair in `data/scenarios/team` and
+  `cr-805-6-damage-a-teammate-s-own-battletide-alchemist-raises-the-order`.
+- **Issue**: #5991, #6047, #9273, #11775.
 
 ## Which seat's simultaneous as-enters effects apply first
 
