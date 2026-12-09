@@ -379,9 +379,9 @@ object context determiner ref = case ref of
           | Just slot <- Map.lookup s (slots context),
             fmap number (filter (not . Text.isSuffixOf otherThanSelf . wording) (target context s)) == [Filter.Singular] -> case (TargetSlot.pool slot, pooled slot) of
               (Pool.Players, _) -> [MkReference (Text.pack "that player") [] Filter.Singular [s]]
-              -- Free: "it" (Cryogenic Stasis) or "that creature" (Burning
-              -- Cloak).
-              (_, nouns@(_ : _)) -> MkReference (Text.pack "it") [] Filter.Singular [s] : fmap (\noun -> MkReference (Text.pack "that " <> noun) [] Filter.Singular [s]) nouns
+              -- Free: "it" (Cryogenic Stasis), "that creature" (Burning
+              -- Cloak) or "the creature" (Dark Temper).
+              (_, nouns@(_ : _)) -> MkReference (Text.pack "it") [] Filter.Singular [s] : fmap (\noun -> MkReference (Text.pack "that " <> noun) [] Filter.Singular [s]) nouns <> fmap (\noun -> MkReference (Text.pack "the " <> noun) [] Filter.Singular [s]) nouns
               -- A target that may be a player or an object named again is
               -- not spelled out here.
               _ -> []
