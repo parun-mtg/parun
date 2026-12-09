@@ -105,6 +105,7 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostModifier as CostModifier
@@ -186,6 +187,7 @@ import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
@@ -2522,6 +2524,53 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "and so does an affected set"
       (fmap (faceStaticStrays . inAffected) [Binding.triggerSource, Binding.devoured])
       [Set.empty, Set.singleton Binding.devoured]
+  Spec.it s "every slot a player static ability reads is one its frame seeds" $ do
+    ps <- S.allPrintings s corpus
+    let strays p = (S.nameOf (Printing.card p), foldMap facePlayerStrays (CardSpec.withMinted (Card.combined (Printing.card p))))
+        readsOf name = do
+          p <- S.printingOf s registry name
+          pure (foldMap (\ability -> (playerConditionReads ability, playerEffectReads (PlayerStaticAbility.effect ability))) (Face.playerAbilities (S.combinedFace p)))
+    Spec.assertEqWith s "no player static ability reads a slot its frame leaves empty" (filter (not . Set.null . snd) (fmap strays ps)) []
+    -- The sweep passes vacuously if the readers report nothing, so one card
+    -- per seeded position the pool reaches is named.
+    dakkon <- readsOf "Dakkon Blackblade Avatar"
+    Spec.assertEqWith s "Dakkon Blackblade Avatar's original reads the played land" dakkon (Set.empty, Set.singleton Binding.playedLand)
+    edict <- readsOf "Synthetic Spiteful Edict"
+    Spec.assertEqWith s "Synthetic Spiteful Edict's added cost reads the announced targets" edict (Set.empty, Set.singleton Binding.announcedTargets)
+  -- The sweep above passes on today's pool, so the lint is proven against
+  -- Dakkon Blackblade Avatar's and Synthetic Spiteful Edict's player abilities
+  -- with each position doctored.
+  Spec.it s "the lint itself catches a player static ability reading a slot its frame never seeds" $ do
+    dakkon <- S.printingOf s registry "Dakkon Blackblade Avatar"
+    edict <- S.printingOf s registry "Synthetic Spiteful Edict"
+    let onPlayer f face = face {Face.playerAbilities = fmap f (Face.playerAbilities face)}
+        onEffect f = onPlayer (\ability -> ability {PlayerStaticAbility.effect = f (PlayerStaticAbility.effect ability)})
+        countOver slot = Quantity.Type.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound slot) (Filter.Type.HasCardType CardType.Creature) Aggregation.Members)
+        inCondition slot = onPlayer (\ability -> ability {PlayerStaticAbility.condition = Just (Condition.Type.Compares (Compares.MkCompares (countOver slot) Comparison.AtLeast (Quantity.Type.Literal 1)))})
+        inCards slot = onEffect $ \effect -> case effect of
+          PlayerEffect.PlayAsCopy copy -> PlayerEffect.PlayAsCopy copy {PlayAsCopy.cards = Filter.Type.IsBound slot}
+          _ -> effect
+        inMatching slot = onEffect $ \effect -> case effect of
+          PlayerEffect.ModifyCost modifier -> PlayerEffect.ModifyCost modifier {CostModifier.matching = Filter.Type.IsBound slot}
+          _ -> effect
+        dakkonFace = S.combinedFace dakkon
+        edictFace = S.combinedFace edict
+    Spec.assertEqWith s "the real cards are accepted" (fmap facePlayerStrays [dakkonFace, edictFace]) [Set.empty, Set.empty]
+    Spec.assertEqWith
+      s
+      "a condition reads the source and nothing else"
+      (fmap (\slot -> facePlayerStrays (inCondition slot dakkonFace)) [Binding.triggerSource, Binding.playedLand, Binding.devoured])
+      [Set.empty, Set.singleton Binding.playedLand, Set.singleton Binding.devoured]
+    Spec.assertEqWith
+      s
+      "the played land is seeded for PlayAsCopy's original alone"
+      (fmap (\slot -> facePlayerStrays (inCards slot dakkonFace)) [Binding.playedLand, Binding.triggerSource])
+      [Set.singleton Binding.playedLand, Set.singleton Binding.triggerSource]
+    Spec.assertEqWith
+      s
+      "the announced targets are seeded for ModifyCost's change alone"
+      (fmap (\slot -> facePlayerStrays (inMatching slot edictFace)) [Binding.announcedTargets, Binding.triggerSource])
+      [Set.singleton Binding.announcedTargets, Set.singleton Binding.triggerSource]
   -- CR 613.1f, swept over the pool. See resolvingTriggeredLendOffends.
   Spec.it s "CR 608.2h no card writes a static lend of bound objects" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted staticBoundLendOffends . snd) pool)
@@ -2596,6 +2645,47 @@ staticConditionReads = foldMap (Mentions.conditionNames slotReads) . StaticAbili
 -- The slots the rest of a static ability reads, short of the abilities it grants.
 staticEffectReads :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
 staticEffectReads ability = Mentions.staticAbilityNames slotReads (const Set.empty) ability {StaticAbility.condition = Nothing}
+
+-- CR 604.1, a player static ability's frames (Parun.Engine.PlayerEffect's
+-- rowsOf and each effect's judge):
+--
+--   * its condition (CR 611.3a): Projection.sourceContext, which seeds no slot
+--     the object records, and CR 113.7's source slot, which Condition.holds
+--     binds (Count.withSourceSlot). Its scope reads no slot at all.
+--   * its effect: no slot, but in two positions. CR 601.2h pays an added cost
+--     with the announcement's targets under Binding.announcedTargets
+--     (Cast.castProposed, Activate.activateAbility); Cast bakes the played
+--     card's colours into PlayAsCopy's original under Binding.playedLand.
+--
+-- A granted player ability is read on the permanent that has it, so it takes
+-- the same frames.
+playerAbilityStrays :: PlayerStaticAbility.PlayerStaticAbility -> Set.Set SlotName.SlotName
+playerAbilityStrays ability =
+  Set.union
+    (Set.delete Binding.triggerSource (playerConditionReads ability))
+    (playerEffectStrays (PlayerStaticAbility.effect ability))
+
+-- The slots an effect reads that its judge leaves unbound: the reads outside
+-- the seeded position, and those inside it short of its seed.
+playerEffectStrays :: PlayerEffect.PlayerEffect -> Set.Set SlotName.SlotName
+playerEffectStrays effect =
+  let seededAt seed stripped = Set.union (playerEffectReads stripped) (Set.delete seed (playerEffectReads effect))
+   in case effect of
+        PlayerEffect.ModifyCost modifier -> seededAt Binding.announcedTargets (PlayerEffect.ModifyCost modifier {CostModifier.change = CostChange.Increase (ManaCost.MkManaCost [])})
+        PlayerEffect.PlayAsCopy copy -> seededAt Binding.playedLand (PlayerEffect.PlayAsCopy copy {PlayAsCopy.original = Filter.Type.And []})
+        _ -> playerEffectReads effect
+
+-- playerAbilityStrays over a face's printed and granted player abilities.
+facePlayerStrays :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
+facePlayerStrays face = foldMap playerAbilityStrays (Face.playerAbilities face <> CardSpec.grantedPlayerAbilities face)
+
+-- The slots a player static ability's condition reads.
+playerConditionReads :: PlayerStaticAbility.PlayerStaticAbility -> Set.Set SlotName.SlotName
+playerConditionReads = foldMap (Mentions.conditionNames slotReads) . PlayerStaticAbility.condition
+
+-- The slots a player effect reads.
+playerEffectReads :: PlayerEffect.PlayerEffect -> Set.Set SlotName.SlotName
+playerEffectReads = Mentions.playerEffectNames slotReads
 
 -- Mentions' walk asked for the slots a tree reads and nothing else.
 slotReads :: Mentions.Asking (Set.Set SlotName.SlotName)
