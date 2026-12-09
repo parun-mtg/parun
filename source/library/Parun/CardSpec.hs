@@ -2408,6 +2408,15 @@ tapForManaRestrictionsDiffer faces = Set.size (Set.fromList (concatMap (Maybe.ca
 cardCostBasisStatesMana :: Face.Face Card.Type.Card -> Bool
 cardCostBasisStatesMana = any (any modeGateStatesMana . Modal.modes) . faceModals
 
+-- Does a face's CR 118.12 gate offer a choice of costs only some of which
+-- contain {X}?
+gateMixesX :: Face.Face Card.Type.Card -> Bool
+gateMixesX =
+  let mixed gate =
+        let xs = fmap Cost.manaHasVariable (NonEmpty.toList (CostChoice.unwrap (PayGate.cost gate)))
+         in or xs && not (and xs)
+   in any (any mixed . payGatesOf) . faceModals
+
 -- Unprinted: a joint offer (PayerGrouping.Jointly) the team cannot split --
 -- a cost Parun.Engine.Resolve.Common.jointComponent refuses, a choice of
 -- costs, a cost rewritten per payer (a basis, a "for each" or a chosen X), a
@@ -7730,6 +7739,20 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let chosen = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.orElse = Just (OrElse.MkOrElse Set.empty (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))}}) (Face.triggeredAbilities face)}
     Spec.assertBool s (cardJointUnsplittable chosen) "a joint cost beside a CR 608.2d choice is rejected"
     Spec.assertBool s (not (cardJointUnsplittable (overGate (\gate -> (options withMana gate) {PayGate.grouping = PayerGrouping.Severally})))) "and a cost with mana offered severally is what every other card writes"
+  -- Unprinted: a CR 118.12 choice of costs only some of which contain {X},
+  -- which Parun.Engine.Resolve.Common.gateSubject reads as all containing it
+  -- (Rosheen Meanderer's mana). None in MTGJSON (2026-12-09).
+  Spec.it s "CR 118.12 no card writes a choice of costs only some of which contain {X}" $ do
+    ps <- S.allPrintings s corpus
+    Spec.assertEqWith s "no gate mixing {X} and not" (fmap (S.nameOf . Printing.card) (filter (anyFace gateMixesX . Printing.card) ps)) []
+  -- And the rejecting direction, against Power Sink misauthored on purpose.
+  Spec.it s "the lint itself catches a choice of costs only some of which contain {X}" $ do
+    sink <- S.printingOf s registry "Power Sink"
+    let face = S.combinedFace sink
+        plusOne gate = gate {PayGate.cost = CostChoice.MkCostChoice (CostChoice.unwrap (PayGate.cost gate) <> pure (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []))}
+        doctored = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.payGate = fmap plusOne (Clause.payGate clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell face))}}
+    Spec.assertBool s (not (gateMixesX face)) "Power Sink's {X} alone is accepted"
+    Spec.assertBool s (gateMixesX doctored) "Power Sink's {X} or {1} is rejected"
   -- A land face writing {0} for CR 202.1b's absent mana cost: no printed land
   -- costs {0} (MTGJSON, 2026-11-26), and Filter.HasManaCost would match it.
   Spec.it s "CR 202.1b no land face writes the mana cost {0}" $ do

@@ -170,6 +170,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Gift as Gift
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -2354,6 +2355,20 @@ announcing cost narrowing = case Cost.mana cost of
   Just manaCost | manaHasVariable cost -> narrowing {ManaNarrowing.announcedCost = manaCost}
   _ -> narrowing
 
+-- `announcing` asked of a payment's subject, for the arms carrying a
+-- narrowing: Aeon Chronicler's suspend cost and Bane of the Living's morph
+-- cost (`payAction`), and Power Sink's "pays {X}"
+-- (Parun.Engine.Resolve.Common.gateSubject), keep their {X} as a cast's and an
+-- activation's do.
+announcingFor :: Cost.Cost Keyword.Type.Keyword -> PaymentSubject.PaymentSubject -> PaymentSubject.PaymentSubject
+announcingFor cost subject = case subject of
+  PaymentSubject.ForNeither narrowing -> PaymentSubject.ForNeither (announcing cost narrowing)
+  PaymentSubject.Casting oid narrowing -> PaymentSubject.Casting oid (announcing cost narrowing)
+  PaymentSubject.Activating oid kind named stamp narrowing -> PaymentSubject.Activating oid kind named stamp (announcing cost narrowing)
+  PaymentSubject.Unlocking _ -> subject
+  PaymentSubject.TurningFaceUp oid procedure narrowing -> PaymentSubject.TurningFaceUp oid procedure (announcing cost narrowing)
+  PaymentSubject.Foretelling _ -> subject
+
 -- Does this component still carry ANY unannounced amount, X or another
 -- variable? Such a component names nothing to pay yet (`payableAnnounced`).
 componentUnannounced :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
@@ -4151,8 +4166,8 @@ canPayToll pid oid cost gs =
       millsFirst =
         not (null mills)
           && all (\component -> canPayComponent Map.empty pid oid component gs) mills
-          && canPay PaymentSubject.ForNeither pid oid cost {Cost.components = rest} (List.foldl' toGraveyard gs milled)
-   in canPay PaymentSubject.ForNeither pid oid cost gs || millsFirst
+          && canPay (PaymentSubject.ForNeither ManaNarrowing.none) pid oid cost {Cost.components = rest} (List.foldl' toGraveyard gs milled)
+   in canPay (PaymentSubject.ForNeither ManaNarrowing.none) pid oid cost gs || millsFirst
 
 -- `canPay` with a slot map its components' criteria read, which is CR 118.12's
 -- resolution-time payment: the resolving object's slots, so Calim, Djinn
@@ -4289,7 +4304,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
       -- its own {B} is payable by a walk that asks the same of the Altar. CR
       -- 118.6's Nothing is still unpayable under both.
       payable = case measure of
-        Mana.ForOffer -> manaPartPayable sources pcs adjustments pid oid (ActivatedAbility.name =<< ability) cost gs
+        Mana.ForOffer -> manaPartPayable sources pcs adjustments pid oid (ActivatedAbility.name =<< ability) (manaAbilityNarrowing ability) cost gs
         Mana.ForSupply -> Maybe.isJust (Cost.mana cost)
    in if payable
         && all (\component -> canPayComponent Map.empty pid oid component gs) (Cost.components cost)
@@ -4385,6 +4400,13 @@ manaActivationAdjustments stamp named pid oid gs = manaActivationAdjustmentsGive
 manaActivationAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 manaActivationAdjustmentsGiven effects pid stamp named = PlayerEffect.activationCostAdjustmentsGiven effects pid Set.empty stamp named AbilityKind.ManaAbility LoyaltyKind.NonLoyaltyAbility
 
+-- CR 107.3 / 602.2b: a mana ability's payment, with its printed {X} kept
+-- (`announcing`) for Rosheen Meanderer's mana: Wizard's Rockets' "{X}, {T},
+-- Sacrifice this artifact". The ability's own cost and not the route's, which
+-- a caller may have substituted already (Cost.tapForManaWith's `payableAt`).
+manaAbilityNarrowing :: Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ManaNarrowing.ManaNarrowing
+manaAbilityNarrowing = maybe ManaNarrowing.none (\ability -> announcing (ActivatedAbility.cost ability) ManaNarrowing.none)
+
 -- CR 118.3 asked of a mana ability's own MANA part, and the one read
 -- manaActivations makes that could ask itself. Nothing is CR 118.6's unpayable
 -- cost -- an object with no mana cost -- and is `canPay`'s own first arm; an
@@ -4393,17 +4415,19 @@ manaActivationAdjustmentsGiven effects pid stamp named = PlayerEffect.activation
 --
 -- The life and the claims are the components', because CR 118.3's "fully"
 -- reaches across the two halves of one cost -- the same handoff `canPay` makes.
+-- The narrowing keeps the ability's printed {X} (`manaAbilityNarrowing`), which
+-- the cost here no longer has.
 --
 -- ANY total CR 601.2f could reach, canPaySomeCompletionGiven's posture: the
 -- reduction's hybrid halves (CR 118.7e) and the order of several reductions are
 -- the payer's, unmade at this moment, so a cost this refuses has to be one NO
 -- resolution could have paid.
-manaPartPayable :: Mana.Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> CostAdjustments.CostAdjustments -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-manaPartPayable sources pcs adjustments pid oid named cost gs = case Cost.mana cost of
+manaPartPayable :: Mana.Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> CostAdjustments.CostAdjustments -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
+manaPartPayable sources pcs adjustments pid oid named narrowing cost gs = case Cost.mana cost of
   Nothing -> False
   Just (ManaCost.MkManaCost []) -> True
   Just manaCost ->
-    let subject = PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing ManaNarrowing.none
+    let subject = PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing
         costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
      in any
           ( \totalled ->
@@ -6607,8 +6631,9 @@ pay perform began moment subject announced spending pid oid cost = fmap fst (pay
 -- Phyrexian count is discarded: rule 702.150a asks about the player who CAST
 -- the object.
 payAction :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentSubject.PaymentSubject -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Maybe Natural.Type.Natural)
-payAction perform before subject leastX pid oid printed =
-  let payableAt x = actionPayableAt subject x pid oid printed before
+payAction perform before unannounced leastX pid oid printed =
+  let subject = announcingFor printed unannounced
+      payableAt x = actionPayableAt subject x pid oid printed before
    in if not (payableAt leastX)
         then pure Nothing
         else do
@@ -6629,9 +6654,10 @@ payAction perform before subject leastX pid oid printed =
 
 -- CR 107.3d: is a special action's cost payable with its X named as this
 -- number? Cost.canPay and not CR 601.2f's totalling, `payAction`'s reason. The
--- substitution is the identity on a cost with no X.
+-- substitution is the identity on a cost with no X, and the subject keeps the
+-- cost as announced (`announcingFor`).
 actionPayableAt :: PaymentSubject.PaymentSubject -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-actionPayableAt subject x pid oid cost = canPay subject pid oid (substituteX x cost)
+actionPayableAt subject x pid oid cost = canPay (announcingFor cost subject) pid oid (substituteX x cost)
 
 -- `pay` with no announcement and the component criteria reading `slots`
 -- instead, `canPayReading`'s payment. No announcement, so CR 400.7d's record of
@@ -6876,7 +6902,7 @@ payToll perform began held earlier pid charges =
               -- names a cast, an activation, a special action or a cost containing
               -- {C}, and CR 508.1j's toll is none of those.
               else do
-                (paid, _, window) <- payManaWindow perform Set.empty Nothing PaymentSubject.ForNeither ManaSpending.AsProduced pid (\mc -> pure (mc, [])) pooled
+                (paid, _, window) <- payManaWindow perform Set.empty Nothing (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced pid (\mc -> pure (mc, [])) pooled
                 pure (paid, [window])
           standing <- State.gets (Set.isSubsetOf held . GameState.battlefield)
           if not (paidMana && standing)
@@ -6958,7 +6984,7 @@ announceToll pid charges = do
                 claimed = concatMap (\(t, c) -> claimsOf Map.empty pid t (Cost.components c) gs) charges
             (settled, life, _) <-
               Mana.announce
-                PaymentSubject.ForNeither
+                (PaymentSubject.ForNeither ManaNarrowing.none)
                 (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs)))
                 ManaSpending.AsProduced
                 pid
@@ -8058,6 +8084,7 @@ tapForManaWith perform window inFlight refused activator oid = do
             XDecision.Withdraws -> pure (False, noActivations, [], Set.singleton (oid, ManaOption.ability chosen))
             XDecision.Announces x -> do
               let withComponents = plusComponents gathered (substituteX x (ManaOption.cost chosen))
+                  narrowing = announcing (ManaOption.cost chosen) ManaNarrowing.none
               -- CR 118.13a: a mana ability is an activated ability (CR 605.1a) and
               -- CR 602.2b sends its activation cost through CR 601.2b, so a symbol
               -- payable in several ways is announced as the ability is activated
@@ -8068,13 +8095,13 @@ tapForManaWith perform window inFlight refused activator oid = do
               --
               -- The Phyrexian life record is DISCARDED, Activate's reason: rule
               -- 702.150a reads what the player who CAST a spell announced.
-              (announcedCost, _) <- announce (PaymentSubject.Activating oid AbilityKind.ManaAbility (ActivatedAbility.name =<< ManaOption.ability chosen) Nothing ManaNarrowing.none) ManaSpending.AsProduced controller oid (totalManas gathered) withComponents
+              (announcedCost, _) <- announce (PaymentSubject.Activating oid AbilityKind.ManaAbility (ActivatedAbility.name =<< ManaOption.ability chosen) Nothing narrowing) ManaSpending.AsProduced controller oid (totalManas gathered) withComponents
               -- CR 118.7e's half of each hybrid symbol in a reduction, and CR
               -- 601.2f's order of several reductions -- both the payer's, and both
               -- elided by announceReductions wherever the answers cannot differ,
               -- which is every board `data/cards/` can build today.
               announced <- announceReductions controller oid gs announcedCost gathered
-              (outcome, nested, nestedSpent) <- payActivation perform (Set.insert (oid, ManaOption.ability chosen) inFlight) controller oid (ActivatedAbility.name =<< ManaOption.ability chosen) (totalWith announced announcedCost)
+              (outcome, nested, nestedSpent) <- payActivation perform (Set.insert (oid, ManaOption.ability chosen) inFlight) controller oid (ActivatedAbility.name =<< ManaOption.ability chosen) narrowing (totalWith announced announcedCost)
               case outcome of
                 Payment.Unpaid -> pure (False, nested, [], Set.singleton (oid, ManaOption.ability chosen))
                 Payment.Paid paidSlots -> do
@@ -8395,8 +8422,8 @@ keepSurvivors watched kept store = case Seq.viewl store of
 --
 -- The recursion CR 602.2b makes of that window is bounded by the in-flight set
 -- `tapForManaWith` added this route to (CR 605.3c), not by the order.
-payActivation :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment]), [ManaUnit.ManaUnit])
-payActivation perform inFlight pid oid named cost = do
+payActivation :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment]), [ManaUnit.ManaUnit])
+payActivation perform inFlight pid oid named narrowing cost = do
   before <- State.get
   (paid, windows) <- case Cost.mana cost of
     Just (ManaCost.MkManaCost []) -> pure (True, [])
@@ -8408,7 +8435,7 @@ payActivation perform inFlight pid oid named cost = do
     -- Chromatic Star's {1} -- and mana restricted to casts may not. `oid` is the
     -- ability's SOURCE, which is what "abilities of artifacts" reads.
     Just manaCost -> do
-      (windowPaid, _, window) <- payManaWindow perform inFlight Nothing (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing ManaNarrowing.none) ManaSpending.AsProduced pid (\mc -> pure (mc, [])) manaCost
+      (windowPaid, _, window) <- payManaWindow perform inFlight Nothing (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing) ManaSpending.AsProduced pid (\mc -> pure (mc, [])) manaCost
       pure (windowPaid, [window])
     -- CR 118.6: attempting to pay an unpayable cost is an illegal action.
     Nothing -> pure (False, [])

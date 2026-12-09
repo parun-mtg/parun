@@ -35,8 +35,9 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 data PaymentSubject
   = -- | None of the five arms below: a special action no printed rider names
     -- (CR 116.2k's plot), a combat toll, or CR 118.12's payment as a spell or
-    -- ability resolves.
-    ForNeither
+    -- ability resolves, with the cost as announced
+    -- (Parun.Engine.Cost.announcingFor).
+    ForNeither ManaNarrowing.ManaNarrowing
   | -- | CR 601.2h: the object being CAST, and the mana the cost cast for
     -- admits (Parun.Types.CandidateCost.spendOnly).
     Casting ObjectId.ObjectId ManaNarrowing.ManaNarrowing
@@ -65,9 +66,9 @@ data PaymentSubject
   | -- | CR 116.2m \/ 709.5e: the PERMANENT whose locked half's unlock cost is
     -- being paid.
     Unlocking ObjectId.ObjectId
-  | -- | CR 116.2b: the PERMANENT being turned face up, and the procedure
-    -- (CR 708.7) turning it.
-    TurningFaceUp ObjectId.ObjectId TurnUpProcedure.TurnUpProcedure
+  | -- | CR 116.2b: the PERMANENT being turned face up, the procedure (CR
+    -- 708.7) turning it, and the cost as announced.
+    TurningFaceUp ObjectId.ObjectId TurnUpProcedure.TurnUpProcedure ManaNarrowing.ManaNarrowing
   | -- | CR 116.2h \/ 702.143a: the CARD being foretold from its owner's hand.
     Foretelling ObjectId.ObjectId
   deriving (Eq, Ord, Show)

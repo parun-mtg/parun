@@ -115,6 +115,7 @@ import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal.Type
@@ -1690,7 +1691,7 @@ throwSettled runSubgame roll perDie = do
       -- skipped for that reason.
       payable gs payer stated mCost = case (stated, mCost) of
         (_, Nothing) -> True
-        (Just oid, Just cost) -> Cost.canPay PaymentSubject.ForNeither payer oid cost gs
+        (Just oid, Just cost) -> Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) payer oid cost gs
         (Nothing, Just _) -> False
       -- CR 706.2b's SECOND step, once every die is up and every reroll done:
       -- a source other than this instruction offers to move one result up or
@@ -1769,7 +1770,7 @@ throwSettled runSubgame roll perDie = do
         case (answer, stated, mCost) of
           (Just taken, Just oid, Just cost) -> do
             rollerWindow runSubgame roller payer cost
-            (paid, answered) <- payGateCost runSubgame Seq.empty Map.empty payer oid cost
+            (paid, answered) <- payGateCost runSubgame Seq.empty Map.empty (PaymentSubject.ForNeither ManaNarrowing.none) payer oid cost
             Common.payAgain failed (taken, answered) paid (fmap (const taken)) (\failed' -> askPaying failed' roller payer stated mCost ask)
           _ -> pure answer
       duringRoll natural = Common.withThrowing (ThrowResult.DieCameUp natural)
@@ -2199,7 +2200,7 @@ rerollShownDieWith runSubgame payer stated die = do
       Nothing -> pure True
       Just cost -> do
         rollerWindow runSubgame roller payer cost
-        fmap (Maybe.isJust . fst) (payGateCost runSubgame Seq.empty Map.empty payer stated cost)
+        fmap (Maybe.isJust . fst) (payGateCost runSubgame Seq.empty Map.empty (PaymentSubject.ForNeither ManaNarrowing.none) payer stated cost)
     Monad.when paid $ do
       State.modify' (Dice.spendLimit (Just stated) offer)
       Damage.rerollShownDie throwDice runSubgame roller die
@@ -2213,7 +2214,7 @@ rerollShownDieWith runSubgame payer stated die = do
 rollerWindow :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> PlayerId.PlayerId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game ()
 rollerWindow runSubgame roller payer cost =
   Monad.when (roller /= payer && maybe False (not . Cost.requiresNoMana) (Cost.Type.mana cost)) $
-    Monad.void (Cost.payManaWindow (performManaAbility runSubgame) Set.empty Nothing PaymentSubject.ForNeither ManaSpending.AsProduced roller (\mc -> pure (mc, [])) (ManaCost.MkManaCost []))
+    Monad.void (Cost.payManaWindow (performManaAbility runSubgame) Set.empty Nothing (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced roller (\mc -> pure (mc, [])) (ManaCost.MkManaCost []))
 
 -- Activate an ability inside throwDice's or reflipWindow's window and resolve
 -- it at once, answering whether it was paid for. The payment is Parun.Engine.Activate's
@@ -2369,8 +2370,8 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
       Seq.EmptyR -> pure (payer, paid, pure Nothing)
       failed :> (slots, cost, answers) -> do
         let taken = Common.takenBy (fmap (fmap (Common.payerAnswerOf gs)) (Seq.takeWhileL ((/= payer) . fst) rehearsed))
-        Foldable.for_ failed (\(slots', cost', answers') -> Replay.replaying answers' (payGateCost runSubgame taken slots' payer source cost'))
-        (settle, unused) <- Replay.replayingRest answers (payGateCostThen runSubgame taken slots payer source cost)
+        Foldable.for_ failed (\(slots', cost', answers') -> Replay.replaying answers' (payGateCost runSubgame taken slots' (Common.gateSubject (offerTo payer)) payer source cost'))
+        (settle, unused) <- Replay.replayingRest answers (payGateCostThen runSubgame taken slots (Common.gateSubject (offerTo payer)) payer source cost)
         pure (payer, paid, Replay.replaying unused settle)
   let together = if length (Seq.filter (Maybe.isJust . snd . snd) rehearsed) > 1 then Event.simultaneously else id
   answered <-
@@ -2554,7 +2555,7 @@ loopOffers runSubgame resolving source controller slot legal members gate = do
                             Just bound <- [Map.lookup p done]
                             pure (p, Common.publicObjectsOf gs bound)
                         )
-                (bound, answered) <- payGateCost runSubgame earlier (fst (NonEmpty.head taken)) payer source (Cost.together (fmap snd taken))
+                (bound, answered) <- payGateCost runSubgame earlier (fst (NonEmpty.head taken)) (Common.gateSubject gate) payer source (Cost.together (fmap snd taken))
                 Common.payAgain failed (fst (NonEmpty.head taken), NonEmpty.toList (fmap snd taken), answered) (fmap (\b -> (Map.insert payer b done, current)) bound) id (\failed' -> reagree payer current >>= attempt failed')
          in fmap (Maybe.fromMaybe (done, answers)) (attempt Set.empty answers)
   asked <- Monad.foldM (\acc (payer, member) -> fmap (acc |>) (agreeOne acc payer member)) Seq.empty offers
@@ -2621,7 +2622,7 @@ payGatePaidBy runSubgame resolving source controller offer earlier legal payer g
         case agreed of
           Nothing -> pure (tried, Nothing)
           Just cost -> do
-            (paid, answered) <- payGateCost runSubgame (Common.takenBy earlier) slots payer source cost
+            (paid, answered) <- payGateCost runSubgame (Common.takenBy earlier) slots (Common.gateSubject gate) payer source cost
             let attempts = tried |> (slots, cost, answered)
             Common.payAgain failed (cost, answered) paid ((,) attempts) (attempt attempts)
    in attempt Seq.empty Set.empty
@@ -2630,13 +2631,13 @@ payGatePaidBy runSubgame resolving source controller offer earlier legal payer g
 -- slots it bound when it was paid (foldPaid), Nothing when it was not, and the
 -- answers the payment was given (payAgain). Its prompts tell the payer what the
 -- earlier payers of the offer took (PaymentMoment.DuringResolution).
-payGateCost :: Game.Type.Game Result.Result -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding), [Response.Response])
-payGateCost runSubgame earlier slots payer source cost = Replay.recording (Monad.join (payGateCostThen runSubgame earlier slots payer source cost))
+payGateCost :: Game.Type.Game Result.Result -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding), [Response.Response])
+payGateCost runSubgame earlier slots subject payer source cost = Replay.recording (Monad.join (payGateCostThen runSubgame earlier slots subject payer source cost))
 
 -- `payGateCost` unrecorded and split at its mana window (Cost.payReadingThen),
 -- payGatePaid's two halves.
-payGateCostThen :: Game.Type.Game Result.Result -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)))
-payGateCostThen runSubgame earlier slots payer source cost = do
+payGateCostThen :: Game.Type.Game Result.Result -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)))
+payGateCostThen runSubgame earlier slots subject payer source cost = do
   gs <- State.get
   -- CR 118.13b: a symbol payable in multiple ways is announced by the
   -- PAYER "immediately before they pay that cost" -- after CR 118.12's
@@ -2658,7 +2659,7 @@ payGateCostThen runSubgame earlier slots payer source cost = do
   -- `substitutedManas` posture: the gate weighs them too.
   -- Discarded, Activate's reason: rule 702.150a asks about a spell's own
   -- cost, not about a cost paid during a resolution (CR 118.13b).
-  (announced, _) <- Cost.announce PaymentSubject.ForNeither ManaSpending.AsProduced payer source (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components cost) slots payer source gs) pure) cost
+  (announced, _) <- Cost.announce subject ManaSpending.AsProduced payer source (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components cost) slots payer source gs) pure) cost
   -- DuringResolution: rule 118.12's cost is paid as the spell or ability
   -- resolves, so its events keep the resolution's cause (Cost.payComponent).
   -- CR 734.1's reversal base: rule 118.12's payment IS the whole of
@@ -2667,5 +2668,5 @@ payGateCostThen runSubgame earlier slots payer source cost = do
   -- (Cost.pay). Taken after the announcement above, which writes no
   -- state of its own.
   began <- State.get
-  settle <- Cost.payReadingThen slots (performManaAbility runSubgame) began (PaymentMoment.DuringResolution earlier) PaymentSubject.ForNeither ManaSpending.AsProduced payer source announced
+  settle <- Cost.payReadingThen slots (performManaAbility runSubgame) began (PaymentMoment.DuringResolution earlier) subject ManaSpending.AsProduced payer source announced
   pure (fmap (\outcome -> case outcome of Payment.Paid bound -> Just bound; Payment.Unpaid -> Nothing) settle)

@@ -49,6 +49,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.OutsideCard as OutsideCard
@@ -264,7 +265,7 @@ canTake pid gs = case Map.lookup pid (GameState.players gs) of
         && stillOutside pid card gs
         && Event.commanderAdmits pid card gs
         && Turn.sorcerySpeedWindow pid gs
-        && Cost.canPay PaymentSubject.ForNeither pid (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) actionCost gs
+        && Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) pid (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) actionCost gs
 
 -- CR 116.2g / 702.139a: pay {3} and put the companion into this player's hand.
 --
@@ -299,7 +300,7 @@ take perform pid = do
         -- puts the counter back with the rest. Nothing observes it either way:
         -- an object id is opaque and the counter only ever rises.
         noSource <- State.state Game.freshObjectId
-        paid <- Cost.payAction perform before PaymentSubject.ForNeither 0 pid noSource actionCost
+        paid <- Cost.payAction perform before (PaymentSubject.ForNeither ManaNarrowing.none) 0 pid noSource actionCost
         Monad.forM_ paid $ \_ -> do
           -- CR 702.139a names the hand, which is the whole of what the
           -- destination says here: this is the rulebook's own action, not a
