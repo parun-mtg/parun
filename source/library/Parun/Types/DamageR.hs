@@ -35,6 +35,10 @@ data DamageR effect = MkDamageR
     -- Meaningful only beside a preventing `rewrite`, since CR 615.5 is about
     -- prevention effects; Parun.CardSpec's riderWithoutPreventionOffends is what
     -- holds card data to that, the type being unable to.
-    riders :: Seq.Seq effect
+    riders :: Seq.Seq effect,
+    -- | CR 615.1a's "you MAY prevent": the row's controller is asked as it
+    -- applies, and declining leaves the event standing (Battletide Alchemist).
+    -- Elided when False, `riders`' posture.
+    optional :: Bool
   }
   deriving (Eq, Ord, Show)

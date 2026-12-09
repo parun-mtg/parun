@@ -792,7 +792,7 @@ engineOnlyArmOffends replacement = case replacement of
   -- "to you"), it just may not name one by id. The REWRITE's destination is the
   -- same split one field over -- DamageRewrite.RedirectMatching describes and is
   -- printed (Pariah), DamageRewrite.Redirect names and is swept.
-  ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite _) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite _ _) ->
     Maybe.isJust (DamagePattern.whichRecipient damagePattern) || Maybe.isJust (DamagePattern.whichSource damagePattern) || engineMintedDamage rewrite
   -- CR 122.1c's destruction half is engine-minted for the same reason its damage
   -- half is, so the sweep reaches it through this arm rather than through a lint
@@ -1067,7 +1067,7 @@ isTurnUpR replacement = case replacement of
 -- that gains a riders field of its own must be classified here.
 riderWithoutPreventionOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 riderWithoutPreventionOffends replacement = case replacement of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders) -> not (null riders) && not (preventsDamage rewrite)
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders _) -> not (null riders) && not (preventsDamage rewrite)
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
   -- CR 614.1a's "instead exile it and ...": a redirect's riders are part of
@@ -1092,6 +1092,21 @@ riderWithoutPreventionOffends replacement = case replacement of
   ReplacementEffect.GameLossR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
   ReplacementEffect.PhaseR _ -> False
+
+-- Unprinted: an optional damage row that is not a rider-less prevention, or is
+-- CR 615.7's countdown. Event.apply asks the "may", but CR 615.12's inert
+-- application (Step.applyInertly) and Damage.alsoDealt reach a row without going
+-- through it, so a rider or a non-preventing rewrite would apply unasked; and
+-- Replacement.askAllocation divides a countdown as a shield nobody may decline.
+-- Battletide Alchemist is the pool's optional row.
+optionalDamageOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
+optionalDamageOffends replacement = case replacement of
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders optional) ->
+    let isCountdown = case rewrite of
+          DamageRewrite.PreventNext _ -> True
+          _ -> False
+     in optional && (not (null riders) || not (preventsDamage rewrite) || isCountdown)
+  _ -> False
 
 -- CR 615.1a: does this rewrite use the word "prevent"? engineMintedDamage's
 -- shape, and the same classification Parun.Engine.Replacement.prevents makes --
@@ -3888,20 +3903,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- which is the sweep's own input either way.
     let printed = CardSpec.cardReplacementEffects (S.combinedFace fog)
         bakeRecipient replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite riders) ->
-            ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern {DamagePattern.whichRecipient = Just (Recipient.ToPlayer (PlayerId.MkPlayerId 1))} rewrite riders)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite riders optional) ->
+            ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern {DamagePattern.whichRecipient = Just (Recipient.ToPlayer (PlayerId.MkPlayerId 1))} rewrite riders optional)
           other -> other
         bakeShield replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.PreventNext 4) riders)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.PreventNext 4) riders optional)
           other -> other
         bakeCounterShield replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern DamageRewrite.PreventRemovingShieldCounter riders)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern DamageRewrite.PreventRemovingShieldCounter riders optional)
           other -> other
         bakeRedirect replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (Recipient.ToCreature (ObjectId.MkObjectId 7))) riders)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (Recipient.ToCreature (ObjectId.MkObjectId 7))) riders optional)
           other -> other
         printRedirect replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.RedirectMatching Filter.Type.IsHostOfSource) riders)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.RedirectMatching Filter.Type.IsHostOfSource) riders optional)
           other -> other
     Spec.assertBool s (any isDamageR printed) "setup: Fog prints a damage replacement to bake"
     Spec.assertBool s (not (any engineOnlyOffends printed)) "the real Fog names no recipient and counts nothing"
@@ -3988,11 +4003,38 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     capridor <- S.printingOf s registry "Stormwild Capridor"
     let printed = CardSpec.cardReplacementEffects (S.combinedFace capridor)
         unprevent replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Scale (Scaling.Multiply 2)) riders)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Scale (Scaling.Multiply 2)) riders optional)
           other -> other
     Spec.assertBool s (any hasRider printed) "setup: the Capridor prints a rider to move"
     Spec.assertBool s (not (any riderWithoutPreventionOffends printed)) "the real Capridor hangs it off a prevention"
     Spec.assertBool s (any (riderWithoutPreventionOffends . unprevent) printed) "and the same rider on a doubling is rejected"
+  -- See optionalDamageOffends.
+  Spec.it s "no card makes a damage row optional unless it is a rider-less prevention and no countdown" $ do
+    let offenders = fmap fst (filter (any (any optionalDamageOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
+        optionalRow replacement = case replacement of
+          ReplacementEffect.DamageR r -> DamageR.optional r
+          _ -> False
+    Spec.assertBool s (any (any (any optionalRow . CardSpec.surveyedReplacementEffects) . snd) pool) "the pool has an optional damage row"
+    Spec.assertEqWith s "and every one is a rider-less prevention" (fmap (S.nameOf . Printing.card) offenders) []
+  Spec.it s "the lint itself catches an optional row with a rider, a rewrite that prevents nothing or a countdown" $ do
+    alchemist <- S.printingOf s registry "Battletide Alchemist"
+    capridor <- S.printingOf s registry "Stormwild Capridor"
+    let printed = CardSpec.cardReplacementEffects (S.combinedFace alchemist)
+        capridorRiders = foldMap CardSpec.replacementEffectRiders (CardSpec.cardReplacementEffects (S.combinedFace capridor))
+        withRider replacement = case replacement of
+          ReplacementEffect.DamageR r -> ReplacementEffect.DamageR r {DamageR.riders = Seq.fromList capridorRiders}
+          other -> other
+        doubling replacement = case replacement of
+          ReplacementEffect.DamageR r -> ReplacementEffect.DamageR r {DamageR.rewrite = DamageRewrite.Scale (Scaling.Multiply 2)}
+          other -> other
+        countdown replacement = case replacement of
+          ReplacementEffect.DamageR r -> ReplacementEffect.DamageR r {DamageR.rewrite = DamageRewrite.PreventNext 2}
+          other -> other
+    Spec.assertBool s (not (null capridorRiders)) "setup: the Capridor prints a rider to move"
+    Spec.assertBool s (not (any optionalDamageOffends printed)) "the real Alchemist is accepted"
+    Spec.assertBool s (any (optionalDamageOffends . withRider) printed) "the same row with a rider is rejected"
+    Spec.assertBool s (any (optionalDamageOffends . doubling) printed) "the same row doubling is rejected"
+    Spec.assertBool s (any (optionalDamageOffends . countdown) printed) "and the same row as a countdown is rejected"
   -- CR 614.1a: a token row has to DO something. See idleTokenRowOffends.
   Spec.it s "no card prints a token replacement that neither scales nor appends" $ do
     let offenders = fmap fst (filter (any (any idleTokenRowOffends . CardSpec.surveyedReplacementEffects) . snd) pool)

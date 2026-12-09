@@ -232,7 +232,7 @@ unscannedDamage gs =
 -- player no longer in the game.
 alsoDealt :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> Maybe DamageEvent.DamageEvent
 alsoDealt gs candidate de = case ReplacementCandidate.effect candidate of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.AlsoToSourceController _) -> do
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.AlsoToSourceController _ _) -> do
     payer <- case DamageEvent.dealtByController de of
       Just controller -> Just controller
       Nothing -> Filter.owner =<< Projection.viewWithLastKnownAnywhere gs (DamageEvent.source de)

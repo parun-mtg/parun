@@ -1980,7 +1980,7 @@ replacementRewriteEffects replacement = case replacement of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy asCopy)) -> Foldable.toList (AsCopy.whenYouDo asCopy)
   ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> foldMap (replacementRewriteEffects . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   ReplacementEffect.EntryR {} -> []
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects) _) -> Foldable.toList effects
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects) _ _) -> Foldable.toList effects
   ReplacementEffect.DamageR {} -> []
   ReplacementEffect.CounterR {} -> []
   -- CR 603.11's linked trigger runs these each time the redirect applies.
@@ -2027,7 +2027,7 @@ replacementRewriteEffects replacement = case replacement of
 -- lets the CR 111.4 naming case below see Inkshield's nested token face.
 replacementEffectRiders :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 replacementEffectRiders replacement = case replacement of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ _ riders) -> Foldable.toList riders
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ _ riders _) -> Foldable.toList riders
   ReplacementEffect.CounterR {} -> []
   ReplacementEffect.ZoneChangeR {} -> []
   ReplacementEffect.EntryR {} -> []
@@ -5056,7 +5056,7 @@ replacementEffectFilters replacementEffect = case replacementEffect of
   -- The REWRITE holds one too, on a third axis: CR 614.9's printed destination
   -- (Pariah's "enchanted creature") or a counted ceiling's Count, which
   -- damageRewriteFilters below answers.
-  ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite _) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite _ _) ->
     unframed (DamagePattern.whatSource damagePattern : Maybe.maybeToList (DamagePattern.whatRecipient damagePattern))
       <> foldMap (quantityFilters . ComparedTo.threshold) (DamagePattern.whatAmount damagePattern)
       <> damageRewriteFilters rewrite

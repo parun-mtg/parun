@@ -7283,6 +7283,7 @@ shieldOf oid gs =
               -- CR 615.5: the counter removal is part of the REWRITE, so this
               -- minted row carries no riders.
               Seq.empty
+              False
           )
       ]
 
@@ -7407,7 +7408,7 @@ turnUpOf oid gs =
             DamagePattern.boundRecipient = Nothing,
             DamagePattern.whatAmount = Nothing
           }
-      damageRow matching = [ReplacementEffect.DamageR DamageR.MkDamageR {DamageR.matching = matching, DamageR.rewrite = DamageRewrite.TurnFaceUp, DamageR.riders = Seq.empty}]
+      damageRow matching = [ReplacementEffect.DamageR DamageR.MkDamageR {DamageR.matching = matching, DamageR.rewrite = DamageRewrite.TurnFaceUp, DamageR.riders = Seq.empty, DamageR.optional = False}]
       row event = case event of
         -- The candidate IS the row's source: the damage's source in the first,
         -- its recipient in the second.

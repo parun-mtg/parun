@@ -190,6 +190,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseRedirect {} -> exercisesOrDeclines
   Prompt.ChooseRepeat {} -> exercisesOrDeclines
   Prompt.ChoosePreventionRider {} -> exercisesOrDeclines
+  Prompt.ChoosePrevention {} -> exercisesOrDeclines
   Prompt.ChooseRiot {} -> exercisesOrDeclines
   Prompt.ChooseSubstitute {} -> exercisesOrDeclines
   Prompt.ChooseTribute {} -> exercisesOrDeclines

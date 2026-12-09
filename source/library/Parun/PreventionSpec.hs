@@ -156,7 +156,7 @@ aimObject oid p = case p of
 shieldsLeft :: GameState.GameState -> [Natural.Natural]
 shieldsLeft gs =
   let remaining re = case re of
-        ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.PreventNext n) _) -> Just n
+        ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.PreventNext n) _ _) -> Just n
         _ -> Nothing
    in Maybe.mapMaybe (remaining . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs))
 
@@ -688,7 +688,7 @@ testOfFaithSpec s registry = Spec.describe s "Test of Faith (CR 615.5)" $ do
 preventAllRows :: GameState.GameState -> Int
 preventAllRows gs =
   let isPreventAll re = case re of
-        ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.PreventAll _) -> True
+        ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.PreventAll _ _) -> True
         _ -> False
    in length (filter (isPreventAll . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs)))
 

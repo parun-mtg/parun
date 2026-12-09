@@ -512,6 +512,7 @@ shapeOf prompt = case prompt of
   Prompt.ChoosePile {} -> setOf object
   Prompt.ChooseRepeat {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.ChoosePreventionRider {} -> viaCodec Codec.OptionalDecision.codec
+  Prompt.ChoosePrevention {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.OrderTimestamps {} -> list natural
   Prompt.OrderManaActivations {} -> list natural
   Prompt.OrderEntries {} -> list natural

@@ -1637,6 +1637,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ChooseTribute {} -> True
   Prompt.Type.ChooseRepeat {} -> True
   Prompt.Type.ChoosePreventionRider {} -> True
+  Prompt.Type.ChoosePrevention {} -> True
   Prompt.Type.ChooseRedirect {} -> True
   Prompt.Type.ChooseCombatDamageOption {} -> True
   Prompt.Type.ChooseSubstitute {} -> True

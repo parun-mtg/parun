@@ -1641,7 +1641,7 @@ raceShield :: Bool -> [Recipient.Recipient] -> Prompt.Prompt r -> r
 raceShield wantMinted wanted p = case p of
   Prompt.ChooseReplacement _ _ entries ->
     let minted entry = case ReplacementEntry.effect entry of
-          ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.PreventRemovingShieldCounter _) -> True
+          ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.PreventRemovingShieldCounter _ _) -> True
           _ -> False
      in maybe 0 Int.toNaturalSaturating (List.findIndex ((== wantMinted) . minted) entries)
   _ -> preferTarget wanted p
@@ -1750,7 +1750,7 @@ nameDamageSource wanted p = case p of
 shieldedSource :: GameState.GameState -> Maybe ObjectId.ObjectId
 shieldedSource gs = case StoredEffects.replacements (GameState.stored gs) of
   [active] -> case ActiveReplacement.effect active of
-    ReplacementEffect.DamageR (DamageR.MkDamageR matching _ _) -> DamagePattern.whichSource matching
+    ReplacementEffect.DamageR (DamageR.MkDamageR matching _ _ _) -> DamagePattern.whichSource matching
     _ -> Nothing
   _ -> Nothing
 
@@ -1958,7 +1958,7 @@ redirectRows :: GameState.GameState -> [(Maybe DamageKind.DamageKind, Maybe Reci
 redirectRows gs = do
   active <- StoredEffects.replacements (GameState.stored gs)
   case ActiveReplacement.effect active of
-    ReplacementEffect.DamageR (DamageR.MkDamageR pat (DamageRewrite.Redirect dest) _) -> pure (DamagePattern.whichKind pat, DamagePattern.whichRecipient pat, dest)
+    ReplacementEffect.DamageR (DamageR.MkDamageR pat (DamageRewrite.Redirect dest) _ _) -> pure (DamagePattern.whichKind pat, DamagePattern.whichRecipient pat, dest)
     _ -> []
 
 -- CR 614.9: "Some effects replace damage dealt to one battle, creature,
@@ -1999,7 +1999,7 @@ redirectSources :: GameState.GameState -> [Maybe ObjectId.ObjectId]
 redirectSources gs = do
   active <- StoredEffects.replacements (GameState.stored gs)
   case ActiveReplacement.effect active of
-    ReplacementEffect.DamageR (DamageR.MkDamageR pat (DamageRewrite.Redirect _) _) -> pure (DamagePattern.whichSource pat)
+    ReplacementEffect.DamageR (DamageR.MkDamageR pat (DamageRewrite.Redirect _) _ _) -> pure (DamagePattern.whichSource pat)
     _ -> []
 
 -- Every floating COUNTED redirection row, as (remaining, source side, destination,
@@ -2009,7 +2009,7 @@ countedRedirectRows :: GameState.GameState -> [(Natural.Natural, Maybe Recipient
 countedRedirectRows gs = do
   active <- StoredEffects.replacements (GameState.stored gs)
   case ActiveReplacement.effect active of
-    ReplacementEffect.DamageR (DamageR.MkDamageR pat (DamageRewrite.RedirectNext remaining dest) _) -> pure (remaining, DamagePattern.whichRecipient pat, dest, DamagePattern.whichSource pat)
+    ReplacementEffect.DamageR (DamageR.MkDamageR pat (DamageRewrite.RedirectNext remaining dest) _ _) -> pure (remaining, DamagePattern.whichRecipient pat, dest, DamagePattern.whichSource pat)
     _ -> []
 
 -- Carom's two slots aimed by NAME, `from` at the victim and `to` at the haven,
