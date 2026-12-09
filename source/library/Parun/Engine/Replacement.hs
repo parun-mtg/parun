@@ -4992,14 +4992,33 @@ halfLeft rounding (earlier, passed) candidate de =
         Rounding.Down -> div whole 2
    in min (DamageEvent.amount de) (half - min half stopped)
 
--- CR 615.10 / 615.1a: what a floor or half row just let through of `before`,
--- read off the event before and after as `preventionBy` reads a prevention;
--- Nothing for any other row (`floorLeft`, `halfLeft`).
+-- CR 615.10 / 615.1a: what a floor, half or optional row just let through of
+-- `before`, read off the event before and after as `preventionBy` reads a
+-- prevention; Nothing for any other row (`floorLeft`, `halfLeft`,
+-- `earlierAnswer`).
 passageBy :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Passage
 passageBy candidate before after = case (ReplacementCandidate.effect candidate, before) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de)
-    | tallied rewrite ->
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional), ProposedEvent.WouldDealDamage de)
+    | tallied rewrite || optional ->
         Just (ReplacementCandidate.identity candidate, de {DamageEvent.amount = maybe 0 DamageEvent.amount (after >>= asDamageEvent)})
+  _ -> Nothing
+
+-- CR 615.1a: what this optional row's controller already answered for this
+-- event's source and recipient earlier in the batch (`Tally`): True if the row
+-- prevented some of it, False if it let it all through, Nothing if unasked. A
+-- redirect landing more of that damage there joins the one event (docs/decisions.md,
+-- "Whether one instruction naming a recipient twice deals one damage event"), so
+-- the answer covers it: Battletide Alchemist's choice for each player is made
+-- once (its ruling). Proved by the scenarios
+-- battletide-alchemist-asks-once-per-player-though-more-damage-joins-hers and
+-- battletide-alchemist-declined-once-stays-declined-for-more-damage-joining-it.
+earlierAnswer :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Bool
+earlierAnswer (earlier, passed) candidate event = case event of
+  ProposedEvent.WouldDealDamage de ->
+    let mine = (== ReplacementCandidate.identity candidate)
+        prevented = any (\prevention -> mine (Prevention.by prevention) && Maybe.isJust (Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention))) earlier
+        through = any (\(by, e) -> mine by && DamageEvent.source e == DamageEvent.source de && DamageEvent.target e == DamageEvent.target de) passed
+     in if prevented then Just True else if through then Just False else Nothing
   _ -> Nothing
 
 -- Does `passageBy` record this row's passages? No wildcard, so a later rewrite

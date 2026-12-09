@@ -84,7 +84,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 101.4, 616.1: Battletide Alchemist's \"may\" on another player's damage gives that player no question, so their thread waits behind an earlier seat moving damage onto them",
-  "note": "Bob, active, casts Hurricane for 1; alice controls Battletide Alchemist (X is 1) and casts Harm's Way naming it and bob. Bob's damage meets only alice's Alchemist, which is her question and not his, so his thread waits (docs/decisions.md, \"Whether damage a replacement adds joins a division already owed\"). Alice orders her own rows first, applying Harm's Way and moving her 1 onto bob, then prevents 1 of Hurricane's 2 to him: the Alchemist's X covers all of one source's damage to a player at one time (the card's ruling).",
+  "note": "Bob, active, casts Hurricane for 1; alice controls Battletide Alchemist (X is 1) and casts Harm's Way naming it and bob. Bob's damage meets only alice's Alchemist, her question and not his, asked in her turn, the seat of her own order choice, so his thread waits (docs/decisions.md, \"Whether damage a replacement adds joins a division already owed\"). Alice orders her own rows first, applying Harm's Way and moving her 1 onto bob, then prevents 1 of Hurricane's 2 to him: the Alchemist's X covers all of one source's damage to a player at one time (the card's ruling).",
   "timeline": [
     {
       "do": {

@@ -135,7 +135,8 @@ settleThreads named earlier threads = do
   let order = Maybe.fromMaybe (Game.apnapOrder gs) chosen
       first = Damage.settlesFirst order gs threads
   ordered <- Replacement.orderBatch order first threads
-  let (now, later) = List.partition (first . fst) ordered
+  let (unsorted, later) = List.partition (first . fst) ordered
+      now = List.sortOn (Damage.settlingSeat order gs threads . fst) unsorted
       step (dealt0, added0, prevented0) ((de, spent), allowance) = do
         (survivors, added, prevented1) <- resolveDamage allowance spent prevented0 de
         pure (dealt0 <> survivors, added0 <> added, prevented1)
