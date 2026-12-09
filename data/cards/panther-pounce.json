@@ -78,11 +78,11 @@
                           }
                         ]
                       },
-                      "investigate": true,
                       "creator": {
                         "type": "InSlot",
                         "value": "player"
                       },
+                      "investigate": true,
                       "quantity": {
                         "type": "Literal",
                         "value": 1

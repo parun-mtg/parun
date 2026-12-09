@@ -63,7 +63,15 @@ token named card = case Card.faces card of
         types <- List.permutations (fmap (Filter.cardType Filter.Singular) (Set.toList (TypeLine.types line)))
         let front = Text.unwords ([Text.pack (show p <> "/" <> show t)] <> colors <> subtypes <> types)
             with = if null keywords then Text.empty else Text.pack " with " <> Prose.listing "and" keywords
-        [(front <> Text.pack " token" <> with, front <> Text.pack " tokens" <> with)]
+            -- Oracle's other order for a token of three or more colours (Godsire's "8/8 Beast
+            -- creature token that's red, green, and white"), the colours after the
+            -- noun: written for a token with no keyword only.
+            back = Text.unwords ([Text.pack (show p <> "/" <> show t)] <> subtypes <> types)
+            thatIs =
+              if null keywords && Set.size (Face.colorIndicator face) >= 3
+                then fmap (\hue -> (back <> Text.pack " token that's " <> hue, back <> Text.pack " tokens that are " <> hue)) (filter (/= Text.pack "colorless") colors)
+                else []
+        [(front <> Text.pack " token" <> with, front <> Text.pack " tokens" <> with)] <> thatIs
   _ -> []
 
 -- | A face with the given Oracle text, characteristics and keywords and nothing
