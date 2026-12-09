@@ -459,11 +459,10 @@ preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 -- 608.2h last known information:
 -- data/scenarios/planechase/wood-elemental-under-jund-counts-a-devoured-forest-token-by-last-known-information.json
 -- proves it. Stamped by Parun.Engine.Event's EntryRewrite.SacrificeAnyNumber
--- arm on the entering permanent itself, which is where
--- Parun.Engine.Projection.applyCharacteristicPT reads it, the only reader: a
--- trigger's slot objects are its own, and Parun.AbilitySlotLintSpec's triggered
--- lint rejects one naming this slot: a trigger counting what it devoured reads
--- `devoured`.
+-- arm on the entering permanent itself, which is where its static abilities
+-- read it (Parun.Engine.SourceContext.staticContext): a trigger's slot objects
+-- are its own, and Parun.AbilitySlotLintSpec's triggered lint rejects one
+-- naming this slot: a trigger counting what it devoured reads `devoured`.
 --
 -- Stamped on the PERMANENT and not on the spell that made it: CR 400.7 mints a
 -- new object on every zone change, so the record belongs to the incarnation
@@ -482,8 +481,10 @@ sacrificedAsEntered = SlotName.MkSlotName (Text.pack "thatSacrificedAsEntered")
 -- permanent triggers that reads it (Parun.Engine.Event.Trigger.devouredRecord):
 -- Marrow Chomper's "each creature it devoured" counts it, Voracious Dragon's
 -- "Goblins it devoured" counts its members' last known information by a
--- quality (data/scenarios/voracious-dragon-*). Not a target: the same sweep as
--- eventAmount.
+-- quality (data/scenarios/voracious-dragon-*). Its static abilities read it off
+-- the permanent (Parun.Engine.SourceContext.staticContext): Hellkite
+-- Hatchling's "if it devoured a creature" (data/scenarios/hellkite-hatchling-*).
+-- Not a target: the same sweep as eventAmount.
 devoured :: SlotName.SlotName
 devoured = SlotName.MkSlotName (Text.pack "thatDevoured")
 

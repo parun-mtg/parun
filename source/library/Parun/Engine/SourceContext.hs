@@ -19,6 +19,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Filter as Filter
@@ -40,6 +41,17 @@ import qualified Parun.Types.SourcePlayer as SourcePlayer
 sourceContext :: Count.ViewOf -> GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
 sourceContext viewOf gs perspective source =
   framedBy viewOf source gs (Filter.contextIn gs perspective (Just source))
+
+-- | sourceContext for one of `source`'s STATIC abilities (CR 604.1): an "as
+-- long as" clause (CR 611.3a) or a characteristic-defining P/T (CR 604.3). A
+-- static ability has no resolution to bind a slot, so its slot objects are the
+-- ones the engine stamped on the object itself, the reserved slots
+-- Parun.CardSpec's "a printed or characteristic-defining P/T, or a static
+-- ability's condition, reads only reserved slots" admits: Wood Elemental's
+-- Binding.sacrificedAsEntered, Hellkite Hatchling's Binding.devoured.
+staticContext :: Count.ViewOf -> GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
+staticContext viewOf gs perspective source =
+  (sourceContext viewOf gs perspective source) {Filter.slotObjects = foldMap (Binding.slotObjects . Object.bindings) (Game.lookupObject source gs)}
 
 -- | `context` with every source-derived field of `source` filled, its choices
 -- read live through CR 608.2h's last known information (choicesOf), for the

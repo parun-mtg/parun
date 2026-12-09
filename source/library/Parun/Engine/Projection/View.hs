@@ -2774,7 +2774,7 @@ ungatedAbilitiesOf pc oid gs = Count.abilitiesOf (Deploy.grants (maybe False (Co
 -- CR 611.3a: does a granted ability's "as long as" clause hold, with the
 -- object's controller as CR 109.5's "you".
 grantHolds :: Count.ViewOf -> ObjectId.ObjectId -> GameState.GameState -> Condition.Type.Condition -> Bool
-grantHolds peers oid gs = Condition.holds peers (SourceContext.sourceContext peers gs (controllerOf oid gs) oid) gs oid
+grantHolds peers oid gs = Condition.holds peers (SourceContext.staticContext peers gs (controllerOf oid gs) oid) gs oid
 
 -- CR 115.1: what a stack object TARGETS -- the recipients under its declared
 -- target slots, which is CR 601.2c's (602.2b's, 603.3d's) announcement read live
@@ -2997,7 +2997,7 @@ layerTwo grants gs =
         Just cond ->
           let src = ceSource e
               lean = Just . leanViewOf ctrl gs
-           in Condition.holds lean (SourceContext.sourceContext lean gs (ctrl src) src) gs src cond
+           in Condition.holds lean (SourceContext.staticContext lean gs (ctrl src) src) gs src cond
       outcome table e =
         let ctrl = controllerIn table
             named = if holdsIn ctrl e then controlNames ctrl gs (ceSource e) (ceAffected e) else Set.empty
