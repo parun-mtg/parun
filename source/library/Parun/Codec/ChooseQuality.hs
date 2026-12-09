@@ -11,6 +11,8 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.QualityChooser as QualityChooser.Type
 
 -- | A bare object keyed by the record's field names, @linked@ and @secret@
@@ -19,7 +21,7 @@ import qualified Parun.Types.QualityChooser as QualityChooser.Type
 codec :: Codec.Codec ChooseQuality.ChooseQuality
 codec =
   let printed choice = case (ChooseQuality.chooser choice, ChooseQuality.quality choice) of
-        (QualityChooser.Type.Controller, _) -> Right choice
+        (QualityChooser.Type.Player _, _) -> Right choice
         (QualityChooser.Type.EachPlayer _, ChosenQuality.Type.Word _)
           | not (ChooseQuality.secret choice) -> Right choice
         (QualityChooser.Type.EachPlayer _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word, and not in secret")
@@ -27,7 +29,7 @@ codec =
         quality <- Fields.required "quality" ChosenQuality.codec ChooseQuality.quality
         linked <- Fields.defaulted "linked" False Common.boolean ChooseQuality.linked
         secret <- Fields.defaulted "secret" False Common.boolean ChooseQuality.secret
-        chooser <- Fields.defaulted "chooser" QualityChooser.Type.Controller QualityChooser.codec ChooseQuality.chooser
+        chooser <- Fields.defaulted "chooser" (QualityChooser.Type.Player (PlayerRef.Relative PlayerRelation.You)) QualityChooser.codec ChooseQuality.chooser
         pure
           ChooseQuality.MkChooseQuality
             { ChooseQuality.quality = quality,

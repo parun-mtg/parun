@@ -539,9 +539,10 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
   -- CR 608.2d: each name announced.
   Foldable.for_ (Map.toList picked) $ \(chooser, names) -> Event.announce chooser source (fmap AnnouncedChoice.MkName (Set.toList names))
 
--- CR 608.2d: Mystic Compass's "the basic land type of your choice" and
--- Persecute's "choose a color", the resolving controller's, through
--- Event.chooseQuality, or each player's word (Event.chooseWordEach). Written to the SOURCE, ChooseCardName's road above,
+-- CR 608.2d: Mystic Compass's "the basic land type of your choice",
+-- Persecute's "choose a color" and Pale Wayfarer's "of its controller's
+-- choice", one seat's, through Event.chooseQuality, or each player's word
+-- (Event.chooseWordEach). Written to the SOURCE, ChooseCardName's road above,
 -- under the acquisition its reader asks for (CR 607.5), and read back by the
 -- next instruction's freeze (Projection.freezeQuantities' arm for
 -- Modification.ChosenSubtype), so a later activation's choice
@@ -553,27 +554,30 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
 -- A permanent's ability keeps the choice only where another of its abilities
 -- refers to it (ChooseQuality.linked, CR 607.2d); otherwise
 -- Common.endOwnChoices ends it with the resolution.
-chooseQuality :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ChooseQuality.ChooseQuality -> Game.Type.Game ()
-chooseQuality resolving source controller choice = do
+chooseQuality :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChooseQuality.ChooseQuality -> Game.Type.Game ()
+chooseQuality resolving source controller legal choice = do
   gs <- State.get
   let acquisition = Game.readingAcquisition resolving source gs source
   case (ChooseQuality.chooser choice, ChooseQuality.quality choice) of
     (QualityChooser.EachPlayer distinct, ChosenQuality.Word offered) -> Event.chooseWordEach (Players.table (Plane.rangePerspective source controller gs) gs) distinct offered acquisition source
     -- Unprinted (ChooseQuality.chooser): each player choosing another quality.
     (QualityChooser.EachPlayer _, _) -> pure ()
-    -- CR 608.2d: announced, unless secret.
-    (QualityChooser.Controller, quality) -> do
-      chosen <- Event.chooseQuality quality controller (Slots.resolvingAbilityName resolving gs) acquisition source
-      Monad.unless (ChooseQuality.secret choice) (Event.announce controller source chosen)
-  -- A Killer Among Us's ruling: a secret choice remembers its chooser, the one
-  -- player who may reveal it (CostComponent.RevealSecretChoice), and is shown
-  -- to them and whoever controls them (CR 724.4) alone.
-  Monad.when (ChooseQuality.secret choice) $ do
-    State.modify' (Game.recordChoice Chosen.Players acquisition (Just . Map.insert PlayerChoice.SecretChooser controller . Maybe.fromMaybe Map.empty) source)
-    chosen <- State.get
-    -- The last subtype, the one this choice wrote (ChoiceOrdinal.chooseAt).
-    Foldable.for_ (NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Subtype acquisition source chosen) $ \subtype ->
-      State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice controller source subtype) (Decide.privyTo controller chosen))))
+    -- CR 608.2d: the one seat the reference names, CR 800.4g's substitute
+    -- for a departed one (Common.askedChooser); announced, unless secret.
+    (QualityChooser.Player ref, quality) -> do
+      asked <- Common.askedChooser resolving source controller legal ref
+      Foldable.for_ asked $ \chooser -> do
+        chosen <- Event.chooseQuality quality chooser (Slots.resolvingAbilityName resolving gs) acquisition source
+        Monad.unless (ChooseQuality.secret choice) (Event.announce chooser source chosen)
+        -- A Killer Among Us's ruling: a secret choice remembers its chooser, the one
+        -- player who may reveal it (CostComponent.RevealSecretChoice), and is shown
+        -- to them and whoever controls them (CR 724.4) alone.
+        Monad.when (ChooseQuality.secret choice) $ do
+          State.modify' (Game.recordChoice Chosen.Players acquisition (Just . Map.insert PlayerChoice.SecretChooser chooser . Maybe.fromMaybe Map.empty) source)
+          recorded <- State.get
+          -- The last subtype, the one this choice wrote (ChoiceOrdinal.chooseAt).
+          Foldable.for_ (NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Subtype acquisition source recorded) $ \subtype ->
+            State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice chooser source subtype) (Decide.privyTo chooser recorded))))
 
 -- CR 400.11c: the resolving controller reveals a card they own from outside the
 -- game matching the filter and puts it into their hand -- Burning Wish.

@@ -2689,7 +2689,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly) False False QualityChooser.Controller))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly) False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1}}}} "
   -- Shapeshifter: a choice its static ability reads.
   Spec.it s "ChooseQuality linked" $
@@ -2697,7 +2697,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice) True False QualityChooser.Controller))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"linked\":true,\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}}}} "
   -- A Killer Among Us: a secret choice.
   Spec.it s "ChooseQuality secret" $
@@ -2705,7 +2705,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice) True True QualityChooser.Controller))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice) True True (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"linked\":true,\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}},\"secret\":true}} "
   -- Two Streams Facility: each player chooses a word.
   Spec.it s "ChooseQuality by each player" $
