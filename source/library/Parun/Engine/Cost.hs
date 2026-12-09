@@ -9194,7 +9194,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
     -- this spell's additional cost was paid" reads (Quantity.WasBound).
     -- The scenario cinder-strike-deals-4-damage-when-its-blight-was-paid is the
     -- proof.
-    -- Hatchet Bully's non-keyword cost binds nothing: no blight was paid.
+    -- Hatchet Bully's non-keyword cost binds nothing, since no blight was
+    -- paid (CR 701.68a); kept as the rule states it, with no printing to observe it.
     pure $ case blighted of
       Nothing -> Payment.Unpaid
       Just _
