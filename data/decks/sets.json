@@ -474,5 +474,9 @@
   "EVE": {
     "name": "Eventide",
     "releaseDate": "2008-07-25"
+  },
+  "SHM": {
+    "name": "Shadowmoor",
+    "releaseDate": "2008-05-02"
   }
 }
