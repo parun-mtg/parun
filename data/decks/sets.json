@@ -470,5 +470,9 @@
   "ALA": {
     "name": "Shards of Alara",
     "releaseDate": "2008-10-03"
+  },
+  "EVE": {
+    "name": "Eventide",
+    "releaseDate": "2008-07-25"
   }
 }
