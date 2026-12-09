@@ -1841,8 +1841,9 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
   Monad.forM_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot (sum lost))
 
 -- CR 107.14 / 119.4: "you may pay any amount of {E}" or "of life". The payer
--- is the resolving controller (CR 109.5's "you") and the amount is theirs to
--- name, capped at what they can pay (CR 118.3; CR 119.4 for life, through
+-- is the ONE seat the payload's reference names (Common.oneSeat), CR 109.5's
+-- "you" unless a loop over the players names its member, and the amount is
+-- theirs to name, capped at what they can pay (CR 118.3; CR 119.4 for life, through
 -- Event.mostLifePayable, as EntryRewrite.PayAnyLife caps it), so unlike CR
 -- 601.2b's announcement the bound is ENFORCED, and an answer above it is
 -- clamped rather than trusted. Paying 0 is how the printed "may" is declined.
@@ -1861,22 +1862,26 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
 -- Effect.ChooseQuality's linked number is recorded, for Quantity.ChosenNumber
 -- to read; even at zero, so a later reading finds 0 rather than an earlier
 -- payment. Parun.VanguardSpec's Maralen of the Mornsong Avatar cases prove it.
-payAny :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayAny.PayAny -> Game.Type.Game ()
-payAny settle resolving source controller (PayAny.MkPayAny resource slot linked) = do
+payAny :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayAny.PayAny -> Game.Type.Game ()
+payAny settle resolving source controller legal (PayAny.MkPayAny resource slot linked payerRef) = do
   gs <- State.get
-  let have = case resource of
-        PaidResource.Energy -> Game.energyOf controller gs
-        PaidResource.Life -> Event.mostLifePayable controller gs
-      ask = case resource of
-        PaidResource.Energy -> Prompt.ChoosePaidEnergy (Decide.deciderFor controller gs) controller resolving have
-        PaidResource.Life -> Prompt.ChooseNumber (Decide.deciderFor controller gs) controller resolving 0 NumberFloor.Least (Just have)
-  paid <-
-    if have == 0
-      then pure 0
-      else fmap (min have) (Game.choose ask)
-  case resource of
-    PaidResource.Energy -> Cost.spendEnergy controller paid
-    PaidResource.Life -> Event.payLife settle controller paid
+  paid <- case Common.oneSeat legal resolving source controller gs payerRef of
+    Nothing -> pure 0
+    Just payer -> do
+      let have = case resource of
+            PaidResource.Energy -> Game.energyOf payer gs
+            PaidResource.Life -> Event.mostLifePayable payer gs
+          ask = case resource of
+            PaidResource.Energy -> Prompt.ChoosePaidEnergy (Decide.deciderFor payer gs) payer resolving have
+            PaidResource.Life -> Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just have)
+      paid <-
+        if have == 0
+          then pure 0
+          else fmap (min have) (Game.choose ask)
+      case resource of
+        PaidResource.Energy -> Cost.spendEnergy payer paid
+        PaidResource.Life -> Event.payLife settle payer paid
+      pure paid
   -- Bound onto this effect's SOURCE even when nothing was paid, Effect.Destroy's
   -- count for its reason: zero is an answer, where an unbound slot would leave a
   -- later clause's quantity unevaluable instead.

@@ -972,7 +972,7 @@ effectPlayerRefs effect = case effect of
   Effect.PutCounterOfEachKind {} -> []
   Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters ref _ _) -> [ref]
   Effect.RemovePlayerCounters removal -> [RemovePlayerCounters.player removal]
-  Effect.PayAny {} -> []
+  Effect.PayAny payload -> [PayAny.payer payload]
   Effect.ChooseNumber number -> [ChooseNumber.chooser number]
   Effect.BindAmount {} -> []
   Effect.BindPlayers payload -> [BindPlayers.players payload]

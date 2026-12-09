@@ -476,8 +476,8 @@ data Effect card ability
     -- they have.
     RemovePlayerCounters RemovePlayerCounters.RemovePlayerCounters
   | -- | CR 107.14 / 119.4: "you may pay any amount of {E}" or "of life", the
-    -- resolving controller naming the amount (Harnessed Lightning, Maralen of
-    -- the Mornsong Avatar). Not a cost.
+    -- payload's payer naming the amount (Harnessed Lightning, Maralen of the
+    -- Mornsong Avatar, Plague of Vermin). Not a cost.
     --
     -- Parun.VariableEffectSpec's "CR 118.12 paying nothing declines the offer" is
     -- what proves paying zero does not take a gate hung off this opcode.

@@ -1,0 +1,43 @@
+{
+  "description": "CR 608.2c Plague of Vermin repeats until no one pays and each player gets a Rat per life paid over every round",
+  "note": "Round one: alice pays 2, bob 0, carol 3. Round two: alice, who starts it, pays 0 while bob pays 4 and carol 2, so the round still counts as someone paying and a third is asked. Round three: nobody pays, and the loop ends. Each player's Rats are their total across rounds (2, 4, 5), not one round's; three seats keep 'each player' from collapsing into 'you' and 'an opponent'.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Swamp", "label": "s1" },
+          { "card": "Swamp", "label": "s2" },
+          { "card": "Swamp", "label": "s3" },
+          { "card": "Swamp", "label": "s4" },
+          { "card": "Swamp", "label": "s5" },
+          { "card": "Swamp", "label": "s6" },
+          { "card": "Swamp", "label": "s7" }
+        ],
+        "hand": [{ "card": "Plague of Vermin", "label": "plague" }]
+      },
+      { "name": "bob" },
+      { "name": "carol" }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$plague", "mana": ["$s1", "$s2", "$s3", "$s4", "$s5", "$s6", "$s7"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseNumber", "with": 2 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseNumber", "with": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "carol", "do": { "Answer": { "prompt": "ChooseNumber", "with": 3 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseNumber", "with": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseNumber", "with": 4 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "carol", "do": { "Answer": { "prompt": "ChooseNumber", "with": 2 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseNumber", "with": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseNumber", "with": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "carol", "do": { "Answer": { "prompt": "ChooseNumber", "with": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 18 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "bob", "life": 16 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "carol", "life": 15 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Rat Token", "count": 2, "player": "alice", "zone": "Battlefield" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Rat Token", "count": 4, "player": "bob", "zone": "Battlefield" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Rat Token", "count": 5, "player": "carol", "zone": "Battlefield" } } }
+  ]
+}

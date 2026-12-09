@@ -4707,14 +4707,18 @@ carrying gs kind candidates = Map.filter (> 0) (Map.fromList (fmap (\candidate -
 -- bindObjectsSlot's batch in `objects`, both of them definitions rather than
 -- targets (CR 115.10a), so nothing here is subject to CR 608.2b. Set union for
 -- the one and append for the other, which keeps the mint order `objects` is
--- documented to carry, and `perMember` unioned. mergeBinding's `<|>` is what
--- the remaining fields take, and no body-defined name populates them.
+-- documented to carry. An `amount` is SUMMED, and so is each member's
+-- `perMember` share: what the runs bound "this way" is all of it, Plague of
+-- Vermin's "for each 1 life they paid this way" across every round, which
+-- the plague-of-vermin scenario proves. mergeBinding's `<|>` is what the
+-- remaining fields take, and no body-defined name populates them.
 joinAcross :: Binding.Type.Binding -> Binding.Type.Binding -> Binding.Type.Binding
 joinAcross a b =
   (Binding.mergeBinding a b)
     { Binding.Type.targets = Binding.Type.targets a <> Binding.Type.targets b,
       Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b,
-      Binding.Type.perMember = Binding.Type.perMember a <> Binding.Type.perMember b
+      Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
+      Binding.Type.perMember = Foldable.asum [Map.unionWith (+) <$> Binding.Type.perMember a <*> Binding.Type.perMember b, Binding.Type.perMember a, Binding.Type.perMember b]
     }
 
 -- A loop's per-run scope: the slots its body defines put back to
