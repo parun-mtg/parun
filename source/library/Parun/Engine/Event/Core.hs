@@ -2483,15 +2483,18 @@ apply settle batch applied batchPrevented candidate event =
     (ReplacementEffect.EntryR {}, _) -> pure (Just event)
     (ReplacementEffect.DamageR damageR@(DamageR.MkDamageR _ rewrite _ optional), ProposedEvent.WouldDealDamage de) -> do
       -- CR 615.1a's "you may prevent" (Battletide Alchemist): the row's
-      -- controller is asked as it applies, ZoneChangeR's posture above.
-      -- Declining leaves the event standing, and `stepChosen` still records the
-      -- candidate under CR 614.5. With no controller nobody is asked.
+      -- controller is asked as it applies, ZoneChangeR's posture above, unless
+      -- they already answered for this source and recipient in the batch
+      -- (Replacement.earlierAnswer). Declining leaves the event standing, and
+      -- `stepChosen` still records the candidate under CR 614.5. With no
+      -- controller nobody is asked.
       exercised <-
         if not optional
           then pure True
-          else case ReplacementCandidate.controller candidate of
-            Nothing -> pure False
-            Just pid -> do
+          else case (ReplacementCandidate.controller candidate, Replacement.earlierAnswer batchPrevented candidate event) of
+            (_, Just answered) -> pure answered
+            (Nothing, Nothing) -> pure False
+            (Just pid, Nothing) -> do
               gs <- State.get
               answer <- Game.choose (Prompt.ChoosePrevention (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate) (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de))
               pure (answer == OptionalDecision.Exercises)

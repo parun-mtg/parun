@@ -1,0 +1,295 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m0"
+          },
+          {
+            "card": "Battletide Alchemist",
+            "label": "alchemist"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Forked Bolt",
+            "label": "bolt"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice",
+        "team": 1
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob",
+        "team": 2
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "carol",
+        "team": 2
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "p1"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Harm's Way",
+            "label": "way"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "dave",
+        "team": 1
+      }
+    ],
+    "sharedTeamTurns": true,
+    "step": "PrecombatMain",
+    "turn": 2
+  },
+  "description": "CR 805.6 damage a teammate's Battletide Alchemist on an opponent's damage raises the order",
+  "note": "Shared team turns, alice and dave against bob and carol. Alice's Forked Bolt deals 1 to dave and 1 to carol; dave's Harm's Way names it and carol, and alice's Battletide Alchemist (X is 1) may prevent 1 of each. Carol's thread holds only alice's Alchemist, a question of alice's though carol chooses there (CR 615.1a), and dave's Harm's Way lands its damage on carol, so the team names its order: it names alice, who answers for carol's damage before dave orders his rows. Dave moves his 1 onto carol, joining her event, where the Alchemist's 1 is spent. The control is cr-805-6-damage-a-teammate-with-no-choice-raises-no-order.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m0"
+          ],
+          "object": "$bolt",
+          "targets": [
+            "$dave",
+            "$carol"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$p1"
+          ],
+          "object": "$way",
+          "targets": [
+            "$carol"
+          ]
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDamageSource",
+          "with": "Forked Bolt"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseActivePlayer",
+          "with": "alice"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePrevention",
+          "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseReplacement",
+          "with": 1
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "alice",
+              "AnnounceTargets"
+            ],
+            [
+              "alice",
+              "ChooseTargets"
+            ],
+            [
+              "alice",
+              "ChooseManaSource"
+            ],
+            [
+              "dave",
+              "ChooseTargets"
+            ],
+            [
+              "dave",
+              "ChooseManaSource"
+            ],
+            [
+              "dave",
+              "ChooseDamageSource"
+            ],
+            [
+              "dave",
+              "ChooseActivePlayer"
+            ],
+            [
+              "alice",
+              "ChoosePrevention"
+            ],
+            [
+              "dave",
+              "ChooseReplacement"
+            ]
+          ],
+          "of": "Asked"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "alice"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "dave"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "bob"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "carol"
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}

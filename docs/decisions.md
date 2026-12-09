@@ -378,25 +378,36 @@ Entries are ordered by the first rule each cites.
   takes its APNAP turn: earlier seats' questions and CR 616.1 choices come
   first and cannot see what it may add, and whatever of a shield they leave is
   divided afterwards. A player with neither waits, keeping a shield for the
-  added damage. Under the shared team turns option the active team names its
-  players' order (CR 805.6) where it decides which of them waits.
+  added damage. A row's "may" (Battletide Alchemist) is its controller's
+  question, asked in that seat's turn whoever chooses for the event, unless
+  the chooser has a CR 616.1 choice there, which comes first; the answer
+  covers damage later joining that event, since the card's ruling makes the
+  choice once per player. Under the shared team turns option the active team
+  names its players' order (CR 805.6) where it decides which of them waits.
 - **Rejected**: Every seat answering first over what exists: bob's shield could
   never meet damage no one had any say in. Every adding row first: bob, the
   nonactive player, would spend a shared shield ahead of alice by a choice
   nothing puts first. Expanding the batch up front: the amount depends on the
-  choices.
-- **Site**: `Parun.Engine.Event.Damage.settlesFirst`, proved by the scenarios
+  choices. A "may" asked again for damage joining its event: two answers on
+  one event. Holding a "may" back until nothing more can join: a later seat's
+  choice would come first.
+- **Site**: `Parun.Engine.Event.Damage.settlesFirst` and `settlingSeat`, proved by the scenarios
   `eye-for-an-eye-damage-back-joins-a-division-over-two-hits`,
   `eye-for-an-eye-waits-its-apnap-turn-behind-a-shared-shield` and
   `eye-for-an-eye-waits-behind-an-earlier-seats-own-choice`; for a move,
   `harms-way-onto-a-shielded-creature-joins-the-shields-division` and
   `harms-way-onto-a-shielded-player-joins-a-division-already-owed`; for a
   row its chooser may decline,
-  `battletide-alchemist-asks-its-active-controller-before-a-later-seat-moves-damage`
-  and `battletide-alchemist-on-another-player-s-damage-waits-behind-an-earlier-seat`;
-  for a team, the `cr-805-6` damage-choice pair in `data/scenarios/team` and
-  `cr-805-6-damage-a-teammate-s-own-battletide-alchemist-raises-the-order`.
-- **Issue**: #5991, #6047, #9273, #11775.
+  `battletide-alchemist-asks-its-active-controller-before-a-later-seat-moves-damage`,
+  `battletide-alchemist-on-another-player-s-damage-waits-behind-an-earlier-seat`
+  and `battletide-alchemist-on-another-player-s-damage-asks-in-its-controller-s-seat`,
+  its answer covering what joins at `Parun.Engine.Replacement.earlierAnswer`,
+  proved by `battletide-alchemist-asks-once-per-player-though-more-damage-joins-hers`
+  and `battletide-alchemist-declined-once-stays-declined-for-more-damage-joining-it`;
+  for a team, the `cr-805-6` damage-choice pair in `data/scenarios/team`,
+  `cr-805-6-damage-a-teammate-s-own-battletide-alchemist-raises-the-order` and
+  `cr-805-6-damage-a-teammate-s-alchemist-on-an-opponent-s-damage-raises-the-order`.
+- **Issue**: #5991, #6047, #9273, #11775, #11780.
 
 ## Which seat's simultaneous as-enters effects apply first
 

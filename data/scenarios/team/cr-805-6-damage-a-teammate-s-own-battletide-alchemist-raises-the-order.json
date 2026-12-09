@@ -108,7 +108,7 @@
     "turn": 2
   },
   "description": "CR 805.6 damage a teammate's own Battletide Alchemist raises the order",
-  "note": "Shared team turns, alice and dave against bob and carol. Alice's Earthquake for 2 hits every player, alice's Battletide Alchemist (X is 1) may prevent 1 of each, and dave's Eye for an Eye beside it lands its damage on alice. Alice's thread holds her own Alchemist alone, a question of hers (CR 615.1a), so the team names its order: it names alice, who answers for her own damage before dave orders his rows and the Eye's 2 meets her. The control is cr-805-6-damage-a-teammate-with-no-choice-raises-no-order.",
+  "note": "Shared team turns, alice and dave against bob and carol. Alice's Earthquake for 2 hits every player, alice's Battletide Alchemist (X is 1) may prevent 1 of each, and dave's Eye for an Eye beside it lands its damage on alice. Alice's thread holds her own Alchemist alone, a question of hers (CR 615.1a), so the team names its order: it names alice, who answers for her own damage, and for bob's and carol's, whose threads hold only her Alchemist, before dave orders his rows and the Eye's 2 meets her. The control is cr-805-6-damage-a-teammate-with-no-choice-raises-no-order.",
   "timeline": [
     {
       "do": {
@@ -293,16 +293,16 @@
               "ChoosePrevention"
             ],
             [
+              "alice",
+              "ChoosePrevention"
+            ],
+            [
+              "alice",
+              "ChoosePrevention"
+            ],
+            [
               "dave",
               "ChooseReplacement"
-            ],
-            [
-              "alice",
-              "ChoosePrevention"
-            ],
-            [
-              "alice",
-              "ChoosePrevention"
             ],
             [
               "alice",
