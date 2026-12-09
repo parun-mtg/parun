@@ -19,6 +19,7 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Engine.Subtype as Subtype.Engine
+import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageR as DamageR
@@ -334,9 +335,6 @@ threadShapes order gs threads =
       lone thread = adds thread && length (rowsOf thread) == 1
       asked = Replacement.questioned order gs threads
       chooserOf = Replacement.chooserOf gs . ProposedEvent.WouldDealDamage . fst
-      decliner row = case ReplacementCandidate.effect row of
-        ReplacementEffect.DamageR r | DamageR.optional r -> ReplacementCandidate.controller row
-        _ -> Nothing
       ownQuestion thread = if elem thread asked then Maybe.maybeToList (chooserOf thread) else []
       askers thread = Set.toList (Set.fromList (ownQuestion thread <> Maybe.mapMaybe decliner (rowsOf thread)))
       chooses thread = length (rowsOf thread) >= 2 || any (\pid -> elem pid (askers thread)) (chooserOf thread)
@@ -346,6 +344,19 @@ threadShapes order gs threads =
             [] -> Nothing
             pids -> Just (minimum (fmap (Replacement.seatOf order) pids))
    in (adds, lone, chooses, askers, turn)
+
+-- CR 615.1a: who may decline this row (Battletide Alchemist's "may"), its
+-- controller; Nothing for a row nobody may decline.
+decliner :: ReplacementCandidate.ReplacementCandidate -> Maybe PlayerId.PlayerId
+decliner row = case ReplacementCandidate.effect row of
+  ReplacementEffect.DamageR r | DamageR.optional r -> ReplacementCandidate.controller row
+  _ -> Nothing
+
+-- The rows reaching this damage that their controller may decline, whose
+-- answer is that player's for this recipient alone (Replacement.oneThreadPerRecipient).
+declinable :: GameState.GameState -> DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId
+declinable gs de =
+  Set.fromList (fmap ReplacementCandidate.identity (filter (Maybe.isJust . decliner) (Replacement.applicable (Projection.replacementsAffecting gs) Nothing gs (ProposedEvent.WouldDealDamage de))))
 
 -- The rows still applicable to a thread: those CR 614.5 has not spent on it,
 -- `affecting` being Projection.replacementsAffecting of `gs`.
