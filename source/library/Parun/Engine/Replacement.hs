@@ -455,7 +455,8 @@ collect affecting keeps sources floating =
                     DamagePattern.whatAmount = Nothing
                   },
               DamageR.rewrite = DamageRewrite.PreventAll,
-              DamageR.riders = Seq.empty
+              DamageR.riders = Seq.empty,
+              DamageR.optional = False
             }
       -- CR 614.1: a replacement effect is not locked in ahead of time, so the
       -- printed "if" the installing clause carried is asked HERE rather than at
@@ -858,7 +859,7 @@ applies viewOf grants gs event candidate = matchesPrinted viewOf gs event candid
 reaches :: [Projection.ControlGrant] -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Bool
 reaches grants gs event candidate = case (reachOf gs candidate, ReplacementCandidate.effect candidate) of
   (Nothing, _) -> True
-  (Just _, ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _))
+  (Just _, ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _))
     | prevents rewrite || redirects rewrite -> True
   (Just you, _) ->
     let (objects, players) = affected event
@@ -990,7 +991,7 @@ matchesPrinted viewOf gs event candidate =
         -- CR 614.17's prohibition is asked HERE and not in an inert application,
         -- which is the asymmetry `redirectable` below derives: a redirection a
         -- card forbids is not applicable, so it never reaches CR 616.1's choice.
-        (ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _), ProposedEvent.WouldDealDamage de) ->
+        (ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _), ProposedEvent.WouldDealDamage de) ->
           matchesDamagePattern viewOf gs (candidateContext gs candidate) pat de
             && unspent rewrite
             && admitsRecipient src rewrite de
@@ -2669,8 +2670,10 @@ readsApplier re = case re of
   -- it against the candidate's Context, whose "you" is the candidate's
   -- controller. Two under different controllers leave the same damage either
   -- way, but not the same CR 615.13 preventions: X=3 then X=1 against 2 damage
-  -- is one prevention, the other order two.
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _) -> computedAmount rewrite
+  -- is one prevention, the other order two. An OPTIONAL row reads it too:
+  -- Event.apply asks the candidate's controller its "you may", ZoneChangeR's
+  -- answer.
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional) -> optional || computedAmount rewrite
   -- CR 701.19a acts on the creature being destroyed and names no player; an
   -- instead-effect, umbra armor's destruction of its Aura among them, runs as
   -- the row's controller (CR 109.5), GameLossR's answer.
@@ -3024,7 +3027,7 @@ readsSource effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> any (readsSource . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   ReplacementEffect.EntryR {} -> False
   -- A computed scaling reads the source (computedScaling); nothing else here does.
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.Scale scaling) _) -> computedScaling scaling
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.Scale scaling) _ _) -> computedScaling scaling
   ReplacementEffect.DamageR {} -> False
   -- CR 702.89a's "destroy this Aura" and Crackling Emergence's "sacrifice this
   -- Aura" act on the row's own source, so two such Auras on one permanent leave
@@ -4065,7 +4068,7 @@ remainingOf rewrite = case rewrite of
 -- no wildcard.
 partialCoverage :: GameState.GameState -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 partialCoverage gs allowances candidate event = case (ReplacementCandidate.effect candidate, event) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de) -> case rewrite of
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.RedirectNext remaining dest ->
       let covered = min remaining (Map.findWithDefault (DamageEvent.amount de) (ReplacementCandidate.identity candidate) allowances)
        in if Maybe.isJust (redirectDestination gs candidate dest) && covered < DamageEvent.amount de
@@ -4530,7 +4533,7 @@ redirectable viewOf gs de = not (any (\(src, pat) -> matchesDamagePattern viewOf
 -- `prevents`, which this delegates to.
 inertPrevention :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Rewrite
 inertPrevention gs candidate event = case (ReplacementCandidate.effect candidate, event) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de)
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de)
     | prevents rewrite && not (preventable (Projection.viewsOf gs) gs de) ->
         Just rewrite
   _ -> Nothing
@@ -4564,7 +4567,7 @@ inertPrevention gs candidate event = case (ReplacementCandidate.effect candidate
 -- module carries is discharged by `prevents` above, which the guard delegates to.
 preventionBy :: Maybe Rewrite -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Prevention.Prevention
 preventionBy inert candidate before after = case (ReplacementCandidate.effect candidate, before) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de)
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de)
     | prevents rewrite ->
         let was = DamageEvent.amount de
             -- The event that did not happen prevented all of it (CR 615.6).
@@ -4865,7 +4868,7 @@ allocationSupply gs candidate rewrite = case rewrite of
 -- rewrites some other class of event.
 damageRewriteOf :: ReplacementCandidate.ReplacementCandidate -> Maybe Rewrite
 damageRewriteOf candidate = case ReplacementCandidate.effect candidate of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _) -> Just rewrite
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _) -> Just rewrite
   _ -> Nothing
 
 -- The indexed batch entries one candidate admits, CR 615.12's filter included.
@@ -4911,7 +4914,7 @@ type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
 -- Event.loop's filter refuses a row at Just 0, so CR 616.1 never offers it.
 ceilingLeft :: GameState.GameState -> Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de) -> case rewrite of
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.PreventUpTo quantity ->
       let ceiling_ = Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
           spent =
@@ -4945,7 +4948,7 @@ ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect 
 -- Just 0 is still offered: it prevents the whole event.
 floorLeft :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candidate, event) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de) -> case rewrite of
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.PreventAllBut surviving ->
       let through =
             sum
@@ -4994,7 +4997,7 @@ halfLeft rounding (earlier, passed) candidate de =
 -- Nothing for any other row (`floorLeft`, `halfLeft`).
 passageBy :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Passage
 passageBy candidate before after = case (ReplacementCandidate.effect candidate, before) of
-  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de)
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de)
     | tallied rewrite ->
         Just (ReplacementCandidate.identity candidate, de {DamageEvent.amount = maybe 0 DamageEvent.amount (after >>= asDamageEvent)})
   _ -> Nothing
@@ -5156,7 +5159,7 @@ contested gs threads =
 -- build here rather than silently going unasked about.
 contestedResource :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Maybe (Natural.Type.Natural, [DamageEvent.DamageEvent] -> Natural.Type.Natural)
 contestedResource gs candidate = case ReplacementCandidate.effect candidate of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _) -> case rewrite of
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _) -> case rewrite of
     -- CR 615.7's own shield, and Harm's Way's counted redirection beside it
     -- ("Harm's Way will redirect just 2 of that damage ... You choose which 2
     -- damage is redirected" -- its Oracle rulings; the CR states the counted

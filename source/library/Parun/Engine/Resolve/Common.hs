@@ -1772,6 +1772,8 @@ installDamageRow resolving targets slots controller source duration kind rewrite
                 -- CR 615.5's rider on this carrier is the snapshotted one
                 -- on the row below; the authored field here stays empty.
                 Seq.empty
+                -- A resolving prevention has no "may" in the pool.
+                False
             )
         active =
           ActiveReplacement.MkActiveReplacement
@@ -2050,7 +2052,7 @@ referentsOfReplacement :: ReplacementEffect.ReplacementEffect card ability effec
 referentsOfReplacement re = case re of
   ReplacementEffect.ZoneChangeR _ -> []
   ReplacementEffect.EntryR _ -> []
-  ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _) ->
     Maybe.maybeToList (DamagePattern.whichSource pat)
       <> Maybe.mapMaybe Recipient.objectOf (Maybe.maybeToList (DamagePattern.whichRecipient pat) <> damageRewriteRecipients rewrite)
   ReplacementEffect.DestructionR _ -> []

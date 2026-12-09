@@ -390,7 +390,8 @@ expansionOf keyword = case keyword of
                           DamagePattern.whatAmount = Nothing
                         },
                     DamageR.rewrite = DamageRewrite.PreventAll,
-                    DamageR.riders = Seq.empty
+                    DamageR.riders = Seq.empty,
+                    DamageR.optional = False
                   }
             ],
         -- CR 702.16f: "Attacking creatures with protection can't be blocked by
@@ -822,7 +823,8 @@ expansionOf keyword = case keyword of
                           DamagePattern.whatAmount = Nothing
                         },
                     DamageR.rewrite = DamageRewrite.PreventUpTo (Quantity.Literal (toInteger n)),
-                    DamageR.riders = Seq.empty
+                    DamageR.riders = Seq.empty,
+                    DamageR.optional = False
                   }
             ]
       }

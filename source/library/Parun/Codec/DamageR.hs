@@ -26,9 +26,11 @@ codec effectCodec = Fields.object $ do
   matching <- Fields.required "matching" DamagePattern.codec DamageR.matching
   rewrite <- Fields.required "rewrite" (DamageRewrite.codec effectCodec) DamageR.rewrite
   riders <- Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) DamageR.riders
+  optional <- Fields.defaulted "optional" False Common.boolean DamageR.optional
   pure
     DamageR.MkDamageR
       { DamageR.matching = matching,
         DamageR.rewrite = rewrite,
-        DamageR.riders = riders
+        DamageR.riders = riders,
+        DamageR.optional = optional
       }

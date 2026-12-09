@@ -249,6 +249,7 @@ encode p answer = case p of
   Prompt.ChoosePile {} -> Response.ChosePile answer
   Prompt.ChooseRepeat {} -> Response.ChoseRepeat answer
   Prompt.ChoosePreventionRider {} -> Response.ChosePreventionRider answer
+  Prompt.ChoosePrevention {} -> Response.ChosePrevention answer
   Prompt.OrderTimestamps {} -> Response.OrderedTimestamps answer
   Prompt.OrderManaActivations {} -> Response.OrderedManaActivations answer
   Prompt.OrderEntries {} -> Response.OrderedEntries answer
@@ -711,6 +712,9 @@ decode p response = case p of
     _ -> Nothing
   Prompt.ChoosePreventionRider {} -> case response of
     Response.ChosePreventionRider d -> Just d
+    _ -> Nothing
+  Prompt.ChoosePrevention {} -> case response of
+    Response.ChosePrevention d -> Just d
     _ -> Nothing
   Prompt.ChooseNumber {} -> case response of
     Response.ChoseNumber n -> Just n
@@ -1368,6 +1372,8 @@ defaultAnswer p = case p of
   Prompt.ChooseRepeat {} -> OptionalDecision.Declines
   -- CR 608.2d: declining a "may" is always legal.
   Prompt.ChoosePreventionRider {} -> OptionalDecision.Declines
+  -- CR 615.1a: likewise.
+  Prompt.ChoosePrevention {} -> OptionalDecision.Declines
   -- CR 613.7m: likewise, and it is the engine's own APNAP-then-ascending order --
   -- what parun stamped in before the intra-seat key became that seat's to choose.
   Prompt.OrderTimestamps _ _ batch -> zipWith const [0 ..] batch

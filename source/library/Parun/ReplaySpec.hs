@@ -433,6 +433,14 @@ combatReplaySpec s =
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a repeat answer is not an answer to it" (Replay.decode p (Response.ChoseRepeat OptionalDecision.Exercises)) Nothing
           Spec.assertEqWith s "a short transcript declines" (Replay.defaultAnswer p) OptionalDecision.Declines
+        -- CR 615.1a: an optional prevention's "may" has a rider's payload, so
+        -- its own constructor keeps one from replaying as the other.
+        Spec.it s "ChoosePrevention records and replays an OptionalDecision, and rejects a rider's" $ do
+          let p = Prompt.ChoosePrevention decider S.alice oid (ObjectId.MkObjectId 8) (Recipient.ToPlayer S.bob) 3
+          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+            Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
+          Spec.assertEqWith s "a rider answer is not an answer to it" (Replay.decode p (Response.ChosePreventionRider OptionalDecision.Exercises)) Nothing
+          Spec.assertEqWith s "a short transcript declines" (Replay.defaultAnswer p) OptionalDecision.Declines
         -- CR 701.25b: an extra look's "may" has miracle's reveal payload, so its
         -- own constructor keeps one from replaying as the other.
         Spec.it s "OfferedExtra records and replays an OptionalDecision, and rejects a miracle reveal's" $ do

@@ -678,6 +678,9 @@ data Response
   | -- | CR 615.5 / 608.2d: whether a shield's optional additional effect ran.
     -- Its own constructor for ChoseRiot's reason.
     ChosePreventionRider OptionalDecision.OptionalDecision
+  | -- | CR 615.1a: whether an optional prevention applied. Its own constructor
+    -- for ChoseRiot's reason.
+    ChosePrevention OptionalDecision.OptionalDecision
   | -- | CR 613.7m: the relative order a player chose for the timestamps their own
     -- objects receive at one moment, as a permutation of the offered indices. A
     -- separate constructor from the ones above for their reason: replaying a

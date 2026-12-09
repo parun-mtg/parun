@@ -2481,283 +2481,299 @@ apply settle batch applied batchPrevented candidate event =
           rewrites
     -- Unreachable: `applies` admits EntryR only against WouldEnter.
     (ReplacementEffect.EntryR {}, _) -> pure (Just event)
-    (ReplacementEffect.DamageR damageR@(DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de) -> case rewrite of
-      -- CR 615.6: a prevented event never happens -- it is not marked, not
-      -- drained, and never recorded, so no deathtouch bit exists for the CR
-      -- 704.5h SBA to read.
-      --
-      -- NOT `consume`: a one-use row is spent at the batch's end, by
-      -- resolveDamageBatch, so it meets the rest of its source's instance.
-      DamageRewrite.PreventAll -> pure Nothing
-      -- CR 122.1c: "prevent that damage and remove a shield counter from it". The
-      -- WHOLE event goes, whatever its amount -- "if a permanent that would be
-      -- dealt damage has more than one shield counter on it, that damage is
-      -- prevented and only one shield counter is removed" -- so this is
-      -- PreventAll's arm plus the removal, and never PreventNext's arithmetic.
-      --
-      -- The counter comes off the DAMAGED permanent, which is this candidate's own
-      -- source: Replacement.admitsRecipient admits the event only when the two are
-      -- the same object.
-      --
-      -- NOT `consume`, for the reason `collect` gives: a permanent's candidate has
-      -- no use to spend. The removal is what spends this one instead, since
-      -- Projection.shieldOf mints the pair only while a counter is there and CR
-      -- 616.1f re-collects.
-      DamageRewrite.PreventRemovingShieldCounter -> do
-        Counters.removeCounters (ReplacementCandidate.source candidate) CounterKind.Shield 1
-        pure Nothing
-      -- Rock Hydra: one counter and 1 damage at a time, as far as the counters go.
-      -- Taken here rather than by a CR 615.5 rider, whose removal waits for the
-      -- batch's end and whose "that much" is 0 for unpreventable damage
-      -- (`applyInertly`). `Replacement.ceilingLeft` refuses a row with no counter.
-      DamageRewrite.PreventRemovingCounters kind -> do
-        gs <- State.get
-        let source = ReplacementCandidate.source candidate
-            amount = DamageEvent.amount de
-            prevented = min (Projection.counterCount kind source gs) amount
-        Counters.removeCounters source kind prevented
-        if prevented >= amount
-          then pure Nothing
-          else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = amount - prevented}))
-      -- CR 615.7's shield covers as much of THIS event as it has left, and
-      -- whatever it could not cover survives as a smaller event of the same
-      -- source, recipient and riders. Nothing when it covered all of it, which
-      -- is CR 615.6: a prevented event never happens.
-      --
-      -- No choice is made here, and none is owed: within one event CR 615.7
-      -- leaves nothing to decide, since the prevention is neither optional nor
-      -- divisible by anyone's say-so. The choice the rule DOES describe -- how
-      -- much of the shield each of several simultaneous events gets -- is asked
-      -- one level up, in resolveDamageBatch, and arrives here as an event
-      -- already cut to that share (Replacement.partialCoverage).
-      --
-      -- NOT `consume`. That spends a row per APPLICATION, while CR 615.7's unit
-      -- is the amount of damage rather than the number of events or sources
-      -- dealing it. `setShield` writes the remainder back and drops the row at 0.
-      DamageRewrite.PreventNext remaining -> do
-        let amount = DamageEvent.amount de
-            -- Both subtractions below are total on Natural: `prevented` is a min
-            -- of the two operands, so it is no greater than either.
-            prevented = min remaining amount
-        Replacement.setShield (ReplacementCandidate.identity candidate) damageR (DamageRewrite.PreventNext (remaining - prevented))
-        if prevented >= amount
-          then pure Nothing
-          else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = amount - prevented}))
-      -- CR 615.10's static shield with an amount that SURVIVES rather than one
-      -- that is stopped -- Temple Altisaur's "prevent all but 1 of that damage".
-      -- The event shrinks to the smaller of the two, so an event already at or
-      -- under the floor is handed back untouched and `preventionBy` reports no
-      -- prevention of it, which is CR 615.13's own condition.
-      --
-      -- No `setShield` and no arithmetic written back: CR 615.10's shields are
-      -- deliberately not reduced, applying separately to each event. What the
-      -- row already let through of this source's damage to this recipient in
-      -- the batch comes off the floor instead (Replacement.floorLeft), proved by
-      -- the scenario
-      -- temple-altisaur-lets-1-of-earthquake-through-once-though-pariah-adds-to-it.
-      --
-      -- A one-use row (Forcefield's next instance) is spent only when it
-      -- shrank the event: CR 609.7b, "if for any reason the shield prevents no
-      -- damage ... the shield isn't used up". That spend waits for the batch's
-      -- end, PreventAll's, and reads the shrinkage `preventionBy` records. A
-      -- static row has no use to spend.
-      DamageRewrite.PreventAllBut surviving -> do
-        let left = min (Maybe.fromMaybe surviving (Replacement.floorLeft batchPrevented candidate event)) (DamageEvent.amount de)
-        if left == 0
-          then pure Nothing
-          else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = left}))
-      -- CR 702.64a: absorb's ceiling on what is STOPPED, the arm above read from
-      -- the other end -- "prevent N of that damage", so what survives is the
-      -- remainder rather than a floor. An event at or under the ceiling is
-      -- prevented whole, which is CR 615.6.
-      --
-      -- No `setShield` and no arithmetic written back, for CR 615.10's reason one
-      -- rule over: CR 702.64b renews the ceiling per source and per time, so a
-      -- countdown's remainder would be the wrong state to keep. What the row
-      -- already stopped of this source's damage to this recipient in the batch
-      -- comes off the ceiling instead (Replacement.ceilingLeft), proved by the
-      -- scenario lymph-sliver-absorbs-1-of-earthquake-once-though-pariah-adds-to-it.
-      --
-      -- The ceiling is read HERE, as this event would happen (CR 615.1), against
-      -- the row's own context: Shield of the Avatar's "creatures you control" is
-      -- the candidate controller's, counted afresh for each event.
-      DamageRewrite.PreventUpTo _ -> do
-        gs <- State.get
-        Replacement.consume (ReplacementCandidate.identity candidate)
-        let amount = DamageEvent.amount de
-            -- Total on Natural: `stopped` is a min of the two operands.
-            stopped = min (Maybe.fromMaybe 0 (Replacement.ceilingLeft gs batchPrevented candidate event)) amount
-        if stopped >= amount
-          then pure Nothing
-          else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = amount - stopped}))
-      -- CR 615.1a / 107.1a: Gisela, Blade of Goldnight's "prevent half that
-      -- damage, rounded up". Static like the floor above, so nothing is spent or
-      -- written back; what the row already stopped and let through of this
-      -- source's damage to this recipient in the batch counts toward the whole
-      -- it halves (Replacement.halfLeft), proved by the scenario
-      -- gisela-blade-of-goldnight-halves-the-whole-when-pariah-lands-after-her-wurm-settled.
-      DamageRewrite.PreventHalf rounding -> do
-        let amount = DamageEvent.amount de
-            -- Total on Natural: `halfLeft` is at most the event's amount.
-            stopped = Replacement.halfLeft rounding batchPrevented candidate de
-        if stopped >= amount
-          then pure Nothing
-          else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = amount - stopped}))
-      -- CR 614.1a: Furnace of Rath's "it deals double that damage ... instead",
-      -- and Galvanic Blast's "4 damage instead" (Scaling.Exactly). Through the
-      -- same `scale` the counter and token rewrites use, so a doubling means
-      -- one thing across every event class. Only the AMOUNT is rewritten, and
-      -- that is the rule rather than economy: a replaced damage event keeps
-      -- its source, its recipient and every deal-time rider it was proposed
-      -- with.
-      DamageRewrite.Scale scaling -> do
-        Replacement.consume (ReplacementCandidate.identity candidate)
-        gs <- State.get
-        pure (Damage.dealing de {DamageEvent.amount = Replacement.scale gs candidate scaling (DamageEvent.amount de)})
-      -- CR 614.9: a redirection effect replaces the damage's RECIPIENT with
-      -- another and nothing else -- "the same damage dealt to another battle,
-      -- creature, planeswalker, or player". Every other field rides along for
-      -- Scale's reason: a replaced damage event keeps its source, its amount
-      -- and every deal-time rider it was proposed with.
-      --
-      -- The rule's guard says the effect DOES NOTHING, not that it is
-      -- inapplicable -- the CR 615.12 distinction `inertPrevention` already
-      -- draws -- so a dead destination consumes the candidate, is marked applied
-      -- by the loop, and hands the event straight back. Returning Nothing here
-      -- would DROP the damage, which is weaker than printed: the rule leaves it
-      -- on its original recipient.
-      DamageRewrite.Redirect dest -> do
-        Replacement.consume (ReplacementCandidate.identity candidate)
-        gs <- State.get
-        pure . Just $ case Replacement.redirectDestination gs candidate dest of
-          Nothing -> event
-          Just live -> ProposedEvent.WouldDealDamage de {DamageEvent.target = live}
-      -- The arm above with a countdown: Harm's Way moves as much of THIS event
-      -- as it has left and writes the rest back, PreventNext's CR 615.7
-      -- arithmetic borrowed onto a rule-614 rewrite (that rule governs only
-      -- preventions; the redirect's rests on Harm's Way's rulings). The event
-      -- arriving here never exceeds
-      -- the remainder -- `loop` split anything larger on
-      -- Replacement.partialCoverage and sent the residue on as an event of its
-      -- own -- so the whole of it moves, and `min` is the guard for the one
-      -- route that bypasses the split, a destination CR 614.9's guard has
-      -- retired: that one hands the event back unchanged and spends nothing,
-      -- CR 609.7b's "if for any reason the shield ... replaces no damage, the
-      -- shield isn't used up".
-      --
-      -- NOT `consume`, for PreventNext's reason: the row is spent in damage
-      -- rather than per application, and `setShield` drops it at 0.
-      DamageRewrite.RedirectNext remaining dest -> do
-        gs <- State.get
-        case Replacement.redirectDestination gs candidate dest of
-          Nothing -> pure (Just event)
-          Just live -> do
-            let moved = min remaining (DamageEvent.amount de)
-            Replacement.setShield (ReplacementCandidate.identity candidate) damageR (DamageRewrite.RedirectNext (remaining - moved) dest)
-            pure (Damage.dealing de {DamageEvent.amount = moved, DamageEvent.target = live})
-      -- CR 614.9 with the destination PRINTED rather than baked -- Pariah's
-      -- "all damage that would be dealt to you is dealt to enchanted creature
-      -- instead". The arm above with `dest` found by description instead of read
-      -- off the row, so the rule's guard, the CR 613.1d re-tag and the
-      -- unchanged-event answer are all the same three lines
-      -- (Replacement.printedDestination).
-      --
-      -- The Filter is read in the CANDIDATE's Context, which is what makes CR
-      -- 303.4b's "enchanted" answerable: the row's source is the Aura, and
-      -- Replacement.candidateContext supplies what it is attached to.
-      DamageRewrite.RedirectMatching filter_ -> do
-        Replacement.consume (ReplacementCandidate.identity candidate)
-        gs <- State.get
-        pure . Just $ case Replacement.printedDestination gs candidate filter_ of
-          Nothing -> event
-          Just live -> ProposedEvent.WouldDealDamage de {DamageEvent.target = live}
-      -- CR 614.1a's "instead" with an ACTION rather than an amount or a
-      -- destination -- Kill-Suit Cultist's "destroy that creature instead". The
-      -- damage event does not happen, which is PreventAll's Nothing above, and
-      -- the effects run in its place.
-      --
-      -- NOT a prevention: the clause never says "prevent" (CR 615.1a), so
-      -- `Replacement.prevents` refuses this rewrite, `preventionBy` records no
-      -- Parun.Types.Prevention and CR 615.13's trigger never fires.
-      --
-      -- QUEUED, not run here, for the reason EntryRewrite.RunEffects' arm above
-      -- gives: this module is below Parun.Engine.Resolve and cannot run a card's
-      -- effects. The environment goes onto the queue with them, since the ability
-      -- that installed the row is long gone (CR 400.7); see
-      -- Parun.Types.PendingReplacementEffect.
-      --
-      -- The row's SLOTS carry CR 601.2c's target forward, which is what makes
-      -- "that creature" nameable at the event (Parun.Types.ActiveReplacement.slots).
-      -- A static row has none, so the event's object recipient goes under
-      -- Binding.sparedPermanent, its player recipient under Binding.triggerPlayer
-      -- and its amount under Binding.eventAmount (CR 614.6): Soul-Scar Mage's
-      -- "that many -1/-1 counters on that creature", Undead Alchemist's "that
-      -- player mills that many cards".
-      DamageRewrite.RunEffects effects -> do
-        Replacement.consume (ReplacementCandidate.identity candidate)
-        case ReplacementCandidate.controller candidate of
-          -- CR 109.5 has nobody to answer with: a permanent-sourced candidate
-          -- whose source has left the board (see ReplacementCandidate.controller).
-          -- The damage is replaced all the same -- CR 614.1's "instead" is not
-          -- conditional on the performer -- and nothing runs.
-          Nothing -> pure Nothing
-          Just controller -> do
-            State.modify' $ \g ->
-              g
-                { GameState.stored =
-                    (GameState.stored g)
-                      { StoredEffects.pendingReplacementEffects =
-                          StoredEffects.pendingReplacementEffects (GameState.stored g)
-                            |> PendingReplacementEffect.MkPendingReplacementEffect
-                              { PendingReplacementEffect.effects = effects,
-                                PendingReplacementEffect.targets =
-                                  maybe id (Map.insert Binding.sparedPermanent . Set.singleton . Recipient.ToObject) (Recipient.objectOf (DamageEvent.target de))
-                                    . maybe id (Map.insert Binding.triggerPlayer . Set.singleton . Recipient.ToPlayer) (Recipient.playerOf (DamageEvent.target de))
-                                    $ ReplacementCandidate.slots candidate,
-                                PendingReplacementEffect.controller = controller,
-                                PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
-                                PendingReplacementEffect.amount = Just (DamageEvent.amount de),
-                                PendingReplacementEffect.spent = Step.spentWith candidate applied
-                              }
-                      }
-                }
+    (ReplacementEffect.DamageR damageR@(DamageR.MkDamageR _ rewrite _ optional), ProposedEvent.WouldDealDamage de) -> do
+      -- CR 615.1a's "you may prevent" (Battletide Alchemist): the row's
+      -- controller is asked as it applies, ZoneChangeR's posture above.
+      -- Declining leaves the event standing, and `stepChosen` still records the
+      -- candidate under CR 614.5. With no controller nobody is asked.
+      exercised <-
+        if not optional
+          then pure True
+          else case ReplacementCandidate.controller candidate of
+            Nothing -> pure False
+            Just pid -> do
+              gs <- State.get
+              answer <- Game.choose (Prompt.ChoosePrevention (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate) (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de))
+              pure (answer == OptionalDecision.Exercises)
+      if not exercised
+        then pure (Just event)
+        else case rewrite of
+          -- CR 615.6: a prevented event never happens -- it is not marked, not
+          -- drained, and never recorded, so no deathtouch bit exists for the CR
+          -- 704.5h SBA to read.
+          --
+          -- NOT `consume`: a one-use row is spent at the batch's end, by
+          -- resolveDamageBatch, so it meets the rest of its source's instance.
+          DamageRewrite.PreventAll -> pure Nothing
+          -- CR 122.1c: "prevent that damage and remove a shield counter from it". The
+          -- WHOLE event goes, whatever its amount -- "if a permanent that would be
+          -- dealt damage has more than one shield counter on it, that damage is
+          -- prevented and only one shield counter is removed" -- so this is
+          -- PreventAll's arm plus the removal, and never PreventNext's arithmetic.
+          --
+          -- The counter comes off the DAMAGED permanent, which is this candidate's own
+          -- source: Replacement.admitsRecipient admits the event only when the two are
+          -- the same object.
+          --
+          -- NOT `consume`, for the reason `collect` gives: a permanent's candidate has
+          -- no use to spend. The removal is what spends this one instead, since
+          -- Projection.shieldOf mints the pair only while a counter is there and CR
+          -- 616.1f re-collects.
+          DamageRewrite.PreventRemovingShieldCounter -> do
+            Counters.removeCounters (ReplacementCandidate.source candidate) CounterKind.Shield 1
             pure Nothing
-      -- CR 614.1a / Illusionary Mask: "instead it's turned face up and ... deals
-      -- damage, is dealt damage". The row's own permanent turns face up, and the
-      -- event goes on unchanged: the loop's next pass re-collects against a
-      -- board where it has its abilities back, so a prevention the face-up
-      -- creature prints can still meet the same damage. Unchanged includes its
-      -- amount, fixed off the face-down 2/2 as the effect was applied (CR
-      -- 608.2h), which the modified event keeps (CR 614.6).
-      --
-      -- `consume` is skipped for the stun arm's reason: the status is the
-      -- resource, and turning face up ends it.
-      --
-      -- The event's riders wait for resolveDamageBatch's asDealt, which reads them
-      -- off the face-up source for every event of the batch. A recipient that
-      -- turned up needs nothing here: its protection and prevention are rows the
-      -- loop's next pass collects (CR 616.2).
-      DamageRewrite.TurnFaceUp -> do
-        turnFaceUpByStatus (ReplacementCandidate.source candidate)
-        pure (Just event)
-      -- CR 614.1a: the damage goes on as it was. Reached only out of range
-      -- of the second damage's payer: chooseAndApply takes the rest.
-      DamageRewrite.AlsoToSourceController -> do
-        Replacement.consume (ReplacementCandidate.identity candidate)
-        pure (Just event)
-      -- CR 614.1a / 701.69a: Wolverine, Fierce Fighter's "instead that damage is
-      -- dealt, but all other damage already dealt to him is healed". The heal is
-      -- a direct write, as Resolve's healArm makes it, and lands here, before
-      -- CR 120.3e marks the event, so it spares the damage it rides on. A CR
-      -- 510.2 batch settles every event before marking any, so its simultaneous
-      -- hits all survive (the scenario
-      -- wolverine-fierce-fighter-keeps-both-simultaneous-blockers-damage).
-      DamageRewrite.HealSourceFirst -> do
-        Replacement.consume (ReplacementCandidate.identity candidate)
-        State.modify' (\gs -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.damage = 0}) (ReplacementCandidate.source candidate) (GameState.objects gs)})
-        pure (Just event)
+          -- Rock Hydra: one counter and 1 damage at a time, as far as the counters go.
+          -- Taken here rather than by a CR 615.5 rider, whose removal waits for the
+          -- batch's end and whose "that much" is 0 for unpreventable damage
+          -- (`applyInertly`). `Replacement.ceilingLeft` refuses a row with no counter.
+          DamageRewrite.PreventRemovingCounters kind -> do
+            gs <- State.get
+            let source = ReplacementCandidate.source candidate
+                amount = DamageEvent.amount de
+                prevented = min (Projection.counterCount kind source gs) amount
+            Counters.removeCounters source kind prevented
+            if prevented >= amount
+              then pure Nothing
+              else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = amount - prevented}))
+          -- CR 615.7's shield covers as much of THIS event as it has left, and
+          -- whatever it could not cover survives as a smaller event of the same
+          -- source, recipient and riders. Nothing when it covered all of it, which
+          -- is CR 615.6: a prevented event never happens.
+          --
+          -- No choice is made here, and none is owed: within one event CR 615.7
+          -- leaves nothing to decide, since the prevention is neither optional nor
+          -- divisible by anyone's say-so. The choice the rule DOES describe -- how
+          -- much of the shield each of several simultaneous events gets -- is asked
+          -- one level up, in resolveDamageBatch, and arrives here as an event
+          -- already cut to that share (Replacement.partialCoverage).
+          --
+          -- NOT `consume`. That spends a row per APPLICATION, while CR 615.7's unit
+          -- is the amount of damage rather than the number of events or sources
+          -- dealing it. `setShield` writes the remainder back and drops the row at 0.
+          DamageRewrite.PreventNext remaining -> do
+            let amount = DamageEvent.amount de
+                -- Both subtractions below are total on Natural: `prevented` is a min
+                -- of the two operands, so it is no greater than either.
+                prevented = min remaining amount
+            Replacement.setShield (ReplacementCandidate.identity candidate) damageR (DamageRewrite.PreventNext (remaining - prevented))
+            if prevented >= amount
+              then pure Nothing
+              else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = amount - prevented}))
+          -- CR 615.10's static shield with an amount that SURVIVES rather than one
+          -- that is stopped -- Temple Altisaur's "prevent all but 1 of that damage".
+          -- The event shrinks to the smaller of the two, so an event already at or
+          -- under the floor is handed back untouched and `preventionBy` reports no
+          -- prevention of it, which is CR 615.13's own condition.
+          --
+          -- No `setShield` and no arithmetic written back: CR 615.10's shields are
+          -- deliberately not reduced, applying separately to each event. What the
+          -- row already let through of this source's damage to this recipient in
+          -- the batch comes off the floor instead (Replacement.floorLeft), proved by
+          -- the scenario
+          -- temple-altisaur-lets-1-of-earthquake-through-once-though-pariah-adds-to-it.
+          --
+          -- A one-use row (Forcefield's next instance) is spent only when it
+          -- shrank the event: CR 609.7b, "if for any reason the shield prevents no
+          -- damage ... the shield isn't used up". That spend waits for the batch's
+          -- end, PreventAll's, and reads the shrinkage `preventionBy` records. A
+          -- static row has no use to spend.
+          DamageRewrite.PreventAllBut surviving -> do
+            let left = min (Maybe.fromMaybe surviving (Replacement.floorLeft batchPrevented candidate event)) (DamageEvent.amount de)
+            if left == 0
+              then pure Nothing
+              else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = left}))
+          -- CR 702.64a: absorb's ceiling on what is STOPPED, the arm above read from
+          -- the other end -- "prevent N of that damage", so what survives is the
+          -- remainder rather than a floor. An event at or under the ceiling is
+          -- prevented whole, which is CR 615.6.
+          --
+          -- No `setShield` and no arithmetic written back, for CR 615.10's reason one
+          -- rule over: CR 702.64b renews the ceiling per source and per time, so a
+          -- countdown's remainder would be the wrong state to keep. What the row
+          -- already stopped of this source's damage to this recipient in the batch
+          -- comes off the ceiling instead (Replacement.ceilingLeft), proved by the
+          -- scenario lymph-sliver-absorbs-1-of-earthquake-once-though-pariah-adds-to-it.
+          --
+          -- The ceiling is read HERE, as this event would happen (CR 615.1), against
+          -- the row's own context: Shield of the Avatar's "creatures you control" is
+          -- the candidate controller's, counted afresh for each event.
+          DamageRewrite.PreventUpTo _ -> do
+            gs <- State.get
+            Replacement.consume (ReplacementCandidate.identity candidate)
+            let amount = DamageEvent.amount de
+                -- Total on Natural: `stopped` is a min of the two operands.
+                stopped = min (Maybe.fromMaybe 0 (Replacement.ceilingLeft gs batchPrevented candidate event)) amount
+            if stopped >= amount
+              then pure Nothing
+              else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = amount - stopped}))
+          -- CR 615.1a / 107.1a: Gisela, Blade of Goldnight's "prevent half that
+          -- damage, rounded up". Static like the floor above, so nothing is spent or
+          -- written back; what the row already stopped and let through of this
+          -- source's damage to this recipient in the batch counts toward the whole
+          -- it halves (Replacement.halfLeft), proved by the scenario
+          -- gisela-blade-of-goldnight-halves-the-whole-when-pariah-lands-after-her-wurm-settled.
+          DamageRewrite.PreventHalf rounding -> do
+            let amount = DamageEvent.amount de
+                -- Total on Natural: `halfLeft` is at most the event's amount.
+                stopped = Replacement.halfLeft rounding batchPrevented candidate de
+            if stopped >= amount
+              then pure Nothing
+              else pure (Just (ProposedEvent.WouldDealDamage de {DamageEvent.amount = amount - stopped}))
+          -- CR 614.1a: Furnace of Rath's "it deals double that damage ... instead",
+          -- and Galvanic Blast's "4 damage instead" (Scaling.Exactly). Through the
+          -- same `scale` the counter and token rewrites use, so a doubling means
+          -- one thing across every event class. Only the AMOUNT is rewritten, and
+          -- that is the rule rather than economy: a replaced damage event keeps
+          -- its source, its recipient and every deal-time rider it was proposed
+          -- with.
+          DamageRewrite.Scale scaling -> do
+            Replacement.consume (ReplacementCandidate.identity candidate)
+            gs <- State.get
+            pure (Damage.dealing de {DamageEvent.amount = Replacement.scale gs candidate scaling (DamageEvent.amount de)})
+          -- CR 614.9: a redirection effect replaces the damage's RECIPIENT with
+          -- another and nothing else -- "the same damage dealt to another battle,
+          -- creature, planeswalker, or player". Every other field rides along for
+          -- Scale's reason: a replaced damage event keeps its source, its amount
+          -- and every deal-time rider it was proposed with.
+          --
+          -- The rule's guard says the effect DOES NOTHING, not that it is
+          -- inapplicable -- the CR 615.12 distinction `inertPrevention` already
+          -- draws -- so a dead destination consumes the candidate, is marked applied
+          -- by the loop, and hands the event straight back. Returning Nothing here
+          -- would DROP the damage, which is weaker than printed: the rule leaves it
+          -- on its original recipient.
+          DamageRewrite.Redirect dest -> do
+            Replacement.consume (ReplacementCandidate.identity candidate)
+            gs <- State.get
+            pure . Just $ case Replacement.redirectDestination gs candidate dest of
+              Nothing -> event
+              Just live -> ProposedEvent.WouldDealDamage de {DamageEvent.target = live}
+          -- The arm above with a countdown: Harm's Way moves as much of THIS event
+          -- as it has left and writes the rest back, PreventNext's CR 615.7
+          -- arithmetic borrowed onto a rule-614 rewrite (that rule governs only
+          -- preventions; the redirect's rests on Harm's Way's rulings). The event
+          -- arriving here never exceeds
+          -- the remainder -- `loop` split anything larger on
+          -- Replacement.partialCoverage and sent the residue on as an event of its
+          -- own -- so the whole of it moves, and `min` is the guard for the one
+          -- route that bypasses the split, a destination CR 614.9's guard has
+          -- retired: that one hands the event back unchanged and spends nothing,
+          -- CR 609.7b's "if for any reason the shield ... replaces no damage, the
+          -- shield isn't used up".
+          --
+          -- NOT `consume`, for PreventNext's reason: the row is spent in damage
+          -- rather than per application, and `setShield` drops it at 0.
+          DamageRewrite.RedirectNext remaining dest -> do
+            gs <- State.get
+            case Replacement.redirectDestination gs candidate dest of
+              Nothing -> pure (Just event)
+              Just live -> do
+                let moved = min remaining (DamageEvent.amount de)
+                Replacement.setShield (ReplacementCandidate.identity candidate) damageR (DamageRewrite.RedirectNext (remaining - moved) dest)
+                pure (Damage.dealing de {DamageEvent.amount = moved, DamageEvent.target = live})
+          -- CR 614.9 with the destination PRINTED rather than baked -- Pariah's
+          -- "all damage that would be dealt to you is dealt to enchanted creature
+          -- instead". The arm above with `dest` found by description instead of read
+          -- off the row, so the rule's guard, the CR 613.1d re-tag and the
+          -- unchanged-event answer are all the same three lines
+          -- (Replacement.printedDestination).
+          --
+          -- The Filter is read in the CANDIDATE's Context, which is what makes CR
+          -- 303.4b's "enchanted" answerable: the row's source is the Aura, and
+          -- Replacement.candidateContext supplies what it is attached to.
+          DamageRewrite.RedirectMatching filter_ -> do
+            Replacement.consume (ReplacementCandidate.identity candidate)
+            gs <- State.get
+            pure . Just $ case Replacement.printedDestination gs candidate filter_ of
+              Nothing -> event
+              Just live -> ProposedEvent.WouldDealDamage de {DamageEvent.target = live}
+          -- CR 614.1a's "instead" with an ACTION rather than an amount or a
+          -- destination -- Kill-Suit Cultist's "destroy that creature instead". The
+          -- damage event does not happen, which is PreventAll's Nothing above, and
+          -- the effects run in its place.
+          --
+          -- NOT a prevention: the clause never says "prevent" (CR 615.1a), so
+          -- `Replacement.prevents` refuses this rewrite, `preventionBy` records no
+          -- Parun.Types.Prevention and CR 615.13's trigger never fires.
+          --
+          -- QUEUED, not run here, for the reason EntryRewrite.RunEffects' arm above
+          -- gives: this module is below Parun.Engine.Resolve and cannot run a card's
+          -- effects. The environment goes onto the queue with them, since the ability
+          -- that installed the row is long gone (CR 400.7); see
+          -- Parun.Types.PendingReplacementEffect.
+          --
+          -- The row's SLOTS carry CR 601.2c's target forward, which is what makes
+          -- "that creature" nameable at the event (Parun.Types.ActiveReplacement.slots).
+          -- A static row has none, so the event's object recipient goes under
+          -- Binding.sparedPermanent, its player recipient under Binding.triggerPlayer
+          -- and its amount under Binding.eventAmount (CR 614.6): Soul-Scar Mage's
+          -- "that many -1/-1 counters on that creature", Undead Alchemist's "that
+          -- player mills that many cards".
+          DamageRewrite.RunEffects effects -> do
+            Replacement.consume (ReplacementCandidate.identity candidate)
+            case ReplacementCandidate.controller candidate of
+              -- CR 109.5 has nobody to answer with: a permanent-sourced candidate
+              -- whose source has left the board (see ReplacementCandidate.controller).
+              -- The damage is replaced all the same -- CR 614.1's "instead" is not
+              -- conditional on the performer -- and nothing runs.
+              Nothing -> pure Nothing
+              Just controller -> do
+                State.modify' $ \g ->
+                  g
+                    { GameState.stored =
+                        (GameState.stored g)
+                          { StoredEffects.pendingReplacementEffects =
+                              StoredEffects.pendingReplacementEffects (GameState.stored g)
+                                |> PendingReplacementEffect.MkPendingReplacementEffect
+                                  { PendingReplacementEffect.effects = effects,
+                                    PendingReplacementEffect.targets =
+                                      maybe id (Map.insert Binding.sparedPermanent . Set.singleton . Recipient.ToObject) (Recipient.objectOf (DamageEvent.target de))
+                                        . maybe id (Map.insert Binding.triggerPlayer . Set.singleton . Recipient.ToPlayer) (Recipient.playerOf (DamageEvent.target de))
+                                        $ ReplacementCandidate.slots candidate,
+                                    PendingReplacementEffect.controller = controller,
+                                    PendingReplacementEffect.source = ReplacementCandidate.source candidate,
+                                    PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                                    PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
+                                    PendingReplacementEffect.amount = Just (DamageEvent.amount de),
+                                    PendingReplacementEffect.spent = Step.spentWith candidate applied
+                                  }
+                          }
+                    }
+                pure Nothing
+          -- CR 614.1a / Illusionary Mask: "instead it's turned face up and ... deals
+          -- damage, is dealt damage". The row's own permanent turns face up, and the
+          -- event goes on unchanged: the loop's next pass re-collects against a
+          -- board where it has its abilities back, so a prevention the face-up
+          -- creature prints can still meet the same damage. Unchanged includes its
+          -- amount, fixed off the face-down 2/2 as the effect was applied (CR
+          -- 608.2h), which the modified event keeps (CR 614.6).
+          --
+          -- `consume` is skipped for the stun arm's reason: the status is the
+          -- resource, and turning face up ends it.
+          --
+          -- The event's riders wait for resolveDamageBatch's asDealt, which reads them
+          -- off the face-up source for every event of the batch. A recipient that
+          -- turned up needs nothing here: its protection and prevention are rows the
+          -- loop's next pass collects (CR 616.2).
+          DamageRewrite.TurnFaceUp -> do
+            turnFaceUpByStatus (ReplacementCandidate.source candidate)
+            pure (Just event)
+          -- CR 614.1a: the damage goes on as it was. Reached only out of range
+          -- of the second damage's payer: chooseAndApply takes the rest.
+          DamageRewrite.AlsoToSourceController -> do
+            Replacement.consume (ReplacementCandidate.identity candidate)
+            pure (Just event)
+          -- CR 614.1a / 701.69a: Wolverine, Fierce Fighter's "instead that damage is
+          -- dealt, but all other damage already dealt to him is healed". The heal is
+          -- a direct write, as Resolve's healArm makes it, and lands here, before
+          -- CR 120.3e marks the event, so it spares the damage it rides on. A CR
+          -- 510.2 batch settles every event before marking any, so its simultaneous
+          -- hits all survive (the scenario
+          -- wolverine-fierce-fighter-keeps-both-simultaneous-blockers-damage).
+          DamageRewrite.HealSourceFirst -> do
+            Replacement.consume (ReplacementCandidate.identity candidate)
+            State.modify' (\gs -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.damage = 0}) (ReplacementCandidate.source candidate) (GameState.objects gs)})
+            pure (Just event)
     -- Unreachable: `applies` admits DamageR only against WouldDealDamage.
     (ReplacementEffect.DamageR {}, _) -> pure (Just event)
     -- CR 701.19a / 122.1c / 702.89a / 614.1a: under every arm the DESTRUCTION does not
