@@ -766,8 +766,11 @@ readsAnnouncedX spell pid oid cost gs =
 -- legal if SOME announcement complies (CR 601.2), and a reduction reading the
 -- count makes its least value its dearest.
 payableCostAt :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Snapshot.Snapshot -> Mana.Sources -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCostAt modes board sources x extra spending narrowing boardReads pid oid gs cost =
-  let -- A count bound on the spell changes its board, so its reads and the
+payableCostAt modes board sources x extra spending unannounced boardReads pid oid gs cost =
+  let -- CR 601.2f: the total's {X}, a kicker's among it, kept for Rosheen
+      -- Meanderer's mana (Cost.announcing), whatever the candidate printed.
+      narrowing = Cost.announcing cost unannounced
+      -- A count bound on the spell changes its board, so its reads and the
       -- snapshot's off-battlefield half are taken afresh.
       readsOn counts bound = if Map.null counts then boardReads else proposalReads pid oid bound
       boardOn counts bound = if Map.null counts then board else Snapshot.given (Snapshot.projected board) (Projection.projectOffBoard bound) (Projection.controlGrants bound) bound
@@ -801,10 +804,11 @@ bindAnnounced counts oid gs
 
 -- CR 601.2h: the mana a candidate's spend rules admit (CandidateCost.spendOnly),
 -- Security Rhox's "Spend only mana produced by Treasures to cast it this way"
--- and Myr Superion's "Spend only mana produced by creatures to cast this spell",
--- beside the candidate's {X} (Cost.announcing).
+-- and Myr Superion's "Spend only mana produced by creatures to cast this spell".
+-- The total's {X} is added where the total is priced (payableCostAt) or
+-- announced (castProposed's chosenNarrowing), so a kicker's {X} counts.
 candidateNarrowing :: ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> ManaNarrowing.ManaNarrowing
-candidateNarrowing oid gs candidate = Cost.announcing (CandidateCost.cost candidate) (ActivationRestriction.narrowingOfAll oid (CandidateCost.spendOnly candidate) gs)
+candidateNarrowing oid gs candidate = ActivationRestriction.narrowingOfAll oid (CandidateCost.spendOnly candidate) gs
 
 -- `payableCostAt` once every count beside X is announced.
 payableCountedAtGiven :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Snapshot.Snapshot -> Mana.Sources -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
@@ -4786,8 +4790,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   chosenReductions = candidateReductions <> PlayerEffect.permissionReductions permissionUsed
                   -- CR 118.14: "to cast spells that way", this permission's alone.
                   chosenSpending = widerSpending baseSpending (PlayerEffect.permissionSpending permissionUsed)
-                  -- CR 601.2h: the chosen alternative cost's spend rule.
-                  chosenNarrowing = candidateNarrowing sid gs chosenCandidate
+                  -- CR 601.2h: the chosen alternative cost's spend rule, and
+                  -- CR 601.2f's total with its {X}, additional costs included.
+                  chosenNarrowing = Cost.announcing unannouncedCost (candidateNarrowing sid gs chosenCandidate)
               -- CR 702.103b: the announcement has settled on the bestow
               -- candidate, so the spell becomes an Aura enchantment with enchant
               -- creature -- BEFORE CR 601.2c's targets below, which that rule's
