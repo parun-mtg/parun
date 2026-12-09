@@ -1,0 +1,246 @@
+{
+ "description": "CR 603.2 / 603.5: Merrow Levitator gives a creature flying, stays tapped when a nonblue spell is cast, and its controller may untap it when a blue spell is cast to give a second creature flying",
+ "note": "Savannah Lions (white) is cast first and must not trigger it; Merfolk of the Pearl Trident (blue) does, so both of alice's Grizzly Bears end with flying.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Merrow Levitator",
+      "label": "lev",
+      "ready": true
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears1"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears2"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Savannah Lions",
+      "label": "lions"
+     },
+     {
+      "card": "Merfolk of the Pearl Trident",
+      "label": "merfolk"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "manaPool": "WU"
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$lev",
+     "targets": [
+      "$bears1"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$bears1",
+     "keyword": {
+      "type": "Flying"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$bears2",
+     "keyword": {
+      "type": "Flying"
+     },
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$lions"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$lev",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$merfolk"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "ChooseOptional": "Exercises"
+   },
+   "source": "$lev"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$lev",
+     "tapped": false
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$lev",
+     "targets": [
+      "$bears2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$bears2",
+     "keyword": {
+      "type": "Flying"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$lev",
+     "tapped": true
+    }
+   }
+  }
+ ]
+}

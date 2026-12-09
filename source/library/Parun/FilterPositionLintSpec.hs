@@ -3421,6 +3421,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Firebreathing", 1), -- an activated pump
         ("Adventuring Gear", 1), -- Firebreathing's pump, from a landfall trigger
         ("Skyclave Pick-Axe", 1), -- Adventuring Gear's wording
+        ("Leering Emblem", 1), -- Adventuring Gear's pump on an Equipment's host, from a cast trigger
         ("Shiv's Embrace", 1), -- Firebreathing's wording
         ("Demonspine Whip", 1), -- Firebreathing's wording, on an Equipment's host
         ("Blessing", 1), -- Firebreathing's shape, its pump +1/+1

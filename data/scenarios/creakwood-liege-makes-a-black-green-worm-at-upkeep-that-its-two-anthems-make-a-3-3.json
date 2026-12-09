@@ -1,0 +1,166 @@
+{
+ "description": "CR 603.2 / 613.4c: Creakwood Liege's controller may create a 1/1 black and green Worm at the beginning of their upkeep, and both anthems apply to it for a 3/3",
+ "note": "The Worm is black and green so it gets +1/+1 from each anthem; alice's white Savannah Lions gets neither, and the Liege is not its own other creature.",
+ "board": {
+  "active": "alice",
+  "step": "Upkeep",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Creakwood Liege",
+      "label": "liege"
+     },
+     {
+      "card": "Savannah Lions",
+      "label": "lions"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     }
+    ],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [],
+    "hand": [],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "ChooseOptional": "Exercises"
+   },
+   "source": "$liege"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Worm Token",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "Worm Token",
+     "power": 3,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Colors",
+     "object": "Worm Token",
+     "is": [
+      "Black",
+      "Green"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$lions",
+     "power": 2,
+     "toughness": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$bears",
+     "power": 3,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$liege",
+     "power": 2,
+     "toughness": 2
+    }
+   }
+  }
+ ]
+}
