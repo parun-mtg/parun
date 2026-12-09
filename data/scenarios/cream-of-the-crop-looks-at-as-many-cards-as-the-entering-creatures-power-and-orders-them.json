@@ -88,7 +88,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Cream of the Crop's trigger looks at X cards, X the entering creature's power (CR 603.7c): one goes on top and the rest on the bottom (CR 701.24); an opponent's creature does not trigger it",
+  "description": "Cream of the Crop's trigger looks at X cards, X the entering creature's power: one goes on top and the rest on the bottom; an opponent's creature does not trigger it",
   "timeline": [
     {
       "do": {
