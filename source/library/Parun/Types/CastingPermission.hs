@@ -69,6 +69,8 @@ data CastingPermission
     -- mana and its other components, only when the permission is used (Ghitu
     -- Fire's {2}, Molten Exhale's behold). The name is the delayed ability (CR 603.7g,
     -- Face.delayedAbilities) a cast using the permission any time a sorcery
-    -- couldn't have been cast (CR 307.5a) creates, Spider Climb's.
-    CastAsThoughItHadFlash (Maybe Condition.Condition) (Maybe ManaCost.ManaCost) [CostComponent.CostComponent Keyword.Keyword] (Maybe AbilityName.AbilityName)
+    -- couldn't have been cast (CR 307.5a) creates, Spider Climb's. The
+    -- PermissionCost is what a cast using the permission pays rather than the
+    -- mana cost (CR 118.9): Qasali Ambusher's "without paying its mana cost".
+    CastAsThoughItHadFlash (Maybe Condition.Condition) (Maybe ManaCost.ManaCost) [CostComponent.CostComponent Keyword.Keyword] (Maybe AbilityName.AbilityName) (Maybe PermissionCost.PermissionCost)
   deriving (Eq, Ord, Show)

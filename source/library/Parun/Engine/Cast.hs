@@ -123,7 +123,6 @@ import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
-import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -3846,14 +3845,11 @@ wayCosts ways = case Maybe.fromMaybe [] ways of
   options -> fmap (\way -> (PlayerEffect.permissionCosts way, PlayerEffect.permissionReductions way, PlayerEffect.permissionSpending way, PlayerEffect.permissionAlternative way)) options
 
 -- CR 118.9 / 118.9a / 118.9d: what `candidate` costs under a way offering
--- `alternative`. Its own cost where the way offers none. Where the candidate is
--- the printed cost (no keyword's, its mana the face's own followed by any
--- additional mana `Cost.plus` appended), the alternative replaces that printed
--- share and every additional cost stays: Eaten Alive's {3}{B}, a waterbend
--- {X}, a flash permission's {2}. Nothing, the way being unusable for it, where
--- the candidate is already an alternative cost, a keyword's or an effect's
--- grant (Warped Space's {0}), since only one applies to a spell (CR 118.9a),
--- or where `allowed` refuses the spell that cost makes (CR 601.2e): its X
+-- `alternative`. Its own cost where the way offers none. Otherwise
+-- Cost.overPrinted's: Eaten Alive's {3}{B}, a waterbend {X}, a flash
+-- permission's {2} kept. Nothing, the way being unusable for it, where
+-- Cost.overPrinted refuses the candidate, or where `allowed` refuses the
+-- spell that cost makes (CR 601.2e): its X
 -- fixed at 0 by CR 107.3b is below Mind Grind's floor or leaves Mind Spring
 -- even under Void Winnower. Zaffai and the Tempests' scenarios prove the
 -- latter, "warped-space-adds-no-second-alternative-cost-to-a-valgavoth-cast"
@@ -3864,12 +3860,7 @@ underAlternative allowed face alternative candidate =
    in case alternative of
         Nothing -> Just cost
         Just paid -> do
-          Monad.guard (Maybe.isNothing (CandidateCost.keyword candidate) && Maybe.isNothing (CandidateCost.granted candidate))
-          added <- case (Face.manaCost face, Cost.Type.mana cost) of
-            (Nothing, Nothing) -> Just []
-            (Just (ManaCost.MkManaCost printed), Just (ManaCost.MkManaCost symbols)) -> List.stripPrefix printed symbols
-            _ -> Nothing
-          let laid = Cost.plus (Cost.paidInstead paid face cost) (Cost.Type.MkCost (Just (ManaCost.MkManaCost added)) [])
+          laid <- Cost.overPrinted paid face candidate
           Monad.guard (allowed candidate {CandidateCost.cost = laid})
           pure laid
 

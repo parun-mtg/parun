@@ -609,7 +609,10 @@ withOptionalAdditions pid oid gs candidate =
 -- 109.5's "you". A free one widens the candidate's window in place; one naming
 -- an additional cost, mana or a behold, offers the candidate once more with that cost added (CR
 -- 601.2f) and the window carried, so it is paid only by a cast that uses the
--- permission. Offered at sorcery timing too, since CR 702.8a's window is any
+-- permission. One naming an alternative cost does so with that cost paid
+-- rather than the printed one (CR 118.9, overPrinted), and only for the printed
+-- candidate: the scenarios qasali-ambusher-* prove it. Offered at sorcery
+-- timing too, since CR 702.8a's window is any
 -- time its caster could cast an instant, which CR 117.1a's "any time they have
 -- priority" includes; the scenario
 -- harbinger-of-the-tides-cast-in-a-main-phase-may-pay-two-more proves it. The
@@ -637,10 +640,10 @@ withFlashPermission projected pid oid face gs =
       board = Game.withoutBeingCast gs
       holds = ActivationRestriction.onlyIfHolds pid oid (if manaHasVariable (Cost.MkCost (Face.manaCost face) []) then board {GameState.objects = Map.adjust atZero oid (GameState.objects board)} else board)
       permitted = do
-        CastingPermission.CastAsThoughItHadFlash condition additional components arms <- permissionsOf projected oid face gs
+        CastingPermission.CastAsThoughItHadFlash condition additional components arms alternative <- permissionsOf projected oid face gs
         Monad.guard (all holds condition)
-        pure (((additional, components), arms), condition)
-      unpaid = ((Nothing, []), Nothing)
+        pure (((additional, components), arms, alternative), condition)
+      unpaid = ((Nothing, []), Nothing, Nothing)
       -- An absent mana part adds {0}, not CR 118.6's unpayable Nothing.
       addition (additional, components) cost = plus cost Cost.MkCost {Cost.mana = Just (Maybe.fromMaybe (ManaCost.MkManaCost []) additional), Cost.components = components}
    in \candidate ->
@@ -649,16 +652,33 @@ withFlashPermission projected pid oid face gs =
           candidate
           (fmap snd (filter (\(route, _) -> route == unpaid) permitted))
           : do
-            ((additional, arms), condition) <- permitted
-            Monad.guard ((additional, arms) /= unpaid)
+            (route@(additional, arms, alternative), condition) <- permitted
+            Monad.guard (route /= unpaid)
+            priced <- maybe (pure (CandidateCost.cost candidate)) (\paid -> Maybe.maybeToList (overPrinted paid face candidate)) alternative
             pure
               ( CandidateCost.widened
                   condition
                   candidate
-                    { CandidateCost.cost = addition additional (CandidateCost.cost candidate),
+                    { CandidateCost.cost = addition additional priced,
                       CandidateCost.arms = arms
                     }
               )
+
+-- CR 118.9 / 118.9a / 118.9d: `candidate`'s cost with `alternative` paid
+-- rather than its printed share, every additional cost kept, where the
+-- candidate is the printed cost (no keyword's, its mana the face's own followed
+-- by any additional mana `plus` appended). Nothing where it is already an
+-- alternative cost, a keyword's or an effect's grant (Warped Space's {0}),
+-- since only one applies to a spell (CR 118.9a).
+overPrinted :: PermissionCost.PermissionCost -> Face.Face card -> CandidateCost.CandidateCost -> Maybe (Cost.Cost Keyword.Type.Keyword)
+overPrinted alternative face candidate = do
+  let cost = CandidateCost.cost candidate
+  Monad.guard (Maybe.isNothing (CandidateCost.keyword candidate) && Maybe.isNothing (CandidateCost.granted candidate))
+  added <- case (Face.manaCost face, Cost.mana cost) of
+    (Nothing, Nothing) -> Just []
+    (Just (ManaCost.MkManaCost printed), Just (ManaCost.MkManaCost symbols)) -> List.stripPrefix printed symbols
+    _ -> Nothing
+  pure (plus (paidInstead alternative face cost) (Cost.MkCost (Just (ManaCost.MkManaCost added)) []))
 
 -- CR 702.170d: may this player cast this PLOTTED card? Four conjuncts, and the
 -- rule states each of them:
