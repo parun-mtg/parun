@@ -1,0 +1,236 @@
+{
+ "description": "CR 603.2, 603.6a, 611.2a: Glaze Fiend's trigger on another artifact entering under its controller's control gives it +2/+2 until end of turn",
+ "note": "The Fiend is an artifact itself, and its own entering triggers nothing. An Ornithopter entering then takes the 0/1 to 2/3; a Grizzly Bears, not an artifact, adds nothing. In bob's turn it is 0/1 again.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Swamp",
+      "label": "s1"
+     },
+     {
+      "card": "Wastes",
+      "label": "w1"
+     },
+     {
+      "card": "Forest",
+      "label": "f1"
+     },
+     {
+      "card": "Forest",
+      "label": "f2"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Glaze Fiend",
+      "label": "gfh"
+     },
+     {
+      "card": "Ornithopter",
+      "label": "thopter"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$gfh",
+     "mana": [
+      "$s1",
+      "$w1",
+      null
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Stack",
+     "is": []
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "Glaze Fiend",
+     "power": 0,
+     "toughness": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$thopter",
+     "mana": []
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "Glaze Fiend",
+     "power": 2,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$bears",
+     "mana": [
+      "$f1",
+      "$f2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Stack",
+     "is": []
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "Glaze Fiend",
+     "power": 2,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "PowerToughness": {
+     "object": "Glaze Fiend",
+     "power": 0,
+     "toughness": 1
+    }
+   }
+  }
+ ]
+}

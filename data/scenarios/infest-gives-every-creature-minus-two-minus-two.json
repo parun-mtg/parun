@@ -1,0 +1,191 @@
+{
+ "description": "CR 611.2c, 704.5f: Infest gives all creatures -2/-2 until end of turn",
+ "note": "Both players' Grizzly Bears die; alice's Hill Giant and bob's Craw Wurm survive as 1/1 and 4/2, and in bob's turn the Wurm is 6/4.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "ab"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     },
+     {
+      "card": "Swamp",
+      "label": "s1"
+     },
+     {
+      "card": "Swamp",
+      "label": "s2"
+     },
+     {
+      "card": "Swamp",
+      "label": "s3"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Infest",
+      "label": "inf"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bb"
+     },
+     {
+      "card": "Craw Wurm",
+      "label": "wurm"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$inf",
+     "mana": [
+      "$s1",
+      "$s2",
+      "$s3"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$giant",
+     "power": 1,
+     "toughness": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$wurm",
+     "power": 4,
+     "toughness": 2
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "PowerToughness": {
+     "object": "$wurm",
+     "power": 6,
+     "toughness": 4
+    }
+   }
+  }
+ ]
+}

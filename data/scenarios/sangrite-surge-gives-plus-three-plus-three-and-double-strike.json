@@ -1,0 +1,188 @@
+{
+ "description": "CR 611.2a, 702.4b, 510.4: Sangrite Surge gives target creature +3/+3 and double strike until end of turn",
+ "note": "Alice's Grizzly Bears becomes 5/5 with double strike and, unblocked, deals 5 in each damage step: bob, whose Hill Giant is tapped, goes to 10.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears",
+      "ready": true
+     },
+     {
+      "card": "Mountain",
+      "label": "m1"
+     },
+     {
+      "card": "Mountain",
+      "label": "m2"
+     },
+     {
+      "card": "Mountain",
+      "label": "m3"
+     },
+     {
+      "card": "Mountain",
+      "label": "m4"
+     },
+     {
+      "card": "Forest",
+      "label": "f1"
+     },
+     {
+      "card": "Forest",
+      "label": "f2"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Sangrite Surge",
+      "label": "ss"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "tapped": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$ss",
+     "mana": [
+      "$m1",
+      "$m2",
+      "$m3",
+      "$m4",
+      "$f1",
+      "$f2"
+     ],
+     "targets": [
+      "$bears"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$bears",
+     "power": 5,
+     "toughness": 5
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$bears",
+     "keyword": {
+      "type": "DoubleStrike"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$bears"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 10
+    }
+   }
+  }
+ ]
+}

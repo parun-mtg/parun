@@ -1,0 +1,184 @@
+{
+ "description": "CR 702.84a, 603.6a, 611.2c: Scourge Devil's unearth {2}{R} returns it, and its entering trigger gives creatures you control +1/+0 until end of turn",
+ "note": "Unearthed from alice's graveyard, the Devil is 4/3 and her Grizzly Bears 3/2; bob's Hill Giant is untouched. At the end step the Devil is exiled.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     },
+     {
+      "card": "Mountain",
+      "label": "m1"
+     },
+     {
+      "card": "Wastes",
+      "label": "w1"
+     },
+     {
+      "card": "Wastes",
+      "label": "w2"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Scourge Devil",
+      "label": "sd"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$sd",
+     "mana": [
+      "$m1",
+      "$w1",
+      "$w2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "Scourge Devil",
+     "power": 4,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$bears",
+     "power": 3,
+     "toughness": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$giant",
+     "power": 3,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": []
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Exile",
+     "card": "Scourge Devil",
+     "count": 1
+    }
+   }
+  }
+ ]
+}

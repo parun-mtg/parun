@@ -1,0 +1,145 @@
+{
+ "description": "CR 106.1, 605.1a: Druid of the Anima's mana ability adds one mana of the colour its controller chooses among red, green and white",
+ "note": "Alice picks green, the middle option, so the engine's first-option fallback cannot pass for her choice; the pool then holds that one mana alone.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Druid of the Anima",
+      "label": "dr",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $dr",
+     "yields": [
+      [
+       {
+        "manaType": {
+         "type": "Colored",
+         "value": "Green"
+        },
+        "tags": [
+         {
+          "CardType": "Creature"
+         }
+        ],
+        "retention": "Ordinary",
+        "restriction": null,
+        "rider": null,
+        "sourceChoices": null
+       }
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "ManaPool",
+     "is": [
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Green"
+       },
+       "tags": [
+        {
+         "CardType": "Creature"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      }
+     ],
+     "player": "alice"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$dr",
+     "tapped": true
+    }
+   }
+  }
+ ]
+}

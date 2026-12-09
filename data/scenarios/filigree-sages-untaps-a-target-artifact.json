@@ -1,0 +1,162 @@
+{
+ "description": "CR 602.2, 701.26b: Filigree Sages's {2}{U} untaps target artifact",
+ "note": "Targeting the tapped Grizzly Bears is refused; the tapped Mind Stone untaps.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Filigree Sages",
+      "label": "fs"
+     },
+     {
+      "card": "Mind Stone",
+      "label": "stone",
+      "tapped": true
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears",
+      "tapped": true
+     },
+     {
+      "card": "Island",
+      "label": "i1"
+     },
+     {
+      "card": "Wastes",
+      "label": "w1"
+     },
+     {
+      "card": "Wastes",
+      "label": "w2"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Activate": {
+     "object": "$fs",
+     "mana": [
+      "$i1",
+      "$w1",
+      "$w2"
+     ],
+     "targets": [
+      "$bears"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$fs",
+     "mana": [
+      "$i1",
+      "$w1",
+      "$w2"
+     ],
+     "targets": [
+      "$stone"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$stone",
+     "tapped": false
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$bears",
+     "tapped": true
+    }
+   }
+  }
+ ]
+}

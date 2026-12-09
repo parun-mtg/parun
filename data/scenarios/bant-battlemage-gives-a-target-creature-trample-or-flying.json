@@ -1,0 +1,211 @@
+{
+ "description": "CR 602.2, 611.2a, 702.19b, 702.9b: Bant Battlemage's {G}, {T} gives target creature trample and its {U}, {T} gives target creature flying, until end of turn",
+ "note": "Two Battlemages each use a different ability on alice's Grizzly Bears, which ends the turn with one trample and one flying; in bob's turn it has neither.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Bant Battlemage",
+      "label": "b1",
+      "ready": true
+     },
+     {
+      "card": "Bant Battlemage",
+      "label": "b2",
+      "ready": true
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     },
+     {
+      "card": "Forest",
+      "label": "f1"
+     },
+     {
+      "card": "Island",
+      "label": "i1"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$b1",
+     "mana": [
+      "$f1",
+      null
+     ],
+     "ability": 0,
+     "targets": [
+      "$bears"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$b2",
+     "mana": [
+      "$i1"
+     ],
+     "ability": 1,
+     "targets": [
+      "$bears"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$bears",
+     "keyword": {
+      "type": "Trample"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$bears",
+     "keyword": {
+      "type": "Flying"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$b1",
+     "keyword": {
+      "type": "Flying"
+     },
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Keywords": {
+     "object": "$bears",
+     "keyword": {
+      "type": "Trample"
+     },
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Keywords": {
+     "object": "$bears",
+     "keyword": {
+      "type": "Flying"
+     },
+     "count": 0
+    }
+   }
+  }
+ ]
+}

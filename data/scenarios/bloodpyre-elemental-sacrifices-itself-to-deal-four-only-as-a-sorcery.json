@@ -1,0 +1,140 @@
+{
+ "description": "CR 602.5d, 701.21a: Bloodpyre Elemental's sacrifice deals 4 damage to target creature, activated only as a sorcery",
+ "note": "The activation is refused in alice's beginning of combat with an empty stack, then taken in her main phase: the Craw Wurm (6/4) dies and the Elemental is in the graveyard.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Bloodpyre Elemental",
+      "label": "bpe"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Craw Wurm",
+      "label": "wurm"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "BeginningOfCombat",
+   "player": "alice",
+   "refuse": {
+    "Activate": {
+     "object": "$bpe",
+     "targets": [
+      "$wurm"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$bpe",
+     "targets": [
+      "$wurm"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Craw Wurm",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Bloodpyre Elemental",
+     "count": 1
+    }
+   }
+  }
+ ]
+}

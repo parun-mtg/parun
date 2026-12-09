@@ -1,0 +1,163 @@
+{
+ "description": "CR 602.2, 118.3, 121.1: Etherium Astrolabe's {B}, {T}, sacrifice an artifact draws a card",
+ "note": "With {B} floating, offering her Swamp (not an artifact) is refused; alice sacrifices her Ornithopter, not the Astrolabe, and draws the Forest on top of her library.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Etherium Astrolabe",
+      "label": "ea"
+     },
+     {
+      "card": "Ornithopter",
+      "label": "thopter"
+     },
+     {
+      "card": "Swamp",
+      "label": "s9",
+      "tapped": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Forest"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     }
+    ],
+    "manaPool": "B"
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$ea",
+     "costOrder": [
+      0,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Answer": {
+     "prompt": "ChooseSacrifices",
+     "with": [
+      "$s9"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseSacrifices",
+     "with": [
+      "$thopter"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Forest",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Ornithopter",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$ea",
+     "tapped": true
+    }
+   }
+  }
+ ]
+}
