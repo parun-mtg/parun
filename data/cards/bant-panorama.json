@@ -1,1 +1,122 @@
-{"faces":[{"name":"Bant Panorama","oracleText":"{T}: Add {C}.\n{1}, {T}, Sacrifice this land: Search your library for a basic Forest, Plains, or Island card, put it onto the battlefield tapped, then shuffle.","typeLine":{"types":["Land"]},"activatedAbilities":[{"cost":{"mana":[],"components":[{"type":"TapThis"}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"AddMana","value":{"production":{"type":"OfType","value":{"type":"Colorless"}}}}]}]}]}},{"cost":{"mana":[{"type":"Generic","value":1}],"components":[{"type":"TapThis"},{"type":"SacrificeThis"}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Search","value":{"searcher":{"type":"Relative","value":"You"},"owner":{"type":"Relative","value":"You"},"quantity":{"type":"Literal","value":1},"filter":{"type":"And","value":[{"type":"HasSupertype","value":"Basic"},{"type":"Or","value":[{"type":"HasSubtype","value":"Forest"},{"type":"HasSubtype","value":"Plains"},{"type":"HasSubtype","value":"Island"}]}]},"destination":"BattlefieldTapped"}}]}]}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "AddMana",
+                        "value": {
+                          "production": {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colorless"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              },
+              {
+                "type": "SacrificeThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 1
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Search",
+                        "value": {
+                          "destination": "BattlefieldTapped",
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasSupertype",
+                                "value": "Basic"
+                              },
+                              {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasSubtype",
+                                    "value": "Forest"
+                                  },
+                                  {
+                                    "type": "HasSubtype",
+                                    "value": "Plains"
+                                  },
+                                  {
+                                    "type": "HasSubtype",
+                                    "value": "Island"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "owner": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "searcher": {
+                            "type": "Relative",
+                            "value": "You"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "name": "Bant Panorama",
+      "oracleText": "{T}: Add {C}.\n{1}, {T}, Sacrifice this land: Search your library for a basic Forest, Plains, or Island card, put it onto the battlefield tapped, then shuffle.",
+      "typeLine": {
+        "types": [
+          "Land"
+        ]
+      }
+    }
+  ]
+}

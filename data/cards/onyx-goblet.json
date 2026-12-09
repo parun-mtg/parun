@@ -1,1 +1,70 @@
-{"faces":[{"name":"Onyx Goblet","oracleText":"{T}: Target player loses 1 life.","typeLine":{"types":["Artifact"]},"manaCost":[{"type":"Generic","value":2},{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"activatedAbilities":[{"cost":{"mana":[],"components":[{"type":"TapThis"}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"LoseLife","value":{"player":{"type":"InSlot","value":"target"},"quantity":{"type":"Literal","value":1}}}]}],"targetSlots":{"target":{"pool":{"type":"Players"}}}}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "LoseLife",
+                        "value": {
+                          "player": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "pool": {
+                      "type": "Players"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Onyx Goblet",
+      "oracleText": "{T}: Target player loses 1 life.",
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

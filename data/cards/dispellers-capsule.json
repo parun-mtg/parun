@@ -1,1 +1,91 @@
-{"faces":[{"name":"Dispeller's Capsule","oracleText":"{2}{W}, {T}, Sacrifice this artifact: Destroy target artifact or enchantment.","typeLine":{"types":["Artifact"]},"manaCost":[{"type":"OfType","value":{"type":"Colored","value":"White"}}],"activatedAbilities":[{"cost":{"mana":[{"type":"Generic","value":2},{"type":"OfType","value":{"type":"Colored","value":"White"}}],"components":[{"type":"TapThis"},{"type":"SacrificeThis"}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Destroy","value":{"ref":{"type":"InSlot","value":"target"},"regenerability":"Regenerable"}}]}],"targetSlots":{"target":{"pool":{"type":"Permanents"},"filter":{"type":"Or","value":[{"type":"HasCardType","value":"Artifact"},{"type":"HasCardType","value":"Enchantment"}]}}}}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              },
+              {
+                "type": "SacrificeThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 2
+              },
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "White"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Destroy",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "regenerability": "Regenerable"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Artifact"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Enchantment"
+                        }
+                      ]
+                    },
+                    "pool": {
+                      "type": "Permanents"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Dispeller's Capsule",
+      "oracleText": "{2}{W}, {T}, Sacrifice this artifact: Destroy target artifact or enchantment.",
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

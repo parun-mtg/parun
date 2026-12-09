@@ -1,1 +1,89 @@
-{"faces":[{"name":"Etherium Astrolabe","oracleText":"Flash\n{B}, {T}, Sacrifice an artifact: Draw a card.","typeLine":{"types":["Artifact"]},"manaCost":[{"type":"Generic","value":2},{"type":"OfType","value":{"type":"Colored","value":"Blue"}}],"keywords":[{"type":"Flash"}],"activatedAbilities":[{"cost":{"mana":[{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"components":[{"type":"TapThis"},{"type":"Sacrifice","value":{"count":{"type":"Fixed","value":1},"whichPermanents":{"type":"HasCardType","value":"Artifact"}}}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Draw","value":{"player":{"type":"Relative","value":"You"},"quantity":{"type":"Literal","value":1}}}]}]}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              },
+              {
+                "type": "Sacrifice",
+                "value": {
+                  "count": {
+                    "type": "Fixed",
+                    "value": 1
+                  },
+                  "whichPermanents": {
+                    "type": "HasCardType",
+                    "value": "Artifact"
+                  }
+                }
+              }
+            ],
+            "mana": [
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Black"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "keywords": [
+        {
+          "type": "Flash"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Etherium Astrolabe",
+      "oracleText": "Flash\n{B}, {T}, Sacrifice an artifact: Draw a card.",
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

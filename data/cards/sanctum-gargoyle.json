@@ -1,1 +1,93 @@
-{"faces":[{"name":"Sanctum Gargoyle","oracleText":"Flying\nWhen this creature enters, you may return target artifact card from your graveyard to your hand.","typeLine":{"types":["Artifact","Creature"],"subtypes":["Gargoyle"]},"manaCost":[{"type":"Generic","value":3},{"type":"OfType","value":{"type":"Colored","value":"White"}}],"power":{"type":"Literal","value":2},"toughness":{"type":"Literal","value":3},"keywords":[{"type":"Flying"}],"triggeredAbilities":[{"condition":{"type":"Enters","value":{}},"modal":{"modes":[{"clauses":[{"effects":[{"type":"MoveToZone","value":{"ref":{"type":"InSlot","value":"target"},"zone":"Hand"}}],"optionality":{"type":"Optional"}}],"targetSlots":{"target":{"pool":{"type":"CardsInGraveyard","value":{"type":"Scoped","value":{"type":"You"}}},"filter":{"type":"HasCardType","value":"Artifact"}}}}]}}]}]}
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Flying"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Sanctum Gargoyle",
+      "oracleText": "Flying\nWhen this creature enters, you may return target artifact card from your graveyard to your hand.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "zone": "Hand"
+                        }
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "HasCardType",
+                      "value": "Artifact"
+                    },
+                    "pool": {
+                      "type": "CardsInGraveyard",
+                      "value": {
+                        "type": "Scoped",
+                        "value": {
+                          "type": "You"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Gargoyle"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

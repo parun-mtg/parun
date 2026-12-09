@@ -1,1 +1,88 @@
-{"faces":[{"name":"Filigree Sages","oracleText":"{2}{U}: Untap target artifact.","typeLine":{"types":["Artifact","Creature"],"subtypes":["Vedalken","Wizard"]},"manaCost":[{"type":"Generic","value":3},{"type":"OfType","value":{"type":"Colored","value":"Blue"}}],"power":{"type":"Literal","value":2},"toughness":{"type":"Literal","value":3},"activatedAbilities":[{"cost":{"mana":[{"type":"Generic","value":2},{"type":"OfType","value":{"type":"Colored","value":"Blue"}}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Untap","value":{"type":"InSlot","value":"target"}}]}],"targetSlots":{"target":{"pool":{"type":"Permanents"},"filter":{"type":"HasCardType","value":"Artifact"}}}}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 2
+              },
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Blue"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Untap",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "target"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "HasCardType",
+                      "value": "Artifact"
+                    },
+                    "pool": {
+                      "type": "Permanents"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Filigree Sages",
+      "oracleText": "{2}{U}: Untap target artifact.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Vedalken",
+          "Wizard"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -1,1 +1,84 @@
-{"faces":[{"name":"Memory Erosion","oracleText":"Whenever an opponent casts a spell, that player mills two cards.","typeLine":{"types":["Enchantment"]},"manaCost":[{"type":"Generic","value":1},{"type":"OfType","value":{"type":"Colored","value":"Blue"}},{"type":"OfType","value":{"type":"Colored","value":"Blue"}}],"triggeredAbilities":[{"condition":{"type":"SpellCast","value":{"spell":{"type":"Matching","value":{"type":"HeldBy","value":{"holder":"Controller","relation":"Opponent"}}},"scope":{"type":"PlayersTurn","value":{"type":"Relative","value":"AnyPlayer"}}}},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Mill","value":{"player":{"type":"InSlot","value":"thatPlayer"},"quantity":{"type":"Literal","value":2}}}]}]}]}}]}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Memory Erosion",
+      "oracleText": "Whenever an opponent casts a spell, that player mills two cards.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Matching",
+                "value": {
+                  "type": "HeldBy",
+                  "value": {
+                    "holder": "Controller",
+                    "relation": "Opponent"
+                  }
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Mill",
+                        "value": {
+                          "player": {
+                            "type": "InSlot",
+                            "value": "thatPlayer"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 2
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

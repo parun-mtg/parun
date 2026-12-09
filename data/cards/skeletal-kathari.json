@@ -1,1 +1,103 @@
-{"faces":[{"name":"Skeletal Kathari","oracleText":"Flying\n{B}, Sacrifice a creature: Regenerate this creature.","typeLine":{"types":["Creature"],"subtypes":["Bird","Skeleton"]},"manaCost":[{"type":"Generic","value":4},{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"power":{"type":"Literal","value":3},"toughness":{"type":"Literal","value":2},"keywords":[{"type":"Flying"}],"activatedAbilities":[{"cost":{"mana":[{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"components":[{"type":"Sacrifice","value":{"count":{"type":"Fixed","value":1},"whichPermanents":{"type":"HasCardType","value":"Creature"}}}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Replace","value":{"duration":{"type":"UntilEndOfTurn"},"uses":"Once","origin":"Other","effect":{"type":"DestructionR","value":{"rewrite":{"type":"Regenerate"}}}}}]}]}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "Sacrifice",
+                "value": {
+                  "count": {
+                    "type": "Fixed",
+                    "value": 1
+                  },
+                  "whichPermanents": {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  }
+                }
+              }
+            ],
+            "mana": [
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Black"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Replace",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "effect": {
+                            "type": "DestructionR",
+                            "value": {
+                              "rewrite": {
+                                "type": "Regenerate"
+                              }
+                            }
+                          },
+                          "origin": "Other",
+                          "uses": "Once"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "keywords": [
+        {
+          "type": "Flying"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Skeletal Kathari",
+      "oracleText": "Flying\n{B}, Sacrifice a creature: Regenerate this creature.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "typeLine": {
+        "subtypes": [
+          "Bird",
+          "Skeleton"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
