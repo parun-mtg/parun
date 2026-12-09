@@ -305,32 +305,52 @@ arrangeArrivals = do
           ArrivalEnd.OntoGraveyard -> maybe GraveyardOrder.Indifferent Player.graveyardOrder (Map.lookup owner (GameState.players gs0)) == GraveyardOrder.Matters
     Monad.forM_ (Game.apnapOrder gs0) $ \owner -> Monad.forM_ ends $ \end -> do
       let moves = movesAt owner end
-      Monad.when (length moves >= 2 && asked owner end) $ do
-        gs <- State.get
-        let pile = case end of
-              ArrivalEnd.IntoLibrary _ -> Map.findWithDefault Seq.empty owner (GameState.library gs)
-              ArrivalEnd.OntoGraveyard -> Map.findWithDefault Seq.empty owner (GameState.graveyard gs)
-            members = Set.fromList (concatMap (Foldable.toList . Arrival.cards) moves)
-            held = fmap fst (filter (\(_, oid) -> Set.member oid members && not (Game.isToken oid gs)) (zip [0 :: Int ..] (Foldable.toList pile)))
-            -- From the arrival end inward, the prompt's reading. A library's top
-            -- is its first member; a graveyard's is its last (Game.topOfGraveyard).
-            slots = case end of
-              ArrivalEnd.IntoLibrary LibraryPosition.Top -> held
-              ArrivalEnd.IntoLibrary LibraryPosition.Bottom -> reverse held
-              ArrivalEnd.OntoGraveyard -> reverse held
-            batch = fmap (Seq.index pile) slots
-            rewrite arranged zone = List.foldl' (\acc (slot, oid) -> Seq.update slot oid acc) zone (zip slots arranged)
-        Monad.when (length batch >= 2) $ case end of
+          members = Set.fromList (concatMap (Foldable.toList . Arrival.cards) moves)
+      Monad.when (length moves >= 2 && asked owner end) $
+        case end of
+          ArrivalEnd.OntoGraveyard -> arrangeGraveyard (Just owner) owner members
           ArrivalEnd.IntoLibrary position -> do
-            answer <- Game.choose (Prompt.ArrangeLibraryArrivals (Decide.deciderFor owner gs) owner position batch)
-            State.modify' (\g -> g {GameState.library = Map.adjust (rewrite (Game.permute batch answer)) owner (GameState.library g)})
-          ArrivalEnd.OntoGraveyard -> do
-            answer <- Game.choose (Prompt.ArrangeGraveyardCards (Decide.deciderFor owner gs) owner batch)
-            case answer of
-              -- Any order will do: the batch keeps the order it moved in.
-              GraveyardArrangement.AnyOrder -> pure ()
-              GraveyardArrangement.InOrder order ->
-                State.modify' (\g -> g {GameState.graveyard = Map.adjust (rewrite (Game.permute batch order)) owner (GameState.graveyard g)})
+            gs <- State.get
+            let pile = Map.findWithDefault Seq.empty owner (GameState.library gs)
+                held = fmap fst (filter (\(_, oid) -> Set.member oid members && not (Game.isToken oid gs)) (zip [0 :: Int ..] (Foldable.toList pile)))
+                -- From the arrival end inward, the prompt's reading. A library's
+                -- top is its first member.
+                slots = case position of
+                  LibraryPosition.Top -> held
+                  LibraryPosition.Bottom -> reverse held
+                batch = fmap (Seq.index pile) slots
+                rewrite arranged zone = List.foldl' (\acc (slot, oid) -> Seq.update slot oid acc) zone (zip slots arranged)
+            Monad.when (length batch >= 2) $ do
+              answer <- Game.choose (Prompt.ArrangeLibraryArrivals (Decide.deciderFor owner gs) owner position batch)
+              State.modify' (\g -> g {GameState.library = Map.adjust (rewrite (Game.permute batch answer)) owner (GameState.library g)})
+
+-- CR 404.2 / 404.3: `decider` puts the cards among `members` back into
+-- `owner`'s graveyard at the slots they hold, in an order they state from the
+-- top down (Prompt.ArrangeGraveyardCards, whose AnyOrder keeps the order they
+-- lie in); Nothing for a random order nobody states (Prompt.Shuffle). A
+-- rewrite and no zone change, so CR 400.7 mints no new incarnation. Only CARDS
+-- are arranged (CR 404.3's "two or more cards"): a token keeps its slot. Asked
+-- at two or more, as Parun.Engine.Resolve.Common.arrangeInLibrary is. The
+-- owner's Parun.Types.GraveyardOrder gates only arrangeArrivals' CR 404.3
+-- batches, not an instruction to reorder.
+--
+-- arrangeArrivals' graveyard batches and Effect.Arrange's graveyard (Fossil
+-- Find, Search for Survivors) both come here; their scenarios prove it.
+arrangeGraveyard :: Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
+arrangeGraveyard decider owner members = do
+  gs <- State.get
+  let pile = Map.findWithDefault Seq.empty owner (GameState.graveyard gs)
+      -- A graveyard's top is its last member (Game.topOfGraveyard).
+      slots = reverse (fmap fst (filter (\(_, oid) -> Set.member oid members && not (Game.isToken oid gs)) (zip [0 :: Int ..] (Foldable.toList pile))))
+      batch = fmap (Seq.index pile) slots
+      rewrite arranged = State.modify' (\g -> g {GameState.graveyard = Map.adjust (\zone -> List.foldl' (\acc (slot, oid) -> Seq.update slot oid acc) zone (zip slots arranged)) owner (GameState.graveyard g)})
+  Monad.when (length batch >= 2) $ case decider of
+    Just pid -> do
+      answer <- Game.choose (Prompt.ArrangeGraveyardCards (Decide.deciderFor pid gs) pid batch)
+      case answer of
+        GraveyardArrangement.AnyOrder -> pure ()
+        GraveyardArrangement.InOrder order -> rewrite (Game.permute batch order)
+    Nothing -> rewrite . Game.honourShuffle batch =<< Game.ask (Prompt.Shuffle batch)
 
 -- CR 401.4 / 404.3's record: inside an arrivingTogether scope, note a move to
 -- an end of `owner`'s library or onto their graveyard. Outside one the move is

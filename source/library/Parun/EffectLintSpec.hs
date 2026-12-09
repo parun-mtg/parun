@@ -2898,6 +2898,25 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (any (any (any (Maybe.isJust . shuffledInto) . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a shuffled pile"
     Spec.assertBool s (offends doctored) "a shuffled pile into a library is rejected"
     Spec.assertEqWith s "no shuffled pile into a library" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: a stated end on an Arrange of graveyard cards, which
+  -- Parun.Engine.Event.Record.arrangeGraveyard has no reading of. Fossil Find
+  -- keeps the sweep from being vacuous and, doctored, is the rejecting side.
+  Spec.it s "no Arrange of graveyard cards states an end" $ do
+    let ofGraveyard effect = case effect of
+          Effect.Arrange arrangement -> case Arrange.ref arrangement of
+            ObjectRef.EachCardInGraveyard {} -> Just arrangement
+            ObjectRef.ChosenCardInGraveyard {} -> Just arrangement
+            ObjectRef.RandomCardInGraveyard {} -> Just arrangement
+            ObjectRef.TopOfGraveyard {} -> Just arrangement
+            _ -> Nothing
+          _ -> Nothing
+        offends arrangement = Maybe.isJust (Arrange.end arrangement)
+        arrangements surveyed = concatMap (Maybe.mapMaybe ofGraveyard . CardSpec.surveyedResolutionEffects) (snd surveyed)
+        offenders = fmap fst (filter (any offends . arrangements) pool)
+        fossilFind = concatMap arrangements (filter ((== CardName.MkCardName (Text.pack "Fossil Find")) . S.nameOf . Printing.card . fst) pool)
+    Spec.assertEqWith s "Fossil Find arranges its graveyard with no end" (fmap offends fossilFind) [False]
+    Spec.assertEqWith s "a doctored end is rejected" (fmap (\a -> offends a {Arrange.end = Just LibraryPosition.Top}) fossilFind) [True]
+    Spec.assertEqWith s "no Arrange of graveyard cards states an end" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: a sacrifice trigger narrowed to SacrificeCause.Ordinary, and a
   -- card-written SacrificeAnyNumber under SacrificeCause.Devour, which only
   -- Parun.Engine.Keyword's CR 702.82a row may carry (CR 702.82b). The printed

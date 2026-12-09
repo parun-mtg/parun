@@ -1804,12 +1804,16 @@ arrange resolving source controller legal chosen (Arrange.MkArrange ref chooser 
   let piles = ListUtils.nubOrd (Maybe.mapMaybe (\x -> Common.pileOf x gs) named)
       -- CR 404.2: a graveyard's order changes only where an effect says so,
       -- Fossil Find's "reorder your graveyard as you choose".
+      --
+      -- Unprinted: a stated end over graveyard cards, which the graveyard
+      -- rewrite ignores; Parun.EffectLintSpec's "no Arrange of graveyard cards
+      -- states an end" keeps it out of card data.
       graveyards = filter (\pid -> any (\x -> fmap (\obj -> (Object.zone obj, Object.owner obj)) (Game.lookupObject x gs) == Just (Zone.Graveyard, pid)) named) (Game.apnapOrder gs)
   -- APNAP (CR 101.4) for a reference that could name two seats' cards at once;
   -- each pile is rewritten before the next is asked.
   Monad.forM_ arrangers $ \arranger -> do
     Monad.mapM_ (Common.arrangeInLibrary arranger named end) (List.sortOn (\(_, holder) -> List.elemIndex holder (Game.apnapOrder gs)) piles)
-    Monad.mapM_ (Common.arrangeInGraveyard arranger named) graveyards
+    Monad.mapM_ (\owner -> Event.arrangeGraveyard arranger owner (Set.fromList named)) graveyards
   Common.bindObjects resolving slot named
 
 scry :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()

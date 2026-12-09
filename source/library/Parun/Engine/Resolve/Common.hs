@@ -174,7 +174,6 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.History as History
@@ -5082,35 +5081,6 @@ arrangeInLibrary arranger cards end (deck, holder) = do
         Nothing -> Event.reorderLibrary holder moving order
         Just kind -> Game.overSideDecks kind (Map.insert holder (Seq.fromList order))
   Monad.when (length moving > (if Maybe.isJust end then 0 else 1)) (State.modify' write)
-
--- CR 404.2: `arranger` puts the cards `cards` names back into `owner`'s
--- graveyard at the slots they hold, in an order they state from the top down
--- (Prompt.ArrangeGraveyardCards); Nothing for a random order nobody states.
--- A rewrite and no zone change, as arrangeInLibrary's is. Asked at two or more
--- cards, as arrangeInLibrary is, and whatever the owner's
--- Parun.Types.GraveyardOrder says: that setting answers CR 404.3's batches, not
--- an instruction to reorder. The Fossil Find scenarios prove it.
---
--- Unprinted: a random order or a stated end over graveyard cards; this honours
--- the first and ignores the second (Effect.Arrange's end).
-arrangeInGraveyard :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> Game.Type.Game ()
-arrangeInGraveyard arranger cards owner = do
-  gs <- State.get
-  let pile = Map.findWithDefault Seq.empty owner (GameState.graveyard gs)
-      -- A graveyard's top is its last member (Game.topOfGraveyard).
-      slots = reverse (fmap fst (filter (\(_, oid) -> List.elem oid cards && not (Game.isToken oid gs)) (zip [0 :: Int ..] (Foldable.toList pile))))
-      batch = fmap (Seq.index pile) slots
-      ask = case arranger of
-        Just pid ->
-          let ordered answer = case answer of
-                GraveyardArrangement.AnyOrder -> batch
-                GraveyardArrangement.InOrder order -> Game.permute batch order
-           in ordered <$> Game.choose (Prompt.ArrangeGraveyardCards (Decide.deciderFor pid gs) pid batch)
-        Nothing -> Game.honourShuffle batch <$> Game.ask (Prompt.Shuffle batch)
-      rewrite arranged = List.foldl' (\acc (slot, oid) -> Seq.update slot oid acc) pile (zip slots arranged)
-  Monad.when (length batch > 1) $ do
-    arranged <- ask
-    State.modify' (\g -> g {GameState.graveyard = Map.insert owner (rewrite arranged) (GameState.graveyard g)})
 
 -- The pile a card lies in, as arrangeInLibrary names one: its owner's library,
 -- or the side deck holding it (CR 901.15c: under the single planar deck option,
