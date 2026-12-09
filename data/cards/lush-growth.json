@@ -1,0 +1,81 @@
+{
+  "faces": [
+    {
+      "enchant": [
+        {
+          "filter": {
+            "type": "HasCardType",
+            "value": "Land"
+          },
+          "pool": {
+            "type": "Permanents"
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Lush Growth",
+      "oracleText": "Enchant land\nEnchanted land is a Mountain, Forest, and Plains.",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasCardType",
+                  "value": "Land"
+                },
+                {
+                  "type": "HasAttached",
+                  "value": {
+                    "type": "IsSource"
+                  }
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "LandSubtype",
+              "value": {
+                "mode": "Replace",
+                "subtype": "Mountain"
+              }
+            },
+            {
+              "type": "LandSubtype",
+              "value": {
+                "mode": "InAddition",
+                "subtype": "Forest"
+              }
+            },
+            {
+              "type": "LandSubtype",
+              "value": {
+                "mode": "InAddition",
+                "subtype": "Plains"
+              }
+            }
+          ]
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Aura"
+        ],
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
