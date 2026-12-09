@@ -61,6 +61,12 @@ hook ormolu {
     files *.hs
 }
 
+hook windows_names {
+    command "script/check-windows-names.sh" {
+    }
+    files *
+}
+
 lint_rules {
     - check_broken_symlinks
     - check_case_conflict

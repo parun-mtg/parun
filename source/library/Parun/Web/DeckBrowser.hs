@@ -20,6 +20,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
+import qualified Parun.Decks as Decks
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -250,12 +251,13 @@ nameProblems names typed =
 
 -- | A precon's set, by its code, and a deck's own name, the one its header
 -- gives (`titles`), else its file's: "sets/m12/entangling-webs" is set "M12",
--- deck "Entangling Webs"; "pauper/rakdos-madness" has no set.
+-- deck "Entangling Webs"; "sets/con_/all" is set "CON" (Parun.Decks.setCode);
+-- "pauper/rakdos-madness" has no set.
 describe :: Map.Map Text.Text Text.Text -> Text.Text -> (Maybe Text.Text, Text.Text)
 describe named name =
   let parts = Text.Extra.splitOn (pure '/') name
       group = case parts of
-        [top, code, _] | top == Text.pack "sets" -> Just (Text.toUpper code)
+        [top, code, _] | top == Text.pack "sets" -> Just (Text.toUpper (Decks.setCode code))
         _ -> Nothing
       leaf = Maybe.fromMaybe name (Maybe.listToMaybe (reverse parts))
    in (group, Map.findWithDefault (titled leaf) name named)

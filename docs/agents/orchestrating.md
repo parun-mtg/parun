@@ -16,7 +16,8 @@ from its body alone, and one PR closing it. GitHub is the only progress record:
 open and closed sub-issues, their blocked-by links and the tracker's census
 snapshot. No unit edits a file another unit of the set also edits for
 bookkeeping: the set's doc, `docs/sets/<set>.md`, is written once, by the
-finish unit.
+finish unit. `<set>` is the code in lower case, plus `_` where Windows reserves
+it as a device name (`con_`; `script/check-windows-names.sh`).
 
 The orchestrator dispatches a unit by applying a label to its issue,
 `claude-opus` for an Opus session or `claude-sonnet` for a Sonnet one; the

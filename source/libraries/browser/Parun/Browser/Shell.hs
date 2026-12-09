@@ -1484,7 +1484,7 @@ work shell =
                 ( do
                     path <- paths
                     Just code <- [Text.stripPrefix (Text.pack "sets/") (Lobby.deckName deckRoot path) >>= Text.stripSuffix (Text.pack "/all")]
-                    pure (code, path)
+                    pure (Decks.setCode code, path)
                 )
         sets <- DeckBrowser.releasesOf . Encoding.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
         Monad.forM_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)

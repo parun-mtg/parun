@@ -17,6 +17,9 @@ spec s = Spec.describe s "Parun.Web.DeckBrowser" $ do
     Spec.it s "names the set by its code and the deck in words" $ do
       Spec.assertEq s (DeckBrowser.describe Map.empty $ Text.pack "sets/m12/entangling-webs") (Just (Text.pack "M12"), Text.pack "Entangling Webs")
 
+    Spec.it s "names a set Windows reserves the code of by its code, not its directory" $ do
+      Spec.assertEq s (fst (DeckBrowser.describe Map.empty $ Text.pack "sets/con_/all")) (Just (Text.pack "CON"))
+
     Spec.it s "gives a saved deck and a format deck no set" $ do
       Spec.assertEqWith s "saved" (DeckBrowser.describe Map.empty saved) (Nothing, Text.pack "My Deck")
       Spec.assertEqWith s "format" (DeckBrowser.describe Map.empty pauper) (Nothing, Text.pack "Rakdos Madness")
