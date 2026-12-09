@@ -1,0 +1,110 @@
+{
+ "description": "Windwright Mage has flying as long as an artifact card is in your graveyard",
+ "note": "Bob's graveyard holds a Sol Ring, so his Mage flies; alice's graveyard holds only a Grizzly Bears, so hers does not.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Windwright Mage",
+      "label": "m1"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Grizzly Bears"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Windwright Mage",
+      "label": "m2"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Sol Ring"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$m1",
+     "keyword": {
+      "type": "Flying"
+     },
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$m2",
+     "keyword": {
+      "type": "Flying"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$m2",
+     "keyword": {
+      "type": "Lifelink"
+     },
+     "count": 1
+    }
+   }
+  }
+ ]
+}

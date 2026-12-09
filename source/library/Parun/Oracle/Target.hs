@@ -241,7 +241,9 @@ amounts context q = case q of
     -- clause returned from it (Morgue Burst).
     let carded = case fmap TargetSlot.pool (Map.lookup s (slots context)) of
           Just (Pool.CardsInGraveyard _) -> [MkAmount (EqualTo (Text.pack "that card's " <> word)) [], MkAmount (EqualTo (Text.pack "the exiled card's " <> word)) [], MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of the card returned this way")) []]
-          Just Pool.Creatures -> [MkAmount (EqualTo (Text.pack "that creature's " <> word)) []]
+          -- Free: an unqualified target takes the possessive (Soul's Grace's
+          -- "target creature's power").
+          Just Pool.Creatures -> MkAmount (EqualTo (Text.pack "that creature's " <> word)) [] : (Monad.guard (wording whose == Text.pack "target creature") *> [MkAmount (EqualTo (Text.pack "target creature's " <> word)) (mentions whose)])
           _ -> []
     [MkAmount (EqualTo (Text.pack "its " <> word)) [], MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of " <> wording whose)) (mentions whose)] <> carded
   _ -> Monad.guard (not (null (amount q))) *> [MkAmount (Stated q) []]

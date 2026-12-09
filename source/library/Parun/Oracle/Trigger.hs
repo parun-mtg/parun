@@ -718,7 +718,9 @@ counted context n comparison k = case Count.scope n of
     -- Free: "there is" or "there's" a card (First-Time Flyer).
     -- Free: "you have" them there (Oversold Cemetery).
     there <- (if number == Filter.Singular then [Text.pack "there is", Text.pack "there's"] else [Text.pack "there are"]) <> [Text.pack "you have"]
+    -- Free: the card is "in your graveyard" without "there is" (Windwright Mage).
     [there <> Text.pack " " <> before noun <> Text.pack " " <> noun <> Text.pack " " <> place]
+      <> (Monad.guard (number == Filter.Singular) *> [before noun <> Text.pack " " <> noun <> Text.pack " is " <> place])
   Scope.InZone (InZone.MkInZone Zone.Hand who)
     | Count.filter n == Filter.Type.And [] -> do
         (subject, have) <- holder context who
