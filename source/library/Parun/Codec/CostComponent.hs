@@ -94,7 +94,7 @@ codec keywordCodec =
       Arm.payload "ExileCardsTotalling" (ExileCardsTotalling.codec keywordCodec) CostComponent.ExileCardsTotalling (\x -> case x of CostComponent.ExileCardsTotalling y -> Just y; _ -> Nothing),
       Arm.payload "ExileTopFromGraveyard" (Filter.codec keywordCodec) CostComponent.ExileTopFromGraveyard (\x -> case x of CostComponent.ExileTopFromGraveyard y -> Just y; _ -> Nothing),
       Arm.payload "PutExiledIntoGraveyard" (Filter.codec keywordCodec) CostComponent.PutExiledIntoGraveyard (\x -> case x of CostComponent.PutExiledIntoGraveyard y -> Just y; _ -> Nothing),
-      Arm.payload "ExileCardsFromHand" (CardsFromHand.codec keywordCodec) CostComponent.ExileCardsFromHand (\x -> case x of CostComponent.ExileCardsFromHand y -> Just y; _ -> Nothing),
+      Arm.payload "ExileCardsFromHand" (CardsFromHand.exileCodec keywordCodec) CostComponent.ExileCardsFromHand (\x -> case x of CostComponent.ExileCardsFromHand y -> Just y; _ -> Nothing),
       Arm.payload "RevealCardsFromHand" (CardsFromHand.codec keywordCodec) CostComponent.RevealCardsFromHand (\x -> case x of CostComponent.RevealCardsFromHand y -> Just y; _ -> Nothing),
       Arm.payload "Behold" (Behold.codec keywordCodec) CostComponent.Behold (\x -> case x of CostComponent.Behold y -> Just y; _ -> Nothing),
       Arm.payload "BeholdAndExile" (Filter.codec keywordCodec) CostComponent.BeholdAndExile (\x -> case x of CostComponent.BeholdAndExile y -> Just y; _ -> Nothing),
