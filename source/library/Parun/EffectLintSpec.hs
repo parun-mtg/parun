@@ -1094,18 +1094,22 @@ riderWithoutPreventionOffends replacement = case replacement of
   ReplacementEffect.PhaseR _ -> False
 
 -- Unprinted: an optional damage row that is not a rider-less prevention, or is
--- CR 615.7's countdown. Event.apply asks the "may", but CR 615.12's inert
--- application (Step.applyInertly) and Damage.alsoDealt reach a row without going
--- through it, so a rider or a non-preventing rewrite would apply unasked; and
--- Replacement.askAllocation divides a countdown as a shield nobody may decline.
--- Battletide Alchemist is the pool's optional row.
+-- CR 615.7's countdown or a prevention removing counters. Event.apply asks the
+-- "may", but CR 615.12's inert application (Step.applyInertly) and
+-- Damage.alsoDealt reach a row without going through it, so a rider, a
+-- non-preventing rewrite or a counter removal would apply unasked; and
+-- Replacement.askAllocation divides a countdown, and Replacement.allocations a
+-- counter supply, as a shield nobody may decline. Battletide Alchemist is the
+-- pool's optional row.
 optionalDamageOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 optionalDamageOffends replacement = case replacement of
   ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders optional) ->
-    let isCountdown = case rewrite of
+    let actsUnasked = case rewrite of
           DamageRewrite.PreventNext _ -> True
+          DamageRewrite.PreventRemovingShieldCounter -> True
+          DamageRewrite.PreventRemovingCounters _ -> True
           _ -> False
-     in optional && (not (null riders) || not (preventsDamage rewrite) || isCountdown)
+     in optional && (not (null riders) || not (preventsDamage rewrite) || actsUnasked)
   _ -> False
 
 -- CR 615.1a: does this rewrite use the word "prevent"? engineMintedDamage's
@@ -4036,7 +4040,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
     Spec.assertBool s (any (any (any optionalRow . CardSpec.surveyedReplacementEffects) . snd) pool) "the pool has an optional damage row"
     Spec.assertEqWith s "and every one is a rider-less prevention" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "the lint itself catches an optional row with a rider, a rewrite that prevents nothing or a countdown" $ do
+  Spec.it s "the lint itself catches an optional row with a rider, a rewrite that prevents nothing, a countdown or a counter removal" $ do
     alchemist <- S.printingOf s registry "Battletide Alchemist"
     capridor <- S.printingOf s registry "Stormwild Capridor"
     let printed = CardSpec.cardReplacementEffects (S.combinedFace alchemist)
@@ -4044,17 +4048,16 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         withRider replacement = case replacement of
           ReplacementEffect.DamageR r -> ReplacementEffect.DamageR r {DamageR.riders = Seq.fromList capridorRiders}
           other -> other
-        doubling replacement = case replacement of
-          ReplacementEffect.DamageR r -> ReplacementEffect.DamageR r {DamageR.rewrite = DamageRewrite.Scale (Scaling.Multiply 2)}
-          other -> other
-        countdown replacement = case replacement of
-          ReplacementEffect.DamageR r -> ReplacementEffect.DamageR r {DamageR.rewrite = DamageRewrite.PreventNext 2}
+        rewritten rewrite replacement = case replacement of
+          ReplacementEffect.DamageR r -> ReplacementEffect.DamageR r {DamageR.rewrite = rewrite}
           other -> other
     Spec.assertBool s (not (null capridorRiders)) "setup: the Capridor prints a rider to move"
     Spec.assertBool s (not (any optionalDamageOffends printed)) "the real Alchemist is accepted"
     Spec.assertBool s (any (optionalDamageOffends . withRider) printed) "the same row with a rider is rejected"
-    Spec.assertBool s (any (optionalDamageOffends . doubling) printed) "the same row doubling is rejected"
-    Spec.assertBool s (any (optionalDamageOffends . countdown) printed) "and the same row as a countdown is rejected"
+    Spec.assertBool s (any (optionalDamageOffends . rewritten (DamageRewrite.Scale (Scaling.Multiply 2))) printed) "the same row doubling is rejected"
+    Spec.assertBool s (any (optionalDamageOffends . rewritten (DamageRewrite.PreventNext 2)) printed) "the same row as a countdown is rejected"
+    Spec.assertBool s (any (optionalDamageOffends . rewritten DamageRewrite.PreventRemovingShieldCounter) printed) "the same row removing a shield counter is rejected"
+    Spec.assertBool s (any (optionalDamageOffends . rewritten (DamageRewrite.PreventRemovingCounters CounterKind.PlusOnePlusOne)) printed) "and the same row removing +1/+1 counters is rejected"
   -- CR 614.1a: a token row has to DO something. See idleTokenRowOffends.
   Spec.it s "no card prints a token replacement that neither scales nor appends" $ do
     let offenders = fmap fst (filter (any (any idleTokenRowOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
