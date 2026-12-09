@@ -1,0 +1,12 @@
+{
+  "description": "CR 605.1a, 106.4: Knotvine Mystic's {1}, {T} adds {R}{G}{W}",
+  "note": "A Wastes pays the {1}; the pool then holds exactly one red, one green and one white, and the Mystic is tapped.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Knotvine Mystic", "label": "km", "ready": true}, {"card": "Wastes", "label": "w1"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "ActivateManaAbility $km", "mana": ["$w1"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Red"}, "tags": [{"CardType": "Creature"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"CardType": "Creature"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "White"}, "tags": [{"CardType": "Creature"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$km", "tapped": true}}}
+  ]
+}

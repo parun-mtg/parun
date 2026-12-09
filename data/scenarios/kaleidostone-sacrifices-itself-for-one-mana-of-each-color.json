@@ -1,0 +1,12 @@
+{
+  "description": "CR 605.1a, 106.4, 701.21a: Kaleidostone's {5}, {T}, sacrifice adds {W}{U}{B}{R}{G}",
+  "note": "Five Wastes pay the {5}; the pool then holds exactly one mana of each color, and the Kaleidostone is in alice's graveyard.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Kaleidostone", "label": "ks"}, {"card": "Wastes", "label": "w1"}, {"card": "Wastes", "label": "w2"}, {"card": "Wastes", "label": "w3"}, {"card": "Wastes", "label": "w4"}, {"card": "Wastes", "label": "w5"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "ActivateManaAbility $ks", "mana": ["$w1", "$w2", "$w3", "$w4", "$w5"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "White"}, "tags": [{"CardType": "Artifact"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Blue"}, "tags": [{"CardType": "Artifact"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Black"}, "tags": [{"CardType": "Artifact"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Red"}, "tags": [{"CardType": "Artifact"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"CardType": "Artifact"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Kaleidostone", "count": 1}}}
+  ]
+}
