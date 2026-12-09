@@ -2626,6 +2626,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Shimian Specter", 1), -- its search's filter, against its loop's member
         ("Reap Intellect", 1), -- its search's filter, against its loop's member
         ("Kotose, the Silent Spider", 1), -- its search's filter, against its exiled target
+        ("Counterbore", 1), -- its search's filter, against its countered target
         ("Legion's End", 3), -- its battlefield and graveyard exiles' objects and its hand sweep's filter
         ("Maelstrom Pulse", 1), -- its destroy's object
         ("Deputy of Detention", 1), -- its exile's object
@@ -3412,6 +3413,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Malfunction", 1), -- a CR 603.4 tap
         ("Narcolepsy", 1), -- a CR 603.4 tap in a trigger on each upkeep
         ("Curse of Chains", 1), -- a tap on each upkeep, Narcolepsy's without its condition
+        ("Biting Tether", 1), -- a counter put on each upkeep, Narcolepsy's shape
         ("Abduction", 1), -- an untap in the same entering trigger
         ("Runner's Bane", 1), -- the tap in its entering trigger
         ("Carry Away", 1), -- a CR 603.4 Effect.Unattach
