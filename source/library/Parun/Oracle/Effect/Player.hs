@@ -248,7 +248,17 @@ dealDamage context d
           recipients <-
             context : (Monad.guard itself *> [context {Target.self = Text.pack "itself"}])
           rendered <- traverse (damagePart recipients measured) groups
-          [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap fst rendered)) [] (concatMap snd rendered) Nothing False]
+          -- Free: several amounts all one count read "X damage to ... and X
+          -- damage to itself, where X is the number of ..." (Sunflare Shaman).
+          let plain = [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap fst rendered)) [] (concatMap snd rendered) Nothing False]
+              named = do
+                variable <- traverse (damagePartX recipients measured) groups
+                case variable of
+                  (_, e, _) : _ : _
+                    | all (\(_, e', _) -> e' == e) variable ->
+                        [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap (\(t, _, _) -> t) variable) <> Text.pack ", where X is " <> e) [] (concatMap (\(_, _, ms) -> ms) variable) Nothing False]
+                  _ -> []
+          plain <> named
 
 -- | Whether the reference names a group rather than one object or player:
 -- "each creature", "each player".
@@ -291,9 +301,6 @@ damagePart context measured group = case group of
           )
           <> (Monad.guard (listed == Text.pack "that player") *> [Text.pack "them"])
     let to = Text.pack "damage to " <> recipients
-        counted = case DamagePart.quantity first of
-          Quantity.Count _ -> True
-          _ -> False
     text <- case Target.reading a of
       Target.Stated q -> do
         n <- Target.amount q
@@ -306,9 +313,28 @@ damagePart context measured group = case group of
       Target.EqualTo e ->
         let later = to <> Text.pack " equal to " <> e
             before = Text.pack "damage equal to " <> e <> Text.pack " to " <> recipients
-         in if counted then [later, before] else [before, later]
+         in if counted (DamagePart.quantity first) then [later, before] else [before, later]
     [(text, concatMap Target.mentions refs <> Target.names a)]
   [] -> []
+
+-- | Whether an amount is a count of objects.
+counted :: Quantity.Quantity -> Bool
+counted q = case q of
+  Quantity.Count _ -> True
+  _ -> False
+
+-- | One group of damage parts whose amount is a count, as "X damage to
+-- ..." with the count's words, which the caller states once after every group
+-- ("where X is the number of ...").
+damagePartX :: Target.Context -> Target.Context -> [DamagePart.DamagePart] -> [(Text.Text, Text.Text, [SlotName.SlotName])]
+damagePartX context measured group = case group of
+  first : _ | counted (DamagePart.quantity first) -> do
+    a <- Target.amounts measured (DamagePart.quantity first)
+    refs <- traverse (Target.object context Target.Each . DamagePart.ref) group
+    case Target.reading a of
+      Target.EqualTo e -> [(Text.pack "X damage to " <> Prose.listing "and" (fmap Target.wording refs), e, concatMap Target.mentions refs <> Target.names a)]
+      _ -> []
+  _ -> []
 
 -- | An amount of life: "4 life", "2 life for each creature you control",
 -- "life equal to its power". Free for a count: "for each" (Fruition) or
