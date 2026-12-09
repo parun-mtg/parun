@@ -1,0 +1,96 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Sacellum Godspeaker",
+            "label": "speaker",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest3",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest4",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Craw Wurm",
+            "label": "wurm"
+          },
+          {
+            "card": "Shivan Dragon",
+            "label": "dragon"
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2a Sacellum Godspeaker does not reveal the spell being cast",
+  "note": "The board of its pair with four Forests: Godspeaker can reveal Shivan Dragon alone, since Craw Wurm is on the stack once its cast begins, so {G} plus four Forests cannot pay {4}{G}{G} and the Wurm is not offered.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $speaker",
+            "ActivateManaAbility $forest1",
+            "ActivateManaAbility $forest2",
+            "ActivateManaAbility $forest3",
+            "ActivateManaAbility $forest4"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
