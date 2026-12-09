@@ -3398,6 +3398,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's atoms are framed"
       hostOfSourceCounts
       [ ("Ray of Frost", 3), -- a CR 604.2 clause, a CR 603.4 clause and an Effect.Tap's ObjectRef
+        ("Edge of the Divinity", 2), -- a CR 604.2 clause per colour, Ray of Frost's static
+        ("Favor of the Overbeing", 2), -- Edge of the Divinity's wording
+        ("Gift of the Deity", 2), -- Edge of the Divinity's wording
         ("Oppressive Rays", 1), -- a printed player ability's own effect (Parun.PlayerEffectSpec)
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
         ("With Great Power . . .", 1), -- Pariah's wording
