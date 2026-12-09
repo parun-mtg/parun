@@ -4762,7 +4762,7 @@ payLifeForMana perform pid life manaType = do
        ) of
     [] -> pure noActivations
     source : _ -> do
-      Event.payLife (ManaAbilityPerformer.settle perform) pid life
+      _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid life
       let unit = Mana.lifeForManaUnit manaType
           added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = source, ManaAdded.mana = Set.singleton manaType, ManaAdded.cause = ManaAddedCause.SpecialAction}
       State.modify' (Event.recordEvent (GameEvent.ManaAdded added) . Mana.addMana pid [unit])
@@ -7692,7 +7692,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
             -- then CR 400.7d's record of what was spent. Event.payLife is monadic
             -- because CR 119.4's loss goes through the replacement funnel.
             State.modify' (Mana.setPool pid (Mana.Type.MkMana (withheld <> left)))
-            Event.payLife (ManaAbilityPerformer.settle perform) pid life
+            _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid life
             State.modify' (recordSpent spent)
             pure (True, extra, shutWindow {ManaWindow.spent = Mana.Type.unwrap spent})
       -- CR 400.7d's cost record for the MANA, kept where CR 107.4h's third
@@ -8583,7 +8583,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- without it, so `payComponent`'s guard is the only CR 119.4 check it gets.
   -- Parun.CastSpec's Terror of the Peaks group is the proof.
   CostComponent.PayLife amount -> paidAnnounced amount $ \n -> do
-    Event.payLife (ManaAbilityPerformer.settle perform) pid n
+    _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid n
     pure bindsNothing
   -- PayLife's arm over the live half: `announce` fixes the component first, so
   -- only one joining after it (PayLife's caveat above) is measured here. A FENCE:

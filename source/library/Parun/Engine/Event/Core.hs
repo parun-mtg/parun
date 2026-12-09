@@ -303,13 +303,14 @@ transformSource oid = do
 -- `settle` is drawSeries', for the draws Lich makes in place of the gain Strong,
 -- the Brutish Thespian makes in the payment's place.
 --
--- The loss it records is the settled one, carrying ByPayment, which is what
--- Font of Agonies counts: docs/decisions.md, "How much life a replaced payment
--- pays".
-payLife :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
+-- The loss it records and returns is the settled one, carrying ByPayment, which
+-- is what Font of Agonies counts and Plague of Vermin's "life they paid this
+-- way" reads: docs/decisions.md, "How much life a replaced payment pays".
+payLife :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
 payLife settle pid n = do
   settled <- resolveLifeLoss settle LifeLossCause.ByPayment pid n
   Life.loseLifeTotal LifeLossCause.ByPayment pid settled
+  pure settled
 
 -- The turning-over itself, once whatever allowed it has allowed it: the status
 -- write, CR 708.11's replacement loop, and CR 708.7's event, in that order and
