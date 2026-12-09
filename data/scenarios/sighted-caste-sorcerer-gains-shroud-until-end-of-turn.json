@@ -1,6 +1,6 @@
 {
  "description": "CR 602.2, 702.18a, 611.2a: Sighted-Caste Sorcerer's {U} gives it shroud until end of turn",
- "note": "Before the activation alice could target it; after it, her Shock at the Sorcerer is refused, and in bob's turn it has no shroud.",
+ "note": "After the activation alice's own Shock at the Sorcerer is refused; in bob's turn it has no shroud.",
  "board": {
   "active": "alice",
   "step": "PrecombatMain",

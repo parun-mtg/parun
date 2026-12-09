@@ -1,6 +1,6 @@
 {
  "description": "CR 611.2c, 702.18a: Tortoise Formation gives creatures you control shroud until end of turn",
- "note": "Alice's Grizzly Bears gains shroud and bob's does not, so bob's Shock can still target his own Bears.",
+ "note": "Alice's Grizzly Bears gains shroud and bob's does not; in bob's turn alice's has none.",
  "board": {
   "active": "alice",
   "step": "PrecombatMain",

@@ -1,5 +1,5 @@
 {
- "description": "CR 601.2c, 701.8a, 115.3: Violent Ultimatum destroys three target permanents",
+ "description": "CR 601.2c, 115.1, 701.8a: Violent Ultimatum destroys three target permanents",
  "note": "Bob's Grizzly Bears, Glorious Anthem and Forest are destroyed; his Hill Giant, not targeted, stays.",
  "board": {
   "active": "alice",
