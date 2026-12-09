@@ -1,11 +1,17 @@
 {
+  # ghc-int-native-nix's CI pushes its compilers here. A hit needs the exact
+  # store paths it built, so that input is taken as pinned, with no `follows`.
+  nixConfig = {
+    extra-substituters = [ "https://tfausak.cachix.org" ];
+    extra-trusted-public-keys = [
+      "tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I="
+    ];
+  };
+
   inputs = {
     cabal-gild.inputs.nixpkgs.follows = "nixpkgs";
     cabal-gild.url = "github:tfausak/cabal-gild-nix";
-    ghc-int-native-nix.inputs.ghc-wasm-meta.follows = "ghc-wasm-meta";
     ghc-int-native-nix.url = "github:tfausak/ghc-int-native-nix";
-    ghc-wasm-meta.inputs.nixpkgs.follows = "nixpkgs";
-    ghc-wasm-meta.url = "github:haskell-wasm/ghc-wasm-meta";
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   };
 
@@ -13,15 +19,13 @@
     {
       cabal-gild,
       ghc-int-native-nix,
-      ghc-wasm-meta,
       nixpkgs,
       ...
     }:
     let
+      # The systems ghc-int-native-nix builds an integer-native compiler for.
       forAllSystems = nixpkgs.lib.genAttrs [
         "aarch64-darwin"
-        "aarch64-linux"
-        "x86_64-darwin"
         "x86_64-linux"
       ];
 
@@ -142,8 +146,7 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          # Compilers with the native big-integer backend, where built.
-          native = ghc-int-native-nix.packages.${system} or { };
+          native = ghc-int-native-nix.packages.${system};
           ci = pkgs.mkShell {
             nativeBuildInputs = [
               pkgs.cabal-install
@@ -151,32 +154,19 @@
             ];
           };
 
-          # The GHC wasm backend, for the web client (#8007). The native
-          # big-integer backend keeps GMP (LGPL) out of parun.wasm;
-          # ghc-int-native-nix builds it for some systems only, and the rest
-          # fall back to ghc-wasm-meta's release flavour, which links GMP.
-          wasm =
-            let
-              meta = ghc-wasm-meta.packages.${system};
-              hasNative = native ? wasm32-wasi-ghc-native-9_10;
-            in
-            pkgs.mkShell {
-              # The WASI imports a page gives the module; script/build-web.sh
-              # copies it into the site.
-              BROWSER_WASI_SHIM = pkgs.fetchzip {
-                url = "https://registry.npmjs.org/@bjorn3/browser_wasi_shim/-/browser_wasi_shim-0.4.2.tgz";
-                hash = "sha256-lfKZk1ZFchBCqon+Pr+PoT1Kb6Hq8O+0NKsalWEfCnI=";
-              };
-
-              nativeBuildInputs = [
-                meta.binaryen
-                meta.nodejs
-                meta.wasi-sdk
-                (if hasNative then native.wasm32-wasi-cabal-native-9_10 else meta.wasm32-wasi-cabal-9_10)
-                (if hasNative then native.wasm32-wasi-ghc-native-9_10 else meta.wasm32-wasi-ghc-9_10)
-                meta.wasmtime
-              ];
+          # The GHC wasm backend, for the web client (#8007), with the native
+          # big-integer backend, which keeps GMP (LGPL) out of parun.wasm. The
+          # bundle carries cabal, wasi-sdk, wasmtime, binaryen and node too.
+          wasm = pkgs.mkShell {
+            # The WASI imports a page gives the module; script/build-web.sh
+            # copies it into the site.
+            BROWSER_WASI_SHIM = pkgs.fetchzip {
+              url = "https://registry.npmjs.org/@bjorn3/browser_wasi_shim/-/browser_wasi_shim-0.4.2.tgz";
+              hash = "sha256-lfKZk1ZFchBCqon+Pr+PoT1Kb6Hq8O+0NKsalWEfCnI=";
             };
+
+            nativeBuildInputs = [ native.all_native_9_10 ];
+          };
 
           # Fully static Linux executables (`--enable-executable-static`), for
           # the downloadable build. The native big-integer backend keeps GMP

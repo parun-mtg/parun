@@ -11,7 +11,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
         with:
-          nix_conf: max-jobs = auto
+          nix_conf: |
+            extra-substituters = https://tfausak.cachix.org
+            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
+            max-jobs = auto
       - run: nix build --print-build-logs
       - run: nix build --print-build-logs --out-link benchmark .#benchmark
       - run: cp benchmark/bench.json .

@@ -87,6 +87,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - uses: nixbuild/nix-quick-install-action@v36
+        with:
+          nix_conf: |
+            extra-substituters = https://tfausak.cachix.org
+            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       - id: cache
         uses: actions/cache/restore@v6
         with:
@@ -128,6 +132,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - uses: nixbuild/nix-quick-install-action@v36
+        with:
+          nix_conf: |
+            extra-substituters = https://tfausak.cachix.org
+            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       # Optimized, unlike CI's Wasm job, so it keeps a cache of its own.
       - id: cache
         uses: actions/cache/restore@v6

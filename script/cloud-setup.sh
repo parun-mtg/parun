@@ -11,7 +11,9 @@ export USER=root HOME=/root PATH="/nix/var/nix/profiles/default/bin:$PATH"
 # so fetch each as an archive tarball, nested inputs by their path. Sessions
 # never load the shell, so link its tools into /usr/local/bin, which is on
 # their PATH. The wasm toolchain comes from release assets, which sessions
-# can fetch but only this script can install.
+# can fetch but only this script can install; the flake's cache, if reachable,
+# serves it prebuilt. Its bundle's bin also holds wasi-sdk's clang, binutils
+# and a cabal, so only the wasm tools are linked from it.
 overrides=()
 while read -r name url; do overrides+=(--override-input "$name" "$url"); done < <(jq -r '
   . as $lock
@@ -20,11 +22,12 @@ while read -r name url; do overrides+=(--override-input "$name" "$url"); done < 
       | $edge, inputs($edge[1]; $edge[0]);
   inputs($lock.root; []) | $lock.nodes[.[1]].locked as $l | select($l.type == "github")
   | "\(.[0] | join("/")) https://github.com/\($l.owner)/\($l.repo)/archive/\($l.rev).tar.gz"' flake.lock)
-shell() { nix develop --no-write-lock-file "${overrides[@]}" . --command bash -c "$1"; }
-shell 'for tool in ast-grep ghc cabal cabal-gild hooky hlint ormolu nixfmt rg \
-  wasm32-wasi-ghc wasm32-wasi-cabal wasm-opt wasmtime node; do
-  path=$(command -v "$tool") || { echo "no $tool in the dev shell" >&2; exit 1; }
-  ln -sf "$(dirname "$path")"/* /usr/local/bin/; done'
+shell() { nix develop --accept-flake-config --no-write-lock-file "${overrides[@]}" . --command bash -c "$1"; }
+shell 'locate() { path=$(command -v "$1") || { echo "no $1 in the dev shell" >&2; exit 1; }; }
+  for tool in ast-grep ghc cabal cabal-gild hooky hlint ormolu nixfmt rg; do
+  locate "$tool"; ln -sf "$(dirname "$path")"/* /usr/local/bin/; done
+  for tool in wasm-opt wasmtime node npm npx; do locate "$tool"; ln -sf "$path" /usr/local/bin/; done
+  locate wasm32-wasi-ghc; ln -sf "$(dirname "$path")"/wasm32-wasi-* /usr/local/bin/'
 
 # 2. Configure cabal. cabal.project already turns off shared and dynamic objects.
 # GHC gets -j4 directly: the machine has four cores, the package graph is nearly
