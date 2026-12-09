@@ -2103,7 +2103,9 @@ performManaAbilityEffects runSubgame source reader controller bound effects = do
 -- `holder` both resolving and source (CR 113.7), carrying what each one binds
 -- onto `holder` into the slot maps of the next -- the re-read resolveSpellWith
 -- makes off the stack object before each effect. PlaySubgame's winner is what a
--- following Draw reads (Synthetic Threshold of Legends). `fixed` is unioned in
+-- following Draw reads (Synthetic Threshold of Legends), and a group of several
+-- objects is carried as their recipients, as Sacellum Godspeaker's revealed
+-- cards reach its count (data/scenarios/sacellum-godspeaker-*). `fixed` is unioned in
 -- under every instruction; the slots an instruction defines are cleared off
 -- `holder` first, so a stale value cannot stand in for one it never bound.
 runCarrying :: (Foldable t) => Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> t (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
@@ -2120,7 +2122,8 @@ runCarrying runSubgame holder controller fixed =
             }
         applyEffectWith runSubgame holder holder controller env env effect
         after <- State.get
-        pure (Map.union (Map.restrictKeys (Binding.targetsOf (holderBindings after)) defined) bound)
+        let carried = Binding.recipientsBySlot (Binding.targetsOf (holderBindings after)) (holderBindings after)
+        pure (Map.union (Map.filter (not . Set.null) (Map.restrictKeys carried defined)) bound)
    in Monad.foldM run
 
 -- "Activate only any time it makes sense" reaches a die being rolled: Pippa,

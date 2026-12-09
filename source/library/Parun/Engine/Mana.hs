@@ -799,6 +799,10 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       -- names the priced ones), which is supplied as the offer prices it.
       -- Parun.AbilitySlotLintSpec's "no card writes a mana ability whose yield
       -- reads an unpriced payment of its cost" keeps it out of card data.
+      --
+      -- Not implemented: pricing a yield reading a slot the ability's own
+      -- earlier effect binds (Sacellum Godspeaker's reveal), which is supplied
+      -- as offered, so no payment offers it (#11674).
       perCandidate option =
         let (activations, share, manaCost) = measured option
             addsReading slot addition = Set.member slot (Quantity.objectSlots (ManaAddition.count addition)) || Map.member slot (Slots.productionSlots (ManaAddition.production addition))
