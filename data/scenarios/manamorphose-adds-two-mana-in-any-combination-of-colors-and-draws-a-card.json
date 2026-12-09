@@ -86,7 +86,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 106.1b / 608.2c: Manamorphose adds two mana the caster names, one at a time, then draws",
+  "description": "CR 608.2c: Manamorphose adds two mana the caster names, one at a time, then draws",
   "note": "alice casts it with a Mountain and a Forest and adds green twice, which casts her Grizzly Bears; she draws the Forest from the top.",
   "timeline": [
     {

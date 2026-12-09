@@ -77,7 +77,7 @@
     ],
     "step": "DeclareAttackers"
   },
-  "description": "CR 700.1 / 611.3a: Helm of the Ghastlord's host-colour static grants the trigger",
+  "description": "CR 604.2 / 611.3: Helm of the Ghastlord's host-colour static grants the trigger",
   "note": "bob has no blockers; the other colour's half stays off.",
   "timeline": [
     {

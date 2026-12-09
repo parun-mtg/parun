@@ -82,7 +82,7 @@
     "step": "DeclareAttackers",
     "turn": 1
   },
-  "description": "CR 509.1a / 508.1c: Kulrath Knight's static restriction reaches only opposing creatures with counters on them",
+  "description": "CR 509.1b / 508.1c: Kulrath Knight's static restriction reaches only opposing creatures with counters on them",
   "note": "alice attacks with the Savannah Lions; bob's only creature is the Grizzly Bears, which has no counter, so it blocks and bob takes nothing.",
   "timeline": [
     {
