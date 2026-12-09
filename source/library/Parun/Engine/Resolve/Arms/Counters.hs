@@ -564,6 +564,10 @@ chooseQuality resolving source controller legal choice = do
     (QualityChooser.EachPlayer _, _) -> pure ()
     -- CR 608.2d: the one seat the reference names, CR 800.4g's substitute
     -- for a departed one (Common.askedChooser); announced, unless secret.
+    --
+    -- Unprinted: a ref naming several seats, which askedChooser narrows to
+    -- one the controller picks, or skips. Parun.EffectLintSpec's
+    -- "a ChooseQuality chooser names one seat" keeps it out of card data.
     (QualityChooser.Player ref, quality) -> do
       asked <- Common.askedChooser resolving source controller legal ref
       Foldable.for_ asked $ \chooser -> do
