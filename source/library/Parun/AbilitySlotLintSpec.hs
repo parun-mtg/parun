@@ -50,6 +50,7 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Binding as Event
 import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
@@ -163,6 +164,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCounters as MoveCounters
@@ -2430,6 +2432,46 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (grantedActivatorOffends face)) "the real Martyrdom is accepted"
     Spec.assertBool s (grantedActivatorOffends resolving) "a resolving grant's activator naming opponents is rejected"
     Spec.assertBool s (grantedActivatorOffends static) "a static grant's activator naming you is rejected"
+  Spec.it s "every slot a static ability reads is one its frame seeds" $ do
+    ps <- S.allPrintings s corpus
+    let strays p = (S.nameOf (Printing.card p), foldMap faceStaticStrays (CardSpec.withMinted (Card.combined (Printing.card p))))
+        readsOf name = do
+          p <- S.printingOf s registry name
+          pure (foldMap (\ability -> (staticConditionReads ability, staticEffectReads ability)) (Face.staticAbilities (S.combinedFace p)))
+    Spec.assertEqWith s "no static ability reads a slot its frame leaves empty" (filter (not . Set.null . snd) (fmap strays ps)) []
+    -- The sweep passes vacuously if the readers report nothing, so one card
+    -- per position the pool reaches is named.
+    hatchling <- readsOf "Hellkite Hatchling"
+    Spec.assertEqWith s "Hellkite Hatchling's condition reads what it devoured" hatchling (Set.singleton Binding.devoured, Set.empty)
+    gambit <- readsOf "Predator's Gambit"
+    Spec.assertEqWith s "Predator's Gambit's condition reads its source" gambit (Set.singleton Binding.triggerSource, Set.empty)
+    conversion <- readsOf "Disturbing Conversion"
+    Spec.assertEqWith s "Disturbing Conversion's layer effect reads its source" conversion (Set.empty, Set.singleton Binding.triggerSource)
+  -- The sweep above passes on today's pool, so the lint is proven against
+  -- Hellkite Hatchling's static ability with each position doctored.
+  Spec.it s "the lint itself catches a static ability reading a slot its frame never seeds" $ do
+    hatchling <- S.printingOf s registry "Hellkite Hatchling"
+    let printed = S.combinedFace hatchling
+        countOver slot = Quantity.Type.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound slot) (Filter.Type.HasCardType CardType.Creature) Aggregation.Members)
+        onStatic f = printed {Face.staticAbilities = fmap f (Face.staticAbilities printed)}
+        inCondition slot = onStatic (\ability -> ability {StaticAbility.condition = Just (Condition.Type.Compares (Compares.MkCompares (countOver slot) Comparison.AtLeast (Quantity.Type.Literal 1)))})
+        inEffect slot = onStatic (\ability -> ability {StaticAbility.modifications = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (countOver slot) (Quantity.Type.Literal 0)) :| []})
+        inAffected slot = onStatic (\ability -> ability {StaticAbility.affected = Affected.Matching (Filter.Type.And [Filter.Type.IsSource, Filter.Type.IsBound slot])})
+    Spec.assertEqWith
+      s
+      "a condition reads the source and what the permanent records, and nothing else"
+      (fmap (faceStaticStrays . inCondition) [Binding.triggerSource, Binding.devoured, Binding.sacrificedAsEntered, Binding.collectedEvidence, Binding.became, Binding.sacrificedPermanent])
+      [Set.empty, Set.empty, Set.empty, Set.empty, Set.singleton Binding.became, Set.singleton Binding.sacrificedPermanent]
+    Spec.assertEqWith
+      s
+      "a layer effect reads the source and not the permanent's record"
+      (fmap (faceStaticStrays . inEffect) [Binding.triggerSource, Binding.devoured])
+      [Set.empty, Set.singleton Binding.devoured]
+    Spec.assertEqWith
+      s
+      "and so does an affected set"
+      (fmap (faceStaticStrays . inAffected) [Binding.triggerSource, Binding.devoured])
+      [Set.empty, Set.singleton Binding.devoured]
   -- CR 613.1f, swept over the pool. See resolvingTriggeredLendOffends.
   Spec.it s "CR 608.2h no card writes a static lend of bound objects" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted staticBoundLendOffends . snd) pool)
@@ -2468,6 +2510,56 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (resolvingTriggeredLendOffends face)) "the real Quicksilver Elemental is accepted"
     Spec.assertBool s (not (CardSpec.anyFace resolvingTriggeredLendOffends (Printing.card koh))) "the real Koh, the Face Stealer is accepted"
     Spec.assertBool s (resolvingTriggeredLendOffends face {Face.activatedAbilities = fmap doctor (Face.activatedAbilities face)}) "a resolving lend of triggered abilities is rejected"
+
+-- CR 604.1: a static ability has no resolution to bind a slot, so each slot it
+-- reads must be one the frame evaluating it seeds:
+--
+--   * its condition (CR 611.3a): Parun.Engine.SourceContext.staticContext, the
+--     slots the engine stamps on the object itself -- CR 400.7d's cost record
+--     (Binding.paidCostRecordSlots, written by Event.Core's
+--     changeZoneAttaching) and the as-enters sacrifices (Binding.sacrificedAsEntered
+--     and CR 702.82b's Binding.devoured, its SacrificeAnyNumber arm) -- and CR
+--     113.7's source slot, which Condition.holds binds (Count.withSourceSlot).
+--   * its affected set and modifications: CR 113.7's source slot alone, which
+--     Projection.applyModification and Count.scopePlayers bind;
+--     Projection.affectedContext seeds no slot at all. A lingering duration is
+--     held to the same side, though Expiry.arm seeds it with no binding.
+--
+-- A granted static ability is read on the permanent that has it (View.grantHolds),
+-- so it takes the same frames; Projection bakes the granter only into
+-- activated and triggered abilities. An ability a static ability grants is its
+-- own carrier's question, so the walk stops at it.
+staticAbilityStrays :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
+staticAbilityStrays ability =
+  Set.union
+    (Set.difference (staticConditionReads ability) (Set.unions [Set.singleton Binding.triggerSource, Binding.paidCostRecordSlots, Set.fromList [Binding.sacrificedAsEntered, Binding.devoured]]))
+    (Set.delete Binding.triggerSource (staticEffectReads ability))
+
+-- staticAbilityStrays over a face's printed and granted static abilities.
+faceStaticStrays :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
+faceStaticStrays face = foldMap staticAbilityStrays (Face.staticAbilities face <> CardSpec.grantedStaticAbilities face)
+
+-- The slots a static ability's condition reads.
+staticConditionReads :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
+staticConditionReads = foldMap (Mentions.conditionNames slotReads) . StaticAbility.condition
+
+-- The slots the rest of a static ability reads, short of the abilities it grants.
+staticEffectReads :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
+staticEffectReads ability = Mentions.staticAbilityNames slotReads (const Set.empty) ability {StaticAbility.condition = Nothing}
+
+-- Mentions' walk asked for the slots a tree reads and nothing else.
+slotReads :: Mentions.Asking (Set.Set SlotName.SlotName)
+slotReads =
+  Mentions.MkAsking
+    { Mentions.names = const Set.empty,
+      Mentions.context = Set.empty,
+      Mentions.slotRead = Set.singleton,
+      Mentions.keyed = Set.empty,
+      Mentions.history = const Set.empty,
+      Mentions.prevention = Set.empty,
+      Mentions.sourceLinks = Set.empty,
+      Mentions.melded = id
+    }
 
 -- Unprinted: a static lend of bound objects (LentCards.Bound), which names no
 -- resolution's slots, so Parun.Engine.Projection lends nothing for it. Only a

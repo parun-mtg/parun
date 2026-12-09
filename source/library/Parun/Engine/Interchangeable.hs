@@ -567,6 +567,7 @@ unread oid =
   Mentions.MkAsking
     { Mentions.names = \named -> Monoid.Any (named oid),
       Mentions.context = Monoid.Any True,
+      Mentions.slotRead = const mempty,
       Mentions.keyed = Monoid.Any True,
       Mentions.history = mempty,
       Mentions.prevention = mempty,
