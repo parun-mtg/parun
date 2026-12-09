@@ -1,0 +1,145 @@
+1 Anathemancer
+1 Architects of Will
+1 Ardent Plea
+1 Arsenal Thresher
+1 Aven Mimeomancer
+1 Bant Sojourners
+1 Bant Sureblade
+1 Behemoth Sledge
+1 Bituminous Blast
+1 Blitz Hellion
+1 Bloodbraid Elf
+1 Brainbite
+1 Breath of Malfegor
+1 Captured Sunlight
+1 Cerodon Yearling
+1 Cloven Casting
+1 Colossal Might
+1 Crystallization
+1 Dauntless Escort
+1 Deadshot Minotaur
+1 Deathbringer Thoctar
+1 Defiler of Souls
+1 Demonic Dread
+1 Demonspine Whip
+1 Deny Reality
+1 Double Negative
+1 Dragon Appeasement
+1 Dragon Broodmother
+1 Drastic Revelation
+1 Enigma Sphinx
+1 Enlisted Wurm
+1 Esper Sojourners
+1 Esper Stormblade
+1 Ethercaste Knight
+1 Etherium Abomination
+1 Ethersworn Shieldmage
+1 Etherwrought Page
+1 Fieldmist Borderpost
+1 Fight to the Death
+1 Filigree Angel
+1 Finest Hour
+1 Firewild Borderpost
+1 Flurry of Wings
+1 Giant Ambush Beetle
+1 Glassdust Hulk
+1 Glory of Warfare
+1 Gloryscale Viashino
+1 Godtracker of Jund
+1 Gorger Wurm
+1 Grixis Grimblade
+1 Grixis Sojourners
+1 Grizzled Leotau
+1 Identity Crisis
+1 Igneous Pouncer
+1 Illusory Demon
+1 Intimidation Bolt
+1 Jenara, Asura of War
+1 Jhessian Zombies
+1 Jund Hackblade
+1 Jund Sojourners
+1 Karrthus, Tyrant of Jund
+1 Kathari Bomber
+1 Kathari Remnant
+1 Knight of New Alara
+1 Knotvine Paladin
+1 Lavalanche
+1 Leonin Armorguard
+1 Lich Lord of Unx
+1 Lightning Reaver
+1 Lord of Extinction
+1 Lorescale Coatl
+1 Madrush Cyclops
+1 Maelstrom Nexus
+1 Maelstrom Pulse
+1 Mage Slayer
+1 Magefire Wings
+1 Marisi's Twinclaws
+1 Marrow Chomper
+1 Mask of Riddles
+1 Mayael's Aria
+1 Meddling Mage
+1 Messenger Falcons
+1 Mind Funeral
+1 Mistvein Borderpost
+1 Monstrous Carabid
+1 Morbid Bloom
+1 Mycoid Shepherd
+1 Naya Hushblade
+1 Naya Sojourners
+1 Necromancer's Covenant
+1 Nemesis of Reason
+1 Nulltread Gargantuan
+1 Offering to Asha
+1 Pale Recluse
+1 Predatory Advantage
+1 Putrid Leech
+1 Qasali Pridemage
+1 Reborn Hope
+1 Retaliator Griffin
+1 Rhox Brute
+1 Sages of the Anima
+1 Sanctum Plowbeast
+1 Sangrite Backlash
+1 Sanity Gnawers
+1 Sen Triplets
+1 Sewn-Eye Drake
+1 Shield of the Righteous
+1 Sigil Captain
+1 Sigil of the Nayan Gods
+1 Sigiled Behemoth
+1 Singe-Mind Ogre
+1 Skyclaw Thrash
+1 Slave of Bolas
+1 Soul Manipulation
+1 Soulquake
+1 Sovereigns of Lost Alara
+1 Spellbound Dragon
+1 Spellbreaker Behemoth
+1 Sphinx of the Steel Wind
+1 Stormcaller's Boon
+1 Stun Sniper
+1 Tainted Sigil
+1 Talon Trooper
+1 Terminate
+1 Thopter Foundry
+1 Thought Hemorrhage
+1 Thraximundar
+1 Time Sieve
+1 Trace of Abundance
+1 Unbender Tine
+1 Unscythe, Killer of Kings
+1 Uril, the Miststalker
+1 Valley Rannet
+1 Vectis Dominator
+1 Vedalken Ghoul
+1 Vedalken Heretic
+1 Veinfire Borderpost
+1 Vengeful Rebirth
+1 Violent Outburst
+1 Vithian Renegades
+1 Wall of Denial
+1 Wargate
+1 Wildfield Borderpost
+1 Winged Coatl
+1 Zealous Persecution
