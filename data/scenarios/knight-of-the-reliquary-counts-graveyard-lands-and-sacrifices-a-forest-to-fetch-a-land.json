@@ -89,7 +89,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 701.19, 613.4c: Knight of the Reliquary gets +1/+1 per land card in its controller's graveyard and sacrifices a Forest or Plains to put a land onto the battlefield",
+  "description": "CR 701.23, 613.4c: Knight of the Reliquary gets +1/+1 per land card in its controller's graveyard and sacrifices a Forest or Plains to put a land onto the battlefield",
   "note": "Two land cards are in the graveyard (4/4); the sacrificed Forest adds a third (5/5) and the Island arrives untapped and unsacrificed; Bob's graveyard lands do not count.",
   "timeline": [
     {
