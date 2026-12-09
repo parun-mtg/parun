@@ -109,10 +109,10 @@
           native = ghc-int-native-nix.packages.${system};
 
           # On Linux, the integer-native musl GHC that links the downloadable
-          # build fully statically (`--enable-executable-static`), so a change
-          # that breaks that build or pulls GMP (LGPL) in fails CI and every
-          # local build. Its sem_open names differ from the glibc cabal's, so
-          # `--semaphore` cannot work here. nixpkgs' HLS does not match it.
+          # build fully statically (`--enable-executable-static`), so CI and
+          # local builds use the toolchain Nightly and Release do. Its
+          # sem_open names differ from the glibc cabal's, so `--semaphore`
+          # cannot work here. nixpkgs' HLS does not match it.
           ci = pkgs.mkShell {
             nativeBuildInputs = [
               pkgs.cabal-install
