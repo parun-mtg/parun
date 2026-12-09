@@ -8,9 +8,14 @@ on:
     branches:
       - main
 jobs:
+  # In the static shell, as Nightly and Release build Linux (build.yml), so a
+  # change that breaks the downloadable build fails here.
   build:
     name: Build
     runs-on: ubuntu-latest
+    env:
+      CABAL_CONFIG: /dev/null
+      STATIC: nix develop .#static --command
     steps:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
@@ -21,26 +26,24 @@ jobs:
       - id: cache
         uses: actions/cache/restore@v6
         with:
-          path: |
-            ~/.cache/cabal
-            ~/.local/state/cabal
-            dist-newstyle
-          key: cabal-${{ hashFiles('flake.lock') }}-${{ github.sha }}
-          restore-keys: cabal-${{ hashFiles('flake.lock') }}-
+          path: dist-newstyle
+          key: static-${{ hashFiles('flake.lock') }}-${{ github.sha }}
+          restore-keys: static-${{ hashFiles('flake.lock') }}-
+      # No --semaphore: the musl GHC cannot open the glibc cabal's (flake.nix).
       - run: |
-          nix develop .#ci --command cabal configure \
-            --disable-executable-dynamic \
-            --disable-shared \
+          $STATIC cabal configure \
+            --enable-executable-static \
             --enable-optimization \
             --flags=pedantic \
-            --ghc-options='+RTS -A64m -RTS' \
-            --jobs \
-            --semaphore
-      - run: nix develop .#ci --command cabal build all
+            --ghc-options='-j +RTS -A64m -RTS'
+      - run: $STATIC cabal build all
+      # As build.yml checks the downloadable binary: no shared library, no GMP.
+      - run: '! ldd "$($STATIC cabal list-bin -v0 parun)"'
+      - run: '! grep --quiet __gmp "$($STATIC cabal list-bin -v0 parun)"'
       # A push to main is a commit the queue already tested; it only feeds the cache.
       - id: test
         if: github.event_name != 'push'
-        run: nix develop .#ci --command cabal run parun -- test --timeout=30s --json=test-results.json
+        run: $STATIC cabal run parun -- test --timeout=30s --json=test-results.json
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7
@@ -52,10 +55,7 @@ jobs:
       - if: github.event_name != 'merge_group' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: |
-            ~/.cache/cabal
-            ~/.local/state/cabal
-            dist-newstyle
+          path: dist-newstyle
           key: ${{ steps.cache.outputs.cache-primary-key }}
   # The web client's target (#8007): Int is 32 bits and there is no threaded RTS.
   wasm:

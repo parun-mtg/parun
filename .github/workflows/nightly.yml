@@ -4,9 +4,13 @@ on:
     - cron: 0 9 * * *
   workflow_dispatch:
 jobs:
+  # The benchmark, built as the downloadable Linux binary is (build.yml).
   build:
     name: Build
     runs-on: ubuntu-latest
+    env:
+      CABAL_CONFIG: /dev/null
+      STATIC: nix develop .#static --command
     steps:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
@@ -14,10 +18,10 @@ jobs:
           nix_conf: |
             extra-substituters = https://tfausak.cachix.org
             extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
-            max-jobs = auto
-      - run: nix build --print-build-logs
-      - run: nix build --print-build-logs --out-link benchmark .#benchmark
-      - run: cp benchmark/bench.json .
+      # No --semaphore: the musl GHC cannot open the glibc cabal's (flake.nix).
+      - run: $STATIC cabal configure --enable-executable-static --enable-optimization --flags=pedantic --ghc-options=-j
+      - run: $STATIC cabal build exe:parun
+      - run: '"$($STATIC cabal list-bin -v0 parun)" bench --json=bench.json +RTS -T'
       - uses: actions/upload-artifact@v7
         with:
           name: parun-${{ github.sha }}-bench

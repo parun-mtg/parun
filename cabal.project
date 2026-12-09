@@ -1,9 +1,7 @@
 packages: .
 -- Nothing in the tree uses Template Haskell, so the dynamic objects GHC builds
 -- alongside the static ones are never loaded. Skipping them cut a clean build
--- of the types layer, then a library of its own, from 27.0s to 17.1s. flake.nix
--- does the same for Nix builds, which run Setup directly and never read this
--- file.
+-- of the types layer, then a library of its own, from 27.0s to 17.1s.
 executable-dynamic: False
 shared: False
 -- Builds are unoptimized unless a caller asks otherwise, and CI does. At -O1 a
