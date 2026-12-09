@@ -113,6 +113,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.Scope as Scope
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
@@ -191,7 +192,15 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 EventShape.CardArrivedIn arrival -> fmap LoggedEvent.event (Foldable.toList (Game.turnLog (CardArrivedIn.turn arrival) (Filter.perspective context) gs))
                 _ -> thisTurn
               thisTurn = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
-              isEvaluatedCast event = Maybe.isJust (Filter.evaluated context) && fmap SpellWasCast.spell (Game.castOf event) == Filter.evaluated context
+              -- CR 400.7d: the spell that became the evaluated permanent is its
+              -- own cast too, asked through Scratch.enteringSpells while it is
+              -- still entering, its move unlogged. The hotheaded-giant-* and
+              -- dream-thief-* scenarios prove both.
+              isEvaluatedCast event = Maybe.fromMaybe False $ do
+                evaluatedId <- Filter.evaluated context
+                spell <- fmap SpellWasCast.spell (Game.castOf event)
+                let entering = Map.lookup evaluatedId (Scratch.enteringSpells (GameState.scratch gs))
+                pure (spell == evaluatedId || entering == Just spell || elem evaluatedId (becamePermanents spell thisTurn))
               views = Maybe.mapMaybe (snapshotView viewOf context gs shape) logged
               matched = Maybe.mapMaybe (keep predicate context . Just) views
               kept = fmap ((,) Nothing) (if oncePerObject shape then ListUtils.nubOrdOn Filter.identity matched else matched)
