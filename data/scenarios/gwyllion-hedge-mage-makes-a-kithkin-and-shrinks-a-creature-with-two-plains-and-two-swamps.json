@@ -98,7 +98,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.4, 603.6a, 111.1, 122.1b: with two Plains and two Swamps Gwyllion Hedge-Mage's enters triggers create a 1/1 Kithkin Soldier and put a -1/-1 counter on a target creature",
+  "description": "CR 603.4, 603.6a, 111.1, 122.1a: with two Plains and two Swamps Gwyllion Hedge-Mage's enters triggers create a 1/1 Kithkin Soldier and put a -1/-1 counter on a target creature",
   "note": "Bob's Grizzly Bears shrinks 2/2 to 1/1 while carol's Hill Giant stays 3/3 and the Hedge-Mage itself keeps 2/2; both mays are exercised.",
   "timeline": [
     {

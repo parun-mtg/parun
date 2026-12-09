@@ -104,7 +104,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.6a, 115.1d, 700.2: Nucklavee's enters triggers each return a target card from its controller's graveyard, a red sorcery and a blue instant",
+  "description": "CR 603.6a, 115.1d: Nucklavee's enters triggers each return a target card from its controller's graveyard, a red sorcery and a blue instant",
   "note": "A blue sorcery (Divination), a red instant (Shock) and bob's red sorcery are refused for the red-sorcery slot, and Divination and Shock and a red sorcery for the blue-instant slot; Fireball and Counterspell come back while Rolling Temblor and Mana Leak stay.",
   "timeline": [
     {
