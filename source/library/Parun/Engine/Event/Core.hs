@@ -2485,9 +2485,10 @@ apply settle batch applied batchPrevented candidate event =
       -- CR 615.1a's "you may prevent" (Battletide Alchemist): the row's
       -- controller is asked as it applies, ZoneChangeR's posture above, unless
       -- they already answered for this source and recipient in the batch
-      -- (Replacement.earlierAnswer). Declining leaves the event standing, and
-      -- `stepChosen` still records the candidate under CR 614.5. With no
-      -- controller nobody is asked.
+      -- (Replacement.earlierAnswer; an earlier "no" keeps the row out of CR
+      -- 616.1's offer, Replacement.declinedEarlier). Declining leaves the event
+      -- standing, and `stepChosen` still records the candidate under CR 614.5.
+      -- With no controller nobody is asked.
       exercised <-
         if not optional
           then pure True

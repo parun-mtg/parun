@@ -127,16 +127,16 @@ settleThreads named earlier threads = do
   chosen <- case named of
     Just order -> pure (Just order)
     Nothing
-      | Damage.teamOrderMatters gs0 threads (Turn.activePlayers gs0) ->
-          Just <$> Record.inActiveTeamOrder (\now team -> Damage.teamOrderMatters now threads team) (filter (\x -> elem x (Game.stillPlaying gs0)) (Game.apnapOrder gs0)) (\pid order -> pure (order <> [pid])) []
+      | Damage.teamOrderMatters earlier gs0 threads (Turn.activePlayers gs0) ->
+          Just <$> Record.inActiveTeamOrder (\now team -> Damage.teamOrderMatters earlier now threads team) (filter (\x -> elem x (Game.stillPlaying gs0)) (Game.apnapOrder gs0)) (\pid order -> pure (order <> [pid])) []
       | otherwise -> pure Nothing
   gs <- State.get
   let order = Maybe.fromMaybe (Game.apnapOrder gs) chosen
-      first = Damage.settlesFirst order gs threads
+      first = Damage.settlesFirst order earlier gs threads
       step (dealt0, added0, prevented0) ((de, spent), allowance) = do
         (survivors, added, prevented1) <- resolveDamage allowance spent prevented0 de
         pure (dealt0 <> survivors, added0 <> added, prevented1)
-  ((dealt, added, prevented), later) <- Replacement.orderBatch order first (Damage.settlingSeat order gs threads) step ([], [], earlier) threads
+  ((dealt, added, prevented), later) <- Replacement.orderBatch order first (Damage.settlingSeat order earlier gs threads) step ([], [], earlier) threads
   settled <- State.get
   let waiting = Replacement.oneThreadPerRecipient (Damage.declinable settled) (added <> later)
   if null waiting
