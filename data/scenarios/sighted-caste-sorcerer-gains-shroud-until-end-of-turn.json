@@ -1,0 +1,154 @@
+{
+ "description": "CR 602.2, 702.18a, 611.2a: Sighted-Caste Sorcerer's {U} gives it shroud until end of turn",
+ "note": "After the activation alice's own Shock at the Sorcerer is refused; in bob's turn it has no shroud.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Sighted-Caste Sorcerer",
+      "label": "scs"
+     },
+     {
+      "card": "Island",
+      "label": "p1"
+     },
+     {
+      "card": "Mountain",
+      "label": "m1"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Shock",
+      "label": "sh"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$scs",
+     "mana": [
+      "$p1",
+      null
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$scs",
+     "keyword": {
+      "type": "Shroud"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Cast": {
+     "object": "$sh",
+     "mana": [
+      "$m1"
+     ],
+     "targets": [
+      "$scs"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Keywords": {
+     "object": "$scs",
+     "keyword": {
+      "type": "Shroud"
+     },
+     "count": 0
+    }
+   }
+  }
+ ]
+}

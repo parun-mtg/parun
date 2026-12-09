@@ -1,0 +1,175 @@
+{
+ "description": "CR 602.2, 701.19a: Metallurgeon's {W}, {T} regenerates target artifact",
+ "note": "Alice regenerates her Ornithopter, then Shocks it: it stays on the battlefield, tapped, with its damage removed.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Metallurgeon",
+      "label": "mg",
+      "ready": true
+     },
+     {
+      "card": "Ornithopter",
+      "label": "thopter"
+     },
+     {
+      "card": "Plains",
+      "label": "p1"
+     },
+     {
+      "card": "Mountain",
+      "label": "m1"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Shock",
+      "label": "sh"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$mg",
+     "mana": [
+      "$p1",
+      null
+     ],
+     "targets": [
+      "$thopter"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$sh",
+     "mana": [
+      "$m1"
+     ],
+     "targets": [
+      "$thopter"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Ornithopter",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$thopter",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Damage": {
+     "object": "$thopter",
+     "damage": 0
+    }
+   }
+  }
+ ]
+}

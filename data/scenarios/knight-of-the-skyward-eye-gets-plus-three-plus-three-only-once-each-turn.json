@@ -1,0 +1,217 @@
+{
+ "description": "CR 602.5b, 611.2a: Knight of the Skyward Eye's {3}{G} gives it +3/+3 until end of turn, activated only once each turn",
+ "note": "With mana for two activations, the second is refused; in bob's turn the 2/2 can be pumped once again.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Knight of the Skyward Eye",
+      "label": "k"
+     },
+     {
+      "card": "Forest",
+      "label": "f1"
+     },
+     {
+      "card": "Forest",
+      "label": "f2"
+     },
+     {
+      "card": "Forest",
+      "label": "f3"
+     },
+     {
+      "card": "Forest",
+      "label": "f4"
+     },
+     {
+      "card": "Forest",
+      "label": "f5"
+     },
+     {
+      "card": "Forest",
+      "label": "f6"
+     },
+     {
+      "card": "Forest",
+      "label": "f7"
+     },
+     {
+      "card": "Forest",
+      "label": "f8"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$k",
+     "mana": [
+      "$f1",
+      "$f2",
+      "$f3",
+      "$f4",
+      null
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$k",
+     "power": 5,
+     "toughness": 5
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Activate": {
+     "object": "$k",
+     "mana": [
+      "$f5",
+      "$f6",
+      "$f7",
+      "$f8"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$k",
+     "power": 5,
+     "toughness": 5
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "PowerToughness": {
+     "object": "$k",
+     "power": 2,
+     "toughness": 2
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$k",
+     "mana": [
+      "$f5",
+      "$f6",
+      "$f7",
+      "$f8"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$k",
+     "power": 5,
+     "toughness": 5
+    }
+   }
+  }
+ ]
+}

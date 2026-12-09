@@ -1,0 +1,164 @@
+{
+ "description": "CR 602.2, 702.2b, 611.2a: Vectis Silencers's {2}{B} gives it deathtouch until end of turn",
+ "note": "Blocked by a Craw Wurm (6/4), the 1/2 Silencers with deathtouch kills it with 1 damage.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Vectis Silencers",
+      "label": "vs",
+      "ready": true
+     },
+     {
+      "card": "Swamp",
+      "label": "s1"
+     },
+     {
+      "card": "Wastes",
+      "label": "w1"
+     },
+     {
+      "card": "Wastes",
+      "label": "w2"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Craw Wurm",
+      "label": "wurm"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$vs",
+     "mana": [
+      "$s1",
+      "$w1",
+      "$w2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$vs"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "bob",
+   "do": {
+    "Block": {
+     "$wurm": [
+      "$vs"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Craw Wurm",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Vectis Silencers",
+     "count": 1
+    }
+   }
+  }
+ ]
+}

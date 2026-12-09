@@ -1,0 +1,607 @@
+{
+ "description": "CR 602.2, 701.23a, 305.6: each Alara Panorama's {1}, {T}, sacrifice searches for a basic land card of one of its three types and puts it onto the battlefield tapped",
+ "note": "Each Panorama is refused a land outside its three types (a Swamp, and the nonbasic Savannah, a Forest Plains, for Bant; a Mountain for Esper, the typeless basic Wastes for the rest) and finds one inside them; every found land enters tapped. Every name in alice's library is unique and bob's holds Craw Wurms, so a name names one card.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Bant Panorama",
+      "label": "bp"
+     },
+     {
+      "card": "Esper Panorama",
+      "label": "ep"
+     },
+     {
+      "card": "Grixis Panorama",
+      "label": "gp"
+     },
+     {
+      "card": "Jund Panorama",
+      "label": "jp"
+     },
+     {
+      "card": "Naya Panorama",
+      "label": "np"
+     },
+     {
+      "card": "Mind Stone",
+      "label": "w1"
+     },
+     {
+      "card": "Mind Stone",
+      "label": "w2"
+     },
+     {
+      "card": "Mind Stone",
+      "label": "w3"
+     },
+     {
+      "card": "Mind Stone",
+      "label": "w4"
+     },
+     {
+      "card": "Mind Stone",
+      "label": "w5"
+     }
+    ],
+    "library": [
+     {
+      "card": "Forest"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Mountain"
+     },
+     {
+      "card": "Wastes"
+     },
+     {
+      "card": "Grizzly Bears"
+     },
+     {
+      "card": "Lightning Bolt"
+     },
+     {
+      "card": "Savannah"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Craw Wurm"
+     },
+     {
+      "card": "Craw Wurm"
+     },
+     {
+      "card": "Craw Wurm"
+     },
+     {
+      "card": "Craw Wurm"
+     },
+     {
+      "card": "Craw Wurm"
+     },
+     {
+      "card": "Craw Wurm"
+     },
+     {
+      "card": "Craw Wurm"
+     },
+     {
+      "card": "Craw Wurm"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$bp",
+     "mana": [
+      "$w1",
+      null
+     ],
+     "ability": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Swamp"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Savannah"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Forest"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Shuffle",
+     "with": [
+      "Plains",
+      "Island",
+      "Swamp",
+      "Mountain",
+      "Wastes",
+      "Grizzly Bears",
+      "Lightning Bolt",
+      "Savannah"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Bant Panorama",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$ep",
+     "mana": [
+      "$w2",
+      null
+     ],
+     "ability": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Mountain"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Plains"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Shuffle",
+     "with": [
+      "Island",
+      "Swamp",
+      "Mountain",
+      "Wastes",
+      "Grizzly Bears",
+      "Lightning Bolt",
+      "Savannah"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Esper Panorama",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$gp",
+     "mana": [
+      "$w3",
+      null
+     ],
+     "ability": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Wastes"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Island"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Shuffle",
+     "with": [
+      "Swamp",
+      "Mountain",
+      "Wastes",
+      "Grizzly Bears",
+      "Lightning Bolt",
+      "Savannah"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Grixis Panorama",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$jp",
+     "mana": [
+      "$w4",
+      null
+     ],
+     "ability": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Wastes"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Swamp"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Shuffle",
+     "with": [
+      "Mountain",
+      "Wastes",
+      "Grizzly Bears",
+      "Lightning Bolt",
+      "Savannah"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Jund Panorama",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$np",
+     "mana": [
+      "$w5",
+      null
+     ],
+     "ability": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Wastes"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Mountain"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Shuffle",
+     "with": [
+      "Wastes",
+      "Grizzly Bears",
+      "Lightning Bolt",
+      "Savannah"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Naya Panorama",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Forest",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Plains",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Island",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Swamp",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Mountain",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "Island",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Library",
+     "card": "Wastes",
+     "count": 1
+    }
+   }
+  }
+ ]
+}

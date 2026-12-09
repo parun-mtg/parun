@@ -1,0 +1,257 @@
+{
+ "description": "CR 603.6a, 400.7: Kederekt Leviathan's entering trigger returns all other nonland permanents to their owners' hands",
+ "note": "Alice's Grizzly Bears and bob's Glorious Anthem and Hill Giant return to hand; the Leviathan and every land stay, and the Craw Wurm in alice's graveyard, not a permanent, stays there.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     },
+     {
+      "card": "Island",
+      "label": "i1"
+     },
+     {
+      "card": "Island",
+      "label": "i2"
+     },
+     {
+      "card": "Island",
+      "label": "i3"
+     },
+     {
+      "card": "Island",
+      "label": "i4"
+     },
+     {
+      "card": "Island",
+      "label": "i5"
+     },
+     {
+      "card": "Island",
+      "label": "i6"
+     },
+     {
+      "card": "Island",
+      "label": "i7"
+     },
+     {
+      "card": "Island",
+      "label": "i8"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Kederekt Leviathan",
+      "label": "kl"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Craw Wurm",
+      "label": "gwurm"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Glorious Anthem",
+      "label": "anthem"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     },
+     {
+      "card": "Forest",
+      "label": "bf"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$kl",
+     "mana": [
+      "$i1",
+      "$i2",
+      "$i3",
+      "$i4",
+      "$i5",
+      "$i6",
+      "$i7",
+      "$i8"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Hand",
+     "card": "Glorious Anthem",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Hand",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Kederekt Leviathan",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Battlefield",
+     "card": "Forest",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Island",
+     "count": 8
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Craw Wurm",
+     "count": 1
+    }
+   }
+  }
+ ]
+}

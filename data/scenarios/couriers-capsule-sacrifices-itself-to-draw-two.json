@@ -1,0 +1,134 @@
+{
+ "description": "CR 602.2, 121.1: Courier's Capsule's {1}{U}, {T}, sacrifice draws two cards",
+ "note": "Alice's hand goes from none to the two Forests on top of her library; the Plains under them stays.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Courier's Capsule",
+      "label": "cap"
+     },
+     {
+      "card": "Island",
+      "label": "i1"
+     },
+     {
+      "card": "Wastes",
+      "label": "w1"
+     }
+    ],
+    "library": [
+     {
+      "card": "Forest"
+     },
+     {
+      "card": "Forest"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$cap",
+     "mana": [
+      "$i1",
+      "$w1"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Forest",
+     "count": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Plains",
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Courier's Capsule",
+     "count": 1
+    }
+   }
+  }
+ ]
+}
