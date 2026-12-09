@@ -71,7 +71,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.20a, 701.24: Faerie Mechanist's enter trigger looks at the top three, takes an artifact card and puts the rest on the bottom",
+  "description": "CR 701.20a, 401.4: Faerie Mechanist's enter trigger looks at the top three, takes an artifact card and puts the rest on the bottom",
   "note": "Sol Ring is a second artifact in the top three, so the pick is real; a second Mind Stone fourth from the top is out of reach and stays in the library.",
   "timeline": [
     {
