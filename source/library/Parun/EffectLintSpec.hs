@@ -104,6 +104,7 @@ import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
@@ -280,6 +281,7 @@ import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutSticker as PutSticker
+import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
@@ -2924,6 +2926,44 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "and a devour or uncaused trigger is accepted" (fmap (ordinaryOnly . triggering . sacrificed) [Just SacrificeCause.Devour, Nothing]) [False, False]
     Spec.assertBool s (devouring (entering SacrificeCause.Devour)) "a card-written devour sacrifice is rejected"
     Spec.assertBool s (not (devouring (entering SacrificeCause.Ordinary))) "and an ordinary one is accepted"
+  -- Unprinted: a quality chooser naming several seats. Common.askedChooser
+  -- has the controller pick one for a relation and skips the choice for a
+  -- set. The printed card that writes one deletes this lint.
+  Spec.it s "a ChooseQuality chooser names one seat" $ do
+    let chooserOf effect = case effect of
+          Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
+            QualityChooser.Player ref -> Just ref
+            QualityChooser.EachPlayer _ -> Nothing
+          _ -> Nothing
+        offends = any (maybe False (not . namesOneSeat) . chooserOf) . CardSpec.cardResolutionEffects
+        offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted offends . snd) pool)
+    Spec.assertEqWith s "every quality chooser names one seat" (fmap (S.nameOf . Printing.card) offenders) []
+    wayfarer <- S.printingOf s registry "Pale Wayfarer"
+    let card = S.combinedFace wayfarer
+        rechoose ref effect = case effect of
+          Effect.ChooseQuality choice -> Effect.ChooseQuality choice {ChooseQuality.chooser = QualityChooser.Player ref}
+          other -> other
+        overActivated f face =
+          face
+            { Face.activatedAbilities =
+                fmap
+                  ( \ability ->
+                      ability
+                        { ActivatedAbility.modal =
+                            (ActivatedAbility.modal ability)
+                              { Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\c -> c {Clause.effects = fmap f (Clause.effects c)}) (Mode.clauses mode)}) (Modal.modes (ActivatedAbility.modal ability))
+                              }
+                        }
+                  )
+                  (Face.activatedAbilities face)
+            }
+        target = SlotName.MkSlotName (Text.pack "target")
+    -- Guards against a vacuous sweep: Pale Wayfarer's chooser is its target's
+    -- controller, a PlayerRef.
+    Spec.assertBool s (any (Maybe.isJust . chooserOf) (CardSpec.cardResolutionEffects card)) "setup: Pale Wayfarer names a quality chooser"
+    Spec.assertBool s (not (offends card)) "its target's controller is accepted"
+    Spec.assertBool s (offends (overActivated (rechoose (PlayerRef.Relative PlayerRelation.Opponent)) card)) "an opponent is rejected"
+    Spec.assertBool s (offends (overActivated (rechoose (PlayerRef.EachInSlot target)) card)) "and every player a slot names is rejected"
   -- Unprinted: Parun.Engine.Cost and Parun.Engine.Cast read a play
   -- permission's keywords, its budget and an increase no target waives off a
   -- card in exile only (CR 601.3, 601.2f, 400.7h), and no printing writes

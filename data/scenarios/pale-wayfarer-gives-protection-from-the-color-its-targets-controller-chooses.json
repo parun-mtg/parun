@@ -34,10 +34,6 @@
           {
             "card": "Mountain",
             "label": "m"
-          },
-          {
-            "card": "Grizzly Bears",
-            "label": "bbear"
           }
         ],
         "hand": [
@@ -47,12 +43,21 @@
           }
         ],
         "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "cbear"
+          }
+        ],
+        "name": "carol"
       }
     ],
     "step": "PrecombatMain"
   },
   "description": "CR 608.2d / 702.16b: Pale Wayfarer's target creature gains protection from the color its controller chooses, not the activating player",
-  "note": "alice targets bob's Grizzly Bears and bob alone is asked the color; he picks red, so his own Shock can't then target the Bears.",
+  "note": "alice targets carol's Grizzly Bears and carol alone is asked the color, not bob, alice's other opponent; she picks red, so bob's Shock can't then target the Bears.",
   "timeline": [
     {
       "do": {
@@ -65,7 +70,7 @@
           ],
           "object": "$wayfarer",
           "targets": [
-            "$bbear"
+            "$cbear"
           ]
         }
       },
@@ -80,7 +85,7 @@
           "with": "Red"
         }
       },
-      "player": "bob",
+      "player": "carol",
       "step": "PrecombatMain",
       "turn": 1
     },
@@ -93,6 +98,12 @@
     {
       "do": "Pass",
       "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
       "step": "PrecombatMain",
       "turn": 1
     },
@@ -122,7 +133,7 @@
           ],
           "object": "$shock",
           "targets": [
-            "$bbear"
+            "$cbear"
           ]
         }
       },
