@@ -34,6 +34,7 @@ import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
@@ -72,6 +73,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.Claim as Claim.Type
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
@@ -87,12 +89,15 @@ import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DraftNote as DraftNote
+import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
@@ -122,6 +127,7 @@ import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PhaseSelector as PhaseSelector
@@ -136,6 +142,7 @@ import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Settle as Settle
@@ -800,17 +807,14 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       -- Parun.AbilitySlotLintSpec's "no card writes a mana ability whose yield
       -- reads an unpriced payment of its cost" keeps it out of card data.
       --
-      -- Not implemented: pricing a yield reading a slot the ability's own
-      -- earlier effect binds (Sacellum Godspeaker's reveal), which is supplied
-      -- as offered, so no payment offers it (#11674).
+      -- A yield reading a slot the ability's own earlier effect binds is
+      -- `revealed`'s, below.
       perCandidate option =
         let (activations, share, manaCost) = measured option
-            addsReading slot addition = Set.member slot (Quantity.objectSlots (ManaAddition.count addition)) || Map.member slot (Slots.productionSlots (ManaAddition.production addition))
-            readsSlot slot = any (\(clause, _) -> any (addsReading slot) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)))) (ManaOption.steps option)
             onAxis axis = filter ((==) axis . Claim.Type.axis) (Activations.claims activations)
          in case fmap (Bifunctor.second onAxis) (Maybe.mapMaybe pricedChoice (Cost.components (ManaOption.cost option))) of
               [(slot, [claim])]
-                | readsSlot slot && Claim.Type.count claim == 1 && Maybe.isNothing (Claim.Type.selection claim) ->
+                | readsSlot option slot && Claim.Type.count claim == 1 && Maybe.isNothing (Claim.Type.selection claim) ->
                     let pricedFor candidate = do
                           (offered, priced) <- manaRepricingsGiven (Binding.paidObjects slot (Set.singleton (Recipient.ToObject candidate))) gs pcs oid gs
                           Monad.guard (offered == option)
@@ -846,7 +850,34 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                               (fmap (\(_, priced) -> plainYield (shareOf priced)) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs)))
                           pure (activations, yield {yieldX = Just x}, manaCost, activations)
                       )
+                  | Just yields <- revealed option -> fmap (\yield -> (activations, plainYield yield, manaCost, activations)) yields
                   | otherwise -> [(activations, share, manaCost, activations)]
+      -- Does a mana addition of the route read this slot?
+      readsSlot option slot = any (\(clause, _) -> any (additionReads slot) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)))) (ManaOption.steps option)
+      -- CR 605.3a / 608.2d on the supply side: a yield reading a slot an
+      -- earlier effect of the same ability binds by revealing cards the payer
+      -- chooses from their hand (pricedEffectSlot) is one supply per number of
+      -- those cards, each priced with that many bound. Offered, the slot reads
+      -- nothing, which would supply nothing at all. A reveal spends no card,
+      -- so each claims what the offer does. The proof is data/scenarios/mana's
+      -- cr-605-3a-sacellum-godspeaker-reveals-mid-payment-to-cast.
+      --
+      -- Priced on the first cards of each size alone, which is every yield a
+      -- count of them gives; a yield reading what the cards are, rather than
+      -- how many, would be understated, which only refuses a payment.
+      revealed option = case pricedEffectSlot (concatMap (Foldable.toList . Clause.effects . fst) (ManaOption.steps option)) of
+        Just (slot, filter_) ->
+          let candidates = Slots.handCardsOf (Projection.sourceContext gs (Just pid) oid) gs pid filter_
+              pricedWith picked = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (bound picked) gs pcs oid (shown picked)))
+              -- CR 701.20a: a card in a hand counts only once revealed
+              -- (Count.arrivedFindable), so the board is priced as the reveal
+              -- leaves it.
+              shown picked = List.foldl' (flip Event.recordEvent) gs (Maybe.mapMaybe (\card -> Event.revealedOn RevealCause.Ordinary pid card gs) picked)
+              bound picked
+                | null picked = Map.empty
+                | otherwise = Binding.paidObjects slot (Set.fromList (fmap Recipient.ToObject picked))
+           in Just (filter (not . null . unitsOf) (ListUtils.nubOrd (concatMap (\n -> pricedWith (take n candidates)) [0 .. length candidates])))
+        Nothing -> Nothing
       -- CR 601.2b / 602.2b on the supply side: a yield reading the X its own
       -- cost announces -- Wizard's Rockets' "{X}, {T}, Sacrifice this artifact:
       -- Add X mana in any combination of colors" -- is one supply per X up to
@@ -1108,6 +1139,23 @@ pricedChoice component = case component of
   CostComponent.ExilePermanents exiled | ExilePermanents.count exiled == 1 -> Just (Binding.exiledPermanent, ClaimAxis.Removal (ExilePermanents.zone exiled))
   CostComponent.TapPermanents turned | TapPermanents.count turned == CostAmount.Fixed 1, TapPermanents.becoming turned == TapState.Untapped -> Just (Binding.untappedPermanent, ClaimAxis.Untapping)
   _ -> Nothing
+
+-- Does this mana addition read the slot, in its count or its production?
+additionReads :: SlotName.SlotName -> ManaAddition.ManaAddition -> Bool
+additionReads slot addition = Map.member slot (Slots.quantitySlots (ManaAddition.count addition)) || Map.member slot (Slots.productionSlots (ManaAddition.production addition))
+
+-- The slot one mode's effects bind ahead of their first mana addition that a
+-- later addition reads and manaSuppliesGiven prices (`revealed`), with the
+-- filter its cards match: the payer reveals any number of cards from their own
+-- hand (CR 701.20a). Parun.AbilitySlotLintSpec fences every other slot an
+-- effect binds and a yield reads.
+pricedEffectSlot :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Maybe (SlotName.SlotName, Filter.Type.Filter Keyword.Keyword)
+pricedEffectSlot effects =
+  let earlier = Maybe.mapMaybe ManaAbility.slotFromRef (takeWhile (Maybe.isNothing . ManaAbility.manaProduced) effects)
+      yieldReads slot = any (additionReads slot) (Maybe.mapMaybe ManaAbility.manaProduced effects)
+   in case filter (\(slot, _, _) -> yieldReads slot) earlier of
+        [(slot, ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) filter_ (HowMany.UpTo Nothing) Nothing), True)] -> Just (slot, filter_)
+        _ -> Nothing
 
 -- The payment slots of a cost a mana ability's yield may read and still be
 -- supplied as manaSuppliesGiven prices it: perCandidate's one-object choice,

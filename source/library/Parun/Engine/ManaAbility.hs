@@ -55,6 +55,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -66,8 +67,10 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
+import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -743,6 +746,216 @@ playerChoice effect = case effect of
   Effect.AttachAll {} -> Nothing
   Effect.PlaySubgame _ -> Nothing
   Effect.ChoosePlayer choice -> Just choice
+  Effect.ChoosePlayerAtRandom _ -> Nothing
+  Effect.ChoosePermanents _ -> Nothing
+  Effect.ChooseGroup _ -> Nothing
+  Effect.RollDie {} -> Nothing
+  Effect.FlipCoin {} -> Nothing
+  Effect.Guess {} -> Nothing
+  Effect.TakeExtraTurn {} -> Nothing
+  Effect.ShuffleIntoLibrary {} -> Nothing
+  Effect.Ante {} -> Nothing
+  Effect.PutSticker {} -> Nothing
+  Effect.SetOwner {} -> Nothing
+  Effect.ExchangeOwnership {} -> Nothing
+  Effect.Shuffle {} -> Nothing
+  Effect.OfferCast {} -> Nothing
+  Effect.OfferNamedCopy {} -> Nothing
+  Effect.OfferNotedCopy {} -> Nothing
+  Effect.GrantPlayFromExile {} -> Nothing
+  Effect.GrantCopyCast {} -> Nothing
+  Effect.ForEach {} -> Nothing
+  Effect.ForEachNumber {} -> Nothing
+  Effect.Repeat {} -> Nothing
+  Effect.RepeatIf {} -> Nothing
+  Effect.Heal _ -> Nothing
+  Effect.ChooseNewTargets _ -> Nothing
+  Effect.ChangeTargets _ -> Nothing
+
+-- CR 608.2c / 608.2d: does this effect bind a slot to exactly the objects an
+-- ObjectRef names, which ref, and does it reveal them (CR 701.20a)? Read by
+-- Mana.manaSuppliesGiven, which prices a mana ability's yield reading that slot
+-- before the ability is activated: Sacellum Godspeaker's "Add {G} for each card
+-- revealed this way".
+--
+-- `playerChoice`'s posture, over objects rather than players. Nothing where
+-- the effect binds no slot, or binds something other than what its ref names,
+-- so a yield reading such a slot is supplied as offered, which only ever
+-- refuses a payment.
+-- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
+slotFromRef :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (SlotName.SlotName, ObjectRef.ObjectRef, Bool)
+slotFromRef effect = case effect of
+  Effect.AddMana _ -> Nothing
+  Effect.Firebend _ -> Nothing
+  Effect.ActivateManaAbilities {} -> Nothing
+  Effect.MoveMana {} -> Nothing
+  Effect.DealDamage {} -> Nothing
+  Effect.Fight {} -> Nothing
+  Effect.ModifyTarget {} -> Nothing
+  Effect.ChangeText {} -> Nothing
+  Effect.Search {} -> Nothing
+  Effect.ExileAllGraveyards -> Nothing
+  Effect.Proliferate _ -> Nothing
+  Effect.Rethrow -> Nothing
+  Effect.RerollStoredResults _ -> Nothing
+  Effect.ChooseCardName _ -> Nothing
+  Effect.ChooseQuality _ -> Nothing
+  Effect.FromOutsideTheGame _ -> Nothing
+  Effect.ExileThisSpell -> Nothing
+  Effect.Bolster _ -> Nothing
+  Effect.Adapt _ -> Nothing
+  Effect.Amass _ -> Nothing
+  Effect.Blight _ -> Nothing
+  Effect.Earthbend _ -> Nothing
+  Effect.Airbend _ -> Nothing
+  Effect.Assimilate _ -> Nothing
+  Effect.TemptWithTheRing -> Nothing
+  Effect.OpenAttraction -> Nothing
+  Effect.RollToVisit -> Nothing
+  Effect.Planeswalk {} -> Nothing
+  Effect.ChaosEnsues {} -> Nothing
+  Effect.RollPlanarDie -> Nothing
+  Effect.Abandon -> Nothing
+  Effect.SetInMotion _ -> Nothing
+  Effect.ClaimPrize -> Nothing
+  Effect.Forage -> Nothing
+  Effect.Populate -> Nothing
+  Effect.TimeTravel -> Nothing
+  Effect.Recruit -> Nothing
+  Effect.Discover _ -> Nothing
+  Effect.Learn -> Nothing
+  Effect.Cloak {} -> Nothing
+  Effect.ManifestDread {} -> Nothing
+  Effect.Venture {} -> Nothing
+  Effect.ExileHandThenDraw -> Nothing
+  Effect.Note {} -> Nothing
+  Effect.PlayerSacrifices {} -> Nothing
+  Effect.Vote {} -> Nothing
+  Effect.Bid {} -> Nothing
+  Effect.RestartGame _ -> Nothing
+  Effect.ControlPlayerNext _ -> Nothing
+  Effect.ControlPlayerThisResolution _ -> Nothing
+  Effect.Destroy {} -> Nothing
+  Effect.Sacrifice _ -> Nothing
+  Effect.TurnFaceDown _ -> Nothing
+  Effect.TurnFaceUp _ -> Nothing
+  Effect.RemoveFromCombat _ -> Nothing
+  Effect.BlockAttacker _ -> Nothing
+  Effect.ReselectAttack _ -> Nothing
+  Effect.JoinAttack _ -> Nothing
+  Effect.BecomesBlocked _ -> Nothing
+  Effect.SwitchBlockers _ -> Nothing
+  Effect.ExchangeBlocks _ -> Nothing
+  Effect.MoveToZone {} -> Nothing
+  Effect.Draw {} -> Nothing
+  Effect.Mill {} -> Nothing
+  Effect.Reveal (Reveal.MkReveal ref slot _) -> fmap (\named -> (named, ref, True)) slot
+  Effect.LookAt (LookAt.MkLookAt ref slot _) -> Just (slot, ref, False)
+  Effect.ArrangeInLibrary {} -> Nothing
+  Effect.Scry {} -> Nothing
+  Effect.Surveil {} -> Nothing
+  Effect.Fateseal {} -> Nothing
+  Effect.Clash {} -> Nothing
+  Effect.AsYouCascade {} -> Nothing
+  Effect.Explore {} -> Nothing
+  Effect.Assemble {} -> Nothing
+  Effect.Reassemble {} -> Nothing
+  Effect.Crank -> Nothing
+  Effect.Connive {} -> Nothing
+  Effect.Discard {} -> Nothing
+  Effect.LoseLife {} -> Nothing
+  Effect.GainLife {} -> Nothing
+  Effect.ExchangeLifeTotals _ -> Nothing
+  Effect.ExchangeValues _ -> Nothing
+  Effect.ExchangeZones _ -> Nothing
+  Effect.ExchangeCardZones _ -> Nothing
+  Effect.SetLifeTotal {} -> Nothing
+  Effect.LoseGame {} -> Nothing
+  Effect.WinGame {} -> Nothing
+  Effect.DrawGame {} -> Nothing
+  Effect.ReverseTurnOrder {} -> Nothing
+  Effect.RedistributeLifeTotals -> Nothing
+  Effect.IncreaseSpeed {} -> Nothing
+  Effect.DecreaseSpeed {} -> Nothing
+  Effect.Create {} -> Nothing
+  Effect.Conjure {} -> Nothing
+  Effect.CreateCopy {} -> Nothing
+  Effect.BecomeCopy {} -> Nothing
+  Effect.CopyStackObject {} -> Nothing
+  Effect.SetX {} -> Nothing
+  Effect.Replace {} -> Nothing
+  Effect.SkipPhase {} -> Nothing
+  Effect.PreventNextDamage {} -> Nothing
+  Effect.LaterPayment {} -> Nothing
+  Effect.PreventAllDamage {} -> Nothing
+  Effect.NextDamageInstance {} -> Nothing
+  Effect.RedirectDamage {} -> Nothing
+  Effect.Counter {} -> Nothing
+  Effect.PutCounters {} -> Nothing
+  Effect.Divide {} -> Nothing
+  Effect.PutCountersFrom {} -> Nothing
+  Effect.PutCounterOfEachKind {} -> Nothing
+  Effect.RemoveCounters {} -> Nothing
+  Effect.RemoveCountersAmong {} -> Nothing
+  Effect.MoveCounters {} -> Nothing
+  Effect.GainPlayerCounters {} -> Nothing
+  Effect.RemovePlayerCounters {} -> Nothing
+  Effect.PayAny _ -> Nothing
+  Effect.ChooseNumber _ -> Nothing
+  Effect.BindAmount _ -> Nothing
+  Effect.BindPlayers _ -> Nothing
+  Effect.BindLeaders _ -> Nothing
+  Effect.Tap _ -> Nothing
+  Effect.Untap _ -> Nothing
+  Effect.Unattach _ -> Nothing
+  Effect.Detain _ -> Nothing
+  Effect.Goad _ -> Nothing
+  Effect.Pair _ -> Nothing
+  Effect.GrantLookAtExiled _ -> Nothing
+  Effect.MakePlotted _ -> Nothing
+  Effect.MakeForetold _ -> Nothing
+  Effect.MakeWarped _ -> Nothing
+  Effect.DoesNotUntapNext _ -> Nothing
+  Effect.Transform _ -> Nothing
+  Effect.Convert _ -> Nothing
+  Effect.Flip _ -> Nothing
+  Effect.Meld {} -> Nothing
+  Effect.PhaseOut _ -> Nothing
+  Effect.AddPhases _ -> Nothing
+  Effect.AddStep _ -> Nothing
+  Effect.EndTurn -> Nothing
+  Effect.EndCombatPhase -> Nothing
+  Effect.GainControl {} -> Nothing
+  Effect.ExchangeControl _ -> Nothing
+  Effect.ArmDelayedTrigger {} -> Nothing
+  Effect.AffectPlayers {} -> Nothing
+  Effect.RequireBlock {} -> Nothing
+  Effect.Prohibit {} -> Nothing
+  Effect.ForbidAttack {} -> Nothing
+  Effect.ForbidBeingBlocked {} -> Nothing
+  Effect.RequireAttack {} -> Nothing
+  Effect.CreateEmblem {} -> Nothing
+  Effect.BecomeMonarch {} -> Nothing
+  Effect.TakeTheInitiative {} -> Nothing
+  Effect.Designate {} -> Nothing
+  Effect.SetClassLevel {} -> Nothing
+  Effect.Undesignate _ -> Nothing
+  Effect.SetHalfLocked {} -> Nothing
+  Effect.CounterAndMark _ -> Nothing
+  Effect.BecomeProtector _ -> Nothing
+  Effect.Mentor _ -> Nothing
+  Effect.Exploit -> Nothing
+  Effect.GiveGift -> Nothing
+  Effect.ItBecomes _ -> Nothing
+  Effect.ExileHaunting {} -> Nothing
+  Effect.Attach _ -> Nothing
+  Effect.AttachAsThoughCreature _ -> Nothing
+  Effect.AttachTarget {} -> Nothing
+  Effect.AttachTargetToEach {} -> Nothing
+  Effect.AttachBound {} -> Nothing
+  Effect.AttachAll {} -> Nothing
+  Effect.PlaySubgame _ -> Nothing
+  Effect.ChoosePlayer _ -> Nothing
   Effect.ChoosePlayerAtRandom _ -> Nothing
   Effect.ChoosePermanents _ -> Nothing
   Effect.ChooseGroup _ -> Nothing
