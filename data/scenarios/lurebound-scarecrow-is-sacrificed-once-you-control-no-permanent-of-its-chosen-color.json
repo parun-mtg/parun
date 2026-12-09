@@ -99,7 +99,7 @@
     "turn": 1
   },
   "description": "CR 603.8 / 614.12a: Lurebound Scarecrow's state trigger fires when no permanent you control is the color chosen as it entered",
-  "note": "chosen Blue with a Wind Drake out: it stays; when alice Shocks her own Drake, no blue permanent is left and the Scarecrow is sacrificed.",
+  "note": "chosen Blue with a Wind Drake out: it stays with the stack empty; when alice Shocks her own Drake, no blue permanent is left and the Scarecrow is sacrificed.",
   "timeline": [
     {
       "do": {
@@ -134,6 +134,17 @@
         "Answer": {
           "prompt": "ChooseColor",
           "with": "Blue"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
         }
       },
       "player": "alice",
