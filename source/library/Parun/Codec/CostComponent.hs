@@ -4,6 +4,7 @@ module Parun.Codec.CostComponent where
 
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.Behold as Behold
+import qualified Parun.Codec.BlightCost as BlightCost
 import qualified Parun.Codec.CardsFromHand as CardsFromHand
 import qualified Parun.Codec.ComputedLife as ComputedLife
 import qualified Parun.Codec.CostAmount as CostAmount
@@ -77,7 +78,7 @@ codec keywordCodec =
       Arm.payload "RemoveCounters" (CountersFromPermanents.codec keywordCodec) CostComponent.RemoveCounters (\x -> case x of CostComponent.RemoveCounters y -> Just y; _ -> Nothing),
       Arm.payload "PutCountersOnThis" (CountersOnThis.codec keywordCodec) CostComponent.PutCountersOnThis (\x -> case x of CostComponent.PutCountersOnThis y -> Just y; _ -> Nothing),
       Arm.payload "PutCountersOnPayer" CountersOnPayer.codec CostComponent.PutCountersOnPayer (\x -> case x of CostComponent.PutCountersOnPayer y -> Just y; _ -> Nothing),
-      Arm.payload "Blight" CostAmount.codec CostComponent.Blight (\x -> case x of CostComponent.Blight y -> Just y; _ -> Nothing),
+      Arm.payload "Blight" BlightCost.codec CostComponent.Blight (\x -> case x of CostComponent.Blight y -> Just y; _ -> Nothing),
       -- Nullary on the wire, DiscardThis's posture: the Foods' Filter is the
       -- engine's narrowing, which no card prints, so every Filter encodes as the
       -- bare tag and the wire decodes to the unnarrowed one.

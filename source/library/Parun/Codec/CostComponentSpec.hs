@@ -11,6 +11,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Behold as Behold
+import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
@@ -261,15 +262,22 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.Blight (CostAmount.Fixed 2))
-      " {\"type\":\"Blight\",\"value\":{\"type\":\"Fixed\",\"value\":2}} "
+      (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 2) True))
+      " {\"type\":\"Blight\",\"value\":{\"amount\":{\"type\":\"Fixed\",\"value\":2}}} "
   -- CR 107.3a's X in the arm above: the announcement supplies the number.
   Spec.it s "Blight of an announced X" $
     Common.assertCodec
       s
       codec
-      (CostComponent.Blight (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))))
-      " {\"type\":\"Blight\",\"value\":{\"type\":\"Announced\",\"value\":\"X\"}} "
+      (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))) True))
+      " {\"type\":\"Blight\",\"value\":{\"amount\":{\"type\":\"Announced\",\"value\":\"X\"}}} "
+  -- Hatchet Bully's non-keyword "Put a -1/-1 counter on a creature you control".
+  Spec.it s "Blight that is not the keyword action" $
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) False))
+      " {\"type\":\"Blight\",\"value\":{\"amount\":{\"type\":\"Fixed\",\"value\":1},\"keywordAction\":false}} "
   -- CR 701.61a as a cost, nullary on the wire because the rule states no number:
   -- Thornvault Forager's "{T}, Forage".
   -- A Killer Among Us's "Reveal the creature type you chose".

@@ -109,6 +109,7 @@ import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.Binding as Binding.Type
+import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card.Type
@@ -5170,7 +5171,9 @@ announcedRecord component = case component of
   CostComponent.RemoveCounters _ -> Nothing
   CostComponent.PutCountersOnThis _ -> Nothing
   CostComponent.PutCountersOnPayer _ -> Nothing
-  CostComponent.Blight _ -> Just Binding.blightCost
+  CostComponent.Blight blight
+    | BlightCost.keywordAction blight -> Just Binding.blightCost
+    | otherwise -> Nothing
   CostComponent.Forage _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.MoveThisFrom _ -> Nothing
@@ -5725,7 +5728,8 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- 701.68a's candidate is qualified by CONTROL, the whole difference from
   -- PutCountersOnThis above; the two share only the CR 118.3 counter gate,
   -- here inside Blight.payable.
-  CostComponent.Blight amount -> payableAnnounced amount (const (Blight.canBlight pid gs))
+  -- Hatchet Bully's non-keyword cost is CR 118.3 over the same candidates.
+  CostComponent.Blight blight -> payableAnnounced (BlightCost.amount blight) (const (Blight.canBlight pid gs))
   -- CR 118.3: a player who can neither exile three cards from their graveyard
   -- nor sacrifice a Food can't choose either half, which is how a forage COST is
   -- unpayable rather than a no-op -- CR 601.2h's "unpayable costs can't be paid",
@@ -9181,8 +9185,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Boggart Mischief's "unless you blight 1" under CR 118.12 -- and a cost at
   -- either, so Doubling Season doubles neither and Vorinclex, Monstrous Raider
   -- doubles both.
-  CostComponent.Blight amount -> paidAnnounced amount $ \n -> do
-    blighted <- Blight.blight Blight.payable (CounterCause.ByPayment pid) oid n
+  CostComponent.Blight (BlightCost.MkBlightCost amount keywordAction) -> paidAnnounced amount $ \n -> do
+    blighted <- Blight.blight keywordAction Blight.payable (CounterCause.ByPayment pid) oid n
     -- The creature chosen is DISCARDED here, where the effect arm binds it: CR
     -- 701.68c's "blighted creature" is read by a later clause of the same
     -- resolution, and a cost is paid before there is one. The AMOUNT is bound
@@ -9190,7 +9194,12 @@ payPayable perform moment paidFor slots pid oid component = case component of
     -- this spell's additional cost was paid" reads (Quantity.WasBound).
     -- The scenario cinder-strike-deals-4-damage-when-its-blight-was-paid is the
     -- proof.
-    pure (if Maybe.isJust blighted then Payment.Paid (Map.singleton Binding.blightCost (Binding.toAmount n)) else Payment.Unpaid)
+    -- Hatchet Bully's non-keyword cost binds nothing: no blight was paid.
+    pure $ case blighted of
+      Nothing -> Payment.Unpaid
+      Just _
+        | keywordAction -> Payment.Paid (Map.singleton Binding.blightCost (Binding.toAmount n))
+        | otherwise -> bindsNothing
   -- CR 701.61a's whole procedure, which Parun.Engine.Forage owns -- the Blight arm
   -- above's shape. Unpaid on the board CR 118.3 refuses, which canPayComponent
   -- has already checked, so reaching it means the graveyard or the Food went away
