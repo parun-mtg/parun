@@ -784,7 +784,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.PutCountersFrom payload -> Counters.putCountersFrom resolving source controller legal payload
   Effect.PutCounterOfEachKind payload -> Counters.putCounterOfEachKind resolving source controller legal chosen payload
   Effect.ChooseCardName payload -> Counters.chooseCardName resolving source controller legal payload
-  Effect.ChooseQuality payload -> Counters.chooseQuality resolving source controller payload
+  Effect.ChooseQuality payload -> Counters.chooseQuality resolving source controller legal payload
   Effect.FromOutsideTheGame payload -> Counters.fromOutsideTheGame source controller payload
   Effect.ExileThisSpell -> Counters.exileThisSpell (settleWith runSubgame) resolving
   Effect.RemoveCounters payload -> Counters.removeCounters resolving source controller legal payload
