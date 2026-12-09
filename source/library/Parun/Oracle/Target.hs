@@ -218,7 +218,13 @@ amounts context q = case q of
           let replaced = Text.Extra.replace ('i' :| "nstant or sorcery card") (Text.pack "instant and sorcery card") one
           Monad.guard (replaced /= one)
           [replaced]
-    fmap (\o -> MkAmount (ForEach 1 o) ms) (one : inclusive <> each') <> fmap (\m -> MkAmount (EqualTo (Text.pack "the number of " <> m)) ms) (many : jointly)
+        -- Free: a singular list of kinds reads "and" with its serial comma
+        -- (Toil to Renown's "for each tapped artifact, creature, and land").
+        serial = do
+          let replaced = Text.Extra.replace (',' :| " or ") (Text.pack ", and ") one
+          Monad.guard (replaced /= one)
+          [replaced]
+    fmap (\o -> MkAmount (ForEach 1 o) ms) (one : inclusive <> each' <> serial) <> fmap (\m -> MkAmount (EqualTo (Text.pack "the number of " <> m)) ms) (many : jointly)
   Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) (Quantity.Count c)))
     | f > 1 -> do
         (one, _, ms) <- counting context c
