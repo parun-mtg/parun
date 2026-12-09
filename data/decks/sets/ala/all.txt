@@ -1,0 +1,234 @@
+1 Ad Nauseam
+1 Agony Warp
+1 Ajani Vengeant
+1 Akrasan Squire
+1 Algae Gharial
+1 Angel's Herald
+1 Angelic Benediction
+1 Angelsong
+1 Arcane Sanctum
+1 Archdemon of Unx
+1 Banewasp Affliction
+1 Bant Battlemage
+1 Bant Charm
+1 Bant Panorama
+1 Battlegrace Angel
+1 Behemoth's Herald
+1 Blightning
+1 Blister Beetle
+1 Blood Cultist
+1 Bloodpyre Elemental
+1 Bloodthorn Taunter
+1 Bone Splinters
+1 Branching Bolt
+1 Brilliant Ultimatum
+1 Broodmate Dragon
+1 Bull Cerodon
+1 Caldera Hellion
+1 Call to Heel
+1 Cancel
+1 Carrion Thrash
+1 Cathartic Adept
+1 Cavern Thoctar
+1 Clarion Ultimatum
+1 Cloudheath Drake
+1 Coma Veil
+1 Corpse Connoisseur
+1 Courier's Capsule
+1 Court Archers
+1 Covenant of Minds
+1 Cradle of Vitality
+1 Crucible of Fire
+1 Cruel Ultimatum
+1 Crumbling Necropolis
+1 Cunning Lethemancer
+1 Cylian Elf
+1 Dawnray Archer
+1 Death Baron
+1 Deathgreeter
+1 Deft Duelist
+1 Demon's Herald
+1 Dispeller's Capsule
+1 Dragon Fodder
+1 Dragon's Herald
+1 Dreg Reaver
+1 Dregscape Zombie
+1 Druid of the Anima
+1 Drumhunter
+1 Elspeth, Knight-Errant
+1 Elvish Visionary
+1 Empyrial Archangel
+1 Esper Battlemage
+1 Esper Charm
+1 Esper Panorama
+1 Etherium Astrolabe
+1 Etherium Sculptor
+1 Ethersworn Canonist
+1 Excommunicate
+1 Executioner's Capsule
+1 Exuberant Firestoker
+1 Fatestitcher
+1 Feral Hydra
+1 Filigree Sages
+1 Fire-Field Ogre
+1 Flameblast Dragon
+1 Fleshbag Marauder
+1 Forest
+1 Gather Specimens
+1 Gift of the Gargantuan
+1 Glaze Fiend
+1 Goblin Assault
+1 Goblin Deathraiders
+1 Goblin Mountaineer
+1 Godsire
+1 Godtoucher
+1 Grixis Battlemage
+1 Grixis Charm
+1 Grixis Panorama
+1 Guardians of Akrasa
+1 Gustrider Exuberant
+1 Hell's Thunder
+1 Hellkite Overlord
+1 Hindering Light
+1 Hissing Iguanar
+1 Immortal Coil
+1 Incurable Ogre
+1 Infest
+1 Invincible Hymn
+1 Island
+1 Jhessian Infiltrator
+1 Jhessian Lookout
+1 Jund Battlemage
+1 Jund Charm
+1 Jund Panorama
+1 Jungle Shrine
+1 Jungle Weaver
+1 Kathari Screecher
+1 Kederekt Creeper
+1 Kederekt Leviathan
+1 Keeper of Progenitus
+1 Kiss of the Amesha
+1 Knight of the Skyward Eye
+1 Knight of the White Orchid
+1 Knight-Captain of Eos
+1 Kresh the Bloodbraided
+1 Lich's Mirror
+1 Lightning Talons
+1 Lush Growth
+1 Magma Spray
+1 Manaplasm
+1 Marble Chalice
+1 Master of Etherium
+1 Mayael the Anima
+1 Memory Erosion
+1 Metallurgeon
+1 Mighty Emergence
+1 Mindlock Orb
+1 Minion Reflector
+1 Mosstodon
+1 Mountain
+1 Mycoloth
+1 Naturalize
+1 Naya Battlemage
+1 Naya Charm
+1 Naya Panorama
+1 Necrogenesis
+1 Obelisk of Bant
+1 Obelisk of Esper
+1 Obelisk of Grixis
+1 Obelisk of Jund
+1 Obelisk of Naya
+1 Oblivion Ring
+1 Onyx Goblet
+1 Ooze Garden
+1 Outrider of Jhess
+1 Plains
+1 Predator Dragon
+1 Prince of Thralls
+1 Protomatter Powder
+1 Punish Ignorance
+1 Puppet Conjurer
+1 Qasali Ambusher
+1 Quietus Spike
+1 Rafiq of the Many
+1 Rakeclaw Gargantuan
+1 Ranger of Eos
+1 Realm Razer
+1 Relic of Progenitus
+1 Resounding Roar
+1 Resounding Scream
+1 Resounding Silence
+1 Resounding Thunder
+1 Resounding Wave
+1 Rhox Charger
+1 Rhox War Monk
+1 Ridge Rannet
+1 Rip-Clan Crasher
+1 Rockcaster Platoon
+1 Rockslide Elemental
+1 Sacellum Godspeaker
+1 Salvage Titan
+1 Sanctum Gargoyle
+1 Sangrite Surge
+1 Sarkhan Vol
+1 Savage Hunger
+1 Savage Lands
+1 Scavenger Drake
+1 Scourge Devil
+1 Scourglass
+1 Seaside Citadel
+1 Sedraxis Specter
+1 Sedris, the Traitor King
+1 Shadowfeed
+1 Sharding Sphinx
+1 Sharuum the Hegemon
+1 Shore Snapper
+1 Sighted-Caste Sorcerer
+1 Sigil Blessing
+1 Sigil of Distinction
+1 Sigiled Paladin
+1 Skeletal Kathari
+1 Skeletonize
+1 Skill Borrower
+1 Skullmulcher
+1 Soul's Fire
+1 Soul's Grace
+1 Soul's Might
+1 Spearbreaker Behemoth
+1 Spell Snip
+1 Sphinx Sovereign
+1 Sphinx's Herald
+1 Sprouting Thrinax
+1 Steelclad Serpent
+1 Steward of Valeron
+1 Stoic Angel
+1 Sunseed Nurturer
+1 Swamp
+1 Swerve
+1 Tar Fiend
+1 Tezzeret the Seeker
+1 Thorn-Thrash Viashino
+1 Thoughtcutter Agent
+1 Thunder-Thrash Elder
+1 Tidehollow Sculler
+1 Tidehollow Strix
+1 Titanic Ultimatum
+1 Topan Ascetic
+1 Tortoise Formation
+1 Tower Gargoyle
+1 Undead Leotau
+1 Vectis Silencers
+1 Vein Drinker
+1 Viashino Skeleton
+1 Vicious Shadows
+1 Violent Ultimatum
+1 Viscera Dragger
+1 Vithian Stinger
+1 Volcanic Submersion
+1 Waveskimmer Aven
+1 Welkin Guide
+1 Where Ancients Tread
+1 Wild Nacatl
+1 Windwright Mage
+1 Woolly Thoctar
+1 Yoked Plowbeast

@@ -15,6 +15,7 @@ import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
@@ -180,7 +181,9 @@ component self named c =
               -- Free: an article on the second too (Steamcore Scholar).
               others <- [other, Prose.article other <> Text.pack " " <> other]
               pure (Text.pack "Discard " <> Prose.article one <> Text.pack " " <> one <> Text.pack " or " <> others)
-        CostComponent.Blight (CostAmount.Fixed n) -> [Text.pack ("Blight " <> show n)]
+        CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) True) -> [Text.pack ("Blight " <> show n)]
+        CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) False) ->
+          fmap (\placed -> Text.pack "Put " <> placed <> Text.pack " on a creature you control") (counted (Text.pack "-1/-1 ") (toInteger n))
         CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->
           fmap (Text.pack "Get " <>) (counted (playerCounterWord kind <> Text.pack " ") (toInteger n))
         -- A loyalty symbol, its minus a minus sign (CR 107.7, CR 606.4).

@@ -121,8 +121,13 @@ canBlight pid gs = not (null (payable pid gs))
 -- process is "put N -1\/-1 counters on a creature you control", so the
 -- creature is chosen whatever N is, and CR 701.68c's "blighted creature" is that
 -- creature.
-blight :: (PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]) -> CounterCause.CounterCause -> ObjectId.ObjectId -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
-blight pool cause resolving n = do
+--
+-- The Bool is Parun.Types.BlightCost.keywordAction: False is Hatchet Bully's
+-- cost, rule 701.68a's process without the keyword action, so no CR 701.68d
+-- blight is recorded. Proved by the scenario
+-- data/scenarios/hatchet-bully/the-counter-cost-is-not-a-blight.json.
+blight :: Bool -> (PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]) -> CounterCause.CounterCause -> ObjectId.ObjectId -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
+blight keywordAction pool cause resolving n = do
   let pid = CounterCause.putter cause
   gs <- State.get
   picked <- Game.chooseAmong (\decider asked -> Prompt.ChooseBlight decider asked resolving) pid (pool pid gs)
@@ -145,5 +150,6 @@ blight pool cause resolving n = do
       -- HERE and not at a caller, because this is the one place all three
       -- provenances meet (the module haddock above): a blight paid as a cost and
       -- one an effect instructs are both a player blighting.
-      State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Blight pid)))
+      Monad.when keywordAction $
+        State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Blight pid)))
       pure (Just blighted)

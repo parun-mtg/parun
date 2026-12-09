@@ -5,8 +5,10 @@
         {
           "type": "Blight",
           "value": {
-            "type": "Announced",
-            "value": "X"
+            "amount": {
+              "type": "Announced",
+              "value": "X"
+            }
           }
         }
       ],

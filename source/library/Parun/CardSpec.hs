@@ -142,6 +142,7 @@ import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.Blight as Blight
+import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockPermission as BlockPermission
@@ -8375,7 +8376,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- counters (CR 701.68b names no ceiling) would leave it asked only at 0.
     cobble <- S.combinedFace <$> S.printingOf s registry "Corpse Cobble"
     let count = SlotName.MkSlotName (Text.pack "sacrificeCount")
-        blighted = cobble {Face.additionalCosts = [CostComponent.Blight (CostAmount.Announced count)]}
+        blighted = cobble {Face.additionalCosts = [CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced count) True)]}
     Spec.assertEqWith s "Corpse Cobble's unread count passes; blighted, it offends" (fmap offends [cobble, blighted]) [False, True]
   -- The ACTIVATED-ABILITY half, and it is a separate sweep because it is a
   -- separate cost: CR 602.2b makes "an activated ability's analog to a spell's

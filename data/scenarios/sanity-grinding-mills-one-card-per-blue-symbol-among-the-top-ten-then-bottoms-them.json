@@ -1,0 +1,169 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [],
+        "hand": [
+          {
+            "card": "Sanity Grinding",
+            "label": "sg"
+          }
+        ],
+        "library": [
+          {
+            "card": "Counterspell"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Cancel"
+          },
+          {
+            "card": "Giant Growth"
+          },
+          {
+            "card": "Man-o'-War"
+          },
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Savannah Lions"
+          },
+          {
+            "card": "Grizzly Bears"
+          },
+          {
+            "card": "Dark Ritual"
+          },
+          {
+            "card": "Llanowar Elves"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "manaPool": "UUU",
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 207.2c / 701.20: Sanity Grinding reveals the top ten cards of its controller's library, mills the target opponent one card for each blue mana symbol among them, and puts the revealed cards on the bottom in any order",
+  "note": "Counterspell (two), Cancel (two) and Man-o'-War (one) make bob mill five Islands. Alice keeps the two unrevealed Forests on top and the ten revealed cards go beneath them in the order she picks.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$sg"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ArrangeLibraryArrivals",
+          "with": [
+            3,
+            1,
+            4,
+            0,
+            2,
+            9,
+            8,
+            7,
+            6,
+            5
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Island",
+          "count": 5,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Forest",
+            "Forest#2",
+            "Hill Giant",
+            "Savannah Lions",
+            "Grizzly Bears",
+            "Dark Ritual",
+            "Llanowar Elves",
+            "Cancel",
+            "Counterspell",
+            "Man-o'-War",
+            "Island#11",
+            "Giant Growth"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
