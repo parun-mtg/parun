@@ -128,7 +128,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2, 117.12: Sludge Strider's optional payment drains the targeted player on another artifact you control entering or leaving",
+  "description": "CR 603.2, 118.12: Sludge Strider's optional payment drains the targeted player on another artifact you control entering or leaving",
   "note": "An Ornithopter entering is paid for and a Bauble entering is declined, a Shatter on one is paid for; Strider itself and bob's Sol Ring never trigger it.",
   "timeline": [
     {
