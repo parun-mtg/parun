@@ -462,5 +462,9 @@
   "ZNR": {
     "name": "Zendikar Rising",
     "releaseDate": "2020-09-25"
+  },
+  "CON": {
+    "name": "Conflux",
+    "releaseDate": "2009-02-06"
   }
 }
