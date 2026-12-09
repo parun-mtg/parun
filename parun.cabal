@@ -244,9 +244,9 @@ library
     Parun.Codec.AppliedReduction
     Parun.Codec.ArmDelayedTrigger
     Parun.Codec.ArmDelayedTriggerSpec
+    Parun.Codec.Arrange
     Parun.Codec.ArrangedArrival
-    Parun.Codec.ArrangeInLibrary
-    Parun.Codec.ArrangeInLibrarySpec
+    Parun.Codec.ArrangeSpec
     Parun.Codec.Arrival
     Parun.Codec.ArrivalEnd
     Parun.Codec.ArrivalSpec
@@ -2749,8 +2749,8 @@ library
     Parun.Types.AppliedReduction
     Parun.Types.Arithmetic
     Parun.Types.ArmDelayedTrigger
+    Parun.Types.Arrange
     Parun.Types.ArrangedArrival
-    Parun.Types.ArrangeInLibrary
     Parun.Types.Arrival
     Parun.Types.ArrivalEnd
     Parun.Types.AsCopy

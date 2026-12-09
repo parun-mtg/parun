@@ -249,7 +249,7 @@ spec s registry = Spec.describe s "Record" $ do
     matchup <- scours s registry
     let orders = Map.fromList [(S.alice, GraveyardOrder.Matters), (S.bob, GraveyardOrder.Matters)]
         (_, (timeline, _)) = watched (Just 3) 1 GameSettings.plain bots orders matchup
-        arranged = Seq.filter ((== Just (Text.pack "ArrangeGraveyardArrivals")) . answered) timeline
+        arranged = Seq.filter ((== Just (Text.pack "ArrangeGraveyardCards")) . answered) timeline
     Spec.assertBool s (not (Seq.null arranged)) "a seat arranged a batch"
     replaysClean s registry (savedWith orders matchup timeline)
 

@@ -1,6 +1,6 @@
 {-# LANGUAGE Safe #-}
 
-module Parun.Types.ArrangeInLibrary where
+module Parun.Types.Arrange where
 
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -8,13 +8,13 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's ArrangeInLibrary arm: WHICH cards go
+-- | The payload of Parun.Types.Effect's Arrange arm: WHICH cards go
 -- back in an order, and WHO states it. The chooser is the player the
--- instruction addresses (CR 608.2c), not the library's owner: Cruel Fate's
+-- instruction addresses (CR 608.2c), not the pile's owner: Cruel Fate's
 -- caster orders the opponent's cards (Portent's ruling), and Tahngarth's
 -- Glare's "that player ... puts them back in any order" names the opponent.
 -- Parun.Types.ChosenCardFromAmong's chooser is the same PlayerRef.
-data ArrangeInLibrary = MkArrangeInLibrary
+data Arrange = MkArrange
   { ref :: ObjectRef.ObjectRef,
     chooser :: PlayerRef.PlayerRef,
     -- | Nothing leaves the cards at the positions they occupy (Ponder); an end

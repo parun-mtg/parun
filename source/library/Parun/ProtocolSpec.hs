@@ -362,7 +362,7 @@ spec s registry = Spec.describe s "Protocol" $ do
   Spec.it s "CR 404.3 a graveyard batch offers its cards top first, and an arrangement reads back" $ do
     let o5 = ObjectId.MkObjectId 5
         o7 = ObjectId.MkObjectId 7
-        prompt = Prompt.ArrangeGraveyardArrivals (Decider.MkDecider S.alice) S.alice [o7, o5]
+        prompt = Prompt.ArrangeGraveyardCards (Decider.MkDecider S.alice) S.alice [o7, o5]
         offer = PromptOffer.offerOf Protocol.namer (Setup.emptyGame S.bothPlayers) prompt
     Spec.assertEqWith s "from" (field "from" offer) (Just (PromptOffer.objects Protocol.namer [o7, o5]))
     Spec.assertEqWith s "in order" (Protocol.decodeAnswer prompt (R.Array [R.Number 1, R.Number 0])) (Right (GraveyardArrangement.InOrder [1, 0]))

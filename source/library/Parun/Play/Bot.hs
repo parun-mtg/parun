@@ -170,7 +170,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
           (List.genericTake count [0 ..])
       )
   -- CR 404.3: the cards from the top down in any order.
-  Prompt.ArrangeGraveyardArrivals _ _ cards -> fmap GraveyardArrangement.InOrder (order cards)
+  Prompt.ArrangeGraveyardCards _ _ cards -> fmap GraveyardArrangement.InOrder (order cards)
   -- CR 702.47a/b: any of the offered cards, in any order.
   Prompt.ChooseSplice _ _ _ offers -> arrangement (fmap fst offers)
   -- Any group of the players, each taking any member's total;

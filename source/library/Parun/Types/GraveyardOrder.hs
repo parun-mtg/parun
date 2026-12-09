@@ -12,6 +12,6 @@ module Parun.Types.GraveyardOrder where
 data GraveyardOrder
   = -- | Any order will do: the batch keeps the order it moved in.
     Indifferent
-  | -- | The owner arranges each batch (Prompt.ArrangeGraveyardArrivals).
+  | -- | The owner arranges each batch (Prompt.ArrangeGraveyardCards).
     Matters
   deriving (Bounded, Enum, Eq, Ord, Show)

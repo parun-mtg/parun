@@ -894,8 +894,8 @@ data Response
     -- for cards put back into their library, as a permutation of the offered
     -- indices.
     ArrangedLibraryCards [Natural.Natural]
-  | -- | CR 404.3's answer for a graveyard: the order an owner chose, or any.
-    ArrangedGraveyardArrivals GraveyardArrangement.GraveyardArrangement
+  | -- | CR 404.3 / 404.2's answer for a graveyard: the order chosen, or any.
+    ArrangedGraveyardCards GraveyardArrangement.GraveyardArrangement
   | -- | CR 702.140c's answer: which side of the target creature a mutating
     -- creature spell was put on.
     ChoseMutateSide MutateSide.MutateSide

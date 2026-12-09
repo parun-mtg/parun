@@ -1111,7 +1111,7 @@ effect context e = case e of
   Effect.FromOutsideTheGame {} -> []
   Effect.ExileThisSpell {} -> []
   Effect.LookAt {} -> []
-  Effect.ArrangeInLibrary {} -> []
+  Effect.Arrange {} -> []
   Effect.Scry s -> Object.scried context s
   Effect.Surveil {} -> []
   Effect.Fateseal {} -> []

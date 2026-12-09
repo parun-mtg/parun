@@ -278,7 +278,7 @@ arrivingTogether body = do
 -- order"; CR 404.3 says the same of a graveyard. The arrivals the scope recorded
 -- (noteArrival), grouped by owner and end; a group of two or more MOVES is asked
 -- of its owner -- Prompt.ArrangeLibraryArrivals or
--- Prompt.ArrangeGraveyardArrivals -- and the cards are rewritten into the slots
+-- Prompt.ArrangeGraveyardCards -- and the cards are rewritten into the slots
 -- they already hold. A lone move is one order -- a melded permanent's two cards
 -- were arranged by CR 713.8a as they moved. Only CARDS are arranged (CR
 -- 404.3's "two or more cards"): a token in the group keeps its slot.
@@ -325,7 +325,7 @@ arrangeArrivals = do
             answer <- Game.choose (Prompt.ArrangeLibraryArrivals (Decide.deciderFor owner gs) owner position batch)
             State.modify' (\g -> g {GameState.library = Map.adjust (rewrite (Game.permute batch answer)) owner (GameState.library g)})
           ArrivalEnd.OntoGraveyard -> do
-            answer <- Game.choose (Prompt.ArrangeGraveyardArrivals (Decide.deciderFor owner gs) owner batch)
+            answer <- Game.choose (Prompt.ArrangeGraveyardCards (Decide.deciderFor owner gs) owner batch)
             case answer of
               -- Any order will do: the batch keeps the order it moved in.
               GraveyardArrangement.AnyOrder -> pure ()

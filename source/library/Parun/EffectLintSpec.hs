@@ -81,7 +81,7 @@ import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
-import qualified Parun.Types.ArrangeInLibrary as ArrangeInLibrary
+import qualified Parun.Types.Arrange as Arrange
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttachBound as AttachBound
@@ -1799,7 +1799,7 @@ effectObjectRefs effect =
         Effect.Reassemble ref -> read_ [ref]
         Effect.Crank -> []
         -- Interplanar Tunnel's "a plane card from among them" asks here.
-        Effect.ArrangeInLibrary (ArrangeInLibrary.MkArrangeInLibrary ref _ _ _ _) -> [([CardFromAmong], ref)]
+        Effect.Arrange (Arrange.MkArrange ref _ _ _ _) -> [([CardFromAmong], ref)]
         Effect.Connive (Connive.MkConnive _ ref) -> read_ [ref]
         Effect.Discard subject -> case subject of
           Discard.Counted {} -> []

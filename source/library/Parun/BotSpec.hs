@@ -703,7 +703,7 @@ spec s registry = Spec.describe s "Bot" $ do
         two = ObjectId.MkObjectId 9
         free = Cost.MkCost {Cost.mana = Nothing, Cost.components = []}
         swaps = [Map.empty, Map.singleton S.alice S.alice, Map.singleton S.bob S.bob, Map.fromList [(S.alice, S.alice), (S.bob, S.bob)], Map.fromList [(S.alice, S.bob), (S.bob, S.alice)]]
-    Spec.assertEqWith s "arrivals" (drawn (Prompt.ArrangeGraveyardArrivals decider S.alice cards)) (Set.fromList (fmap GraveyardArrangement.InOrder (List.permutations [0, 1, 2])))
+    Spec.assertEqWith s "arrivals" (drawn (Prompt.ArrangeGraveyardCards decider S.alice cards)) (Set.fromList (fmap GraveyardArrangement.InOrder (List.permutations [0, 1, 2])))
     Spec.assertEqWith s "splices" (drawn (Prompt.ChooseSplice decider S.alice oid [(one, free), (two, free)])) (Set.fromList [[], [one], [two], [one, two], [two, one]])
     Spec.assertEqWith s "redistributions" (drawn (Prompt.ChooseRedistribution decider S.alice [(S.alice, 20), (S.bob, 10)])) (Set.fromList swaps)
 

@@ -29,7 +29,7 @@ import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
-import qualified Parun.Types.ArrangeInLibrary as ArrangeInLibrary
+import qualified Parun.Types.Arrange as Arrange
 import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttachBound as AttachBound
 import qualified Parun.Types.AttachTarget as AttachTarget
@@ -837,13 +837,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       (Effect.Explore (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
       " {\"type\":\"Explore\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- Ponder's "then put them back in any order", against the slot its look bound.
-  Spec.it s "ArrangeInLibrary" $
+  Spec.it s "Arrange" $
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ArrangeInLibrary (ArrangeInLibrary.MkArrangeInLibrary (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "looked"))) (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice))
-      " {\"type\":\"ArrangeInLibrary\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"looked\"}}} "
+      (Effect.Arrange (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "looked"))) (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice))
+      " {\"type\":\"Arrange\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"looked\"}}} "
   -- Raffine's Informant's "it connives", against the trigger-source slot.
   Spec.it s "Connive" $
     Common.assertJsonCodec

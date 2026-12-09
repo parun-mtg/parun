@@ -151,7 +151,7 @@ kindOf prompt = Text.pack $ case prompt of
   Prompt.ChooseLibraryEnd {} -> "ChooseLibraryEnd"
   Prompt.ArrangeLibraryArrivals {} -> "ArrangeLibraryArrivals"
   Prompt.ArrangeLibraryCards {} -> "ArrangeLibraryCards"
-  Prompt.ArrangeGraveyardArrivals {} -> "ArrangeGraveyardArrivals"
+  Prompt.ArrangeGraveyardCards {} -> "ArrangeGraveyardCards"
   Prompt.ChooseModes {} -> "ChooseModes"
   Prompt.ChooseCopyTarget {} -> "ChooseCopyTarget"
   Prompt.ChooseEntryOption {} -> "ChooseEntryOption"

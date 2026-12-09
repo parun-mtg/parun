@@ -199,7 +199,7 @@ wheelCurateBoard s registry reversing = do
       cast = snd (Engine.runGamePure answer gs (S.cast S.alice spellId))
   pure (snd (Engine.runGamePure answer cast Stack.resolveTop))
 
--- CR 404.3's owner, answering Prompt.ArrangeGraveyardArrivals: bob gives
+-- CR 404.3's owner, answering Prompt.ArrangeGraveyardCards: bob gives
 -- `answer` the batch he is offered; any other seat asked takes any order, so
 -- asking the wrong player leaves the move order.
 graveyardBy :: ([ObjectId.ObjectId] -> GraveyardArrangement.GraveyardArrangement) -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> GraveyardArrangement.GraveyardArrangement
@@ -228,7 +228,7 @@ shapeshifterScourBoard s registry order arrange = do
       (gs, spellId) = S.handOne scour stocked
       answer :: Prompt.Prompt r -> r
       answer p = case p of
-        Prompt.ArrangeGraveyardArrivals _ pid oids -> graveyardBy arrange pid oids
+        Prompt.ArrangeGraveyardCards _ pid oids -> graveyardBy arrange pid oids
         _ -> atBobAnswer p
       cast = snd (Engine.runGamePure answer gs (S.cast S.alice spellId))
   pure (snd (Engine.runGamePure answer cast Stack.resolveTop), shifterId)
@@ -248,7 +248,7 @@ judgmentBoard s registry arrange = do
       (gs, spellId) = S.handOne judgment withSentry
       answer :: Prompt.Prompt r -> r
       answer p = case p of
-        Prompt.ArrangeGraveyardArrivals _ pid oids -> graveyardBy arrange pid oids
+        Prompt.ArrangeGraveyardCards _ pid oids -> graveyardBy arrange pid oids
         _ -> S.identityAnswer p
       cast = snd (Engine.runGamePure answer gs (S.cast S.alice spellId))
   pure (snd (Engine.runGamePure answer cast Stack.resolveTop))
@@ -268,7 +268,7 @@ curateBoard s registry = do
       answer :: Prompt.Prompt r -> r
       answer p = case p of
         Prompt.ChooseSurveil _ _ looked -> (looked, [])
-        Prompt.ArrangeGraveyardArrivals _ _ oids -> reversedBatch oids
+        Prompt.ArrangeGraveyardCards _ _ oids -> reversedBatch oids
         _ -> S.identityAnswer p
       cast = snd (Engine.runGamePure answer gs (S.cast S.alice spellId))
   pure (snd (Engine.runGamePure answer cast Stack.resolveTop))

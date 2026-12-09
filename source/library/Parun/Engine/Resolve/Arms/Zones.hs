@@ -68,7 +68,7 @@ import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
-import qualified Parun.Types.ArrangeInLibrary as ArrangeInLibrary
+import qualified Parun.Types.Arrange as Arrange
 import qualified Parun.Types.Ballot as Ballot
 import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.Bid as Bid
@@ -1785,10 +1785,10 @@ guess resolving source controller legal chosen (Guess.MkGuess subject slot guess
       let clear obj = obj {Object.bindings = Map.delete right (Object.bindings obj)}
        in State.modify' (\gs -> gs {GameState.objects = Map.adjust clear resolving (Map.adjust clear source (GameState.objects gs))})
 
-arrangeInLibrary :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ArrangeInLibrary.ArrangeInLibrary -> Game.Type.Game ()
-arrangeInLibrary resolving source controller legal chosen (ArrangeInLibrary.MkArrangeInLibrary ref chooser end slot selection) = do
+arrange :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
+arrange resolving source controller legal chosen (Arrange.MkArrange ref chooser end slot selection) = do
   -- CR 608.2c / 608.2d: the instruction's player states the order, not the
-  -- library's owner -- Cruel Fate's caster orders an opponent's cards. A
+  -- pile's owner -- Cruel Fate's caster orders an opponent's cards. A
   -- chooser naming nobody leaves the cards where they are (CR 101.3). A random
   -- order asks nobody.
   arrangers <- case selection of
@@ -1802,10 +1802,14 @@ arrangeInLibrary resolving source controller legal chosen (ArrangeInLibrary.MkAr
   -- CR 400.3 makes every library its owner's, so the owner is the seat whose
   -- library is rewritten; a side deck's is the seat holding it.
   let piles = ListUtils.nubOrd (Maybe.mapMaybe (\x -> Common.pileOf x gs) named)
+      -- CR 404.2: a graveyard's order changes only where an effect says so,
+      -- Fossil Find's "reorder your graveyard as you choose".
+      graveyards = filter (\pid -> any (\x -> fmap (\obj -> (Object.zone obj, Object.owner obj)) (Game.lookupObject x gs) == Just (Zone.Graveyard, pid)) named) (Game.apnapOrder gs)
   -- APNAP (CR 101.4) for a reference that could name two seats' cards at once;
   -- each pile is rewritten before the next is asked.
-  Monad.forM_ arrangers $ \arranger ->
+  Monad.forM_ arrangers $ \arranger -> do
     Monad.mapM_ (Common.arrangeInLibrary arranger named end) (List.sortOn (\(_, holder) -> List.elemIndex holder (Game.apnapOrder gs)) piles)
+    Monad.mapM_ (Common.arrangeInGraveyard arranger named) graveyards
   Common.bindObjects resolving slot named
 
 scry :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()

@@ -1266,7 +1266,7 @@ ordering naming request =
         case Text.unpack (Question.kind question) of
           "OrderTriggers" -> (,) (Text.pack "Order your triggered abilities, first to last. The last resolves first.") . fmap (Offer.triggerName shown) <$> Protocol.arrayOf offer
           -- CR 404.3: the cards going to the graveyard together, from the new top down.
-          "ArrangeGraveyardArrivals" -> (,) (Text.pack "These cards go to your graveyard together. Order them from the new top down.") . fmap (Offer.listedName naming shown) <$> (Protocol.field "from" offer >>= Protocol.arrayOf)
+          "ArrangeGraveyardCards" -> (,) (Text.pack "Order these cards in your graveyard from the top down.") . fmap (Offer.listedName naming shown) <$> (Protocol.field "from" offer >>= Protocol.arrayOf)
           _ -> do
             items <- Protocol.field "order" offer >>= Protocol.arrayOf
             let self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)

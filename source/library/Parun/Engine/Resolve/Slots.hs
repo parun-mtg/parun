@@ -52,7 +52,7 @@ import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
-import qualified Parun.Types.ArrangeInLibrary as ArrangeInLibrary
+import qualified Parun.Types.Arrange as Arrange
 import qualified Parun.Types.ArrangedArrival as ArrangedArrival
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachAll as AttachAll
@@ -928,7 +928,7 @@ effectPlayerRefs effect = case effect of
   Effect.Assemble {} -> []
   Effect.Reassemble {} -> []
   Effect.Crank -> []
-  Effect.ArrangeInLibrary (ArrangeInLibrary.MkArrangeInLibrary _ chooser _ _ _) -> [chooser]
+  Effect.Arrange (Arrange.MkArrange _ chooser _ _ _) -> [chooser]
   Effect.Connive {} -> []
   Effect.Discard subject -> case subject of
     Discard.Counted (CountedDiscard.MkCountedDiscard ref _ _) -> [ref]
@@ -1377,7 +1377,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Assemble _ -> Map.empty
   Effect.Reassemble _ -> Map.empty
   Effect.Crank -> Map.empty
-  Effect.ArrangeInLibrary _ -> Map.empty
+  Effect.Arrange _ -> Map.empty
   Effect.Connive (Connive.MkConnive quantity _) -> quantitySlots quantity
   Effect.Discard subject -> case subject of
     -- The bound slot is a DEFINITION, not a read, so it is not joined in here.
@@ -2367,7 +2367,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Assemble {} -> True
   Effect.Reassemble {} -> True
   Effect.Crank -> True
-  Effect.ArrangeInLibrary {} -> True
+  Effect.Arrange {} -> True
   Effect.Connive (Connive.MkConnive quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Discard subject -> case subject of
     Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _) -> Quantity.slotsAreExhaustive quantity
@@ -2693,7 +2693,7 @@ hasRead wanted =
         Effect.Assemble {} -> False
         Effect.Reassemble {} -> False
         Effect.Crank -> False
-        Effect.ArrangeInLibrary {} -> False
+        Effect.Arrange {} -> False
         Effect.Connive (Connive.MkConnive quantity _) -> Quantity.hasRead wanted quantity
         Effect.Discard subject -> case subject of
           Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _) -> Quantity.hasRead wanted quantity
@@ -2919,7 +2919,7 @@ boundSlots effect = case effect of
   Effect.Reassemble {} -> Set.empty
   Effect.Crank -> Set.empty
   -- CR 608.2c: the cards arranged, for a later "the rest" to exclude.
-  Effect.ArrangeInLibrary payload -> foldMap Set.singleton (ArrangeInLibrary.slot payload)
+  Effect.Arrange payload -> foldMap Set.singleton (Arrange.slot payload)
   Effect.Connive {} -> Set.empty
   -- CR 120.4b's damage actually dealt, summed over every recipient, for Syphon
   -- Soul's "the damage dealt this way" (Parun.Types.DealDamage.tally), and the
