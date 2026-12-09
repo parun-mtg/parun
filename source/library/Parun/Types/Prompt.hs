@@ -699,10 +699,11 @@ data Prompt r where
   -- Asked at two or more cards, rule 401.4's own count being where one order
   -- stops being the only order.
   ArrangeLibraryCards :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
-  -- | CR 404.3: the owner arranges two or more cards put into their graveyard at
-  -- once, from the top down; asked only while their Parun.Types.GraveyardOrder is
-  -- Matters.
-  ArrangeGraveyardArrivals :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt GraveyardArrangement.GraveyardArrangement
+  -- | CR 404.3 / 404.2: the player arranges two or more cards in a graveyard,
+  -- from the top down, into the slots they hold: cards put there at once, asked
+  -- only while the owner's Parun.Types.GraveyardOrder is Matters, or cards an
+  -- effect lets them reorder (Fossil Find), asked always.
+  ArrangeGraveyardCards :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt GraveyardArrangement.GraveyardArrangement
   -- | CR 601.2b / 700.2a: the modes, before X and targets, from the legal ones;
   -- a Seq because CR 700.2d may let one mode be chosen twice. A forced
   -- selection is not asked. The PlayerId chooses, the caster's opponent under

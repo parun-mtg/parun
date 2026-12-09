@@ -22,7 +22,7 @@ import qualified Parun.Codec.Amass as Amass
 import qualified Parun.Codec.AnotherCounter as AnotherCounter
 import qualified Parun.Codec.Ante as Ante
 import qualified Parun.Codec.ArmDelayedTrigger as ArmDelayedTrigger
-import qualified Parun.Codec.ArrangeInLibrary as ArrangeInLibrary
+import qualified Parun.Codec.Arrange as Arrange
 import qualified Parun.Codec.AttachAll as AttachAll
 import qualified Parun.Codec.AttachBound as AttachBound
 import qualified Parun.Codec.AttachTarget as AttachTarget
@@ -242,7 +242,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Clash" SlotName.codec Effect.Clash (\x -> case x of Effect.Clash y -> Just y; _ -> Nothing),
           Arm.payload "AsYouCascade" SlotName.codec Effect.AsYouCascade (\x -> case x of Effect.AsYouCascade y -> Just y; _ -> Nothing),
           Arm.payload "Explore" ObjectRef.codec Effect.Explore (\x -> case x of Effect.Explore y -> Just y; _ -> Nothing),
-          Arm.payload "ArrangeInLibrary" ArrangeInLibrary.codec Effect.ArrangeInLibrary (\x -> case x of Effect.ArrangeInLibrary y -> Just y; _ -> Nothing),
+          Arm.payload "Arrange" Arrange.codec Effect.Arrange (\x -> case x of Effect.Arrange y -> Just y; _ -> Nothing),
           Arm.payload "Connive" Connive.codec Effect.Connive (\x -> case x of Effect.Connive y -> Just y; _ -> Nothing),
           Arm.payload "SetX" SetX.codec Effect.SetX (\x -> case x of Effect.SetX y -> Just y; _ -> Nothing),
           Arm.payload "Mill" Mill.codec Effect.Mill (\x -> case x of Effect.Mill y -> Just y; _ -> Nothing),
@@ -443,7 +443,7 @@ tagOf x = case x of
   Effect.Clash {} -> "Clash"
   Effect.AsYouCascade {} -> "AsYouCascade"
   Effect.Explore {} -> "Explore"
-  Effect.ArrangeInLibrary {} -> "ArrangeInLibrary"
+  Effect.Arrange {} -> "Arrange"
   Effect.Connive {} -> "Connive"
   Effect.SetX {} -> "SetX"
   Effect.Mill {} -> "Mill"

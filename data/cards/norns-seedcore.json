@@ -86,7 +86,7 @@
                   {
                     "effects": [
                       {
-                        "type": "ArrangeInLibrary",
+                        "type": "Arrange",
                         "value": {
                           "end": "Bottom",
                           "ref": {

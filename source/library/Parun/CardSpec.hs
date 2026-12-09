@@ -111,7 +111,7 @@ import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
-import qualified Parun.Types.ArrangeInLibrary as ArrangeInLibrary
+import qualified Parun.Types.Arrange as Arrange
 import qualified Parun.Types.ArrangedArrival as ArrangedArrival
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachAll as AttachAll
@@ -891,7 +891,7 @@ objectRefPositions =
         ("assemble", Effect.Assemble (Just (plantedRef "as")), [plantedRef "as"]),
         ("reassemble", Effect.Reassemble (plantedRef "ra"), [plantedRef "ra"]),
         ("planeswalk", Effect.Planeswalk (Planeswalk.MkPlaneswalk (Just (plantedRef "pw")) PlaneswalkAway.FromEveryCard), [plantedRef "pw"]),
-        ("arrange-in-library", Effect.ArrangeInLibrary (ArrangeInLibrary.MkArrangeInLibrary (plantedRef "al") (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice), [plantedRef "al"]),
+        ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice), [plantedRef "al"]),
         ("connive", Effect.Connive (Connive.MkConnive (Quantity.Type.Literal 1) (plantedRef "cn")), [plantedRef "cn"]),
         ("set-x", Effect.SetX (SetX.MkSetX (NewX.Becomes (Quantity.Type.Literal 5)) (plantedRef "sx")), [plantedRef "sx"]),
         ("discard-these", Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard (plantedRef "di") Nothing)), [plantedRef "di"]),
@@ -991,7 +991,7 @@ playerRefPositions =
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing (Just (plantedPlayer "rv"))), [plantedPlayer "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (plantedPlayer "lk")), [plantedPlayer "lk"]),
         ("guess", Effect.Guess Guess.MkGuess {Guess.subject = plantedRef "gu", Guess.slot = SlotName.MkSlotName (Text.pack "gs"), Guess.guesser = plantedPlayer "gu", Guess.proposition = Filter.Type.And [], Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
-        ("arrange-in-library", Effect.ArrangeInLibrary (ArrangeInLibrary.MkArrangeInLibrary (plantedRef "al") (plantedPlayer "ac") Nothing Nothing CardSelection.ByChoice), [plantedPlayer "ac"]),
+        ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (plantedPlayer "ac") Nothing Nothing CardSelection.ByChoice), [plantedPlayer "ac"]),
         ("move-to-zone-arranged", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "ma") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed (plantedPlayer "mu")} Nothing Nothing (LibraryPlacement.ArrangedBy (ArrangedArrival.MkArrangedArrival LibraryPosition.Top (plantedPlayer "mc"))) Nothing False), [plantedPlayer "mu", plantedPlayer "mc"]),
         ("move-to-zone-end-chosen", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "me") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Owner} Nothing Nothing (LibraryPlacement.EndChosenBy (Just (plantedPlayer "mx"))) Nothing False), [plantedPlayer "mx"]),
         ("lose-life", Effect.LoseLife (LifeLoss.MkLifeLoss (plantedPlayer "ll") one LifeLossCause.ByEffect Nothing), [plantedPlayer "ll"]),
@@ -6015,7 +6015,7 @@ effectFilters effect = case effect of
   Effect.Assemble ref -> foldMap (frame SourceHostFramed . objectRefFilters) ref
   Effect.Reassemble ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Crank -> []
-  Effect.ArrangeInLibrary (ArrangeInLibrary.MkArrangeInLibrary ref _ _ _ _) -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.Arrange (Arrange.MkArrange ref _ _ _ _) -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Connive (Connive.MkConnive quantity ref) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters ref)
   -- The These arm's ref carries a Filter a card author writes -- Amnesia's
   -- "nonland" -- so the lint reaches it, as Reveal's does.

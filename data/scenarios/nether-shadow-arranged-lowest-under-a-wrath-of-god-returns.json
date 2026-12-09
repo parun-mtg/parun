@@ -138,7 +138,7 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ArrangeGraveyardArrivals",
+          "prompt": "ArrangeGraveyardCards",
           "with": [
             1,
             2,

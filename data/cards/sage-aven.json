@@ -61,7 +61,7 @@
                         }
                       },
                       {
-                        "type": "ArrangeInLibrary",
+                        "type": "Arrange",
                         "value": {
                           "ref": {
                             "type": "InSlot",

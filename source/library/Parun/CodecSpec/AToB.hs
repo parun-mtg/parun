@@ -58,7 +58,7 @@ import qualified Parun.Codec.AnswerSpec
 import qualified Parun.Codec.AnyNumberDiscardSpec
 import qualified Parun.Codec.AnyNumberMatchingSpec
 import qualified Parun.Codec.ArmDelayedTriggerSpec
-import qualified Parun.Codec.ArrangeInLibrarySpec
+import qualified Parun.Codec.ArrangeSpec
 import qualified Parun.Codec.ArrivalSpec
 import qualified Parun.Codec.AsCopySpec
 import qualified Parun.Codec.AtMostSpec
@@ -243,7 +243,7 @@ spec s = do
   Parun.Codec.AttachmentEndSpec.spec s
   Parun.Codec.AttachmentTriggerSpec.spec s
   Parun.Codec.ActorSpec.spec s
-  Parun.Codec.ArrangeInLibrarySpec.spec s
+  Parun.Codec.ArrangeSpec.spec s
   Parun.Codec.AbilityViewSpec.spec s
   Parun.Codec.AnnouncedChoiceSpec.spec s
   Parun.Codec.BlockCountSpec.spec s

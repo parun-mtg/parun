@@ -9,7 +9,7 @@ import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.Ante as Ante
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
-import qualified Parun.Types.ArrangeInLibrary as ArrangeInLibrary
+import qualified Parun.Types.Arrange as Arrange
 import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttachBound as AttachBound
 import qualified Parun.Types.AttachTarget as AttachTarget
@@ -277,11 +277,13 @@ data Effect card ability
     -- player rather than all -- and bound into the slot, so a later clause of
     -- the same resolution can act on what was seen (Into the Wilds).
     LookAt LookAt.LookAt
-  | -- | CR 608.2c / 608.2d: the cards the ObjectRef names go back into their owner's
-    -- library at the positions they already occupy, in an order the payload's
-    -- chooser states (Ponder's "then put them back in any order").
+  | -- | CR 608.2c / 608.2d: the cards the ObjectRef names go back into the pile
+    -- they lie in -- their owner's library (Ponder's "then put them back in any
+    -- order") or graveyard (CR 404.2, Fossil Find's "reorder your graveyard as
+    -- you choose") -- at the positions they already occupy, in an order the
+    -- payload's chooser states.
     --
-    -- The cards never leave the library, so this is a rewrite of its order and
+    -- The cards never leave the pile, so this is a rewrite of its order and
     -- no zone change at all -- Scry's road (Parun.Engine.Resolve.Effect's
     -- reorderLibrary) rather than MoveToZone's. That is also why no
     -- LibraryPlacement rides here: the cards resume their own positions, so
@@ -290,7 +292,7 @@ data Effect card ability
     -- Scry, Surveil and Fateseal split the looked-at cards two ways; this asks
     -- for ONE ordered list back, which is a third question and not a special
     -- case of theirs.
-    ArrangeInLibrary ArrangeInLibrary.ArrangeInLibrary
+    Arrange Arrange.Arrange
   | -- | CR 701.22a: the players the PlayerRef names each scry this many, the
     -- ordered partition being theirs (Prompt.ChooseScry). One library rewrite
     -- and no zone change.

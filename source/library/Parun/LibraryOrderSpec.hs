@@ -39,7 +39,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
-import qualified Parun.Types.ArrangeInLibrary as ArrangeInLibrary
+import qualified Parun.Types.Arrange as Arrange
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
@@ -1213,7 +1213,7 @@ ponderSpec s registry = Spec.describe s "PutBackInOrder" $ do
   -- pair differs in the ref's count alone, on one board.
   Spec.it s "CR 401.4 one card is one order and raises no prompt, where two do" $ do
     (_, _, board) <- ponderBoard s registry
-    let topOf n = Effect.ArrangeInLibrary (ArrangeInLibrary.MkArrangeInLibrary (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal n) Nothing LibraryPosition.Top)) (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice)
+    let topOf n = Effect.Arrange (Arrange.MkArrange (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal n) Nothing LibraryPosition.Top)) (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice)
         counting :: Prompt.Prompt r -> State.State Int r
         counting p = case p of
           Prompt.ArrangeLibraryCards {} -> do

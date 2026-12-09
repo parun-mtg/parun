@@ -1668,7 +1668,7 @@ withinOffer prompt chosen = case prompt of
   -- whole by the engine.
   Prompt.Type.AllocateDamage {} -> True
   Prompt.Type.AdjustDieRoll {} -> True
-  Prompt.Type.ArrangeGraveyardArrivals {} -> True
+  Prompt.Type.ArrangeGraveyardCards {} -> True
   Prompt.Type.ChooseClash {} -> True
   Prompt.Type.ChooseReadAheadChapter {} -> True
   -- Never answered by an Answer: a move answers ChooseAction, and the rest are

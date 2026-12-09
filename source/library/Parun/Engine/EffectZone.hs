@@ -225,7 +225,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Mill {} -> Set.empty
         Effect.Reveal {} -> Set.empty
         Effect.LookAt {} -> Set.empty
-        Effect.ArrangeInLibrary {} -> Set.empty
+        Effect.Arrange {} -> Set.empty
         Effect.Scry {} -> Set.empty
         Effect.Surveil {} -> Set.empty
         Effect.Fateseal {} -> Set.empty

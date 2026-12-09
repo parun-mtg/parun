@@ -46,7 +46,7 @@
                   {
                     "effects": [
                       {
-                        "type": "ArrangeInLibrary",
+                        "type": "Arrange",
                         "value": {
                           "end": "Top",
                           "ref": {
@@ -67,7 +67,7 @@
                   {
                     "effects": [
                       {
-                        "type": "ArrangeInLibrary",
+                        "type": "Arrange",
                         "value": {
                           "end": "Bottom",
                           "ref": {

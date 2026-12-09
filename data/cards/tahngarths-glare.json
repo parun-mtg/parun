@@ -38,7 +38,7 @@
                     }
                   },
                   {
-                    "type": "ArrangeInLibrary",
+                    "type": "Arrange",
                     "value": {
                       "ref": {
                         "type": "InSlot",
@@ -74,7 +74,7 @@
                     }
                   },
                   {
-                    "type": "ArrangeInLibrary",
+                    "type": "Arrange",
                     "value": {
                       "chooser": {
                         "type": "InSlot",

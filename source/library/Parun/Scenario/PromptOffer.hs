@@ -161,7 +161,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.Bottom _ _ from count -> fields [("from", objects namer from), ("count", natural count)]
   Prompt.ChooseDiscard _ _ from count earlier -> fields [("from", objects namer from), ("count", natural count), ("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.setOf Reply.object))) namer earlier)]
   -- CR 404.3: the batch, from the top down as it would land.
-  Prompt.ArrangeGraveyardArrivals _ _ batch -> fields [("from", objects namer batch)]
+  Prompt.ArrangeGraveyardCards _ _ batch -> fields [("from", objects namer batch)]
   Prompt.DeclareAttackers _ _ attackers -> objects namer attackers
   -- CR 509.1b: each blocker beside the attackers it may block.
   Prompt.DeclareBlockers _ _ blockers attackers -> fields [("blockers", Reply.encode (Reply.list (Reply.pairOf Reply.object (Reply.list Reply.object))) namer blockers), ("attackers", objects namer attackers)]

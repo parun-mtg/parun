@@ -11,7 +11,7 @@ import qualified Parun.Types.ArrangedArrival as ArrangedArrival
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | @chooser@ defaults to "you", Parun.Codec.ArrangeInLibrary's reading of a
+-- | @chooser@ defaults to "you", Parun.Codec.Arrange's reading of a
 -- printed "in any order" that names nobody (CR 608.2c).
 codec :: Codec.Codec ArrangedArrival.ArrangedArrival
 codec = Fields.object $ do

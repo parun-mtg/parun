@@ -383,7 +383,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (a, g1) = S.addObjectIn Zone.Hand bears S.alice (Setup.emptyGame S.bothPlayers)
         (b, gs) = S.addObjectIn Zone.Hand bears S.alice g1
-        prompt = Prompt.ArrangeGraveyardArrivals (Decider.MkDecider S.alice) S.alice [a, b]
+        prompt = Prompt.ArrangeGraveyardCards (Decider.MkDecider S.alice) S.alice [a, b]
         request = requestFor gs prompt
     Spec.assertEqWith s "the second on top" (answered prompt request (picking request [Question.Web.MkToggle 0 1])) (Right (GraveyardArrangement.InOrder [1, 0]))
 
