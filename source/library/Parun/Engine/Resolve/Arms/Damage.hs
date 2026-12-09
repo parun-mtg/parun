@@ -1528,8 +1528,9 @@ choosePlayerAtRandom resolving source controller choice = do
 -- names -- so a later pick's prompt carries it. Proved by
 -- Parun.BoardEffectSpec's "CR 101.4b each player is told the earlier players'
 -- picks" (Covetous Elegy) and "CR 101.4b the later opponent is told the earlier
--- one's pick, asked or not" (Summon: Valefor). A pile chooser's take is
--- Common.takePile's to record.
+-- one's pick, asked or not" (Summon: Valefor). A pick from a hand is
+-- recorded unnamed (CR 101.4a), proved by the worldpurge scenario's View of
+-- bob's prompt. A pile chooser's take is Common.takePile's to record.
 --
 -- CR 607.2d: a linked choice is also assigned to the source's record for the
 -- acquisition the resolving ability came with (CR 607.5), replacing an earlier
@@ -1546,7 +1547,8 @@ choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePer
       let named = case Common.decidersOf legal resolving source controller gs (ChosenPermanents.chooser choice) of
             [seat] -> Just seat
             _ -> Nothing
-          record seat loop = loop |> (seat, Set.fromList picked)
+          public oid = maybe False (not . Game.isHiddenZone) (Game.zoneOf oid gs)
+          record seat loop = loop |> (seat, Set.fromList (filter public picked))
       Monad.forM_ (Foldable.asum [asked, named]) $ \seat ->
         Monad.unless (null picked) (State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.loopPicks = fmap (record seat) (Scratch.loopPicks (GameState.scratch g))}}))
       pure picked

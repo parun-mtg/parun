@@ -28,7 +28,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 101.4: Descent into Madness has each player choose their own permanents and hand cards in turn order, then exiles every pick at once",
-  "note": "A third despair counter makes X 3. Alice, the active player, picks first among her own permanents and hand, never bob's; bob is told her picks before choosing. Each keeps one thing.",
+  "note": "A third despair counter makes X 3. Alice, the active player, picks first among her own permanents and hand, never bob's; bob is told her permanent picks before choosing, not her hand card (CR 101.4a). Each keeps one thing.",
   "timeline": [
     { "turn": 2, "step": "Upkeep", "player": "alice", "do": "Pass" },
     { "turn": 2, "step": "Upkeep", "player": "bob", "do": "Pass" },
@@ -37,7 +37,7 @@
     { "turn": 2, "step": "Upkeep", "player": "alice", "do": { "Answer": { "prompt": "ChoosePermanent", "with": "$bears" } } },
     { "turn": 2, "step": "Upkeep", "player": "alice", "do": { "Answer": { "prompt": "ChoosePermanent", "with": "$isl" } } },
     { "turn": 2, "step": "Upkeep", "player": "alice", "do": { "Answer": { "prompt": "ChoosePermanent", "with": "$sw" } } },
-    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "View": { "of": "Prompt", "is": { "kind": "ChoosePermanent", "offer": { "source": "$descent", "earlier": [["alice", ["$bears", "$sw", "$isl"]]], "options": ["$bm", "$elves", "$forest", "$bolt"] } } } } },
+    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "View": { "of": "Prompt", "is": { "kind": "ChoosePermanent", "offer": { "source": "$descent", "earlier": [["alice", ["$bears", "$sw"]]], "options": ["$bm", "$elves", "$forest", "$bolt"] } } } } },
     { "turn": 2, "step": "Upkeep", "player": "bob", "do": { "Answer": { "prompt": "ChoosePermanent", "with": "$elves" } } },
     { "turn": 2, "step": "Upkeep", "player": "bob", "do": { "Answer": { "prompt": "ChoosePermanent", "with": "$forest" } } },
     { "turn": 2, "step": "Upkeep", "player": "bob", "do": { "Answer": { "prompt": "ChoosePermanent", "with": "$bm" } } },
