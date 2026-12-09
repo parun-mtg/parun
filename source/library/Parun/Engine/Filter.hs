@@ -4746,6 +4746,7 @@ differingOf axes view =
         DifferentIn.ManaValues -> number axis (manaValue view)
         DifferentIn.Toughnesses -> number axis (toughness view)
         DifferentIn.CardTypes -> Set.map ((,) axis . DifferingValue.MkCardType) (cardTypes view)
+        DifferentIn.CreatureTypes -> Set.map ((,) axis . DifferingValue.MkSubtype) (Set.filter Subtype.Engine.isCreatureType (subtypes view))
         DifferentIn.Controllers -> foldMap (Set.singleton . (,) axis . DifferingValue.MkPlayer) (controller view)
    in if Set.member DifferentIn.Names axes && Set.null (names view)
         then Nothing

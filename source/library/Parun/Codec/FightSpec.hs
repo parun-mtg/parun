@@ -51,4 +51,17 @@ spec s = Spec.describe s "Parun.Codec.Fight" $ do
       s
       (Either.isLeft (Codec.decode Fight.codec =<< Common.parse (Text.pack "{\"excessTally\":\"over\",\"first\":\"beast\",\"paired\":true,\"second\":\"creature\"}")))
       "expected a decode failure"
+  -- Rivals' Duel's "those creatures fight each other" over its one slot.
+  Spec.it s "MkFight, one slot's pair" $
+    Common.assertCodec
+      s
+      Fight.codec
+      (Fight.MkFight (SlotName.MkSlotName (Text.pack "creatures")) (SlotName.MkSlotName (Text.pack "creatures")) Hop.Itself Nothing False)
+      " {\"first\":\"creatures\",\"second\":\"creatures\"} "
+  -- Unprinted: one slot's pair beside a hop, so refused.
+  Spec.it s "rejects one slot's pair beside a hop" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode Fight.codec =<< Common.parse (Text.pack "{\"first\":\"creatures\",\"hop\":\"Host\",\"second\":\"creatures\"}")))
+      "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s Fight.codec

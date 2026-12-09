@@ -16,6 +16,13 @@ import qualified Parun.Types.SlotName as SlotName
 -- reserved `self` in one and a target in the other, which is also how the two
 -- can name ONE permanent (CR 701.14c).
 --
+-- One slot named as both is that slot's two creatures fighting each other,
+-- Rivals' Duel's "choose two target creatures that share no creature types.
+-- Those creatures fight each other", whose restriction on the pair is a
+-- Parun.Types.Together on its one slot; with either gone, neither fights (CR
+-- 701.14b). data/scenarios/rivals-duel-fights-an-elf-and-a-goblin.json proves
+-- it.
+--
 -- Not an ordered pair in any rules sense -- CR 701.14a's damage is simultaneous
 -- and symmetric -- so `first` and `second` name the card's own two clauses rather
 -- than a sequence.

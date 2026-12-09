@@ -1245,9 +1245,9 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
           _ -> joinTwo amounts (maybe Map.empty oneSlot dealer)
   -- BOTH fighters: CR 701.14a reads each one's power against the other, so a
   -- slot named by only one half would still look dangling. A paired fight
-  -- reads each slot's whole group.
+  -- reads each slot's whole group, and one slot named as both its pair.
   Effect.Fight (Fight.MkFight first second _ _ paired) ->
-    let arity = if paired then SlotArity.Many else SlotArity.One
+    let arity = if paired || first == second then SlotArity.Many else SlotArity.One
      in joinTwo (Map.singleton first arity) (Map.singleton second arity)
   -- The modification's own quantities read slots too, through
   -- Projection.quantitiesOf. The per-object name is subtracted: the arm itself
