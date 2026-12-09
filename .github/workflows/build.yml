@@ -139,7 +139,11 @@ jobs:
           path: dist-newstyle
           key: ${{ runner.os }}-${{ runner.arch }}-static-${{ hashFiles('flake.lock') }}-${{ inputs.ref }}
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-static-${{ hashFiles('flake.lock') }}-
-      - run: $STATIC cabal configure --enable-executable-static --enable-optimization --flags=pedantic --jobs --semaphore
+      # No --semaphore: the shell's cabal links glibc and its GHC musl, whose
+      # sem_open names differ (/dev/shm/sem.NAME against /dev/shm/NAME), so
+      # GHC cannot open cabal's semaphore. Only parun builds, so GHC's own -j
+      # parallelizes as much.
+      - run: $STATIC cabal configure --enable-executable-static --enable-optimization --flags=pedantic --ghc-options=-j
       - run: $STATIC cabal build all
       - if: inputs.test
         run: $STATIC cabal run parun -- test --timeout=30s
