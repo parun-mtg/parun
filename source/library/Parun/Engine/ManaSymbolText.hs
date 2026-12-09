@@ -63,12 +63,14 @@ rulesTextSymbols =
 symbolsOfColor :: Color.Color -> [ManaSymbol.ManaSymbol] -> Int
 symbolsOfColor color = length . filter (elem color . symbolColors)
 
--- CR 107.3 / 107.4g: {X}, or {H}, either Phyrexian shape (CR 107.4f). A
+-- CR 107.3 / 107.4c / 107.4g: {X}, {C}, or {H}, either Phyrexian shape (CR
+-- 107.4f). A
 -- coloured kind is symbolColors', so a hybrid or Phyrexian symbol of that
 -- colour is one (CR 107.4e / 107.4f).
 isOfKind :: ManaSymbolKind.ManaSymbolKind -> ManaSymbol.ManaSymbol -> Bool
 isOfKind kind manaSymbol = case (kind, manaSymbol) of
   (ManaSymbolKind.VariableSymbol, ManaSymbol.Variable) -> True
+  (ManaSymbolKind.ColorlessSymbol, ManaSymbol.OfType ManaType.Colorless) -> True
   (ManaSymbolKind.PhyrexianSymbol, ManaSymbol.Phyrexian _) -> True
   (ManaSymbolKind.PhyrexianSymbol, ManaSymbol.HybridPhyrexian _) -> True
   (ManaSymbolKind.ColoredSymbol color, _) -> maybe (not . null) elem color (symbolColors manaSymbol)

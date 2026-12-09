@@ -17,6 +17,12 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbolKind" $ do
       ManaSymbolKind.codec
       ManaSymbolKind.VariableSymbol
       " {\"type\":\"VariableSymbol\"} "
+  Spec.it s "ColorlessSymbol" $
+    Common.assertCodec
+      s
+      ManaSymbolKind.codec
+      ManaSymbolKind.ColorlessSymbol
+      " {\"type\":\"ColorlessSymbol\"} "
   Spec.it s "PhyrexianSymbol" $
     Common.assertCodec
       s

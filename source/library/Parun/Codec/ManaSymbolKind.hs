@@ -14,6 +14,7 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.nullary "VariableSymbol" ManaSymbolKind.VariableSymbol,
+      Arm.nullary "ColorlessSymbol" ManaSymbolKind.ColorlessSymbol,
       Arm.nullary "PhyrexianSymbol" ManaSymbolKind.PhyrexianSymbol,
       Arm.payload "ColoredSymbol" (Common.maybe Color.codec) ManaSymbolKind.ColoredSymbol (\x -> case x of ManaSymbolKind.ColoredSymbol y -> Just y; _ -> Nothing)
     ]
@@ -21,5 +22,6 @@ codec =
 tagOf :: ManaSymbolKind.ManaSymbolKind -> String
 tagOf x = case x of
   ManaSymbolKind.VariableSymbol {} -> "VariableSymbol"
+  ManaSymbolKind.ColorlessSymbol {} -> "ColorlessSymbol"
   ManaSymbolKind.PhyrexianSymbol {} -> "PhyrexianSymbol"
   ManaSymbolKind.ColoredSymbol {} -> "ColoredSymbol"

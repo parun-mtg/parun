@@ -2349,6 +2349,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               null (CardSpec.restrictionFilters restriction)
                 && Maybe.isNothing (ManaRestriction.keywordActivations restriction)
                 && null (ManaRestriction.turnUpProcedures restriction)
+                && null (ManaRestriction.paysCostsContaining restriction)
                 && not (ManaRestriction.prohibits restriction && not (ManaRestriction.paysGeneric restriction))
             Nothing -> False
           _ -> False

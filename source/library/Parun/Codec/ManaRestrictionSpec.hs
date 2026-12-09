@@ -12,6 +12,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaRestriction as ManaRestriction
+import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -128,7 +129,7 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
       ManaRestriction.codec
       ManaRestriction.none
         { ManaRestriction.activations = Just (Filter.And []),
-          ManaRestriction.paysColorlessCosts = True
+          ManaRestriction.paysCostsContaining = Set.singleton ManaSymbolKind.ColorlessSymbol
         }
-      " {\"activations\":{\"type\":\"And\",\"value\":[]},\"paysColorlessCosts\":true} "
+      " {\"activations\":{\"type\":\"And\",\"value\":[]},\"paysCostsContaining\":[{\"type\":\"ColorlessSymbol\"}]} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ManaRestriction.codec

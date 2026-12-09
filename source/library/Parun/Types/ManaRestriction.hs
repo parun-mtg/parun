@@ -6,6 +6,7 @@ import qualified Data.Set as Set
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
 -- | CR 106.6's first shape: "some spells or abilities that produce mana restrict
@@ -30,9 +31,9 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 -- hand" earned CR 116.2h's. Plotting (CR 116.2k), CR 508.1j \/ 509.1f's combat
 -- toll and CR 118.12's resolution-time payment share
 -- Parun.Types.PaymentSubject's ForNeither arm with nothing here, none of them
--- being named on a card. Cultivator Drone's "pay a cost that contains {C}"
--- names no payment kind but the cost's symbols, so it reaches every kind
--- (paysColorlessCosts).
+-- being named on a card. Cultivator Drone's "pay a cost that contains {C}" and
+-- Rosheen Meanderer's "costs that contain {X}" name no payment kind but the
+-- cost's symbols, so they reach every kind (paysCostsContaining).
 --
 -- Unless prohibits is set (below), Nothing on a field REFUSES that kind of
 -- payment outright; @Just f@ permits it when the object being paid for matches
@@ -89,9 +90,10 @@ data ManaRestriction = MkManaRestriction
     -- written with prohibits set and no payment named, so every payment admits
     -- it and only its generic symbols refuse it.
     paysGeneric :: Bool,
-    -- | CR 106.6 / 107.4c: the mana may also pay any cost containing {C},
-    -- whatever the payment (Cultivator Drone).
-    paysColorlessCosts :: Bool
+    -- | CR 106.6: the mana may also pay any cost containing a symbol of one of
+    -- these kinds, whatever the payment: {C} for Cultivator Drone, {X} for
+    -- Rosheen Meanderer.
+    paysCostsContaining :: Set.Set ManaSymbolKind.ManaSymbolKind
   }
   deriving (Eq, Ord, Show)
 
@@ -110,7 +112,7 @@ none =
       foretells = Nothing,
       prohibits = False,
       paysGeneric = True,
-      paysColorlessCosts = False
+      paysCostsContaining = Set.empty
     }
 
 -- | The CR 106.6 clause permitting only casts that match this filter, which is

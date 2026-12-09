@@ -2345,6 +2345,15 @@ manaHasVariable cost = case Cost.mana cost of
   Nothing -> False
   Just (ManaCost.MkManaCost symbols) -> elem ManaSymbol.Variable symbols
 
+-- CR 107.3 / 601.2b: the narrowing a payment of this cost carries, with the
+-- cost's {X} kept for CR 106.6's restriction on a cost's symbols (Rosheen
+-- Meanderer). A cost with no {X} left -- one totalled already, or one never
+-- printing it -- leaves the narrowing as it was.
+announcing :: Cost.Cost Keyword.Type.Keyword -> ManaNarrowing.ManaNarrowing -> ManaNarrowing.ManaNarrowing
+announcing cost narrowing = case Cost.mana cost of
+  Just manaCost | manaHasVariable cost -> narrowing {ManaNarrowing.announcedCost = manaCost}
+  _ -> narrowing
+
 -- Does this component still carry ANY unannounced amount, X or another
 -- variable? Such a component names nothing to pay yet (`payableAnnounced`).
 componentUnannounced :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool

@@ -7,6 +7,7 @@ import qualified Data.Set as Set
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
+import qualified Parun.Codec.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Codec.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -36,7 +37,7 @@ codec = Fields.object $ do
   foretells <- Fields.defaulted "foretells" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.foretells
   prohibits <- Fields.defaulted "prohibits" False Common.boolean ManaRestriction.prohibits
   paysGeneric <- Fields.defaulted "paysGeneric" True Common.boolean ManaRestriction.paysGeneric
-  paysColorlessCosts <- Fields.defaulted "paysColorlessCosts" False Common.boolean ManaRestriction.paysColorlessCosts
+  paysCostsContaining <- Fields.defaulted "paysCostsContaining" Set.empty (Common.set ManaSymbolKind.codec) ManaRestriction.paysCostsContaining
   pure
     ManaRestriction.MkManaRestriction
       { ManaRestriction.casts = casts,
@@ -48,5 +49,5 @@ codec = Fields.object $ do
         ManaRestriction.foretells = foretells,
         ManaRestriction.prohibits = prohibits,
         ManaRestriction.paysGeneric = paysGeneric,
-        ManaRestriction.paysColorlessCosts = paysColorlessCosts
+        ManaRestriction.paysCostsContaining = paysCostsContaining
       }

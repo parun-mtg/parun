@@ -543,7 +543,7 @@ narrowingOfAll srcId specifications gs =
       types = case Maybe.mapMaybe ManaNarrowing.types narrowings of
         [] -> Nothing
         first : rest -> Just (List.foldl' Set.intersection first rest)
-   in ManaNarrowing.MkManaNarrowing types (Set.unions (fmap ManaNarrowing.tags narrowings))
+   in ManaNarrowing.none {ManaNarrowing.types = types, ManaNarrowing.tags = Set.unions (fmap ManaNarrowing.tags narrowings)}
 
 -- CR 601.2h / 602.2b: the mana one spend rule of `srcId`'s admits. A chosen
 -- colour is the source's (CR 607.2d), read through CR 608.2h's last known
