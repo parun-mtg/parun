@@ -1,0 +1,44 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Mindlock Orb",
+      "oracleText": "Players can't search libraries.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "CantSearchLibraries",
+            "value": {
+              "cause": {
+                "type": "AnyPlayer"
+              },
+              "library": {
+                "type": "AnyPlayer"
+              }
+            }
+          },
+          "scope": {
+            "type": "AnyPlayer"
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}
