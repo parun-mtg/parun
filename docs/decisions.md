@@ -348,7 +348,11 @@ Entries are ordered by the first rule each cites.
   but a row its controller may decline: Battletide Alchemist's choice is made
   for each player separately (its ruling), so a part declined or prevented
   for another player brings no answer for this one, and the row asks once on
-  the joined event unless already answered there.
+  the joined event unless already answered there. A part moved alone onto a
+  recipient whose damage from that source already settled in the batch joins
+  that event too, so the answer given there covers it; onto one that source
+  otherwise left unhit, it is the event the row already had its one
+  opportunity on (CR 614.5), and nobody is asked.
 - **Rejected**: Two events, which applies CR 615.10 twice; Savage Alliance's two
   events come from two instructions, which agrees with this. A key without the
   source: combat and fights have several dealers.
@@ -367,8 +371,12 @@ Entries are ordered by the first rule each cites.
   `harms-way-twice-onto-one-recipient-takes-pyromancers-gauntlet-once`; the
   declinable row it drops at `Parun.Engine.Replacement.oneThreadPerRecipient`,
   proved by
-  `battletide-alchemist-asked-again-for-a-player-whose-unasked-damage-a-move-joins`.
-- **Issue**: #2586, #6251, #6267, #11783.
+  `battletide-alchemist-asked-again-for-a-player-whose-unasked-damage-a-move-joins`,
+  and on a lone part at `Parun.Engine.Event.Damage.declinable`, proved by
+  `battletide-alchemist-declined-for-another-player-gives-no-answer-to-a-part-moved-onto-hers`
+  and
+  `battletide-alchemist-not-asked-again-for-a-part-moved-onto-an-unhit-player`.
+- **Issue**: #2586, #6251, #6267, #11783, #11788.
 
 ## Whether damage a replacement adds joins a division already owed
 
