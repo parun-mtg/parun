@@ -248,6 +248,7 @@ import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -4557,12 +4558,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 508.1c gate (Armored Galleon) and Parun.Engine.SourceContext.framedWith,
   -- which answers only for a source that is itself attacking or was removed from
   -- combat, so a static ability affecting just its source (Gaea's Liege) and the
-  -- source's own "whenever this creature attacks" ability (Swathcutter Giant). Any
-  -- OTHER position -- an Aura's or anthem's static, a search filter, another
-  -- triggered ability -- goes unproved and may be a silent False. This is the lint
-  -- that keeps that true: what it sweeps is the atom outside a combat restriction
-  -- and those abilities, by re-encoding each face with those dropped, and outside a
-  -- mode's target slot, by subtracting what cardFilters finds there.
+  -- source's own "whenever this creature attacks" ability (Swathcutter Giant). A
+  -- combat restriction GRANTED as a Rules ability is inForce's too, through
+  -- Projection.grantedRuleAbilities (Veiled Serpent). Any OTHER position -- an
+  -- Aura's or anthem's static, a search filter, another triggered ability -- goes
+  -- unproved and may be a silent False. This is the lint that keeps that true:
+  -- what it sweeps is the atom outside a combat restriction and those abilities,
+  -- by re-encoding each face with those dropped, and outside a mode's target slot
+  -- or a granted combat restriction, by subtracting what each holds.
   Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source or a target slot" $ do
     let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
@@ -4576,7 +4579,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         onItsAttack ability = case TriggeredAbility.condition ability of
           TriggerCondition.Attacks (AttackTrigger.Attacker trigger) -> AttackerTrigger.creature trigger == Filter.Type.IsSource
           _ -> False
-        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . onItsAttack) (Face.triggeredAbilities c)} in atoms bare - inSlots bare
+        granted = occurrences needle . Codec.encode (GrantedAbility.Codec.codec Card.codec) . GrantedAbility.Rules
+        inGrantedGates c = sum (fmap (\rules -> granted rules - granted rules {RuleAbilities.combatRestrictions = []}) (CardSpec.grantedRuleAbilities c))
+        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . onItsAttack) (Face.triggeredAbilities c)} in atoms bare - inSlots bare - inGrantedGates bare
         -- Only a face whose encoding holds the atom can hold it elsewhere.
         offenders = fmap fst (filter (any (\c -> CardSpec.surveyedMayHold needle c && occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
     Spec.assertEqWith s "the atom is the engine's alone outside a gate" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4625,6 +4630,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (atoms giantFace /= 0) "the Giant's trigger carries the atom"
     Spec.assertEqWith s "and on its own attack it is accepted" (elsewhere giantFace) 0
     Spec.assertEqWith s "and on any creature's attack it is not" (elsewhere watcher) (atoms giantFace)
+    -- Six: Veiled Serpent's granted gate carries the atom and is accepted, and the
+    -- same atom in a granted counter restriction is not.
+    serpent <- S.printingOf s registry "Veiled Serpent"
+    let serpentFace = S.combinedFace serpent
+        grantRules rules = (S.combinedFace piker) {Face.spell = Mint.oneMode (Seq.singleton (Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility (GrantedAbility.Rules rules)) (ObjectRef.EachMatching Filter.Type.IsSource) Nothing)))}
+        grantedCounter = grantRules mempty {RuleAbilities.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching buried) Nothing]}
+    Spec.assertEqWith s "the Serpent's granted gate carries the atom" (atoms serpentFace) 1
+    Spec.assertEqWith s "and as a granted gate it is accepted" (elsewhere serpentFace) 0
+    Spec.assertEqWith s "and in a granted counter restriction it is not" (elsewhere grantedCounter) 1
   -- CR 802.2a: a source with no attack chooses its defending player through
   -- the targets (Parun.Engine.Target.targetsChoseDefending), which settles the
   -- choice only where a slot's filter conjoins the atom. Anywhere else in a
