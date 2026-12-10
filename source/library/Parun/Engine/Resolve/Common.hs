@@ -4911,14 +4911,19 @@ distinctlyAssigned =
 
 -- One found card's move, a member of the search's batch whose board is `asOf`
 -- (Event.changeZoneInBatch). `counters` is Search.counters, frozen: what a card
--- put onto the battlefield enters with (CR 122.6).
-putFound :: Settle.Settle -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> SearchDestination.SearchDestination -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
-putFound settle resolving asOf searcher subject destination counters cardId = case destination of
+-- put onto the battlefield enters with (CR 122.6). `under` is Search.under's
+-- player, the searcher where the card names none (CR 110.2a).
+putFound :: Settle.Settle -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> SearchDestination.SearchDestination -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
+putFound settle resolving asOf searcher under subject destination counters cardId = case destination of
   -- Nature's Lore's "put that card onto the battlefield", and Evolving Wilds'
   -- "put it onto the battlefield tapped": CR 110.5b's default, or the card's
-  -- own rider, is the one difference between the two arms.
-  SearchDestination.Battlefield -> putOntoBattlefield settle asOf searcher TapState.Untapped counters cardId
-  SearchDestination.BattlefieldTapped -> putOntoBattlefield settle asOf searcher TapState.Tapped counters cardId
+  -- own rider, is the one difference between the two arms. Yavimaya Dryad's
+  -- find enters under its target player (Search.under); the scenario
+  -- yavimaya-dryad-puts-its-forest-under-the-target-opponent is the proof. The
+  -- untapped arm's `under` is a fence: Parun.EffectLintSpec keeps it the
+  -- searcher.
+  SearchDestination.Battlefield -> putOntoBattlefield settle asOf under TapState.Untapped counters cardId
+  SearchDestination.BattlefieldTapped -> putOntoBattlefield settle asOf under TapState.Tapped counters cardId
   -- The reveal comes FIRST, in the card's own order, and CR 701.20b makes that an
   -- order rather than decoration: revealing does not move the card. The two lines
   -- do not commute -- swapped, CR 400.7 has already ceased `cardId` and the
@@ -5022,20 +5027,21 @@ attachFound settle asOf searcher host counters cardId = do
       Foldable.toList
         <$> Event.changeZoneAttaching settle (Just asOf) Set.empty cardId Zone.Battlefield LibraryPosition.defaultValue (Just seed) TapState.Untapped (Map.mapKeys EntryCounter.unconditional counters) (Just searcher) Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
 
--- Put a found card onto the battlefield, untapped or tapped as the card says.
+-- Put a found card onto the battlefield under `controller`, untapped or tapped
+-- as the card says.
 --
--- CR 110.2a: it enters under the SEARCHER, attachFound's reading -- Eternal
--- Dominion's "search target opponent's library ... put that card onto the
--- battlefield under your control". Parun.CastSpec's Eternal Dominion cases
--- prove it.
+-- CR 110.2a: putFound's controller is the SEARCHER unless Search.under names
+-- another, attachFound's reading -- Eternal Dominion's "search target
+-- opponent's library ... put that card onto the battlefield under your
+-- control". Parun.CastSpec's Eternal Dominion cases prove it.
 --
 -- The tap state rides the move rather than a write after it, for CR 603.2e's
 -- reason: this is the permanent ENTERING tapped, and an ability that triggers
 -- when a permanent "becomes tapped" doesn't trigger if it enters in that state.
 putOntoBattlefield :: Settle.Settle -> GameState.GameState -> PlayerId.PlayerId -> TapState.TapState -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
-putOntoBattlefield settle asOf searcher tapped counters cardId =
+putOntoBattlefield settle asOf controller tapped counters cardId =
   Foldable.toList
-    <$> Event.changeZoneAttaching settle (Just asOf) Set.empty cardId Zone.Battlefield LibraryPosition.defaultValue Nothing tapped (Map.mapKeys EntryCounter.unconditional counters) (Just searcher) Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
+    <$> Event.changeZoneAttaching settle (Just asOf) Set.empty cardId Zone.Battlefield LibraryPosition.defaultValue Nothing tapped (Map.mapKeys EntryCounter.unconditional counters) (Just controller) Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
 
 -- `arranger` puts the cards `cards` names back into a pile -- `holder`'s
 -- library, or their side deck of a kind -- in an order they state: at the
