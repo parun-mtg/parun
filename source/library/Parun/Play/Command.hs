@@ -35,7 +35,6 @@ import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Exceptions.Conceded as Conceded
 import qualified Parun.Exceptions.Leaving as Leaving
-import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -244,7 +243,7 @@ play send options prior registry settings decks = do
 -- has one, and otherwise given to `kept` ('answerer'), its search waiting
 -- on `breathe` at each step and timed by 'timed' at the think limit.
 -- `watchers` see every prompt too.
-game :: (Stack.HasCallStack) => (Text.Text -> IO ()) -> Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
+game :: (Text.Text -> IO ()) -> Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
 game report client send stored kept watchers breathe options prior registry settings decks seed = do
   let reference :: Registry.Registry IO
       reference = Registry.hoist (pure . Identity.runIdentity) registry
@@ -266,11 +265,9 @@ game report client send stored kept watchers breathe options prior registry sett
       -- The game and depth the pending prompt was asked at.
       pending <- IORef.newIORef Nothing
       let observers = [Record.recording (labels count) (Game.underneath . IORef.modifyIORef' entries . flip (|>)), Search.remembering (IORef.modifyIORef' memories), asking (\_ gs depth -> Game.underneath (IORef.writeIORef pending (Just (gs, depth))))] <> watchers
-          interrupted e = case e of
+          interrupted e@(Exception.ExceptionWithContext _ inner) = case inner of
             Exception.UserInterrupt -> pure (Left (Text.pack "interrupted"))
-            -- Not implemented: keeping e's own context, which needs base's
-            -- rethrowIO, absent from 9.10's (#10731).
-            _ -> Exception.Extra.throw e
+            _ -> Exception.rethrowIO e
           conceded (Conceded.MkConceded n) = do
             let pid = PlayerId.MkPlayerId n
             asked <- IORef.readIORef pending
