@@ -3525,9 +3525,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         moves effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> chosenAmong riders
           _ -> False
-        -- moveOne narrows only an Aura's host to what the slot names, so a
-        -- Specified move is performed only for a card moving itself that
-        -- enters as an Aura: an Equipment (CR 303.4h) would enter unattached.
+        -- A Specified move is written only where what moves enters as an
+        -- Aura: a card moving itself, or the Auras named below. Anything but
+        -- an Aura, Equipment or Fortification enters unattached (CR 303.4h).
         -- The face judged is the one it enters as, its back face when
         -- transformed (CR 712.11a): Vengeful Strangler's creature front
         -- returns as Strangling Grasp, and Radiant Grace as Radiant
@@ -3538,7 +3538,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 let entering = if EntryRiders.transformed riders then Maybe.fromMaybe face (Card.backFace card) else face
                  in not
                       (elem ref [ObjectRef.InSlot Binding.became, ObjectRef.InSlot Binding.triggerSource] && elem Subtype.Type.Aura (TypeLine.subtypes (Face.typeLine entering)))
-                      && notElem ref (fmap ObjectRef.InSlot (auraLoopSlots face))
+                      && notElem ref (fmap ObjectRef.InSlot (auraLoopSlots face <> auraMoveSlots face))
           _ -> False
         -- Or for a loop member drawn only from Auras that were attached to a
         -- host: Cass, Hand of Vengeance's "Aura cards that were attached to
@@ -3547,8 +3547,16 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.ForEach loop <- CardSpec.cardResolutionEffects face
           Monad.guard (attachedAuras (ForEach.ref loop))
           pure (ForEach.slot loop)
+        -- Or for the cards an earlier move took along with the Auras attached
+        -- to its host, the host gone by then: Flickerform's "the other cards
+        -- exiled this way".
+        auraMoveSlots face = do
+          Effect.MoveToZone move <- CardSpec.cardResolutionEffects face
+          Monad.guard (attachedAuras (MoveToZone.ref move))
+          Maybe.maybeToList (MoveToZone.slot move)
         attachedAuras ref = case ref of
           ObjectRef.AttachedToBound bound -> requiresAura (AttachedToBound.filter bound)
+          ObjectRef.AllOf refs -> any attachedAuras refs
           _ -> False
         requiresAura filter_ = case filter_ of
           Filter.Type.HasSubtype Subtype.Type.Aura -> True
@@ -3592,6 +3600,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       "a copy token's host is refused unless drawn at random"
       (fmap (\selection -> fmap (offends . withSelection selection) peacekeeperCopies) [CardSelection.AtRandom, CardSelection.ByChoice])
+      [[False], [True]]
+    -- The rejecting side for a move's companions: Flickerform's return passes
+    -- over the slot its exile of the Auras bound, and not over its loop's slot,
+    -- which holds the enchanted creature alone.
+    flickerform <- Printing.card <$> S.printingOf s registry "Flickerform"
+    let flickerFace = NonEmpty.head (Card.Type.faces flickerform)
+        flickerReturns = do
+          Effect.MoveToZone m <- CardSpec.cardResolutionEffects flickerFace
+          Monad.guard (specified (MoveToZone.riders m))
+          pure m
+        overSlot name m = Effect.MoveToZone m {MoveToZone.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack name))}
+    Spec.assertEqWith
+      s
+      "a companion move is refused unless over the slot that took the Auras"
+      (fmap (\name -> fmap (selfAuraMove flickerform flickerFace . overSlot name) flickerReturns) ["exiled", "enchanted"])
       [[False], [True]]
   -- The sibling lint for the OTHER face-down rider, one field over and pointed
   -- at the opposite zone: CR 708.3 is a rule about entering the BATTLEFIELD, so

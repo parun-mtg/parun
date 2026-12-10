@@ -5198,3 +5198,28 @@ pickCounted named chooser one_ several amount count admits candidates =
                 else asking $ \who -> case admits of
                   Nothing -> upTo who ceiling_ offer
                   Just admitted -> within who admitted ceiling_ [] candidates
+
+-- CR 702.103b: "as a spell cast bestowed is put onto the stack, it becomes an
+-- Aura enchantment and gains enchant creature". The designation the projection
+-- mints those three modifications from (Projection.bestowGathered), stamped by
+-- Parun.Engine.Cast.castProposed the moment the announcement CR 601.2b settles
+-- on the bestow candidate, which is the earliest point anything knows, and read
+-- from CR 601.2c's target choice onward. Parun.Engine.Cast.proposedUnder and
+-- Parun.Engine.Cost.withOptionalAdditions stamp a board they only read, to judge
+-- the candidate before it is chosen.
+--
+-- The rule says "as [it] is put onto the stack", one step earlier than this
+-- (CR 601.2a). Nothing can observe the difference: every rule that asks whether
+-- the spell is an Aura -- CR 601.2c's targets, CR 608.2b's re-check, CR 608.3c's
+-- move -- is asked after CR 601.2b, and a proposal that rewinds takes the stamp
+-- back with the spell (`reject` restores the pre-move state).
+--
+-- An idempotent write of a field no layer computes, Parun.Engine.Cast.stampPaidCosts' shape, and one
+-- direction only: rule 702.103a's choice is available while casting and never
+-- after, so nothing here can set it back.
+stampBestowed :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+stampBestowed sid gs =
+  gs
+    { GameState.objects =
+        Map.adjust (\o -> o {Object.bestowed = True}) sid (GameState.objects gs)
+    }
