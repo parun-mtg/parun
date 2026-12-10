@@ -2860,6 +2860,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Reap Intellect", 1), -- its search's filter, against its loop's member
         ("Kotose, the Silent Spider", 1), -- its search's filter, against its exiled target
         ("Counterbore", 1), -- its search's filter, against its countered target
+        ("Extirpate", 1), -- its search's filter, against its graveyard target
+        ("Dichotomancy", 1), -- its search's filter, against its loop's member
         ("Mishra, Artificer Prodigy", 1), -- its search's filter, against its trigger's spell
         ("Legion's End", 3), -- its battlefield and graveyard exiles' objects and its hand sweep's filter
         ("Maelstrom Pulse", 1), -- its destroy's object
