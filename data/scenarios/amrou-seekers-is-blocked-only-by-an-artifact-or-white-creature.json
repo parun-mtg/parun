@@ -1,0 +1,152 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Amrou Seekers",
+            "label": "seekers",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          },
+          {
+            "card": "Brass Gnat",
+            "label": "gnat",
+            "ready": true
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "lions",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Amrou Seekers cannot be blocked by a non-artifact non-white creature, but an artifact creature or a white creature may block it",
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": {
+        "Attack": [
+          "$seekers"
+        ]
+      }
+    },
+    {
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1,
+      "refuse": {
+        "Block": {
+          "$bears": [
+            "$seekers"
+          ]
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1,
+      "do": {
+        "Block": {
+          "$gnat": [
+            "$seekers"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1,
+      "check": {
+        "Blockers": {
+          "attacker": "$seekers",
+          "blockers": [
+            "$gnat"
+          ]
+        }
+      }
+    }
+  ]
+}

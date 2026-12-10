@@ -1,0 +1,144 @@
+{
+ "description": "Magus of the Candelabra: {X}, {T}: untap X target lands",
+ "note": "X is 2, paid from the pool: exactly two of alice's three tapped Forests untap, and the third stays tapped.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "CC",
+    "battlefield": [
+     {
+      "card": "Magus of the Candelabra",
+      "label": "magus",
+      "ready": true
+     },
+     {
+      "card": "Forest",
+      "label": "f1",
+      "tapped": true
+     },
+     {
+      "card": "Forest",
+      "label": "f2",
+      "tapped": true
+     },
+     {
+      "card": "Forest",
+      "label": "f3",
+      "tapped": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$magus",
+     "ability": 0,
+     "x": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "ChooseTargets": {
+     "target": [
+      "$f1",
+      "$f2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$f1",
+     "tapped": false
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$f2",
+     "tapped": false
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$f3",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$magus",
+     "tapped": true
+    }
+   }
+  }
+ ]
+}

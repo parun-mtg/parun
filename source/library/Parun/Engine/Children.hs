@@ -2541,7 +2541,7 @@ costChangeChildren :: (Applicative f) => PlayerEffectChildren f -> CostChange.Co
 costChangeChildren c change = case change of
   CostChange.Increase _ -> pure change
   CostChange.Reduce reduction -> CostChange.Reduce <$> appliedReductionChildren c reduction
-  CostChange.Add (CostAddition.MkCostAddition components scale optional) -> fmap CostChange.Add (CostAddition.MkCostAddition <$> traverse (playerCostComponent c) components <*> costScaleChildren c scale <*> traverse (appliedReductionChildren c) optional)
+  CostChange.Add (CostAddition.MkCostAddition components scale optional entersWith) -> fmap CostChange.Add (CostAddition.MkCostAddition <$> traverse (playerCostComponent c) components <*> costScaleChildren c scale <*> traverse (appliedReductionChildren c) optional <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith)
 
 -- | A reduction's confinement names mana (Defiler of Dreams' "blue mana");
 -- its amount is symbols, which no text change reaches (CR 612.2).

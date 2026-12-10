@@ -1,0 +1,174 @@
+{
+ "description": "Ib Halfheart: whenever another Goblin you control becomes blocked, sacrifice it, and if you do, it deals 4 damage to each creature blocking it",
+ "note": "Goblin Piker is blocked by Hill Giant and Grizzly Bears; it is sacrificed and its 4 damage kills both blockers. Alice's own non-Goblin Grizzly Bears, blocked by Pearled Unicorn, is not sacrificed and Ib's trigger does not see it.",
+ "board": {
+  "active": "alice",
+  "step": "DeclareAttackers",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Ib Halfheart, Goblin Tactician",
+      "label": "ib"
+     },
+     {
+      "card": "Goblin Piker",
+      "label": "piker",
+      "ready": true
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "mybears",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bbears"
+     },
+     {
+      "card": "Pearled Unicorn",
+      "label": "unicorn"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$piker",
+     "$mybears"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "bob",
+   "do": {
+    "Block": {
+     "$giant": [
+      "$piker"
+     ],
+     "$bbears": [
+      "$piker"
+     ],
+     "$unicorn": [
+      "$mybears"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Goblin Piker",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Damage": {
+     "object": "$unicorn",
+     "damage": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Grizzly Bears",
+     "count": 0
+    }
+   }
+  }
+ ]
+}

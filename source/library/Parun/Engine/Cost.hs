@@ -584,7 +584,8 @@ withOffering onStack pid oid gs candidate =
 -- (Parun.Engine.PlayerEffect.spellOptionalAdditions) doubles the candidates:
 -- one announced without it, one with its components added at their scale
 -- (`plusComponents`) and its reduction brought along, so CR 601.2f takes the
--- reduction only from a cast that pays (Defiler of Dreams). Two offers are four
+-- reduction only from a cast that pays (Defiler of Dreams), as is its entry
+-- payoff (Chorus of the Conclave). Two offers are four
 -- candidates, CR 118.8a's "any number of additional costs". CR 118.9d applies
 -- it to an alternative cost too, so an effect's applied cost goes through this
 -- as `withOffering` does.
@@ -603,7 +604,8 @@ withOptionalAdditions pid oid gs candidate =
       paying sofar (addition, reduction) =
         sofar
           { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition))) (CandidateCost.cost sofar),
-            CandidateCost.reductions = CandidateCost.reductions sofar <> [reduction]
+            CandidateCost.reductions = CandidateCost.reductions sofar <> [reduction],
+            CandidateCost.entersWith = CandidateCost.entersWith sofar <> Maybe.maybeToList (CostAddition.entersWith addition)
           }
       variants candidates offer = concatMap (\sofar -> [sofar, paying sofar offer]) candidates
    in List.foldl' variants [candidate] (PlayerEffect.spellOptionalAdditions pid oid board)
@@ -981,6 +983,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                         Nothing
                         Nothing
                         []
+                        []
                  in concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
@@ -1282,6 +1285,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                 Nothing
                                 Nothing
                                 Nothing
+                                []
                                 []
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in concatMap
@@ -2231,7 +2235,10 @@ withManaCostsOf pid srcId gs cost =
         ManaCostSource.OfObject Hop.Itself -> Just srcId
         ManaCostSource.OfObject Hop.Host -> Game.hostOf srcId gs
         ManaCostSource.OfMovedCard -> moved
-      manaOf moved source = fmap (Mana.substituteX 0) (objectOf moved source >>= \oid -> Filter.manaCost (Projection.viewOfObject oid gs))
+        ManaCostSource.Amount _ -> Nothing
+      manaOf moved source = case source of
+        ManaCostSource.Amount amount -> amountMana amount
+        _ -> fmap (Mana.substituteX 0) (objectOf moved source >>= \oid -> Filter.manaCost (Projection.viewOfObject oid gs))
    in do
         (components, moved) <- choices
         pure (List.foldl' (\summed source -> plus summed Cost.MkCost {Cost.mana = manaOf moved source, Cost.components = []}) cost {Cost.components = components} named)
@@ -2310,9 +2317,39 @@ repeated n cost = lifeSummed $ foldr plus (Cost.MkCost (fmap (const (ManaCost.Mk
 substituteX :: Natural.Type.Natural -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 substituteX x cost = (CostAmount.Engine.substituteAnnounced Binding.variableX x cost) {Cost.mana = fmap (Mana.substituteX x) (Cost.mana cost)}
 
--- CostAmount.Engine.substituteAnnounced for every count in the map.
+-- CostAmount.Engine.substituteAnnounced for every count in the map, and each
+-- announced amount of mana the counts fix folded into the mana part as generic
+-- mana (CR 601.2f, Chorus of the Conclave), where CR 601.2f's increases and
+-- reductions reach it as they reach the rest of the total.
 substituteCounts :: Map.Map SlotName.SlotName Natural.Type.Natural -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
-substituteCounts counts cost = Map.foldrWithKey CostAmount.Engine.substituteAnnounced cost counts
+substituteCounts counts cost =
+  let substituted = Map.foldrWithKey CostAmount.Engine.substituteAnnounced cost counts
+      fixed = do
+        CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Fixed n)) <- Cost.components substituted
+        pure n
+      kept = filter (\component -> case component of CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Fixed _)) -> False; _ -> True) (Cost.components substituted)
+   in List.foldl' (\summed n -> plus summed (Cost.MkCost (amountMana (CostAmount.Fixed n)) [])) substituted {Cost.components = kept} fixed
+
+-- CR 601.2b: does this cost pay an amount of mana announced under the slot
+-- (Chorus of the Conclave)?
+paysManaAmount :: SlotName.SlotName -> Cost.Cost Keyword.Type.Keyword -> Bool
+paysManaAmount slot = elem (CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced slot))) . Cost.components
+
+-- The cost with each amount of mana announced under the slot made an {X} of
+-- its mana part, so Parun.Engine.Cast.affordableX's climb measures the greatest
+-- amount payable. Asked of a cost whose own X is already fixed.
+manaAmountAsX :: SlotName.SlotName -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+manaAmountAsX slot cost =
+  let amount = CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced slot))
+      (paid, kept) = List.partition (== amount) (Cost.components cost)
+   in List.foldl' (\summed _ -> plus summed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Variable])) [])) cost {Cost.components = kept} paid
+
+-- CR 601.2f: the generic mana an amount of mana of any type is, once fixed;
+-- Nothing, CR 118.6's unpayable cost, while it is still to be announced.
+amountMana :: CostAmount.CostAmount -> Maybe ManaCost.ManaCost
+amountMana amount = case amount of
+  CostAmount.Fixed n -> Just (ManaCost.MkManaCost (Monad.guard (n > 0) *> [ManaSymbol.Generic n]))
+  CostAmount.Announced _ -> Nothing
 
 -- CR 601.2b: the variables OTHER than X this cost's components leave to be
 -- announced, in the order the components name them -- March of Wretched
@@ -5799,7 +5836,10 @@ canPayComponentGiven board slots pid oid component gs = case component of
   CostComponent.TapInsteadOfMana _ -> True
   CostComponent.VariableAtLeast _ -> True
   -- CR 118.6: withManaCostsOf folds it into the mana part before any gate; one
-  -- left unfolded names no mana cost, so it is unpayable.
+  -- left unfolded names no mana cost, so it is unpayable. An amount still to be
+  -- announced spends nothing yet: substituteCounts folds it once announced, and
+  -- the mana half gates it there.
+  CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced _)) -> True
   CostComponent.PayManaCostOf _ -> False
   -- CR 701.17b's last sentence, stated of costs in as many words: "the player
   -- can't pay a cost that includes milling a number of cards greater than the

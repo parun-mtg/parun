@@ -1,0 +1,101 @@
+{
+ "description": "Magus of the Scroll: choose a card name, reveal a card at random from your hand; if it has the chosen name, 2 damage to any target",
+ "note": "Alice's whole hand is one Hill Giant, so the random reveal is forced. Naming Hill Giant, the Magus deals bob 2 (20 to 18) with the targeted ability.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "CCC",
+    "battlefield": [
+     {
+      "card": "Magus of the Scroll",
+      "label": "ms",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Hill Giant"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$ms",
+     "ability": 0,
+     "targets": [
+      "$bob"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardName",
+     "with": "Hill Giant"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 18
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,257 @@
+{
+ "description": "Haunting Hymn: the target discards two cards, or four if it was cast during its caster's main phase",
+ "note": "Same board, two casts: in the precombat main bob discards four of eight (8 to 4); in the beginning-of-combat step the second Hymn makes him discard only two (4 to 2). Twelve Swamps pay both, the pool emptying between steps.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "hand": [
+     {
+      "card": "Haunting Hymn",
+      "label": "h1"
+     },
+     {
+      "card": "Haunting Hymn",
+      "label": "h2"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Swamp",
+      "label": "s1"
+     },
+     {
+      "card": "Swamp",
+      "label": "s2"
+     },
+     {
+      "card": "Swamp",
+      "label": "s3"
+     },
+     {
+      "card": "Swamp",
+      "label": "s4"
+     },
+     {
+      "card": "Swamp",
+      "label": "s5"
+     },
+     {
+      "card": "Swamp",
+      "label": "s6"
+     },
+     {
+      "card": "Swamp",
+      "label": "s7"
+     },
+     {
+      "card": "Swamp",
+      "label": "s8"
+     },
+     {
+      "card": "Swamp",
+      "label": "s9"
+     },
+     {
+      "card": "Swamp",
+      "label": "s10"
+     },
+     {
+      "card": "Swamp",
+      "label": "s11"
+     },
+     {
+      "card": "Swamp",
+      "label": "s12"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "hand": [
+     {
+      "card": "Forest",
+      "label": "c1"
+     },
+     {
+      "card": "Forest",
+      "label": "c2"
+     },
+     {
+      "card": "Forest",
+      "label": "c3"
+     },
+     {
+      "card": "Forest",
+      "label": "c4"
+     },
+     {
+      "card": "Forest",
+      "label": "c5"
+     },
+     {
+      "card": "Forest",
+      "label": "c6"
+     },
+     {
+      "card": "Forest",
+      "label": "c7"
+     },
+     {
+      "card": "Forest",
+      "label": "c8"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$h1",
+     "targets": [
+      "$bob"
+     ],
+     "mana": [
+      "$s1",
+      "$s2",
+      "$s3",
+      "$s4",
+      "$s5",
+      "$s6",
+      null
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseDiscard",
+     "with": [
+      "$c1",
+      "$c2",
+      "$c3",
+      "$c4"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Hand",
+     "card": "Forest",
+     "count": 4
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "BeginningOfCombat",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$h2",
+     "targets": [
+      "$bob"
+     ],
+     "mana": [
+      "$s7",
+      "$s8",
+      "$s9",
+      "$s10",
+      "$s11",
+      "$s12"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "BeginningOfCombat",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "BeginningOfCombat",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Hand",
+     "card": "Forest",
+     "count": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "BeginningOfCombat",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseDiscard",
+     "with": [
+      "$c5",
+      "$c6"
+     ]
+    }
+   }
+  }
+ ]
+}

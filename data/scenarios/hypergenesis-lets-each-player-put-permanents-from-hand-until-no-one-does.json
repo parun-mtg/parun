@@ -1,0 +1,254 @@
+{
+ "board": {
+  "active": "alice",
+  "step": "Upkeep",
+  "seats": [
+   {
+    "name": "alice",
+    "hand": [
+     {
+      "card": "Grizzly Bears",
+      "label": "abears"
+     },
+     {
+      "card": "Forest",
+      "label": "aforest"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "agiant"
+     }
+    ],
+    "exile": [
+     {
+      "card": "Hypergenesis",
+      "label": "hyper",
+      "counters": [
+       {
+        "key": {
+         "type": "Time"
+        },
+        "value": 1
+       }
+      ]
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "hand": [
+     {
+      "card": "Plains",
+      "label": "bplains"
+     },
+     {
+      "card": "Darksteel Relic",
+      "label": "brelic"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "OfferedCast",
+     "with": "Exercises"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardsInHand",
+     "with": [
+      "$abears"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardsInHand",
+     "with": [
+      "$brelic"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardsInHand",
+     "with": [
+      "$aforest"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardsInHand",
+     "with": [
+      "$bplains"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardsInHand",
+     "with": []
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Forest",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Hill Giant",
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Battlefield",
+     "card": "Darksteel Relic",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Battlefield",
+     "card": "Plains",
+     "count": 1
+    }
+   }
+  }
+ ],
+ "description": "Hypergenesis: starting with you, each player may put an artifact, creature, enchantment, or land card from hand onto the battlefield, repeating until no one does",
+ "note": "The last time counter comes off at alice's upkeep and she casts it free. Round one: alice puts Grizzly Bears, bob Darksteel Relic. Round two (only because a card was put): alice Forest, bob Plains. Round three: alice declines the Hill Giant she could put, bob has nothing, and the process ends."
+}

@@ -4993,14 +4993,24 @@ withChoices chosen colorless subtype cardType number keyword =
 -- none -- Eon Frolicker's "that player", whose slot dies with the resolution.
 -- Proved by data/scenarios/'s Eon Frolicker scenario.
 --
--- grantedBy does not call it: no static ability grants a permanent this
--- quality (Scryfall o:"protection from each of your opponents", 2026-11-13,
--- four cards; an Aura reading "enchanted creature has" it would refute this).
-withQualityPlayers :: (PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]) -> (SlotName.SlotName -> Maybe PlayerId.PlayerId) -> Keyword.Keyword -> Keyword.Keyword
-withQualityPlayers related bound keyword = case keyword of
+-- CR 702.16a / 608.2h: a bare Filter.Shares Trait.Color quality anchored at a
+-- bound slot likewise, as Filter.HasColor of each colour `colored` reads its
+-- object as having, an Or of them, and the empty Or, protection from nothing,
+-- for a colourless object or an empty slot -- Opal Titan's "protection from
+-- each of that spell's colors", whose slot dies with the resolution. Proved by
+-- data/scenarios/'s Opal Titan scenarios.
+--
+-- grantedBy does not call it: no static ability grants a permanent the player
+-- qualities (Scryfall o:"protection from each of your opponents", 2026-11-13,
+-- four cards; an Aura reading "enchanted creature has" it would refute this),
+-- and Parun.FilterPositionLintSpec's grantedBoundColor keeps a static colour
+-- one out of card data.
+withBoundQualities :: (PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]) -> (SlotName.SlotName -> Maybe PlayerId.PlayerId) -> (SlotName.SlotName -> Set.Set Color.Color) -> Keyword.Keyword -> Keyword.Keyword
+withBoundQualities related bound colored keyword = case keyword of
   Keyword.Protection protection -> case Protection.quality protection of
     Filter.OfRelatedPlayer relation -> Keyword.Protection protection {Protection.quality = Filter.Or (fmap Filter.OfSpecificPlayer (related relation))}
     Filter.OfBoundPlayer slot | Just pid <- bound slot -> Keyword.Protection protection {Protection.quality = Filter.OfSpecificPlayer pid}
+    Filter.Shares Trait.Color (Anchor.Bound Nothing slot) -> Keyword.Protection protection {Protection.quality = Filter.Or (fmap Filter.HasColor (Set.toList (colored slot)))}
     _ -> keyword
   _ -> keyword
 

@@ -1,0 +1,107 @@
+{
+ "description": "Magus of the Mirror: {T}, sacrifice it, only during your upkeep: exchange life totals with target opponent",
+ "note": "Alice (5) and bob (17) swap totals in alice's upkeep. The only opponent is the one legal target, so the engine does not ask.",
+ "board": {
+  "active": "alice",
+  "step": "Upkeep",
+  "seats": [
+   {
+    "name": "alice",
+    "life": 5,
+    "battlefield": [
+     {
+      "card": "Magus of the Mirror",
+      "label": "mm",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "life": 17,
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$mm",
+     "ability": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 17
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 5
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Magus of the Mirror",
+     "count": 1
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,77 @@
+{
+ "description": "Magus of the Mirror: its activation is refused outside your upkeep",
+ "note": "Same board as the upkeep case but alice is in her precombat main phase: the ability is not offered and both life totals stay.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "life": 5,
+    "battlefield": [
+     {
+      "card": "Magus of the Mirror",
+      "label": "mm",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "life": 17,
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Activate": {
+     "object": "$mm",
+     "ability": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 5
+    }
+   }
+  }
+ ]
+}

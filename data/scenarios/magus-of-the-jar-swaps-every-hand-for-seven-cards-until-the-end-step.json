@@ -1,0 +1,285 @@
+{
+ "description": "Magus of the Jar: each player exiles their hand face down and draws seven; at the next end step each discards their hand and gets back the cards they exiled",
+ "note": "Alice (two cards) and bob (one) each draw seven and are left with those seven until the end step; there each discards the seven and holds only the exiled cards again. Alice sacrificed the Magus, which does not stop the delayed return.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Magus of the Jar",
+      "label": "jar",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Hill Giant",
+      "label": "ag"
+     },
+     {
+      "card": "Forest",
+      "label": "af"
+     }
+    ],
+    "library": [
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "hand": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bb"
+     }
+    ],
+    "library": [
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$jar",
+     "ability": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Plains",
+     "count": 7
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Exile",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Hill Giant",
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Hand",
+     "card": "Swamp",
+     "count": 7
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Exile",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Magus of the Jar",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Plains",
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "Plains",
+     "count": 7
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Forest",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Hand",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Swamp",
+     "count": 7
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Exile",
+     "card": "Grizzly Bears",
+     "count": 0
+    }
+   }
+  }
+ ]
+}

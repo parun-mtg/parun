@@ -2039,7 +2039,7 @@ inertChoosers effect =
 
 -- An ObjectRef.AllOf written anywhere but a move's ref, a play grant's, a
 -- loop's, a damage instruction's, a destruction's, a shuffle-in's, a
--- modification's or a copy's candidates'. MoveToZone gathers it
+-- modification's, a reveal's or a copy's candidates'. MoveToZone gathers it
 -- member by member (Parun.Engine.Resolve.Arms.Zones's gather), and
 -- GrantPlayFromExile reads its ref
 -- through
@@ -2072,12 +2072,18 @@ inertChoosers effect =
 -- Tap reads its ref through objectRefObjects and Untap through askingObjects
 -- -- Teferi, Who Slows the Sunset's "the chosen permanents you control", proved
 -- by the scenarios teferi-who-slows-the-sunset-untaps-the-chosen-permanents-*.
+-- Reveal reads its ref through askingObjects too -- Psychotic Episode's "their
+-- hand and the top card of their library", proved by the scenarios
+-- psychotic-episode-puts-the-chosen-*.
 -- The other opcodes' one-ref reads (a sticker's candidates, a copy's archived
--- source, a reveal's shower) would read the union as a single arm.
+-- source) would read the union as a single arm.
 strayAllOf :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 strayAllOf effect =
   let holdsAllOf ref = case ref of
         ObjectRef.AllOf _ -> True
+        _ -> False
+      fromAmong ref = case ref of
+        ObjectRef.ChosenCardFromAmong _ -> True
         _ -> False
    in case effect of
         Effect.MoveToZone {} -> False
@@ -2090,6 +2096,12 @@ strayAllOf effect =
         Effect.OfferCast {} -> False
         Effect.Tap {} -> False
         Effect.Untap {} -> False
+        -- Unprinted: a from-among pick in a revealed AllOf. Zones.reveal's shower
+        -- reads the ref whole, so its owner would show it rather than the
+        -- resolving controller; refused here.
+        Effect.Reveal payload -> case Reveal.ref payload of
+          ObjectRef.AllOf members -> any fromAmong members
+          _ -> any (holdsAllOf . snd) (effectObjectRefs effect)
         -- The lenders of a token's triggered abilities, read through
         -- Resolve.Common.objectRefRecipients, which takes every ref an AllOf holds
         -- (The Book of Vile Darkness).
@@ -3070,7 +3082,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
     Spec.assertBool s asks "the pool has a card asking a player to pick a card"
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a token's lenders or a copy's candidates" $ do
+  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a reveal, a token's lenders or a copy's candidates" $ do
     let offenders = fmap fst (filter (any (any strayAllOf . CardSpec.surveyedAuthoredEffects) . snd) pool)
         moved = any (any (any (any (isAllOf . snd) . effectObjectRefs) . CardSpec.surveyedAuthoredEffects) . snd) pool
         isAllOf ref = case ref of
@@ -3182,6 +3194,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "AllOf is refused outside a move, a play grant, a loop, a shuffle-in, a tap or an untap"
       (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))), Effect.Untap sourceAndOne, Effect.Transform sourceAndOne, Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))])
       [False, False, False, False, True, True]
+    -- A reveal's may be an AllOf (Psychotic Episode), but not one holding a
+    -- from-among pick, which its shower would misread.
+    Spec.assertEqWith
+      s
+      "AllOf is allowed under a reveal unless a member is a from-among pick"
+      (fmap strayAllOf [reveals (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| [])), reveals (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| [fromAmong]))])
+      [False, True]
     -- A copy's per-candidate ref may be an AllOf (Radiate); its own ref and a
     -- stated target may not.
     let both = ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| [ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)])
