@@ -1395,8 +1395,12 @@ forEachNumber applyLoopBody runSubgame resolving source controller legal chosen 
 -- The counted form (Again.MoreTimes, CR 608.2c's "repeat this process X more
 -- times") reads its count once, before the first run, and asks nobody; the
 -- scenarios named another-round prove it.
-repeatArm :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Repeat.Repeat (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-repeatArm applyLoopBody runSubgame resolving source controller legal chosen (Repeat.MkRepeat again body gate otherChooser ifAgain) = do
+--
+-- A pay gate (CR 118.12) is offered where the chooser would be asked, and its
+-- branch selecting anybody is going again; the Shrouded Lore scenarios prove
+-- it.
+repeatArm :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Repeat.Repeat (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal chosen (Repeat.MkRepeat again body gate otherChooser ifAgain payGate) = do
   gs0 <- State.get
   let rescope = Common.rescopeRun resolving (foldMap Slots.boundSlots body) gs0
       apply = applyLoopBody runSubgame resolving source controller legal chosen (foldMap Slots.boundSlots (body <> ifAgain))
@@ -1417,8 +1421,10 @@ repeatArm applyLoopBody runSubgame resolving source controller legal chosen (Rep
             asked <- maybe (pure Nothing) (Common.askedChooser resolving source controller legal) (if open then Just chooser else otherChooser)
             Monad.forM_ asked $ \who -> do
               gs' <- State.get
-              decision <- Game.choose (Prompt.ChooseRepeat (Decide.deciderFor who gs') who resolving runs)
-              Monad.when (decision == OptionalDecision.Exercises) (goAgain runs)
+              again' <- case payGate of
+                Nothing -> fmap (== OptionalDecision.Exercises) (Game.choose (Prompt.ChooseRepeat (Decide.deciderFor who gs') who resolving runs))
+                Just offer -> gatePaid offer
+              Monad.when again' (goAgain runs)
   run 1
 
 -- CR 701.57a: for each player the payload names, in APNAP order, N read once,

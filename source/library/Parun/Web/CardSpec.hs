@@ -100,7 +100,7 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
         card = ObjectViewSpec.hidden {ObjectView.object = permanent, ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics}
         faceDown = card {ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics {ProjectedCharacteristics.names = Set.empty}}
         ability source = ObjectViewSpec.hidden {ObjectView.object = spell, ObjectView.ability = Just (AbilityView.MkAbilityView source (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability))}
-        drawn o = Text.isInfixOf (Text.pack "<svg class=\"art\"") (Html.toText (Web.Card.tile (Naming.MkNaming Map.empty) quiet (Web.Card.MkCue [] () Nothing) o))
+        drawn o = Text.isInfixOf (Text.pack "<svg class=\"art\"") (Html.toText (Web.Card.tile (Naming.MkNaming Map.empty) quiet (Web.Card.MkCue [] () Nothing []) o))
     Spec.it s "draws a card by its name" $ do
       Spec.assertEqWith s "name" (Web.Card.artName quiet card) (Just (Text.pack "Test Creature"))
       Spec.assertBool s (drawn card) "the tile draws it"

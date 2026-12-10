@@ -3396,8 +3396,9 @@ details.pile[open] {
   animation: enter 0.25s ease-out;
 }
 
-/* Arrows from a tile to what it targets, attacks or blocks (page.js's
-   drawPointers), over the board and under the bars and sheets. */
+/* Arrows from a tile to what it targets, attacks or blocks, dashed while
+   only proposed (page.js's drawPointers), over the board and under the
+   bars and sheets. */
 #app > svg.pointers {
   position: fixed;
   inset: 0;
@@ -3442,6 +3443,11 @@ details.pile[open] {
 
 .pointers marker.block path {
   fill: var(--good);
+}
+
+/* What a question's picks so far would make (Parun.Web.Card.proposing). */
+.pointers .proposed {
+  stroke-dasharray: 6 6;
 }
 
 /* A tile flying to the zone chip it left for (page.js's fly), fixed where

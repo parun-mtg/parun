@@ -2102,6 +2102,9 @@ strayAllOf effect =
         Effect.OfferCast {} -> False
         Effect.Tap {} -> False
         Effect.Untap {} -> False
+        -- Read through Resolve.Common.askingObjects, which joins every ref an
+        -- AllOf holds (Shrouded Lore's cards already chosen).
+        Effect.BindObjects {} -> False
         -- Unprinted: a from-among pick in a revealed AllOf. Zones.reveal's shower
         -- reads the ref whole, so its owner would show it rather than the
         -- resolving controller; refused here.
@@ -3088,7 +3091,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
     Spec.assertBool s asks "the pool has a card asking a player to pick a card"
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a reveal, a token's lenders or a copy's candidates" $ do
+  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a token's lenders or a copy's candidates" $ do
     let offenders = fmap fst (filter (any (any strayAllOf . CardSpec.surveyedAuthoredEffects) . snd) pool)
         moved = any (any (any (any (isAllOf . snd) . effectObjectRefs) . CardSpec.surveyedAuthoredEffects) . snd) pool
         isAllOf ref = case ref of
@@ -3441,25 +3444,27 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       (fmap (\doctor -> fmap (offends . doctor) picks) doctored)
       [[False, False], [True, True], [True, True]]
   -- Parun.Types.Repeat's otherChooser is read only when a gate fails, so without
-  -- a gate it is inert card data. Game of Chaos keeps the sweep from being vacuous.
-  Spec.it s "no Repeat names another chooser without a gate" $ do
+  -- a gate it is inert card data, and a pay gate's payer answers in its place.
+  -- Game of Chaos keeps the sweep from being vacuous.
+  Spec.it s "no Repeat names another chooser without a gate or beside a pay gate" $ do
     let names effect = case effect of
           Effect.Repeat loop -> Maybe.isJust (Repeat.otherChooser loop)
           _ -> False
         offends effect = case effect of
-          Effect.Repeat loop -> Maybe.isJust (Repeat.otherChooser loop) && Maybe.isNothing (Repeat.gate loop)
+          Effect.Repeat loop -> Maybe.isJust (Repeat.otherChooser loop) && (Maybe.isNothing (Repeat.gate loop) || Maybe.isJust (Repeat.payGate loop))
           _ -> False
         offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertBool s (any (any (any names . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a Repeat naming another chooser"
     Spec.assertEqWith s "otherChooser is read only when the gate fails" (fmap (S.nameOf . Printing.card) offenders) []
-  -- A counted Repeat asks nobody, so a gate or another chooser beside its count
-  -- is inert card data. Another Round keeps the sweep from being vacuous.
-  Spec.it s "no counted Repeat carries a gate or another chooser" $ do
+  -- A counted Repeat asks nobody, so a gate, another chooser or a pay gate
+  -- beside its count is inert card data. Another Round keeps the sweep from
+  -- being vacuous.
+  Spec.it s "no counted Repeat carries a gate, another chooser or a pay gate" $ do
     let counted effect = case effect of
           Effect.Repeat loop -> Maybe.isJust (Resolve.moreTimes (Repeat.again loop))
           _ -> False
         offends effect = case effect of
-          Effect.Repeat loop -> counted effect && (Maybe.isJust (Repeat.gate loop) || Maybe.isJust (Repeat.otherChooser loop))
+          Effect.Repeat loop -> counted effect && (Maybe.isJust (Repeat.gate loop) || Maybe.isJust (Repeat.otherChooser loop) || Maybe.isJust (Repeat.payGate loop))
           _ -> False
         offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertBool s (any (any (any counted . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a counted Repeat"
