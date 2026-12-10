@@ -73,7 +73,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.17: Blood Funnel makes a noncreature spell cost {2} less and counters it unless its caster sacrifices a creature, which alice declines",
+  "description": "CR 118.12 / CR 601.2f: Blood Funnel makes a noncreature spell cost {2} less and counters it unless its caster sacrifices a creature, which alice declines",
   "note": "Divination ({2}{U}) is cast with only {U}; alice keeps both creatures and declines, so Divination is countered and she draws nothing.",
   "timeline": [
     {

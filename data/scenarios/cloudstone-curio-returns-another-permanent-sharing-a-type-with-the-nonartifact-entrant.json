@@ -15,7 +15,8 @@
             "card": "Hill Giant"
           },
           {
-            "card": "Bonesplitter"
+            "card": "Bonesplitter",
+            "label": "split"
           },
           {
             "card": "Mountain",
@@ -130,6 +131,17 @@
         "ChooseOptional": "Exercises"
       },
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "ChoosePermanent",
+          "with": "$split"
+        }
+      },
       "step": "PrecombatMain",
       "turn": 1
     },

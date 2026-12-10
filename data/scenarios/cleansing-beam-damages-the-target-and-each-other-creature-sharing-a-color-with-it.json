@@ -78,7 +78,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 105.4: Cleansing Beam hits the target and every other creature sharing a color with it, whoever controls it",
+  "description": "CR 105.2: Cleansing Beam hits the target and every other creature sharing a color with it, whoever controls it",
   "note": "Targeting bob's green Grizzly Bears also kills bob's green Llanowar Elves and alice's own green Grizzly Bears; red Hill Giant shares no color and stays unmarked.",
   "timeline": [
     {
