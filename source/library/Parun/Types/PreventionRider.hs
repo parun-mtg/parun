@@ -29,8 +29,10 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 -- "that creature" nameable turns later. A PRINTED ability chose no targets (CR
 -- 115.10a) and carries CR 113.7's reserved self slot there instead, which is what
 -- lets its rider say "it" (Protean Hydra); see Parun.Engine.Replacement
--- .printedRider. `controller` is who performs the rider, which is the shield's
--- controller and not the damage's source.
+-- .printedRider. The damaged recipient ("that creature", Vigor) is not here:
+-- it varies by application, and runPreventionRider binds it per run.
+-- `controller` is who performs the rider, which is the shield's controller and
+-- not the damage's source.
 --
 -- `source` is CR 113.7's source of the effect that created the prevention: the
 -- resolving spell or ability for a floating shield, and the permanent itself for

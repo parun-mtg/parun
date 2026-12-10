@@ -533,8 +533,9 @@ collect affecting keeps sources floating =
 -- no rider rather than one performed by nobody.
 --
 -- `src` is CR 113.7's source, which for a static ability is the object that
--- prints it -- so the rider runs against the same object today's shielded
--- recipient is (Stormwild Capridor shields itself).
+-- prints it (Stormwild Capridor shields itself). The shielded recipient, which
+-- need not be it (Vigor), is bound per run by
+-- Parun.Engine.Resolve.Effect.runPreventionRider.
 --
 -- CR 115.1 / 113.7: the RESERVED self slot is bound to that source, which is not
 -- a target and so does not contradict the paragraph above -- Parun.Engine.Resolve

@@ -1521,7 +1521,9 @@ Entries are ordered by the first rule each cites.
   for every rider. A shield spanning a 2 and a 1 throws a 2 and a 1, so an enrage
   target triggers twice. The CR 615.13 trigger still fires once for the
   application. Comeuppance's "that creature" needs the split, and it is one rule
-  for all riders. Owner's reading, PR `#4738`.
+  for all riders. Owner's reading, PR `#4738`. A rider naming the damaged
+  recipient (Vigor's "that creature") also runs once per recipient, with its own
+  share: the wording forces it, so it is no second reading of this question.
 - **Rejected**: One summed lot, which leaves Comeuppance nothing to aim at. One lot
   where the rider reads no source, which fits CR 615.7's "the number of events or
   sources ... doesn't matter" but gives two riders of one shape different counts;

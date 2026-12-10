@@ -328,6 +328,9 @@ facingPlayers = SlotName.MkSlotName (Text.pack "thoseFacing")
 -- it" is that shape (Parun.Engine.Battle.siegeDefeat), and the two writers cannot
 -- collide -- eventBindings stamps this slot only for the conditions
 -- Event.eventBindingSlots names, and a counter-removal condition is not one.
+-- A THIRD writer: Parun.Engine.Resolve.Effect.runPreventionRider binds the
+-- recipient of the prevented damage here, Vigor's "that creature", the event
+-- a CR 615.5 rider follows naming it as a damage trigger's event does.
 -- No CARD may bind it, which Parun.CardSpec's reservedBindings sweep enforces.
 --
 -- Stamped by Parun.Engine.Event.Binding.eventBindings alongside `triggerPlayer`, and not
