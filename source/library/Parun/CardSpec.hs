@@ -2960,6 +2960,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Everywhere"),
       -- Everquill Phoenix's "a red artifact token named Feather".
       CardName.MkCardName (Text.pack "Feather"),
+      -- Skirk Ridge Exhumer's "a 1/1 black Zombie Goblin creature token named
+      -- Festering Goblin".
+      CardName.MkCardName (Text.pack "Festering Goblin"),
       -- Ginger, Queen of Sweets' "a Gingerbrute token", its reminder text the
       -- card Gingerbrute's.
       CardName.MkCardName (Text.pack "Gingerbrute"),
@@ -2981,6 +2984,9 @@ namedTokens =
       -- Mole Man, Moloid Master's "a 1/1 green Minion creature token named
       -- Moloid".
       CardName.MkCardName (Text.pack "Moloid"),
+      -- Sliversmith's "a 1/1 colorless Sliver artifact creature token named
+      -- Metallic Sliver".
+      CardName.MkCardName (Text.pack "Metallic Sliver"),
       -- CR 111.10k's Monster Role (Become Brutes).
       CardName.MkCardName (Text.pack "Monster"),
       -- Weapons Manufacturing's "a colorless artifact token named Munitions".
@@ -3012,6 +3018,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Settlement"),
       -- CR 111.10n's Sorcerer Role (Living Lectern).
       CardName.MkCardName (Text.pack "Sorcerer"),
+      -- Sparkspitter's "a 3/1 red Elemental creature token named Spark
+      -- Elemental".
+      CardName.MkCardName (Text.pack "Spark Elemental"),
       -- Stone-Giant of High Pass's "a 3/1 colorless Wall artifact creature token
       -- with defender named Stone Boulder".
       CardName.MkCardName (Text.pack "Stone Boulder"),
