@@ -3569,6 +3569,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Paralyze", 2), -- the entering tap and the paid untap
         ("Erosion", 1), -- the destroy a refused payment leaves
         ("Soul Tithe", 1), -- an upkeep trigger's ForEach over its host, Erosion's atom
+        ("Mark of Eviction", 2), -- an upkeep trigger's return of its host and the Auras attached to it
         ("Cooped Up", 1), -- an activated exile of its host
         ("Sigarda's Imprisonment", 1), -- Cooped Up's wording
         ("De-evolve", 1), -- an upkeep trigger's exile of its host
