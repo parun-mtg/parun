@@ -214,6 +214,13 @@ amounts context q = case q of
           let replaced = Text.Extra.replace ('i' :| "nstant or sorcery cards") (Text.pack "instant and sorcery cards") many
           Monad.guard (replaced /= many)
           [replaced]
+        -- Free: plural creature types joined read "and/or" as the singular
+        -- does (Silvergill Douser's "the number of Merfolk and/or Faeries you
+        -- control").
+        inclusivePlural = do
+          let replaced = Text.Extra.replace (' ' :| "and ") (Text.pack " and/or ") many
+          Monad.guard (replaced /= many)
+          [replaced]
         each' = do
           let replaced = Text.Extra.replace ('i' :| "nstant or sorcery card") (Text.pack "instant and sorcery card") one
           Monad.guard (replaced /= one)
@@ -224,7 +231,7 @@ amounts context q = case q of
           let replaced = Text.Extra.replace (',' :| " or ") (Text.pack ", and ") one
           Monad.guard (replaced /= one)
           [replaced]
-    fmap (\o -> MkAmount (ForEach 1 o) ms) (one : inclusive <> each' <> serial) <> fmap (\m -> MkAmount (EqualTo (Text.pack "the number of " <> m)) ms) (many : jointly)
+    fmap (\o -> MkAmount (ForEach 1 o) ms) (one : inclusive <> each' <> serial) <> fmap (\m -> MkAmount (EqualTo (Text.pack "the number of " <> m)) ms) (many : jointly <> inclusivePlural)
   Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) (Quantity.Count c)))
     | f > 1 -> do
         (one, _, ms) <- counting context c
