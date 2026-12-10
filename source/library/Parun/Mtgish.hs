@@ -1921,6 +1921,7 @@ slot pool f =
       TargetSlot.count = printed 1 1,
       TargetSlot.amount = Nothing,
       TargetSlot.chooser = Nothing,
+      TargetSlot.chooserSlot = Nothing,
       TargetSlot.perPlayer = Nothing,
       TargetSlot.divided = Nothing,
       TargetSlot.together = Nothing,

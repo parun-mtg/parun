@@ -1,0 +1,53 @@
+{
+  "description": "Evangelize the opponent alice names picks only among creatures they control",
+  "note": "Three seats, so 'an opponent' and 'they control' come apart: bob, the chooser alice names, is offered his two creatures and not carol's lions. The spell resolving proves CR 608.2b re-judges the target against bob, the seat that chose it.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "WWWWW",
+        "hand": [
+          {
+            "card": "Evangelize",
+            "label": "evangelize"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ]
+      },
+      {
+        "name": "carol",
+        "battlefield": [
+          {
+            "card": "Savannah Lions",
+            "label": "lions"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseOpponent", "with": "bob"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$evangelize"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseTargets", "offer": {"source": "Evangelize", "slots": [["target", [1, [["Creature", "$bears"], ["Creature", "$giant"]]]]]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseTargets", "with": [["target", [["Creature", "$giant"]]]]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Controller", "object": "$giant", "is": "alice"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Controller", "object": "$bears", "is": "bob"}}}
+  ]
+}
