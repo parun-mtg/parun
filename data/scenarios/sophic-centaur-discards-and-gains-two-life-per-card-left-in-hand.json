@@ -93,7 +93,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 602.2 / 118.3 / 608.2h: Sophic Centaur discards, then gains 2 life for each card in its controller's hand on resolution",
-  "note": "Alice discards one of four cards and gains 6 for the three left; bob's three-card hand counts for nothing.",
+  "note": "Alice discards one of four cards and gains 6 for the three left; bob's five-card hand counts for nothing.",
   "timeline": [
     {
       "do": {
