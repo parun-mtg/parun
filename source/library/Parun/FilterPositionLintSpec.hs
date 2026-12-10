@@ -3100,7 +3100,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- and Entrancing Lyre, against power, on an ACTIVATED ability.
     --
     -- Exactly, against the mana value: Chthonian Nightmare, Shelob, Dread
-    -- Weaver, Ink-Eyes, Servant of Oni Avatar, Gelatinous Cube, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
+    -- Weaver, Ink-Eyes, Servant of Oni Avatar, Gelatinous Cube, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), Linessa, Zephyr Mage (an activated ability's announced X), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
     -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Molder, Lullmage's Domination, Entrancing Melody and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
     -- pick, at the top level and
     -- inside a ForEachNumber body; Momir Vig, Simic Visionary Avatar and Sliver
@@ -3196,6 +3196,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Likeness Looter", 1),
         ("Lazav, the Multifarious", 1),
         ("League Guildmage", 1),
+        ("Linessa, Zephyr Mage", 1),
         ("The Mycosynth Gardens", 1),
         ("Rydia, Summoner of Mist", 1),
         ("Tamiyo, Compleated Sage", 1),

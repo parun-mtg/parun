@@ -2955,6 +2955,12 @@ namedTokens =
       -- Tezzeret the Schemer's "a colorless artifact token named Etherium
       -- Cell".
       CardName.MkCardName (Text.pack "Etherium Cell"),
+      -- Goldmeadow Lookout's "a 1/1 white Kithkin Soldier creature token named
+      -- Goldmeadow Harrier".
+      CardName.MkCardName (Text.pack "Goldmeadow Harrier"),
+      -- Llanowar Mentor's "a 1/1 green Elf Druid creature token named Llanowar
+      -- Elves".
+      CardName.MkCardName (Text.pack "Llanowar Elves"),
       -- Overlord of the Hauntwoods's "a tapped colorless land token named
       -- Everywhere that is every basic land type".
       CardName.MkCardName (Text.pack "Everywhere"),
