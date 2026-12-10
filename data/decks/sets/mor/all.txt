@@ -1,0 +1,150 @@
+1 Ambassador Oak
+1 Auntie's Snitch
+1 Ballyrush Banneret
+1 Battletide Alchemist
+1 Bitterblossom
+1 Blightsoil Druid
+1 Boldwyr Heavyweights
+1 Boldwyr Intimidator
+1 Borderland Behemoth
+1 Bosk Banneret
+1 Bramblewood Paragon
+1 Brighthearth Banneret
+1 Burrenton Bombardier
+1 Burrenton Shield-Bearers
+1 Cenn's Tactician
+1 Chameleon Colossus
+1 Changeling Sentinel
+1 Cloak and Dagger
+1 Coordinated Barrage
+1 Countryside Crusher
+1 Cream of the Crop
+1 Daily Regimen
+1 Declaration of Naught
+1 Deglamer
+1 Dewdrop Spy
+1 Disperse
+1 Distant Melody
+1 Diviner's Wand
+1 Door of Destinies
+1 Earthbrawn
+1 Earwig Squad
+1 Elvish Warrior
+1 Everbark Shaman
+1 Fencer Clique
+1 Fendeep Summoner
+1 Fertilid
+1 Festercreep
+1 Feudkiller's Verdict
+1 Final-Sting Faerie
+1 Fire Juggler
+1 Floodchaser
+1 Forfend
+1 Frogtosser Banneret
+1 Game-Trail Changeling
+1 Gilt-Leaf Archdruid
+1 Graceful Reprieve
+1 Greatbow Doyen
+1 Grimoire Thief
+1 Heritage Druid
+1 Hostile Realm
+1 Hunting Triad
+1 Idyllic Tutor
+1 Indomitable Ancients
+1 Ink Dissolver
+1 Inspired Sprite
+1 Kindled Fury
+1 Kinsbaile Borderguard
+1 Kinsbaile Cavalier
+1 Kithkin Zephyrnaut
+1 Knowledge Exploitation
+1 Latchkey Faerie
+1 Leaf-Crowned Elder
+1 Lightning Crafter
+1 Luminescent Rain
+1 Lunk Errant
+1 Lys Alana Bowmaster
+1 Maralen of the Mornsong
+1 Meadowboon
+1 Merrow Witsniper
+1 Mind Shatter
+1 Mind Spring
+1 Moonglove Changeling
+1 Morsel Theft
+1 Mosquito Guard
+1 Mothdust Changeling
+1 Mudbutton Clanger
+1 Murmuring Bosk
+1 Mutavault
+1 Negate
+1 Nevermaker
+1 Nightshade Schemers
+1 Noggin Whack
+1 Notorious Throng
+1 Obsidian Battle-Axe
+1 Offalsnout
+1 Oona's Blackguard
+1 Orchard Warden
+1 Order of the Golden Cricket
+1 Pack's Disdain
+1 Preeminent Captain
+1 Prickly Boggart
+1 Primal Beyond
+1 Pulling Teeth
+1 Pyroclast Consul
+1 Rage Forger
+1 Reach of Branches
+1 Recross the Paths
+1 Redeem the Lost
+1 Reins of the Vinesteed
+1 Release the Ants
+1 Research the Deep
+1 Reveillark
+1 Revive the Fallen
+1 Rhys the Exiled
+1 Rivals' Duel
+1 Roar of the Crowd
+1 Rustic Clachan
+1 Sage of Fables
+1 Sage's Dousing
+1 Scapeshift
+1 Scarblade Elite
+1 Seething Pathblazer
+1 Sensation Gorger
+1 Shard Volley
+1 Shared Animosity
+1 Shinewend
+1 Sigil Tracer
+1 Slithermuse
+1 Spitebellows
+1 Squeaking Pie Grubfellows
+1 Stenchskipper
+1 Stingmoggie
+1 Stinkdrinker Bandit
+1 Stomping Slabs
+1 Stonehewer Giant
+1 Stonybrook Banneret
+1 Stonybrook Schoolmaster
+1 Stream of Unconsciousness
+1 Sunflare Shaman
+1 Supreme Exemplar
+1 Swell of Courage
+1 Taurean Mauler
+1 Thieves' Fortune
+1 Thornbite Staff
+1 Titan's Revenge
+1 Unstoppable Ash
+1 Vendilion Clique
+1 Vengeful Firebrand
+1 Veteran's Armaments
+1 Violet Pall
+1 Walker of the Grove
+1 Wandering Graybeard
+1 War-Spike Changeling
+1 Warren Weirding
+1 Waterspout Weavers
+1 Weed-Pruner Poplar
+1 Weight of Conscience
+1 Weirding Shaman
+1 Winnower Patrol
+1 Wolf-Skull Shaman

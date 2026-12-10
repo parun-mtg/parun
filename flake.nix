@@ -108,15 +108,17 @@
           pkgs = nixpkgs.legacyPackages.${system};
           native = ghc-int-native-nix.packages.${system};
 
-          # On Linux, the integer-native musl GHC that links the downloadable
-          # build fully statically (`--enable-executable-static`), so CI and
-          # local builds use the toolchain Nightly and Release do. Its
-          # sem_open names differ from the glibc cabal's, so `--semaphore`
-          # cannot work here. nixpkgs' HLS does not match it.
+          # The integer-native GHC the downloadable build uses, so local
+          # builds match Nightly and Release (build.yml). On Linux, the musl
+          # GHC that links fully statically (`--enable-executable-static`);
+          # its sem_open names differ from the glibc cabal's, so
+          # `--semaphore` cannot work here. On macOS, the same bindist
+          # build.yml installs, though executables built here load libffi
+          # and libiconv from the Nix store. nixpkgs' HLS matches neither.
           ci = pkgs.mkShell {
             nativeBuildInputs = [
               pkgs.cabal-install
-              (native.ghc-musl-native-9_10 or pkgs.ghc)
+              (native.ghc-musl-native-9_10 or native.ghc-darwin-native-9_10 or pkgs.ghc)
             ];
           };
 
