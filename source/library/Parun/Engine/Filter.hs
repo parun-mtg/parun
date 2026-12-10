@@ -2116,7 +2116,8 @@ data Context = MkContext
     -- (Parun.Engine.Resolve.Slots.handCardsOf), the graveyards' its
     -- controller chooses from (Parun.Engine.Resolve.Common.graveyardCards) and
     -- a leaves-the-battlefield trigger's (Parun.Engine.Event.Match.leaves);
-    -- Nothing everywhere else,
+    -- and beside it by Parun.Engine.Projection.affectsFramed, for a static
+    -- ability's Matching set; Nothing everywhere else,
     -- so the operand is vacuously False there, and Parun.FilterPositionLintSpec
     -- keeps a card to those positions. `Just Map.empty` is the pool-gathering
     -- read: with no other candidate to compare against, every comparison holds.

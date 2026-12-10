@@ -1541,6 +1541,24 @@ affectsFramed frame grants peers source oid a partial gs =
       matchesForSome f =
         let view = View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
          in Filter.matches (frame (affectedContext peers source perspective gs)) view f
+      -- CR 611.3a: an OfEachOtherCandidate operand compares against
+      -- the other permanents the set would hold were the comparison absent,
+      -- read through `peers` at the candidate's depth, as
+      -- Filter.amongCandidates gathers a choice's pool. Favor of the Mighty's
+      -- data/scenarios/favor-of-the-mighty-* prove it.
+      matchesOnBattlefield f
+        | Filter.comparesCandidates f =
+            let view = View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
+                context = frame (affectedContext peers source perspective gs)
+                admitted = context {Filter.candidateMeasures = Just Map.empty}
+                pool = Map.fromList $ do
+                  other <- Set.toList (GameState.battlefield gs)
+                  Monad.guard (other /= oid && View.inSourceRangeGiven grants source other gs)
+                  Just peer <- [peers other]
+                  Monad.guard (Filter.matches admitted peer f)
+                  pure (other, peer)
+             in Filter.matches context {Filter.candidateMeasures = Just pool} view f
+        | otherwise = matchesForSome f
       -- CR 601.2i: the candidate is the turn's nth cast matching the Filter, on a
       -- turn the scope admits, as Parun.Engine.PlayerEffect.nthCast reads
       -- CostModifier.onlyNth: each earlier cast as it was cast (CR 608.2i), and
@@ -1577,7 +1595,7 @@ affectsFramed frame grants peers source oid a partial gs =
         Affected.Matching f ->
           Set.member oid (GameState.battlefield gs)
             && inReach
-            && matchesForSome f
+            && matchesOnBattlefield f
         -- Matching's body without the battlefield conjunct.
         Affected.MatchingAnywhere f -> inReach && matchesForSome f
         -- Matching's body with that conjunct NEGATED rather than dropped.

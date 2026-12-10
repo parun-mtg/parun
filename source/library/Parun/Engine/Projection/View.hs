@@ -3114,6 +3114,11 @@ controlNames ctrl gs source a = case a of
   -- values, since layer 1 is the only layer before it and CR 613.8a confines
   -- dependency to one layer -- so no layer-4 type change feeds this test, which
   -- is what lets it run without projecting.
+  --
+  -- Unprinted: a control-changing static comparing against other candidates
+  -- (Operand.OfEachOtherCandidate) would need a pool here;
+  -- Parun.FilterPositionLintSpec's otherCandidateCounts keeps it out of card
+  -- data.
   Affected.Matching f -> Set.filter (\oid -> matchesLeanly ctrl gs source f oid && controlReaches ctrl gs source oid) (GameState.battlefield gs)
   Affected.MatchingAnywhere _ -> Set.empty
   Affected.MatchingOffBattlefield _ _ -> Set.empty
