@@ -435,6 +435,10 @@
     "name": "Star Trek",
     "releaseDate": "2026-11-13"
   },
+  "TSP": {
+    "name": "Time Spiral",
+    "releaseDate": "2006-10-06"
+  },
   "VOW": {
     "name": "Innistrad: Crimson Vow",
     "releaseDate": "2021-11-19"
