@@ -52,8 +52,10 @@
                 "targetSlots": {
                   "target": {
                     "chooser": {
-                      "type": "Relative",
-                      "value": "Opponent"
+                      "player": {
+                        "type": "Relative",
+                        "value": "Opponent"
+                      }
                     },
                     "filter": {
                       "type": "HasCardType",

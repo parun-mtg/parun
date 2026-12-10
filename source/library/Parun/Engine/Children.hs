@@ -491,6 +491,7 @@ import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotArity as SlotArity
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
@@ -4420,7 +4421,7 @@ permissionLeaves =
 -- a per-player slot is announced for, its "together" rider and its selection
 -- are left as they are; its total's weight and ceiling are quantities.
 targetSlotChildren :: (Applicative f) => PermissionChildren f -> TargetSlot.TargetSlot -> f TargetSlot.TargetSlot
-targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser chooserSlot perPlayer divided together total asCast selection) =
+targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser perPlayer divided together total asCast selection) =
   let poolChildren p = case p of
         Pool.Creatures -> pure p
         Pool.Players -> pure p
@@ -4448,8 +4449,7 @@ targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser 
         <*> traverse (permissionFilter c) filter_
         <*> slotCountChildren count
         <*> traverse (permissionQuantity c) amount
-        <*> traverse (permissionPlayer c) chooser
-        <*> traverse (permissionSlot c) chooserSlot
+        <*> traverse (\(SlotChooser.MkSlotChooser who bound) -> SlotChooser.MkSlotChooser <$> permissionPlayer c who <*> traverse (permissionSlot c) bound) chooser
         <*> traverse perPlayerChildren perPlayer
         <*> traverse (permissionQuantity c) divided
         <*> pure together

@@ -11,6 +11,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetCount as TargetCount
@@ -95,8 +96,10 @@ data TargetSlot = MkTargetSlot
     -- | CR 115.1 / 601.2c: WHO announces this slot's targets -- Cuombajj
     -- Witches' "1 damage to any target of an opponent's choice", Curse of
     -- Inertia's "that attacking player may tap or untap target permanent of
-    -- their choice". Nothing is the rule's default, the controller, which is
-    -- every other slot in the corpus.
+    -- their choice" -- and the slot that seat is bound under for the slot's
+    -- own Filter (SlotChooser.slot; Evangelize's "of an opponent's choice they
+    -- control"). Nothing is the rule's default, the controller, which is every
+    -- other slot in the corpus.
     --
     -- Never a seat by id: a slot names its chooser by relation to the
     -- controller or through a binding the announcement holds by then -- CR
@@ -112,17 +115,11 @@ data TargetSlot = MkTargetSlot
     -- Whose choice it is does NOT move CR 109.5's "you". Legality is still judged
     -- from the ability's controller -- hexproof asks who controls the ability (CR
     -- 702.11b), not who points it -- so only the prompt's seat changes, and
-    -- what the slot admits only where `chooserSlot` binds that seat for its
-    -- Filter.
-    chooser :: Maybe PlayerRef.PlayerRef,
-    -- | CR 601.2c: the slot the seat announcing this slot's targets is bound
-    -- under, for the slot's own Filter to read (Filter.HeldByBound) --
-    -- Evangelize's "target creature of an opponent's choice they control".
+    -- what the slot admits only where SlotChooser.slot binds that seat:
     -- Parun.Engine.Target.admittedListGiven offers the union over every seat
     -- that could announce, askChooser narrows it to the one that does, and
-    -- stampChoosers binds that seat for CR 608.2b's re-check. Nothing binds no
-    -- seat.
-    chooserSlot :: Maybe SlotName.SlotName,
+    -- stampChoosers binds that seat for CR 608.2b's re-check.
+    chooser :: Maybe SlotChooser.SlotChooser,
     -- | CR 601.2c: "for each opponent, ... target ... that player controls" --
     -- the slot announced once per player, each copy with its own "that player"
     -- (Parun.Engine.Target.announcedSlots). Nothing is one ordinary slot.
@@ -155,22 +152,22 @@ data TargetSlot = MkTargetSlot
 -- almost every slot in the engine and the corpus is one, so writing the count out
 -- at each would bury the handful that are not.
 required :: Pool.Pool -> Maybe (Filter.Filter Keyword.Keyword) -> TargetSlot
-required p f = MkTargetSlot p f (SlotCount.Printed TargetCount.one) Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing CardSelection.ByChoice
+required p f = MkTargetSlot p f (SlotCount.Printed TargetCount.one) Nothing Nothing Nothing Nothing Nothing Nothing Nothing CardSelection.ByChoice
 
 -- CR 115.6 / 601.2c's "up to N targets": a slot the caster may fill any number of
 -- times up to N, the empty answer included.
 upTo :: Natural.Natural -> Pool.Pool -> Maybe (Filter.Filter Keyword.Keyword) -> TargetSlot
-upTo n p f = MkTargetSlot p f (SlotCount.Printed (TargetCount.upTo n)) Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing CardSelection.ByChoice
+upTo n p f = MkTargetSlot p f (SlotCount.Printed (TargetCount.upTo n)) Nothing Nothing Nothing Nothing Nothing Nothing Nothing CardSelection.ByChoice
 
 -- CR 601.2c's "any number of target ...": the same slot with no printed ceiling,
 -- so the board's candidates are the only bound.
 anyNumber :: Pool.Pool -> Maybe (Filter.Filter Keyword.Keyword) -> TargetSlot
-anyNumber p f = MkTargetSlot p f (SlotCount.Printed TargetCount.anyNumber) Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing CardSelection.ByChoice
+anyNumber p f = MkTargetSlot p f (SlotCount.Printed TargetCount.anyNumber) Nothing Nothing Nothing Nothing Nothing Nothing Nothing CardSelection.ByChoice
 
 -- CR 601.2c with CR 601.2b: a slot taking exactly the X the caster announced
 -- ("each of X target creatures", Rot-Curse Rakshasa).
 announcedX :: Pool.Pool -> Maybe (Filter.Filter Keyword.Keyword) -> TargetSlot
-announcedX p f = MkTargetSlot p f SlotCount.AnnouncedX Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing CardSelection.ByChoice
+announcedX p f = MkTargetSlot p f SlotCount.AnnouncedX Nothing Nothing Nothing Nothing Nothing Nothing Nothing CardSelection.ByChoice
 
 -- CR 601.2c: the same slot with the computed bound its Filter compares against --
 -- see `amount` above. Separate from the three builders so that the slots that
@@ -183,7 +180,7 @@ withAmount q slot = slot {amount = Just q}
 -- slots the controller chooses, which is almost every slot, stay spelled as they
 -- were.
 chosenBy :: PlayerRef.PlayerRef -> TargetSlot -> TargetSlot
-chosenBy who slot = slot {chooser = Just who}
+chosenBy who slot = slot {chooser = Just (SlotChooser.MkSlotChooser who Nothing)}
 
 -- CR 601.2c's "for each opponent": the same slot announced once per player the
 -- relation names, `thatPlayer` naming that player for the slot's own Filter and pool.

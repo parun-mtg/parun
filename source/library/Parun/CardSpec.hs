@@ -539,6 +539,7 @@ import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotArity as SlotArity
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
@@ -2786,7 +2787,8 @@ effectMintedFaces effect =
 -- slot means therefore has to range over all four, not over the spell alone.
 --
 -- A CR 601.2c per-player slot's "that player" name counts as declared too, as
--- does a slot's chooserSlot: the announcement binds it, so a reserved name there loses to the event's stamp
+-- does a slot's chooser's seat binding (SlotChooser.slot): the announcement
+-- binds it, so a reserved name there loses to the event's stamp
 -- (CR 508.3a's `thatPlayer` under an attack trigger answers every copy).
 ownDeclaredTargetSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 ownDeclaredTargetSlots card =
@@ -2819,9 +2821,9 @@ modalDeclaredSlots =
         }
 
 -- The player names a target slot binds itself (CR 601.2c): a per-player slot's
--- "that player" and the seat announcing it (TargetSlot.chooserSlot).
+-- "that player" and the seat announcing it (SlotChooser.slot).
 selfBoundSlots :: TargetSlot.TargetSlot -> Set.Set SlotName.SlotName
-selfBoundSlots slot = foldMap (Set.singleton . PlayerSlot.slot) (TargetSlot.perPlayer slot) <> foldMap Set.singleton (TargetSlot.chooserSlot slot)
+selfBoundSlots slot = foldMap (Set.singleton . PlayerSlot.slot) (TargetSlot.perPlayer slot) <> foldMap Set.singleton (SlotChooser.slot =<< TargetSlot.chooser slot)
 
 -- Every slot a card DECLARES as a target: the four carriers above, on the card's
 -- own face AND on every face it mints. A token's triggered ability
@@ -7601,6 +7603,28 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (any ManaAbility.mayBeTriggeredManaAbility (triggers face) && not (offending face)) "Wild Growth's trigger is a triggered mana ability, and is accepted"
     Spec.assertBool s (offending limited) "the lint itself catches a limited one"
     Spec.assertBool s (offending modal) "the lint itself catches a two-mode one"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 601.2c / 608.2b: a target slot whose Filter reads the seat announcing
+  -- it (SlotChooser.slot) is stamped with that seat by the cast and activation
+  -- roads only (Target.stampChoosers); Engine.placeBorne's "Unprinted:" says
+  -- why a trigger is not. Scryfall o:"choice they control", 2026-12-10, finds
+  -- Evangelize, Preacher, Arena and Magus of the Arena, none triggered;
+  -- Mausoleum Turnkey doctored to bind its chooser proves the lint is not
+  -- vacuous.
+  Spec.it s "no card writes a chooser's seat binding on a triggered ability" $ do
+    ps <- S.allPrintings s corpus
+    turnkey <- S.combinedFace <$> S.printingOf s registry "Mausoleum Turnkey"
+    let binds slot = Maybe.isJust (SlotChooser.slot =<< TargetSlot.chooser slot)
+        modalBinds modal = any (any binds . Mode.targetSlots) (Modal.modes modal)
+        offending f =
+          any (modalBinds . TriggeredAbility.modal) (Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f)
+            || any (modalBinds . DungeonRoom.ability) (Face.rooms f)
+        bound = SlotName.MkSlotName (Text.pack "chooser")
+        bindChooser slot = slot {TargetSlot.chooser = fmap (\c -> c {SlotChooser.slot = Just bound}) (TargetSlot.chooser slot)}
+        doctored = turnkey {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap (\m -> m {Mode.targetSlots = fmap bindChooser (Mode.targetSlots m)}) (Modal.modes (TriggeredAbility.modal a))}}) (Face.triggeredAbilities turnkey)}
+        offenders = filter (anyFaceOrMinted offending . Printing.card) ps
+    Spec.assertBool s (any (any (any (Maybe.isJust . TargetSlot.chooser) . Mode.targetSlots) . Modal.modes . TriggeredAbility.modal) (Face.triggeredAbilities turnkey) && not (offending turnkey)) "Mausoleum Turnkey's trigger names a chooser binding no seat, and is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches a trigger binding its chooser's seat"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 734.1 with CR 508.1g: a mana ability exerting an attacker exerted as it
   -- attacks writes Object.exertedBy the value the declaration did, which

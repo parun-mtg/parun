@@ -306,6 +306,7 @@ import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotArity as SlotArity
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -3930,9 +3931,9 @@ targetSlotSlots :: TargetSlot.TargetSlot -> Map.Map SlotName.SlotName SlotArity.
 targetSlotSlots slot =
   -- CR 601.2c's "that player" of a "for each opponent" slot is bound by the
   -- slot itself (Target.announcedSlots), so it is not a read of anything else;
-  -- nor is the seat announcing it (TargetSlot.chooserSlot, Target.stampChoosers).
+  -- nor is the seat announcing it (SlotChooser.slot, Target.stampChoosers).
   maybe id (Map.delete . PlayerSlot.slot) (TargetSlot.perPlayer slot)
-    . maybe id Map.delete (TargetSlot.chooserSlot slot)
+    . maybe id Map.delete (SlotChooser.slot =<< TargetSlot.chooser slot)
     $ joinSlots
       [ poolSlot (TargetSlot.pool slot),
         -- Every slot the slot's own FILTER names -- CR 603.2's "target artifact or
@@ -3970,7 +3971,7 @@ targetSlotSlots slot =
         -- And the seat a CR 115.1 chooser names through a binding -- Curse of
         -- Inertia's "that attacking player", Necrotic Plague's "its controller"
         -- -- which its condition must supply.
-        maybe Map.empty playerRefSlots (TargetSlot.chooser slot)
+        maybe Map.empty (playerRefSlots . SlotChooser.player) (TargetSlot.chooser slot)
       ]
 
 -- Every slot a whole MODE reads: every clause's (clauseSlots), and every slot
