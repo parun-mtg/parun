@@ -260,13 +260,13 @@ snowCost = ManaCost.MkManaCost [ManaSymbol.Snow]
 -- build a pool out of them directly, because `Mana.spend` is a pure function of
 -- one.
 snowRed :: ManaUnit.ManaUnit
-snowRed = basicRed {ManaUnit.tags = Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow]}
+snowRed = basicRed {ManaUnit.tags = Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow, ProductionTag.CardType CardType.Land]}
 
 basicRed :: ManaUnit.ManaUnit
 basicRed =
   ManaUnit.MkManaUnit
     { ManaUnit.manaType = ManaType.Colored Color.Red,
-      ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Basic),
+      ManaUnit.tags = Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.CardType CardType.Land],
       ManaUnit.retention = ManaRetention.Ordinary,
       ManaUnit.restrictions = Set.empty,
       ManaUnit.rider = Nothing,
@@ -365,7 +365,7 @@ snowSpec s registry = Spec.describe s "Snow" $ do
 -- {S}" into when the source is not snow, and the unit every assertion below
 -- compares against.
 plainColorless :: ManaUnit.ManaUnit
-plainColorless = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colorless, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
+plainColorless = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colorless, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
 
 -- CR 106.11: "If an effect would add mana represented by one or more snow mana
 -- symbols to a player's mana pool, that much colorless mana is added to that
@@ -394,7 +394,7 @@ snowSymbolSpec s registry = Spec.describe s "SyntheticSnowSymbol" $ do
         tapped = case Game.zoneMembers Zone.Battlefield S.alice board of
           [] -> []
           oid : _ -> ManaSpec.poolUnits (S.runPure S.identityAnswer board (S.tapForMana oid))
-    Spec.assertEqWith s "two untagged colorless mana" tapped [plainColorless, plainColorless]
+    Spec.assertEqWith s "two colorless mana, tagged land and not snow" tapped [plainColorless, plainColorless]
 
   -- CR 107.4h from the other side, and THE case this card exists for: the symbol
   -- that produced the mana says nothing about whether the mana is snow. The
@@ -1793,7 +1793,7 @@ spendChoiceSpec s registry = Spec.describe s "Choosing which mana to spend" $ do
           _ -> S.identityAnswer p
         (paid, after) = S.runPureWith liar (seededPool [snowRed, basicRed]) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
     Spec.assertBool s paid "the {1} is paid"
-    Spec.assertEqWith s "out of an offered unit, and the green was never in the pool" (ManaSourceSpec.poolOf S.alice after) [snowRed]
+    Spec.assertEqWith s "out of an offered unit, and the green was never in the pool" (ManaSourceSpec.poolOf S.alice after) [basicRed]
 
 -- A pool and nothing else: no permanent anywhere, so CR 601.2g's window has no
 -- source to offer and the only question a payment asks is which mana to spend.
@@ -1851,13 +1851,13 @@ bergStriderSpec s registry = Spec.describe s "BergStrider" $ do
   -- exception, which data/scenarios/mana-symbol/cr-107-4h-whole-card-berg-*.json
   -- read only through its consequence. The
   -- nonsnow board is the control: it spends five mana too, so a non-empty record
-  -- carrying only the basic tag is what says the tags come from the sources and not from
+  -- carrying only the basic and land tags is what says the tags come from the sources and not from
   -- the fact that something was spent.
   Spec.it s "CR 400.7d the permanent carries the mana its spell was paid with" $ do
     snowBoard <- bergBoard s registry True
     plainBoard <- bergBoard s registry False
-    Spec.assertEqWith s "the snow board's Berg Strider remembers a snow tag" (bergSpentTags snowBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow])
-    Spec.assertEqWith s "the nonsnow board's remembers the payment with no snow tag on it" (bergSpentTags plainBoard) (Set.singleton (ProductionTag.Supertype Supertype.Basic))
+    Spec.assertEqWith s "the snow board's Berg Strider remembers a snow tag" (bergSpentTags snowBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow, ProductionTag.CardType CardType.Land])
+    Spec.assertEqWith s "the nonsnow board's remembers the payment with no snow tag on it" (bergSpentTags plainBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.CardType CardType.Land])
     Spec.assertEqWith s "and both spent five mana" (bergSpentCount snowBoard, bergSpentCount plainBoard) (5, 5)
 
 -- Alice casts Berg Strider off five untapped lands and its CR 603.6a trigger
@@ -1944,8 +1944,8 @@ borealOutriderSpec s registry = Spec.describe s "BorealOutrider" $ do
   Spec.it s "CR 107.4h both snow boards spend one snow mana, and the clause parts them on color" $ do
     matchingBoard <- outriderBoard s registry "Snow-Covered Forest" "Mountain"
     offColorBoard <- outriderBoard s registry "Forest" "Snow-Covered Mountain"
-    Spec.assertEqWith s "the matching board's spell remembers a snow tag" (guardSpentTags matchingBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow])
-    Spec.assertEqWith s "and so does the off-color board's" (guardSpentTags offColorBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow])
+    Spec.assertEqWith s "the matching board's spell remembers a snow tag" (guardSpentTags matchingBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow, ProductionTag.CardType CardType.Land])
+    Spec.assertEqWith s "and so does the off-color board's" (guardSpentTags offColorBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow, ProductionTag.CardType CardType.Land])
     Spec.assertEqWith s "and both spent two mana" (guardSpentCount matchingBoard, guardSpentCount offColorBoard) (2, 2)
 
 -- Alice casts Tomakul Honor Guard, a green 3/1 costing {1}{G}, off exactly two
@@ -2025,7 +2025,7 @@ forswornPaladinSpec s registry = Spec.describe s "ForswornPaladin" $ do
             tagsOn oid gs = foldMap ManaUnit.tags (foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject oid gs))
         -- CR 205.3g makes Treasure an artifact subtype, so the same unit carries
         -- CR 205.2a's artifact tag beside it; both are read off the one source.
-        Spec.assertEqWith s "the ability object remembers a Treasure tag" (tagsOn abilityId onStack) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Subtype Subtype.Treasure, ProductionTag.CardType CardType.Artifact])
+        Spec.assertEqWith s "the ability object remembers a Treasure tag" (tagsOn abilityId onStack) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Subtype Subtype.Treasure, ProductionTag.CardType CardType.Artifact, ProductionTag.CardType CardType.Land])
         Spec.assertEqWith s "and the Paladin, whose ability it is, remembers nothing" (tagsOn paladinId onStack) Set.empty
         Spec.assertEqWith s "and three mana paid the {2}{B}" (length (foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject abilityId onStack))) 3
         Spec.assertBool s (abilityId /= paladinId) "setup: CR 602.2a's ability object is not the permanent whose ability it is"
