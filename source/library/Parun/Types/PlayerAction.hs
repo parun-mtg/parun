@@ -65,4 +65,10 @@ data PlayerAction
   | -- | CR 701.23a: the player searched their OWN library (Ob Nixilis,
     -- Unshackled's ruling), whatever the search found.
     SearchLibrary
+  | -- | CR 701.30b: the player clashed, as the clash ends; recorded as a
+    -- Parun.Types.GameEvent CountedAct carrying 1 where they won (CR 701.30d)
+    -- and 0 where they did not.
+    Clash
+  | -- | CR 701.30d: the player won a clash, recorded beside its Clash.
+    WinClash
   deriving (Bounded, Enum, Eq, Ord, Show)
