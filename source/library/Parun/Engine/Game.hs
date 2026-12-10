@@ -79,6 +79,7 @@ import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -4372,6 +4373,18 @@ departures which gs =
         _ -> []
    in Map.fromList (concatMap (departed . LoggedEvent.event) (turnLog which Nothing gs))
 
+-- CR 603.6c / 730.4a: whether an object leaving the game left its zone as a
+-- zone-change trigger event, and so as a count of such departures reads it.
+-- Only a phased-in permanent does when its owner leaves (CR 603.6c); a card
+-- that left another zone with its owner did not, Erebos's Titan's ruling
+-- (2015-06-22), proved by its scenario
+-- ereboss-titan-does-not-return-when-an-opponent-leaves-with-a-creature-card-in-their-graveyard.
+-- A card an effect brought into a subgame always did (CR 730.4a).
+leftItsZone :: LeftTheGame.LeftTheGame -> Bool
+leftItsZone l = case LeftTheGame.cause l of
+  GameExit.OwnerLeft -> LeftTheGame.from l == Zone.Battlefield
+  GameExit.IntoSubgame -> True
+
 -- CR 400.7: the event group this turn in which this id stopped existing -- the
 -- first logged GameEvent.Moved naming it among Moved.departures, or CR
 -- 800.4a's GameEvent.LeftTheGame; Nothing while it has not left. A move naming
@@ -4397,11 +4410,9 @@ departedIn oid gs =
 -- scenario spellweaver-volute-copies-nothing-when-its-card-is-exiled-in-response
 -- proves the first, and
 -- spellweaver-volute-token-copies-nothing-when-its-card-is-exiled-in-response
--- a token's, whose creation is no departure.
---
--- Not implemented: a host that left the game with its owner (CR 800.4a) from
--- its graveyard logs no departure, so it never counts as leaving with or after
--- its bearer (#12000).
+-- a token's, whose creation is no departure. A host leaving the game with its
+-- owner (CR 800.4a) is placed the same way, the three Spellweaver Volute
+-- scenarios whose card's owner concedes proving before, with and after.
 hostAsLastExisted :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 hostAsLastExisted bearer gs = do
   host <- hostWithLastKnown bearer gs

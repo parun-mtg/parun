@@ -48,6 +48,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameOutcome as GameOutcome
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
@@ -271,7 +272,7 @@ continuesAfterDeparture gs = length (GameState.seating gs) > 2
 -- Leaving the game is not a zone change, so this does not funnel through
 -- Event.changeZoneAttaching: no Moved event and no CR 616 replacement --
 -- Parun.Engine.Sba's CR 704.5d token cease is the same shape for the same reason.
--- A permanent's departure is recorded as a GameEvent.LeftTheGame so CR 603.6c's
+-- Each object's departure is recorded as a GameEvent.LeftTheGame so CR 603.6c's
 -- second trigger event can be matched, below.
 --
 -- Combat.blockers is DELIBERATELY left untouched. Above all the KEY must stay:
@@ -333,22 +334,30 @@ objectsLeaveWith asOf pid gs =
       -- planar controller owns and the designation leaves a departing one first.
       communal = Planechase.communalDeck gs
       owned = filter (\oid -> Maybe.isNothing (Plane.phenomenonOwnerOf oid gs) && Set.notMember oid communal) (Map.keys (Map.filter (\obj -> Object.owner obj == pid && Object.zone obj /= Zone.Ante) (GameState.objects gs)))
-      -- CR 603.6c's second trigger event: "when a phased-in permanent leaves the
-      -- game because its owner leaves the game". Only those, which is CR 702.26k
-      -- saying the phased-out ones cause no zone-change ability to trigger --
-      -- and membership of GameState.battlefield is exactly that distinction,
-      -- since Parun.Engine.Phasing takes a phased-out permanent out of that set
-      -- and leaves its Object.zone alone.
+      -- Each object's departure, from the zone it was in: CR 603.6c's second
+      -- trigger event for a phased-in permanent, and for any other object the
+      -- record Game.departedIn reads (CR 608.2h's Spellweaver Volute, whose card
+      -- leaves a graveyard). Game.leftItsZone keeps the latter from being a
+      -- zone-change trigger event.
+      --
+      -- A phased-out permanent records nothing, which is CR 702.26k saying it
+      -- causes no zone-change ability to trigger -- and membership of
+      -- GameState.battlefield is exactly that distinction, since
+      -- Parun.Engine.Phasing takes a phased-out permanent out of that set and
+      -- leaves its Object.zone alone.
       --
       -- Not a GameEvent.Moved: leaving the game reaches no zone (see
-      -- Parun.Types.GameEvent.LeftTheGame). Nothing else is recorded -- a card
-      -- that was in a hand, a library, a graveyard, exile or on the stack leaves
-      -- with its owner too, and no rule watches for that.
+      -- Parun.Types.GameEvent.LeftTheGame).
       --
       -- ONE event group for the batch (CR 800.4a is a single instant), so a
       -- look-back condition reads them as simultaneous rather than as a
       -- sequence.
-      permanents = filter (\oid -> Set.member oid (GameState.battlefield asOf)) owned
+      leftFrom oid = case Map.lookup oid (GameState.objects gs) of
+        Just obj
+          | Set.member oid (GameState.battlefield asOf) -> Just Zone.Battlefield
+          | Object.zone obj /= Zone.Battlefield -> Just (Object.zone obj)
+        _ -> Nothing
+      departures = Maybe.mapMaybe (\oid -> fmap (\zone -> GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid zone GameExit.OwnerLeft)) (leftFrom oid)) owned
       -- Every one read against `asOf`, the board BEFORE any player in the set
       -- left, rather than against the running state: rule 800.4a's first clause
       -- is one event for all of them, so a permanent's record must not read a
@@ -369,7 +378,7 @@ objectsLeaveWith asOf pid gs =
       -- face-down permanent's owner leaves the game" proves it.
       revealed = concatMap (Event.leavingReveals asOf) owned
    in Event.simultaneouslyPure
-        (\g -> List.foldl' (\g1 oid -> Event.recordEvent (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid Zone.Battlefield)) g1) (List.foldl' (flip Event.recordEvent) g revealed) permanents)
+        (\g -> List.foldl' (flip Event.recordEvent) (List.foldl' (flip Event.recordEvent) g revealed) departures)
         recorded
 
 -- CR 800.4a, second clause: any effects which give that player control of

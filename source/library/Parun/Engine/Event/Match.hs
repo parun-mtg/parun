@@ -884,7 +884,8 @@ leaves bindings context before gs bearer you t event =
 --
 -- GameEvent.LeftTheGame is CR 730.4a's crossing out of the zone the trigger
 -- names, admitted only where it names no destination: leaving the game reaches
--- no zone. Parun.OutsideTheGameSpec's Spirit Mascot case proves it.
+-- no zone. Parun.OutsideTheGameSpec's Spirit Mascot case proves it. A card
+-- leaving with its owner is no such crossing (Game.leftItsZone).
 --
 -- Batching is not read here, `leaves`' reason.
 leavesZone :: Maybe GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (LeavesZoneTrigger.LeavesZoneTrigger -> Bool) -> LeavesZoneTrigger.LeavesZoneTrigger -> GameEvent.GameEvent -> Bool
@@ -904,6 +905,7 @@ leavesZone before board gs bearer you admitsTurn t event =
                 && deathTriggers before before you bearer (Moved.change m)
         GameEvent.LeftTheGame l
           | LeftTheGame.from l == LeavesZoneTrigger.from t,
+            Game.leftItsZone l,
             Maybe.isNothing (LeavesZoneTrigger.to t) ->
               admitsTurn t && Event.Binding.admitsDeparture gs bearer you t (LeftTheGame.object l)
         -- CR 731.3's departure split, whose origin is the battlefield.

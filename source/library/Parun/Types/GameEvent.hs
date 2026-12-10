@@ -458,10 +458,11 @@ data GameEvent
     --
     -- Emitted for a PHASED-IN BATTLEFIELD permanent by both roads -- CR 603.6c's
     -- second trigger event for the first, and CR 702.26b for the second, to which
-    -- rule 730.4a states no exception -- and by CR 730.4a's road for a card in
-    -- any other main-game zone too, since rule 730.4a's main-game abilities
-    -- trigger on objects leaving a main-game ZONE. Parun.OutsideTheGameSpec's
-    -- Spirit Mascot case proves the graveyard leg.
+    -- rule 730.4a states no exception -- and for an object in any other zone too:
+    -- by CR 730.4a's road a zone-change trigger event, since rule 730.4a's
+    -- main-game abilities trigger on objects leaving a main-game ZONE
+    -- (Parun.OutsideTheGameSpec's Spirit Mascot case proves the graveyard leg),
+    -- and by CR 800.4a's not one (Game.leftItsZone).
     LeftTheGame LeftTheGame.LeftTheGame
   | -- | CR 702.26n: a phased-out permanent's card arrived in exile unseen (CR
     -- 702.26b), read by CR 903.9a alone.
