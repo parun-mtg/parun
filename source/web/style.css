@@ -3546,10 +3546,11 @@ details.pile[open] {
   color: var(--turn);
 }
 
-/* A crown on a line of text sits on its baseline: the legendary tile's
-   and the monarch's. */
+/* An icon on a line of text sits on its baseline: the legendary tile's
+   crown, the monarch's, and poison's droplet. */
 .card .legend .icon,
-.count.monarch .k .icon {
+.count.monarch .k .icon,
+.count.poison .k .icon {
   vertical-align: -0.125em;
 }
 
