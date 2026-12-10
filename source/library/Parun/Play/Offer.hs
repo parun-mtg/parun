@@ -20,6 +20,7 @@ import qualified Parun.Codec.Cost as Codec.Cost
 import qualified Parun.Codec.CostComponent as Codec.CostComponent
 import qualified Parun.Codec.CounterKind as Codec.CounterKind
 import qualified Parun.Codec.EntryOption as Codec.EntryOption
+import qualified Parun.Codec.FaceDownReason as Codec.FaceDownReason
 import qualified Parun.Codec.GameEvent as Codec.GameEvent
 import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.ManaCost as Codec.ManaCost
@@ -50,6 +51,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EventGroup as EventGroup
+import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -240,7 +242,7 @@ actionName naming view action =
    in case maybe "" Text.unpack (Protocol.field "action" action >>= textOf) of
         "Pass" -> Text.pack "Pass"
         "PlayLand" -> Text.pack "Play " <> subject <> from
-        "Cast" -> Text.pack "Cast " <> subject <> from
+        "Cast" -> Text.pack "Cast " <> subject <> from <> castFacing action
         -- The ability's Oracle text where the offer carries it, which says
         -- what it costs and does.
         "Activate"
@@ -266,6 +268,27 @@ playedFrom naming view action = case Protocol.field "object" action >>= objectOf
     Text.pack " from "
       <> maybe (PromptOffer.zoneName z) (\n -> Wording.ownedZone n (Just (PlayerView.viewer view)) (Just (ObjectView.owner o)) z) naming
   Nothing -> Text.empty
+
+-- | A face-down cast's facing (CR 708.4) and the keyword it uses: " face
+-- down (morph)", " face down (disguise)"; a bare " face down" where no
+-- keyword allows it (Illusionary Mask); nothing for a face-up cast.
+castFacing :: R.Reply -> Text.Text
+castFacing action = case Protocol.field "faceDown" action of
+  Nothing -> Text.empty
+  Just reason -> Text.pack " face down" <> foldMap (\k -> Text.pack (" (" <> k <> ")")) (decoded Codec.FaceDownReason.codec reason >>= castKeyword)
+
+-- | The keyword a face-down cast announces: CR 702.37c's morph, megamorph's
+-- too (CR 702.37b), and CR 702.168b's disguise.
+castKeyword :: FaceDownReason.FaceDownReason -> Maybe String
+castKeyword reason = case reason of
+  FaceDownReason.Morphed -> Just "morph"
+  FaceDownReason.Disguised -> Just "disguise"
+  FaceDownReason.Manifested -> Nothing
+  FaceDownReason.Cloaked -> Nothing
+  FaceDownReason.TurnedFaceDown -> Nothing
+  FaceDownReason.EnteredFaceDown -> Nothing
+  FaceDownReason.CastFaceDown -> Nothing
+  FaceDownReason.HiddenAgenda -> Nothing
 
 -- | An action as a verb phrase within a sentence: the label's own case bar
 -- its first letter, and an activation by its source alone.
