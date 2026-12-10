@@ -144,7 +144,8 @@
                             "type": "Relative",
                             "value": "You"
                           },
-                          "slot": "found"
+                          "slot": "found",
+                          "upTo": true
                         }
                       }
                     ]

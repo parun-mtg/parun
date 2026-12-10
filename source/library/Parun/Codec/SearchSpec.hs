@@ -93,11 +93,10 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
           }
       )
       " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"destination\":\"BattlefieldTapped\"} "
-  -- CR 701.23a's other reading of the count: Mana Severance's "any number of
-  -- land cards" states none at all, which is a null on the wire rather than an
-  -- absent key. Round-tripped explicitly because nothing else forces a case for
-  -- it.
-  Spec.it s "a null quantity is \"any number of\", and round-trips as null" $
+  -- CR 701.23a's other reading of the count: Haunting Echoes' "all cards"
+  -- states none at all, which is a null on the wire rather than an absent key.
+  -- Round-tripped explicitly because nothing else forces a case for it.
+  Spec.it s "a null quantity is \"all\", and round-trips as null" $
     Common.assertCodec
       s
       Search.codec

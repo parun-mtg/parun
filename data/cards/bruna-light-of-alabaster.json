@@ -130,6 +130,7 @@
                             "type": "Relative",
                             "value": "You"
                           },
+                          "upTo": true,
                           "zones": [
                             "Hand",
                             "Graveyard"

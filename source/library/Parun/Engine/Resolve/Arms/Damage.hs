@@ -1155,7 +1155,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 -- portion: enigma-sphinx-avatar-s-random-find-stays-in-aven-
                 -- mindcensor-s-top-four is the proof. Drawing up to the cap
                 -- leaves the completion below nothing.
-                let mayDecline zone = exactly || upTo || Maybe.isNothing cap || (isHidden zone && Filter.statesAQuality admits)
+                let mayDecline zone = exactly || upTo || (isHidden zone && Filter.statesAQuality admits)
                     randomCount
                       | any (\(zone, inZone) -> not (null inZone) && mayDecline zone) byZone =
                           min capHere <$> Game.choose (Prompt.ChooseNumber decider searcher resolving 0 NumberFloor.Least (Just capHere))
@@ -1179,18 +1179,20 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 -- the searcher passed over in the zones that may NOT be
                 -- declined.
                 --
-                -- Only the FIRST of the three ways to decline is the rule's
+                -- Only the FIRST of the two ways to decline is the rule's
                 -- and so scoped to a hidden zone: CR 701.23b's "isn't required
                 -- to find" for a filter stating a quality. Search.upTo -- a
-                -- card's own "up to" -- and a search
-                -- stating no quantity are the CARD's own permissions, printed
-                -- over the whole instruction, so they hold in a public zone
-                -- too; CR 701.23d cannot force the second either, a search
-                -- stating no quantity not being one "simply for a quantity of
-                -- cards".
+                -- card's own "up to" or "any number of" -- is the CARD's own
+                -- permission, printed over the whole instruction, so it holds
+                -- in a public zone too. A search stating no count without it is
+                -- "all cards", which leaves a public zone's matches nothing to
+                -- decline: the scenarios extirpate-must-find-every-graveyard-
+                -- match-but-may-leave-the-hand-and-library-ones and its
+                -- Counterbore twin are the proof.
                 --
-                -- Both are proven over a PUBLIC zone, where the first disjunct
-                -- cannot answer for them: Bruna, Light of Alabaster's scenario
+                -- Search.upTo is proven over a PUBLIC zone, where the first
+                -- disjunct cannot answer for it: Bruna, Light of Alabaster's
+                -- scenario
                 -- (cr-701-3a-whole-card-bruna-light-of-alabaster-gathers-auras-
                 -- as-she-attacks.json) leaves a Pacifism in her graveyard
                 -- unchosen, and Ancient Vendetta's (cr-701-23a-whole-card-
