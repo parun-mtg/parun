@@ -1,57 +1,25 @@
 {
-  "description": "Circle of Protection: Artifacts prevents the next damage from the artifact source alice chooses, and offers no nonartifact source",
   "board": {
     "active": "bob",
-    "step": "BeginningOfCombat",
     "seats": [
       {
-        "name": "bob",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Bronze Sable",
-            "ready": true,
-            "label": "sable"
+            "label": "sable",
+            "ready": true
           },
           {
             "card": "Alpha Myr",
-            "ready": true,
-            "label": "myr"
+            "label": "myr",
+            "ready": true
           },
           {
             "card": "Hill Giant",
-            "ready": true,
-            "label": "giant"
+            "label": "giant",
+            "ready": true
           }
-        ]
-      },
-      {
-        "name": "alice",
+        ],
         "library": [
           {
             "card": "Island"
@@ -78,6 +46,9 @@
             "card": "Island"
           }
         ],
+        "name": "bob"
+      },
+      {
         "battlefield": [
           {
             "card": "Circle of Protection: Artifacts",
@@ -91,88 +62,117 @@
             "card": "Plains",
             "label": "p2"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
       }
-    ]
+    ],
+    "step": "BeginningOfCombat"
   },
+  "description": "Circle of Protection: Artifacts prevents the next damage from the artifact source alice chooses, and offers no nonartifact source",
+  "note": "Hill Giant 3, Bronze Sable 2, Alpha Myr 2: naming the Sable leaves 15, no shield 13. Two artifact sources, so the prompt is real.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "do": {
         "Attack": [
           "$sable",
           "$myr",
           "$giant"
         ]
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Activate": {
-          "object": "$circle",
           "mana": [
             "$p1",
             "$p2"
-          ]
+          ],
+          "object": "$circle"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "check": {
         "View": {
+          "is": [],
           "of": "ManaPool",
-          "player": "alice",
-          "is": []
+          "player": "alice"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareAttackers",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
       "player": "alice",
       "refuse": {
         "Answer": {
           "prompt": "ChooseDamageSource",
           "with": "$giant"
         }
-      }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseDamageSource",
           "with": "$sable"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "bob",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 15
+          "life": 15,
+          "player": "alice"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1
     }
-  ],
-  "note": "Hill Giant 3, Bronze Sable 2, Alpha Myr 2: naming the Sable leaves 15, no shield 13. Two artifact sources, so the prompt is real."
+  ]
 }
