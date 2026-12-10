@@ -1288,6 +1288,7 @@ communeWithLavaSpec s registry =
                       Nothing
                       Nothing
                       Nothing
+                      False
                   )
           Spec.assertEqWith
             s

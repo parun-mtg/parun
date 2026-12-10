@@ -130,6 +130,11 @@ data DamageEvent = MkDamageEvent
     -- | CR 510 vs CR 608: combat damage or not. Set at deal time -- Damage tags
     -- Combat, Resolve's DealDamage tags Noncombat. Read by Replacement.applies's
     -- DamageR arm (CR 615.1's damage pattern).
-    kind :: DamageKind.DamageKind
+    kind :: DamageKind.DamageKind,
+    -- | CR 615.12: the effect dealing this damage states it can't be prevented
+    -- (Parun.Types.DealDamage.unpreventable), so the fact is this event's
+    -- alone, not a pattern standing for the rest of the turn. False for every
+    -- other damage.
+    unpreventable :: Bool
   }
   deriving (Eq, Ord, Show)

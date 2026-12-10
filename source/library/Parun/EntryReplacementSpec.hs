@@ -246,7 +246,7 @@ bloodthirstSpec s registry =
         S.runPure
           S.identityAnswer
           gs
-          (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent src target amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat])
+          (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent src target amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False])
       enters = PreventionSpec.castAndResolve S.aggressiveAnswer
       vampireIn = PreventionSpec.newestNamed (CardName.MkCardName $ Text.pack "Bloodrage Vampire")
       woodKinIn = PreventionSpec.newestNamed (CardName.MkCardName $ Text.pack "Petrified Wood-Kin")
@@ -390,7 +390,7 @@ stuffyDollSpec s registry =
       -- DamageDealt entries, the settle puts what they triggered on the stack
       -- (CR 603.3), and the priority loop resolves it.
       dealing events gs = resolveAll (settleAll (S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none events)))
-      noncombat src target amount = DamageEvent.MkDamageEvent src (Recipient.ToCreature target) amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
+      noncombat src target amount = DamageEvent.MkDamageEvent src (Recipient.ToCreature target) amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False
       lives g = (S.lifeOf S.alice g, S.lifeOf S.bob g, S.lifeOf S.carol g)
       chosenOn oid g = Game.lookupObject oid g >>= Map.lookup PlayerChoice.ChosenPlayer . Map.findWithDefault Map.empty Acquisition.Own . Object.chosenPlayers
       -- alice casts the Doll off five Mountains on a three-seat board and answers
