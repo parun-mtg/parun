@@ -44,8 +44,13 @@ reference = Schema.Reference
 
 run :: SchemaM Schema.Schema -> Document
 run m =
-  let (r, ds) = State.runState m Map.empty
-   in MkDocument {root = r, definitions = Map.mapMaybe id ds}
+  let (r, ds) = runWith m
+   in MkDocument {root = r, definitions = ds}
+
+-- | 'run' for any result, so one run can build several roots over one set of
+-- definitions (Parun.Codec.Schema).
+runWith :: SchemaM a -> (a, Map.Map Name.Name Schema.Schema)
+runWith m = Map.mapMaybe id <$> State.runState m Map.empty
 
 toValue :: Document -> Value.Value
 toValue d =

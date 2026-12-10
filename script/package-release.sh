@@ -20,7 +20,7 @@ for dir in "$artifacts/parun-$version"-*/; do
 done
 # The static Linux job builds the platform-independent assets.
 linux=$work/parun-$version-Linux-X64/artifact
-cp "$linux/parun-$version.tar.gz" "$linux/schema.json" "$linux/scenario-schema.json" "$out/"
+cp "$linux/parun-$version.tar.gz" "$linux/schema.json" "$out/"
 mkdir "$work/sdist"
 tar --extract --gzip --file "$linux/parun-$version.tar.gz" --directory "$work/sdist"
 data=$work/sdist/parun-$version/data

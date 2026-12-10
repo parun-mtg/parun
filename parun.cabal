@@ -1850,6 +1850,8 @@ library
     Parun.Codec.ScalingSpec
     Parun.Codec.Scenario
     Parun.Codec.ScenarioSpec
+    Parun.Codec.Schema
+    Parun.Codec.SchemaSpec
     Parun.Codec.Scope
     Parun.Codec.ScopeSpec
     Parun.Codec.Search

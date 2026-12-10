@@ -14,8 +14,8 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
-import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Printing as Printing
+import qualified Parun.Codec.Schema as Schema
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Object as Object
 import qualified Parun.Json.Pair as Pair
@@ -26,6 +26,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonSchema.Define as Define
 import qualified Parun.JsonSchema.Validate as Validate
 import qualified Parun.Registry as Registry
+import qualified Parun.Scenario.Load as Load
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Printing as Printing
@@ -37,9 +38,24 @@ spec s dataRoot = Spec.describe s "Parun.Cards" $ do
   let root = Registry.rootIn dataRoot
   paths <- MonadIO.liftIO (Registry.listRoot root)
 
-  -- Built once for the whole corpus rather than once per file: running the
-  -- schema builds every $defs entry, which does not depend on the card.
-  let schema = Define.run (Codec.schema Card.codec)
+  -- The emitted document rooted at the card branch, so a defect reports the
+  -- card's own failures rather than a failed one-of (Parun.Codec.Schema).
+  let schema = Schema.document {Define.root = Schema.card}
+
+  -- One committed file of each format matches the emitted document and not
+  -- the other format's branch, and stops matching once the key its own root
+  -- requires is dropped.
+  Spec.it s "schema" $ do
+    let parsed path = either (Left . Text.pack . show) Common.parse . Encoding.decodeUtf8' <$> ByteString.readFile path
+        without key value = case value of
+          Value.Object o -> Value.Object (Object.MkObject (filter ((/= Text.pack key) . String.unwrap . Pair.name) (Object.unwrap o)))
+          _ -> value
+        valid = null . Validate.validate Schema.document
+    card <- parsed (root <> "/goblin-piker.json")
+    scenario <- parsed (Load.rootIn dataRoot <> "/activate/arni-brokenbrow-boasts-alone-to-base-power-one.json")
+    Spec.assertEqWith s "a card and a scenario match" (fmap valid card, fmap valid scenario) (Right True, Right True)
+    Spec.assertEqWith s "neither matches the other's branch" (fmap (Validate.validate Schema.document {Define.root = Schema.scenario}) card == Right [], fmap (Validate.validate Schema.document {Define.root = Schema.card}) scenario == Right []) (False, False)
+    Spec.assertEqWith s "a card without faces and a scenario without a description do not" (fmap (valid . without "faces") card, fmap (valid . without "description") scenario) (Right False, Right False)
 
   Monad.forM_ paths $ \path ->
     Spec.it s (reverse (drop (length ".json") (takeWhile (/= '/') (reverse path)))) $ do
@@ -59,12 +75,9 @@ checkFile s root schema path = do
       case Common.parse contents of
         Left err -> Spec.assertFailure s (path <> ": " <> Text.unpack err)
         Right value -> do
-          -- Every committed file matches the schema the card codec publishes.
+          -- Every committed file matches the schema `parun schema` publishes.
           -- Asserted BEFORE the decode and re-encoding below, which would
           -- otherwise absorb a schema defect and report itself instead.
-          -- Card.codec rather than Printing.codec because Registry.parseCard is
-          -- what reads these files and it decodes a Card; the two write the
-          -- same wire.
           Spec.assertEqWith s (path <> ": schema") (Validate.validate schema value) []
           case Registry.parseCard bytes of
             Left err -> Spec.assertFailure s (path <> ": " <> Text.unpack err)
