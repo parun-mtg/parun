@@ -1,0 +1,25 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {"card": "Viashino Sandswimmer", "label": "swimmer", "ready": true},
+          {"card": "Mountain", "label": "mountain"}
+        ],
+        "name": "alice"
+      },
+      {"name": "bob"}
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Viashino Sandswimmer: {R} flips a coin; a won flip returns it to hand, a lost flip sacrifices it",
+  "timeline": [
+    {"do": {"Activate": {"mana": ["$mountain"], "object": "$swimmer"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "CallCoin", "with": "Heads"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "FlipCoin", "with": "Heads"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Viashino Sandswimmer", "count": 1, "player": "alice", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Viashino Sandswimmer", "count": 0, "player": "alice", "zone": "Battlefield"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

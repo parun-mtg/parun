@@ -1,0 +1,21 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [{"card": "Swamp", "label": "swamp"}],
+        "hand": [{"card": "Vebulid", "label": "vebulid"}],
+        "name": "alice"
+      },
+      {"name": "bob"}
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Vebulid: a 0/0 that enters with a +1/+1 counter survives as a 1/1",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$swamp"], "object": "$vebulid"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Counters": {"count": 1, "kind": {"type": "PlusOnePlusOne"}, "object": "Vebulid"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "Vebulid", "power": 1, "toughness": 1}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

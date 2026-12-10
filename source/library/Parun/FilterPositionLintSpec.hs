@@ -3508,6 +3508,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Curse of Chains", 1), -- a tap on each upkeep, Narcolepsy's without its condition
         ("Captivating Glance", 2), -- the ObjectRef of each control change in its end-step trigger
         ("Biting Tether", 1), -- a counter put on each upkeep, Narcolepsy's shape
+        ("Vampiric Embrace", 2), -- a counter put on its host, and a CR 603.4 count of the host that damaged the departed creature
         ("Abduction", 1), -- an untap in the same entering trigger
         ("Runner's Bane", 1), -- the tap in its entering trigger
         ("Carry Away", 1), -- a CR 603.4 Effect.Unattach
