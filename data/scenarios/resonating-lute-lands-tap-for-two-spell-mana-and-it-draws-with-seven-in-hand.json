@@ -121,7 +121,11 @@
                   "type": "Colored",
                   "value": "Blue"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": {
                   "casts": {
@@ -146,7 +150,11 @@
                   "type": "Colored",
                   "value": "Blue"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": {
                   "casts": {
@@ -178,13 +186,18 @@
       "check": {
         "View": {
           "of": "ManaPool",
+          "player": "alice",
           "is": [
             {
               "manaType": {
                 "type": "Colored",
                 "value": "Blue"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": {
                 "casts": {
@@ -209,7 +222,11 @@
                 "type": "Colored",
                 "value": "Blue"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": {
                 "casts": {
@@ -229,8 +246,7 @@
               "rider": null,
               "sourceChoices": null
             }
-          ],
-          "player": "alice"
+          ]
         }
       }
     },
@@ -270,13 +286,18 @@
       "check": {
         "View": {
           "of": "ManaPool",
+          "player": "alice",
           "is": [
             {
               "manaType": {
                 "type": "Colored",
                 "value": "Blue"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": {
                 "casts": {
@@ -296,8 +317,7 @@
               "rider": null,
               "sourceChoices": null
             }
-          ],
-          "player": "alice"
+          ]
         }
       }
     },

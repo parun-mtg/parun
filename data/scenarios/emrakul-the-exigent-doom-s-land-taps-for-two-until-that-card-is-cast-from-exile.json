@@ -136,6 +136,7 @@
     {
       "do": {
         "Cast": {
+          "object": "Emrakul, the Exigent Doom",
           "mana": [
             "$p4",
             "$p5",
@@ -147,28 +148,35 @@
             "$p11",
             "$p12"
           ],
-          "object": "Emrakul, the Exigent Doom",
           "yields": [
             [
               {
                 "manaType": {
                   "type": "Colorless"
                 },
-                "restriction": null,
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
+                "restriction": null,
                 "rider": null,
-                "sourceChoices": null,
-                "tags": []
+                "sourceChoices": null
               },
               {
                 "manaType": {
                   "type": "Colorless"
                 },
-                "restriction": null,
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
+                "restriction": null,
                 "rider": null,
-                "sourceChoices": null,
-                "tags": []
+                "sourceChoices": null
               }
             ]
           ]

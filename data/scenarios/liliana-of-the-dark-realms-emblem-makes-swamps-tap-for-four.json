@@ -105,7 +105,11 @@
                   "type": "Colored",
                   "value": "Black"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -116,7 +120,11 @@
                   "type": "Colored",
                   "value": "Black"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -127,7 +135,11 @@
                   "type": "Colored",
                   "value": "Black"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -138,7 +150,11 @@
                   "type": "Colored",
                   "value": "Black"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -163,7 +179,11 @@
                 "type": "Colored",
                 "value": "Black"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -174,7 +194,11 @@
                 "type": "Colored",
                 "value": "Black"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -185,7 +209,11 @@
                 "type": "Colored",
                 "value": "Black"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -196,7 +224,11 @@
                 "type": "Colored",
                 "value": "Black"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -230,7 +262,11 @@
                 "type": "Colored",
                 "value": "Black"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,

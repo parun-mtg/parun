@@ -25,6 +25,7 @@ import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpendTrigger as SpendTrigger
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
@@ -56,7 +57,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
       ManaUnit.codec
       ManaUnit.MkManaUnit
         { ManaUnit.manaType = ManaType.Colored Color.Red,
-          ManaUnit.tags = Set.singleton ProductionTag.Snow,
+          ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Snow),
           ManaUnit.retention = ManaRetention.UntilEndOfTurn,
           ManaUnit.restrictions = Set.singleton (ManaRestriction.onlyCasts (Filter.HasCardType CardType.Creature)),
           ManaUnit.rider = Nothing,
@@ -65,7 +66,7 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.sourceLastExiled = Just (ObjectId.MkObjectId 7),
           ManaUnit.producer = Nothing
         }
-      " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[\"Snow\"],\"retention\":\"UntilEndOfTurn\",\"restriction\":{\"casts\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"rider\":null,\"sourceChoices\":{\"colors\":[\"Red\"],\"subtype\":[\"Goblin\"]},\"sourceLastExiled\":7} "
+      " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[{\"Supertype\":\"Snow\"}],\"retention\":\"UntilEndOfTurn\",\"restriction\":{\"casts\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"rider\":null,\"sourceChoices\":{\"colors\":[\"Red\"],\"subtype\":[\"Goblin\"]},\"sourceLastExiled\":7} "
   -- Cultivator Drone's {C} tapped under Piracy: the grant's restriction beside
   -- the producer's, the second written only when set.
   Spec.it s "mana taken under a grant carrying its restriction" $

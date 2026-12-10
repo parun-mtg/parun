@@ -30,6 +30,6 @@ spec s = Spec.describe s "Parun.Codec.CouldProduce" $ do
   Spec.it s "rejects a Produced filter" $
     Spec.assertBool
       s
-      (Either.isLeft (Codec.decode CouldProduce.codec =<< Common.parse (Text.pack "{\"among\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"types\":{\"type\":\"Produced\",\"value\":\"Snow\"}}")))
+      (Either.isLeft (Codec.decode CouldProduce.codec =<< Common.parse (Text.pack "{\"among\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"types\":{\"type\":\"Produced\",\"value\":{\"Supertype\":\"Snow\"}}}")))
       "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s CouldProduce.codec

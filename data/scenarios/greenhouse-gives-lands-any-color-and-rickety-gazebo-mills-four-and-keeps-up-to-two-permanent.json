@@ -186,13 +186,13 @@
     {
       "do": {
         "Cast": {
-          "mana": [
-            "$f4",
-            null
-          ],
           "object": "$shock",
           "targets": [
             "$bob"
+          ],
+          "mana": [
+            "$f4",
+            null
           ],
           "yields": [
             [
@@ -201,11 +201,15 @@
                   "type": "Colored",
                   "value": "Red"
                 },
-                "restriction": null,
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
+                "restriction": null,
                 "rider": null,
-                "sourceChoices": null,
-                "tags": []
+                "sourceChoices": null
               }
             ]
           ]

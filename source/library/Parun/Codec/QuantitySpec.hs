@@ -83,6 +83,7 @@ import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TurnKind as TurnKind
@@ -518,8 +519,8 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.TagWasSpent ProductionTag.Snow)
-      " {\"type\":\"TagWasSpent\",\"value\":\"Snow\"} "
+      (Quantity.TagWasSpent (ProductionTag.Supertype Supertype.Snow))
+      " {\"type\":\"TagWasSpent\",\"value\":{\"Supertype\":\"Snow\"}} "
   Spec.it s "TagWasSpent Treasure" $
     Common.assertCodec
       s
@@ -549,8 +550,8 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.TagWasSpentOfOwnColor ProductionTag.Snow)
-      " {\"type\":\"TagWasSpentOfOwnColor\",\"value\":\"Snow\"} "
+      (Quantity.TagWasSpentOfOwnColor (ProductionTag.Supertype Supertype.Snow))
+      " {\"type\":\"TagWasSpentOfOwnColor\",\"value\":{\"Supertype\":\"Snow\"}} "
   -- CR 107.1: Drain Life's gain under its limits, through Quantity's own arm.
   Spec.it s "AtMost" $
     Common.assertCodec

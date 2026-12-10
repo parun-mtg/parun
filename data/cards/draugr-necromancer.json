@@ -52,7 +52,9 @@
               "spending": {
                 "AnyColor": {
                   "type": "Produced",
-                  "value": "Snow"
+                  "value": {
+                    "Supertype": "Snow"
+                  }
                 }
               }
             }

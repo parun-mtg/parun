@@ -156,7 +156,11 @@
               "type": "Colored",
               "value": "White"
             },
-            "tags": [],
+            "tags": [
+              {
+                "Supertype": "Basic"
+              }
+            ],
             "retention": "Ordinary",
             "restriction": null,
             "rider": null,

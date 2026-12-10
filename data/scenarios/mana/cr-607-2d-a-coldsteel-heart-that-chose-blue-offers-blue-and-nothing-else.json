@@ -150,7 +150,9 @@
                 "value": "Blue"
               },
               "tags": [
-                "Snow",
+                {
+                  "Supertype": "Snow"
+                },
                 {
                   "CardType": "Artifact"
                 }

@@ -13,6 +13,7 @@ import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ProductionTag as ProductionTag
+import qualified Parun.Types.Supertype as Supertype
 
 -- | The unit almost every source makes, spelled once so the cases below differ
 -- only in what this spec is about.
@@ -52,7 +53,7 @@ spec s = Spec.describe s "Parun.Codec.Mana" $ do
             plain (ManaType.Colored Color.Red),
             ManaUnit.MkManaUnit
               { ManaUnit.manaType = ManaType.Colored Color.Red,
-                ManaUnit.tags = Set.singleton ProductionTag.Snow,
+                ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Snow),
                 ManaUnit.retention = ManaRetention.Ordinary,
                 ManaUnit.restrictions = Set.empty,
                 ManaUnit.rider = Nothing,
@@ -67,7 +68,7 @@ spec s = Spec.describe s "Parun.Codec.Mana" $ do
           <> plainJson "{\"type\":\"Colored\",\"value\":\"Red\"}"
           <> ","
           <> plainJson "{\"type\":\"Colored\",\"value\":\"Red\"}"
-          <> ",{\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[\"Snow\"],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}] "
+          <> ",{\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[{\"Supertype\":\"Snow\"}],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}] "
       )
   Spec.it s "has a schema" $
     Common.assertHasSchema s Mana.codec

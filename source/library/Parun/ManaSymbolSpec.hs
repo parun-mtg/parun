@@ -65,6 +65,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -137,7 +138,7 @@ celestialDawnSpec s registry = Spec.describe s "Celestial Dawn" $ do
   -- spent AS without making a nonsnow mana snow.
   Spec.it s "CR 107.4h the clause does not make a nonsnow white mana pay {S}" $ do
     dawn <- S.printingOf s registry "Celestial Dawn"
-    let snowWhite = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.White, ManaUnit.tags = Set.singleton ProductionTag.Snow, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
+    let snowWhite = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.White, ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Snow), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
         (plainBoard, _) = ManaSourceSpec.dawnBoards dawn [ManaSourceSpec.plainOf (ManaType.Colored Color.White)]
         (snowBoard, _) = ManaSourceSpec.dawnBoards dawn [snowWhite]
     Spec.assertBool s (not (ManaSourceSpec.payable S.alice snowCost plainBoard)) "the nonsnow white mana does not pay {S}"
@@ -253,15 +254,19 @@ sunglassesOfUrzaSpec s registry = Spec.describe s "Sunglasses of Urza" $ do
 snowCost :: ManaCost.ManaCost
 snowCost = ManaCost.MkManaCost [ManaSymbol.Snow]
 
--- One red mana, produced by a snow source and by a nonsnow one. These are what
--- tapping a Snow-Covered Mountain and a Mountain really put in a pool, which is
--- itself one of the assertions below; the payment tests then build a pool out of
--- them directly, because `Mana.spend` is a pure function of one.
+-- One red mana, produced by a basic snow source and by a basic nonsnow one.
+-- These are what tapping a Snow-Covered Mountain and a Mountain really put in a
+-- pool, which is itself one of the assertions below; the payment tests then
+-- build a pool out of them directly, because `Mana.spend` is a pure function of
+-- one.
 snowRed :: ManaUnit.ManaUnit
-snowRed =
+snowRed = basicRed {ManaUnit.tags = Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow]}
+
+basicRed :: ManaUnit.ManaUnit
+basicRed =
   ManaUnit.MkManaUnit
     { ManaUnit.manaType = ManaType.Colored Color.Red,
-      ManaUnit.tags = Set.singleton ProductionTag.Snow,
+      ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Basic),
       ManaUnit.retention = ManaRetention.Ordinary,
       ManaUnit.restrictions = Set.empty,
       ManaUnit.rider = Nothing,
@@ -328,7 +333,7 @@ snowSpec s registry = Spec.describe s "Snow" $ do
                 [] -> []
                 oid : _ -> ManaSpec.poolUnits (S.runPure S.identityAnswer board (S.tapForMana oid))
     Spec.assertEqWith s "the snow one" (tapFirst snowMountain) [snowRed]
-    Spec.assertEqWith s "the plain one" (tapFirst mountain) [ManaSourceSpec.plainRed]
+    Spec.assertEqWith s "the plain one" (tapFirst mountain) [basicRed]
 
   -- The assignment, not merely the count. Both units are red and only one is
   -- snow, so a payment that took the head of the pool would be right half the
@@ -337,13 +342,13 @@ snowSpec s registry = Spec.describe s "Snow" $ do
     Spec.assertEqWith
       s
       "snow first"
-      (Mana.spend [] ManaSpending.AsProduced 0 snowCost (Mana.Type.MkMana [snowRed, ManaSourceSpec.plainRed]))
-      (Just (Mana.Type.MkMana [ManaSourceSpec.plainRed], 0))
+      (Mana.spend [] ManaSpending.AsProduced 0 snowCost (Mana.Type.MkMana [snowRed, basicRed]))
+      (Just (Mana.Type.MkMana [basicRed], 0))
     Spec.assertEqWith
       s
       "snow last"
-      (Mana.spend [] ManaSpending.AsProduced 0 snowCost (Mana.Type.MkMana [ManaSourceSpec.plainRed, snowRed]))
-      (Just (Mana.Type.MkMana [ManaSourceSpec.plainRed], 0))
+      (Mana.spend [] ManaSpending.AsProduced 0 snowCost (Mana.Type.MkMana [basicRed, snowRed]))
+      (Just (Mana.Type.MkMana [basicRed], 0))
 
   -- CR 202.2d's colour-granting list names the hybrid and Phyrexian symbols and
   -- not this one, because of CR 107.4h's last sentence: "Snow is neither a color
@@ -1735,12 +1740,12 @@ spendChoiceSpec s registry = Spec.describe s "Choosing which mana to spend" $ do
           _ -> S.identityAnswer p
         payRed unit = S.runPureWith (spends unit) floated (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice redOnly)
         thenSnow gs = fst (S.runPureWith S.identityAnswer gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice snowCost))
-        (sparedPaid, spared) = payRed ManaSourceSpec.plainRed
+        (sparedPaid, spared) = payRed basicRed
         (spentPaid, spent) = payRed snowRed
     Spec.assertBool s (thenSnow spared) "sparing the snow mana, {S} is still paid out of what is left"
     Spec.assertBool s (not (thenSnow spent)) "spending it, {S} cannot be paid"
     Spec.assertBool s (sparedPaid && spentPaid) "both boards paid the {R}"
-    Spec.assertEqWith s "and the pools say which unit went" (ManaSourceSpec.poolOf S.alice spared, ManaSourceSpec.poolOf S.alice spent) ([snowRed], [ManaSourceSpec.plainRed])
+    Spec.assertEqWith s "and the pools say which unit went" (ManaSourceSpec.poolOf S.alice spared, ManaSourceSpec.poolOf S.alice spent) ([snowRed], [basicRed])
 
   -- The other axis, same shape: CR 106.4's retention rides one unit, so the
   -- mana the payer spares is the mana CR 500.5's sweep does or does not take.
@@ -1763,7 +1768,7 @@ spendChoiceSpec s registry = Spec.describe s "Choosing which mana to spend" $ do
   -- that are equal are the same thing. Nothing the game can ask distinguishes
   -- them, so asking would be noise.
   Spec.it s "CR 601.2h two equal units raise no question" $ do
-    Spec.assertEqWith s "paid, and asked nothing" (payCounting [ManaSourceSpec.plainRed, ManaSourceSpec.plainRed] redOnly) (True, 0)
+    Spec.assertEqWith s "paid, and asked nothing" (payCounting [basicRed, basicRed] redOnly) (True, 0)
 
   -- The elision that carries the predicate. These two units ARE distinguishable
   -- -- one is snow -- but {2} spends both whichever order they go in, so every
@@ -1771,13 +1776,13 @@ spendChoiceSpec s registry = Spec.describe s "Choosing which mana to spend" $ do
   -- predicate written over the units rather than over the OUTCOMES would ask
   -- here.
   Spec.it s "CR 107.4b {2} spends the whole pool however it is paid, so nothing is asked" $ do
-    Spec.assertEqWith s "paid, and asked nothing" (payCounting [snowRed, ManaSourceSpec.plainRed] (ManaCost.MkManaCost [ManaSymbol.Generic 2])) (True, 0)
+    Spec.assertEqWith s "paid, and asked nothing" (payCounting [snowRed, basicRed] (ManaCost.MkManaCost [ManaSymbol.Generic 2])) (True, 0)
 
   -- And the choice IS asked once the same pool has one unit to spare, which is
   -- what says the case above turns on the outcome rather than on the cost's
   -- shape.
   Spec.it s "CR 107.4b paying {1} out of the same two units asks which" $ do
-    Spec.assertEqWith s "paid, and asked once" (payCounting [snowRed, ManaSourceSpec.plainRed] (ManaCost.MkManaCost [ManaSymbol.Generic 1])) (True, 1)
+    Spec.assertEqWith s "paid, and asked once" (payCounting [snowRed, basicRed] (ManaCost.MkManaCost [ManaSymbol.Generic 1])) (True, 1)
 
   -- FILTERED, NOT TRUSTED, Cost.chooseSource's posture: an answer naming a unit
   -- that was not offered must not spend one. The payment still happens, out of
@@ -1786,7 +1791,7 @@ spendChoiceSpec s registry = Spec.describe s "Choosing which mana to spend" $ do
     let liar p = case p of
           Prompt.ChooseManaToSpend {} -> ManaSourceSpec.plainGreen
           _ -> S.identityAnswer p
-        (paid, after) = S.runPureWith liar (seededPool [snowRed, ManaSourceSpec.plainRed]) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
+        (paid, after) = S.runPureWith liar (seededPool [snowRed, basicRed]) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
     Spec.assertBool s paid "the {1} is paid"
     Spec.assertEqWith s "out of an offered unit, and the green was never in the pool" (ManaSourceSpec.poolOf S.alice after) [snowRed]
 
@@ -1846,13 +1851,13 @@ bergStriderSpec s registry = Spec.describe s "BergStrider" $ do
   -- exception, which data/scenarios/mana-symbol/cr-107-4h-whole-card-berg-*.json
   -- read only through its consequence. The
   -- nonsnow board is the control: it spends five mana too, so a non-empty record
-  -- carrying no snow tag is what says the tags come from the sources and not from
+  -- carrying only the basic tag is what says the tags come from the sources and not from
   -- the fact that something was spent.
   Spec.it s "CR 400.7d the permanent carries the mana its spell was paid with" $ do
     snowBoard <- bergBoard s registry True
     plainBoard <- bergBoard s registry False
-    Spec.assertEqWith s "the snow board's Berg Strider remembers a snow tag" (bergSpentTags snowBoard) (Set.singleton ProductionTag.Snow)
-    Spec.assertEqWith s "the nonsnow board's remembers the payment with no tag on it" (bergSpentTags plainBoard) Set.empty
+    Spec.assertEqWith s "the snow board's Berg Strider remembers a snow tag" (bergSpentTags snowBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow])
+    Spec.assertEqWith s "the nonsnow board's remembers the payment with no snow tag on it" (bergSpentTags plainBoard) (Set.singleton (ProductionTag.Supertype Supertype.Basic))
     Spec.assertEqWith s "and both spent five mana" (bergSpentCount snowBoard, bergSpentCount plainBoard) (5, 5)
 
 -- Alice casts Berg Strider off five untapped lands and its CR 603.6a trigger
@@ -1939,8 +1944,8 @@ borealOutriderSpec s registry = Spec.describe s "BorealOutrider" $ do
   Spec.it s "CR 107.4h both snow boards spend one snow mana, and the clause parts them on color" $ do
     matchingBoard <- outriderBoard s registry "Snow-Covered Forest" "Mountain"
     offColorBoard <- outriderBoard s registry "Forest" "Snow-Covered Mountain"
-    Spec.assertEqWith s "the matching board's spell remembers a snow tag" (guardSpentTags matchingBoard) (Set.singleton ProductionTag.Snow)
-    Spec.assertEqWith s "and so does the off-color board's" (guardSpentTags offColorBoard) (Set.singleton ProductionTag.Snow)
+    Spec.assertEqWith s "the matching board's spell remembers a snow tag" (guardSpentTags matchingBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow])
+    Spec.assertEqWith s "and so does the off-color board's" (guardSpentTags offColorBoard) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Supertype Supertype.Snow])
     Spec.assertEqWith s "and both spent two mana" (guardSpentCount matchingBoard, guardSpentCount offColorBoard) (2, 2)
 
 -- Alice casts Tomakul Honor Guard, a green 3/1 costing {1}{G}, off exactly two
@@ -2020,7 +2025,7 @@ forswornPaladinSpec s registry = Spec.describe s "ForswornPaladin" $ do
             tagsOn oid gs = foldMap ManaUnit.tags (foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject oid gs))
         -- CR 205.3g makes Treasure an artifact subtype, so the same unit carries
         -- CR 205.2a's artifact tag beside it; both are read off the one source.
-        Spec.assertEqWith s "the ability object remembers a Treasure tag" (tagsOn abilityId onStack) (Set.fromList [ProductionTag.Subtype Subtype.Treasure, ProductionTag.CardType CardType.Artifact])
+        Spec.assertEqWith s "the ability object remembers a Treasure tag" (tagsOn abilityId onStack) (Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.Subtype Subtype.Treasure, ProductionTag.CardType CardType.Artifact])
         Spec.assertEqWith s "and the Paladin, whose ability it is, remembers nothing" (tagsOn paladinId onStack) Set.empty
         Spec.assertEqWith s "and three mana paid the {2}{B}" (length (foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject abilityId onStack))) 3
         Spec.assertBool s (abilityId /= paladinId) "setup: CR 602.2a's ability object is not the permanent whose ability it is"
