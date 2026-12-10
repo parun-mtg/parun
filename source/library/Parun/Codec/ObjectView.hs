@@ -38,7 +38,8 @@ import qualified Parun.Types.ObjectView as ObjectView
 -- anything but an ability on the stack; `targets` is empty for anything but a
 -- spell or ability on the stack with a target; `merged` lists a hidden
 -- component as null; `beneathCopy` is omitted for anything but a permanent a
--- copy effect changed; it, `links` and each chosen field are omitted when empty,
+-- copy effect changed; `printedPowerToughness` for anything but a noncreature
+-- permanent printing both; it, `links` and each chosen field are omitted when empty,
 -- Parun.Codec.Object's keys and shapes otherwise.
 codec :: Codec.Codec ObjectView.ObjectView
 codec = Fields.object $ do
@@ -72,6 +73,7 @@ codec = Fields.object $ do
   chosenNumberBy <- Fields.defaulted "chosenNumberBy" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) ObjectView.chosenNumberBy
   chosenObjects <- Fields.defaulted "chosenObjects" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) ObjectView.chosenObjects
   ownEffects <- Fields.defaulted "ownEffects" Nothing (Common.maybe ProjectedCharacteristics.codec) ObjectView.ownEffects
+  printedPowerToughness <- Fields.defaulted "printedPowerToughness" Nothing (Common.maybe (Common.tuple Common.integer Common.integer)) ObjectView.printedPowerToughness
   merged <- Fields.defaulted "merged" Seq.empty (Common.seq (Common.maybe CardName.codec)) ObjectView.merged
   beneathCopy <- Fields.defaulted "beneathCopy" Nothing (Common.maybe CardName.codec) ObjectView.beneathCopy
   links <- Fields.defaulted "links" Seq.empty (Common.seq ObjectLink.codec) ObjectView.links
@@ -88,6 +90,7 @@ codec = Fields.object $ do
         ObjectView.characteristics = characteristics,
         ObjectView.face = face,
         ObjectView.ownEffects = ownEffects,
+        ObjectView.printedPowerToughness = printedPowerToughness,
         ObjectView.merged = merged,
         ObjectView.beneathCopy = beneathCopy,
         ObjectView.foretellCostReduction = foretellCostReduction,

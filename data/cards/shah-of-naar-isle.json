@@ -8,7 +8,9 @@
         {
           "type": "Echo",
           "value": {
-            "mana": []
+            "cost": {
+              "mana": []
+            }
           }
         }
       ],

@@ -26,6 +26,7 @@ import qualified Parun.Types.Crew as Crew
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.Devour as Devour
 import qualified Parun.Types.DevourCount as DevourCount
+import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.Filter as Filter.Type
@@ -152,7 +153,9 @@ printed self keyword = case keyword of
   Keyword.Cycling c -> case Cycling.searchFor c of
     Nothing -> Cost.keyworded self (keywordWord self) (Text.pack "Cycling") (Cycling.cost c)
     Just _ -> []
-  Keyword.Echo c -> Cost.keyworded self (keywordWord self) (Text.pack "Echo") c
+  Keyword.Echo e -> case Echo.definedX e of
+    Nothing -> Cost.keyworded self (keywordWord self) (Text.pack "Echo") (Echo.cost e)
+    Just _ -> []
   Keyword.Horsemanship -> [Text.pack "Horsemanship"]
   Keyword.Fading n -> [numbered "Fading" n]
   Keyword.Kicker c -> Cost.keyworded self (keywordWord self) (Text.pack "Kicker") c
@@ -584,7 +587,7 @@ costedKeywords =
     Keyword.CumulativeUpkeep,
     Keyword.Buyback,
     \c -> Keyword.Cycling Cycling.MkCycling {Cycling.cost = c, Cycling.searchFor = Nothing},
-    Keyword.Echo,
+    \c -> Keyword.Echo Echo.MkEcho {Echo.cost = c, Echo.definedX = Nothing},
     Keyword.Kicker,
     Keyword.Multikicker,
     Keyword.Flashback,

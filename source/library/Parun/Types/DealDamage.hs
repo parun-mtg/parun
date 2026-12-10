@@ -120,6 +120,12 @@ data DealDamage = MkDealDamage
     -- | Where to record how much of `tally`'s settled damage was EXCESS (CR
     -- 120.10), summed over the instruction's own recipients: Goblin Negotiation's
     -- "excess damage dealt to that creature this way".
-    excessTally :: Maybe SlotName.SlotName
+    excessTally :: Maybe SlotName.SlotName,
+    -- | CR 615.12: "the damage can't be prevented", said of THIS instruction's
+    -- damage (Volcano Hellion), so each event it deals carries
+    -- Parun.Types.DamageEvent.unpreventable. A sentence that says it of all
+    -- damage for a duration is Parun.Types.PlayerEffect's DamageCantBePrevented
+    -- instead (Skullcrack). False says nothing.
+    unpreventable :: Bool
   }
   deriving (Eq, Ord, Show)

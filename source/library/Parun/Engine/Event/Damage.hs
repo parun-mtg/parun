@@ -105,7 +105,9 @@ damageEvent gs kind source target amount =
             -- The batch's to stamp, with the excess.
             DamageEvent.recipientCardTypes = Set.empty,
             DamageEvent.recipientController = Nothing,
-            DamageEvent.kind = kind
+            DamageEvent.kind = kind,
+            -- The DealDamage arm's to set, from its own instruction.
+            DamageEvent.unpreventable = False
           }
 
 -- damageEvent's keyword riders, added to those the event already carries: the

@@ -28,6 +28,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.Reply as Codec.Reply
+import qualified Parun.CrewSpec as CrewSpec
 import qualified Parun.Engine.Action as Engine.Action
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Departure as Departure
@@ -87,6 +88,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Dividing as Dividing
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -445,6 +447,28 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-poison\"></use></svg> Poison</span>3</span>") page) "poison, by its droplet"
     Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Loyalty\">5</span>") page) "loyalty is its counters"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "5 loyalty") page)) "not a badge too"
+
+  Spec.it s "CR 208.3 an uncrewed Vehicle's tile shows its printed power and toughness muted, a crewed one its own" $ do
+    dreadnought <- S.printingOf s registry "Consulate Dreadnought"
+    hillGiant <- S.printingOf s registry "Hill Giant"
+    blindSpot <- S.printingOf s registry "Blind-Spot Giant"
+    let (vehicle, _, board) = CrewSpec.board dreadnought [blindSpot, hillGiant]
+        pageOf gs = Html.toText (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank)
+        printed = Text.pack "<span class=\"pt printed\" title=\"Printed power and toughness: it has none until it's a creature\">7/11</span>"
+        uncrewed = pageOf board
+        crewed = pageOf (CrewSpec.crewWith S.identityAnswer vehicle board)
+        faceDown = pageOf board {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.Manifested}) vehicle (GameState.objects board)}
+        inHand = pageOf (fst (S.handOne dreadnought (Setup.emptyGame S.bothPlayers)))
+    Spec.assertBool s (Text.isInfixOf printed uncrewed) "uncrewed, its printed 7/11 muted"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "printed 7/11") uncrewed) "read aloud as printed"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"pt\" title=\"Power and toughness, base 7/11\">7/11</span>") crewed) "crewed, its own 7/11"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "pt printed") crewed)) "crewed, nothing muted"
+    -- CR 708.2: a face-down permanent is a 2/2 creature, never the hidden card's numbers.
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "7/11") faceDown)) "face down, not the card's 7/11"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "\">2/2</span>") faceDown) "face down, a 2/2"
+    -- CR 208.3's second sentence: off the battlefield the card has its numbers.
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"pt\" title=\"Power and toughness, base 7/11\">7/11</span>") inHand) "in a hand, its 7/11"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "pt printed") inHand)) "in a hand, nothing muted"
 
   Spec.it s "the kinds no scenario answers yet have forms too, a companion by its name" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

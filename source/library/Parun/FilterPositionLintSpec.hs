@@ -2728,6 +2728,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Medomai's Prophecy", 1), -- its delayed trigger's condition
         ("Pithing Needle", 1), -- its activation prohibition's affected set
         ("Phyrexian Revoker", 1), -- its activation prohibition's affected set
+        ("Voidstone Gargoyle", 2), -- its printed player ability and its activation prohibition's affected set
         ("Petrified Hamlet", 2), -- its activation prohibition's and static ability's affected sets
         ("Sorcerous Spyglass", 1), -- its activation prohibition's affected set
         ("Stain the Mind", 1), -- its own search
@@ -2860,6 +2861,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Reap Intellect", 1), -- its search's filter, against its loop's member
         ("Kotose, the Silent Spider", 1), -- its search's filter, against its exiled target
         ("Counterbore", 1), -- its search's filter, against its countered target
+        ("Extirpate", 1), -- its search's filter, against its graveyard target
+        ("Dichotomancy", 1), -- its search's filter, against its loop's member
         ("Mishra, Artificer Prodigy", 1), -- its search's filter, against its trigger's spell
         ("Legion's End", 3), -- its battlefield and graveyard exiles' objects and its hand sweep's filter
         ("Maelstrom Pulse", 1), -- its destroy's object
@@ -3761,6 +3764,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Capture Sphere", 1), -- Claustrophobia's wording
         ("Fall from Favor", 1), -- Claustrophobia's entering tap
         ("Bitter Chill", 1), -- Claustrophobia's wording
+        ("Melancholy", 1), -- Claustrophobia's wording
         ("Castaway's Despair", 1), -- Claustrophobia's wording
         ("Mesmerizing Dose", 1), -- Claustrophobia's entering tap, before a proliferate
         ("Blossombind", 1), -- Claustrophobia's wording

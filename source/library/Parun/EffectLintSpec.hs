@@ -1737,7 +1737,7 @@ effectObjectRefs effect =
         -- ChosenAmong: the Zack Fair scenarios.
         Effect.AttachAll (AttachAll.MkAttachAll ref _) -> [(ChosenAmong : permanentQuestions, ref)]
         -- The dealers are swept through the pure objectRefObjects too.
-        Effect.DealDamage (DealDamage.MkDealDamage parts _ dealers _ _ _ _) -> read_ (Foldable.toList dealers <> fmap DamagePart.ref (Foldable.toList parts))
+        Effect.DealDamage (DealDamage.MkDealDamage parts _ dealers _ _ _ _ _) -> read_ (Foldable.toList dealers <> fmap DamagePart.ref (Foldable.toList parts))
         -- CardInHand: the scenario
         -- riveteers-provocateur-perpetually-gives-a-creature-card-in-hand-blitz-at-its-own-mana-cost.
         Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ _ ref _) -> [(CardInHand : permanentQuestions, ref)]
@@ -2686,7 +2686,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- Nothing about the opcode matters: what is on trial is the atom inside
         -- the number.
         counting quantity = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) quantity Nothing Nothing)
-        dealing dealer quantity = Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot elsewhereSlot) quantity)) (Just dealer) Nothing Nothing Nothing Nothing Nothing)
+        dealing dealer quantity = Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot elsewhereSlot) quantity)) (Just dealer) Nothing Nothing Nothing Nothing Nothing False)
         against slot = Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Type.Measure Measure.Power))
         -- The corpus half of the number leg: does any card read ANY slot inside a
         -- number? A presence probe over the traversal rather than over the arm,
