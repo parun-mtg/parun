@@ -2073,6 +2073,7 @@ referentsOfReplacement re = case re of
   ReplacementEffect.PerformerR _ -> []
   ReplacementEffect.ManaR _ -> []
   ReplacementEffect.GameLossR _ -> []
+  ReplacementEffect.CounteringR _ -> []
   ReplacementEffect.PlaneswalkR _ -> []
   ReplacementEffect.PhaseR _ -> []
 

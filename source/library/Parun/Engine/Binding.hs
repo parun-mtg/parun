@@ -1186,7 +1186,8 @@ causingSource = SlotName.MkSlotName (Text.pack "thatCausingSource")
 -- destruction a DestructionRewrite.RunEffects, whose untap an
 -- UntapRewrite.RunEffects, or whose being dealt damage a
 -- DamageRewrite.RunEffects replaced is bound -- Crackling Emergence's "that
--- land", Edge of Malacol's "it", Soul-Scar Mage's "that creature". Not a target (nothing was chosen), so the same CR
+-- land", Edge of Malacol's "it", Soul-Scar Mage's "that creature" -- and the
+-- spell whose countering a CounteringR replaced (Guile's "that spell"). Not a target (nothing was chosen), so the same CR
 -- 608.2b posture and the same "no card's targetSlots may name it" sweep as
 -- `departedPermanent`.
 sparedPermanent :: SlotName.SlotName

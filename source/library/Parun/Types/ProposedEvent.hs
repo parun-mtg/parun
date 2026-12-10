@@ -8,6 +8,7 @@ import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DestructionCause as DestructionCause
 import qualified Parun.Types.DiscardCause as DiscardCause
@@ -244,6 +245,12 @@ data ProposedEvent
     -- at once. Raised by Parun.Engine.Departure.leaveTogether, the one funnel
     -- every loss goes through; a concession (CR 104.3a) is not one.
     WouldLoseGame PlayerId.PlayerId
+  | -- | CR 701.6a / 614.1a: a spell would be countered, as this record
+    -- describes it. Raised by Parun.Engine.Event.Counterspell.counterOne, the one
+    -- funnel every countering goes through, on its SPELL branch alone and only
+    -- once every can't-be-countered gate has passed: a spell that can't be
+    -- countered would not be (Guile's ruling of 2007-10-01).
+    WouldCounter Countering.Countering
   | -- | CR 701.31b / 614.1a: this player would planeswalk, for this reason.
     -- Raised by Parun.Engine.Planechase.planeswalk.
     WouldPlaneswalk PlayerId.PlayerId PlaneswalkCause.PlaneswalkCause

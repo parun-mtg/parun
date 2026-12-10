@@ -6,6 +6,7 @@ import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.AttachR as AttachR
 import qualified Parun.Codec.CounterLossR as CounterLossR
 import qualified Parun.Codec.CounterR as CounterR
+import qualified Parun.Codec.CounteringR as CounteringR
 import qualified Parun.Codec.DamageR as DamageR
 import qualified Parun.Codec.DestructionR as DestructionR
 import qualified Parun.Codec.DieRollR as DieRollR
@@ -66,6 +67,7 @@ codec cardCodec abilityCodec effectCodec =
       Arm.payload "DieRollR" DieRollR.codec ReplacementEffect.DieRollR (\x -> case x of ReplacementEffect.DieRollR y -> Just y; _ -> Nothing),
       Arm.payload "PerformerR" PerformerR.codec ReplacementEffect.PerformerR (\x -> case x of ReplacementEffect.PerformerR y -> Just y; _ -> Nothing),
       Arm.payload "GameLossR" (GameLossR.codec effectCodec) ReplacementEffect.GameLossR (\x -> case x of ReplacementEffect.GameLossR y -> Just y; _ -> Nothing),
+      Arm.payload "CounteringR" (CounteringR.codec effectCodec) ReplacementEffect.CounteringR (\x -> case x of ReplacementEffect.CounteringR y -> Just y; _ -> Nothing),
       Arm.payload "PlaneswalkR" (PlaneswalkR.codec effectCodec) ReplacementEffect.PlaneswalkR (\x -> case x of ReplacementEffect.PlaneswalkR y -> Just y; _ -> Nothing),
       Arm.payload "ManaR" ManaR.codec ReplacementEffect.ManaR (\x -> case x of ReplacementEffect.ManaR y -> Just y; _ -> Nothing),
       Arm.payload "PhaseR" (PhaseR.codec effectCodec) ReplacementEffect.PhaseR (\x -> case x of ReplacementEffect.PhaseR y -> Just y; _ -> Nothing)
@@ -89,6 +91,7 @@ tagOf x = case x of
   ReplacementEffect.CounterLossR {} -> "CounterLossR"
   ReplacementEffect.DrawR {} -> "DrawR"
   ReplacementEffect.GameLossR {} -> "GameLossR"
+  ReplacementEffect.CounteringR {} -> "CounteringR"
   ReplacementEffect.PlaneswalkR {} -> "PlaneswalkR"
   ReplacementEffect.DrawCountR {} -> "DrawCountR"
   ReplacementEffect.InstructionR {} -> "InstructionR"

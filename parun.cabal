@@ -686,6 +686,8 @@ library
     Parun.Codec.CounterHolder
     Parun.Codec.CounterHolderSpec
     Parun.Codec.Countering
+    Parun.Codec.CounteringR
+    Parun.Codec.CounteringRSpec
     Parun.Codec.CounteringSpec
     Parun.Codec.CounteringTrigger
     Parun.Codec.CounteringTriggerSpec
@@ -2999,6 +3001,7 @@ library
     Parun.Types.CounterGrouping
     Parun.Types.CounterHolder
     Parun.Types.Countering
+    Parun.Types.CounteringR
     Parun.Types.CounteringTrigger
     Parun.Types.CounterKind
     Parun.Types.CounterKindFamily

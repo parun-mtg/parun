@@ -118,6 +118,7 @@ import qualified Parun.Types.CounterLossR as CounterLossR
 import qualified Parun.Types.CounterPattern as CounterPattern
 import qualified Parun.Types.CounterR as CounterR
 import qualified Parun.Types.CounterSubject as CounterSubject
+import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
@@ -1835,6 +1836,7 @@ replacementRowReads re = case re of
   ReplacementEffect.ManaR r -> ([ManaR.matching r], [])
   -- One ControllerRelation; the effects run instead are replacementRowEffects'.
   ReplacementEffect.GameLossR {} -> ([], [])
+  ReplacementEffect.CounteringR {} -> ([], [])
   ReplacementEffect.PlaneswalkR {} -> ([], [])
   ReplacementEffect.PhaseR _ -> ([], [])
 
@@ -2061,6 +2063,7 @@ overRelations f re =
         ReplacementEffect.PerformerR _ -> pure re
         ReplacementEffect.ManaR _ -> pure re
         ReplacementEffect.GameLossR r -> (\w -> ReplacementEffect.GameLossR r {GameLossR.whose = w}) <$> f (GameLossR.whose r)
+        ReplacementEffect.CounteringR r -> (\w -> ReplacementEffect.CounteringR r {CounteringR.whose = w}) <$> f (CounteringR.whose r)
         ReplacementEffect.PlaneswalkR r -> (\w -> ReplacementEffect.PlaneswalkR r {PlaneswalkR.whose = w}) <$> f (PlaneswalkR.whose r)
         ReplacementEffect.PhaseR r -> (\w -> ReplacementEffect.PhaseR r {PhaseR.phases = (PhaseR.phases r) {PhasePattern.whosePhase = w}}) <$> f (PhasePattern.whosePhase (PhaseR.phases r))
         -- The player half of the recipient (CR 120.3a); the object half rides a Filter.
@@ -2137,6 +2140,8 @@ replacementRowEffects re = case re of
   ReplacementEffect.ManaR _ -> []
   -- CR 614.1a's "instead [do something]" for a loss of the game (Lich's Mirror).
   ReplacementEffect.GameLossR (GameLossR.MkGameLossR _ effects) -> Foldable.toList effects
+  -- CR 614.1a's "instead [do something]" for a countering (Guile).
+  ReplacementEffect.CounteringR (CounteringR.MkCounteringR _ effects) -> Foldable.toList effects
   ReplacementEffect.PlaneswalkR r -> (case PlaneswalkR.rewrite r of PlaneswalkRewrite.ArrangeTopTwo -> []; PlaneswalkRewrite.RunEffects effects -> Foldable.toList effects)
   -- CR 614.10b's action after a skip (Time Vault).
   ReplacementEffect.PhaseR r -> (case PhaseR.rewrite r of PhaseRewrite.Skip -> []; PhaseRewrite.MaySkipFor effects -> Foldable.toList effects)

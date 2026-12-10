@@ -81,6 +81,7 @@ arrivalCounters candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.PerformerR {} -> Nothing
   ReplacementEffect.ManaR {} -> Nothing
   ReplacementEffect.GameLossR {} -> Nothing
+  ReplacementEffect.CounteringR {} -> Nothing
   ReplacementEffect.PlaneswalkR {} -> Nothing
   ReplacementEffect.PhaseR _ -> Nothing
 

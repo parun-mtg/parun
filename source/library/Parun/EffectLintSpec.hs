@@ -575,6 +575,7 @@ idleTokenRowOffends replacement = case replacement of
   ReplacementEffect.PerformerR {} -> False
   ReplacementEffect.ManaR {} -> False
   ReplacementEffect.GameLossR {} -> False
+  ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
   ReplacementEffect.PhaseR _ -> False
 
@@ -649,6 +650,7 @@ phasePatternOffends replacement = case replacement of
   ReplacementEffect.PerformerR {} -> False
   ReplacementEffect.ManaR {} -> False
   ReplacementEffect.GameLossR {} -> False
+  ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
 
 -- CR 614.1a: an InstructionR or a PerformerR pairing an instruction with a
@@ -740,6 +742,7 @@ instructionRowOffends replacement =
         ReplacementEffect.DieRollR {} -> False
         ReplacementEffect.ManaR {} -> False
         ReplacementEffect.GameLossR {} -> False
+        ReplacementEffect.CounteringR {} -> False
         ReplacementEffect.PlaneswalkR {} -> False
 
 isInstructionR :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
@@ -828,6 +831,7 @@ engineOnlyArmOffends replacement = case replacement of
   ReplacementEffect.PerformerR {} -> False
   ReplacementEffect.ManaR {} -> False
   ReplacementEffect.GameLossR {} -> False
+  ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
   ReplacementEffect.TurnUpR {} -> False
   ReplacementEffect.AttachR {} -> False
@@ -1033,6 +1037,7 @@ turnUpRequiringOffends replacement = case replacement of
   ReplacementEffect.PerformerR {} -> False
   ReplacementEffect.ManaR {} -> False
   ReplacementEffect.GameLossR {} -> False
+  ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
   ReplacementEffect.PhaseR _ -> False
 
@@ -1090,6 +1095,7 @@ riderWithoutPreventionOffends replacement = case replacement of
   ReplacementEffect.PerformerR {} -> False
   ReplacementEffect.ManaR {} -> False
   ReplacementEffect.GameLossR {} -> False
+  ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
   ReplacementEffect.PhaseR _ -> False
 
@@ -1167,6 +1173,7 @@ shufflingOutsideLibraryOffends replacement = case replacement of
   ReplacementEffect.PerformerR {} -> False
   ReplacementEffect.ManaR {} -> False
   ReplacementEffect.GameLossR {} -> False
+  ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
   ReplacementEffect.PhaseR _ -> False
 

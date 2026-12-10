@@ -178,6 +178,7 @@ import qualified Parun.Types.CounterRestriction as CounterRestriction
 import qualified Parun.Types.CounterSubject as CounterSubject
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.CountersOnThis as CountersOnThis
@@ -2645,6 +2646,7 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.PerformerR (PerformerR.MkPerformerR instruction performer rewrite) ->
     fmap ReplacementEffect.PerformerR (PerformerR.MkPerformerR instruction <$> replacementFilter c performer <*> instructionRewriteChildren c rewrite)
   ReplacementEffect.GameLossR (GameLossR.MkGameLossR whose instead) -> fmap ReplacementEffect.GameLossR (GameLossR.MkGameLossR <$> replacementWhose c whose <*> traverse (replacementEffect c) instead)
+  ReplacementEffect.CounteringR (CounteringR.MkCounteringR whose instead) -> fmap ReplacementEffect.CounteringR (CounteringR.MkCounteringR <$> replacementWhose c whose <*> traverse (replacementEffect c) instead)
   ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR whose cause rewrite) ->
     fmap ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR <$> replacementWhose c whose <*> pure cause <*> planeswalkRewriteChildren c rewrite)
   ReplacementEffect.ManaR (ManaR.MkManaR matching produces amount atLeast) -> fmap ReplacementEffect.ManaR (ManaR.MkManaR <$> replacementFilter c matching <*> pure produces <*> pure amount <*> pure atLeast)
