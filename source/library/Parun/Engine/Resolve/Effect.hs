@@ -869,10 +869,10 @@ runPreventionRiders runSubgame = do
 -- One queued prevention's additional effect; nothing runs unless the prevention
 -- carries a rider.
 --
--- Run ONCE PER SOURCE the application covered, ascending by id, each run with
--- that source bound under the reserved Binding.preventedDamageSource and that
--- source's own amount: Comeuppance deals each attacker the damage prevented from
--- it, and Deflecting Palm's "that source's controller" reads the one source
+-- Run ONCE PER SOURCE the application covered (preventionRuns), ascending by
+-- id, each run with that source bound under the reserved
+-- Binding.preventedDamageSource and that source's own amount: Comeuppance deals
+-- each attacker the damage prevented from it, and Deflecting Palm's "that source's controller" reads the one source
 -- bound. CR 615.5's "amount of damage that was prevented" is the SUM over the
 -- recipients this application covered from that source (two recipients of one
 -- source: one lot of 3, not a 2 and a 1). Two sources run twice (docs/decisions.md,
@@ -895,10 +895,10 @@ runPreventionRiders runSubgame = do
 -- no damage either way.
 runPreventionRider :: Game.Type.Game Result.Result -> Prevention.Prevention -> Game.Type.Game ()
 runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider prevention) $ \rider ->
-  Foldable.for_ (Map.toAscList (Prevention.amounts prevention)) $ \(damager, share) -> do
+  Foldable.for_ (preventionRuns rider (Prevention.amounts prevention)) $ \(damager, recipients, amount) -> do
     was <- State.gets (Scratch.ambientAmounts . GameState.scratch)
-    State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = Map.insert Binding.eventAmount (sum share) was}})
-    let targets = Map.insert Binding.preventedDamageSource (Set.singleton (Recipient.ToObject damager)) (PreventionRider.targets rider)
+    State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = Map.insert Binding.eventAmount amount was}})
+    let targets = Map.insert Binding.became recipients (Map.insert Binding.preventedDamageSource (Set.singleton (Recipient.ToObject damager)) (PreventionRider.targets rider))
         src = PreventionRider.source rider
         controller = PreventionRider.controller rider
     runs <- case PreventionRider.obligation rider of
@@ -907,9 +907,32 @@ runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider preve
         gs <- State.get
         if Common.clauseIsImpossible Feasibility.AsOption src src controller targets gs (Mint.mandatory (PreventionRider.effects rider))
           then pure False
-          else (== OptionalDecision.Exercises) <$> Game.choose (Prompt.ChoosePreventionRider (Decide.deciderFor controller gs) controller src damager (sum share))
+          else (== OptionalDecision.Exercises) <$> Game.choose (Prompt.ChoosePreventionRider (Decide.deciderFor controller gs) controller src damager amount)
     Monad.when runs (runRider runSubgame targets rider)
     State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = was}})
+
+-- The runs runPreventionRider makes of one rider: per source, ascending, with
+-- the recipients it covered, bound under Binding.became ("that creature"), and
+-- the amount prevented. A rider reading that slot runs once per recipient as
+-- well, with that recipient's own share: Vigor's "put a +1/+1 counter on that
+-- creature for each 1 damage prevented this way" counts each creature's damage
+-- against that creature alone (CR 615.5). Any other runs once per source over
+-- every recipient, the docs/decisions.md entry runPreventionRider cites.
+-- The binding shadows a `became` a triggered installer snapshotted into a
+-- floating rider's targets; no rider in data/cards/ reads one (a jq walk of
+-- every PreventNextDamage, PreventAllDamage, NextDamageInstance and DamageR
+-- for InSlot "became", 2026-12-10: Vigor alone).
+-- The scenario
+-- vigor-prevents-damage-to-each-other-creature-you-control-and-counts-each-one-s-own-share
+-- proves the split.
+preventionRuns :: PreventionRider.PreventionRider -> Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Natural.Type.Natural) -> [(ObjectId.ObjectId, Set.Set Recipient.Recipient, Natural.Type.Natural)]
+preventionRuns rider amounts =
+  let namesRecipient = any (Map.member Binding.became . Slots.slotsOf) (PreventionRider.effects rider)
+   in do
+        (damager, share) <- Map.toAscList amounts
+        if namesRecipient
+          then fmap (\(recipient, amount) -> (damager, Set.singleton recipient, amount)) (Map.toAscList share)
+          else [(damager, Map.keysSet share, sum share)]
 
 -- CR 116.2c: what a paid Parun.Engine.LaterPayment row runs, in the environment
 -- the resolution baked, runPreventionRider's way: `source` is both resolving and
