@@ -67,6 +67,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
+import qualified Parun.Web.Art as Art
 import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
@@ -105,13 +106,30 @@ tile naming view cue o = case ObjectView.characteristics o of
           <> (Monad.guard (not (null (targetedBy view (ObjectView.object o)))) *> ["targeted"])
       )
       ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> peeking cue <> objectData view o)
-      [ Element.el "span" ["top"] [] $ [Element.el "span" ["name"] [] [Element.text (Wording.nameOf view o)]] <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
-        -- Every tile has the same lines, each empty or cut short rather than
-        -- moved or wrapped, so a row of them is one height.
-        Element.el "span" ["type"] [] (legendMark o <> [Element.text (typeLine o)]),
-        Element.el "span" ["keywords"] [] [Element.text (Text.intercalate (Text.pack ", ") (tileKeywords o))],
-        Element.el "span" ["foot"] [] (states naming view o <> badges o <> stats o)
-      ]
+      ( foldMap (pure . Art.art) (artName view o)
+          <> [ Element.el "span" ["top"] [] $ [Element.el "span" ["name"] [] [Element.text (Wording.nameOf view o)]] <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
+               -- Every tile has the same lines, each empty or cut short rather than
+               -- moved or wrapped, so a row of them is one height.
+               Element.el "span" ["type"] [] (legendMark o <> [Element.text (typeLine o)]),
+               Element.el "span" ["keywords"] [] [Element.text (Text.intercalate (Text.pack ", ") (tileKeywords o))],
+               Element.el "span" ["foot"] [] (states naming view o <> badges o <> stats o)
+             ]
+      )
+
+-- | The name a tile's picture (Parun.Web.Art) is drawn from: its card's,
+-- or an ability's source's; none where the seat sees no name, as for a
+-- face-down permanent (CR 708.2a).
+artName :: PlayerView.PlayerView -> ObjectView.ObjectView -> Maybe Text.Text
+artName view o =
+  let named c = case Set.toList (ProjectedCharacteristics.names c) of
+        [] -> Nothing
+        names -> Just (Text.intercalate (Text.pack " // ") (fmap CardName.unwrap names))
+      ofSource oid = case Map.lookup oid (Wording.objects view) of
+        Just source -> artName view source
+        Nothing -> Map.lookup oid (Wording.snapshots view) >>= named
+   in case ObjectView.ability o of
+        Just a -> AbilityView.source a >>= ofSource
+        Nothing -> ObjectView.characteristics o >>= named
 
 -- | The tile's object and what page.js reads off it: the object it was
 -- before a move the seat witnessed (movedFrom), which it slides the tile
