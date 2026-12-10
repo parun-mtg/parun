@@ -235,6 +235,7 @@ import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHand as EachCardInHand
 import qualified Parun.Types.Earthbend as Earthbend
+import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.EntersTrigger as EntersTrigger
@@ -1150,8 +1151,8 @@ effectLeaves =
 -- effect is handed to onEffect and not descended here.
 effectChildren :: (Applicative f) => EffectChildren card ability f -> Effect.Effect card ability -> f (Effect.Effect card ability)
 effectChildren c effect = case effect of
-  Effect.DealDamage (DealDamage.MkDealDamage parts dealer dealers excess tally damaged excessTally) ->
-    fmap Effect.DealDamage (DealDamage.MkDealDamage <$> traverse (damagePartChildren c) parts <*> traverse (onSlot c) dealer <*> traverse (onObjectRef c) dealers <*> pure excess <*> traverse (onSlot c) tally <*> traverse (onSlot c) damaged <*> traverse (onSlot c) excessTally)
+  Effect.DealDamage (DealDamage.MkDealDamage parts dealer dealers excess tally damaged excessTally unpreventable) ->
+    fmap Effect.DealDamage (DealDamage.MkDealDamage <$> traverse (damagePartChildren c) parts <*> traverse (onSlot c) dealer <*> traverse (onObjectRef c) dealers <*> pure excess <*> traverse (onSlot c) tally <*> traverse (onSlot c) damaged <*> traverse (onSlot c) excessTally <*> pure unpreventable)
   Effect.Fight (Fight.MkFight first second hop excessTally paired) -> fmap Effect.Fight (Fight.MkFight <$> onSlot c first <*> onSlot c second <*> pure hop <*> traverse (onSlot c) excessTally <*> pure paired)
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification ref each) ->
     fmap Effect.ModifyTarget (ModifyTarget.MkModifyTarget <$> onDuration c duration <*> onModification c modification <*> onObjectRef c ref <*> traverse (onSlot c) each)
@@ -1510,8 +1511,8 @@ effectChildren c effect = case effect of
   Effect.ForEach (ForEach.MkForEach ref members named body individually payGate startingWith) ->
     fmap Effect.ForEach (ForEach.MkForEach <$> onObjectRef c ref <*> pure members <*> onSlot c named <*> traverse (onEffect c) body <*> pure individually <*> traverse (onPayGate c) payGate <*> traverse (onPlayer c) startingWith)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo named body) -> fmap Effect.ForEachNumber (ForEachNumber.MkForEachNumber <$> onQuantity c upTo <*> onSlot c named <*> traverse (onEffect c) body)
-  Effect.Repeat (Repeat.MkRepeat again body gate otherChooser ifAgain) ->
-    fmap Effect.Repeat (Repeat.MkRepeat <$> againChildren c again <*> traverse (onEffect c) body <*> traverse (onCondition c) gate <*> traverse (onPlayer c) otherChooser <*> traverse (onEffect c) ifAgain)
+  Effect.Repeat (Repeat.MkRepeat again body gate otherChooser ifAgain payGate) ->
+    fmap Effect.Repeat (Repeat.MkRepeat <$> againChildren c again <*> traverse (onEffect c) body <*> traverse (onCondition c) gate <*> traverse (onPlayer c) otherChooser <*> traverse (onEffect c) ifAgain <*> traverse (onPayGate c) payGate)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds across) -> fmap Effect.RepeatIf (RepeatIf.MkRepeatIf <$> traverse (onEffect c) process <*> onCondition c condition <*> traverse (onEffect c) ifHolds <*> traverseSet (onSlot c) across)
   Effect.Heal ref -> fmap Effect.Heal (onObjectRef c ref)
   Effect.ChooseNewTargets ref -> fmap Effect.ChooseNewTargets (onObjectRef c ref)
@@ -2026,7 +2027,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Buyback cost -> fmap Keyword.Buyback (keywordCost c cost)
   Keyword.Shadow -> pure keyword_
   Keyword.Cycling (Cycling.MkCycling cost searchFor) -> fmap Keyword.Cycling (Cycling.MkCycling <$> keywordCost c cost <*> traverse (keywordFilter c) searchFor)
-  Keyword.Echo cost -> fmap Keyword.Echo (keywordCost c cost)
+  Keyword.Echo (Echo.MkEcho cost definedX) -> fmap Keyword.Echo (Echo.MkEcho <$> keywordCost c cost <*> traverse (keywordCountChildren c) definedX)
   Keyword.Horsemanship -> pure keyword_
   Keyword.Fading _natural -> pure keyword_
   Keyword.Kicker cost -> fmap Keyword.Kicker (keywordCost c cost)
@@ -2209,14 +2210,15 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Harmonize cost -> fmap Keyword.Harmonize (keywordCost c cost)
   Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp cost unreturnable) -> fmap Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp <$> keywordCost c cost <*> traverse (keywordFilter c) unreturnable)
 
--- | A keyword's N (CR 702.21b, 702.181a, 702.189a): only a tally and a player
--- count hold children.
+-- | A keyword's N (CR 702.21b, 702.30a, 702.181a, 702.189a): only a tally, a player
+-- count and a life total hold children.
 keywordCountChildren :: (Applicative f) => KeywordChildren f -> KeywordCount.KeywordCount Keyword.Keyword -> f (KeywordCount.KeywordCount Keyword.Keyword)
 keywordCountChildren c n = case n of
   KeywordCount.Fixed _ -> pure n
   KeywordCount.Power -> pure n
   KeywordCount.Tally (KeywordTally.MkKeywordTally within filter_) -> fmap KeywordCount.Tally (KeywordTally.MkKeywordTally <$> scopeChildren (keywordScope c) (keywordPlayer c) (keywordFilter c) within <*> keywordFilter c filter_)
   KeywordCount.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally whose kind) -> fmap (\counted -> KeywordCount.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally counted kind)) (keywordPlayer c whose)
+  KeywordCount.LifeTotal whose -> fmap KeywordCount.LifeTotal (keywordPlayer c whose)
 
 -- | One visitor per kind of child a Cost holds (CR 118.1). Its own record:
 -- a cost is generic in its keyword, and its children (a counter kind, a
@@ -2776,6 +2778,7 @@ turnUpRewriteChildren c rewrite = case rewrite of
   TurnUpRewrite.WithCounters counters -> TurnUpRewrite.WithCounters <$> replacementCounters c counters
   TurnUpRewrite.MayAttachTo filter_ -> TurnUpRewrite.MayAttachTo <$> replacementFilter c filter_
   TurnUpRewrite.AsCopy copy -> TurnUpRewrite.AsCopy <$> replacementCopy c copy
+  TurnUpRewrite.ChoiceOf options -> TurnUpRewrite.ChoiceOf <$> traverse (entryOptionChildren c) options
 
 -- | What an attachment replacement does (CR 701.3a).
 attachRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> AttachRewrite.AttachRewrite ability effect -> f (AttachRewrite.AttachRewrite ability effect)

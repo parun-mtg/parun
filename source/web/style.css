@@ -3394,8 +3394,9 @@ details.pile[open] {
   animation: enter 0.25s ease-out;
 }
 
-/* Arrows from a tile to what it targets, attacks or blocks (page.js's
-   drawPointers), over the board and under the bars and sheets. */
+/* Arrows from a tile to what it targets, attacks or blocks, dashed while
+   only proposed (page.js's drawPointers), over the board and under the
+   bars and sheets. */
 #app > svg.pointers {
   position: fixed;
   inset: 0;
@@ -3440,6 +3441,11 @@ details.pile[open] {
 
 .pointers marker.block path {
   fill: var(--good);
+}
+
+/* What a question's picks so far would make (Parun.Web.Card.proposing). */
+.pointers .proposed {
+  stroke-dasharray: 6 6;
 }
 
 /* A tile flying to the zone chip it left for (page.js's fly), fixed where
@@ -3546,10 +3552,11 @@ details.pile[open] {
   color: var(--turn);
 }
 
-/* A crown on a line of text sits on its baseline: the legendary tile's
-   and the monarch's. */
+/* An icon on a line of text sits on its baseline: the legendary tile's
+   crown, the monarch's, and poison's droplet. */
 .card .legend .icon,
-.count.monarch .k .icon {
+.count.monarch .k .icon,
+.count.poison .k .icon {
   vertical-align: -0.125em;
 }
 
@@ -3668,6 +3675,13 @@ details.pile[open] {
 .pt.mixed {
   border-style: dashed;
   border-color: var(--text);
+}
+
+/* A noncreature permanent's printed numbers, which it has none of yet. */
+.pt.printed {
+  color: var(--muted);
+  font-weight: 600;
+  border-style: dotted;
 }
 
 /* Tapped: turned a little, its colours and text as they were, room made

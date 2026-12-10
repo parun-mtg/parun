@@ -42,12 +42,13 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
             DealDamage.excess = Nothing,
             DealDamage.tally = Nothing,
             DealDamage.damaged = Nothing,
-            DealDamage.excessTally = Nothing
+            DealDamage.excessTally = Nothing,
+            DealDamage.unpreventable = False
           }
       )
       " {\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}]} "
   -- CR 120.2b's dealer, CR 120.4a's excess destination, the tally of what was
-  -- dealt and the objects it reached, the keys a card writes only when its sentence says them -- over the
+  -- dealt and the objects it reached, CR 615.12's unpreventable, the keys a card writes only when its sentence says them -- over the
   -- SEVERAL clauses one instruction may name, which CR 608.2f deals as one
   -- batch, and whose amounts may differ (Char).
   Spec.it s "MkDealDamage, two clauses at different amounts plus every optional key" $
@@ -71,10 +72,11 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
             DealDamage.excess = Just ExcessDestination.ToRecipientController,
             DealDamage.tally = Just (SlotName.MkSlotName (Text.pack "dealt")),
             DealDamage.damaged = Just (SlotName.MkSlotName (Text.pack "hit")),
-            DealDamage.excessTally = Just (SlotName.MkSlotName (Text.pack "over"))
+            DealDamage.excessTally = Just (SlotName.MkSlotName (Text.pack "over")),
+            DealDamage.unpreventable = True
           }
       )
-      " {\"parts\":[{\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":3}},{\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":2}}],\"dealer\":\"dealer\",\"excess\":\"ToRecipientController\",\"tally\":\"dealt\",\"damaged\":\"hit\",\"excessTally\":\"over\"} "
+      " {\"parts\":[{\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":3}},{\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":2}}],\"dealer\":\"dealer\",\"excess\":\"ToRecipientController\",\"tally\":\"dealt\",\"damaged\":\"hit\",\"excessTally\":\"over\",\"unpreventable\":true} "
   -- CR 608.2h's sweep of dealers, each bound under the dealer slot's name
   -- (Judgment of Alexander).
   Spec.it s "MkDealDamage, a sweep of dealers" $
@@ -93,7 +95,8 @@ spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
             DealDamage.excess = Nothing,
             DealDamage.tally = Nothing,
             DealDamage.damaged = Nothing,
-            DealDamage.excessTally = Nothing
+            DealDamage.excessTally = Nothing,
+            DealDamage.unpreventable = False
           }
       )
       " {\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}],\"dealer\":\"dealer\",\"dealers\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}}} "

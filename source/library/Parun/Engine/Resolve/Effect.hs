@@ -285,12 +285,12 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice = 
     let uncast = filter (\x -> Set.member x (GameState.outsideCopies g)) copyIds
      in g {GameState.objects = foldr Map.delete (GameState.objects g) uncast, GameState.outsideCopies = foldr Set.delete (GameState.outsideCopies g) uncast}
 
--- CR 118.12 on an instruction's own gate (Parun.Types.OfferNamedCopy's
--- payGate), offered once the copies are made: payGatePaid's offer and payment,
--- under PayOffer.ForCopies, and whether its branch selects anybody.
-copyGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> Game.Type.Game Bool
-copyGatePaid runSubgame resolving source controller legal gate = do
-  asked <- payGatePaid runSubgame resolving source controller PayOffer.ForCopies legal Nothing Set.empty gate
+-- CR 118.12 on an instruction's own gate (Parun.Types.OfferNamedCopy's and
+-- Parun.Types.Repeat's payGate): payGatePaid's offer and payment, under the
+-- offer given, and whether its branch selects anybody.
+instructionGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> Game.Type.Game Bool
+instructionGatePaid runSubgame resolving source controller offer legal gate = do
+  asked <- payGatePaid runSubgame resolving source controller offer legal Nothing Set.empty gate
   pure (not (Set.null (Common.branchSelects (PayGate.branch gate) asked)))
 
 -- One round of the offer above: CR 608.2d's choice among the cards `named`
@@ -695,7 +695,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.PutSticker payload -> Zones.putSticker resolving source controller legal chosen payload
   Effect.Shuffle payload -> Zones.shuffle resolving source controller legal payload
   Effect.OfferCast payload -> Zones.offerCastArm offerCast runSubgame resolving source controller legal chosen payload
-  Effect.OfferNamedCopy payload -> Zones.offerNamedCopy (offerOutsideCopy runSubgame resolving) (copyGatePaid runSubgame resolving source controller legal) resolving source controller legal payload
+  Effect.OfferNamedCopy payload -> Zones.offerNamedCopy (offerOutsideCopy runSubgame resolving) (instructionGatePaid runSubgame resolving source controller PayOffer.ForCopies legal) resolving source controller legal payload
   Effect.OfferNotedCopy payload -> Zones.offerNotedCopy (offerOutsideCopy runSubgame resolving) resolving source controller legal payload
   Effect.GrantPlayFromExile payload -> Zones.grantPlayFromExile resolving source controller legal payload
   Effect.GrantCopyCast payload -> Zones.grantCopyCast resolving source controller legal payload
@@ -706,7 +706,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Heal payload -> Zones.healArm resolving source controller legal payload
   Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) applyEffectWith loopOffers runSubgame resolving source controller legal chosen payload
   Effect.ForEachNumber payload -> Zones.forEachNumber applyLoopBody runSubgame resolving source controller legal chosen payload
-  Effect.Repeat payload -> Zones.repeatArm applyLoopBody runSubgame resolving source controller legal chosen payload
+  Effect.Repeat payload -> Zones.repeatArm applyLoopBody (instructionGatePaid runSubgame resolving source controller PayOffer.ToRepeat legal) runSubgame resolving source controller legal chosen payload
   Effect.RepeatIf payload -> Zones.repeatIf applyLoopBody runSubgame resolving source controller legal chosen payload
   Effect.Discover payload -> Zones.discover applyLoopBody runSubgame resolving source controller legal chosen payload
   Effect.Draw payload -> Zones.draw (settleWith runSubgame) resolving source controller legal payload

@@ -164,7 +164,7 @@ import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Zone as Zone
 
 dealDamage :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> DealDamage.DealDamage -> Game.Type.Game ()
-dealDamage runPreventionRiders settleWith runSubgame resolving source controller legal (DealDamage.MkDealDamage parts dealer sweep excess mTally mDamaged mExcessTally) = do
+dealDamage runPreventionRiders settleWith runSubgame resolving source controller legal (DealDamage.MkDealDamage parts dealer sweep excess mTally mDamaged mExcessTally unpreventable) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       -- CR 120.1a: damage only to a battle, creature, or planeswalker, so every
@@ -228,7 +228,9 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
             recipient <- recipientsOf (DamagePart.ref part)
             Just n <- [amountFor context (DamagePart.quantity part) recipient]
             Monad.guard (n > 0)
-            pure (Event.damageEvent gs DamageKind.Noncombat dealt recipient (Integer.toNaturalSaturating n))
+            -- CR 615.12's "the damage can't be prevented" rides each event,
+            -- so it outlives no event this instruction deals.
+            pure (Event.damageEvent gs DamageKind.Noncombat dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable}
         events = Replacement.oneEventPerRecipient aimed
         -- CR 120.4a, and BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state every amount was read against.

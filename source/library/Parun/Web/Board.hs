@@ -239,7 +239,7 @@ stackItem naming marks texts board o =
    in Element.el
         "button"
         (["stack-item", Card.colour o] <> Card.marks cue)
-        ([Element.attr "type" (Text.pack "button"), Element.on "click" (Card.tap cue)] <> Card.peeking cue <> Card.objectData board o)
+        ([Element.attr "type" (Text.pack "button"), Element.on "click" (Card.tap cue)] <> Card.peeking cue <> Card.objectData board o <> Card.proposing cue)
         ( foldMap (pure . Art.art) (Card.artName board o)
             <> [ Element.el "span" ["who"] [] [Element.text whose],
                  Element.el "span" ["name"] [] [Element.text (Wording.nameOf board o)]
@@ -398,7 +398,11 @@ seatHead naming marks board own s =
                      Monad.guard (SeatView.completedDungeons s > 0)
                      [chip "dungeons" "Dungeons" (show (SeatView.completedDungeons s)) "Dungeons completed (CR 309.7)"]
                  )
-              <> fmap (\(kind, n) -> chip (if kind == PlayerCounterKind.Poison then "poison" else "player-counter") (capitalized (counterWord kind)) (show n) (counterWord kind <> " counters")) (filter (\(_, n) -> n > 0) (Map.toList (SeatView.counters s)))
+              <> fmap (\(kind, n) -> counterChip kind (capitalized (counterWord kind)) (show n) (counterWord kind <> " counters")) (filter (\(_, n) -> n > 0) (Map.toList (SeatView.counters s)))
+          -- Poison counters (CR 122.1f) by a droplet, as the monarch by a crown.
+          counterChip kind word = case kind of
+            PlayerCounterKind.Poison -> chipWith [] "poison" [Icon.icon [] Icon.MkPoison, Element.string (" " <> word)]
+            _ -> chip "player-counter" word
           -- CR 102.1 / 117.1: whose turn it is and who holds priority.
           holding =
             (Monad.guard ((PlayerView.active board == pid) && PlayerView.begun board) *> [chip "turn" (if own then "Your turn" else "Their turn") "" "Whose turn it is: the active player (CR 102.1)"])

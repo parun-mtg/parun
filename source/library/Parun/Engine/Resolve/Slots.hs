@@ -1135,7 +1135,7 @@ effectPlayerRefs effect = case effect of
   Effect.MakeWarped {} -> []
   Effect.ForEach loop -> Maybe.maybeToList (ForEach.startingWith loop)
   Effect.ForEachNumber {} -> []
-  Effect.Repeat (Repeat.MkRepeat again _ _ otherChooser _) -> case again of
+  Effect.Repeat (Repeat.MkRepeat again _ _ otherChooser _ _) -> case again of
     Again.AskPlayer chooser -> chooser : Maybe.maybeToList otherChooser
     Again.MoreTimes _ -> Maybe.maybeToList otherChooser
   Effect.RepeatIf {} -> []
@@ -1251,7 +1251,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- excess damage (CR 120.4a, 120.10). Its dealer stays one object, so
   -- Parun.AbilitySlotLintSpec's "every slot that may take more than one target
   -- is read where a set fits" refuses a plural dealer slot there.
-  Effect.DealDamage (DealDamage.MkDealDamage parts dealer sweep excess _ _ excessTally) ->
+  Effect.DealDamage (DealDamage.MkDealDamage parts dealer sweep excess _ _ excessTally _) ->
     let amounts = joinSlots (fmap (quantitySlots . DamagePart.quantity) (Foldable.toList parts))
      in case dealer of
           Just slot | Maybe.isJust sweep -> Map.delete slot amounts
@@ -1669,7 +1669,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- Binding.chosenForOthers is the loop's definition as its member is.
   Effect.ForEach (ForEach.MkForEach _ _ slot body _ gate _) -> joinTwo (maybe Map.empty payGateSlots gate) (sequenceSlots (Set.fromList [slot, Binding.chosenForOthers]) (Foldable.toList body))
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo slot body) -> joinTwo (quantitySlots upTo) (sequenceSlots (Set.singleton slot) (Foldable.toList body))
-  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain) -> joinSlots (foldMap quantitySlots (moreTimes again) : maybe Map.empty conditionSlots gate : fmap slotsOf (Foldable.toList (body <> ifAgain)))
+  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate) -> joinSlots (foldMap quantitySlots (moreTimes again) : maybe Map.empty conditionSlots gate : maybe Map.empty payGateSlots payGate : fmap slotsOf (Foldable.toList (body <> ifAgain)))
   -- What the process and the "if" read, and the condition itself: a read of
   -- what the process bound, which boundSlots below defines.
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> joinSlots (conditionSlots condition : fmap slotsOf (Foldable.toList (process <> ifHolds)))
@@ -1948,6 +1948,7 @@ turnUpRewriteReads rewrite = case rewrite of
   TurnUpRewrite.WithCounters counters -> ([], Map.elems (WithCounters.counters counters))
   TurnUpRewrite.MayAttachTo filter_ -> ([filter_], [])
   TurnUpRewrite.AsCopy asCopy -> asCopyReads asCopy
+  TurnUpRewrite.ChoiceOf _ -> ([], [])
 
 -- What a copy rewrite reads, on either event class: the eligible filter, its
 -- amount, each clause's CR 707.9f condition and CR 707.9e counters, and a
@@ -2307,7 +2308,7 @@ slotsAreExhaustive effect = all (all Quantity.slotsAreExhaustive . objectRefQuan
 -- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
 ownSlotsAreExhaustive :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 ownSlotsAreExhaustive effect = case effect of
-  Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _) -> all (Quantity.slotsAreExhaustive . DamagePart.quantity) parts
+  Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _) -> all (Quantity.slotsAreExhaustive . DamagePart.quantity) parts
   Effect.Fight {} -> True
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification _ _) ->
     durationSlotsAreExhaustive duration
@@ -2563,7 +2564,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- nested in the DEPTH is one slotsOf cannot see.
   Effect.ForEach (ForEach.MkForEach _ _ _ body _ gate _) -> all slotsAreExhaustive body && all (\g -> all Quantity.slotsAreExhaustive (PayGate.perEach g) && all Quantity.slotsAreExhaustive (PayGate.x g)) gate
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo _ body) -> Quantity.slotsAreExhaustive upTo && all slotsAreExhaustive body
-  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain) -> all Quantity.slotsAreExhaustive (moreTimes again) && all conditionSlotsAreExhaustive gate && all slotsAreExhaustive (body <> ifAgain)
+  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate) -> all Quantity.slotsAreExhaustive (moreTimes again) && all conditionSlotsAreExhaustive gate && all slotsAreExhaustive (body <> ifAgain) && all (\g -> all Quantity.slotsAreExhaustive (PayGate.perEach g) && all Quantity.slotsAreExhaustive (PayGate.x g)) payGate
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> conditionSlotsAreExhaustive condition && all slotsAreExhaustive (process <> ifHolds)
   Effect.Heal _ -> True
   Effect.ChooseNewTargets _ -> True
@@ -2635,7 +2636,7 @@ hasRead wanted =
       -- effectHasRead's half that is not an ObjectRef's: this opcode's own fields,
       -- and its nested effects through the recursion back into hasRead.
       effectOwnHasRead effect = case effect of
-        Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _) -> any (Quantity.hasRead wanted . DamagePart.quantity) parts
+        Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _) -> any (Quantity.hasRead wanted . DamagePart.quantity) parts
         Effect.Fight {} -> False
         -- Untamed Might's "+X/+X" sits inside the Modification, not on the effect.
         Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ modification _ _) -> any (Quantity.hasRead wanted) (Projection.quantitiesOf modification)
@@ -2858,7 +2859,7 @@ hasRead wanted =
         -- CR 608.2f's body is an effect list like any other, so an X inside it counts.
         Effect.ForEach (ForEach.MkForEach _ _ _ body _ _ _) -> hasRead wanted (Foldable.toList body)
         Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo _ body) -> Quantity.hasRead wanted upTo || hasRead wanted (Foldable.toList body)
-        Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain) -> any (Quantity.hasRead wanted) (moreTimes again) || any (conditionHasRead wanted) gate || hasRead wanted (Foldable.toList (body <> ifAgain))
+        Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain _) -> any (Quantity.hasRead wanted) (moreTimes again) || any (conditionHasRead wanted) gate || hasRead wanted (Foldable.toList (body <> ifAgain))
         Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> conditionHasRead wanted condition || hasRead wanted (Foldable.toList (process <> ifHolds))
         Effect.Heal _ -> False
         Effect.ChooseNewTargets _ -> False
@@ -2953,7 +2954,7 @@ boundSlots effect = case effect of
   -- Soul's "the damage dealt this way" (Parun.Types.DealDamage.tally), and the
   -- objects it reached, for Incinerate's "a creature dealt damage this way", and
   -- CR 120.10's excess, for Goblin Negotiation's "excess damage dealt this way".
-  Effect.DealDamage (DealDamage.MkDealDamage _ _ _ _ mTally mDamaged mExcessTally) -> foldMap Set.singleton mTally <> foldMap Set.singleton mDamaged <> foldMap Set.singleton mExcessTally
+  Effect.DealDamage (DealDamage.MkDealDamage _ _ _ _ mTally mDamaged mExcessTally _) -> foldMap Set.singleton mTally <> foldMap Set.singleton mDamaged <> foldMap Set.singleton mExcessTally
   -- CR 120.10's excess again, The Last Agni Kai's "is dealt excess damage this
   -- way".
   Effect.Fight (Fight.MkFight _ _ _ mExcessTally _) -> foldMap Set.singleton mExcessTally
@@ -3176,7 +3177,7 @@ boundSlots effect = case effect of
   -- (Parun.Engine.Resolve.Arms.Zones's arm).
   Effect.ForEach (ForEach.MkForEach _ _ slot body _ _ _) -> Set.insert slot (foldMap boundSlots body)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ slot body) -> Set.insert slot (foldMap boundSlots body)
-  Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain) -> foldMap boundSlots (body <> ifAgain)
+  Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _) -> foldMap boundSlots (body <> ifAgain)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> foldMap boundSlots (process <> ifHolds)
   Effect.Heal _ -> Set.empty
   Effect.ChooseNewTargets _ -> Set.empty

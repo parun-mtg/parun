@@ -2710,9 +2710,8 @@ readsApplier re = case re of
   ReplacementEffect.TokenR r -> any computedScaling (TokenR.scaling r) || TokenR.optional r || copiesPermanent r
   -- CR 702.37b via CR 614.1e: the counter kind and count are the effect's own
   -- fields and they land on the object the event already named, which is
-  -- WithCounters' answer one event class over. The inner sum is cased so a
-  -- second TurnUpRewrite -- CR 208.2b's power-and-toughness setter -- has to be
-  -- decided here rather than inheriting this answer.
+  -- WithCounters' answer one event class over. The inner sum is cased so each
+  -- TurnUpRewrite is decided here rather than inheriting this answer.
   ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.WithCounters {})) -> False
   -- CR 303.4k: "the AURA's controller" makes the choice, and the Aura is the
   -- object the event already named -- so the player asked is read off the event
@@ -2723,6 +2722,9 @@ readsApplier re = case re of
   -- CR 707.4 / 109.5: the EntryR AsCopy arm's answer on the other event class --
   -- the chooser is the turning permanent's controller, read off the event.
   ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy _)) -> False
+  -- The EntryR ChoiceOf arm's answer on the other event class: the chooser is
+  -- the turning permanent's controller, and the options ride the effect.
+  ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.ChoiceOf _)) -> False
   -- The same answer for an attaching permanent: the chooser is its controller,
   -- read off the event.
   ReplacementEffect.AttachR (AttachR.MkAttachR _ (AttachRewrite.AsCopy _)) -> False
@@ -4453,6 +4455,9 @@ printedDestination gs candidate filter_ =
 -- won't be reduced by damage that can't be prevented"). The application's
 -- ADDITIONAL effect still happens, in Parun.Engine.Event.Step.applyInertly.
 --
+-- An event can carry the fact itself (DamageEvent.unpreventable), Volcano
+-- Hellion's "the damage can't be prevented" said of one instruction's damage.
+--
 -- Asked per EVENT, because that is what the rule's own subject is and what the
 -- printed clauses narrow: Spider-Punk's sentence admits every event, and
 -- Excruciator's admits only the ones its own 7/7 is the source of, on the same
@@ -4470,12 +4475,12 @@ printedDestination gs candidate filter_ =
 --
 -- CR 109.5's "you" for one of these patterns is the controller of the ability's
 -- own source (Questing Beast's "creatures you control"), derived here rather than
--- carried: unlike a floating shield row, both of CR 615.12's carriers name a
+-- carried: unlike a floating shield row, both carriers of such a pattern name a
 -- source to derive it from -- the printed static ability's permanent, and the
 -- object a CR 611.2c stored effect resolved off (Lava Burst's own spell, still on
 -- the stack while the damage it deals is proposed).
 preventable :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> DamageEvent.DamageEvent -> Bool
-preventable viewOf gs de = not (any (\(src, pat) -> matchesDamagePattern viewOf gs (patternContext gs src) pat de) (PlayerEffect.unpreventable gs))
+preventable viewOf gs de = not (DamageEvent.unpreventable de) && not (any (\(src, pat) -> matchesDamagePattern viewOf gs (patternContext gs src) pat de) (PlayerEffect.unpreventable gs))
 
 -- CR 120.3 / 613.11: the keywords this damage event is dealt as though its source
 -- had (Phyrexian Unlife), `preventable`'s reading of a pattern in its source's

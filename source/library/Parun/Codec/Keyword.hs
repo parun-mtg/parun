@@ -13,6 +13,7 @@ import qualified Parun.Codec.Craft as Craft
 import qualified Parun.Codec.Crew as Crew
 import qualified Parun.Codec.Cycling as Cycling
 import qualified Parun.Codec.Devour as Devour
+import qualified Parun.Codec.Echo as Echo
 import qualified Parun.Codec.Emerge as Emerge
 import qualified Parun.Codec.Equip as Equip
 import qualified Parun.Codec.Filter as Filter
@@ -78,7 +79,7 @@ codec =
       Arm.payload "BandsWithOther" (Filter.codec codec) Keyword.BandsWithOther (\x -> case x of Keyword.BandsWithOther y -> Just y; _ -> Nothing),
       Arm.payload "Rampage" Common.natural Keyword.Rampage (\x -> case x of Keyword.Rampage y -> Just y; _ -> Nothing),
       Arm.payload "CumulativeUpkeep" (Cost.codec codec) Keyword.CumulativeUpkeep (\x -> case x of Keyword.CumulativeUpkeep y -> Just y; _ -> Nothing),
-      Arm.payload "Echo" (Cost.codec codec) Keyword.Echo (\x -> case x of Keyword.Echo y -> Just y; _ -> Nothing),
+      Arm.payload "Echo" (Echo.codec codec) Keyword.Echo (\x -> case x of Keyword.Echo y -> Just y; _ -> Nothing),
       Arm.nullary "Flanking" Keyword.Flanking,
       Arm.nullary "Phasing" Keyword.Phasing,
       Arm.payload "Buyback" (Cost.codec codec) Keyword.Buyback (\x -> case x of Keyword.Buyback y -> Just y; _ -> Nothing),

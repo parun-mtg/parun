@@ -8,19 +8,21 @@
         {
           "type": "Echo",
           "value": {
-            "mana": [
-              {
-                "type": "Generic",
-                "value": 2
-              },
-              {
-                "type": "OfType",
-                "value": {
-                  "type": "Colored",
-                  "value": "Green"
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                },
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "Green"
+                  }
                 }
-              }
-            ]
+              ]
+            }
           }
         }
       ],

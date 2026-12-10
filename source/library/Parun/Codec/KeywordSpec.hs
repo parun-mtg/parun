@@ -24,6 +24,7 @@ import qualified Parun.Types.Crew as Crew
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.Devour as Devour
 import qualified Parun.Types.DevourCount as DevourCount
+import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
@@ -1094,18 +1095,18 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (upkeep 1)
       " {\"type\":\"CumulativeUpkeep\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
     Spec.assertBool s (Codec.encode Keyword.codec (upkeep 2) /= Codec.encode Keyword.codec (Keyword.Ward (Ward.MkWard (NonEmpty.singleton (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) Nothing))) "and is not ward"
-  -- CR 702.30a's payload is a Cost too, and the tag must not collide with the
+  -- CR 702.30a's payload carries a Cost too, and the tag must not collide with the
   -- upkeep cost above: what a permanent owes at the first upkeep after it came
   -- under your control is not what it owes at every upkeep thereafter. No arm of
   -- the keyword codec is forced by the compiler, only its tag, so this is the
   -- round trip that would catch a missing one.
   Spec.it s "Echo carries its cost, and is not CumulativeUpkeep" $ do
-    let echo n = Keyword.Echo (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
+    let echo n = Keyword.Echo (Echo.MkEcho (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) Nothing)
     Common.assertCodec
       s
       Keyword.codec
       (echo 1)
-      " {\"type\":\"Echo\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+      " {\"type\":\"Echo\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}}} "
     Spec.assertBool s (Codec.encode Keyword.codec (echo 2) /= Codec.encode Keyword.codec (Keyword.CumulativeUpkeep (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []))) "and is not cumulative upkeep"
   -- CR 702.130a's N rides the constructor the same way, and must not share a tag
   -- with the other payloaded keywords either.

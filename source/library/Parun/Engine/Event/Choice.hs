@@ -1,7 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- The choices an object's controller makes as it enters, transforms or is set
--- in motion (CR 614.1c, 614.12), and CR 607.2's announced word.
+-- The choices an object's controller makes as it enters, is turned face up,
+-- transforms or is set in motion (CR 614.1c, 614.1e, 614.12), and CR 607.2's
+-- announced word.
 module Parun.Engine.Event.Choice where
 
 import qualified Control.Monad as Monad
@@ -37,6 +38,7 @@ import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
+import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -90,6 +92,36 @@ chooseQualityAs candidate quality oid = do
   Foldable.for_ (Projection.controllerOf oid gs) $ \controller ->
     announce controller oid =<< chooseQuality quality controller Nothing (Game.acquisitionOf oid gs) oid
   Replacement.consume (ReplacementCandidate.identity candidate)
+
+-- CR 208.2b / 614.1c / 614.1e: an "as this enters" (Primal Plasma) or "as this
+-- is turned face up" (Aquamorph Entity) choice of shape, made by the object's
+-- controller and stamped into its COPIABLE snapshot
+-- (Replacement.applyEntryOption, CR 707.2).
+chooseEntryOptionAs :: ReplacementCandidate.ReplacementCandidate -> [EntryOption.EntryOption] -> ObjectId.ObjectId -> Game.Type.Game ()
+chooseEntryOptionAs candidate options oid = do
+  gs <- State.get
+  case options of
+    -- Malformed card data: a choice with nothing to choose from. No-op rather
+    -- than a partial function, but still consumed -- a floating one-shot must
+    -- not survive to apply again.
+    [] -> Replacement.consume (ReplacementCandidate.identity candidate)
+    first : rest -> do
+      picked <-
+        if null rest
+          then -- One option is not a choice; where the rules leave nothing to
+          -- ask, don't prompt.
+            pure first
+          else case Projection.controllerOf oid gs of
+            -- Unreachable: the object is on the battlefield (an entering one
+            -- is materialized before the loop runs), so controllerOf falls
+            -- back to its owner. Defensive: make no unprompted choice.
+            Nothing -> pure first
+            Just controller -> do
+              let decider = Decide.deciderFor controller gs
+              answer <- Game.choose (Prompt.ChooseEntryOption decider controller oid options)
+              pure (Replacement.at options answer first)
+      Replacement.consume (ReplacementCandidate.identity candidate)
+      State.modify' (Replacement.applyEntryOption oid picked)
 
 -- CR 614.1c / 607.2d / 608.2d: `chooser` chooses `quality` for `oid`, written
 -- to it under `acquisition` and NOT to the copiable snapshot, replacing any
