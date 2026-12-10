@@ -39,6 +39,7 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -134,6 +135,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 
 deckSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -1016,6 +1018,19 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
     Spec.assertEqWith s "bob's creature, which nothing took, is untouched" (Set.member bystanderId (GameState.battlefield after)) True
     Spec.assertEqWith s "CR 730.4a: a GameEvent.LeftTheGame names it in the main game's log" leftEvents [elfId]
     Spec.assertEqWith s "CR 608.2h: its last known information is filed under the id it had" (Map.member elfId (Snapshots.lastKnown (GameState.snapshots after))) True
+
+  -- CR 400.2: a card the subgame took out of alice's hand left the main game
+  -- unseen by bob, while one off the battlefield left in the open.
+  Spec.it s "CR 400.2 / 730.4a: a card the subgame took from a hand leaves the main game unseen" $ do
+    elf <- S.printingOf s registry "Arbor Elf"
+    let (heldId, g1) = S.addObjectIn Zone.Hand elf S.alice (Setup.emptyGame S.bothPlayers)
+        (fieldId, parent) = S.addPermanent elf S.alice g1
+        sub0 = Setup.subgameStateFrom S.alice parent
+        crossedSub = Foldable.foldl' (\g oid -> snd (Event.bringInFrom (Event.arrivalOf OutsideDestination.Hand) S.alice oid g)) sub0 [heldId, fieldId]
+        after = Setup.applyCrossings crossedSub parent
+        seenBy pid = Set.fromList (do logged <- Foldable.toList (TurnRegisters.events (GameState.turn after)); GameEvent.LeftTheGame l <- [LoggedEvent.event logged]; Monad.guard (Visibility.witnessed pid logged == Visibility.Type.Visible); pure (LeftTheGame.object l))
+    Spec.assertEqWith s "the control: both crossed" (Foldable.toList (GameState.broughtIn crossedSub)) [heldId, fieldId]
+    Spec.assertEqWith s "CR 400.2: bob witnesses only the permanent's departure" (seenBy S.bob) (Set.singleton fieldId)
 
   -- CR 730.4a: "abilities in the main game that trigger on objects leaving a
   -- main-game zone will trigger, but they won't be put onto the stack until the

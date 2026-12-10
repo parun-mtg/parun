@@ -21,8 +21,9 @@ spec s = Spec.describe s "Parun.Codec.LeftTheGame" $ do
       ( LeftTheGame.MkLeftTheGame
           { LeftTheGame.object = ObjectId.MkObjectId 7,
             LeftTheGame.from = Zone.Graveyard,
-            LeftTheGame.cause = GameExit.IntoSubgame
+            LeftTheGame.cause = GameExit.IntoSubgame,
+            LeftTheGame.revealed = True
           }
       )
-      " {\"object\":7,\"from\":\"Graveyard\",\"cause\":\"IntoSubgame\"} "
+      " {\"object\":7,\"from\":\"Graveyard\",\"cause\":\"IntoSubgame\",\"revealed\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s LeftTheGame.codec

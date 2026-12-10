@@ -626,8 +626,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame (ObjectId.MkObjectId 7) Zone.Battlefield GameExit.OwnerLeft))
-      " {\"type\":\"LeftTheGame\",\"value\":{\"object\":7,\"from\":\"Battlefield\",\"cause\":\"OwnerLeft\"}} "
+      (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame (ObjectId.MkObjectId 7) Zone.Battlefield GameExit.OwnerLeft True))
+      " {\"type\":\"LeftTheGame\",\"value\":{\"object\":7,\"from\":\"Battlefield\",\"cause\":\"OwnerLeft\",\"revealed\":true}} "
   -- CR 702.26n. The new object in exile.
   Spec.it s "ArrivedUnseen" $
     Common.assertCodec

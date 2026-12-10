@@ -1201,7 +1201,7 @@ snapshotView viewOf context gs shape event = case event of
   -- main-game zone: this event answers MovedFrom the zone it records and nothing
   -- else, read off the CR 608.2h record filed under its id, where it left that
   -- zone (Game.leftItsZone).
-  GameEvent.LeftTheGame l@(LeftTheGame.MkLeftTheGame oid from _) -> case shape of
+  GameEvent.LeftTheGame l@(LeftTheGame.MkLeftTheGame oid from _ _) -> case shape of
     EventShape.MovedFrom zone | zone == from, Game.leftItsZone l -> fmap (lastKnownView viewOf oid gs) (Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)))
     _ -> Nothing
   GameEvent.PlayerActed _ -> Nothing

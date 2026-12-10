@@ -249,6 +249,12 @@ leavingReveals asOf oid =
         revealedOn cause (Object.owner obj) oid asOf
    in Maybe.maybeToList whole <> componentReveals asOf oid
 
+-- | CR 400.2: whether every player could see an object as it left the game,
+-- read off `asOf`: seen by all there, or revealed as it went (leavingReveals).
+-- Parun.Types.LeftTheGame's `revealed`.
+leavingSeen :: GameState.GameState -> ObjectId.ObjectId -> Bool
+leavingSeen asOf oid = Visibility.seenByEveryone oid asOf || not (null (leavingReveals asOf oid))
+
 -- | CR 708.9: "a face-down component of a merged permanent", revealed by its
 -- owner as the permanent leaves the battlefield, as its owner leaves the game,
 -- or as the game ends, read off `asOf`: one reveal per face-down component of a

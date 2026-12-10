@@ -357,7 +357,7 @@ objectsLeaveWith asOf pid gs =
           | Set.member oid (GameState.battlefield asOf) -> Just Zone.Battlefield
           | Object.zone obj /= Zone.Battlefield -> Just (Object.zone obj)
         _ -> Nothing
-      departures = Maybe.mapMaybe (\oid -> fmap (\zone -> GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid zone GameExit.OwnerLeft)) (leftFrom oid)) owned
+      departures = Maybe.mapMaybe (\oid -> fmap (\zone -> GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid zone GameExit.OwnerLeft (Event.leavingSeen asOf oid))) (leftFrom oid)) owned
       -- Every one read against `asOf`, the board BEFORE any player in the set
       -- left, rather than against the running state: rule 800.4a's first clause
       -- is one event for all of them, so a permanent's record must not read a

@@ -7,6 +7,7 @@ import qualified Parun.Codec.GameExit as GameExit
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 
@@ -17,4 +18,5 @@ codec = Fields.object $ do
   object <- Fields.required "object" ObjectId.codec LeftTheGame.object
   from <- Fields.required "from" Zone.codec LeftTheGame.from
   cause <- Fields.required "cause" GameExit.codec LeftTheGame.cause
-  pure LeftTheGame.MkLeftTheGame {LeftTheGame.object = object, LeftTheGame.from = from, LeftTheGame.cause = cause}
+  revealed <- Fields.required "revealed" Common.boolean LeftTheGame.revealed
+  pure LeftTheGame.MkLeftTheGame {LeftTheGame.object = object, LeftTheGame.from = from, LeftTheGame.cause = cause, LeftTheGame.revealed = revealed}
