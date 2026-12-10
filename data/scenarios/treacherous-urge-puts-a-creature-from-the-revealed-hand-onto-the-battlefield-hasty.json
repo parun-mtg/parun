@@ -121,7 +121,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.20e, 110.2a, 603.7: Treacherous Urge lets its caster put a creature card from the revealed hand onto the battlefield under their control with haste, sacrificed at the next end step",
+  "description": "CR 701.20a, 110.2a, 603.7: Treacherous Urge lets its caster put a creature card from the revealed hand onto the battlefield under their control with haste, sacrificed at the next end step",
   "timeline": [
     {
       "do": {

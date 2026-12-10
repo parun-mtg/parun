@@ -113,7 +113,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.9a, 701.20e: Venarian Glimmer's caster chooses a nonland card with mana value X or less from the revealed hand, and its owner discards it",
+  "description": "CR 701.9a, 701.20a: Venarian Glimmer's caster chooses a nonland card with mana value X or less from the revealed hand, and its owner discards it",
   "timeline": [
     {
       "do": {
