@@ -1155,7 +1155,7 @@ effectChildren c effect = case effect of
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
   Effect.MoveMana (MoveMana.MkMoveMana from to) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to)
-  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters subject named handSlot librarySlot differentIn exactly andOr top selection) ->
+  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr top selection) ->
     fmap
       Effect.Search
       ( Search.MkSearch
@@ -1169,6 +1169,7 @@ effectChildren c effect = case effect of
           <*> pure upTo
           <*> pure destination
           <*> fmap Map.fromList (traverse (\(kind, count) -> (,) <$> onCounterKind c kind <*> onQuantity c count) (Map.toList counters))
+          <*> traverse (onPlayer c) under
           <*> traverse (onSlot c) subject
           <*> traverse (onSlot c) named
           <*> traverse (onSlot c) handSlot

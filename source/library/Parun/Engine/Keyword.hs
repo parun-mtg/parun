@@ -1840,6 +1840,7 @@ cycling cost searchFor =
                 Search.upTo = False,
                 Search.destination = SearchDestination.RevealThenHand,
                 Search.counters = Map.empty,
+                Search.under = Nothing,
                 -- CR 702.29e's destination attaches nothing and its filter asks no
                 -- CR 701.3a question, so no object is fixed for one to be about.
                 Search.subject = Nothing,
@@ -2040,6 +2041,7 @@ searchForSameManaValue cost filter_ destination =
               Search.upTo = False,
               Search.destination = destination,
               Search.counters = Map.empty,
+              Search.under = Nothing,
               -- Neither destination attaches anything and neither filter asks a
               -- CR 701.3a question, so no object is fixed for one to be about.
               Search.subject = Nothing,
@@ -7785,6 +7787,7 @@ partnerWith name =
               Search.upTo = False,
               Search.destination = SearchDestination.RevealThenHand,
               Search.counters = Map.empty,
+              Search.under = Nothing,
               -- Nothing attaches and the filter asks no CR 701.3a question.
               Search.subject = Nothing,
               Search.slot = Nothing,

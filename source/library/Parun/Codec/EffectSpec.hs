@@ -418,6 +418,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               Search.upTo = False,
               Search.destination = SearchDestination.BattlefieldTapped,
               Search.counters = Map.empty,
+              Search.under = Nothing,
               Search.subject = Nothing,
               Search.slot = Nothing,
               Search.handSlot = Nothing,
