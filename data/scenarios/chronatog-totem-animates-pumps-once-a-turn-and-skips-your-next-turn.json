@@ -10,6 +10,11 @@
             "label": "totem"
           },
           {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "tapped": true
+          },
+          {
             "card": "Island",
             "label": "i1"
           },
@@ -199,9 +204,20 @@
       "step": "PrecombatMain",
       "turn": 3,
       "check": {
-        "Life": {
-          "player": "bob",
-          "life": 20
+        "Tapped": {
+          "object": "$bears",
+          "tapped": true
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 4,
+      "check": {
+        "Tapped": {
+          "object": "$bears",
+          "tapped": false
         }
       }
     }

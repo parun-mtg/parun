@@ -287,6 +287,32 @@
       "turn": 1,
       "check": {
         "Count": {
+          "card": "Lightning Bolt",
+          "count": 0,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Lightning Bolt",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "check": {
+        "Count": {
           "card": "Runeclaw Bear",
           "count": 1,
           "player": "alice",

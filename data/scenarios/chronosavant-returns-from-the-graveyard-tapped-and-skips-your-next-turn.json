@@ -174,9 +174,20 @@
       "step": "PrecombatMain",
       "turn": 3,
       "check": {
-        "Life": {
-          "player": "bob",
-          "life": 20
+        "Tapped": {
+          "object": "Chronosavant",
+          "tapped": true
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 4,
+      "check": {
+        "Tapped": {
+          "object": "Chronosavant",
+          "tapped": false
         }
       }
     }

@@ -86,6 +86,11 @@
             "card": "Runeclaw Bear",
             "label": "blocker",
             "ready": true
+          },
+          {
+            "card": "Prodigal Sorcerer",
+            "label": "pinger",
+            "ready": true
           }
         ],
         "library": [
@@ -191,6 +196,49 @@
           "$bears",
           "$giant"
         ]
+      }
+    },
+    {
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$pinger",
+          "targets": [
+            "$alice"
+          ]
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "check": {
+        "Life": {
+          "player": "alice",
+          "life": 20
+        }
       }
     },
     {
