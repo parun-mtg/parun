@@ -1740,6 +1740,26 @@ hatredSpec s registry =
               pure (XDecision.Announces (if variable == exiled then 2 else bound))
             _ -> pure (S.identityAnswer p)
       Spec.assertEqWith s "the count is asked first, bounded by the two black cards, then X, bounded at 4" (State.execState (Engine.runGame answer gs (S.cast S.alice marchId)) []) [(exiled, 2), (Binding.variableX, 4)]
+    -- Chorus of the Conclave's amount, asked ahead of Torgaar, Famine Incarnate's
+    -- X, is bounded at the X that pays least: ten Swamps, and three creatures
+    -- whose sacrifice takes {6} off {6}{B}{B}, leave eight. The amount is never
+    -- read as X, which Torgaar's reduction would count as sacrifices.
+    Spec.it s "CR 601.2b Chorus of the Conclave's amount is bounded past Torgaar's dearer least X" $ do
+      swamp <- S.printingOf s registry "Swamp"
+      piker <- S.printingOf s registry "Goblin Piker"
+      chorus <- S.printingOf s registry "Chorus of the Conclave"
+      torgaar <- S.printingOf s registry "Torgaar, Famine Incarnate"
+      let add printing = snd . S.addPermanent printing S.alice
+          (gs, torgaarId) = S.handOne torgaar (add chorus (add piker (add piker (S.landsInPlay swamp 10))))
+          paid = SlotName.MkSlotName (Text.pack "manaPaid")
+          answer :: Prompt.Prompt r -> State.State [(SlotName.SlotName, Natural.Natural)] r
+          answer p = case p of
+            Prompt.ChooseCost _ _ _ candidates _ _ | (candidate : _) <- filter (Cost.paysManaAmount paid . CandidateCost.cost) candidates -> pure candidate
+            Prompt.ChooseX _ _ _ variable _ bound -> do
+              State.modify' (<> [(variable, bound)])
+              pure (XDecision.Announces 0)
+            _ -> pure (S.identityAnswer p)
+      Spec.assertEqWith s "the amount is bounded at 8, then X at 3" (State.execState (Engine.runGame answer gs (S.cast S.alice torgaarId)) []) [(paid, 8), (Binding.variableX, 3)]
     -- CR 601.2b: a count of 0 exiles nothing, so CR 601.2h has nothing to ask,
     -- though a black card is in hand. Two Swamps pay {1}{B} at X = 1.
     Spec.it s "CR 601.2h March of Wretched Sorrow announcing no cards asks for none" $ do

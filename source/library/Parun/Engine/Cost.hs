@@ -2340,15 +2340,6 @@ substituteCounts counts cost =
 paysManaAmount :: SlotName.SlotName -> Cost.Cost Keyword.Type.Keyword -> Bool
 paysManaAmount slot = elem (CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced slot))) . Cost.components
 
--- The cost with each amount of mana announced under the slot made an {X} of
--- its mana part, so Parun.Engine.Cast.affordableX's climb measures the greatest
--- amount payable. Asked of a cost whose own X is already fixed.
-manaAmountAsX :: SlotName.SlotName -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
-manaAmountAsX slot cost =
-  let amount = CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced slot))
-      (paid, kept) = List.partition (== amount) (Cost.components cost)
-   in List.foldl' (\summed _ -> plus summed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Variable])) [])) cost {Cost.components = kept} paid
-
 -- CR 601.2f: the generic mana an amount of mana of any type is, once fixed;
 -- Nothing, CR 118.6's unpayable cost, while it is still to be announced.
 amountMana :: CostAmount.CostAmount -> Maybe ManaCost.ManaCost
