@@ -61,6 +61,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
@@ -107,7 +108,6 @@ import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -976,12 +976,12 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         yours = Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]
         removing n spread f = CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly n) (WhichCounters.OfKind CounterKind.PlusOnePlusOne) f spread)
     Spec.assertEq s (Just (Text.pack "Return Spark to its owner's hand: Draw a card.")) (costed [CostComponent.ReturnThis])
-    Spec.assertEq s (Just (Text.pack "{T}, Exile Spark: Draw a card.")) (costed [CostComponent.TapThis, CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield GraveyardCostDestination.Exile)])
-    Spec.assertEq s (Just (Text.pack "{T}, Put Spark on the bottom of its owner's library: Draw a card.")) (costed [CostComponent.TapThis, CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield GraveyardCostDestination.LibraryBottom)])
-    Spec.assertEq s (Just (Text.pack "Exile Spark from your graveyard: Draw a card.")) (costed [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)])
-    Spec.assertEq s (Just (Text.pack "Exile Spark from your hand: Draw a card.")) (costed [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Hand GraveyardCostDestination.Exile)])
+    Spec.assertEq s (Just (Text.pack "{T}, Exile Spark: Draw a card.")) (costed [CostComponent.TapThis, CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield CostDestination.Exile)])
+    Spec.assertEq s (Just (Text.pack "{T}, Put Spark on the bottom of its owner's library: Draw a card.")) (costed [CostComponent.TapThis, CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield CostDestination.LibraryBottom)])
+    Spec.assertEq s (Just (Text.pack "Exile Spark from your graveyard: Draw a card.")) (costed [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)])
+    Spec.assertEq s (Just (Text.pack "Exile Spark from your hand: Draw a card.")) (costed [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Hand CostDestination.Exile)])
     Spec.assertEq s (Just (Text.pack "Reveal Spark from your hand: Draw a card.")) (costed [CostComponent.RevealThis])
-    Spec.assertEq s (Just (Text.pack "Put Spark from your graveyard on the bottom of your library: Draw a card.")) (costed [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.LibraryBottom)])
+    Spec.assertEq s (Just (Text.pack "Put Spark from your graveyard on the bottom of your library: Draw a card.")) (costed [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.LibraryBottom)])
     Spec.assertEq s (Just (Text.pack "Pay {E}{E}: Draw a card.")) (costed [CostComponent.PayEnergy (CostAmount.Fixed 2)])
     Spec.assertEq s (Just (Text.pack "Pay Spark's mana cost: Draw a card.")) (costed [CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Itself)])
     Spec.assertEq s (Just (Text.pack "Pay enchanted creature's mana cost: Draw a card.")) (costed [CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host)])
@@ -1001,9 +1001,9 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Tap an untapped creature you control: Draw a card.")) (costed [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) untapped Nothing TapState.Tapped)])
     Spec.assertEq s (Just (Text.pack "Tap two untapped creatures you control that share a creature type: Draw a card.")) (costed [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 2) untapped (Just Trait.CreatureType) TapState.Tapped)])
     Spec.assertEq s (Just (Text.pack "Untap a tapped land an opponent controls: Draw a card.")) (costed [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) (Filter.And [Filter.IsTapped, Filter.HasCardType CardType.Land, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]) Nothing TapState.Untapped)])
-    Spec.assertEq s (Just (Text.pack "Exile seven other cards from your graveyard: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 7) (Filter.Not Filter.IsSource) GraveyardCostDestination.Exile (PlayerScope.Related PlayerRelation.You))])
-    Spec.assertEq s (Just (Text.pack "Exile an instant or sorcery card from your graveyard: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]) GraveyardCostDestination.Exile (PlayerScope.Related PlayerRelation.You))])
-    Spec.assertEq s (Just (Text.pack "Exile a creature card from your graveyard and pay its mana cost: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.HasCardType CardType.Creature) GraveyardCostDestination.Exile (PlayerScope.Related PlayerRelation.You)), CostComponent.PayManaCostOf ManaCostSource.OfMovedCard])
+    Spec.assertEq s (Just (Text.pack "Exile seven other cards from your graveyard: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 7) (Filter.Not Filter.IsSource) CostDestination.Exile (PlayerScope.Related PlayerRelation.You))])
+    Spec.assertEq s (Just (Text.pack "Exile an instant or sorcery card from your graveyard: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]) CostDestination.Exile (PlayerScope.Related PlayerRelation.You))])
+    Spec.assertEq s (Just (Text.pack "Exile a creature card from your graveyard and pay its mana cost: Draw a card.")) (costed [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.HasCardType CardType.Creature) CostDestination.Exile (PlayerScope.Related PlayerRelation.You)), CostComponent.PayManaCostOf ManaCostSource.OfMovedCard])
     Spec.assertEq s Nothing (costed [CostComponent.PayManaCostOf ManaCostSource.OfMovedCard])
 
   -- CR 705.1 / CR 705.2: "flip a coin", its outcome read by a later clause as
@@ -1174,7 +1174,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
 
   -- CR 701.23a: a search of your library for one card, and where it goes.
   Spec.it s "render prints a search of your library" $ do
-    let search f destination = Effect.Search (Search.MkSearch (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You) (Set.singleton Zone.Library) False (Just (Quantity.Literal 1)) f Seq.empty False destination Map.empty Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice)
+    let search f destination = Effect.Search (Search.MkSearch (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You) (Set.singleton Zone.Library) False (Just (Quantity.Literal 1)) f Seq.empty False destination Map.empty Nothing Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice)
         searching f destination = Oracle.abilities (spell [clause [search f destination]] [])
     Spec.assertEq s [[Text.pack "Search your library for a card, put that card into your hand, then shuffle.", Text.pack "Search your library for a card, put it into your hand, then shuffle."]] (searching (Filter.And []) SearchDestination.Hand)
     Spec.assertEq s [[Text.pack "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.", Text.pack "Search your library for an artifact or enchantment card, reveal it, then shuffle and put the card on top.", Text.pack "Search your library for an artifact or enchantment card, reveal it, then shuffle and put it on top.", Text.pack "Search your library for an artifact card or enchantment card, reveal it, then shuffle and put that card on top.", Text.pack "Search your library for an artifact card or enchantment card, reveal it, then shuffle and put the card on top.", Text.pack "Search your library for an artifact card or enchantment card, reveal it, then shuffle and put it on top.", Text.pack "Search your library for an artifact card or an enchantment card, reveal it, then shuffle and put that card on top.", Text.pack "Search your library for an artifact card or an enchantment card, reveal it, then shuffle and put the card on top.", Text.pack "Search your library for an artifact card or an enchantment card, reveal it, then shuffle and put it on top."]] (searching (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Enchantment]) SearchDestination.RevealThenTop)

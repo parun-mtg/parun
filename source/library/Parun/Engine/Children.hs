@@ -34,8 +34,8 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AloneUnless as AloneUnless
-import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationCost
 import qualified Parun.Types.AlternativeCost as AlternativeCost
+import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
@@ -363,6 +363,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MonarchTarget as MonarchTarget
 import qualified Parun.Types.Morph as Morph
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveMana as MoveMana
@@ -1156,7 +1157,7 @@ effectChildren c effect = case effect of
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
   Effect.MoveMana (MoveMana.MkMoveMana from to) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to)
-  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters subject named handSlot librarySlot differentIn exactly andOr top selection) ->
+  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr top selection) ->
     fmap
       Effect.Search
       ( Search.MkSearch
@@ -1170,6 +1171,7 @@ effectChildren c effect = case effect of
           <*> pure upTo
           <*> pure destination
           <*> fmap Map.fromList (traverse (\(kind, count) -> (,) <$> onCounterKind c kind <*> onQuantity c count) (Map.toList counters))
+          <*> traverse (onPlayer c) under
           <*> traverse (onSlot c) subject
           <*> traverse (onSlot c) named
           <*> traverse (onSlot c) handSlot
@@ -2284,7 +2286,7 @@ costComponentChildren c component = case component of
   CostComponent.CollectEvidence amount -> CostComponent.CollectEvidence <$> costAmountChildren c amount
   CostComponent.CollectEvidenceOfTargets -> pure component
   CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling threshold comparison fewest tally criterion zone) -> fmap CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling <$> costAmountChildren c threshold <*> pure comparison <*> pure fewest <*> cardTallyChildren c tally <*> costFilter c criterion <*> pure zone)
-  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand n criterion sharing) -> fmap CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure sharing)
+  CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand n criterion destination) -> fmap CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure destination)
   CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand n criterion sharing) -> fmap CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure sharing)
   CostComponent.Behold (Behold.MkBehold n criterion chosen zone) -> fmap CostComponent.Behold ((\f -> Behold.MkBehold n f chosen zone) <$> costFilter c criterion)
   CostComponent.BeholdAndExile criterion -> CostComponent.BeholdAndExile <$> costFilter c criterion
@@ -2400,8 +2402,8 @@ playerEffectChildren c effect = case effect of
   -- CR 601.3's limit counts the turn's casts.
   PlayerEffect.CantCastMoreThan criterion limit counted -> PlayerEffect.CantCastMoreThan <$> playerFilter c criterion <*> pure limit <*> pure counted <* playerLooksBack c HistoryRead.Casts
   PlayerEffect.ModifyCost modifier -> PlayerEffect.ModifyCost <$> costModifierChildren c modifier
-  PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost grantedBy criterion onlyFirst cost) ->
-    fmap PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost <$> playerDesignator c grantedBy <*> playerFilter c criterion <*> traverse (onlyFirstChildren c HistoryRead.Activations) onlyFirst <*> playerCost c cost)
+  PlayerEffect.AlternativeKeywordCost (AlternativeKeywordCost.MkAlternativeKeywordCost grantedBy criterion onlyFirst cost) ->
+    fmap PlayerEffect.AlternativeKeywordCost (AlternativeKeywordCost.MkAlternativeKeywordCost <$> playerDesignator c grantedBy <*> playerFilter c criterion <*> traverse (onlyFirstChildren c HistoryRead.Activations) onlyFirst <*> playerCost c cost)
   PlayerEffect.PlayAdditionalLands allowance ->
     PlayerEffect.PlayAdditionalLands <$> case allowance of
       LandAllowance.Additional extra -> LandAllowance.Additional <$> playerQuantity c extra
@@ -2539,7 +2541,7 @@ costChangeChildren :: (Applicative f) => PlayerEffectChildren f -> CostChange.Co
 costChangeChildren c change = case change of
   CostChange.Increase _ -> pure change
   CostChange.Reduce reduction -> CostChange.Reduce <$> appliedReductionChildren c reduction
-  CostChange.Add (CostAddition.MkCostAddition components scale optional) -> fmap CostChange.Add (CostAddition.MkCostAddition <$> traverse (playerCostComponent c) components <*> costScaleChildren c scale <*> traverse (appliedReductionChildren c) optional)
+  CostChange.Add (CostAddition.MkCostAddition components scale optional entersWith) -> fmap CostChange.Add (CostAddition.MkCostAddition <$> traverse (playerCostComponent c) components <*> costScaleChildren c scale <*> traverse (appliedReductionChildren c) optional <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith)
 
 -- | A reduction's confinement names mana (Defiler of Dreams' "blue mana");
 -- its amount is symbols, which no text change reaches (CR 612.2).

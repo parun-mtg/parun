@@ -430,7 +430,7 @@ data Prompt r where
   -- | CR 608.2d: which card of their own hand a Parun.Types.ObjectRef.ChosenCardInHand
   -- takes, asked once per card with what earlier asks did not take; also
   -- CostComponent.PutCardFromHandOntoBattlefield's question while a
-  -- CR 118.12 cost is paid, and CostComponent.ExileCardsFromHand's (one card) and
+  -- CR 118.12 cost is paid, and CostComponent.MoveCardsFromHand's (one card) and
   -- RevealCardsFromHand's (once per card) while a CR 601.2h one is, where the ObjectId is the
   -- object the cost is on.
   ChooseCardInHand :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt ObjectId.ObjectId

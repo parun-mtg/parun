@@ -1,0 +1,214 @@
+{
+ "description": "Mana Skimmer: whenever it deals damage to a player, tap target land that player controls; that land doesn't untap during its controller's next untap step",
+ "note": "Three seats: the Skimmer hits bob, so only bob's Plains and Mountain are offered, never carol's Swamp. The Plains taps and stays tapped through bob's next untap step (turn 2), then untaps normally in the one after (turn 5).",
+ "board": {
+  "active": "alice",
+  "step": "DeclareAttackers",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Mana Skimmer",
+      "label": "ms",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Plains",
+      "label": "p1"
+     },
+     {
+      "card": "Mountain",
+      "label": "p2"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "carol",
+    "battlefield": [
+     {
+      "card": "Swamp",
+      "label": "cs"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$ms"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "ChooseAttackTarget": "$bob"
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "do": {
+    "ChooseTargets": {
+     "target": [
+      "$p1"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$p1",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$p2",
+     "tapped": false
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$cs",
+     "tapped": false
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 18
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Tapped": {
+     "object": "$p1",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 4,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": []
+   }
+  },
+  {
+   "turn": 5,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Tapped": {
+     "object": "$p1",
+     "tapped": false
+    }
+   }
+  }
+ ]
+}

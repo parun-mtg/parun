@@ -1,0 +1,29 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {"card": "Torch Song", "label": "song", "ready": true},
+          {"card": "Mountain", "label": "m1"},
+          {"card": "Mountain", "label": "m2"},
+          {"card": "Mountain", "label": "m3"}
+        ],
+        "name": "alice"
+      },
+      {"name": "bob"}
+    ],
+    "step": "Untap"
+  },
+  "description": "Torch Song: the upkeep verse counter is optional, and sacrificing it deals X damage with X the counters it had",
+  "note": "The counters are gone with the sacrifice (CR 400.7); the damage reads them last-known (CR 113.7a).",
+  "timeline": [
+    {"do": {"ChooseOptional": "Exercises"}, "player": "alice", "step": "Upkeep", "turn": 1},
+    {"check": {"Counters": {"count": 1, "kind": {"type": "Named", "value": "verse"}, "object": "$song"}}, "player": "alice", "step": "Upkeep", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "Upkeep", "turn": 1},
+    {"do": {"Activate": {"mana": ["$m1", "$m2", "$m3"], "object": "$song", "targets": ["$bob"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Life": {"life": 19, "player": "bob"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Torch Song", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

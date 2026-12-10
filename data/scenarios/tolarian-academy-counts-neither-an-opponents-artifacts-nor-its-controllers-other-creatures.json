@@ -1,0 +1,26 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {"card": "Tolarian Academy", "label": "academy"},
+          {"card": "Memnite", "label": "memnite"},
+          {"card": "Ornithopter", "label": "ornithopter"},
+          {"card": "Grizzly Bears", "label": "bears"}
+        ],
+        "hand": [{"card": "Divination", "label": "divination"}],
+        "name": "alice"
+      },
+      {
+        "battlefield": [{"card": "Memnite", "label": "bob-memnite"}],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Tolarian Academy: two artifacts of its own controller make two blue, one short of Divination, whatever bob and the Bears add",
+  "timeline": [
+    {"player": "alice", "refuse": {"Cast": {"mana": ["$academy"], "object": "$divination"}}, "step": "PrecombatMain", "turn": 1}
+  ]
+}

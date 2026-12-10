@@ -1,0 +1,27 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {"card": "Sulfuric Vapors", "label": "vapors"},
+          {"card": "Goblin Piker", "label": "piker", "ready": true},
+          {"card": "Mountain", "label": "mountain"}
+        ],
+        "hand": [{"card": "Lightning Bolt", "label": "bolt"}],
+        "name": "alice"
+      },
+      {"name": "bob"}
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Sulfuric Vapors: a red spell deals one more damage, a red creature's combat damage is unchanged",
+  "note": "Lightning Bolt's 3 becomes 4; Goblin Piker's 2 stays 2, since it is a permanent, not a spell.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$mountain"], "object": "$bolt", "targets": ["$bob"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Life": {"life": 16, "player": "bob"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Attack": ["$piker"]}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"check": {"Life": {"life": 14, "player": "bob"}}, "player": "alice", "step": "PostcombatMain", "turn": 1}
+  ]
+}

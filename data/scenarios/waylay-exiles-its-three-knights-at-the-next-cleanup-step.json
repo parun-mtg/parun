@@ -1,0 +1,36 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {"card": "Plains", "label": "plains"},
+          {"card": "Plains", "label": "plains-2"},
+          {"card": "Plains", "label": "plains-3"},
+          {"card": "Goblin Piker", "label": "piker"}
+        ],
+        "hand": [{"card": "Waylay", "label": "waylay"}],
+        "name": "alice"
+      },
+      {
+        "battlefield": [{"card": "Typhoid Rats", "label": "rats"}],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Waylay: three 2/2 white Knights that leave at the next cleanup step, and only them",
+  "note": "Alice's Goblin Piker and bob's Typhoid Rats stay, so 'them' is told from every creature. The Knights are still there at the end step.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$plains", "$plains-2", "$plains-3"], "object": "$waylay"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Knight Token", "count": 3, "player": "alice", "zone": "Battlefield"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "Knight Token", "power": 2, "toughness": 2}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Knight Token", "count": 3, "player": "alice", "zone": "Battlefield"}}, "player": "alice", "step": "EndStep", "turn": 1},
+    {"check": {"View": {"is": ["trigger of Waylay"], "of": "Stack"}}, "player": "alice", "step": "Cleanup", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "Cleanup", "turn": 1},
+    {"check": {"Count": {"card": "Knight Token", "count": 0, "player": "alice", "zone": "Battlefield"}}, "player": "alice", "step": "Cleanup", "turn": 1},
+    {"check": {"Count": {"card": "Goblin Piker", "count": 1, "player": "alice", "zone": "Battlefield"}}, "player": "alice", "step": "Cleanup", "turn": 1},
+    {"check": {"Count": {"card": "Typhoid Rats", "count": 1, "player": "bob", "zone": "Battlefield"}}, "player": "alice", "step": "Cleanup", "turn": 1}
+  ]
+}

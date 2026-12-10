@@ -3,8 +3,8 @@
 module Parun.Types.MoveCardsFromGraveyard where
 
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.Filter as Filter
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.PlayerScope as PlayerScope
 
 -- | The payload of Parun.Types.CostComponent's MoveCardsFromGraveyard arm
@@ -22,7 +22,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 data MoveCardsFromGraveyard keyword = MkMoveCardsFromGraveyard
   { count :: CostAmount.CostAmount,
     whichCards :: Filter.Filter keyword,
-    destination :: GraveyardCostDestination.GraveyardCostDestination,
+    destination :: CostDestination.CostDestination,
     -- | CR 400.3 / 109.5 against the payer: whose graveyards the cards come
     -- from -- Headless Skaab's "your graveyard", or any graveyard where the
     -- card is named instead (Lamplight Phoenix's "exile it", which a stolen

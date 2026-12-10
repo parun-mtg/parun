@@ -12,6 +12,7 @@ import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.WithCounters as WithCounters
 
 -- | CR 601.2b: one of the costs a spell may be cast for, together with WHAT
 -- OFFERED IT.
@@ -84,14 +85,18 @@ data CandidateCost = MkCandidateCost
     -- | CR 601.2h: the spend rules every mana paying this candidate obeys, its
     -- alternative cost's (Parun.Types.AlternativeCost.spendOnly) and the
     -- spell's own (Parun.Types.CastingRestriction.SpendOnly); empty for any.
-    spendOnly :: [ManaSpecification.ManaSpecification]
+    spendOnly :: [ManaSpecification.ManaSpecification],
+    -- | CR 614.1d: the counters a paid optional addition makes the spell's
+    -- permanent enter with (Parun.Types.CostAddition.entersWith), one entry per
+    -- addition paid; empty for none.
+    entersWith :: [WithCounters.WithCounters]
   }
   deriving (Eq, Ord, Show)
 
 -- | A candidate bringing no reduction, no window of its own, no delayed ability,
--- no printed alternative, no grant and no spend rule.
+-- no printed alternative, no grant, no spend rule and no entry counters.
 plain :: Maybe Keyword.Keyword -> Cost.Cost Keyword.Keyword -> CandidateCost
-plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing []
+plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] []
 
 -- | CR 118.6: the unpayable cost, untagged. No gate offers it, so it is also
 -- the answer a cast's or activation's own gate refuses at Prompt.ChooseCost:

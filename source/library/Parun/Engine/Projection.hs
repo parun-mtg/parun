@@ -2267,6 +2267,8 @@ freezeQuantities viewOf gs announcedOn source context m =
         -- as the players relating thus to the resolving ability's controller,
         -- the context's perspective (Figure of Fable). CR 702.16k: "that
         -- player" is locked in as the one player its slot names (Eon Frolicker).
+        -- CR 702.16a: "each of that spell's colors" is locked in as the colours
+        -- its slot's object has (Opal Titan).
         Modification.GainKeyword k ->
           let related relation = do
                 you <- Foldable.toList (Filter.perspective context)
@@ -2276,7 +2278,8 @@ freezeQuantities viewOf gs announcedOn source context m =
               bound slot = Filter.soleInSlot Filter.slotPlayers slot context
               acquisition = Game.readingAcquisition announcedOn source gs source
               chosen = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition source gs)
-           in Just (Modification.GainKeyword (Keyword.withQualityPlayers related bound (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (Game.choiceWithLastKnown Chosen.Number acquisition source gs) k)))
+              colored slot = Map.findWithDefault Set.empty slot (Filter.slotColors context)
+           in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound colored (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (Game.choiceWithLastKnown Chosen.Number acquisition source gs) k)))
         -- Its cost is derived at projection time, not evaluated from a Quantity,
         -- so there is nothing here to freeze.
         Modification.GainKeywordAtManaCost _ -> Just m
