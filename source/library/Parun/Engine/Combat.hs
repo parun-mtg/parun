@@ -831,6 +831,7 @@ barredAnnouncements candidates gs =
         RuleWaiver.ActivationSickness -> False
         RuleWaiver.CleanupDamage -> False
         RuleWaiver.FlyingEvasion -> False
+        RuleWaiver.ShadowEvasion -> False
       -- CR 801.3 / 809.3c under CR 805.10a: a defending player only a
       -- teammate of the creature's controller may attack.
       beyondController oid target = not (withinControllerReach oid gs target)
@@ -1430,12 +1431,17 @@ intimidateAllowsGiven pcs blocker attacker gs =
 -- A separate conjunct in pairAllowedGiven rather than folded into
 -- evasionAllowsGiven, since CR 509.1b checks EVERY restriction in force.
 -- Membership and never a count (CR 702.28c).
+--
+-- `unshadowed` is the pairs a permission lets block as though the attacker
+-- didn't have shadow (RulePermission.blockWaived): the attacker reads as lacking
+-- it, so a permitted blocker that has shadow itself blocks nothing (Aetherflame
+-- Wall's ruling).
 shadowAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-shadowAllows = shadowAllowsGiven Map.empty
+shadowAllows = shadowAllowsGiven Map.empty Set.empty
 
-shadowAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-shadowAllowsGiven pcs blocker attacker gs =
-  Projection.hasKeywordGiven pcs Keyword.Shadow attacker gs
+shadowAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+shadowAllowsGiven pcs unshadowed blocker attacker gs =
+  (Projection.hasKeywordGiven pcs Keyword.Shadow attacker gs && not (Set.member (blocker, attacker) unshadowed))
     == Projection.hasKeywordGiven pcs Keyword.Shadow blocker gs
 
 -- CR 702.31b: a creature with horsemanship can't be blocked by creatures without
@@ -1564,8 +1570,9 @@ blockerCountsAllowedGiven most pcs declaration gs =
 -- blockDeclarationAllowed.
 pairAllowed :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 pairAllowed candidates attackers blocker attacker gs =
-  let reaching = RulePermission.reachWaived candidates attackers gs
-   in pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching) candidates attackers blocker attacker gs
+  let reaching = RulePermission.blockWaived RuleWaiver.FlyingEvasion candidates attackers gs
+      unshadowed = RulePermission.blockWaived RuleWaiver.ShadowEvasion candidates attackers gs
+   in pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching, unshadowed) candidates attackers blocker attacker gs
 
 -- pairAllowed against a pre-projected board: this is asked once per (blocker,
 -- attacker) PAIR, so each evasion read would otherwise be a fresh gather in a
@@ -1576,10 +1583,11 @@ pairAllowed candidates attackers blocker attacker gs =
 -- pair, decided for every pair by CombatRestriction.barredBlocks. An EMPTY
 -- set is a board stating no such restriction rather than a cache miss.
 -- `reaching` is the pairs a permission lets block as though the blocker had
--- reach (CR 702.9b; RulePermission.reachWaived), on the same terms; `barred`
--- already reads such a pair's blocker with reach (CR 609.4).
-pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred, reaching) candidates attackers blocker attacker gs =
+-- reach (CR 702.9b; RulePermission.blockWaived), on the same terms; `barred`
+-- already reads such a pair's blocker with reach (CR 609.4). `unshadowed` is
+-- shadowAllowsGiven's.
+pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred, reaching, unshadowed) candidates attackers blocker attacker gs =
   -- CR 509.1a: the blocker must be one this player could block with at all, and
   -- the attacker must actually be attacking.
   List.elem blocker candidates
@@ -1587,7 +1595,7 @@ pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred,
     && (evasionAllowsGiven pcs blocker attacker gs || Set.member (blocker, attacker) reaching)
     && fearAllowsGiven pcs blocker attacker gs
     && intimidateAllowsGiven pcs blocker attacker gs
-    && shadowAllowsGiven pcs blocker attacker gs
+    && shadowAllowsGiven pcs unshadowed blocker attacker gs
     && horsemanshipAllowsGiven pcs blocker attacker gs
     && skulkAllowsGiven pcs blocker attacker gs
     && landwalkAllowsGiven board attacker gs
@@ -1928,7 +1936,7 @@ forbiddenBlocks pid declaration gs =
 
 -- CR 509.1 / 805.10d: what a block declaration by `pid`'s side is judged over --
 -- its candidate blockers, the attackers they may block, CR 509.1b's barred pairs
--- with CR 702.9b's waived ones, and its bounds, on the whole declaration and
+-- with CR 702.9b's and CR 702.28b's waived ones, and its bounds, on the whole declaration and
 -- per attacker. One defending player's own under CR 802.4a / 802.4b, judged
 -- ignoring any creature attacking anyone else; under the shared team turns
 -- option the defending team's one combined block, whose creatures may block a
@@ -1940,7 +1948,7 @@ forbiddenBlocks pid declaration gs =
 -- per-attacker bound at the seat that attacker is attacking.
 -- One walk for the whole search: CR 509.1b's pairwise restrictions are decided
 -- once here and read by every pair the caller judges.
-blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
+blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
 blockScopeGiven board pid gs =
   let side = sideOf pid gs
       attackers = concatMap (\x -> attackersOn x gs) side
@@ -1964,8 +1972,9 @@ blockScopeGiven board pid gs =
       -- CR 506.5 read at each blocker's own seat, `limit`'s reading, with the
       -- company drawn from the whole side's block.
       alone = Map.unionsWith (<>) (fmap (\(p, theirs) -> CombatRestriction.cantBlockAlone (Just p) theirs candidates gs) seats)
-      reaching = RulePermission.reachWaived candidates attackers gs
-   in (candidates, attackers, (barred, reaching), (limit, most, alone))
+      reaching = RulePermission.blockWaived RuleWaiver.FlyingEvasion candidates attackers gs
+      unshadowed = RulePermission.blockWaived RuleWaiver.ShadowEvasion candidates attackers gs
+   in (candidates, attackers, (barred, reaching, unshadowed), (limit, most, alone))
 
 -- CR 509.1a: how many attacking creatures each of `candidates` may be declared
 -- blocking -- the rule's one, plus whatever Parun.Engine.BlockPermission adds, and
