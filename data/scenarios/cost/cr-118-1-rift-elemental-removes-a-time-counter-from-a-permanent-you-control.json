@@ -1,5 +1,5 @@
 {
-  "description": "CR 118.1 Rift Elemental removes a time counter from a permanent alice controls, chosen over her suspended card",
+  "description": "CR 118.1 Rift Elemental removes a time counter from a permanent alice controls, chosen over alice's suspended card",
   "note": "Rift Elemental's cost removes a time counter from a permanent alice controls or a suspended card alice owns. alice's Grizzly Bears and suspended Ancestral Vision are both candidates, so alice is asked; bob's Grizzly Bears, which alice does not control, is not one, and naming it is refused. alice picks the Bears: they go from 2 to 1, the Vision keeps 3, bob's Bears keep 5, and Rift Elemental is 3/1.",
   "board": {
     "seats": [
