@@ -28,6 +28,7 @@ import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.RulePermission as RulePermission
 import qualified Parun.Engine.Turn as Turn
@@ -60,7 +61,6 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prevention as Prevention
-import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RuleWaiver as RuleWaiver
@@ -380,11 +380,13 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             -- controller `pid`: the player it is attacking, while that player
             -- controls ControllerGrant.AssignsAttackersCombatDamage (Defensive
             -- Formation), trample's division and every alternative assignment
-            -- included (the card's ruling). An attacker of a planeswalker or a
-            -- battle is not attacking its controller.
-            assignerFor pid = case attacked of
-              Just (Recipient.ToPlayer you)
-                | any (\oid -> Set.member ControllerGrant.AssignsAttackersCombatDamage (PC.controllerGrants (Projection.project oid gs))) (Projection.controls you gs) -> you
+            -- included (the card's ruling). Keyed on the attack's target, not
+            -- `attacked`: an attacker of a planeswalker or a battle is not
+            -- attacking its controller, even once CR 702.19e sends its damage
+            -- there.
+            assignerFor pid = case target of
+              AttackTarget.OfPlayer you
+                | Quantity.grantedToController (Projection.fullView gs) gs ControllerGrant.AssignsAttackersCombatDamage you -> you
               _ -> pid
             -- CR 702.19b: the trample-through recipient is whatever the creature
             -- is attacking, at threshold 0 -- there is no minimum to assign to it.
