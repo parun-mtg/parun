@@ -82,6 +82,7 @@
                             "type": "InSlot",
                             "value": "found"
                           },
+                          "slot": "moved",
                           "zone": "Graveyard"
                         }
                       }
@@ -100,7 +101,7 @@
                             },
                             "filter": {
                               "type": "IsBound",
-                              "value": "found"
+                              "value": "moved"
                             },
                             "scope": {
                               "type": "InZone",
@@ -131,7 +132,7 @@
                             "type": "OfObject",
                             "value": {
                               "type": "InSlot",
-                              "value": "found"
+                              "value": "moved"
                             }
                           },
                           "subject": {
