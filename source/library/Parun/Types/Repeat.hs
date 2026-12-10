@@ -35,7 +35,8 @@ data Repeat effect = MkRepeat
     -- | CR 118.12: the cost offered in place of the ask, its branch selecting
     -- anybody being going again -- Shrouded Lore's "You may pay {B}. If you
     -- do, repeat this process". Read only beside Again.AskPlayer;
-    -- Parun.EffectLintSpec rejects one beside a count or another chooser.
+    -- Parun.EffectLintSpec rejects one beside a count or another chooser, or
+    -- whose payer is not the asked player.
     payGate :: Maybe PayGate.PayGate
   }
   deriving (Eq, Ord, Show)
