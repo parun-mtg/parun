@@ -8,6 +8,7 @@ import qualified Data.Set as Set
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DifferentIn as DifferentIn
+import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -120,16 +121,14 @@ data Search = MkSearch
     -- reading, frozen once on resolution (CR 608.2h); empty for every other
     -- search. Battlefield destinations only, which Parun.EffectLintSpec fences.
     counters :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Quantity.Quantity,
-    -- | CR 110.2a's "unless the effect states otherwise": the player a found
+    -- | CR 110.2a's "unless the effect states otherwise": whose control a found
     -- card enters the battlefield under -- Yavimaya Dryad's "under target
     -- player's control" -- or 'Nothing' for the searcher, who is the player the
-    -- instruction has put it there. BattlefieldTapped only, and never beside
-    -- outsideTheGame, which Parun.EffectLintSpec fences.
-    --
-    -- A PlayerRef rather than Parun.Types.EntryController: its Owner arm is
-    -- unprinted on a search, and its default names the resolving controller
-    -- where a search's names the searcher (Tempt with Discovery's opponents).
-    under :: Maybe PlayerRef.PlayerRef,
+    -- instruction has put it there (Tempt with Discovery's opponents), where an
+    -- EntryRiders' default is the resolving controller. BattlefieldTapped only,
+    -- never beside outsideTheGame, and never EntryController.Owner, which
+    -- Parun.EffectLintSpec fences.
+    under :: Maybe EntryController.EntryController,
     -- | The object or player this one instruction fixes for CR 701.3a -- the
     -- "it" in Auratouched Mage's "an Aura card that could enchant it", the "that
     -- creature" in Sovereigns of Lost Alara's, the "that player" in Curse of
