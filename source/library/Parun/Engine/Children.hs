@@ -234,7 +234,6 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHand as EachCardInHand
-import qualified Parun.Types.EachKind as EachKind
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Emerge as Emerge
@@ -494,6 +493,7 @@ import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
@@ -1415,9 +1415,10 @@ effectChildren c effect = case effect of
   Effect.ExileHandThenDraw -> pure effect
   Effect.Note {} -> pure effect
   Effect.Proliferate targeted ->
-    let anotherCounter x = case x of
-          AnotherCounter.EachKind (EachKind.MkEachKind named step) -> AnotherCounter.EachKind . (\y -> EachKind.MkEachKind y step) <$> onSlot c named
-          AnotherCounter.ChosenKind named -> AnotherCounter.ChosenKind <$> onSlot c named
+    let onSlotStep (SlotStep.MkSlotStep named step) = (\y -> SlotStep.MkSlotStep y step) <$> onSlot c named
+        anotherCounter x = case x of
+          AnotherCounter.EachKind each -> AnotherCounter.EachKind <$> onSlotStep each
+          AnotherCounter.ChosenKind chosen -> AnotherCounter.ChosenKind <$> onSlotStep chosen
      in fmap Effect.Proliferate (traverse anotherCounter targeted)
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection) ->
     fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection)

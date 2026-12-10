@@ -19,8 +19,9 @@ data CounterKindFor k where
   -- as-enters exile took (Frankenstein's Monster's "a +2/+0, +1/+1, or +0/+2
   -- counter"), or one kind of its choice of counters (Boot Nipper).
   EnteringWith :: ObjectId.ObjectId -> CounterKindFor (CounterKind.CounterKind Keyword.Keyword)
-  -- | CR 122.1: the kind among this object's counters it gets one more of
-  -- (Dathon, His Heart Open's "choose a counter on target enchantment").
+  -- | CR 122.1: the kind among this object's counters it gets one more of, or
+  -- one more or one fewer (Dathon, His Heart Open's and Clockspinning's
+  -- "choose a counter on target ...").
   AnotherOn :: ObjectId.ObjectId -> CounterKindFor (CounterKind.CounterKind Keyword.Keyword)
   -- | CR 122.1: the kind among this player's counters they get one more of
   -- (Animation Module's "choose a counter on target permanent or player").

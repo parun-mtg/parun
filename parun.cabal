@@ -903,8 +903,6 @@ library
     Parun.Codec.EachCardInGraveyardSpec
     Parun.Codec.EachCardInHand
     Parun.Codec.EachCardInHandSpec
-    Parun.Codec.EachKind
-    Parun.Codec.EachKindSpec
     Parun.Codec.Earthbend
     Parun.Codec.Effect
     Parun.Codec.EffectSpec
@@ -1891,6 +1889,8 @@ library
     Parun.Codec.SlotCountSpec
     Parun.Codec.SlotName
     Parun.Codec.SlotNameSpec
+    Parun.Codec.SlotStep
+    Parun.Codec.SlotStepSpec
     Parun.Codec.Source
     Parun.Codec.SourceChoices
     Parun.Codec.SourceChoicesSpec
@@ -3126,7 +3126,6 @@ library
     Parun.Types.EachCardInExiledPile
     Parun.Types.EachCardInGraveyard
     Parun.Types.EachCardInHand
-    Parun.Types.EachKind
     Parun.Types.Earthbend
     Parun.Types.Effect
     Parun.Types.Emerge
@@ -3718,6 +3717,7 @@ library
     Parun.Types.SlotArity
     Parun.Types.SlotCount
     Parun.Types.SlotName
+    Parun.Types.SlotStep
     Parun.Types.Snapshots
     Parun.Types.Source
     Parun.Types.SourceChoices

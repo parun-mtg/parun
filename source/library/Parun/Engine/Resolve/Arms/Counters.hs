@@ -9,6 +9,7 @@ module Parun.Engine.Resolve.Arms.Counters where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -107,7 +108,6 @@ import qualified Parun.Types.CounteredEnd as CounteredEnd
 import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Duration as Duration
-import qualified Parun.Types.EachKind as EachKind
 import qualified Parun.Types.Earthbend as Earthbend.Type
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndTurnSignal as EndTurnSignal
@@ -122,6 +122,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -173,6 +174,7 @@ import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
@@ -1334,8 +1336,9 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
 -- EachKind gives every kind there (Dramatist's Puppet's, another or one
 -- fewer, kind by kind); Dathon, His Heart Open's and Animation Module's
 -- ChosenKind gives one kind its controller picks among those on each target
--- permanent or player, asked only where two or more kinds make it a choice.
--- The scenarios dathon-his-heart-open-* and animation-module-* prove it.
+-- permanent or player, asked only where two or more kinds make it a choice
+-- (Clockspinning's, another or one fewer of it). The scenarios
+-- dathon-his-heart-open-*, animation-module-* and clockspinning-* prove it.
 proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe AnotherCounter.AnotherCounter -> Game.Type.Game ()
 proliferate source controller legal targeted =
   let inSlot slot =
@@ -1350,7 +1353,7 @@ proliferate source controller legal targeted =
           outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing controller 1)
           Monad.forM_ (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
             Monad.replicateM_ (Natural.toIntSaturating times) (Common.proliferateOnce source controller)
-        Just (AnotherCounter.EachKind (EachKind.MkEachKind slot step)) -> do
+        Just (AnotherCounter.EachKind (SlotStep.MkSlotStep slot step)) -> do
           gs <- State.get
           let (permanents, players) = inSlot slot
           case step of
@@ -1358,55 +1361,64 @@ proliferate source controller legal targeted =
             -- Unprinted: a player in an AnotherOrRemoveOne slot gets nothing, no
             -- printing offering a player's counters that choice; Parun.CardSpec's
             -- cardKindChoiceReachesPlayer keeps it out of card data.
-            KindStep.AnotherOrRemoveOne -> do
-              -- Every kind is read before any counter moves (CR 608.2h), and which
-              -- kinds lose one is asked once, before either half runs (CR 608.2d),
-              -- through the mixed removal prompt capped at one of each kind; the
-              -- kinds it leaves get another. An answer outside the offer removes
-              -- nothing, that prompt's default.
-              let offered =
-                    Map.fromList
-                      ( do
-                          oid <- permanents
-                          let kinds = Common.objectKinds gs oid
-                          Monad.guard (not (null kinds))
-                          pure (oid, Map.fromList (fmap (\kind -> (kind, 1 :: Natural.Type.Natural)) kinds))
-                      )
-                  owed = sum (Cost.flattenMixed offered)
-              removed <-
-                if Map.null offered
-                  then pure Map.empty
-                  else do
-                    answer <- Game.choose (Prompt.ChooseMixedCounterRemoval (Decide.deciderFor controller gs) controller source CounterSpread.FromAmongAtMost owed offered)
-                    pure (Cost.flattenMixed (if Cost.dividesMixedRemoval CounterSpread.FromAmongAtMost owed offered answer then answer else Map.empty))
-              -- CR 122.6 for a counter put, one CR 608.2f bracket for both halves.
-              Event.simultaneously . Monad.forM_ (Map.toList offered) $ \(oid, kinds) ->
-                Monad.forM_ (Map.keys kinds) $ \kind ->
-                  if Map.member (oid, kind) removed
-                    then Event.removeCounters oid kind 1
-                    else Monad.void (Event.putCounters (CounterCause.ByEffect controller) oid kind 1)
-        Just (AnotherCounter.ChosenKind slot) -> do
+            KindStep.AnotherOrRemoveOne ->
+              -- Every kind is read before any counter moves (CR 608.2h).
+              anotherOrRemoveOne source controller gs (fmap (\oid -> (oid, Common.objectKinds gs oid)) permanents)
+        Just (AnotherCounter.ChosenKind (SlotStep.MkSlotStep slot step)) -> do
           gs <- State.get
           let (permanents, players) = inSlot slot
-          -- Every kind is read before any counter lands (CR 608.2h), and the kind
+          -- Every kind is read before any counter moves (CR 608.2h), and the kind
           -- chosen is FILTERED, NOT TRUSTED (Game.chooseAmong), a player's among
           -- their own counters (CR 122.1).
           picks <- Monad.forM permanents $ \oid ->
             fmap ((,) oid) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.AnotherOn oid)) controller (Common.objectKinds gs oid))
           playerPicks <- Monad.forM players $ \pid ->
             fmap ((,) pid) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.AnotherOnPlayer pid)) controller (Common.playerKinds gs pid))
-          -- CR 122.6: through the single funnel, and a player's through theirs, one
-          -- CR 608.2f bracket.
-          Event.simultaneously $ do
-            Monad.forM_ picks $ \(oid, picked) ->
-              Monad.forM_ picked $ \kind -> Event.putCounters (CounterCause.ByEffect controller) oid kind 1
-            Monad.void
-              ( Event.putPlayerCounters
-                  ( do
-                      (pid, Just kind) <- playerPicks
-                      pure (CounterCause.ByEffect controller, pid, kind, 1)
-                  )
-              )
+          case step of
+            -- CR 122.6: through the single funnel, and a player's through theirs, one
+            -- CR 608.2f bracket.
+            KindStep.Another -> Event.simultaneously $ do
+              Monad.forM_ picks $ \(oid, picked) ->
+                Monad.forM_ picked $ \kind -> Event.putCounters (CounterCause.ByEffect controller) oid kind 1
+              Monad.void
+                ( Event.putPlayerCounters
+                    ( do
+                        (pid, Just kind) <- playerPicks
+                        pure (CounterCause.ByEffect controller, pid, kind, 1)
+                    )
+                )
+            -- Clockspinning's: the one kind chosen above is the one kind offered
+            -- (CR 608.2d). Unprinted: a player's pick gets nothing, as in
+            -- EachKind's arm; cardKindChoiceReachesPlayer fences it.
+            KindStep.AnotherOrRemoveOne ->
+              anotherOrRemoveOne source controller gs (fmap (Bifunctor.second Foldable.toList) picks)
+
+-- Which of the offered kinds lose one is asked once, before either half
+-- runs (CR 608.2d), through the mixed removal prompt capped at one of each
+-- kind; the kinds it leaves get another. An answer outside the offer
+-- removes nothing, that prompt's default.
+anotherOrRemoveOne :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, [CounterKind.CounterKind Keyword.Keyword])] -> Game.Type.Game ()
+anotherOrRemoveOne source controller gs candidates = do
+  let offered =
+        Map.fromList
+          ( do
+              (oid, kinds) <- candidates
+              Monad.guard (not (null kinds))
+              pure (oid, Map.fromList (fmap (\kind -> (kind, 1 :: Natural.Type.Natural)) kinds))
+          )
+      owed = sum (Cost.flattenMixed offered)
+  removed <-
+    if Map.null offered
+      then pure Map.empty
+      else do
+        answer <- Game.choose (Prompt.ChooseMixedCounterRemoval (Decide.deciderFor controller gs) controller source CounterSpread.FromAmongAtMost owed offered)
+        pure (Cost.flattenMixed (if Cost.dividesMixedRemoval CounterSpread.FromAmongAtMost owed offered answer then answer else Map.empty))
+  -- CR 122.6 for a counter put, one CR 608.2f bracket for both halves.
+  Event.simultaneously . Monad.forM_ (Map.toList offered) $ \(oid, kinds) ->
+    Monad.forM_ (Map.keys kinds) $ \kind ->
+      if Map.member (oid, kind) removed
+        then Event.removeCounters oid kind 1
+        else Monad.void (Event.putCounters (CounterCause.ByEffect controller) oid kind 1)
 
 -- CR 701.39a: "bolster N" -- put N +1/+1 counters on a creature you control
 -- with the least toughness, or tied for least. The prompt is raised only for a
