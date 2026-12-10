@@ -42,6 +42,7 @@ import qualified Parun.Codec.ChoosePermanents as ChoosePermanents
 import qualified Parun.Codec.ChoosePlayer as ChoosePlayer
 import qualified Parun.Codec.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Codec.ChooseQuality as ChooseQuality
+import qualified Parun.Codec.Clash as Clash
 import qualified Parun.Codec.Cloak as Cloak
 import qualified Parun.Codec.Conjure as Conjure
 import qualified Parun.Codec.Connive as Connive
@@ -239,7 +240,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Scry" PlayerQuantity.codec Effect.Scry (\x -> case x of Effect.Scry y -> Just y; _ -> Nothing),
           Arm.payload "Surveil" Surveil.codec Effect.Surveil (\x -> case x of Effect.Surveil y -> Just y; _ -> Nothing),
           Arm.payload "Fateseal" PlayerQuantity.codec Effect.Fateseal (\x -> case x of Effect.Fateseal y -> Just y; _ -> Nothing),
-          Arm.payload "Clash" SlotName.codec Effect.Clash (\x -> case x of Effect.Clash y -> Just y; _ -> Nothing),
+          Arm.payload "Clash" Clash.codec Effect.Clash (\x -> case x of Effect.Clash y -> Just y; _ -> Nothing),
           Arm.payload "AsYouCascade" SlotName.codec Effect.AsYouCascade (\x -> case x of Effect.AsYouCascade y -> Just y; _ -> Nothing),
           Arm.payload "Explore" ObjectRef.codec Effect.Explore (\x -> case x of Effect.Explore y -> Just y; _ -> Nothing),
           Arm.payload "Arrange" Arrange.codec Effect.Arrange (\x -> case x of Effect.Arrange y -> Just y; _ -> Nothing),

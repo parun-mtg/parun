@@ -89,6 +89,7 @@ import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.ColorAmong as ColorAmong
@@ -2922,7 +2923,9 @@ boundSlots effect = case effect of
   -- Mill's reason: the incarnations the graveyard moves minted (CR 400.7).
   Effect.Surveil (Surveil.MkSurveil _ _ mSlot) -> foldMap Set.singleton mSlot
   Effect.Fateseal {} -> Set.empty
-  Effect.Clash slot -> Set.singleton slot
+  -- CR 701.30b / 701.30d: whether the controller won, and, where the card
+  -- reads it, the opponent they clashed with.
+  Effect.Clash clash -> Set.singleton (Clash.slot clash) <> foldMap Set.singleton (Clash.opponent clash)
   Effect.AsYouCascade {} -> Set.empty
   Effect.Explore {} -> Set.empty
   Effect.Assemble {} -> Set.empty
