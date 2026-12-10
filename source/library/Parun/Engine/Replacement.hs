@@ -5024,7 +5024,11 @@ passageBy candidate before after = case (ReplacementCandidate.effect candidate, 
 
 -- CR 615.1a: what this optional row's controller already answered for this
 -- event's source and recipient earlier in the batch (`Tally`): True if the row
--- prevented some of it, False if it let it all through, Nothing if unasked. A
+-- prevented some of it, False if it let it all through, Nothing if unasked or
+-- if nobody may decline the row, whose passages a floor or half keeps for CR
+-- 615.10 (`passageBy`; the scenario
+-- temple-altisaurs-prevent-all-of-a-part-moved-onto-a-dinosaur-they-let-1-through-to
+-- proves it). A
 -- redirect landing more of that damage there joins the one event (docs/decisions.md,
 -- "Whether one instruction naming a recipient twice deals one damage event"), so
 -- the answer covers it: Battletide Alchemist's choice for each player is made
@@ -5032,19 +5036,20 @@ passageBy candidate before after = case (ReplacementCandidate.effect candidate, 
 -- battletide-alchemist-asks-once-per-player-though-more-damage-joins-hers and
 -- battletide-alchemist-declined-once-stays-declined-for-more-damage-joining-it.
 earlierAnswer :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Bool
-earlierAnswer (earlier, passed) candidate event = case event of
-  ProposedEvent.WouldDealDamage de ->
-    let mine = (== ReplacementCandidate.identity candidate)
-        prevented = any (\prevention -> mine (Prevention.by prevention) && Maybe.isJust (Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention))) earlier
-        through = any (\(by, e) -> mine by && DamageEvent.source e == DamageEvent.source de && DamageEvent.target e == DamageEvent.target de) passed
-     in if prevented then Just True else if through then Just False else Nothing
+earlierAnswer (earlier, passed) candidate event = case (ReplacementCandidate.effect candidate, event) of
+  (ReplacementEffect.DamageR r, ProposedEvent.WouldDealDamage de)
+    | DamageR.optional r ->
+        let mine = (== ReplacementCandidate.identity candidate)
+            prevented = any (\prevention -> mine (Prevention.by prevention) && Maybe.isJust (Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention))) earlier
+            through = any (\(by, e) -> mine by && DamageEvent.source e == DamageEvent.source de && DamageEvent.target e == DamageEvent.target de) passed
+         in if prevented then Just True else if through then Just False else Nothing
   _ -> Nothing
 
 -- CR 616.1: an optional row whose controller already let this source's damage
 -- to this recipient through in the batch (`earlierAnswer`) modifies nothing, so
 -- it is no effect "attempting to modify" the event: neither offered in CR
--- 616.1's choice nor counted among a thread's rows (Event.Step.freshCandidates,
--- Event.Damage.threadRows). Proved by the scenarios
+-- 616.1's choice nor counted among a thread's rows (Event.loop, which records
+-- it as applied under CR 614.5, and Event.Damage.threadRows). Proved by the scenarios
 -- battletide-alchemist-declined-once-raises-no-order-question-for-more-damage-joining-it
 -- and battletide-alchemist-declined-once-lets-more-damage-wait-to-join-a-later-seat-s-move.
 declinedEarlier :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Bool

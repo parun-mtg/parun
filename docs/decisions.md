@@ -352,7 +352,12 @@ Entries are ordered by the first rule each cites.
   recipient whose damage from that source already settled in the batch joins
   that event too, so the answer given there covers it; onto one that source
   otherwise left unhit, it is the event the row already had its one
-  opportunity on (CR 614.5), and nobody is asked.
+  opportunity on (CR 614.5), and nobody is asked. A row an earlier "no"
+  keeps out of a part's offer had its opportunity there, so a part moved on
+  from it carries the row as applied. A part moved alone onto a recipient hit
+  by that source, whose damage was all moved off before the row was answered
+  for it, has no answer there, so it keeps another player's answer as applied
+  and nobody is asked, though joined parts there are.
 - **Rejected**: Two events, which applies CR 615.10 twice; Savage Alliance's two
   events come from two instructions, which agrees with this. A key without the
   source: combat and fights have several dealers.
@@ -375,8 +380,13 @@ Entries are ordered by the first rule each cites.
   and on a lone part at `Parun.Engine.Event.Damage.declinable`, proved by
   `battletide-alchemist-declined-for-another-player-gives-no-answer-to-a-part-moved-onto-hers`
   and
-  `battletide-alchemist-not-asked-again-for-a-part-moved-onto-an-unhit-player`.
-- **Issue**: #2586, #6251, #6267, #11783, #11788.
+  `battletide-alchemist-not-asked-again-for-a-part-moved-onto-an-unhit-player`;
+  the earlier "no" kept as applied at `Parun.Engine.Event.Core.loop`, proved by
+  `battletide-alchemist-declined-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player`,
+  and a floor's passage read as no answer at
+  `Parun.Engine.Replacement.earlierAnswer`, proved by
+  `temple-altisaurs-prevent-all-of-a-part-moved-onto-a-dinosaur-they-let-1-through-to`.
+- **Issue**: #2586, #6251, #6267, #11783, #11788, #11791.
 
 ## Whether damage a replacement adds joins a division already owed
 
