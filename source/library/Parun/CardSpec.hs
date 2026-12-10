@@ -3040,7 +3040,7 @@ tokenNameOffends token
 -- cards printing it, hand-kept for namedTokens' reason. Each must name every
 -- quality of the domain.
 protectionFromEach :: Set.Set CardName.CardName
-protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Etched Champion", "Iridescent Angel", "Spectra Ward", "Sygg, Wanderbrine Shield"])
+protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Etched Champion", "Favor of the Mighty", "Iridescent Angel", "Spectra Ward", "Sygg, Wanderbrine Shield"])
 
 -- CR 702.16g's "protection from [A] and from [B]": the cards printing a list,
 -- which any subset of the domain satisfies. Council Guardian's per-colour

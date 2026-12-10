@@ -934,12 +934,14 @@ otherCandidateTag = Text.pack "OfEachOtherCandidate"
 -- choice's, a target slot's (Parun.Engine.Target.admittedListGiven), a choice
 -- out of a hand, and one out of graveyards the controller makes
 -- (Parun.Engine.Resolve.Common.graveyardCards), and a leaves-the-battlefield
--- trigger's (Parun.Engine.Event.Match.leaves) -- so the operand anywhere else,
+-- trigger's (Parun.Engine.Event.Match.leaves), and beside it
+-- Parun.Engine.Projection.affectsFramed for a static ability's Matching set
+-- -- so the operand anywhere else,
 -- a choice out of exile or the chooser's own zones and any other trigger's
 -- filter included, is a silent False. Counted off the encoding for
 -- amountedSlotAtoms' reason: the position is the enclosing PlayerSacrifices,
 -- ChoosePermanents, ChosenPermanents, ChosenCardInHand, ChosenCardInGraveyard,
--- Leaves trigger or target slot, which no Framing names.
+-- Leaves trigger, target slot or static ability, which no Framing names.
 otherCandidateCounts :: CardSpec.Surveyed -> (Int, Int)
 otherCandidateCounts card
   | CardSpec.surveyedAtoms otherCandidateTag card == 0 = (0, 0)
@@ -978,9 +980,29 @@ otherCandidateCounts card
                   -- A target slot's own filter (CR 601.2c, 608.2b), beside
                   -- whatever else the object holds.
                   nonSlot = filter (\pair -> String.unwrap (Pair.name pair) /= Text.pack "targetSlots") pairs
+                  isTyped tag v = any (\t -> case t of Value.String x -> String.unwrap x == Text.pack tag; _ -> False) (field "type" v)
+                  -- A static ability's battlefield set (CR 611.3a,
+                  -- Parun.Engine.Projection.affectsFramed's Matching arm),
+                  -- beside whatever else the ability holds -- unless it changes
+                  -- control, whose set Parun.Engine.Projection.View.controlNames
+                  -- reads without a pool.
+                  controls v = any (any (\m -> isTyped "SetController" m || isTyped "SetControllerToSource" m) . arrayValues) (field "modifications" v)
+                  arrayValues v = case v of
+                    Value.Array a -> Array.unwrap a
+                    _ -> []
+                  static v = case v of
+                    Value.Object x ->
+                      let ps = Object.unwrap x
+                          matchingSet pair = not (controls v) && String.unwrap (Pair.name pair) == Text.pack "affected" && isTyped "Matching" (Pair.value pair)
+                       in sum (fmap (jsonAtoms otherCandidateTag) (concatMap (field "value" . Pair.value) (filter matchingSet ps)))
+                            + sum (fmap (edicts . Pair.value) (filter (not . matchingSet) ps))
+                    _ -> edicts v
+                  walkPair pair = case (String.unwrap (Pair.name pair) == Text.pack "staticAbilities", Pair.value pair) of
+                    (True, Value.Array a) -> sum (fmap static (Array.unwrap a))
+                    _ -> edicts (Pair.value pair)
                in case positioned of
                     Just filters -> sum (fmap (jsonAtoms otherCandidateTag) filters)
-                    Nothing -> sum (fmap (jsonAtoms otherCandidateTag) (concatMap slotFilters (keyed "targetSlots"))) + sum (fmap (edicts . Pair.value) nonSlot)
+                    Nothing -> sum (fmap (jsonAtoms otherCandidateTag) (concatMap slotFilters (keyed "targetSlots"))) + sum (fmap walkPair nonSlot)
             Value.String _ -> 0
             Value.Null _ -> 0
             Value.Boolean _ -> 0
@@ -3224,11 +3246,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         banning = (S.combinedFace lavinia) {Face.playerAbilities = fmap unbounded (Face.playerAbilities (S.combinedFace lavinia))}
     Spec.assertEqWith s "Lavinia's cast ban is accepted" (enclosingAmountCounts (CardSpec.survey (S.combinedFace lavinia))) (1, 0)
     Spec.assertEqWith s "a cast ban naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey banning)) (0, 1)
-  -- CR 608.2d's other-candidates operand is answerable only where a choice or
-  -- a leaves trigger gathers a pool. See otherCandidateCounts.
-  Spec.it s "CR 608.2d no card compares against other candidates outside a choice's or a leaves trigger's pool" $ do
+  -- CR 608.2d's other-candidates operand is answerable only where a choice,
+  -- a leaves trigger or a static ability's set gathers a pool. See
+  -- otherCandidateCounts.
+  Spec.it s "CR 608.2d no card compares against other candidates outside a choice's, a leaves trigger's or a static ability's pool" $ do
     let offenders = fmap fst (filter (any ((/= 0) . snd . otherCandidateCounts) . snd) pool)
-    Spec.assertEqWith s "the operand sits only in a choice's, a target slot's or a leaves trigger's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the operand sits only in a choice's, a target slot's, a leaves trigger's or a static ability's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: these author it, and are accepted -- each with how many.
     -- Juxtapose writes two, one per ChoosePermanents.
     let authors :: [(String, Int)]
@@ -3245,6 +3268,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("End of the Hunt", 1),
             ("Extract a Confession", 1),
             ("Fall of the Impostor", 1),
+            ("Favor of the Mighty", 1), -- a static ability's set
             ("Flare of Malice", 1),
             ("Gix's Command", 1),
             ("Highcliff Felidar", 1),
@@ -3290,6 +3314,40 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the atom in a target slot's filter is accepted" (otherCandidateCounts (CardSpec.survey targeting)) (1, 0)
     Spec.assertEqWith s "and in a battlefield choice's filter" (otherCandidateCounts (CardSpec.survey (choosing Zone.Battlefield))) (1, 0)
     Spec.assertEqWith s "and in an exile choice's filter is an offence" (otherCandidateCounts (CardSpec.survey (choosing Zone.Exile))) (0, 1)
+    -- And in a static ability's battlefield set, but not in a MatchingAnywhere
+    -- set, which gathers no pool: the pair differs in the Affected constructor
+    -- alone.
+    let statically affected =
+          (S.combinedFace piker)
+            { Face.staticAbilities =
+                [ StaticAbility.MkStaticAbility
+                    (affected atom)
+                    Nothing
+                    Set.empty
+                    Nothing
+                    Nothing
+                    False
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
+                ]
+            }
+    Spec.assertEqWith s "and in a static ability's Matching set" (otherCandidateCounts (CardSpec.survey (statically Affected.Matching))) (1, 0)
+    Spec.assertEqWith s "and in a MatchingAnywhere set is an offence" (otherCandidateCounts (CardSpec.survey (statically Affected.MatchingAnywhere))) (0, 1)
+    -- And in a control-changing static's Matching set, which layer 2 reads
+    -- without a pool: the pair differs in the modification alone.
+    let stealing =
+          (S.combinedFace piker)
+            { Face.staticAbilities =
+                [ StaticAbility.MkStaticAbility
+                    (Affected.Matching atom)
+                    Nothing
+                    Set.empty
+                    Nothing
+                    Nothing
+                    False
+                    (NonEmpty.singleton Modification.SetControllerToSource)
+                ]
+            }
+    Spec.assertEqWith s "and in a control-changing static's Matching set is an offence" (otherCandidateCounts (CardSpec.survey stealing)) (0, 1)
     -- And in a graveyard choice's, the pair differing in the chooser alone:
     -- only the controller's choice gathers one pool (Resolve.Common.graveyardCards).
     let fromGraveyard chooser =
