@@ -4044,6 +4044,7 @@ objectRefFilters ref = case ref of
   -- Rhuk's "all Equipment attached to that creature".
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound _ f _) -> unframed [f]
   ObjectRef.AttackedBy _ -> []
+  ObjectRef.HostOfBound _ -> []
   -- Suffocation's "red instant or sorcery spell", matched against the damage
   -- source as it dealt the damage.
   ObjectRef.LastDamagerController f -> unframed [f]

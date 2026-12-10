@@ -814,10 +814,6 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
   -- Last Kappa) and over one target (Tinybones, the Pickpocket) are then the
   -- same call. Asked, since CR 608.2d's choice may name the card: Word of
   -- Command's "choose a card from it" out of the hand its look bound.
-  --
-  -- Not implemented: a copy of an object the ref names only by last known
-  -- information, Spellweaver Volute's enchanted card after both it and the
-  -- Volute have moved (#11976).
   named <- maybe (pure []) (Common.askingObjects Common.Present Nothing resolving source controller legal chosen) ref
   gs <- State.get
   let -- The SAME context the reference above was gathered through, so an offer

@@ -4371,6 +4371,27 @@ departures which gs =
         _ -> []
    in Map.fromList (concatMap (departed . LoggedEvent.event) (turnLog which Nothing gs))
 
+-- CR 704.3 / 608.2f: the event group of the logged move this id departed in,
+-- over the whole game; Nothing while it has not moved.
+departedIn :: ObjectId.ObjectId -> GameState.GameState -> Maybe EventGroup.EventGroup
+departedIn oid gs = fmap LoggedEvent.group (Foldable.find (\logged -> fmap ZoneChange.departed (movedChange (LoggedEvent.event logged)) == Just oid) (turnLog WhichTurn.ThisGame Nothing gs))
+
+-- CR 608.2h / 303.4b: hostWithLastKnown, kept only while the host was still
+-- that object as the bearer last existed. A host that left before its bearer
+-- did left it attached to nothing (CR 400.7, 704.5m), Spellweaver Volute's
+-- ruling (2007-05-01); one that left with it or after it did not. The
+-- scenario spellweaver-volute-copies-nothing-when-its-card-is-exiled-in-response
+-- proves the first.
+hostAsLastExisted :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
+hostAsLastExisted bearer gs = do
+  host <- hostWithLastKnown bearer gs
+  let present = Maybe.isJust (lookupObject host gs)
+      leftNoEarlier = case (departedIn host gs, departedIn bearer gs) of
+        (Just hostLeft, Just bearerLeft) -> hostLeft >= bearerLeft
+        _ -> False
+  Monad.guard (present || leftNoEarlier)
+  pure host
+
 -- CR 400.7's zone change itself, whatever its ends -- the exhaustive case the two
 -- readers above share, so a new GameEvent constructor is classified once rather
 -- than in each of them.

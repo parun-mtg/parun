@@ -984,6 +984,7 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         ObjectRef.EachCardFromAmong _ -> swept
         ObjectRef.AttachedToBound _ -> swept
         ObjectRef.AttackedBy _ -> swept
+        ObjectRef.HostOfBound _ -> swept
         ObjectRef.LastDamagerController _ -> swept
         ObjectRef.DamageSourcesThisTurn _ -> swept
         ObjectRef.FromAnywhere _ -> swept
@@ -1406,6 +1407,7 @@ objectRefRecipients legal resolving controller source gs ref = case ref of
   ObjectRef.ChosenPermanents _ -> []
   -- A read, so the sweep answers it.
   ObjectRef.AttachedToBound _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+  ObjectRef.HostOfBound _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
   -- CR 120.3a: the attacked player is a damage recipient, and the attacked
   -- permanent is named by its own CR 115.4 tag, as Damage.combatRecipient names it.
   ObjectRef.AttackedBy slot ->

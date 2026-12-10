@@ -1661,6 +1661,7 @@ questionOf ref = case ref of
     HowMany.UpTo _ -> Just PermanentsUpTo
   ObjectRef.AttachedToBound {} -> Nothing
   ObjectRef.AttackedBy {} -> Nothing
+  ObjectRef.HostOfBound {} -> Nothing
   ObjectRef.LastDamagerController {} -> Nothing
   ObjectRef.DamageSourcesThisTurn {} -> Nothing
   ObjectRef.FromAnywhere {} -> Nothing
@@ -5298,6 +5299,8 @@ movesAtMostOne ref = case ref of
   ObjectRef.AttachedToBound _ -> False
   -- TRUE, InSlot's answer: what the slot's creature attacks.
   ObjectRef.AttackedBy _ -> True
+  -- TRUE, InSlot's answer: the one host of what the slot holds (CR 701.3a).
+  ObjectRef.HostOfBound _ -> True
   -- One player, the latest damage's.
   ObjectRef.LastDamagerController _ -> True
   -- FALSE: every source the damage admits, however many dealt it.

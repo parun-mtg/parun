@@ -702,6 +702,8 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
   -- The attacker is read out of the slot.
   ObjectRef.AttackedBy slot -> Map.singleton slot SlotArity.Many
+  -- The attached object is read out of the slot.
+  ObjectRef.HostOfBound slot -> Map.singleton slot SlotArity.Many
   -- The Filter over the damage source may name slots of its own.
   ObjectRef.LastDamagerController filter_ -> filterSlotsOf filter_
   -- The Filters over the source and over a permanent dealt the damage, the
@@ -779,6 +781,7 @@ objectRefQuantities ref = case ref of
   ObjectRef.ChosenPermanents choice -> chosenPermanentsQuantities choice
   ObjectRef.AttachedToBound _ -> []
   ObjectRef.AttackedBy _ -> []
+  ObjectRef.HostOfBound _ -> []
   ObjectRef.LastDamagerController _ -> []
   ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources _ _) -> []
   ObjectRef.FromAnywhere _ -> []
@@ -833,6 +836,7 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.ChosenPermanents choice -> [ChosenPermanents.chooser choice]
   ObjectRef.AttachedToBound _ -> []
   ObjectRef.AttackedBy _ -> []
+  ObjectRef.HostOfBound _ -> []
   ObjectRef.LastDamagerController _ -> []
   -- The players a recipient names, the damage's own read.
   ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) _) -> do
@@ -3381,6 +3385,14 @@ objectRefObjects legal resolving controller source gs ref = case ref of
           AttackTarget.OfPlaneswalker oid -> Just oid
           AttackTarget.OfBattle oid -> Just oid
      in Maybe.mapMaybe attackedObject (attackedBy legal resolving controller source gs slot)
+  -- CR 608.2h: the host each object the slot holds has now, or had as it last
+  -- existed (Game.hostAsLastExisted), by the id it had then. A host that has
+  -- since moved is a new object (CR 400.7), so an opcode over that id acts on
+  -- nothing but a copy, which Common.castableCopy makes from its last known
+  -- information (CR 707.12). The scenario
+  -- spellweaver-volute-copies-its-card-by-last-known-information-after-both-have-moved
+  -- proves it.
+  ObjectRef.HostOfBound slot -> ListUtils.nubOrd (Maybe.mapMaybe (\x -> Game.hostAsLastExisted x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
   -- Names a player and so no object; objectRefRecipients names them.
   ObjectRef.LastDamagerController _ -> []
   -- CR 120.1 / 608.2h: the sources of this turn's damage the payload admits, the

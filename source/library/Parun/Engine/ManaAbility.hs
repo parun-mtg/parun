@@ -1368,6 +1368,8 @@ refReachesLibrary ref = case ref of
   -- The battlefield again: what is attached to a permanent is a permanent.
   ObjectRef.AttachedToBound _ -> False
   ObjectRef.AttackedBy _ -> False
+  -- What an enchant ability allows (CR 702.5a): no printed one names a library card.
+  ObjectRef.HostOfBound _ -> False
   -- A player, in no zone.
   ObjectRef.LastDamagerController _ -> False
   -- The sources as they dealt the damage, followed into no zone (CR 400.7).

@@ -151,6 +151,7 @@ zonesFunctionedAgainst itself delayed effect =
           ObjectRef.AttachedToBound _ -> Set.empty
           -- The object may be in any zone by now.
           ObjectRef.AttackedBy _ -> Set.empty
+          ObjectRef.HostOfBound _ -> Set.empty
           ObjectRef.LastDamagerController _ -> Set.empty
           ObjectRef.DamageSourcesThisTurn _ -> Set.empty
           ObjectRef.FromAnywhere _ -> Set.empty

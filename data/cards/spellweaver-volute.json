@@ -87,27 +87,8 @@
                             "withoutPayingManaCost": true
                           },
                           "ref": {
-                            "type": "EachCardInGraveyard",
-                            "value": {
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Instant"
-                                  },
-                                  {
-                                    "type": "IsHostOfSource"
-                                  }
-                                ]
-                              },
-                              "graveyards": {
-                                "type": "Scoped",
-                                "value": {
-                                  "type": "AnyPlayer"
-                                }
-                              }
-                            }
+                            "type": "HostOfBound",
+                            "value": "self"
                           },
                           "slot": "cast"
                         }

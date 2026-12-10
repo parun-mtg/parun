@@ -87,6 +87,7 @@ codec =
           Arm.payload "ChosenPermanents" ChosenPermanents.codec ObjectRef.ChosenPermanents (\x -> case x of ObjectRef.ChosenPermanents y -> Just y; _ -> Nothing),
           Arm.payload "AttachedToBound" AttachedToBound.codec ObjectRef.AttachedToBound (\x -> case x of ObjectRef.AttachedToBound y -> Just y; _ -> Nothing),
           Arm.payload "AttackedBy" SlotName.codec ObjectRef.AttackedBy (\x -> case x of ObjectRef.AttackedBy y -> Just y; _ -> Nothing),
+          Arm.payload "HostOfBound" SlotName.codec ObjectRef.HostOfBound (\x -> case x of ObjectRef.HostOfBound y -> Just y; _ -> Nothing),
           Arm.payload "LastDamagerController" filterCodec ObjectRef.LastDamagerController (\x -> case x of ObjectRef.LastDamagerController y -> Just y; _ -> Nothing),
           Arm.payload "DamageSourcesThisTurn" DamageSources.codec ObjectRef.DamageSourcesThisTurn (\x -> case x of ObjectRef.DamageSourcesThisTurn y -> Just y; _ -> Nothing),
           Arm.payload "FromAnywhere" FromAnywhere.codec ObjectRef.FromAnywhere (\x -> case x of ObjectRef.FromAnywhere y -> Just y; _ -> Nothing),
@@ -122,6 +123,7 @@ tagOf x = case x of
   ObjectRef.ChosenPermanents {} -> "ChosenPermanents"
   ObjectRef.AttachedToBound {} -> "AttachedToBound"
   ObjectRef.AttackedBy {} -> "AttackedBy"
+  ObjectRef.HostOfBound {} -> "HostOfBound"
   ObjectRef.LastDamagerController {} -> "LastDamagerController"
   ObjectRef.DamageSourcesThisTurn {} -> "DamageSourcesThisTurn"
   ObjectRef.FromAnywhere {} -> "FromAnywhere"
