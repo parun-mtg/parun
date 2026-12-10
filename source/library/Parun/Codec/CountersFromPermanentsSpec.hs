@@ -3,6 +3,7 @@
 module Parun.Codec.CountersFromPermanentsSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CountersFromPermanents as CountersFromPermanents
@@ -20,6 +21,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.WhichCounters as WhichCounters
+import qualified Parun.Types.Zone as Zone
 
 -- | Instantiated at 'Keyword.Keyword', the only concrete instantiation anywhere
 -- in the pool.
@@ -39,7 +41,8 @@ spec s = Spec.describe s "Parun.Codec.CountersFromPermanents" $ do
           { CountersFromPermanents.count = ObjectCount.Exactly (CostAmount.Fixed 1),
             CountersFromPermanents.kind = WhichCounters.OfKind CounterKind.PlusOnePlusOne,
             CountersFromPermanents.whichPermanent = Filter.HasCardType CardType.Creature,
-            CountersFromPermanents.spread = CounterSpread.FromOne
+            CountersFromPermanents.spread = CounterSpread.FromOne,
+            CountersFromPermanents.zones = Set.singleton Zone.Battlefield
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"PlusOnePlusOne\"}},\"whichPermanent\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
@@ -54,7 +57,8 @@ spec s = Spec.describe s "Parun.Codec.CountersFromPermanents" $ do
           { CountersFromPermanents.count = ObjectCount.Exactly (CostAmount.Fixed 3),
             CountersFromPermanents.kind = WhichCounters.OfAnyKind,
             CountersFromPermanents.whichPermanent = Filter.HasCardType CardType.Creature,
-            CountersFromPermanents.spread = CounterSpread.FromAmong
+            CountersFromPermanents.spread = CounterSpread.FromAmong,
+            CountersFromPermanents.zones = Set.singleton Zone.Battlefield
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":3},\"kind\":{\"type\":\"OfAnyKind\"},\"whichPermanent\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"spread\":\"FromAmong\"} "
@@ -67,10 +71,35 @@ spec s = Spec.describe s "Parun.Codec.CountersFromPermanents" $ do
           { CountersFromPermanents.count = ObjectCount.Every,
             CountersFromPermanents.kind = WhichCounters.OfKind (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "aim"))),
             CountersFromPermanents.whichPermanent = Filter.IsSource,
-            CountersFromPermanents.spread = CounterSpread.FromAmong
+            CountersFromPermanents.spread = CounterSpread.FromAmong,
+            CountersFromPermanents.zones = Set.singleton Zone.Battlefield
           }
       )
       " {\"count\":{\"type\":\"Every\"},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Named\",\"value\":\"aim\"}},\"whichPermanent\":{\"type\":\"IsSource\"},\"spread\":\"FromAmong\"} "
+  -- Rift Elemental's "a permanent you control or suspended card you own":
+  -- exile beside the battlefield, written only where it is not the default.
+  Spec.it s "zones" $
+    Common.assertCodec
+      s
+      codec
+      ( CountersFromPermanents.MkCountersFromPermanents
+          { CountersFromPermanents.count = ObjectCount.Exactly (CostAmount.Fixed 1),
+            CountersFromPermanents.kind = WhichCounters.OfKind CounterKind.Time,
+            CountersFromPermanents.whichPermanent = Filter.IsSource,
+            CountersFromPermanents.spread = CounterSpread.FromOne,
+            CountersFromPermanents.zones = Set.fromList [Zone.Battlefield, Zone.Exile]
+          }
+      )
+      " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Time\"}},\"whichPermanent\":{\"type\":\"IsSource\"},\"zones\":[\"Battlefield\",\"Exile\"]} "
+  Spec.it s "rejects zones" $ do
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Fixed\",\"value\":1},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Time\"}},\"whichPermanent\":{\"type\":\"IsSource\"},\"zones\":[\"Exile\"]}")))
+      "expected a decode failure for exile alone"
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Fixed\",\"value\":1},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Time\"}},\"whichPermanent\":{\"type\":\"IsSource\"},\"zones\":[\"Battlefield\",\"Graveyard\"]}")))
+      "expected a decode failure for a graveyard"
   Spec.it s "rejects every counter off one permanent" $
     Spec.assertBool
       s

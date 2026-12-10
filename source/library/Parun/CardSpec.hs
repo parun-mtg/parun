@@ -3785,7 +3785,7 @@ costComponentFilters component = case component of
   CostComponent.RemoveCountersFromThis _ -> []
   -- CR 118.1's removal aimed elsewhere: Zameck Guildmage's "a creature you
   -- control", Retribution of the Ancients' "creatures you control".
-  CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents _ _ f _) -> [f]
+  CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents _ _ f _ _) -> [f]
   CostComponent.PutCountersOnThis _ -> []
   CostComponent.PutCountersOnPayer _ -> []
   CostComponent.Blight _ -> []

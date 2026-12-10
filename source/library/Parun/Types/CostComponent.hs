@@ -116,8 +116,9 @@ data CostComponent keyword
     -- payload's slot names.
     RemoveCountersFromThis (CountersOnThis.CountersOnThis keyword)
   | -- | CR 118.1 as a cost / Zameck Guildmage, Tayam, Luminous Enigma,
-    -- Retribution of the Ancients: remove this many counters from permanents
-    -- matching the Filter, chosen by the payer.
+    -- Retribution of the Ancients, Rift Elemental: remove this many counters
+    -- from permanents, or suspended cards, matching the Filter, chosen by the
+    -- payer.
     RemoveCounters (CountersFromPermanents.CountersFromPermanents keyword)
   | -- | CR 118.1 as a cost / Yisan, the Wanderer Bard, CR 701.63a's endure: put
     -- this many counters of one kind on the permanent the cost is on, or the one
