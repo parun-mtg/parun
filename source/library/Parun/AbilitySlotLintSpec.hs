@@ -46,6 +46,7 @@ import qualified Parun.Codec.GrantedAbility as GrantedAbility.Codec
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Binding as Event
 import qualified Parun.Engine.Event.Delayed as Event
@@ -104,11 +105,13 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostModifier as CostModifier
+import qualified Parun.Types.CostScale as CostScale
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
@@ -236,6 +239,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.WhichTurn as WhichTurn
+import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -2537,12 +2541,15 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Dakkon Blackblade Avatar's original reads the played land" dakkon (Set.empty, Set.singleton Binding.playedLand)
     edict <- readsOf "Synthetic Spiteful Edict"
     Spec.assertEqWith s "Synthetic Spiteful Edict's added cost reads the announced targets" edict (Set.empty, Set.singleton Binding.announcedTargets)
+    chorus <- readsOf "Chorus of the Conclave"
+    Spec.assertEqWith s "Chorus of the Conclave's payoff reads the amount it announces" chorus (Set.empty, Set.singleton (SlotName.MkSlotName (Text.pack "manaPaid")))
   -- The sweep above passes on today's pool, so the lint is proven against
   -- Dakkon Blackblade Avatar's and Synthetic Spiteful Edict's player abilities
   -- with each position doctored.
   Spec.it s "the lint itself catches a player static ability reading a slot its frame never seeds" $ do
     dakkon <- S.printingOf s registry "Dakkon Blackblade Avatar"
     edict <- S.printingOf s registry "Synthetic Spiteful Edict"
+    chorus <- S.printingOf s registry "Chorus of the Conclave"
     let onPlayer f face = face {Face.playerAbilities = fmap f (Face.playerAbilities face)}
         onEffect f = onPlayer (\ability -> ability {PlayerStaticAbility.effect = f (PlayerStaticAbility.effect ability)})
         countOver slot = Quantity.Type.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound slot) (Filter.Type.HasCardType CardType.Creature) Aggregation.Members)
@@ -2553,9 +2560,21 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         inMatching slot = onEffect $ \effect -> case effect of
           PlayerEffect.ModifyCost modifier -> PlayerEffect.ModifyCost modifier {CostModifier.matching = Filter.Type.IsBound slot}
           _ -> effect
+        inPayoff slot = onEffect $ \effect -> case effect of
+          PlayerEffect.ModifyCost modifier
+            | CostChange.Add addition <- CostModifier.change modifier ->
+                PlayerEffect.ModifyCost modifier {CostModifier.change = CostChange.Add addition {CostAddition.entersWith = Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Type.InSlot slot))}}
+          _ -> effect
         dakkonFace = S.combinedFace dakkon
         edictFace = S.combinedFace edict
-    Spec.assertEqWith s "the real cards are accepted" (fmap facePlayerStrays [dakkonFace, edictFace]) [Set.empty, Set.empty]
+        chorusFace = S.combinedFace chorus
+        manaPaid = SlotName.MkSlotName (Text.pack "manaPaid")
+    Spec.assertEqWith s "the real cards are accepted" (fmap facePlayerStrays [dakkonFace, edictFace, chorusFace]) [Set.empty, Set.empty, Set.empty]
+    Spec.assertEqWith
+      s
+      "an addition's payoff is seeded with the counts its own components announce alone"
+      (fmap (\slot -> facePlayerStrays (inPayoff slot chorusFace)) [manaPaid, Binding.announcedTargets, Binding.triggerSource])
+      [Set.empty, Set.singleton Binding.announcedTargets, Set.singleton Binding.triggerSource]
     Spec.assertEqWith
       s
       "a condition reads the source and nothing else"
@@ -2656,6 +2675,9 @@ staticEffectReads ability = Mentions.staticAbilityNames slotReads (const Set.emp
 --     with the announcement's targets under Binding.announcedTargets
 --     (Cast.castProposed, Activate.activateAbility); Cast bakes the played
 --     card's colours into PlayAsCopy's original under Binding.playedLand.
+--     And an optional addition's entersWith reads the counts its own
+--     components announce, bound on the spell (Cast.bindAnnounced) and read
+--     there by Cast.installAdditionEntries.
 --
 -- A granted player ability is read on the permanent that has it, so it takes
 -- the same frames.
@@ -2671,6 +2693,12 @@ playerEffectStrays :: PlayerEffect.PlayerEffect -> Set.Set SlotName.SlotName
 playerEffectStrays effect =
   let seededAt seed stripped = Set.union (playerEffectReads stripped) (Set.delete seed (playerEffectReads effect))
    in case effect of
+        PlayerEffect.ModifyCost modifier
+          | CostChange.Add addition <- CostModifier.change modifier,
+            Just _ <- CostAddition.entersWith addition ->
+              let payoff = PlayerEffect.ModifyCost modifier {CostModifier.matching = Filter.Type.And [], CostModifier.change = CostChange.Add (CostAddition.MkCostAddition [] CostScale.Once Nothing (CostAddition.entersWith addition))}
+                  announced = Set.fromList (Cost.announcedCounts (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) (CostAddition.components addition)))
+               in Set.union (playerEffectStrays (PlayerEffect.ModifyCost modifier {CostModifier.change = CostChange.Add addition {CostAddition.entersWith = Nothing}})) (Set.difference (playerEffectReads payoff) announced)
         PlayerEffect.ModifyCost modifier -> seededAt Binding.announcedTargets (PlayerEffect.ModifyCost modifier {CostModifier.change = CostChange.Increase (ManaCost.MkManaCost [])})
         PlayerEffect.PlayAsCopy copy -> seededAt Binding.playedLand (PlayerEffect.PlayAsCopy copy {PlayAsCopy.original = Filter.Type.And []})
         _ -> playerEffectReads effect

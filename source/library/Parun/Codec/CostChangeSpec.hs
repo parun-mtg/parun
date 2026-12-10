@@ -18,13 +18,18 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChange as CostChange.Type
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostScale as CostScale
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Sacrifice as Sacrifice
+import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.WithCounters as WithCounters
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostChange" $ do
@@ -64,23 +69,37 @@ spec s = Spec.describe s "Parun.Codec.CostChange" $ do
     Common.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasCardType CardType.Land) Set.empty)] CostScale.Once Nothing))
+      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasCardType CardType.Land) Set.empty)] CostScale.Once Nothing Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"Sacrifice\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}]}} "
   Spec.it s "Add, Drought's scale" $
     Common.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Add (CostAddition.MkCostAddition [] (CostScale.PerColoredSymbol Color.Black) Nothing))
+      (CostChange.Type.Add (CostAddition.MkCostAddition [] (CostScale.PerColoredSymbol Color.Black) Nothing Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[],\"scale\":{\"type\":\"PerColoredSymbol\",\"value\":\"Black\"}}} "
   Spec.it s "Add, Defiler of Dreams' optional life with its reduction" $
     Common.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayLife (CostAmount.Fixed 2)] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Blue)]) 0 (Just (ManaFilter.OfType (ManaType.Colored Color.Blue)))))))
+      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayLife (CostAmount.Fixed 2)] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Blue)]) 0 (Just (ManaFilter.OfType (ManaType.Colored Color.Blue))))) Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":2}}],\"optional\":{\"amount\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}],\"reducesOnly\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}}}} "
+  Spec.it s "Add, Chorus of the Conclave's optional mana with its entry counters" $
+    Common.assertCodec
+      s
+      CostChange.codec
+      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced manaPaid))] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost []) 0 Nothing)) (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.InSlot manaPaid)))))
+      " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"PayManaCostOf\",\"value\":{\"type\":\"Amount\",\"value\":{\"type\":\"Announced\",\"value\":\"manaPaid\"}}}],\"optional\":{\"amount\":[]},\"entersWith\":[{\"count\":{\"type\":\"InSlot\",\"value\":\"manaPaid\"},\"kind\":{\"type\":\"PlusOnePlusOne\"}}]}} "
+  Spec.it s "rejects entry counters on an owed addition" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode CostChange.codec =<< Common.parse (Text.pack "{\"type\":\"Add\",\"value\":{\"components\":[],\"entersWith\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":1}}]}}")))
+      "expected a decode failure"
   Spec.it s "rejects a Produced confinement" $
     Spec.assertBool
       s
       (Either.isLeft (Codec.decode CostChange.codec =<< Common.parse (Text.pack "{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":1}],\"reducesOnly\":{\"type\":\"Produced\",\"value\":\"Snow\"}}}")))
       "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s CostChange.codec
+
+manaPaid :: SlotName.SlotName
+manaPaid = SlotName.MkSlotName (Text.pack "manaPaid")
