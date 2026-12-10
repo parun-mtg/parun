@@ -121,6 +121,8 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.CounterLossR as CounterLossR
 import qualified Parun.Types.CounterR as CounterR
+import qualified Parun.Types.Countering as Countering
+import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageRewrite as DamageRewrite
@@ -3596,6 +3598,19 @@ apply settle batch applied batchPrevented candidate event =
       pure Nothing
     -- Unreachable: `applies` admits GameLossR only against WouldLoseGame.
     (ReplacementEffect.GameLossR {}, _) -> pure (Just event)
+    -- CR 701.6a / 614.1a: Guile's "instead exile that spell and you may play
+    -- that card without paying its mana cost". The spell is not countered (its
+    -- ruling of 2007-10-01), and the effects are queued with it under
+    -- Binding.sparedPermanent ("that spell"), DestructionRewrite.RunEffects'
+    -- reason, to run as the countering instruction ends
+    -- (Resolve.Effect.applyEffectWith's drain) -- before the rest of the
+    -- countering spell resolves, as the same ruling has it.
+    (ReplacementEffect.CounteringR (CounteringR.MkCounteringR _ effects), ProposedEvent.WouldCounter countering) -> do
+      Replacement.consume (ReplacementCandidate.identity candidate)
+      Entry.queueInstead PendingOrigin.Ordinary applied candidate (Countering.countered countering) effects
+      pure Nothing
+    -- Unreachable: `applies` admits CounteringR only against WouldCounter.
+    (ReplacementEffect.CounteringR {}, _) -> pure (Just event)
     (ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR _ _ rewrite), ProposedEvent.WouldPlaneswalk pid _) -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
       case rewrite of

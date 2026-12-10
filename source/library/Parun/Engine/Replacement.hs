@@ -90,6 +90,8 @@ import qualified Parun.Types.CounterLossR as CounterLossR
 import qualified Parun.Types.CounterPattern as CounterPattern
 import qualified Parun.Types.CounterR as CounterR
 import qualified Parun.Types.CounterSubject as CounterSubject
+import qualified Parun.Types.Countering as Countering
+import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
@@ -237,6 +239,7 @@ asZoneChange event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 -- Every replacement effect instance in the game, in the engine's canonical
@@ -895,6 +898,8 @@ affected event = case event of
   ProposedEvent.WouldPerform _ performer pid _ -> (Maybe.maybeToList performer, [pid])
   ProposedEvent.WouldThrow throw -> ([], [Throw.thrower throw])
   ProposedEvent.WouldLoseGame pid -> ([], [pid])
+  -- CR 616.1: the spell that would be countered.
+  ProposedEvent.WouldCounter countering -> ([Countering.countered countering], [])
   ProposedEvent.WouldPlaneswalk pid _ -> ([], [pid])
 
 -- CR 614.12: does this entry pattern confine itself to its own source ("this
@@ -1322,6 +1327,11 @@ matchesPrinted viewOf gs event candidate =
         -- Mirror's "you".
         (ReplacementEffect.GameLossR pat, ProposedEvent.WouldLoseGame pid) ->
           matchesPlayer gs candidate (GameLossR.whose pat) pid
+        -- CR 701.6a / 614.1a: whose countering of a spell the row watches --
+        -- Guile's "a spell or ability you control", read off the controller
+        -- the funnel captured as it countered (Parun.Types.Countering).
+        (ReplacementEffect.CounteringR pat, ProposedEvent.WouldCounter countering) ->
+          matchesPlayer gs candidate (CounteringR.whose pat) (Countering.controller countering)
         -- CR 701.31 / 614.1a: whose planeswalks the row watches, and for which
         -- cause -- Fixed Point in Time's "as a result of rolling the planar die"
         -- (CR 701.31c).
@@ -1353,6 +1363,7 @@ matchesPrinted viewOf gs event candidate =
         -- No ProposedEvent carries a mana production: manaRewrites reads ManaR.
         (ReplacementEffect.ManaR {}, _) -> False
         (ReplacementEffect.GameLossR {}, _) -> False
+        (ReplacementEffect.CounteringR {}, _) -> False
         (ReplacementEffect.PlaneswalkR {}, _) -> False
         (ReplacementEffect.PhaseR _, _) -> False
 
@@ -2488,6 +2499,7 @@ bucketOfEffect re = case re of
   -- CR 616.1b-d are all about entering the battlefield and copying; losing
   -- the game is neither, so CR 616.1e.
   ReplacementEffect.GameLossR {} -> ReplacementBucket.Other
+  ReplacementEffect.CounteringR {} -> ReplacementBucket.Other
   ReplacementEffect.PlaneswalkR {} -> ReplacementBucket.Other
   -- CR 616.1b-d are all about entries and copies; a skip is none of those, so it
   -- falls to CR 616.1e.
@@ -2836,6 +2848,9 @@ readsApplier re = case re of
   ReplacementEffect.ManaR {} -> False
   -- CR 109.5: the effects run as the row's own controller, the reset's "you".
   ReplacementEffect.GameLossR {} -> True
+  -- GameLossR's answer: Guile's "you may play that card" is the row's
+  -- controller's.
+  ReplacementEffect.CounteringR {} -> True
   -- Susan Foreman's arrangement is of the planar deck of the player the EVENT
   -- named, who also chooses. InstructionR's answer, and for its reason.
   ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR _ _ PlaneswalkRewrite.ArrangeTopTwo) -> False
@@ -2902,6 +2917,7 @@ substitutesAction effect = case effect of
   ReplacementEffect.DrawCountR {} -> False
   ReplacementEffect.ManaR {} -> False
   ReplacementEffect.GameLossR {} -> False
+  ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
   ReplacementEffect.PhaseR _ -> False
 
@@ -3072,6 +3088,7 @@ readsSource effect = case effect of
   -- CR 113.7: the effects run with the candidate's source as theirs, so one
   -- naming its source reaches a different object under each.
   ReplacementEffect.GameLossR {} -> True
+  ReplacementEffect.CounteringR {} -> True
   -- The arrangement reads no source; the effects are GameLossR's.
   ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR _ _ PlaneswalkRewrite.ArrangeTopTwo) -> False
   ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR _ _ (PlaneswalkRewrite.RunEffects _)) -> True
@@ -3557,6 +3574,7 @@ recordsAChoice effect = case effect of
   ReplacementEffect.PerformerR {} -> False
   ReplacementEffect.ManaR {} -> False
   ReplacementEffect.GameLossR {} -> False
+  ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
   ReplacementEffect.PhaseR {} -> False
 
@@ -3667,6 +3685,9 @@ affectedChooserOf gs event = case event of
   -- sentence says so outright of a flip ("no other players are involved").
   ProposedEvent.WouldThrow throw -> Just (Throw.thrower throw)
   ProposedEvent.WouldLoseGame pid -> Just pid
+  -- CR 616.1: the affected object is the spell that would be countered, so its
+  -- controller chooses -- WouldBeDestroyed's answer.
+  ProposedEvent.WouldCounter countering -> Projection.controllerOf (Countering.countered countering) gs
   -- CR 616.1 / 701.31a: the planeswalking player, the planar controller.
   ProposedEvent.WouldPlaneswalk pid _ -> Just pid
 
@@ -5314,6 +5335,7 @@ contestedResource gs candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.ManaR {} -> Nothing
   -- `contested` asks only about a damage batch.
   ReplacementEffect.GameLossR {} -> Nothing
+  ReplacementEffect.CounteringR {} -> Nothing
   ReplacementEffect.PlaneswalkR {} -> Nothing
   ReplacementEffect.PhaseR _ -> Nothing
 
@@ -5339,6 +5361,7 @@ asDamageEvent event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 asDestruction :: ProposedEvent.ProposedEvent -> Maybe ObjectId.ObjectId
@@ -5363,6 +5386,7 @@ asDestruction event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 -- asDestruction's twin one event class over: the permanent that actually becomes
@@ -5389,6 +5413,7 @@ asUntap event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 -- asUntap's twin one event class over: the player who actually draws a card,
@@ -5400,6 +5425,7 @@ asDraw event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
   ProposedEvent.WouldChangeZone {} -> Nothing
   ProposedEvent.WouldEnter _ -> Nothing
@@ -5430,6 +5456,7 @@ asPerformed instruction event = case event of
     | otherwise -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
   ProposedEvent.WouldDraw _ _ -> Nothing
   ProposedEvent.WouldChangeZone {} -> Nothing
@@ -5457,6 +5484,7 @@ asThrow event = case event of
   ProposedEvent.WouldThrow throw -> Just throw
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
   ProposedEvent.WouldDraw _ _ -> Nothing
   ProposedEvent.WouldChangeZone {} -> Nothing
@@ -5498,6 +5526,7 @@ asCounters event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 -- asCounters' player half. The CAUSE is dropped by both, for the same reason: what
@@ -5525,6 +5554,7 @@ asPlayerCounters event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 -- asPlayerCounters' sibling one event class over: the player who would lose life
@@ -5554,6 +5584,7 @@ asLifeLoss event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 -- asLifeLoss one event class over: the permanent losing counters to damage, the
@@ -5580,6 +5611,7 @@ asCounterLoss event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 -- CR 122.1: how many counters of one kind an object has, zero for an object with
@@ -5611,6 +5643,7 @@ asLifeGain event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 asTokens :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Seq.Seq TokenLot.TokenLot)
@@ -5635,6 +5668,7 @@ asTokens event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 -- CR 500.7 / 614.10a: whether a skip naming `named` takes the beginning the
@@ -5860,6 +5894,7 @@ asPhaseBegin event = case event of
   ProposedEvent.WouldPerform {} -> Nothing
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
+  ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 -- CR 614.3: one floating row from `src`, controlled by `controller`, with

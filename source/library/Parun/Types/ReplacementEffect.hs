@@ -5,6 +5,7 @@ module Parun.Types.ReplacementEffect where
 import qualified Parun.Types.AttachR as AttachR
 import qualified Parun.Types.CounterLossR as CounterLossR
 import qualified Parun.Types.CounterR as CounterR
+import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DieRollR as DieRollR
@@ -215,6 +216,9 @@ data ReplacementEffect card ability effect
   | -- | CR 104.3 / 614.1a: "if you would lose the game, instead" (Lich's
     -- Mirror).
     GameLossR (GameLossR.GameLossR effect)
+  | -- | CR 701.6a / 614.1a: "if a spell or ability you control would counter
+    -- a spell, instead" (Guile).
+    CounteringR (CounteringR.CounteringR effect)
   | -- | CR 701.31 / 614.1a: "if you would planeswalk, instead" (Susan Foreman).
     PlaneswalkR (PlaneswalkR.PlaneswalkR effect)
   | -- | CR 106.12b / 614.1a: "if tapped for mana, Plains produce {R} ...

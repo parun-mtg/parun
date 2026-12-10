@@ -236,6 +236,7 @@ import qualified Parun.Types.CounterR as CounterR
 import qualified Parun.Types.CounterRestriction as CounterRestriction
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Create as Create
@@ -2013,6 +2014,7 @@ replacementRewriteEffects replacement = case replacement of
   ReplacementEffect.ManaR {} -> []
   -- CR 614.1a's instead for a loss of the game (Lich's Mirror's reset).
   ReplacementEffect.GameLossR (GameLossR.MkGameLossR _ effects) -> Foldable.toList effects
+  ReplacementEffect.CounteringR (CounteringR.MkCounteringR _ effects) -> Foldable.toList effects
   ReplacementEffect.PlaneswalkR r -> (case PlaneswalkR.rewrite r of PlaneswalkRewrite.ArrangeTopTwo -> []; PlaneswalkRewrite.RunEffects effects -> Foldable.toList effects)
   ReplacementEffect.PhaseR (PhaseR.MkPhaseR _ PhaseRewrite.Skip) -> []
   ReplacementEffect.PhaseR (PhaseR.MkPhaseR _ (PhaseRewrite.MaySkipFor effects)) -> Foldable.toList effects
@@ -2048,6 +2050,7 @@ replacementEffectRiders replacement = case replacement of
   ReplacementEffect.PerformerR {} -> []
   ReplacementEffect.ManaR {} -> []
   ReplacementEffect.GameLossR {} -> []
+  ReplacementEffect.CounteringR {} -> []
   ReplacementEffect.PlaneswalkR {} -> []
   ReplacementEffect.PhaseR _ -> []
 
@@ -5106,6 +5109,7 @@ replacementEffectFilters replacementEffect = case replacementEffect of
   ReplacementEffect.PerformerR {} -> []
   ReplacementEffect.ManaR r -> unframed [ManaR.matching r]
   ReplacementEffect.GameLossR {} -> []
+  ReplacementEffect.CounteringR {} -> []
   ReplacementEffect.PlaneswalkR {} -> []
   ReplacementEffect.PhaseR _ -> []
 

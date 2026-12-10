@@ -160,6 +160,7 @@ import qualified Parun.Codec.CounterSubjectSpec
 import qualified Parun.Codec.CounterTriggerSpec
 import qualified Parun.Codec.CounterabilitySpec
 import qualified Parun.Codec.CounteredEndSpec
+import qualified Parun.Codec.CounteringRSpec
 import qualified Parun.Codec.CounteringSpec
 import qualified Parun.Codec.CounteringTriggerSpec
 import qualified Parun.Codec.CountersAreSpec
@@ -301,6 +302,7 @@ spec s = do
   Parun.Codec.CounterDestinationSpec.spec s
   Parun.Codec.CounteredEndSpec.spec s
   Parun.Codec.CounteringSpec.spec s
+  Parun.Codec.CounteringRSpec.spec s
   Parun.Codec.CounterKindSpec.spec s
   Parun.Codec.CounterNameSpec.spec s
   Parun.Codec.CounterPatternSpec.spec s

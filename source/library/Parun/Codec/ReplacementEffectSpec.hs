@@ -25,6 +25,7 @@ import qualified Parun.Types.CounterLossR as CounterLossR
 import qualified Parun.Types.CounterPattern as CounterPattern
 import qualified Parun.Types.CounterR as CounterR
 import qualified Parun.Types.CounterSubject as CounterSubject
+import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
@@ -296,6 +297,13 @@ spec s =
             codec
             (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype Subtype.Plains) (Just (ManaInstead.OfType (ManaType.Colored Color.Red))) ManaScale.Keeps Nothing))
             " {\"type\":\"ManaR\",\"value\":{\"matching\":{\"type\":\"HasSubtype\",\"value\":\"Plains\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}}}} "
+        -- CR 701.6a / 614.1a: Guile, its effects left out.
+        Spec.it s "CounteringR (Guile)" $
+          Common.assertCodec
+            s
+            codec
+            (ReplacementEffect.CounteringR (CounteringR.MkCounteringR (ControllerRelation.Related PlayerRelation.You) Seq.empty))
+            " {\"type\":\"CounteringR\",\"value\":{\"whose\":{\"type\":\"You\"},\"instead\":[]}} "
         -- CR 701.31 / 614.1a: Susan Foreman.
         Spec.it s "PlaneswalkR (Susan Foreman)" $
           Common.assertCodec

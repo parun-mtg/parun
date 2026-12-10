@@ -30,6 +30,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.TapState as TapState
@@ -83,8 +84,9 @@ import qualified Parun.Types.Zone as Zone
 -- Nothing is recorded on any of the paths that do NOT counter, which CR 603.2g
 -- makes mandatory rather than tidy: an id with no object; any of the three
 -- can't-be-countered gates, since through CR 101.2 such a spell was never
--- countered; and a move the CR 616.1 loop cancelled, which leaves the spell on
--- the stack. The ability branch is not one of them -- that countering really
+-- countered; a countering a CR 614.1a replacement took (Guile's), which its
+-- ruling says never happened; and a move the CR 616.1 loop cancelled, which
+-- leaves the spell on the stack. The ability branch is not one of them -- that countering really
 -- happened, and CR 701.6a leaving no object behind is exactly why the event is
 -- the only record of it.
 --
@@ -99,8 +101,9 @@ counter settle source controller oid = do
 
 -- counter over a whole batch, answering with the objects it ACTUALLY countered
 -- (CR 701.6a) -- which is emphatically not the batch it was handed: an id naming
--- no object, any can't-be-countered gate, and a move the CR 616.1 loop
--- cancelled each leave their victim out of the answer.
+-- no object, any can't-be-countered gate, a replaced countering (Guile), and
+-- a move the CR 616.1 loop cancelled each leave their victim out of the
+-- answer.
 --
 -- Each VICTIM as the caller named it, beside the incarnations its move minted
 -- (CR 400.7). Swift Silence's "draw a card for each spell countered this way"
@@ -143,6 +146,13 @@ counterReturning settle destinationOf counterer source controller victims = do
 counterOne :: Settle.Settle -> GameState.GameState -> Game.Type.Game (Zone.Zone, LibraryPosition.LibraryPosition) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Maybe (Seq.Seq ObjectId.ObjectId))
 counterOne settle before destination counterer source controller oid = do
   gs <- State.get
+  let countering caster =
+        Countering.MkCountering
+          { Countering.countered = oid,
+            Countering.source = source,
+            Countering.controller = controller,
+            Countering.caster = caster
+          }
   case Game.lookupObject oid gs of
     Nothing -> pure Nothing
     -- CR 613.11's gate first, ahead of the branch split, because it is the one
@@ -171,15 +181,7 @@ counterOne settle before destination counterer source controller oid = do
       State.modify' $ \g ->
         let ceased = Game.cease oid g
          in ceased {GameState.snapshots = (GameState.snapshots ceased) {Snapshots.lastKnown = maybe id (Map.insert oid) (Leave.lastKnownRecord g oid) (Snapshots.lastKnown (GameState.snapshots ceased))}}
-      State.modify'
-        . Record.recordEvent
-        $ GameEvent.AbilityCountered
-          Countering.MkCountering
-            { Countering.countered = oid,
-              Countering.source = source,
-              Countering.controller = controller,
-              Countering.caster = Nothing
-            }
+      State.modify' (Record.recordEvent (GameEvent.AbilityCountered (countering Nothing)))
       pure (Just Seq.empty)
     -- CR 113.6g, its condition judged with the spell's controller as "you" on
     -- `before`, the board as the batch began (CR 608.2f, 608.2h), not after
@@ -196,18 +198,22 @@ counterOne settle before destination counterer source controller oid = do
       Counterability.CantBeCountered condition
         | all (Condition.holds (Projection.fullView before) (Projection.framedByBindings before (Object.bindings spell) (Projection.sourceContext before (Projection.controllerOf oid before) oid)) before oid) condition -> pure Nothing
       _ -> do
-        (zone, position) <- destination
-        moved <- Core.changeZoneAttaching settle Nothing Set.empty oid zone position Nothing TapState.Untapped Map.empty (Just controller) Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
-        if Seq.null moved
+        -- CR 614.1a: Guile's "would counter a spell", raised once the gates
+        -- above have passed (a spell that can't be countered would not be) and
+        -- before the destination is asked for: a replaced countering never
+        -- puts the spell anywhere this funnel names, Remand's hand or Hinder's
+        -- library end included, and records no SpellCountered (the ruling's
+        -- "never actually countered"). data/scenarios/guile proves it.
+        replaced <-
+          fmap Maybe.isNothing . Core.applyReplacementsIn settle Nothing Set.empty Set.empty $
+            ProposedEvent.WouldCounter (countering (Game.casterOf oid gs))
+        if replaced
           then pure Nothing
           else do
-            State.modify'
-              . Record.recordEvent
-              $ GameEvent.SpellCountered
-                Countering.MkCountering
-                  { Countering.countered = oid,
-                    Countering.source = source,
-                    Countering.controller = controller,
-                    Countering.caster = Game.casterOf oid gs
-                  }
-            pure (Just moved)
+            (zone, position) <- destination
+            moved <- Core.changeZoneAttaching settle Nothing Set.empty oid zone position Nothing TapState.Untapped Map.empty (Just controller) Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
+            if Seq.null moved
+              then pure Nothing
+              else do
+                State.modify' (Record.recordEvent (GameEvent.SpellCountered (countering (Game.casterOf oid gs))))
+                pure (Just moved)
