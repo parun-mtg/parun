@@ -4971,12 +4971,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         base = S.combinedFace saddlebrute
         planted = base {Face.rulePermissions = fmap narrow (Face.rulePermissions base)}
     Spec.assertEqWith s "a planted filter is seen" (length (found planted)) 1
-  -- Parun.Engine.RulePermission.reachWaived reads the attackers filter of a
-  -- RuleWaiver.FlyingEvasion waiver alone, so a card writing it on another
+  -- Parun.Engine.RulePermission.blockWaived reads the attackers filter of a
+  -- RuleWaiver.FlyingEvasion or RuleWaiver.ShadowEvasion waiver alone, so a card writing it on another
   -- waiver would be silently wider.
   Spec.it s "CR 509.1a no card writes an attackers filter on a waiver blocking does not ask" $ do
     hunter <- S.printingOf s registry "Dragon Hunter"
-    let misfiledAttackers = misfiledWaiverField "attackers" ["FlyingEvasion"]
+    let misfiledAttackers = misfiledWaiverField "attackers" ["FlyingEvasion", "ShadowEvasion"]
         found = misfiledAttackers . CardSpec.encodeFace
         offenders = fmap fst (filter (not . all (null . misfiledAttackers . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "no rule permission carries one" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4987,7 +4987,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the Hunter's own filter is accepted" (length (found base)) 0
     Spec.assertEqWith s "a misfiled filter is seen" (length (found planted)) 1
   -- Parun.Engine.Combat reads the against of a waiver an attack asks alone;
-  -- Parun.Engine.RulePermission.reachWaived, Parun.Engine.Cost and
+  -- Parun.Engine.RulePermission.blockWaived, Parun.Engine.Cost and
   -- Parun.Engine.Damage ignore it, so a card writing it on another waiver would
   -- be silently wider.
   Spec.it s "CR 508.1b no card writes an against on a waiver attacking does not ask" $ do

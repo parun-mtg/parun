@@ -1,0 +1,18 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Soltari Foot Soldier", "label": "soldier", "ready": true}]},
+      {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "bears"}, {"card": "Aether Web", "label": "web", "attached": "bears"}, {"card": "Soltari Foot Soldier", "label": "shade"}, {"card": "Aether Web", "label": "shadeweb", "attached": "shade"}]}
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.28b Aether Web's creature can block a creature with shadow as though it didn't have shadow, so one with shadow itself cannot",
+  "note": "bob's webbed Soltari has shadow, and blocks the shadow attacker read as lacking shadow, so it is refused (the card's ruling). The webbed Bears, now 3/3, are accepted and kill the Soldier.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$soldier"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "refuse": {"Block": {"$shade": ["$soldier"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$bears": ["$soldier"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Blockers": {"attacker": "$soldier", "blockers": ["$bears"]}}}
+  ]
+}

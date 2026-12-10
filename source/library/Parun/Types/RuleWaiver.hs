@@ -14,4 +14,6 @@ data RuleWaiver
     CleanupDamage
   | -- | CR 702.9b / 702.17b: "can block ... as though it had reach".
     FlyingEvasion
+  | -- | CR 702.28b: "can block creatures with shadow as though they didn't have shadow".
+    ShadowEvasion
   deriving (Bounded, Enum, Eq, Ord, Show)
