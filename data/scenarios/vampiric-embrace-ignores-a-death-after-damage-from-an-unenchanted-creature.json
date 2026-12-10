@@ -14,8 +14,8 @@
             "label": "embrace"
           },
           {
-            "card": "Goblin Piker",
-            "label": "piker"
+            "card": "Hill Giant",
+            "label": "giant"
           }
         ],
         "name": "alice"
@@ -34,7 +34,7 @@
     "step": "BeginningOfCombat"
   },
   "description": "Vampiric Embrace: a creature dying after damage from a creature that is not enchanted does nothing",
-  "note": "Alice's unenchanted Goblin Piker blocks bob's Savannah Lions and kills it (2 damage to a 2/1); the enchanted Bears stay back and get no counter.",
+  "note": "Alice's unenchanted Hill Giant blocks bob's Savannah Lions and kills it (3 damage to a 2/1); the enchanted Bears stay back and get no counter.",
   "timeline": [
     {
       "do": {
@@ -49,7 +49,7 @@
     {
       "do": {
         "Block": {
-          "$piker": [
+          "$giant": [
             "$lions"
           ]
         }
