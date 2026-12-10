@@ -2702,6 +2702,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cylian Sunsinger", 1), -- its pump's object, against its source
         ("Izzet Staticaster", 1), -- its activated damage's object, against its target
         ("Rat King, Verminister", 1), -- its return's object
+        ("Candles of Leng", 2), -- its two clauses' "if"'s Count filters, Name at AnyGraveyardCard against its revealed card
         ("Pattern Matcher", 1), -- its search's filter, at AnyPermanent
         ("Viridian Zealot Avatar", 1), -- its search's filter, against its sacrificed creature
         ("Central Elevator", 1), -- its search's filter, negated, at AnyPermanent
