@@ -482,5 +482,9 @@
   "MOR": {
     "name": "Morningtide",
     "releaseDate": "2008-02-01"
+  },
+  "LRW": {
+    "name": "Lorwyn",
+    "releaseDate": "2007-10-12"
   }
 }
