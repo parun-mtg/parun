@@ -715,12 +715,18 @@ applyReplacementsFully settle asOf batch allowances spent = loop settle asOf bat
 -- owner accepted CR 903.9b's offer for a melded or merged commander inside the
 -- loop (`offerCommandZoneFirst`), and CR 731.3e's (`chooseAndApply`).
 loop :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread ProposedEvent.ProposedEvent], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
-loop settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split event = do
+loop settle asOf batch diverting allowances applied0 prevented exiledBy shuffling arriving split event = do
   gs <- State.get
   let -- One walk of the board's rows for both collections below when they
       -- read the same board; see #11568.
       here = Projection.replacementsAffecting gs
-      fresh = Step.freshCandidates (maybe here Projection.replacementsAffecting asOf) asOf gs batch allowances applied prevented split event
+      -- CR 614.5 / 616.1: a row an earlier "no" in the batch already answered
+      -- for this source and recipient (Replacement.declinedEarlier) is not
+      -- offered, and has had its one opportunity on this event, so a part
+      -- moved off later carries it as applied. Proved by the scenario
+      -- battletide-alchemist-declined-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player.
+      (declined, fresh) = List.partition (\candidate -> Replacement.declinedEarlier prevented candidate event) (Step.freshCandidates (maybe here Projection.replacementsAffecting asOf) asOf gs batch allowances applied0 prevented split event)
+      applied = applied0 <> Set.fromList (fmap ReplacementCandidate.identity declined)
   case Replacement.highestBucket fresh of
     -- CR 616.1c / 614.12: an entering object (`diverting`, the zone it leaves)
     -- is offered to the battlefield-bound zone-change redirects once CR
