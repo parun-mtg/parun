@@ -424,7 +424,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack ">Zoe</span>") (Html.toText (Question.Web.view named request Question.Web.blank {Question.Web.seatNamed = True}))) "the seat chip"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "Player ") page)) "no seat by its number"
 
-  Spec.it s "CR 726.1 / 732.1 / 306.5c the table shows the game's designations, player counters, and a walker's loyalty counters" $ do
+  Spec.it s "CR 726.1 / 732.1 / 306.5c the table shows the game's designations, player counters (poison by its icon), and a walker's loyalty counters" $ do
     liliana <- S.printingOf s registry "Liliana of the Veil"
     let (walker, gs0) = S.addPermanent liliana S.alice (Setup.emptyGame S.bothPlayers)
         gs =
@@ -432,12 +432,13 @@ spec s registry = Spec.describe s "WebQuestion" $ do
             { GameState.monarch = Just S.bob,
               GameState.daytime = Just Daytime.Night,
               GameState.objects = Map.adjust (\o -> o {Object.counters = Map.singleton CounterKind.Loyalty 5}) walker (GameState.objects gs0),
-              GameState.players = Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Energy 3}) S.alice (GameState.players gs0)
+              GameState.players = Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Poison 3}) S.bob (Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Energy 3}) S.alice (GameState.players gs0))
             }
         page = Html.toText (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank)
     Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"count monarch\"") page) "the monarch"
     Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"daytime night\"") page) "night"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"k\">Energy</span>3") page) "energy"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-poison\"></use></svg> Poison</span>3</span>") page) "poison, by its droplet"
     Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Loyalty\">5</span>") page) "loyalty is its counters"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "5 loyalty") page)) "not a badge too"
 
