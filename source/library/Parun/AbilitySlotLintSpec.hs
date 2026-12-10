@@ -144,6 +144,7 @@ import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.IllegalTarget as IllegalTarget
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordExpansion as KeywordExpansion
@@ -599,6 +600,23 @@ manaExileLinkOffends surveyed =
         Filter.Type.IsExiledWithSource (ExiledPile.OfAbility name) -> [Set.member name names]
         _ -> []
    in not (null exiling) && any (or . FilterPositionLintSpec.filterAtomsOf readsPile . snd) (CardSpec.surveyedFilters surveyed)
+
+-- CR 608.2b: does a face write IllegalTarget.StillResolves on a spell's slot
+-- (an Aura's enchant slot among them), or on an ability's slot beside any other
+-- target slot of that ability, or in an ability with more than one mode?
+--
+-- Unprinted: Parun.Engine.Resolve.fizzles drops a StillResolves slot before
+-- asking whether all targets are illegal, so beside a Removes slot whose
+-- target became illegal it would remove an ability whose rider's own target is
+-- still legal; this keeps every shape but Gilded Drake's out of card data.
+stillResolvesOffends :: Face.Face Card.Type.Card -> Bool
+stillResolvesOffends face =
+  let rides = (== IllegalTarget.StillResolves) . TargetSlot.illegal
+      abilities = drop 1 (CardSpec.faceModals face) <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
+      shared modal =
+        let slots = foldMap (Map.elems . Mode.targetSlots) (Modal.modes modal)
+         in any rides slots && (length (Modal.modes modal) /= 1 || length slots /= 1)
+   in any rides (Face.enchant face) || any rides (Modal.allTargetSlots (Face.spell face)) || any shared abilities
 
 -- CR 601.2f: does a face write CostComponent.PayManaCostOf naming the moved
 -- card anywhere but beside exactly one MoveCardsFromGraveyard component moving
@@ -1176,6 +1194,32 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (movedManaCostOffends (CardSpec.survey (recost (fmap twice)))) "a move of two cards is rejected"
     Spec.assertBool s (movedManaCostOffends (CardSpec.survey (recost (filter (not . moves))))) "no move is rejected"
     Spec.assertBool s (movedManaCostOffends (CardSpec.survey ((recost (filter (/= paying))) {Face.additionalCosts = [paying]}))) "a spell's additional cost paying it is rejected"
+  -- See stillResolvesOffends. When a printed card trips this, its PR has
+  -- Parun.Engine.Resolve.fizzles answer for that shape, proves it on that card
+  -- and deletes the lint.
+  Spec.it s "CR 608.2b no card writes a still-resolves target slot on a spell or beside another target slot" $ do
+    ps <- S.allPrintings s corpus
+    let offenders = filter (CardSpec.anyFaceOrMinted stillResolvesOffends . Printing.card) ps
+    Spec.assertEqWith s "every still-resolves slot is its one-mode ability's only target slot" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The lint itself, on a doctored Gilded Drake: a second target slot beside
+  -- its trigger's, a second mode with none, and its trigger's slot as a
+  -- spell's or as an enchant slot are rejected; the two-slot mode with the
+  -- rider stripped from both is accepted.
+  Spec.it s "the lint itself catches a still-resolves target slot on a spell or beside another target slot" $ do
+    drake <- S.printingOf s registry "Gilded Drake"
+    let face = S.combinedFace drake
+        onTrigger f = face {Face.triggeredAbilities = fmap (\t -> t {TriggeredAbility.modal = f (TriggeredAbility.modal t)}) (Face.triggeredAbilities face)}
+        onModes f modal = modal {Modal.modes = fmap f (Modal.modes modal)}
+        riding rider mode = mode {Mode.targetSlots = fmap (\t -> t {TargetSlot.illegal = rider}) (Mode.targetSlots mode)}
+        beside rider mode = mode {Mode.targetSlots = Map.union (Mode.targetSlots mode) (Map.mapKeys (const (SlotName.MkSlotName (Text.pack "other"))) (Mode.targetSlots (riding rider mode)))}
+        twoModes modal = modal {Modal.modes = Modal.modes modal <> fmap (\mode -> mode {Mode.targetSlots = Map.empty}) (Modal.modes modal)}
+        asSpell = face {Face.spell = foldr (const . TriggeredAbility.modal) (Face.spell face) (Face.triggeredAbilities face), Face.triggeredAbilities = []}
+    Spec.assertBool s (not (stillResolvesOffends face)) "the real Gilded Drake is accepted"
+    Spec.assertBool s (stillResolvesOffends (onTrigger (onModes (beside IllegalTarget.Removes)))) "a still-resolves slot beside another is rejected"
+    Spec.assertBool s (not (stillResolvesOffends (onTrigger (onModes (beside IllegalTarget.Removes . riding IllegalTarget.Removes))))) "the two slots without the rider are accepted"
+    Spec.assertBool s (stillResolvesOffends (onTrigger twoModes)) "a second, untargeted mode is rejected"
+    Spec.assertBool s (stillResolvesOffends asSpell) "a spell's slot is rejected"
+    Spec.assertBool s (stillResolvesOffends face {Face.enchant = foldMap (Map.elems . Mode.targetSlots) (foldMap (Modal.modes . TriggeredAbility.modal) (Face.triggeredAbilities face))}) "an enchant slot is rejected"
   -- See manaYieldSlotOffends. When a printed card trips this, its PR prices
   -- that yield in Parun.Engine.Mana.manaSuppliesGiven, proves it on that card
   -- and deletes the lint.

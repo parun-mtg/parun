@@ -326,6 +326,12 @@ targetsAllIllegal oid gs = case Game.lookupObject oid gs of
 -- (CR 101.1, IllegalTarget.StillResolves) is left out. The scenario "Gilded
 -- Drake still resolves and is sacrificed when its target becomes illegal"
 -- proves the second.
+--
+-- Unprinted: a StillResolves slot beside another target slot, or on a spell.
+-- Beside a Removes slot whose target became illegal, this would remove an
+-- ability whose rider's own target is still legal. Parun.AbilitySlotLintSpec's
+-- "CR 608.2b no card writes a still-resolves target slot on a spell or beside
+-- another target slot" keeps it out of card data.
 fizzles :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool
 fizzles slots legal =
   let counts targetSlot = case TargetSlot.illegal targetSlot of

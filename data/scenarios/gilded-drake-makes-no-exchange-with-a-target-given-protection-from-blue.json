@@ -1,0 +1,29 @@
+{
+  "description": "Gilded Drake makes no exchange with a target given protection from blue, and is sacrificed",
+  "note": "Gilded Drake's 2004-10-04 ruling: the target is illegal but still on the battlefield, so the exchange reads the legal targets, not the chosen ones (CR 608.2b), and the Drake is sacrificed.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      { "name": "alice", "battlefield": [{ "card": "Island", "label": "i1" }, { "card": "Island", "label": "i2" }], "hand": [{ "card": "Gilded Drake", "label": "drake" }] },
+      { "name": "bob", "battlefield": [{ "card": "Plains", "label": "p1" }, { "card": "Grizzly Bears", "label": "bears" }], "hand": [{ "card": "Gods Willing", "label": "willing" }], "library": [{ "card": "Swamp" }] }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "Gilded Drake", "mana": ["$i1", "$i2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseTargets": { "target": ["$bears"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Cast": { "object": "$willing", "mana": ["$p1"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseColor", "with": "Blue" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "ChooseScry", "with": [["Swamp"], []] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["trigger of Gilded Drake"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": [] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Controller", "object": "$bears", "is": "bob" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Gilded Drake", "count": 1, "player": "alice", "zone": "Graveyard" } } }
+  ]
+}
