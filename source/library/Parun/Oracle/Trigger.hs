@@ -178,15 +178,15 @@ event context creature c =
           word <- ["it", that]
           subject <- also one
           -- CR 700.4: only a creature "dies"; a kind naming another card type and not
-          -- creature keeps the long form (Knight of Doves). A choice of card types
-          -- one of which is not a creature takes either: "creature or artifact ...
-          -- dies" (Judge Magister Gabranth), "artifact or creature ... is put into a
-          -- graveyard from the battlefield" (Vat of Rebirth).
+          -- creature keeps the long form (Knight of Doves). A creature takes either:
+          -- "creature or artifact ... dies" (Judge Magister Gabranth), "artifact or
+          -- creature ... is put into a graveyard from the battlefield" (Vat of
+          -- Rebirth), "a Goblin you control is put into a graveyard from the
+          -- battlefield" (Knucklebone Witch).
           verb <-
             if noncreature f
               then ["is put into a graveyard from the battlefield"]
-              else
-                "dies" : (Monad.guard (eitherKind f) *> ["is put into a graveyard from the battlefield"])
+              else ["dies", "is put into a graveyard from the battlefield"]
           -- Free: "Whenever", or "When" for a source that removes itself (The Very
           -- Soil Shall Shake).
           opening' <- recurring
@@ -335,19 +335,6 @@ topConjuncts :: Filter.Type.Filter keyword -> [Filter.Type.Filter keyword]
 topConjuncts g = case g of
   Filter.Type.And gs -> gs
   _ -> [g]
-
--- | Whether a filter offers a choice of card types, one of them neither
--- creature nor planeswalker: Oracle text words that event either way.
-eitherKind :: Filter.Type.Filter keyword -> Bool
-eitherKind f =
-  let choice g = case g of
-        Filter.Type.Or gs ->
-          let types = do
-                Filter.Type.HasCardType t <- gs
-                pure t
-           in length types == length gs && any (\x -> notElem x [CardType.Creature, CardType.Planeswalker]) types
-        _ -> False
-   in any choice (topConjuncts f)
 
 -- | What the source's own event says after its name, the words opening it
 -- ("When", or "Whenever" for one that can recur), and the words the rest

@@ -835,6 +835,13 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
       spent = maybe (Mana.Type.MkMana []) Object.manaSpent ability
       onX = Maybe.fromMaybe spent (ability >>= Object.manaSpentOnX)
       affordable board oid = not (CastOffer.payableFromSpent offer) || maybe False (Mana.couldPayFrom onX . Face.manaCost . Card.combined) (Game.cardOf oid board)
+      -- CR 108.2: the offer is of a CARD, so a named copy of a spell (CR
+      -- 112.1a) or of a card (CR 707.10a) is not offered: Guile's "play that
+      -- card" over the copy it exiled, which CR 707.10a ends at the next check.
+      -- An id no longer live passes, for offerCastOnce's first question and
+      -- CastOffer's `copied` (Common.castableCopy) to answer.
+      -- data/scenarios/guile/cr-707-10a-* prove both copies.
+      isCard board oid = maybe True (Game.sourceIsCard . Object.source) (Game.lookupObject oid board)
   -- CR 608.2g names "a player", and a reference resolving to nobody offers the
   -- cast to nobody. CR 400.11: the cards outside the game are the caster's own,
   -- each stood in by an object (Event.holdOwned) the cast brings in.
@@ -845,7 +852,7 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
         ( \pid -> do
             outside <- if outsideTheGame then Event.holdOwned source pid else pure []
             live <- State.get
-            offerCast runSubgame context evaluate (filter (affordable live) (named <> outside)) pid optionality verb (if controlWhileResolving then Just controller else Nothing) repetition copied offer
+            offerCast runSubgame context evaluate (filter (\oid -> isCard live oid && affordable live oid) (named <> outside)) pid optionality verb (if controlWhileResolving then Just controller else Nothing) repetition copied offer
         )
   -- CR 400.7h: the rest of the effect names the spells, bindObjects's shape.
   Common.bindObjects resolving slot spells

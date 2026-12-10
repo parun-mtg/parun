@@ -26,25 +26,29 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
+                            "restriction": {
+                              "type": "Shares",
+                              "value": {
+                                "anchor": {
+                                  "type": "AnySpellCastThisTurn",
+                                  "value": {
+                                    "type": "And",
+                                    "value": []
+                                  }
+                                },
+                                "trait": {
+                                  "type": "Name"
+                                }
+                              }
+                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardInHand",
                             "value": {
                               "filter": {
-                                "type": "Shares",
-                                "value": {
-                                  "anchor": {
-                                    "type": "AnySpellCastThisTurn",
-                                    "value": {
-                                      "type": "And",
-                                      "value": []
-                                    }
-                                  },
-                                  "trait": {
-                                    "type": "Name"
-                                  }
-                                }
+                                "type": "And",
+                                "value": []
                               },
                               "hands": {
                                 "type": "Scoped",

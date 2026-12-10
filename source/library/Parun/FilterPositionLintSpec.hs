@@ -91,6 +91,7 @@ import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
@@ -210,6 +211,7 @@ import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
@@ -1601,12 +1603,17 @@ pooledAtom atom = case atom of
 -- trigger, so it stays an offence. So does a pooled atom in a trigger that
 -- also counts casts: Match.castOrdinal matches the earlier casts against the
 -- live pools, not `atEvent`'s.
+--
+-- A fourth admits them alone too: a CR 608.2g cast offer's restriction (Twinning
+-- Glass, offerRestrictionCriteria), which Parun.Engine.Resolve.Effect.offerCastOnce
+-- matches per half (CR 709.3a, 716.3a) in the context its reference was gathered
+-- through.
 framedNameCounts :: CardSpec.Surveyed -> (Int, Int)
 framedNameCounts card =
   let total wanted = sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
       inside =
         sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card)))
-          + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card)))
+          + sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
    in (total True + inside, total False - inside)
 
 -- The spell filters of this face's printed CR 601.2i cast triggers that count
@@ -1624,6 +1631,14 @@ castTriggerCriteria card =
         Monad.guard (Maybe.isNothing (SpellCast.ordinal cast))
         ActingPermanent.Matching f <- [SpellCast.spell cast]
         pure f
+
+-- The restrictions of this face's CR 608.2g cast offers, each among cardFilters'
+-- OutsideTheGameFramed positions.
+offerRestrictionCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
+offerRestrictionCriteria card =
+  do
+    Effect.OfferCast offer <- CardSpec.cardAuthoredEffects card
+    Maybe.maybeToList (CastOffer.restriction (OfferCast.offer offer))
 
 -- The criteria of this face's ChoosePermanents choices, each among cardFilters'
 -- Unframed positions though Parun.Engine.Resolve.Slots.chosenCandidates matches
@@ -2497,6 +2512,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Lost Legacy", 1), -- its own search
         ("The Rise of Sozin", 1), -- its chapter II's search
         ("Predict", 1), -- its own mill tally
+        ("Lammastide Weave", 1), -- its own mill tally
         ("Petra Sphinx", 1), -- the ObjectRef its move names
         ("Conundrum Sphinx", 1), -- the ObjectRef its move names
         ("Declaration of Naught", 1), -- its activated ability's target slot
@@ -2630,9 +2646,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- -- so this rejects in the safe direction only. See framedNameOffends
   -- for the two offences and Framing for why CR 303.4a's enchant slot is not one
   -- of the safe positions.
-  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost or a cast trigger's spell" $ do
+  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a stored player effect, a discard cost, a cast trigger's spell or a cast offer's restriction" $ do
     let offenders = fmap fst (filter (any framedNameOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's or a cast trigger spell's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a stored player effect's, a discard cost's, a cast trigger spell's or a cast offer restriction's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous, the way the sibling sweeps would be alone: the pool authors the
     -- atom, and the cards that do are ACCEPTED here rather than skipped -- one in
     -- each admitted position, so no member of the set is unwitnessed.
@@ -2703,7 +2719,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Mondassian Colony Ship", 2), -- its pump's power and toughness Count filters, Controller at AnyPermanent
         ("Reflector Mage", 1), -- its stored cast prohibition's filter, against its bounced target
         ("Call to the Kindred", 1), -- its put's filter, CreatureType at AnyPermanent of the host
-        ("Twinning Glass", 1) -- its cast offer's hand filter, Name at AnySpellCastThisTurn
+        ("Twinning Glass", 1) -- its cast offer's restriction, Name at AnySpellCastThisTurn
       ]
     -- The cast trigger admits the pooled atoms alone: the same trigger asking a
     -- Bound name is an offence.
@@ -3099,6 +3115,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- most, against the mana value, in an attack trigger's slot counting your
     -- modified creatures: Unforgiving One. At most, against the mana value, in
     -- an enters trigger's slot counting your Vampires: Dominating Vampire. At
+    -- most, against the mana value, in an enters trigger's slot counting your
+    -- Faeries: Spellstutter Sprite. At
     -- most, against power, in an attack trigger's slot counting your
     -- Warriors: Goma Fada Vanguard.
     --
@@ -3132,6 +3150,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Lay Down Arms", 1),
         ("Drown in the Loch", 2),
         ("Dominating Vampire", 1),
+        ("Spellstutter Sprite", 1),
         ("Goma Fada Vanguard", 1),
         ("Tameshi, Reality Architect", 1),
         ("Figure of Destiny Avatar", 1),
@@ -3510,6 +3529,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Blessing", 1), -- Firebreathing's shape, its pump +1/+1
         ("Regeneration", 1), -- a loop whose member its shield names
         ("Ring of Xathrid", 1), -- Regeneration's wording, through an Equipment
+        ("Gaea's Embrace", 1), -- Regeneration's wording
         ("Claustrophobia", 1), -- Bewitching Leechcraft's entering tap
         ("Charmed Sleep", 1), -- Claustrophobia's wording
         ("Encase in Ice", 1), -- Claustrophobia's wording
