@@ -1399,6 +1399,10 @@ forEachNumber applyLoopBody runSubgame resolving source controller legal chosen 
 -- A pay gate (CR 118.12) is offered where the chooser would be asked, and its
 -- branch selecting anybody is going again; the Shrouded Lore scenarios prove
 -- it.
+--
+-- Unprinted: a pay gate whose payer is not the chooser, whom the payer would
+-- overrule; Parun.EffectLintSpec's "no pay-gated Repeat asks a chooser other
+-- than its payer" keeps it out of card data.
 repeatArm :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Repeat.Repeat (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal chosen (Repeat.MkRepeat again body gate otherChooser ifAgain payGate) = do
   gs0 <- State.get

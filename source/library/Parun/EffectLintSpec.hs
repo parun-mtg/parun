@@ -74,6 +74,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.Again as Again
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Ante as Ante
@@ -1705,6 +1706,18 @@ permanentQuestions = [OnePermanent, PermanentsUpTo]
 -- Lion, Duress) and the random card in hand (Fall, Hymn to Tourach).
 shownQuestions :: [Question]
 shownQuestions = [CardFromAmong, RandomInHand]
+
+-- | Every Repeat a printing's faces author, for the doctored-card checks.
+repeatsOf :: Printing.Printing -> [Repeat.Repeat (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
+repeatsOf printing =
+  let loopOf effect = case effect of
+        Effect.Repeat loop -> Just loop
+        _ -> Nothing
+   in concatMap (Maybe.mapMaybe loopOf . CardSpec.cardAuthoredEffects) (Card.Type.faces (Printing.card printing))
+
+-- | Every pay gate those Repeats carry.
+payGatesOf :: Printing.Printing -> [PayGate.PayGate]
+payGatesOf = Maybe.mapMaybe Repeat.payGate . repeatsOf
 
 -- Every ObjectRef position one effect holds, each tagged with the questions a
 -- card may write there. effectFilters' sibling one field shallower: that traversal takes
@@ -3456,6 +3469,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertBool s (any (any (any names . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a Repeat naming another chooser"
     Spec.assertEqWith s "otherChooser is read only when the gate fails" (fmap (S.nameOf . Printing.card) offenders) []
+    chaos <- repeatsOf <$> S.printingOf s registry "Game of Chaos"
+    gates <- payGatesOf <$> S.printingOf s registry "Shrouded Lore"
+    Spec.assertEqWith
+      s
+      "Game of Chaos's Repeat is refused exactly when doctored with Shrouded Lore's pay gate"
+      (fmap (\doctor -> fmap (offends . Effect.Repeat . doctor) chaos) [id, \loop -> loop {Repeat.payGate = Maybe.listToMaybe gates}])
+      [[False], [True]]
   -- A counted Repeat asks nobody, so a gate, another chooser or a pay gate
   -- beside its count is inert card data. Another Round keeps the sweep from
   -- being vacuous.
@@ -3469,6 +3489,35 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertBool s (any (any (any counted . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a counted Repeat"
     Spec.assertEqWith s "a counted Repeat asks nobody" (fmap (S.nameOf . Printing.card) offenders) []
+    another <- repeatsOf <$> S.printingOf s registry "Another Round"
+    gates <- payGatesOf <$> S.printingOf s registry "Shrouded Lore"
+    Spec.assertEqWith
+      s
+      "Another Round's Repeat is refused exactly when doctored with Shrouded Lore's pay gate"
+      (fmap (\doctor -> fmap (offends . Effect.Repeat . doctor) another) [id, \loop -> loop {Repeat.payGate = Maybe.listToMaybe gates}])
+      [[False], [True]]
+  -- Unprinted: a pay-gated Repeat whose chooser is not its payer.
+  -- Parun.Engine.Resolve.Arms.Zones.repeatArm lets the gate's payer answer, the
+  -- chooser deciding only whether anybody is asked, so a different chooser
+  -- would be overruled silently. Shrouded Lore keeps the sweep from being
+  -- vacuous and, doctored, is the rejecting side.
+  Spec.it s "no pay-gated Repeat asks a chooser other than its payer" $ do
+    let gated effect = case effect of
+          Effect.Repeat loop -> Maybe.isJust (Repeat.payGate loop)
+          _ -> False
+        offends effect = case effect of
+          Effect.Repeat (Repeat.MkRepeat {Repeat.again = Again.AskPlayer chooser, Repeat.payGate = Just gate}) -> chooser /= PayGate.payer gate
+          _ -> False
+        offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+    Spec.assertBool s (any (any (any gated . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a pay-gated Repeat"
+    Spec.assertEqWith s "a pay-gated Repeat's payer is its chooser" (fmap (S.nameOf . Printing.card) offenders) []
+    lore <- repeatsOf <$> S.printingOf s registry "Shrouded Lore"
+    let opponentPays loop = loop {Repeat.payGate = fmap (\gate -> gate {PayGate.payer = PlayerRef.Relative PlayerRelation.Opponent}) (Repeat.payGate loop)}
+    Spec.assertEqWith
+      s
+      "Shrouded Lore's Repeat is refused exactly when doctored with an opponent paying"
+      (fmap (\doctor -> fmap (offends . Effect.Repeat . doctor) lore) [id, opponentPays])
+      [[False], [True]]
   -- CR 509.4's rider is a rule about entering the BATTLEFIELD, so on any other
   -- destination it is inert card data. Both opcodes read it and both apply it --
   -- Parun.Engine.Resolve's Create arm hands its tokens to
