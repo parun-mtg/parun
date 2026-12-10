@@ -63,7 +63,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 303.4f, 502.3: Melancholy taps the enchanted creature as it enters and the creature doesn't untap in its controller's untap step",
+  "description": "CR 502.3: Melancholy taps the enchanted creature as it enters and the creature doesn't untap in its controller's untap step",
   "note": "Bob's Grizzly Bears is tapped by the Aura and is still tapped after bob's untap step; his untouched Hill Giant, tapped by setup, untaps.",
   "timeline": [
     {

@@ -77,7 +77,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 615.1, 615.7: Kor Dirge redirects all damage a chosen source would deal this turn to target creature you control to another target creature",
+  "description": "CR 614.9: Kor Dirge redirects all damage a chosen source would deal this turn to target creature you control to another target creature",
   "note": "Bob's Shock at alice's Grizzly Bears is redirected to bob's Hill Giant, which takes 2 while the Bears take none.",
   "timeline": [
     {

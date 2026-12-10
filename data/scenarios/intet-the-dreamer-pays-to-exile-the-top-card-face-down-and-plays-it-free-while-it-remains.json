@@ -61,7 +61,7 @@
     ],
     "step": "DeclareAttackers"
   },
-  "description": "CR 603.4, 118.12, 406.3: when Intet deals combat damage to a player its controller may pay {2}{U} to exile the top card face down, which they may play without paying its mana cost while Intet remains on the battlefield",
+  "description": "CR 118.12, 406.3: when Intet deals combat damage to a player its controller may pay {2}{U} to exile the top card face down, which they may play without paying its mana cost while Intet remains on the battlefield",
   "note": "Alice pays three Islands and exiles Grizzly Bears, which she then casts free in her second main phase. Bob is the only player Intet hits, and a Hill Giant under it keeps the library's second card distinct.",
   "timeline": [
     {
