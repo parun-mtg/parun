@@ -45,10 +45,25 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
--- The candidates `loop` offers this event: every applicable row, minus CR 614.5's
--- already-applied set and the exclusions below. `affecting` is
+-- The candidates `loop` offers this event, on the right: every applicable row,
+-- minus CR 614.5's already-applied set and the exclusions below. `affecting` is
 -- Replacement.applicable's.
-freshCandidates :: [Projection.AffectingRow] -> Maybe GameState.GameState -> GameState.GameState -> Set.Set ObjectId.ObjectId -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate]
+--
+-- On the left, the rows withheld because the batch already spent them on this
+-- source and recipient: an optional row its controller let through
+-- (Replacement.declinedEarlier), and a ceiling used up (Replacement.ceilingLeft
+-- at 0: Battletide Alchemist's "yes", Hedron-Field Purists). Each has had its CR
+-- 614.5 opportunity on this event, so `loop` records it as applied and a part
+-- moved off later carries it. The other exclusions record nothing: `unused` is
+-- that record already; a sibling (CR 614.12) and a row with no card component
+-- left (CR 731.3e) never reach the event; and a share of 0 (CR 615.7,
+-- Replacement.allocatedOut) means the countdown's whole remainder went to other
+-- events (Replacement.askAllocation spends all of a share), leaving none for a
+-- part moved off. Proved by the scenarios
+-- battletide-alchemist-declined-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player,
+-- battletide-alchemist-exhausted-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player
+-- and hedron-field-purists-spent-earlier-stay-applied-to-a-part-moved-onto-an-unhit-creature.
+freshCandidates :: [Projection.AffectingRow] -> Maybe GameState.GameState -> GameState.GameState -> Set.Set ObjectId.ObjectId -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> ([ReplacementCandidate.ReplacementCandidate], [ReplacementCandidate.ReplacementCandidate])
 freshCandidates affecting asOf gs batch allowances applied prevented split event =
   -- From scratch each iteration: collect against the CURRENT state (or, for a
   -- CR 608.2f batch, the state the batch began in), minus CR 614.5's
@@ -80,7 +95,8 @@ freshCandidates affecting asOf gs batch allowances applied prevented split event
       -- CR 731.3e: once every card component is split off, a row reaching only
       -- them has nothing left to move.
       cardsLeft candidate = Map.null split || not (all (\x -> Map.member x split) (cardPrintings gs event) && Replacement.cardComponentsOnly asOf gs event candidate)
-   in filter (\candidate -> unused candidate && notSibling candidate && cardsLeft candidate && not (Replacement.allocatedOut allowances candidate) && Replacement.ceilingLeft gs prevented candidate event /= Just 0) (Replacement.applicable affecting asOf gs event)
+      answered candidate = Replacement.declinedEarlier prevented candidate event || Replacement.ceilingLeft gs prevented candidate event == Just 0
+   in List.partition answered (filter (\candidate -> unused candidate && notSibling candidate && cardsLeft candidate && not (Replacement.allocatedOut allowances candidate)) (Replacement.applicable affecting asOf gs event))
 
 -- CR 616.1 / 608.2f: one action creating through several createTokens calls
 -- (Event.together) is one event with one order, so of the rows the player
