@@ -210,6 +210,7 @@ import qualified Parun.Types.Payment as Payment
 import qualified Parun.Types.PaymentMoment as PaymentMoment
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PendingTrigger as PendingTrigger
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Player as Player
@@ -3628,32 +3629,30 @@ unattachCandidatesGiven board slots pid oid criterion gs =
 -- its reason: CR 118.1 asks only that the payer carry out the instruction, so a
 -- card that wants the restriction prints it (Zameck Guildmage's criterion carries
 -- `HeldBy Controller You`).
-counterRemovalCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Type.Natural -> WhichCounters.WhichCounters Keyword.Type.Keyword -> Set.Set Zone.Zone -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-counterRemovalCandidates slots pid oid n which zones criterion gs =
-  filter (\candidate -> sum (removableCounters which candidate gs) >= n) (removalPool slots pid oid zones criterion gs)
+counterRemovalCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Type.Natural -> WhichCounters.WhichCounters Keyword.Type.Keyword -> Maybe PermanentPartner.PermanentPartner -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+counterRemovalCandidates slots pid oid n which partner criterion gs =
+  filter (\candidate -> sum (removableCounters which candidate gs) >= n) (removalPool slots pid oid partner criterion gs)
 
 -- `counterRemovalCandidates` for a removal spread FROM AMONG the permanents
 -- (CounterSpread.FromAmong): every admitted permanent carrying at least one
 -- counter `which` reaches, with how many it carries, since CR 118.3 now asks of
 -- the total rather than of any one permanent.
-spreadRemovalCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> WhichCounters.WhichCounters Keyword.Type.Keyword -> Set.Set Zone.Zone -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Map.Map ObjectId.ObjectId Natural.Type.Natural
-spreadRemovalCandidates slots pid oid which zones criterion gs =
-  fmap sum (mixedRemovalCandidates slots pid oid which zones criterion gs)
+spreadRemovalCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> WhichCounters.WhichCounters Keyword.Type.Keyword -> Maybe PermanentPartner.PermanentPartner -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Map.Map ObjectId.ObjectId Natural.Type.Natural
+spreadRemovalCandidates slots pid oid which partner criterion gs =
+  fmap sum (mixedRemovalCandidates slots pid oid which partner criterion gs)
 
 -- `spreadRemovalCandidates` kept BY KIND, for a cost naming none (CR 122.1:
 -- counters of different names are not interchangeable, so which kind comes off
 -- is the payer's choice as well as which permanent).
-mixedRemovalCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> WhichCounters.WhichCounters Keyword.Type.Keyword -> Set.Set Zone.Zone -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
-mixedRemovalCandidates slots pid oid which zones criterion gs =
-  Map.filter (not . Map.null) (Map.fromList (fmap (\candidate -> (candidate, removableCounters which candidate gs)) (removalPool slots pid oid zones criterion gs)))
+mixedRemovalCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> WhichCounters.WhichCounters Keyword.Type.Keyword -> Maybe PermanentPartner.PermanentPartner -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
+mixedRemovalCandidates slots pid oid which partner criterion gs =
+  Map.filter (not . Map.null) (Map.fromList (fmap (\candidate -> (candidate, removableCounters which candidate gs)) (removalPool slots pid oid partner criterion gs)))
 
--- The objects a RemoveCounters component's criterion admits in its zones
--- (CountersFromPermanents.zones), ascending: `criterionPool` for the
--- battlefield alone, and beside it exile's cards for Rift Elemental's
--- suspended card.
-removalPool :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set Zone.Zone -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-removalPool slots pid oid zones criterion gs =
-  criterionAmongGiven (Snapshot.onDemand gs) slots pid oid criterion gs (foldMap (\zone -> Game.everyMember zone gs) zones)
+-- The objects a RemoveCounters component's criterion admits: `criterionPool`
+-- over the permanents and the cost's partner (CountersFromPermanents.partner).
+removalPool :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PermanentPartner.PermanentPartner -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+removalPool slots pid oid partner criterion gs =
+  criterionAmongGiven (Snapshot.onDemand gs) slots pid oid criterion gs (Game.permanentsAnd partner gs)
 
 -- The counters of the kinds `which` reaches on one object, by kind.
 removableCounters :: WhichCounters.WhichCounters Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
@@ -5781,10 +5780,10 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- EVERY counter is payable whatever the board: all of none is still all, so
   -- CR 118.3 finds nothing missing (Sacrifice's Every, above).
   CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents ObjectCount.Every _ _ _ _) -> True
-  CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly amount) which criterion spread zones) -> payableAnnounced amount $ \n -> case spread of
-    CounterSpread.FromOne -> not (null (counterRemovalCandidates slots pid oid n which zones criterion gs))
-    CounterSpread.FromAmong -> sum (spreadRemovalCandidates slots pid oid which zones criterion gs) >= n
-    CounterSpread.FromAmongAtLeast -> sum (spreadRemovalCandidates slots pid oid which zones criterion gs) >= n
+  CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly amount) which criterion spread partner) -> payableAnnounced amount $ \n -> case spread of
+    CounterSpread.FromOne -> not (null (counterRemovalCandidates slots pid oid n which partner criterion gs))
+    CounterSpread.FromAmong -> sum (spreadRemovalCandidates slots pid oid which partner criterion gs) >= n
+    CounterSpread.FromAmongAtLeast -> sum (spreadRemovalCandidates slots pid oid which partner criterion gs) >= n
     -- Refused by Parun.Codec.CountersFromPermanents: no cost removes up to a
     -- count.
     CounterSpread.FromAmongAtMost -> False
@@ -9187,12 +9186,12 @@ payPayable perform moment paidFor slots pid oid component = case component of
   --
   -- EVERY counter the criterion reaches comes off, so nothing is chosen and the
   -- prompt never arises; none at all binds zero. Hankyu's scenarios prove it.
-  CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents ObjectCount.Every which criterion _ zones) -> do
+  CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents ObjectCount.Every which criterion _ partner) -> do
     gs <- State.get
-    let flat = flattenMixed (mixedRemovalCandidates slots pid oid which zones criterion gs)
+    let flat = flattenMixed (mixedRemovalCandidates slots pid oid which partner criterion gs)
     Monad.forM_ (Map.toList flat) (\((chosen, kind), taken) -> Event.removeCounters chosen kind taken)
     pure (Payment.Paid (Map.singleton Binding.removedCounters (Binding.toAmount (sum flat))))
-  CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly amount) which criterion spread zones) -> paidAnnounced amount $ \n -> do
+  CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly amount) which criterion spread partner) -> paidAnnounced amount $ \n -> do
     gs <- State.get
     let decider = Decide.deciderFor pid gs
         removed taken = Payment.Paid (Map.singleton Binding.removedCounters (Binding.toAmount taken))
@@ -9202,10 +9201,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
       -- Tayam, Luminous Enigma and Soul Diviner groups prove it.
       WhichCounters.OfAnyKind -> do
         let offered = case spread of
-              CounterSpread.FromOne -> Map.filter (\kinds -> sum kinds >= n) (mixedRemovalCandidates slots pid oid which zones criterion gs)
-              CounterSpread.FromAmong -> mixedRemovalCandidates slots pid oid which zones criterion gs
-              CounterSpread.FromAmongAtLeast -> mixedRemovalCandidates slots pid oid which zones criterion gs
-              CounterSpread.FromAmongAtMost -> mixedRemovalCandidates slots pid oid which zones criterion gs
+              CounterSpread.FromOne -> Map.filter (\kinds -> sum kinds >= n) (mixedRemovalCandidates slots pid oid which partner criterion gs)
+              CounterSpread.FromAmong -> mixedRemovalCandidates slots pid oid which partner criterion gs
+              CounterSpread.FromAmongAtLeast -> mixedRemovalCandidates slots pid oid which partner criterion gs
+              CounterSpread.FromAmongAtMost -> mixedRemovalCandidates slots pid oid which partner criterion gs
         division <- case onlyMixedDivision spread n offered of
           Just only -> pure only
           Nothing -> Game.choose (Prompt.ChooseMixedCounterRemoval decider pid oid spread n offered)
@@ -9220,7 +9219,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
               Monad.forM_ (Map.toList (Map.filter (> 0) division)) (\(chosen, taken) -> Event.removeCounters chosen kind taken)
               pure (removed (sum division))
         case spread of
-          CounterSpread.FromOne -> case counterRemovalCandidates slots pid oid n which zones criterion gs of
+          CounterSpread.FromOne -> case counterRemovalCandidates slots pid oid n which partner criterion gs of
             -- CR 118.3's board, which canPayComponent has already refused, so reaching
             -- it means the counters left between the check and the payment.
             [] -> pure Payment.Unpaid
@@ -9234,7 +9233,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
                   pure (removed n)
                 else pure Payment.Unpaid
           CounterSpread.FromAmong -> do
-            let offered = spreadRemovalCandidates slots pid oid which zones criterion gs
+            let offered = spreadRemovalCandidates slots pid oid which partner criterion gs
                 carried = sum offered
             division <-
               if Map.size offered <= 1 || carried == n
@@ -9246,7 +9245,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
               then removeDivision division
               else pure Payment.Unpaid
           CounterSpread.FromAmongAtLeast -> do
-            let offered = spreadRemovalCandidates slots pid oid which zones criterion gs
+            let offered = spreadRemovalCandidates slots pid oid which partner criterion gs
             division <-
               if sum offered == n
                 then pure offered

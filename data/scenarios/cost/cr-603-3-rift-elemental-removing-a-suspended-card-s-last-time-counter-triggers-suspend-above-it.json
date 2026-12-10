@@ -1,0 +1,30 @@
+{
+  "description": "CR 603.3 Rift Elemental removing a suspended card's last time counter puts suspend's trigger above its own ability",
+  "note": "The 2007-05-01 ruling: Rift Elemental's cost removes the last time counter from alice's suspended Ancestral Vision. The counter goes as a cost, so CR 702.62a's last-counter trigger waits until alice would receive priority (CR 603.3), when the activated ability is already on the stack: the trigger is on top of it and resolves first, alice declining the cast.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Mountain", "label": "mountain-1", "ready": true },
+          { "card": "Mountain", "label": "mountain-2", "ready": true },
+          { "card": "Rift Elemental", "label": "rift" }
+        ],
+        "exile": [
+          { "card": "Ancestral Vision", "label": "vision", "counters": [{ "key": { "type": "Time" }, "value": 1 }] }
+        ]
+      },
+      { "name": "bob" }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$rift", "mana": ["$mountain-1", "$mountain-2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["trigger of $vision", "ability of $rift"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "$vision", "kind": { "type": "Time" }, "count": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "OfferedCast", "with": "Declines" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["ability of $rift"] } } }
+  ]
+}
