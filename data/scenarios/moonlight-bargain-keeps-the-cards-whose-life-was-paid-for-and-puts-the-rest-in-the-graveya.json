@@ -59,7 +59,7 @@
     "step": "PrecombatMain"
   },
   "description": "Moonlight Bargain keeps the cards whose life was paid for and puts the rest in the graveyard",
-  "note": "CR 701.18: of the top five alice pays 2 life for the Forest only, the other four go to the graveyard unpaid and she puts the Forest into her hand.",
+  "note": "CR 119.4: of the top five alice pays 2 life for the Forest only, the other four go to the graveyard unpaid and she puts the Forest into her hand.",
   "timeline": [
     {
       "do": {

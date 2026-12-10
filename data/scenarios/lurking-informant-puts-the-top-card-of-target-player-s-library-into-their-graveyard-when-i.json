@@ -60,7 +60,7 @@
     "step": "PrecombatMain"
   },
   "description": "Lurking Informant puts the top card of target player's library into their graveyard when its controller chooses",
-  "note": "CR 701.18: looks at bob's top card (Grizzly Bears) and may mill it.",
+  "note": "alice looks at bob's top card (Grizzly Bears) and may mill it.",
   "timeline": [
     {
       "do": {

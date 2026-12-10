@@ -77,7 +77,7 @@
     "step": "PrecombatMain"
   },
   "description": "Leave No Trace destroys the target enchantment and each other enchantment sharing a colour with it",
-  "note": "CR 702.163a: Radiance-worded destroy; Light of Sanction (white) dies with the targeted Kismet, Mindmoil (red) and an artifact survive.",
+  "note": "CR 701.8a, 105.2: the destroy reaches Light of Sanction (white) dies with the targeted Kismet, Mindmoil (red) and an artifact survive.",
   "timeline": [
     {
       "do": {

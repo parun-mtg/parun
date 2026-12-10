@@ -72,7 +72,7 @@
     "step": "PrecombatMain"
   },
   "description": "Mausoleum Turnkey lets an opponent choose which creature card returns",
-  "note": "CR 115.7: bob chooses the target, a Grizzly Bears rather than the Hill Giant.",
+  "note": "CR 601.2c: bob chooses the target, a Grizzly Bears rather than the Hill Giant.",
   "timeline": [
     {
       "do": {

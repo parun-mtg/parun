@@ -72,7 +72,7 @@
     "step": "PrecombatMain"
   },
   "description": "Muddle the Mixture counters an instant but not a creature spell",
-  "note": "CR 701.5a: Muddle the Mixture's target is an instant or sorcery spell; bob's Shock is countered.",
+  "note": "CR 701.6a: Muddle the Mixture's target is an instant or sorcery spell; bob's Shock is countered.",
   "timeline": [
     {
       "do": {
