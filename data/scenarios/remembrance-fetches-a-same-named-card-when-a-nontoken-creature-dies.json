@@ -1,0 +1,148 @@
+{
+ "description": "CR 700.4 / 701.23: Remembrance searches for a card with the dead nontoken creature's name",
+ "note": "Alice's Grizzly Bears dies to Lightning Bolt; she finds the library's other Grizzly Bears (not the Hill Giant).",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Hill Giant",
+      "label": "hgl"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "lb"
+     },
+     {
+      "card": "Island",
+      "label": "il"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Lightning Bolt",
+      "label": "bolt"
+     }
+    ],
+    "manaPool": "R",
+    "battlefield": [
+     {
+      "card": "Remembrance"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "gb"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$bolt",
+     "targets": [
+      "$gb"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "ChooseOptional": "Exercises"
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "$hgl"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "$lb"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Shuffle",
+     "with": [
+      "$hgl",
+      "$il"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Grizzly Bears",
+     "count": 1,
+     "player": "alice",
+     "zone": "Hand"
+    }
+   }
+  }
+ ]
+}
