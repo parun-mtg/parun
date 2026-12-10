@@ -2709,9 +2709,8 @@ readsApplier re = case re of
   ReplacementEffect.TokenR r -> any computedScaling (TokenR.scaling r) || TokenR.optional r || copiesPermanent r
   -- CR 702.37b via CR 614.1e: the counter kind and count are the effect's own
   -- fields and they land on the object the event already named, which is
-  -- WithCounters' answer one event class over. The inner sum is cased so a
-  -- second TurnUpRewrite -- CR 208.2b's power-and-toughness setter -- has to be
-  -- decided here rather than inheriting this answer.
+  -- WithCounters' answer one event class over. The inner sum is cased so each
+  -- TurnUpRewrite is decided here rather than inheriting this answer.
   ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.WithCounters {})) -> False
   -- CR 303.4k: "the AURA's controller" makes the choice, and the Aura is the
   -- object the event already named -- so the player asked is read off the event
@@ -2722,6 +2721,9 @@ readsApplier re = case re of
   -- CR 707.4 / 109.5: the EntryR AsCopy arm's answer on the other event class --
   -- the chooser is the turning permanent's controller, read off the event.
   ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy _)) -> False
+  -- The EntryR ChoiceOf arm's answer on the other event class: the chooser is
+  -- the turning permanent's controller, and the options ride the effect.
+  ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.ChoiceOf _)) -> False
   -- The same answer for an attaching permanent: the chooser is its controller,
   -- read off the event.
   ReplacementEffect.AttachR (AttachR.MkAttachR _ (AttachRewrite.AsCopy _)) -> False

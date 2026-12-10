@@ -1043,7 +1043,7 @@ playerRefPositions =
         ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice), [plantedPlayer "cn"]),
         ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq"))), [plantedPlayer "cq"]),
         ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing (Just (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
-        ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
+        ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty Nothing), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
         ("pay-any", Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "pa")) False (plantedPlayer "pa-payer")), [plantedPlayer "pa-payer"]),
         ("choose-number", Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) Nothing (plantedPlayer "cn-chooser") CardSelection.ByChoice), [plantedPlayer "cn-chooser"]),
         ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc-ref")) False (plantedPlayer "oc-caster") CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedPlayer "oc-caster"]),
@@ -1498,6 +1498,7 @@ payGatesOf :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Typ
 payGatesOf modal =
   let loopGates effect = case effect of
         Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> concatMap loopGates (ForEach.body loop)
+        Effect.Repeat loop -> Maybe.maybeToList (Repeat.payGate loop) <> concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
         _ -> []
    in concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
         <> concatMap loopGates (Modal.allEffects modal)
@@ -5024,6 +5025,7 @@ turnUpRewriteFilters turnUpRewrite = case turnUpRewrite of
   TurnUpRewrite.WithCounters w -> withCountersFilters w
   TurnUpRewrite.MayAttachTo f -> unframed [f]
   TurnUpRewrite.AsCopy asCopy -> asCopyFilters asCopy
+  TurnUpRewrite.ChoiceOf options -> concatMap entryOptionFilters options
 
 -- The Filters a copy rewrite carries, on either event class (CR 614.1c,
 -- 614.1e): the printed noun phrase after "a copy of", and CR 707.9's exceptions,
@@ -6343,7 +6345,7 @@ effectFilters effect = case effect of
   -- list is exactly what this traversal must not stop at.
   Effect.ForEach (ForEach.MkForEach ref _ _ body _ gate _) -> frame SourceHostFramed (objectRefFilters ref) <> concatMap effectFilters body <> concatMap payGateFilters (Maybe.maybeToList gate)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body) -> concatMap effectFilters body
-  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain) -> concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> concatMap effectFilters (body <> ifAgain)
+  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate) -> concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> concatMap effectFilters (body <> ifAgain) <> concatMap payGateFilters (Maybe.maybeToList payGate)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> frame RepeatGateFramed (conditionFilters condition) <> concatMap effectFilters (process <> ifHolds)
   Effect.Heal ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChooseNewTargets ref -> frame SourceHostFramed (objectRefFilters ref)

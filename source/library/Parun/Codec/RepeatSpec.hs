@@ -2,6 +2,7 @@
 
 module Parun.Codec.RepeatSpec where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -13,6 +14,14 @@ import qualified Parun.Types.Again as Again
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostChoice as CostChoice
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.PayBranch as PayBranch
+import qualified Parun.Types.PayGate as PayGate
+import qualified Parun.Types.PayObligation as PayObligation
+import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -35,7 +44,8 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
             Repeat.body = Seq.fromList [Text.pack "they draw", Text.pack "you draw"],
             Repeat.gate = Nothing,
             Repeat.otherChooser = Nothing,
-            Repeat.ifAgain = Seq.empty
+            Repeat.ifAgain = Seq.empty,
+            Repeat.payGate = Nothing
           }
       )
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"body\":[\"they draw\",\"you draw\"]} "
@@ -49,7 +59,8 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
             Repeat.body = Seq.fromList [Text.pack "roll", Text.pack "copy"],
             Repeat.gate = Just (Condition.Compares (Compares.MkCompares (Quantity.InSlot (SlotName.MkSlotName (Text.pack "result"))) Comparison.AtLeast (Quantity.Literal 15))),
             Repeat.otherChooser = Nothing,
-            Repeat.ifAgain = Seq.empty
+            Repeat.ifAgain = Seq.empty,
+            Repeat.payGate = Nothing
           }
       )
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"roll\",\"copy\"],\"gate\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"InSlot\",\"value\":\"result\"},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":15}}}} "
@@ -64,7 +75,8 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
             Repeat.body = Seq.singleton (Text.pack "flip"),
             Repeat.gate = Just (Condition.Compares (Compares.MkCompares (Quantity.InSlot (SlotName.MkSlotName (Text.pack "won"))) Comparison.AtLeast (Quantity.Literal 1))),
             Repeat.otherChooser = Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
-            Repeat.ifAgain = Seq.singleton (Text.pack "double")
+            Repeat.ifAgain = Seq.singleton (Text.pack "double"),
+            Repeat.payGate = Nothing
           }
       )
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"flip\"],\"gate\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"InSlot\",\"value\":\"won\"},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"otherChooser\":{\"type\":\"InSlot\",\"value\":\"target\"},\"ifAgain\":[\"double\"]} "
@@ -78,8 +90,37 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
             Repeat.body = Seq.fromList [Text.pack "exile", Text.pack "return"],
             Repeat.gate = Nothing,
             Repeat.otherChooser = Nothing,
-            Repeat.ifAgain = Seq.empty
+            Repeat.ifAgain = Seq.empty,
+            Repeat.payGate = Nothing
           }
       )
       " {\"again\":{\"type\":\"MoreTimes\",\"value\":{\"type\":\"InSlot\",\"value\":\"X\"}},\"body\":[\"exile\",\"return\"]} "
+  -- Shrouded Lore's shape: paying {1} is going again.
+  Spec.it s "MkRepeat with a pay gate" $
+    Common.assertCodec
+      s
+      codec
+      ( Repeat.MkRepeat
+          { Repeat.again = Again.AskPlayer (PlayerRef.Relative PlayerRelation.You),
+            Repeat.body = Seq.singleton (Text.pack "choose"),
+            Repeat.gate = Nothing,
+            Repeat.otherChooser = Nothing,
+            Repeat.ifAgain = Seq.empty,
+            Repeat.payGate =
+              Just
+                PayGate.MkPayGate
+                  { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
+                    PayGate.grouping = PayerGrouping.Severally,
+                    PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []} :| []),
+                    PayGate.basis = Nothing,
+                    PayGate.branch = PayBranch.IfPaid,
+                    PayGate.obligation = PayObligation.Optional,
+                    PayGate.perEach = Nothing,
+                    PayGate.x = Nothing,
+                    PayGate.offeredAt = Nothing,
+                    PayGate.marks = Nothing
+                  }
+          }
+      )
+      " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"choose\"],\"payGate\":{\"payer\":{\"type\":\"Relative\",\"value\":\"You\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"branch\":\"IfPaid\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

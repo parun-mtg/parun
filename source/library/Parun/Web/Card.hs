@@ -83,8 +83,19 @@ data Cue msg = MkCue
     -- what a long press or a right click does (page.js's "peek", "unpeek"
     -- and "read"), where the tile previews its sheet and opens it without
     -- what a tap does.
-    peek :: Maybe (msg, msg, msg)
+    peek :: Maybe (msg, msg, msg),
+    -- | What the question's picks so far would have the tile attack, block
+    -- or target, drawn dashed until they are answered (proposing).
+    proposed :: [Pointer]
   }
+  deriving (Eq, Show)
+
+-- | An arrow from a tile: to what it attacks (CR 508.1b), blocks (CR
+-- 509.1a) or targets (CR 115.1).
+data Pointer
+  = MkAttacks AttackTarget.AttackTarget
+  | MkBlocks ObjectId.ObjectId
+  | MkTargets Recipient.Recipient
   deriving (Eq, Show)
 
 -- | An object's tile: its name and cost, type line, keywords, and a foot of
@@ -105,7 +116,7 @@ tile naming view cue o = case ObjectView.characteristics o of
              )
           <> (Monad.guard (not (null (targetedBy view (ObjectView.object o)))) *> ["targeted"])
       )
-      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> peeking cue <> objectData view o)
+      ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> peeking cue <> objectData view o <> proposing cue)
       ( foldMap (pure . Art.art) (artName view o)
           <> [ Element.el "span" ["top"] [] $ [Element.el "span" ["name"] [] [Element.text (Wording.nameOf view o)]] <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
                -- Every tile has the same lines, each empty or cut short rather than
@@ -139,25 +150,46 @@ artName view o =
 objectData :: PlayerView.PlayerView -> ObjectView.ObjectView -> [Attribute.Attribute msg]
 objectData view o =
   let oid = ObjectView.object o
-      number = Text.pack . show . ObjectId.unwrap
-      player = Text.pack . ('p' :) . show . PlayerId.unwrap
-      listed name tokens = Monad.guard (not (null tokens)) *> [Element.attr name (Text.unwords tokens)]
+   in Element.attr objectAttribute (objectToken oid)
+        : foldMap (pure . Element.attr fromAttribute . objectToken) (movedFrom view oid)
+          <> pointing
+            ""
+            ( fmap MkTargets (ObjectView.targets o)
+                <> foldMap (pure . MkAttacks) (Map.lookup oid (PlayerView.attackers view))
+                <> fmap MkBlocks (Map.keys (Map.filter (Set.member oid) (PlayerView.blockers view)))
+            )
+
+-- | The cue's proposed arrows, as page.js reads them (data-proposed-targets,
+-- data-proposed-attacks, data-proposed-blocks), drawn as objectData's are.
+proposing :: Cue msg -> [Attribute.Attribute msg]
+proposing = pointing "proposed-" . proposed
+
+-- | Arrows as an attribute per kind present, its tokens objects by id and
+-- players as "p" and their seat.
+pointing :: String -> [Pointer] -> [Attribute.Attribute msg]
+pointing prefix pointers =
+  let player = Text.pack . ('p' :) . show . PlayerId.unwrap
+      listed name tokens = Monad.guard (not (null tokens)) *> [Element.attr ("data-" <> prefix <> name) (Text.unwords tokens)]
       aim r = case r of
-        Recipient.ToCreature x -> [number x]
-        Recipient.ToPlaneswalker x -> [number x]
-        Recipient.ToBattle x -> [number x]
-        Recipient.ToObject x -> [number x]
+        Recipient.ToCreature x -> [objectToken x]
+        Recipient.ToPlaneswalker x -> [objectToken x]
+        Recipient.ToBattle x -> [objectToken x]
+        Recipient.ToObject x -> [objectToken x]
         Recipient.ToPlayer p -> [player p]
         Recipient.ToPile _ -> []
       attacked t = case t of
         AttackTarget.OfPlayer p -> player p
-        AttackTarget.OfPlaneswalker x -> number x
-        AttackTarget.OfBattle x -> number x
-   in Element.attr objectAttribute (number oid)
-        : foldMap (pure . Element.attr fromAttribute . number) (movedFrom view oid)
-          <> listed "data-targets" (concatMap aim (ObjectView.targets o))
-          <> listed "data-attacks" (foldMap (pure . attacked) (Map.lookup oid (PlayerView.attackers view)))
-          <> listed "data-blocks" (fmap number (Map.keys (Map.filter (Set.member oid) (PlayerView.blockers view))))
+        AttackTarget.OfPlaneswalker x -> objectToken x
+        AttackTarget.OfBattle x -> objectToken x
+      targets pointer = case pointer of MkTargets r -> aim r; _ -> []
+      attacks pointer = case pointer of MkAttacks t -> [attacked t]; _ -> []
+      blocks pointer = case pointer of MkBlocks x -> [objectToken x]; _ -> []
+   in listed "targets" (concatMap targets pointers)
+        <> listed "attacks" (concatMap attacks pointers)
+        <> listed "blocks" (concatMap blocks pointers)
+
+objectToken :: ObjectId.ObjectId -> Text.Text
+objectToken = Text.pack . show . ObjectId.unwrap
 
 -- | The attributes of objectData naming a tile's object rather than
 -- describing it, which tiles the seat cannot tell apart differ by.

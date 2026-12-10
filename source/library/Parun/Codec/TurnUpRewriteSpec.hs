@@ -3,6 +3,7 @@
 module Parun.Codec.TurnUpRewriteSpec where
 
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.JsonCodec.Common as Common
@@ -14,6 +15,7 @@ import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
+import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
@@ -43,5 +45,15 @@ spec s = Spec.describe s "Parun.Codec.TurnUpRewrite" $ do
       (TurnUpRewrite.codec Common.text Common.text)
       (TurnUpRewrite.AsCopy (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) (Just (Duration.UntilEvent DurationEvent.SourceTurnedFaceDown)) CopyRecipient.ThisObject True))
       " {\"type\":\"AsCopy\",\"value\":{\"eligible\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"duration\":{\"type\":\"UntilEvent\",\"value\":{\"type\":\"SourceTurnedFaceDown\"}}}} "
+  Spec.it s "ChoiceOf (Aquamorph Entity, CR 208.2b)" $
+    Common.assertCodec
+      s
+      (TurnUpRewrite.codec Common.text Common.text)
+      ( TurnUpRewrite.ChoiceOf
+          [ EntryOption.MkEntryOption {EntryOption.power = 5, EntryOption.toughness = 1, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty},
+            EntryOption.MkEntryOption {EntryOption.power = 1, EntryOption.toughness = 5, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty}
+          ]
+      )
+      " {\"type\":\"ChoiceOf\",\"value\":[{\"power\":5,\"toughness\":1},{\"power\":1,\"toughness\":5}]} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s (TurnUpRewrite.codec Common.text Common.text)
