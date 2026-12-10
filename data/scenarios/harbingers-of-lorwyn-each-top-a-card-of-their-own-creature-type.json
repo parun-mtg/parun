@@ -1,5 +1,5 @@
 {
-  "description": "CR 603.6a, 701.23a, 701.20a: each single-type Harbinger's entering trigger may search its controller's library for a card of its creature type, reveal it, then shuffle and put that card on top",
+  "description": "CR 603.6a, 701.23a, 701.20a, 701.24a: each single-type Harbinger's entering trigger may search its controller's library for a card of its creature type, reveal it, then shuffle and put that card on top",
   "note": "The library holds one card of each Harbinger's type plus non-matching Grizzly Bears; each search refuses another Harbinger's type (or the Bears) and finds its own, which ends on top and is shown to bob.",
   "board": {
     "active": "alice",
@@ -7,7 +7,100 @@
     "seats": [
       {
         "name": "alice",
-        "manaPool": "BGURRWUCCCCCCCCCCCCCCCC",
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "boggart0"
+          },
+          {
+            "card": "Swamp",
+            "label": "boggart1"
+          },
+          {
+            "card": "Swamp",
+            "label": "boggart2"
+          },
+          {
+            "card": "Forest",
+            "label": "elvish0"
+          },
+          {
+            "card": "Forest",
+            "label": "elvish1"
+          },
+          {
+            "card": "Forest",
+            "label": "elvish2"
+          },
+          {
+            "card": "Island",
+            "label": "faerie0"
+          },
+          {
+            "card": "Island",
+            "label": "faerie1"
+          },
+          {
+            "card": "Island",
+            "label": "faerie2"
+          },
+          {
+            "card": "Island",
+            "label": "faerie3"
+          },
+          {
+            "card": "Mountain",
+            "label": "flamekin0"
+          },
+          {
+            "card": "Mountain",
+            "label": "gianth0"
+          },
+          {
+            "card": "Mountain",
+            "label": "gianth1"
+          },
+          {
+            "card": "Mountain",
+            "label": "gianth2"
+          },
+          {
+            "card": "Mountain",
+            "label": "gianth3"
+          },
+          {
+            "card": "Mountain",
+            "label": "gianth4"
+          },
+          {
+            "card": "Plains",
+            "label": "kithkin0"
+          },
+          {
+            "card": "Plains",
+            "label": "kithkin1"
+          },
+          {
+            "card": "Plains",
+            "label": "kithkin2"
+          },
+          {
+            "card": "Island",
+            "label": "merrow0"
+          },
+          {
+            "card": "Island",
+            "label": "merrow1"
+          },
+          {
+            "card": "Island",
+            "label": "merrow2"
+          },
+          {
+            "card": "Island",
+            "label": "merrow3"
+          }
+        ],
         "hand": [
           {
             "card": "Boggart Harbinger",
@@ -99,7 +192,13 @@
       "turn": 1,
       "do": {
         "Cast": {
-          "object": "$boggart"
+          "object": "$boggart",
+          "mana": [
+            "$boggart0",
+            "$boggart1",
+            "$boggart2",
+            null
+          ]
         }
       }
     },
@@ -131,7 +230,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$elf"
+            "Llanowar Elves"
           ]
         }
       }
@@ -144,7 +243,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$gob"
+            "Raging Goblin"
           ]
         }
       }
@@ -157,13 +256,13 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "$elf",
-            "$fae",
-            "$elem",
-            "$giant",
-            "$kith",
-            "$mer",
-            "$bear"
+            "Llanowar Elves",
+            "Scion of Oona",
+            "Fire Elemental",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
           ]
         }
       }
@@ -196,7 +295,13 @@
       "turn": 1,
       "do": {
         "Cast": {
-          "object": "$elvish"
+          "object": "$elvish",
+          "mana": [
+            "$elvish0",
+            "$elvish1",
+            "$elvish2",
+            null
+          ]
         }
       }
     },
@@ -228,7 +333,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$gob"
+            "Raging Goblin"
           ]
         }
       }
@@ -241,7 +346,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$elf"
+            "Llanowar Elves"
           ]
         }
       }
@@ -254,13 +359,13 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "$gob",
-            "$fae",
-            "$elem",
-            "$giant",
-            "$kith",
-            "$mer",
-            "$bear"
+            "Raging Goblin",
+            "Scion of Oona",
+            "Fire Elemental",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
           ]
         }
       }
@@ -293,7 +398,14 @@
       "turn": 1,
       "do": {
         "Cast": {
-          "object": "$faerie"
+          "object": "$faerie",
+          "mana": [
+            "$faerie0",
+            "$faerie1",
+            "$faerie2",
+            "$faerie3",
+            null
+          ]
         }
       }
     },
@@ -325,7 +437,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$bear"
+            "Grizzly Bears"
           ]
         }
       }
@@ -338,7 +450,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$fae"
+            "Scion of Oona"
           ]
         }
       }
@@ -351,13 +463,13 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "$elf",
-            "$gob",
-            "$elem",
-            "$giant",
-            "$kith",
-            "$mer",
-            "$bear"
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Fire Elemental",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
           ]
         }
       }
@@ -390,7 +502,11 @@
       "turn": 1,
       "do": {
         "Cast": {
-          "object": "$flamekin"
+          "object": "$flamekin",
+          "mana": [
+            "$flamekin0",
+            null
+          ]
         }
       }
     },
@@ -422,7 +538,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$giant"
+            "Hill Giant"
           ]
         }
       }
@@ -435,7 +551,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$elem"
+            "Fire Elemental"
           ]
         }
       }
@@ -448,13 +564,13 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "$fae",
-            "$elf",
-            "$gob",
-            "$giant",
-            "$kith",
-            "$mer",
-            "$bear"
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
           ]
         }
       }
@@ -487,7 +603,15 @@
       "turn": 1,
       "do": {
         "Cast": {
-          "object": "$gianth"
+          "object": "$gianth",
+          "mana": [
+            "$gianth0",
+            "$gianth1",
+            "$gianth2",
+            "$gianth3",
+            "$gianth4",
+            null
+          ]
         }
       }
     },
@@ -519,7 +643,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$elem"
+            "Fire Elemental"
           ]
         }
       }
@@ -532,7 +656,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$giant"
+            "Hill Giant"
           ]
         }
       }
@@ -545,13 +669,13 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "$elem",
-            "$fae",
-            "$elf",
-            "$gob",
-            "$kith",
-            "$mer",
-            "$bear"
+            "Fire Elemental",
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
           ]
         }
       }
@@ -584,7 +708,13 @@
       "turn": 1,
       "do": {
         "Cast": {
-          "object": "$kithkin"
+          "object": "$kithkin",
+          "mana": [
+            "$kithkin0",
+            "$kithkin1",
+            "$kithkin2",
+            null
+          ]
         }
       }
     },
@@ -616,7 +746,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$mer"
+            "Coral Merfolk"
           ]
         }
       }
@@ -629,7 +759,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$kith"
+            "Wizened Cenn"
           ]
         }
       }
@@ -642,13 +772,13 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "$giant",
-            "$elem",
-            "$fae",
-            "$elf",
-            "$gob",
-            "$mer",
-            "$bear"
+            "Hill Giant",
+            "Fire Elemental",
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Coral Merfolk",
+            "Grizzly Bears"
           ]
         }
       }
@@ -681,7 +811,13 @@
       "turn": 1,
       "do": {
         "Cast": {
-          "object": "$merrow"
+          "object": "$merrow",
+          "mana": [
+            "$merrow0",
+            "$merrow1",
+            "$merrow2",
+            "$merrow3"
+          ]
         }
       }
     },
@@ -713,7 +849,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$kith"
+            "Wizened Cenn"
           ]
         }
       }
@@ -726,7 +862,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "$mer"
+            "Coral Merfolk"
           ]
         }
       }
@@ -739,13 +875,13 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "$kith",
-            "$giant",
-            "$elem",
-            "$fae",
-            "$elf",
-            "$gob",
-            "$bear"
+            "Wizened Cenn",
+            "Hill Giant",
+            "Fire Elemental",
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Grizzly Bears"
           ]
         }
       }
