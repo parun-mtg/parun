@@ -3567,6 +3567,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Daily Regimen", 1), -- Torture's shape, a +1/+1 counter
         ("Krasis Incubation", 1), -- Torture's wording, its host kept when the Aura returns as a cost
         ("The Brute", 1), -- an activated ability regenerating it
+        ("Strands of Undeath", 1), -- The Brute's wording
         ("Carapace", 1), -- the same, with the Aura sacrificed as the cost (CR 113.7a)
         ("Thrull Retainer", 1), -- the same as Carapace
         ("Prismatic Ward", 1), -- a CR 614.1 replacement row's own Filter, as Pariah's
