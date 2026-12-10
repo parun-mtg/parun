@@ -720,13 +720,12 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
   let -- One walk of the board's rows for both collections below when they
       -- read the same board; see #11568.
       here = Projection.replacementsAffecting gs
-      -- CR 614.5 / 616.1: a row an earlier "no" in the batch already answered
-      -- for this source and recipient (Replacement.declinedEarlier) is not
-      -- offered, and has had its one opportunity on this event, so a part
-      -- moved off later carries it as applied. Proved by the scenario
-      -- battletide-alchemist-declined-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player.
-      (declined, fresh) = List.partition (\candidate -> Replacement.declinedEarlier prevented candidate event) (Step.freshCandidates (maybe here Projection.replacementsAffecting asOf) asOf gs batch allowances applied0 prevented split event)
-      applied = applied0 <> Set.fromList (fmap ReplacementCandidate.identity declined)
+      -- CR 614.5 / 616.1: a row an earlier answer in the batch spent on this
+      -- source and recipient is not offered, and has had its one opportunity
+      -- on this event, so a part moved off later carries it as applied
+      -- (Step.freshCandidates).
+      (answered, fresh) = Step.freshCandidates (maybe here Projection.replacementsAffecting asOf) asOf gs batch allowances applied0 prevented split event
+      applied = applied0 <> Set.fromList (fmap ReplacementCandidate.identity answered)
   case Replacement.highestBucket fresh of
     -- CR 616.1c / 614.12: an entering object (`diverting`, the zone it leaves)
     -- is offered to the battlefield-bound zone-change redirects once CR
@@ -747,7 +746,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
       | Just from <- diverting,
         ProposedEvent.WouldEnter oid <- event,
         all ((== ReplacementBucket.Other) . Replacement.bucketOf) bucket -> do
-          let redirects = Step.freshCandidates here Nothing gs (Set.insert oid batch) Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid)
+          let redirects = snd (Step.freshCandidates here Nothing gs (Set.insert oid batch) Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid))
               isRedirect candidate = any ((== ReplacementCandidate.identity candidate) . ReplacementCandidate.identity) redirects
               continue redirected = case redirected of
                 Just (ProposedEvent.WouldChangeZone zc _ _ _)

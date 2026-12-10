@@ -352,7 +352,8 @@ Entries are ordered by the first rule each cites.
   recipient whose damage from that source already settled in the batch joins
   that event too, so the answer given there covers it; onto one that source
   otherwise left unhit, it is the event the row already had its one
-  opportunity on (CR 614.5), and nobody is asked. A row an earlier "no"
+  opportunity on (CR 614.5), and nobody is asked. A row an earlier "no", or
+  a ceiling an earlier "yes" or prevention used up (Hedron-Field Purists),
   keeps out of a part's offer had its opportunity there, so a part moved on
   from it carries the row as applied. A part moved alone onto a recipient hit
   by that source, whose damage was all moved off before the row was answered
@@ -381,12 +382,16 @@ Entries are ordered by the first rule each cites.
   `battletide-alchemist-declined-for-another-player-gives-no-answer-to-a-part-moved-onto-hers`
   and
   `battletide-alchemist-not-asked-again-for-a-part-moved-onto-an-unhit-player`;
-  the earlier "no" kept as applied at `Parun.Engine.Event.Core.loop`, proved by
+  the earlier "no" or spent ceiling kept as applied at
+  `Parun.Engine.Event.Step.freshCandidates`, proved by
   `battletide-alchemist-declined-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player`,
+  `battletide-alchemist-exhausted-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player`
+  and
+  `hedron-field-purists-spent-earlier-stay-applied-to-a-part-moved-onto-an-unhit-creature`,
   and a floor's passage read as no answer at
   `Parun.Engine.Replacement.earlierAnswer`, proved by
   `temple-altisaurs-prevent-all-of-a-part-moved-onto-a-dinosaur-they-let-1-through-to`.
-- **Issue**: #2586, #6251, #6267, #11783, #11788, #11791.
+- **Issue**: #2586, #6251, #6267, #11783, #11788, #11791, #11810.
 
 ## Whether damage a replacement adds joins a division already owed
 

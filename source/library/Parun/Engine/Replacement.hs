@@ -4910,8 +4910,8 @@ hitsOf viewOf grants gs indexed candidate =
         pure (position, event)
 
 -- CR 615.7: a candidate the batch's allocation gave none of its countdown to
--- covers none of this event, so CR 616.1 never offers it. Event.loop's filter,
--- which is why the Map's shape stays here rather than being read there.
+-- covers none of this event, so CR 616.1 never offers it. Event.Step.freshCandidates's
+-- filter, which is why the Map's shape stays here rather than being read there.
 allocatedOut :: Map.Map CandidateId.CandidateId Natural.Type.Natural -> ReplacementCandidate.ReplacementCandidate -> Bool
 allocatedOut allowances candidate = Map.lookup (ReplacementCandidate.identity candidate) allowances == Just 0
 
@@ -4930,7 +4930,8 @@ type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
 -- in the batch (`Tally`). A PreventRemovingCounters row's is the counters its
 -- permanent still has ("if it has a +1/+1 counter on it"), each spent as it is
 -- applied so the batch needs no tally. Nothing for every other rewrite;
--- Event.loop's filter refuses a row at Just 0, so CR 616.1 never offers it.
+-- Event.Step.freshCandidates withholds a row at Just 0, so CR 616.1 never
+-- offers it, and Event.loop records it as applied (CR 614.5).
 ceilingLeft :: GameState.GameState -> Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
