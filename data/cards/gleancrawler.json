@@ -52,7 +52,7 @@
         }
       ],
       "name": "Gleancrawler",
-      "oracleText": "Trample\nAt the beginning of your end step, return to your hand all creature cards in your graveyard that were put there from the battlefield this turn.",
+      "oracleText": "({B/G} can be paid with either {B} or {G}.)\nTrample\nAt the beginning of your end step, return to your hand all creature cards in your graveyard that were put there from the battlefield this turn.",
       "power": {
         "type": "Literal",
         "value": 6
