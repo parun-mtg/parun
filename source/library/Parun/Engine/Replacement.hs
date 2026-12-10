@@ -4454,6 +4454,9 @@ printedDestination gs candidate filter_ =
 -- won't be reduced by damage that can't be prevented"). The application's
 -- ADDITIONAL effect still happens, in Parun.Engine.Event.Step.applyInertly.
 --
+-- An event can carry the fact itself (DamageEvent.unpreventable), Volcano
+-- Hellion's "the damage can't be prevented" said of one instruction's damage.
+--
 -- Asked per EVENT, because that is what the rule's own subject is and what the
 -- printed clauses narrow: Spider-Punk's sentence admits every event, and
 -- Excruciator's admits only the ones its own 7/7 is the source of, on the same
@@ -4471,12 +4474,12 @@ printedDestination gs candidate filter_ =
 --
 -- CR 109.5's "you" for one of these patterns is the controller of the ability's
 -- own source (Questing Beast's "creatures you control"), derived here rather than
--- carried: unlike a floating shield row, both of CR 615.12's carriers name a
+-- carried: unlike a floating shield row, both carriers of such a pattern name a
 -- source to derive it from -- the printed static ability's permanent, and the
 -- object a CR 611.2c stored effect resolved off (Lava Burst's own spell, still on
 -- the stack while the damage it deals is proposed).
 preventable :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> DamageEvent.DamageEvent -> Bool
-preventable viewOf gs de = not (any (\(src, pat) -> matchesDamagePattern viewOf gs (patternContext gs src) pat de) (PlayerEffect.unpreventable gs))
+preventable viewOf gs de = not (DamageEvent.unpreventable de) && not (any (\(src, pat) -> matchesDamagePattern viewOf gs (patternContext gs src) pat de) (PlayerEffect.unpreventable gs))
 
 -- CR 120.3 / 613.11: the keywords this damage event is dealt as though its source
 -- had (Phyrexian Unlife), `preventable`'s reading of a pattern in its source's

@@ -5,9 +5,11 @@ module Parun.Types.KeywordCount where
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
+import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | The N of CR 702.181a's "mobilize N" and CR 702.189a's "firebending N", and
--- CR 702.21b's ward X (Parun.Types.Ward.perEach): a printed number, or one the
+-- | The N of CR 702.181a's "mobilize N" and CR 702.189a's "firebending N",
+-- CR 702.21b's ward X (Parun.Types.Ward.perEach) and an echo cost's X
+-- (Parun.Types.Echo.definedX): a printed number, or one the
 -- card restates as a value its ability reads as it resolves (CR 608.2h).
 --
 -- PARAMETRIC in the keyword for Parun.Types.Devour's reason: the Filter can name
@@ -25,4 +27,7 @@ data KeywordCount keyword
   | -- | CR 122.1: how many counters of a kind a player has (Zuko, Firebending
     -- Master's "the number of experience counters you have").
     PlayerCounters PlayerCounterTally.PlayerCounterTally
+  | -- | CR 119.1: a player's life total (Volcano Hellion's "echo {X}, where X
+    -- is your life total").
+    LifeTotal PlayerRef.PlayerRef
   deriving (Eq, Ord, Show)

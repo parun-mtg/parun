@@ -5,15 +5,17 @@
         {
           "type": "Echo",
           "value": {
-            "mana": [
-              {
-                "type": "OfType",
-                "value": {
-                  "type": "Colored",
-                  "value": "Green"
+            "cost": {
+              "mana": [
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "Green"
+                  }
                 }
-              }
-            ]
+              ]
+            }
           }
         }
       ],

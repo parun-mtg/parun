@@ -35,6 +35,7 @@ codec = Fields.objectWith sweepIsNamed $ do
   tally <- Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) DealDamage.tally
   damaged <- Fields.defaulted "damaged" Nothing (Common.maybe SlotName.codec) DealDamage.damaged
   excessTally <- Fields.defaulted "excessTally" Nothing (Common.maybe SlotName.codec) DealDamage.excessTally
+  unpreventable <- Fields.defaulted "unpreventable" False Common.boolean DealDamage.unpreventable
   pure
     DealDamage.MkDealDamage
       { DealDamage.parts = parts,
@@ -43,7 +44,8 @@ codec = Fields.objectWith sweepIsNamed $ do
         DealDamage.excess = excess,
         DealDamage.tally = tally,
         DealDamage.damaged = damaged,
-        DealDamage.excessTally = excessTally
+        DealDamage.excessTally = excessTally,
+        DealDamage.unpreventable = unpreventable
       }
 
 sweepIsNamed :: DealDamage.DealDamage -> Either Text.Text DealDamage.DealDamage
