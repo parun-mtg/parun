@@ -193,7 +193,6 @@ jobs:
       - run: |
           $STATIC cabal sdist --output-directory artifact
           artifact/parun schema > artifact/schema.json
-          artifact/parun schema scenario > artifact/scenario-schema.json
       # Tarred so the executable bit survives the upload's zip.
       - run: tar --create --file artifact.tar --verbose artifact
       - uses: actions/upload-artifact@v7

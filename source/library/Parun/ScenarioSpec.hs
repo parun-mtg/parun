@@ -26,6 +26,7 @@ import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Scenario as Codec.Scenario
+import qualified Parun.Codec.Schema as Schema
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
@@ -1015,9 +1016,10 @@ corpusSpec dataRoot s registry = Spec.describe s "Scenarios" $ do
   paths <- MonadIO.liftIO (Load.listRoot root)
   mapM_ (scenarioCase s registry) paths
 
--- The scenario schema, built once for every case rather than once per case.
+-- The emitted document rooted at the scenario branch, for the reason
+-- Parun.CardsSpec roots it at the card's.
 scenarioSchema :: Define.Document
-scenarioSchema = Define.run (Codec.schema Codec.Scenario.codec)
+scenarioSchema = Schema.document {Define.root = Schema.scenario}
 {-# NOINLINE scenarioSchema #-}
 
 scenarioCase :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> FilePath -> n ()
