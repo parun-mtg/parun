@@ -21,36 +21,74 @@ env:
   # The version of the flake's integer-native GHC.
   GHC: 9.10.3
 jobs:
-  # GHC from ghcup rather than Nix, whose binaries load their libraries from
-  # /nix/store: these are the binaries a user downloads. Haskell libraries link
-  # statically (cabal.project); only the system's C libraries stay dynamic.
-  # Linux builds in the static job instead, Windows in the windows job.
+  # The integer-native GHC bindist the flake's ghc-int-native-nix pin records,
+  # installed without Nix (whose builds load libraries from /nix/store),
+  # rather than ghcup's GHC, which links GMP (LGPL) statically into the
+  # binary. macOS has no fully static executables, so only the system's
+  # /usr/lib libraries stay dynamic. The runner has no Haskell tools, so cabal
+  # is upstream's bindist, nixpkgs' version. Every dependency ships with GHC,
+  # so the cabal store stays empty. Linux builds in the static job instead,
+  # Windows in the windows job.
   macos:
     name: Build macos-latest
     runs-on: macos-latest
+    env:
+      CABAL: 3.16.1.0
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
-      - id: haskell
-        uses: haskell-actions/setup@v2
-        with:
-          ghc-version: ${{ env.GHC }}
-          cabal-update: false
+      # The bindist's own check (ghc-int-native-nix's check-darwin-bindist.sh)
+      # configures with only the system's tools on PATH, Homebrew's kept out.
+      - run: |
+          rev=$(jq --raw-output '.nodes."ghc-int-native-nix".locked.rev' flake.lock)
+          source=$(curl --fail --location --silent --show-error \
+            "https://raw.githubusercontent.com/tfausak/ghc-int-native-nix/$rev/sources.json" \
+            | jq '."ghc-darwin-native-9.10"."aarch64-darwin"')
+          test "$(jq --raw-output .version <<< "$source")" = "$GHC"
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --output ghc.tar.xz \
+            "$(jq --raw-output .url <<< "$source")"
+          test "sha256-$(openssl dgst -sha256 -binary ghc.tar.xz | base64)" = "$(jq --raw-output .hash <<< "$source")"
+          mkdir ghc-bindist
+          tar --extract --xz --file ghc.tar.xz --directory ghc-bindist --strip-components 1
+          cd ghc-bindist
+          PATH=/usr/bin:/bin:/usr/sbin:/sbin ./configure --prefix="$RUNNER_TEMP/ghc"
+          PATH=/usr/bin:/bin:/usr/sbin:/sbin make install
+          echo "$RUNNER_TEMP/ghc/bin" >> "$GITHUB_PATH"
+        shell: bash
+      - run: |
+          cd "$RUNNER_TEMP"
+          url=https://downloads.haskell.org/~cabal/cabal-install-$CABAL
+          curl --fail --location --silent --show-error --remote-name "$url/cabal-install-$CABAL-aarch64-darwin.tar.xz"
+          curl --fail --location --silent --show-error "$url/SHA256SUMS" \
+            | grep " cabal-install-$CABAL-aarch64-darwin.tar.xz$" \
+            | shasum --algorithm 256 --check
+          tar --extract --xz --file "cabal-install-$CABAL-aarch64-darwin.tar.xz" --directory ghc/bin cabal
+        shell: bash
+      - run: |
+          ghc --version
+          cabal --version
+          test "$(ghc --numeric-version)" = "$GHC"
+          test "$(cabal --numeric-version)" = "$CABAL"
       - id: cache
         uses: actions/cache/restore@v6
         with:
-          path: |
-            ${{ steps.haskell.outputs.cabal-store }}
-            dist-newstyle
-          key: ${{ runner.os }}-${{ runner.arch }}-${{ steps.haskell.outputs.ghc-version }}-${{ inputs.ref }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-${{ steps.haskell.outputs.ghc-version }}-
+          path: dist-newstyle
+          key: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ hashFiles('flake.lock') }}-${{ inputs.ref }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ hashFiles('flake.lock') }}-
       - run: cabal configure --enable-optimization --flags=pedantic --jobs --semaphore
       - run: cabal build all
       - if: inputs.test
         run: cabal run parun -- test --timeout=30s
       - run: mkdir artifact
       - run: cp "$(cabal list-bin -v0 parun)" artifact
+        shell: bash
+      - run: "! grep --quiet __gmp artifact/parun"
+      # A library outside /usr/lib is one a user's Mac may lack.
+      - run: |
+          otool -L artifact/parun
+          ! otool -L artifact/parun | tail -n +2 | grep --invert-match --extended-regexp '^[[:space:]]+/usr/lib/'
         shell: bash
       # Tarred so the executable bit survives the upload's zip.
       - run: tar --create --file artifact.tar --verbose artifact
@@ -61,9 +99,7 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: |
-            ${{ steps.haskell.outputs.cabal-store }}
-            dist-newstyle
+          path: dist-newstyle
           key: ${{ steps.cache.outputs.cache-primary-key }}
   # GHC's integer-native Windows bindist rather than ghcup's GHC, which
   # links GMP (LGPL) statically into the binary. The bindist is relocatable,
