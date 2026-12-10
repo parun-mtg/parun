@@ -1,0 +1,149 @@
+{
+ "description": "CR 613.4c / 611.2a: Pendelhaven Elder gives each 1/1 creature its controller controls +1/+2 until end of turn, itself included, and no other creature",
+ "note": "Alice's Elder and Elvish Visionary are 1/1s and become 2/3; her 2/2 Grizzly Bears and bob's 1/1 Elvish Visionary are untouched.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Pendelhaven Elder",
+      "label": "elder",
+      "ready": true
+     },
+     {
+      "card": "Elvish Visionary",
+      "label": "vis"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Elvish Visionary",
+      "label": "bobvis"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$elder"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$elder",
+     "power": 2,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$vis",
+     "power": 2,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$bears",
+     "power": 2,
+     "toughness": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$bobvis",
+     "power": 1,
+     "toughness": 1
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {"card": "Grizzly Bears", "label": "bears", "ready": true},
+          {"card": "Venomous Fangs", "attached": "bears", "label": "fangs"}
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [{"card": "Craw Wurm", "label": "wurm"}],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "Venomous Fangs: whenever the enchanted creature deals damage to a creature, destroy that other creature",
+  "note": "The Grizzly Bears' 2 damage can't kill a 6/4 Craw Wurm; only the trigger does.",
+  "timeline": [
+    {"do": {"Attack": ["$bears"]}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"do": {"Block": {"$wurm": ["$bears"]}}, "player": "bob", "step": "DeclareBlockers", "turn": 1},
+    {"check": {"View": {"is": ["trigger of $fangs"], "of": "Stack"}}, "player": "alice", "step": "CombatDamage", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "CombatDamage", "turn": 1},
+    {"check": {"Count": {"card": "Craw Wurm", "count": 1, "player": "bob", "zone": "Graveyard"}}, "player": "alice", "step": "CombatDamage", "turn": 1}
+  ]
+}

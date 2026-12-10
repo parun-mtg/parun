@@ -61,6 +61,7 @@ import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.CoinReading as CoinReading
@@ -418,6 +419,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               Search.upTo = False,
               Search.destination = SearchDestination.BattlefieldTapped,
               Search.counters = Map.empty,
+              Search.under = Nothing,
               Search.subject = Nothing,
               Search.slot = Nothing,
               Search.handSlot = Nothing,
@@ -817,8 +819,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Clash (SlotName.MkSlotName (Text.pack "won")))
-      " {\"type\":\"Clash\",\"value\":\"won\"} "
+      (Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing})
+      " {\"type\":\"Clash\",\"value\":{\"slot\":\"won\"}} "
   -- CR 702.85b's window over the slot cascade's walk binds; only
   -- Parun.Engine.Keyword.cascade mints it.
   Spec.it s "AsYouCascade" $

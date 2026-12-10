@@ -248,6 +248,7 @@ import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -2510,6 +2511,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       hasChosenNameCounts
       [ ("Ancient Vendetta", 1), -- its own search
         ("Dementia Sliver", 1), -- its granted ability's condition
+        ("Tunnel Vision", 5), -- its reveal, its two counts and its two moves
         ("Lost Legacy", 1), -- its own search
         ("The Rise of Sozin", 1), -- its chapter II's search
         ("Predict", 1), -- its own mill tally
@@ -2672,6 +2674,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Reap Intellect", 1), -- its search's filter, against its loop's member
         ("Kotose, the Silent Spider", 1), -- its search's filter, against its exiled target
         ("Counterbore", 1), -- its search's filter, against its countered target
+        ("Mishra, Artificer Prodigy", 1), -- its search's filter, against its trigger's spell
         ("Legion's End", 3), -- its battlefield and graveyard exiles' objects and its hand sweep's filter
         ("Maelstrom Pulse", 1), -- its destroy's object
         ("Deputy of Detention", 1), -- its exile's object
@@ -3069,7 +3072,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     --
     -- Exactly, against the mana value: Chthonian Nightmare, Shelob, Dread
     -- Weaver, Ink-Eyes, Servant of Oni Avatar, Gelatinous Cube, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
-    -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Lullmage's Domination, Entrancing Melody and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
+    -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Molder, Lullmage's Domination, Entrancing Melody and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
     -- pick, at the top level and
     -- inside a ForEachNumber body; Momir Vig, Simic Visionary Avatar and Sliver
     -- Queen Avatar in a copy's reference pick, whose bounds are the X paid and
@@ -3178,6 +3181,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Synthetic Wide Muster", 1),
         ("Spell Blast", 1),
         ("Detonate", 1),
+        ("Molder", 1),
         ("Lullmage's Domination", 1),
         ("Entrancing Melody", 1),
         ("Stolen by the Fae", 1),
@@ -3507,7 +3511,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Malfunction", 1), -- a CR 603.4 tap
         ("Narcolepsy", 1), -- a CR 603.4 tap in a trigger on each upkeep
         ("Curse of Chains", 1), -- a tap on each upkeep, Narcolepsy's without its condition
+        ("Captivating Glance", 2), -- the ObjectRef of each control change in its end-step trigger
         ("Biting Tether", 1), -- a counter put on each upkeep, Narcolepsy's shape
+        ("Vampiric Embrace", 2), -- a counter put on its host, and a CR 603.4 count of the host that damaged the departed creature
         ("Abduction", 1), -- an untap in the same entering trigger
         ("Runner's Bane", 1), -- the tap in its entering trigger
         ("Carry Away", 1), -- a CR 603.4 Effect.Unattach
@@ -3567,6 +3573,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Daily Regimen", 1), -- Torture's shape, a +1/+1 counter
         ("Krasis Incubation", 1), -- Torture's wording, its host kept when the Aura returns as a cost
         ("The Brute", 1), -- an activated ability regenerating it
+        ("Strands of Undeath", 1), -- The Brute's wording
         ("Carapace", 1), -- the same, with the Aura sacrificed as the cost (CR 113.7a)
         ("Thrull Retainer", 1), -- the same as Carapace
         ("Prismatic Ward", 1), -- a CR 614.1 replacement row's own Filter, as Pariah's
@@ -4556,12 +4563,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 508.1c gate (Armored Galleon) and Parun.Engine.SourceContext.framedWith,
   -- which answers only for a source that is itself attacking or was removed from
   -- combat, so a static ability affecting just its source (Gaea's Liege) and the
-  -- source's own "whenever this creature attacks" ability (Swathcutter Giant). Any
-  -- OTHER position -- an Aura's or anthem's static, a search filter, another
-  -- triggered ability -- goes unproved and may be a silent False. This is the lint
-  -- that keeps that true: what it sweeps is the atom outside a combat restriction
-  -- and those abilities, by re-encoding each face with those dropped, and outside a
-  -- mode's target slot, by subtracting what cardFilters finds there.
+  -- source's own "whenever this creature attacks" ability (Swathcutter Giant). A
+  -- combat restriction GRANTED as a Rules ability is inForce's too, through
+  -- Projection.grantedRuleAbilities (Veiled Serpent). Any OTHER position -- an
+  -- Aura's or anthem's static, a search filter, another triggered ability -- goes
+  -- unproved and may be a silent False. This is the lint that keeps that true:
+  -- what it sweeps is the atom outside a combat restriction and those abilities,
+  -- by re-encoding each face with those dropped, and outside a mode's target slot
+  -- or a granted combat restriction, by subtracting what each holds.
   Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source or a target slot" $ do
     let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
@@ -4575,7 +4584,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         onItsAttack ability = case TriggeredAbility.condition ability of
           TriggerCondition.Attacks (AttackTrigger.Attacker trigger) -> AttackerTrigger.creature trigger == Filter.Type.IsSource
           _ -> False
-        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . onItsAttack) (Face.triggeredAbilities c)} in atoms bare - inSlots bare
+        granted = occurrences needle . Codec.encode (GrantedAbility.Codec.codec Card.codec) . GrantedAbility.Rules
+        inGrantedGates c = sum (fmap (\rules -> granted rules - granted rules {RuleAbilities.combatRestrictions = []}) (CardSpec.grantedRuleAbilities c))
+        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . onItsAttack) (Face.triggeredAbilities c)} in atoms bare - inSlots bare - inGrantedGates bare
         -- Only a face whose encoding holds the atom can hold it elsewhere.
         offenders = fmap fst (filter (any (\c -> CardSpec.surveyedMayHold needle c && occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
     Spec.assertEqWith s "the atom is the engine's alone outside a gate" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4624,6 +4635,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (atoms giantFace /= 0) "the Giant's trigger carries the atom"
     Spec.assertEqWith s "and on its own attack it is accepted" (elsewhere giantFace) 0
     Spec.assertEqWith s "and on any creature's attack it is not" (elsewhere watcher) (atoms giantFace)
+    -- Six: Veiled Serpent's granted gate carries the atom and is accepted, and the
+    -- same atom in a granted counter restriction is not.
+    serpent <- S.printingOf s registry "Veiled Serpent"
+    let serpentFace = S.combinedFace serpent
+        grantRules rules = (S.combinedFace piker) {Face.spell = Mint.oneMode (Seq.singleton (Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility (GrantedAbility.Rules rules)) (ObjectRef.EachMatching Filter.Type.IsSource) Nothing)))}
+        grantedCounter = grantRules mempty {RuleAbilities.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching buried) Nothing]}
+    Spec.assertEqWith s "the Serpent's granted gate carries the atom" (atoms serpentFace) 1
+    Spec.assertEqWith s "and as a granted gate it is accepted" (elsewhere serpentFace) 0
+    Spec.assertEqWith s "and in a granted counter restriction it is not" (elsewhere grantedCounter) 1
   -- CR 802.2a: a source with no attack chooses its defending player through
   -- the targets (Parun.Engine.Target.targetsChoseDefending), which settles the
   -- choice only where a slot's filter conjoins the atom. Anywhere else in a
@@ -4970,12 +4990,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         base = S.combinedFace saddlebrute
         planted = base {Face.rulePermissions = fmap narrow (Face.rulePermissions base)}
     Spec.assertEqWith s "a planted filter is seen" (length (found planted)) 1
-  -- Parun.Engine.RulePermission.reachWaived reads the attackers filter of a
-  -- RuleWaiver.FlyingEvasion waiver alone, so a card writing it on another
+  -- Parun.Engine.RulePermission.blockWaived reads the attackers filter of a
+  -- RuleWaiver.FlyingEvasion or RuleWaiver.ShadowEvasion waiver alone, so a card writing it on another
   -- waiver would be silently wider.
   Spec.it s "CR 509.1a no card writes an attackers filter on a waiver blocking does not ask" $ do
     hunter <- S.printingOf s registry "Dragon Hunter"
-    let misfiledAttackers = misfiledWaiverField "attackers" ["FlyingEvasion"]
+    let misfiledAttackers = misfiledWaiverField "attackers" ["FlyingEvasion", "ShadowEvasion"]
         found = misfiledAttackers . CardSpec.encodeFace
         offenders = fmap fst (filter (not . all (null . misfiledAttackers . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "no rule permission carries one" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4986,7 +5006,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the Hunter's own filter is accepted" (length (found base)) 0
     Spec.assertEqWith s "a misfiled filter is seen" (length (found planted)) 1
   -- Parun.Engine.Combat reads the against of a waiver an attack asks alone;
-  -- Parun.Engine.RulePermission.reachWaived, Parun.Engine.Cost and
+  -- Parun.Engine.RulePermission.blockWaived, Parun.Engine.Cost and
   -- Parun.Engine.Damage ignore it, so a card writing it on another waiver would
   -- be silently wider.
   Spec.it s "CR 508.1b no card writes an against on a waiver attacking does not ask" $ do
@@ -5067,7 +5087,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 }
             ),
             ( "a Search filter",
-              base {Face.spell = spellOf [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice}] Map.empty}
+              base {Face.spell = spellOf [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice}] Map.empty}
             ),
             ( "an ObjectRef.EachMatching set",
               base {Face.spell = spellOf [Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching buried) Regenerability.Regenerable Nothing Nothing Nothing)] Map.empty}
@@ -5207,7 +5227,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 }
             ),
             ( "CR 103.5b's pregame action",
-              base {Face.mulliganActions = [HandAction.MkHandAction Nothing [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice}]]}
+              base {Face.mulliganActions = [HandAction.MkHandAction Nothing [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice}]]}
             )
           ]
         report (label, card) = (label, canHostSubjectOffends (CardSpec.survey card), canHostSubjectCounts (CardSpec.survey card))
@@ -5410,7 +5430,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- filter is matched in the resolution's own context
     -- (Parun.Engine.Resolve.Slots.effectContext), so the same buried atom that offends
     -- in every position above is accepted here.
-    let searched = base {Face.spell = spellOf [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice}] Map.empty}
+    let searched = base {Face.spell = spellOf [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice}] Map.empty}
     Spec.assertEqWith
       s
       "a buried atom in a search's filter is accepted"
@@ -5449,7 +5469,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]
         spellOf effects slots =
           Mint.oneModeTargeting slots (Seq.fromList effects)
-        searchFor f = Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = f, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.Exile, Search.counters = Map.empty, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice}
+        searchFor f = Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = f, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.Exile, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice}
         planted =
           [ ( "CR 303.4a's enchant ability",
               base {Face.enchant = [TargetSlot.required Pool.Permanents (Just buried)]}

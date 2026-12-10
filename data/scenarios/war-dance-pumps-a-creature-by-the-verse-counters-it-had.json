@@ -1,0 +1,23 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {"card": "War Dance", "counters": [{"key": {"type": "Named", "value": "verse"}, "value": 3}], "label": "dance", "ready": true},
+          {"card": "Grizzly Bears", "label": "bears", "ready": true}
+        ],
+        "name": "alice"
+      },
+      {"name": "bob"}
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "War Dance: sacrificing it gives a creature +X/+X with X the verse counters it had",
+  "timeline": [
+    {"do": {"Activate": {"object": "$dance"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bears", "power": 5, "toughness": 5}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "War Dance", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

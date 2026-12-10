@@ -86,6 +86,7 @@ import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count.Type
@@ -104,7 +105,6 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.Keyword as Keyword
@@ -234,7 +234,7 @@ doorSpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       let (onField, gs0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
           (inHand, gs1) = S.addHandCard piker S.alice gs0
-          offField = CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield GraveyardCostDestination.Exile)
+          offField = CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield CostDestination.Exile)
       Spec.assertBool s (Cost.canPayComponent Map.empty S.alice onField offField gs1) "a controlled permanent pays"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice inHand offField gs1)) "a card in hand does not"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.bob onField offField gs1)) "another player's permanent does not"
@@ -884,7 +884,7 @@ headlessSkaabSpec s registry =
 -- Cadaverous Bloom {3}{B}{G} Enchantment: "Exile a card from your hand: Add
 -- {B}{B} or {G}{G}." (Oracle checked against Scryfall 2026-09-07.)
 --
--- The gate card for CostComponent.ExileCardsFromHand, the first component that
+-- The gate card for CostComponent.MoveCardsFromHand, the first component that
 -- exiles a card out of a HIDDEN zone (CR 400.2) rather than a graveyard. What
 -- separates it from CostComponent.DiscardCards is only the destination, so the
 -- exile assertion leads every case: a payment that put the card in a graveyard

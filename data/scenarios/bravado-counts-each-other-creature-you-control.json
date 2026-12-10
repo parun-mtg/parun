@@ -1,0 +1,52 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "attached": "bears",
+            "card": "Bravado",
+            "label": "brav"
+          },
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Ornithopter"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Bravado: the enchanted creature gets +1/+1 for each other creature its controller controls",
+  "note": "alice's Bears carry Bravado with a Hill Giant and an Ornithopter beside them (+2/+2 -> 4/4); bob's Hill Giant and the Bears themselves are not counted.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
+          "power": 4,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

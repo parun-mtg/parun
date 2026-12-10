@@ -355,7 +355,14 @@ static context attached enchants a =
                   -- the sentence, a later tier of the same grant saying so
                   -- (Jetmir, Nexus of Revels).
                   let alsos = bodyWith (Text.pack " also ") context
-                  after <- if itself then fmap (\w -> maybe w (Text.pack "it's " <>) (Text.stripPrefix (Text.pack "it is ") w)) (Trigger.condition it c) else [words']
+                  -- Free: the source's own status closing a sentence about other
+                  -- objects keeps its name, "Creatures you control have vigilance
+                  -- as long as this creature is enchanted" (Gate Hound).
+                  let sourceSubject = StaticAbility.affected a == Affected.Matching Filter.Type.IsSource
+                  after <-
+                    if itself
+                      then fmap (\w -> maybe w (Text.pack "it's " <>) (Text.stripPrefix (Text.pack "it is ") w)) (Trigger.condition it c) <> (Monad.guard (not sourceSubject) *> [words'])
+                      else [words']
                   let opened = if Text.isPrefixOf (Target.self context) stated then stated else Prose.decapitalise stated
                   -- Free: the condition opens the sentence (Excavating Anurid) or
                   -- closes it (Kird Ape), and your turn opens it "During your

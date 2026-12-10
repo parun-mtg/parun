@@ -29,6 +29,7 @@ import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
+import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.Connive as Connive
@@ -307,11 +308,9 @@ data Effect card ability
     -- the effect applies.
     Fateseal PlayerQuantity.PlayerQuantity
   | -- | CR 701.30b: the resolving controller chooses an opponent, and the two of
-    -- them clash (Parun.Engine.Resolve.Common's clash). The SlotName binds 1 where
-    -- that controller won the clash (CR 701.30d) and 0 where they did not,
-    -- Effect.FlipCoin's shape, for a later clause of the same resolution to read
-    -- as Quantity's InSlot -- Pulling Teeth's "if you win" and its "otherwise".
-    Clash SlotName.SlotName
+    -- them clash (Parun.Engine.Resolve.Common's clash), the outcome and the
+    -- opponent bound for a later clause of the same resolution.
+    Clash Clash.Clash
   | -- | CR 702.85b: the resolving controller takes each "as you cascade" action
     -- (Parun.Types.PlayerEffect's PutTappedAsYouCascade) over the cards the slot
     -- holds.

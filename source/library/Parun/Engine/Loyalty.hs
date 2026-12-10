@@ -104,7 +104,7 @@ loyaltyAmountOf component = case component of
   CostComponent.CollectEvidence _ -> Nothing
   CostComponent.ExileCardsTotalling _ -> Nothing
   CostComponent.CollectEvidenceOfTargets -> Nothing
-  CostComponent.ExileCardsFromHand {} -> Nothing
+  CostComponent.MoveCardsFromHand {} -> Nothing
   CostComponent.RevealCardsFromHand _ -> Nothing
   CostComponent.Behold _ -> Nothing
   CostComponent.BeholdAndExile _ -> Nothing

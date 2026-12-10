@@ -13,7 +13,7 @@
           "value": {
             "components": [
               {
-                "type": "ExileCardsFromHand",
+                "type": "MoveCardsFromHand",
                 "value": {
                   "count": {
                     "type": "Fixed",
