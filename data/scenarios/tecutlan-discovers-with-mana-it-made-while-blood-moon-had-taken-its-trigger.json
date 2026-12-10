@@ -104,6 +104,9 @@
             "tags": [
               {
                 "Supertype": "Basic"
+              },
+              {
+                "CardType": "Land"
               }
             ]
           }
@@ -130,6 +133,9 @@
             "tags": [
               {
                 "Supertype": "Basic"
+              },
+              {
+                "CardType": "Land"
               }
             ]
           }

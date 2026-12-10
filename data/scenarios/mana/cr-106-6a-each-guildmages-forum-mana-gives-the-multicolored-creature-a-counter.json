@@ -120,7 +120,11 @@
                   }
                 },
                 "sourceChoices": null,
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]
@@ -184,7 +188,11 @@
                   }
                 },
                 "sourceChoices": null,
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]
@@ -210,6 +218,9 @@
             "tags": [
               {
                 "Supertype": "Basic"
+              },
+              {
+                "CardType": "Land"
               }
             ]
           }

@@ -170,7 +170,7 @@
                   "type": "Colored",
                   "value": "Green"
                 },
-                "tags": [{"Subtype": "Cave"}],
+                "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -196,7 +196,7 @@
                 "type": "Colored",
                 "value": "Green"
               },
-              "tags": [{"Subtype": "Cave"}],
+              "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,

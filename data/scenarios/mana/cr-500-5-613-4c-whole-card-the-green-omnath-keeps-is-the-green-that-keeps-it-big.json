@@ -65,6 +65,9 @@
               "tags": [
                 {
                   "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",
@@ -80,6 +83,9 @@
               "tags": [
                 {
                   "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",
@@ -120,6 +126,9 @@
               "tags": [
                 {
                   "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",

@@ -169,6 +169,9 @@
               "tags": [
                 {
                   "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",
@@ -184,6 +187,9 @@
               "tags": [
                 {
                   "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",
@@ -252,7 +258,11 @@
                   "type": "Colored",
                   "value": "Green"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -280,6 +290,9 @@
               "tags": [
                 {
                   "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",
@@ -295,6 +308,9 @@
               "tags": [
                 {
                   "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",
@@ -307,7 +323,11 @@
                 "type": "Colored",
                 "value": "Green"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -344,6 +364,9 @@
               "tags": [
                 {
                   "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",

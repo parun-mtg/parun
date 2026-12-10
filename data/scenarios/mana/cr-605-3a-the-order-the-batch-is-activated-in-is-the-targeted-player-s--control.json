@@ -120,6 +120,9 @@
               "tags": [
                 {
                   "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",

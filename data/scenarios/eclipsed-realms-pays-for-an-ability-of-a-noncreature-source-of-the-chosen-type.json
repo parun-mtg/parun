@@ -167,7 +167,11 @@
                 "sourceChoices": {
                   "subtype": ["Kithkin"]
                 },
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]

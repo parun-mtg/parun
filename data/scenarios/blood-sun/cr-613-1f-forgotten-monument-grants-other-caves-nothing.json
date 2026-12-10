@@ -107,6 +107,9 @@
                 "tags": [
                   {
                     "Subtype": "Cave"
+                  },
+                  {
+                    "CardType": "Land"
                   }
                 ]
               }
