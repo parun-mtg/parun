@@ -4,13 +4,13 @@ module Parun.Codec.TurnUpRewrite where
 
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.AsCopy as AsCopy
-import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Codec.EntryOption as EntryOption
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.WithCounters as WithCounters
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 
 -- | The ability and effect codecs are PARAMETERS, Parun.Codec.EntryRewrite's
