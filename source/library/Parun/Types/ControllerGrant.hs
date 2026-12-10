@@ -11,4 +11,7 @@ data ControllerGrant
   | -- | CR 702.179d: that player's speed can increase beyond 4, lifting the
     -- inherent ability's "if your speed is less than 4" (Gomif, Fast Racer).
     SpeedBeyondFour
+  | -- | CR 510.1c: that player, rather than the attacking player, assigns the
+    -- combat damage of each creature attacking them (Defensive Formation).
+    AssignsAttackersCombatDamage
   deriving (Bounded, Enum, Eq, Ord, Show)
