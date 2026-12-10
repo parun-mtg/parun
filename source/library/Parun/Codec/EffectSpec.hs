@@ -1301,7 +1301,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (PlayerRef.Relative PlayerRelation.You)) (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing))) Nothing Nothing Seq.empty))
+      (Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (PlayerRef.Relative PlayerRelation.You)) (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing))) Nothing Nothing Seq.empty Nothing))
       " {\"type\":\"Repeat\",\"value\":{\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[{\"type\":\"Draw\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}}}]}} "
   -- Grist, the Hunger Tide's +1: go again only while the process's tally says so.
   Spec.it s "RepeatIf" $

@@ -7,6 +7,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.Again as Again
 import qualified Parun.Codec.Condition as Condition
+import qualified Parun.Codec.PayGate as PayGate
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -14,7 +15,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Repeat as Repeat
 
 -- | A bare object keyed by the record's field names, as Parun.Codec.RepeatIf's
--- are; the gate, the other chooser and ifAgain are ELIDED when absent. The effect codec is a parameter for
+-- are; the gate, the other chooser, ifAgain and the pay gate are ELIDED when absent. The effect codec is a parameter for
 -- Parun.Codec.ForEach's reason.
 codec ::
   (Typeable.Typeable effect, Eq effect) =>
@@ -26,11 +27,13 @@ codec effectCodec = Fields.object $ do
   gate <- Fields.defaulted "gate" Nothing (Common.maybe Condition.codec) Repeat.gate
   otherChooser <- Fields.defaulted "otherChooser" Nothing (Common.maybe PlayerRef.codec) Repeat.otherChooser
   ifAgain <- Fields.defaulted "ifAgain" Seq.empty (Common.seq effectCodec) Repeat.ifAgain
+  payGate <- Fields.defaulted "payGate" Nothing (Common.maybe PayGate.codec) Repeat.payGate
   pure
     Repeat.MkRepeat
       { Repeat.again = again,
         Repeat.body = body,
         Repeat.gate = gate,
         Repeat.otherChooser = otherChooser,
-        Repeat.ifAgain = ifAgain
+        Repeat.ifAgain = ifAgain,
+        Repeat.payGate = payGate
       }

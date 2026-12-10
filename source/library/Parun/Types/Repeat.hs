@@ -5,6 +5,7 @@ module Parun.Types.Repeat where
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.Again as Again
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | A process run again after each run: CR 608.2d's "may repeat this process",
@@ -30,6 +31,11 @@ data Repeat effect = MkRepeat
     -- | What going again does before the next run, in written order -- Game of
     -- Chaos's "double the life stakes". A slot only this binds survives the
     -- per-run rescope.
-    ifAgain :: Seq.Seq effect
+    ifAgain :: Seq.Seq effect,
+    -- | CR 118.12: the cost offered in place of the ask, its branch selecting
+    -- anybody being going again -- Shrouded Lore's "You may pay {B}. If you
+    -- do, repeat this process". Read only beside Again.AskPlayer;
+    -- Parun.EffectLintSpec rejects one beside a count or another chooser.
+    payGate :: Maybe PayGate.PayGate
   }
   deriving (Eq, Ord, Show)
