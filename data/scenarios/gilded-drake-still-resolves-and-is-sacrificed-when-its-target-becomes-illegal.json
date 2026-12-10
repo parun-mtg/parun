@@ -1,0 +1,27 @@
+{
+  "description": "Gilded Drake still resolves and is sacrificed when its target becomes illegal",
+  "note": "CR 608.2b would remove the ability, its only target being illegal, and leave the Drake with alice; the card's last sentence overrides that.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      { "name": "alice", "battlefield": [{ "card": "Island", "label": "i1" }, { "card": "Island", "label": "i2" }], "hand": [{ "card": "Gilded Drake", "label": "drake" }] },
+      { "name": "bob", "battlefield": [{ "card": "Mountain", "label": "m1" }, { "card": "Grizzly Bears", "label": "bears" }], "hand": [{ "card": "Shock", "label": "shock" }] }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "Gilded Drake", "mana": ["$i1", "$i2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseTargets": { "target": ["$bears"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Cast": { "object": "$shock", "targets": ["$bears"], "mana": ["$m1"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["trigger of Gilded Drake"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Grizzly Bears", "count": 1, "player": "bob", "zone": "Graveyard" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": [] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Gilded Drake", "count": 1, "player": "alice", "zone": "Graveyard" } } }
+  ]
+}

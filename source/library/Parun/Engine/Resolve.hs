@@ -71,6 +71,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.History as History
 import qualified Parun.Types.IfTaken as IfTaken
+import qualified Parun.Types.IllegalTarget as IllegalTarget
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -105,6 +106,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -315,10 +317,22 @@ targetsAllIllegal oid gs = case Game.lookupObject oid gs of
             Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
           legal = Map.mapWithKey legalSlot chosen
           unaimed = if Object.unannounced obj then Map.withoutKeys (Set.empty <$ Map.mapMaybe Target.fixedCount slots) (Map.keysSet chosen) else Map.empty
-          targeted = Map.union (Map.restrictKeys legal (Map.keysSet slots)) unaimed
-       in -- Measured on the TARGETS chosen, not the slots declared: CR 115.6
-          -- makes a spell that chose zero targets untargeted.
-          not (Map.null targeted) && all Set.null (Map.elems targeted)
+       in fizzles slots (Map.union legal unaimed)
+
+-- CR 608.2b: given each slot's still-legal targets, are ALL of them illegal?
+-- Measured on the slots FILLED rather than declared (CR 115.6 makes a spell
+-- that chose zero targets untargeted), and only on the slots that count: a
+-- reserved binding is no target, and a slot whose card says it still resolves
+-- (CR 101.1, IllegalTarget.StillResolves) is left out. The scenario "Gilded
+-- Drake still resolves and is sacrificed when its target becomes illegal"
+-- proves the second.
+fizzles :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool
+fizzles slots legal =
+  let counts targetSlot = case TargetSlot.illegal targetSlot of
+        IllegalTarget.Removes -> True
+        IllegalTarget.StillResolves -> False
+      targeted = Map.restrictKeys legal (Map.keysSet (Map.filter counts slots))
+   in not (Map.null targeted) && all Set.null (Map.elems targeted)
 
 -- CR 608.2b then CR 608.2: re-validate every filled slot; if the spell has slots
 -- and ALL are now illegal it fizzles to the graveyard with no effect applied.
@@ -889,10 +903,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
             -- case this rule is about. Judged per RECIPIENT.
             Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind stackId gs) (Slots.resolvingAbilityName stackId gs) (Just effectController) (Object.bindings obj) (Game.readingAcquisition stackId srcId gs srcId) srcId targetSlot recipients gs
           legal = Map.mapWithKey legalSlot chosen
-          -- CR 608.2b's fizzle asks about the TARGETED slots only, measured on
-          -- the slots FILLED rather than declared (CR 115.6).
-          targeted = Map.restrictKeys legal (Map.keysSet slots)
-          fizzles = not (Map.null targeted) && all Set.null (Map.elems targeted)
+          removed = fizzles slots legal
           -- CR 113.8 / 603.3a: stamped as Object.owner at the ability's creation
           -- and never revisited, so a stolen permanent's later controller must
           -- not override it.
@@ -942,7 +953,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                       after <- State.get
                       pure (answers2, recordTaken limb admitted before after limbIdx ran)
                in -- CR 608.2e's clause is what each gate covers. Run only when
-                  -- `fizzles` is False. Its last component is the clauses taken.
+                  -- `removed` is False. Its last component is the clauses taken.
                   foldActions
                     ( \(answers, picked, ran) (cIdx, clause) -> do
                         -- CR 118.12's "If you do" first, off the same fold the
@@ -1030,14 +1041,14 @@ resolveChosenModes runSubgame stackId srcId modes = do
             _ -> Nothing
           spent = maybe False (Event.instructionSpent gs . snd) instruction
        in do
-            Monad.unless fizzles $ do
+            Monad.unless removed $ do
               recordAbilityResolution obj
               Monad.unless spent $ do
                 folds <- traverse resolveOne modes
                 Monad.forM_ instruction $ \(named, record) ->
                   Monad.when (any (\(_, _, ran) -> Set.member named ran) folds) (State.modify' (Event.instructionTaken record))
             State.modify' (Game.cease stackId)
-            Monad.unless fizzles (recordAbilityFinished effectController obj)
+            Monad.unless removed (recordAbilityFinished effectController obj)
 
 -- CR 608.2n / 608.2i: file this resolution against the ability that is
 -- resolving, so a clause of that very ability can ask how many times it has

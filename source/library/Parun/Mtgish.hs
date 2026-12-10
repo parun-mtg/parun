@@ -119,6 +119,7 @@ import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.IfTaken as IfTaken
+import qualified Parun.Types.IllegalTarget as IllegalTarget
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
@@ -1926,7 +1927,8 @@ slot pool f =
       TargetSlot.together = Nothing,
       TargetSlot.total = Nothing,
       TargetSlot.asCast = Nothing,
-      TargetSlot.selection = CardSelection.ByChoice
+      TargetSlot.selection = CardSelection.ByChoice,
+      TargetSlot.illegal = IllegalTarget.Removes
     }
 
 -- | A slot of permanents: creatures (CR 109.2) where the description says

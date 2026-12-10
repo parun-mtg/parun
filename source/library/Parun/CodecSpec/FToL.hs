@@ -52,6 +52,7 @@ import qualified Parun.Codec.HopSpec
 import qualified Parun.Codec.HybridSpec
 import qualified Parun.Codec.IfTakenSpec
 import qualified Parun.Codec.IgnoredAbilitySpec
+import qualified Parun.Codec.IllegalTargetSpec
 import qualified Parun.Codec.ImpendingSpec
 import qualified Parun.Codec.InZoneSpec
 import qualified Parun.Codec.InherentTriggerSourceSpec
@@ -177,6 +178,7 @@ spec s = do
   Parun.Codec.HybridSpec.spec s
   Parun.Codec.IfTakenSpec.spec s
   Parun.Codec.IgnoredAbilitySpec.spec s
+  Parun.Codec.IllegalTargetSpec.spec s
   Parun.Codec.ImpendingSpec.spec s
   Parun.Codec.InherentTriggerSourceSpec.spec s
   Parun.Codec.InitiativeTargetSpec.spec s
