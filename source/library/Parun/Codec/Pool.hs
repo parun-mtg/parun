@@ -6,6 +6,7 @@ import qualified Parun.Codec.ZoneScope as ZoneScope
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.GraveyardPartner as GraveyardPartner
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.Pool as Pool
 
 -- | Tagged rather than nullary-only, because CR 400.1's per-player graveyard
@@ -26,7 +27,9 @@ codec =
           Arm.nullary "SpellsAndPermanents" Pool.SpellsAndPermanents,
           Arm.nullary "SpellsAndAbilities" Pool.SpellsAndAbilities,
           Arm.nullary "PlayersAndPlaneswalkers" Pool.PlayersAndPlaneswalkers,
-          Arm.nullary "PermanentsAndPlayers" Pool.PermanentsAndPlayers,
+          -- One nullary arm per PermanentPartner: neither half carries a payload.
+          Arm.nullary "PermanentsAndPlayers" (Pool.PermanentsAnd PermanentPartner.Players),
+          Arm.nullary "PermanentsAndExiledCards" (Pool.PermanentsAnd PermanentPartner.ExiledCards),
           Arm.payload "CardsInGraveyard" ZoneScope.codec Pool.CardsInGraveyard (\x -> case x of Pool.CardsInGraveyard y -> Just y; _ -> Nothing),
           -- Nullary: CR 400.1's shared zones have no per-player copy for a payload
           -- to select among.
@@ -51,7 +54,9 @@ tagOf x = case x of
   Pool.SpellsAndPermanents {} -> "SpellsAndPermanents"
   Pool.SpellsAndAbilities {} -> "SpellsAndAbilities"
   Pool.PlayersAndPlaneswalkers {} -> "PlayersAndPlaneswalkers"
-  Pool.PermanentsAndPlayers {} -> "PermanentsAndPlayers"
+  Pool.PermanentsAnd partner -> case partner of
+    PermanentPartner.Players -> "PermanentsAndPlayers"
+    PermanentPartner.ExiledCards -> "PermanentsAndExiledCards"
   Pool.CardsInGraveyard {} -> "CardsInGraveyard"
   Pool.CardsInExile {} -> "CardsInExile"
   Pool.CardsInAnte {} -> "CardsInAnte"

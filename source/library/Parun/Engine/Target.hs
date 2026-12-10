@@ -69,6 +69,7 @@ import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.Pile as Pile
 import qualified Parun.Types.PileDraw as PileDraw
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
@@ -632,8 +633,9 @@ poolHeldLastKnown pool view =
         -- 702.5d keeps an Aura that can enchant a player off permanents, which
         -- rules this pair out, so answering False here reddens nothing.
         Pool.PlayersAndPlaneswalkers -> hasType CardType.Planeswalker
-        -- The permanent half, Pool.Permanents's answer, for the arm above's reason.
-        Pool.PermanentsAndPlayers -> any Card.isPermanentType (Set.toList types)
+        -- The permanent half, Pool.Permanents's answer, for the arm above's reason
+        -- and, for an exiled partner, CR 400.7's below.
+        Pool.PermanentsAnd _ -> any Card.isPermanentType (Set.toList types)
         Pool.Players -> False
         Pool.Spells -> False
         Pool.Abilities -> False
@@ -962,8 +964,11 @@ basePoolGiven pools context bindings pool gs =
         -- Disjoint halves (CR 113.9), so no object appears under two tags.
         Pool.SpellsAndAbilities -> Set.union (spellPool pools) (abilityPool pools)
         Pool.PlayersAndPlaneswalkers -> playersAndPlaneswalkersPool pools
-        -- A player and an object, so no candidate appears under two tags.
-        Pool.PermanentsAndPlayers -> Set.union (permanentPool pools) (playerPool pools)
+        -- Disjoint halves (a player, or a card in another zone), so no candidate
+        -- appears under two tags.
+        Pool.PermanentsAnd partner -> Set.union (permanentPool pools) $ case partner of
+          PermanentPartner.Players -> playerPool pools
+          PermanentPartner.ExiledCards -> exilePool pools
         Pool.CardsInGraveyard scope -> graveyardRecipients context bindings scope gs
         -- CR 406.1's whole zone, face-down cards included, and hoisted because CR 400.1
         -- shares it between all players the way no graveyard is shared.
@@ -1999,7 +2004,7 @@ scopeSlot pool = case pool of
   Pool.SpellsAndPermanents -> Nothing
   Pool.SpellsAndAbilities -> Nothing
   Pool.PlayersAndPlaneswalkers -> Nothing
-  Pool.PermanentsAndPlayers -> Nothing
+  Pool.PermanentsAnd _ -> Nothing
   Pool.CardsInGraveyard scope -> zoneScopeSlot scope
   Pool.CardsInExile -> Nothing
   Pool.CardsInAnte -> Nothing
@@ -3284,7 +3289,7 @@ bakePerPlayer name pid slot =
         Pool.SpellsAndPermanents -> pool
         Pool.SpellsAndAbilities -> pool
         Pool.PlayersAndPlaneswalkers -> pool
-        Pool.PermanentsAndPlayers -> pool
+        Pool.PermanentsAnd _ -> pool
         Pool.CardsInExile -> pool
         Pool.CardsInAnte -> pool
    in baked {TargetSlot.pool = bakePool (TargetSlot.pool baked), TargetSlot.perPlayer = Nothing}

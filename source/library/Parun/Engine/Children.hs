@@ -4428,7 +4428,7 @@ targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser 
         Pool.SpellsAndPermanents -> pure p
         Pool.SpellsAndAbilities -> pure p
         Pool.PlayersAndPlaneswalkers -> pure p
-        Pool.PermanentsAndPlayers -> pure p
+        Pool.PermanentsAnd _ -> pure p
         Pool.CardsInGraveyard zones -> Pool.CardsInGraveyard <$> permissionZones c zones
         Pool.CardsInExile -> pure p
         Pool.CardsInAnte -> pure p
