@@ -27,7 +27,6 @@
                       {
                         "type": "RequireBlock",
                         "value": {
-                          "arity": "AnySubject",
                           "attacker": {
                             "type": "Named",
                             "value": {
