@@ -93,6 +93,18 @@ spec s = Spec.describe s "Parun.Codec.Anchor" $ do
       codec
       (Anchor.AnyObject AnchorPool.LibraryTops SelfInclusion.ExcludesCandidate (Filter.Type.HasCardType CardType.Creature))
       " {\"type\":\"AnyOtherLibraryTop\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "AnySpellCastThisTurn" $
+    Common.assertCodec
+      s
+      codec
+      (Anchor.AnyObject AnchorPool.SpellsCastThisTurn SelfInclusion.IncludesCandidate (Filter.Type.HasCardType CardType.Creature))
+      " {\"type\":\"AnySpellCastThisTurn\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "AnyOtherSpellCastThisTurn" $
+    Common.assertCodec
+      s
+      codec
+      (Anchor.AnyObject AnchorPool.SpellsCastThisTurn SelfInclusion.ExcludesCandidate (Filter.Type.HasCardType CardType.Creature))
+      " {\"type\":\"AnyOtherSpellCastThisTurn\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "AnyBound" $
     Common.assertCodec
       s

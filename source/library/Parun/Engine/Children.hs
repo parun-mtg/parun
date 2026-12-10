@@ -786,6 +786,7 @@ anchorPoolChildren children pool = case pool of
   AnchorPool.ExiledCards -> pure pool
   AnchorPool.GraveyardCards -> pure pool
   AnchorPool.LibraryTops -> pure pool
+  AnchorPool.SpellsCastThisTurn -> pure pool
   AnchorPool.BoundAt name -> fmap AnchorPool.BoundAt (slot children SlotArity.Many name)
 
 -- | A comparison's children: the slot its operand reads.

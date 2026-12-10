@@ -33,6 +33,8 @@ codec filterCodec =
           anyObject "AnyOtherGraveyardCard" AnchorPool.GraveyardCards SelfInclusion.ExcludesCandidate,
           anyObject "AnyLibraryTop" AnchorPool.LibraryTops SelfInclusion.IncludesCandidate,
           anyObject "AnyOtherLibraryTop" AnchorPool.LibraryTops SelfInclusion.ExcludesCandidate,
+          anyObject "AnySpellCastThisTurn" AnchorPool.SpellsCastThisTurn SelfInclusion.IncludesCandidate,
+          anyObject "AnyOtherSpellCastThisTurn" AnchorPool.SpellsCastThisTurn SelfInclusion.ExcludesCandidate,
           anyBound "AnyBound" SelfInclusion.IncludesCandidate,
           anyBound "AnyOtherBound" SelfInclusion.ExcludesCandidate,
           Arm.nullary "YourCommander" Anchor.YourCommander,
@@ -68,6 +70,8 @@ tagOf x = case x of
   Anchor.AnyObject AnchorPool.GraveyardCards SelfInclusion.ExcludesCandidate _ -> "AnyOtherGraveyardCard"
   Anchor.AnyObject AnchorPool.LibraryTops SelfInclusion.IncludesCandidate _ -> "AnyLibraryTop"
   Anchor.AnyObject AnchorPool.LibraryTops SelfInclusion.ExcludesCandidate _ -> "AnyOtherLibraryTop"
+  Anchor.AnyObject AnchorPool.SpellsCastThisTurn SelfInclusion.IncludesCandidate _ -> "AnySpellCastThisTurn"
+  Anchor.AnyObject AnchorPool.SpellsCastThisTurn SelfInclusion.ExcludesCandidate _ -> "AnyOtherSpellCastThisTurn"
   Anchor.AnyObject (AnchorPool.BoundAt _) SelfInclusion.IncludesCandidate _ -> "AnyBound"
   Anchor.AnyObject (AnchorPool.BoundAt _) SelfInclusion.ExcludesCandidate _ -> "AnyOtherBound"
   Anchor.YourCommander {} -> "YourCommander"

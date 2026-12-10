@@ -14,6 +14,8 @@ data AnchorPool
     GraveyardCards
   | -- | CR 401.2: the top card of every library (Skybreen).
     LibraryTops
+  | -- | CR 601.2i: the spells cast this turn by any player, each as it became cast (Twinning Glass).
+    SpellsCastThisTurn
   | -- | CR 608.2c: the objects an earlier clause bound at this slot (Creeping Dread).
     BoundAt SlotName.SlotName
   deriving (Eq, Ord, Show)
