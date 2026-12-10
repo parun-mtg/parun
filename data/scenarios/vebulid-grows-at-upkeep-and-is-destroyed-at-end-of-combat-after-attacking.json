@@ -1,0 +1,25 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {"card": "Vebulid", "counters": [{"key": {"type": "PlusOnePlusOne"}, "value": 1}], "label": "vebulid", "ready": true}
+        ],
+        "name": "alice"
+      },
+      {"name": "bob"}
+    ],
+    "step": "Untap"
+  },
+  "description": "Vebulid: the upkeep counter is optional, and attacking destroys it at end of combat",
+  "note": "Bob has no creatures, so only the delayed trigger can put it in the graveyard.",
+  "timeline": [
+    {"do": {"ChooseOptional": "Exercises"}, "player": "alice", "step": "Upkeep", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$vebulid", "power": 2, "toughness": 2}}, "player": "alice", "step": "Upkeep", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "Upkeep", "turn": 1},
+    {"do": {"Attack": ["$vebulid"]}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"check": {"Life": {"life": 18, "player": "bob"}}, "player": "alice", "step": "CombatDamage", "turn": 1},
+    {"check": {"Count": {"card": "Vebulid", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PostcombatMain", "turn": 1}
+  ]
+}
