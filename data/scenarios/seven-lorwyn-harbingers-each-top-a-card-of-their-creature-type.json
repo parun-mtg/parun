@@ -1,0 +1,932 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "boggart0"
+          },
+          {
+            "card": "Swamp",
+            "label": "boggart1"
+          },
+          {
+            "card": "Swamp",
+            "label": "boggart2"
+          },
+          {
+            "card": "Forest",
+            "label": "elvish0"
+          },
+          {
+            "card": "Forest",
+            "label": "elvish1"
+          },
+          {
+            "card": "Forest",
+            "label": "elvish2"
+          },
+          {
+            "card": "Island",
+            "label": "faerie0"
+          },
+          {
+            "card": "Island",
+            "label": "faerie1"
+          },
+          {
+            "card": "Island",
+            "label": "faerie2"
+          },
+          {
+            "card": "Island",
+            "label": "faerie3"
+          },
+          {
+            "card": "Mountain",
+            "label": "flamekin0"
+          },
+          {
+            "card": "Mountain",
+            "label": "gianth0"
+          },
+          {
+            "card": "Mountain",
+            "label": "gianth1"
+          },
+          {
+            "card": "Mountain",
+            "label": "gianth2"
+          },
+          {
+            "card": "Mountain",
+            "label": "gianth3"
+          },
+          {
+            "card": "Mountain",
+            "label": "gianth4"
+          },
+          {
+            "card": "Plains",
+            "label": "kithkin0"
+          },
+          {
+            "card": "Plains",
+            "label": "kithkin1"
+          },
+          {
+            "card": "Plains",
+            "label": "kithkin2"
+          },
+          {
+            "card": "Island",
+            "label": "merrow0"
+          },
+          {
+            "card": "Island",
+            "label": "merrow1"
+          },
+          {
+            "card": "Island",
+            "label": "merrow2"
+          },
+          {
+            "card": "Island",
+            "label": "merrow3"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Boggart Harbinger",
+            "label": "boggart"
+          },
+          {
+            "card": "Elvish Harbinger",
+            "label": "elvish"
+          },
+          {
+            "card": "Faerie Harbinger",
+            "label": "faerie"
+          },
+          {
+            "card": "Flamekin Harbinger",
+            "label": "flamekin"
+          },
+          {
+            "card": "Giant Harbinger",
+            "label": "gianth"
+          },
+          {
+            "card": "Kithkin Harbinger",
+            "label": "kithkin"
+          },
+          {
+            "card": "Merrow Harbinger",
+            "label": "merrow"
+          }
+        ],
+        "library": [
+          {
+            "card": "Raging Goblin",
+            "label": "gob"
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elf"
+          },
+          {
+            "card": "Scion of Oona",
+            "label": "fae"
+          },
+          {
+            "card": "Fire Elemental",
+            "label": "elem"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          },
+          {
+            "card": "Wizened Cenn",
+            "label": "kith"
+          },
+          {
+            "card": "Coral Merfolk",
+            "label": "mer"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bear"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.6a, 701.23a, 701.20a, 701.24a: each single-type Harbinger's entering trigger may search its controller's library for a card of its creature type, reveal it, then shuffle and put that card on top",
+  "note": "The library holds one card of each Harbinger's type plus non-matching Grizzly Bears; each search refuses another Harbinger's type (or the Bears) and finds its own, which ends on top and is shown to bob.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$boggart0",
+            "$boggart1",
+            "$boggart2",
+            null
+          ],
+          "object": "$boggart"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Llanowar Elves"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Raging Goblin"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Llanowar Elves",
+            "Scion of Oona",
+            "Fire Elemental",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Raging Goblin",
+            "Llanowar Elves",
+            "Scion of Oona",
+            "Fire Elemental",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$elvish0",
+            "$elvish1",
+            "$elvish2",
+            null
+          ],
+          "object": "$elvish"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Raging Goblin"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Llanowar Elves"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Raging Goblin",
+            "Scion of Oona",
+            "Fire Elemental",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Scion of Oona",
+            "Fire Elemental",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$faerie0",
+            "$faerie1",
+            "$faerie2",
+            "$faerie3",
+            null
+          ],
+          "object": "$faerie"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Grizzly Bears"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Scion of Oona"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Fire Elemental",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Fire Elemental",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$flamekin0",
+            null
+          ],
+          "object": "$flamekin"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Hill Giant"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Fire Elemental"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Fire Elemental",
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$gianth0",
+            "$gianth1",
+            "$gianth2",
+            "$gianth3",
+            "$gianth4",
+            null
+          ],
+          "object": "$gianth"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Fire Elemental"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Hill Giant"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Fire Elemental",
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Hill Giant",
+            "Fire Elemental",
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Wizened Cenn",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$kithkin0",
+            "$kithkin1",
+            "$kithkin2",
+            null
+          ],
+          "object": "$kithkin"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Coral Merfolk"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Wizened Cenn"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Hill Giant",
+            "Fire Elemental",
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Wizened Cenn",
+            "Hill Giant",
+            "Fire Elemental",
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Coral Merfolk",
+            "Grizzly Bears"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$merrow0",
+            "$merrow1",
+            "$merrow2",
+            "$merrow3"
+          ],
+          "object": "$merrow"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Wizened Cenn"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "Coral Merfolk"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Wizened Cenn",
+            "Hill Giant",
+            "Fire Elemental",
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Grizzly Bears"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Coral Merfolk",
+            "Wizened Cenn",
+            "Hill Giant",
+            "Fire Elemental",
+            "Scion of Oona",
+            "Llanowar Elves",
+            "Raging Goblin",
+            "Grizzly Bears"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Raging Goblin",
+            "Llanowar Elves",
+            "Scion of Oona",
+            "Fire Elemental",
+            "Hill Giant",
+            "Wizened Cenn",
+            "Coral Merfolk"
+          ],
+          "of": "Witnessed",
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
