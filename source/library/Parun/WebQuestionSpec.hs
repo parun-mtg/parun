@@ -28,6 +28,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.Reply as Codec.Reply
+import qualified Parun.Engine.Action as Engine.Action
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
@@ -718,6 +719,21 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "from another's graveyard, in words" (face "Cast Think Twice from Maya's graveyard") (Just (Nothing, []))
     Spec.assertEqWith s "from the command zone, drawn" (face "Cast Grizzly Bears from the command zone") (drawn "from the command zone" "#ui-command")
     Spec.assertEqWith s "from hand, plain" (face "Cast Ardenvale Tactician") (Just (Nothing, []))
+
+  Spec.it s "CR 702.37c / 702.168b / 708.4 a face-down cast's button names the keyword it uses, apart from the face-up cast's" $ do
+    forest <- S.printingOf s registry "Forest"
+    island <- S.printingOf s registry "Island"
+    mountain <- S.printingOf s registry "Mountain"
+    rider <- S.printingOf s registry "Snowhorn Rider"
+    smuggler <- S.printingOf s registry "Bubble Smuggler"
+    -- Seven lands pay {3}{G}{U}{R} and {3}, so each card offers both casts.
+    let lands = S.landsFor mountain S.alice 4 (S.landsFor island S.alice 2 (S.landsInPlay forest 1))
+        (gs1, riderId) = S.handOne rider lands
+        (smugglerId, gs) = S.addObjectIn Zone.Hand smuggler S.alice gs1
+        request = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice (Engine.Action.legalActions S.alice gs))
+        labels oid = fmap (fmap snd) (Map.lookup oid (Question.Web.actionsByObject Wording.unnamed Map.empty request))
+    Spec.assertEqWith s "CR 702.37c the morph cast names morph" (labels riderId) (Just (fmap Text.pack ["Cast Snowhorn Rider", "Cast Snowhorn Rider face down (morph)"]))
+    Spec.assertEqWith s "CR 702.168b the disguise cast names disguise" (labels smugglerId) (Just (fmap Text.pack ["Cast Bubble Smuggler", "Cast Bubble Smuggler face down (disguise)"]))
 
   Spec.it s "a zone's chip draws its icon, its name read aloud" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
