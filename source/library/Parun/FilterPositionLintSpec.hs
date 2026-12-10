@@ -2509,6 +2509,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's atoms are framed where the resolution overlays the chosen names"
       hasChosenNameCounts
       [ ("Ancient Vendetta", 1), -- its own search
+        ("Dementia Sliver", 1), -- its granted ability's condition
         ("Lost Legacy", 1), -- its own search
         ("The Rise of Sozin", 1), -- its chapter II's search
         ("Predict", 1), -- its own mill tally
