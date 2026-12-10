@@ -108,8 +108,10 @@
                 "targetSlots": {
                   "target": {
                     "chooser": {
-                      "type": "InSlot",
-                      "value": "thatAttackingPlayer"
+                      "player": {
+                        "type": "InSlot",
+                        "value": "thatAttackingPlayer"
+                      }
                     },
                     "pool": {
                       "type": "Permanents"

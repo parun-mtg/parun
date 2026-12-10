@@ -184,6 +184,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.VariableChoice as VariableChoice
+import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
@@ -1058,6 +1059,21 @@ affordableX modes mCeiling extra spending narrowing pid oid gs cost =
         then Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs spell pid oid gs cost))))
         else Cost.greatestPayableX mCeiling payableAt cost
 
+-- CR 601.2b: the greatest amount of mana (Chorus of the Conclave) announceable
+-- under the slot, announced ahead of X: the greatest at any X a gate asks
+-- (gateXs), each climbed in the amount alone, which only adds generic mana. Never
+-- through the cost's own {X}: a reduction reading X (Torgaar, Famine
+-- Incarnate's) would read the amount as X. Parun.CostSpec's "Chorus of the
+-- Conclave's amount is bounded past Torgaar's dearer least X" proves it.
+affordableAmount :: Seq.Seq ModeIndex.ModeIndex -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
+affordableAmount modes extra spending narrowing pid oid gs slot cost =
+  let boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
+      board = Snapshot.whole gs
+      sources = castSources board effects pid gs
+      payableAt x n = payableCostAt (Just modes) board sources x extra spending narrowing boardReads pid oid gs (Cost.substituteCounts (Map.singleton slot n) cost)
+      climb x n = if payableAt x (n + 1) then climb x (n + 1) else n
+   in maximum (0 : fmap (\x -> climb x 0) (filter (\x -> payableAt x 0) (gateXs spell pid oid gs cost)))
+
 -- CR 118.8a: "Any number of additional costs may be applied to a spell as it's
 -- being cast", summed into the total by CR 601.2f. So a card printing two entwine
 -- abilities is asked ONE question at the combined price, and Nothing here means
@@ -1329,36 +1345,13 @@ stampBoughtBack sid gs =
         Map.adjust (\o -> o {Object.boughtBack = True}) sid (GameState.objects gs)
     }
 
--- CR 702.103b: "as a spell cast bestowed is put onto the stack, it becomes an
--- Aura enchantment and gains enchant creature". The designation the projection
--- mints those three modifications from (Projection.bestowGathered), stamped
--- HERE -- the moment the announcement CR 601.2b settles on the bestow candidate,
--- which is the earliest point anything knows -- and read from CR 601.2c's target
--- choice one step below onward.
---
--- The rule says "as [it] is put onto the stack", one step earlier than this
--- (CR 601.2a). Nothing can observe the difference: every rule that asks whether
--- the spell is an Aura -- CR 601.2c's targets, CR 608.2b's re-check, CR 608.3c's
--- move -- is asked after CR 601.2b, and a proposal that rewinds takes the stamp
--- back with the spell (`reject` restores the pre-move state).
---
--- An idempotent write of a field no layer computes, stampPaidCosts' shape, and one
--- direction only: rule 702.103a's choice is available while casting and never
--- after, so nothing here can set it back.
-stampBestowed :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-stampBestowed sid gs =
-  gs
-    { GameState.objects =
-        Map.adjust (\o -> o {Object.bestowed = True}) sid (GameState.objects gs)
-    }
-
 -- CR 719.3: "as a player casts a prototype card, the player chooses whether they
 -- cast the card normally or cast it as a prototyped spell". The record of that
 -- choice, stamped at the moment CR 601.2b settles on the candidate rule 702.160a
 -- offers, and read back by Parun.Engine.Projection.View.withPrototype, which
 -- swaps CR 719.3b's alternative cost, box and colours in.
 --
--- stampBestowed's shape above in every respect: an idempotent write of a field no
+-- Game.stampBestowed's shape in every respect: an idempotent write of a field no
 -- layer computes, one direction only, rule 719.3's choice being available while
 -- casting and never after.
 stampPrototyped :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -1456,7 +1449,7 @@ exileLinkLeaving oid before
 -- onto the card before the move, for the gate; this is the write CR 601.2f's
 -- pricing and every later reader see (Filter.WasCastFrom).
 --
--- stampBestowed's shape above: an idempotent write of a field no layer computes.
+-- Game.stampBestowed's shape: an idempotent write of a field no layer computes.
 -- Nothing means the id was unknown before the move, and a cast whose origin
 -- nothing recorded taxes and discounts nobody.
 stampCastFrom :: ObjectId.ObjectId -> Maybe Zone.Zone -> GameState.GameState -> GameState.GameState
@@ -1498,7 +1491,7 @@ stampForetold sid foretold gs =
 -- 601.2c's target choice, at CR 608.2b's re-check and at CR 702.140b/702.140c's
 -- fork in Parun.Engine.Stack.
 --
--- stampBestowed's shape above in every respect: an idempotent write of a field
+-- Game.stampBestowed's shape in every respect: an idempotent write of a field
 -- no layer computes, one direction only, rule 702.140a's choice being available
 -- while casting and never after.
 stampMutating :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -1557,7 +1550,7 @@ proposedFor pid oid castFor gs = proposedUnder (Cost.permissionKeywords pid oid 
 -- the stack, which no longer carries that permission (CR 400.7).
 proposedUnder :: [Keyword.Type.Keyword] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> GameState.GameState
 proposedUnder held pid oid castFor gs =
-  let bestowedGs = if castBestowed castFor then stampBestowed oid gs else gs
+  let bestowedGs = if castBestowed castFor then Game.stampBestowed oid gs else gs
       -- CR 702.140a's stamp joins the fold for the TARGET gate rather than for a
       -- characteristic: `targetable` reads it to decide whether rule 702.140a's
       -- target can be chosen at all, which CR 601.2e would otherwise take the
@@ -4024,6 +4017,26 @@ installPermissionEntry caster permission spell gs = case permission of
         snd (Replacement.replacementRow src caster Binding.castSpell spell (Replacement.entryRewriting Binding.castSpell (EntryRewrite.WithCounters counters)) gs)
   _ -> gs
 
+-- CR 614.1d / 601.2i: "If you do, that creature enters with that many
+-- additional +1/+1 counters on it" (Chorus of the Conclave), the payoff of each
+-- optional addition the cast of `spell` paid: one floating EntryR row naming
+-- the spell per addition, installPermissionEntry's road, its amounts fixed now
+-- off the counts announced on the spell (CR 601.2b). Fixed rather than read at
+-- entry, because the row follows the spell onto the permanent (CR 400.7), which
+-- carries none of the spell's bindings. A kind fixed at none is dropped, and a
+-- payoff left with no kind installs no row. Created as the cost is paid, so the
+-- addition's source leaving the battlefield after the cast takes nothing back
+-- (docs/decisions.md, "Whether Chorus of the Conclave's counters need Chorus as
+-- the creature enters"). The scenarios chorus-of-the-conclave-* prove it.
+installAdditionEntries :: PlayerId.PlayerId -> [WithCounters.WithCounters] -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+installAdditionEntries caster payoffs spell gs0 =
+  let fixed (WithCounters.MkWithCounters counters) =
+        WithCounters.MkWithCounters (Map.filter (/= Quantity.Literal 0) (fmap (Quantity.Literal . toInteger . Cost.xValue Nothing caster spell gs0) counters))
+      install gs payoff
+        | Map.null (WithCounters.counters payoff) = gs
+        | otherwise = snd (Replacement.replacementRow spell caster Binding.castSpell spell (Replacement.entryRewriting Binding.castSpell (EntryRewrite.WithCounters payoff)) gs)
+   in List.foldl' install gs0 (fmap fixed payoffs)
+
 -- CR 614.1a / 608.2n / 701.6a: "If a spell cast this way would be put into a
 -- graveyard, exile it instead" (The Great Work; Glimpse the Cosmos's own,
 -- through ownPayingWays), the exile rider of the
@@ -4799,7 +4812,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- own last sentence demands ("its controller must choose a legal
               -- target for that spell as defined by its enchant creature ability
               -- and rule 601.2c").
-              Monad.when (castBestowed castFor) (State.modify' (stampBestowed sid))
+              Monad.when (castBestowed castFor) (State.modify' (Game.stampBestowed sid))
               -- CR 719.3b: the announcement has settled on the prototype
               -- candidate, so the spell has only its alternative mana cost,
               -- power and toughness -- and, rule 719.3b's second sentence, the
@@ -4845,7 +4858,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               let announceCount announced slot = case announced of
                     Nothing -> pure Nothing
                     Just named -> do
-                      decision <- Game.choose (Prompt.ChooseX decider pid sid slot 0 (maximum (0 : countValues pid sid gsCounting (leastX (Just face) unannouncedCost) unannouncedCost slot)))
+                      let greatest
+                            | Cost.paysManaAmount slot unannouncedCost = affordableAmount chosenModes chosenReductions chosenSpending chosenNarrowing pid sid gsCounting slot unannouncedCost
+                            | otherwise = maximum (0 : countValues pid sid gsCounting (leastX (Just face) unannouncedCost) unannouncedCost slot)
+                      decision <- Game.choose (Prompt.ChooseX decider pid sid slot 0 greatest)
                       pure $ case decision of
                         XDecision.Announces n -> Just (Map.insert slot n named)
                         XDecision.Withdraws -> Nothing
@@ -5129,7 +5145,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                                 g
                                   { GameState.objects =
                                       Map.adjust
-                                        (\o -> o {Object.bindings = Map.union (Binding.copyStamps (Object.bindings o)) (stampChooser (Binding.setAnnouncedTargets chosen (Binding.setYou pid (Binding.setTriggerSource sid (Target.stampDefendingPlayers sid slots chosen g (Map.unions [paidAlternative, Binding.fromAnnounced counts, Binding.setDivisions divisions (Binding.fromChoices chosen boundX chosenModes)]))))))})
+                                        (\o -> o {Object.bindings = Map.union (Binding.copyStamps (Object.bindings o)) (stampChooser (Binding.setAnnouncedTargets chosen (Binding.setYou pid (Binding.setTriggerSource sid (Target.stampChoosers slots seats (Target.stampDefendingPlayers sid slots chosen g (Map.unions [paidAlternative, Binding.fromAnnounced counts, Binding.setDivisions divisions (Binding.fromChoices chosen boundX chosenModes)])))))))})
                                         sid
                                         (GameState.objects g)
                                   }
@@ -5325,6 +5341,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- CR 614.1d: so is its entry rider, as a row naming the
                               -- spell.
                               State.modify' (installPermissionEntry pid permissionUsed sid)
+                              -- CR 614.1d: and each paid optional addition's
+                              -- entry counters (Chorus of the Conclave).
+                              State.modify' (installAdditionEntries pid (CandidateCost.entersWith chosenCandidate) sid)
                               -- CR 614.1a: and its exile rider, likewise.
                               State.modify' (installPermissionExile pid permissionUsed sid)
                               -- CR 205.1b: and its added creature types, as effects

@@ -1,0 +1,126 @@
+{
+ "description": "CR 106.1 / 605.1a: Priest of Titania adds {G} for each Elf on the battlefield, any controller's",
+ "note": "Alice's Priest and bob's Llanowar Elves are both Elves, so tapping the Priest adds two {G}; a Hill Giant is not counted.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Priest of Titania",
+      "label": "priest",
+      "ready": true
+     },
+     {
+      "card": "Hill Giant"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Llanowar Elves"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $priest"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "ManaPool",
+     "player": "alice",
+     "is": [
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Green"
+       },
+       "tags": [
+        {
+         "CardType": "Creature"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      },
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Green"
+       },
+       "tags": [
+        {
+         "CardType": "Creature"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

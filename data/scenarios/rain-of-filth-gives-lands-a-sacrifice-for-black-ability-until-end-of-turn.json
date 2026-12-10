@@ -1,0 +1,148 @@
+{
+ "description": "CR 611.2c / 605.1a: Rain of Filth gives the lands alice controls \"Sacrifice this land: Add {B}\" until end of turn, not a land that entered later or bob's",
+ "note": "Alice sacrifices a Forest for {B}; the Forest is gone and one {B} is in her pool.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "manaPool": "B",
+    "hand": [
+     {
+      "card": "Rain of Filth",
+      "label": "rof"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Forest",
+      "label": "f1"
+     },
+     {
+      "card": "Forest",
+      "label": "f2"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Forest",
+      "label": "bf"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$rof",
+     "mana": [
+      null
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $f1",
+     "yields": [
+      [
+       {
+        "manaType": {
+         "type": "Colored",
+         "value": "Black"
+        },
+        "tags": [],
+        "retention": "Ordinary",
+        "restriction": null,
+        "rider": null,
+        "sourceChoices": null
+       }
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Forest",
+     "count": 1,
+     "player": "alice",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Take": {
+     "action": "ActivateManaAbility $bf"
+    }
+   }
+  }
+ ]
+}

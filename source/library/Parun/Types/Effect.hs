@@ -17,6 +17,7 @@ import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
 import qualified Parun.Types.CastOffer as CastOffer
@@ -29,6 +30,7 @@ import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
+import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.Connive as Connive
@@ -307,11 +309,9 @@ data Effect card ability
     -- the effect applies.
     Fateseal PlayerQuantity.PlayerQuantity
   | -- | CR 701.30b: the resolving controller chooses an opponent, and the two of
-    -- them clash (Parun.Engine.Resolve.Common's clash). The SlotName binds 1 where
-    -- that controller won the clash (CR 701.30d) and 0 where they did not,
-    -- Effect.FlipCoin's shape, for a later clause of the same resolution to read
-    -- as Quantity's InSlot -- Pulling Teeth's "if you win" and its "otherwise".
-    Clash SlotName.SlotName
+    -- them clash (Parun.Engine.Resolve.Common's clash), the outcome and the
+    -- opponent bound for a later clause of the same resolution.
+    Clash Clash.Clash
   | -- | CR 702.85b: the resolving controller takes each "as you cascade" action
     -- (Parun.Types.PlayerEffect's PutTappedAsYouCascade) over the cards the slot
     -- holds.
@@ -494,6 +494,9 @@ data Effect card ability
   | -- | CR 608.2c: bind the players the PlayerRef names under the slot for a
     -- later effect to read.
     BindPlayers BindPlayers.BindPlayers
+  | -- | CR 608.2c: bind the objects the ObjectRef names under the slot for a
+    -- later effect to read, acting on none of them.
+    BindObjects BindObjects.BindObjects
   | -- | CR 608.2c: bind under the slot the players owning the objects the
     -- `among` slot holds that measure greatest, ties included.
     BindLeaders BindLeaders.BindLeaders

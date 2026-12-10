@@ -86,6 +86,7 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostReduction as CostReduction
@@ -149,7 +150,6 @@ import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -1840,6 +1840,7 @@ cycling cost searchFor =
                 Search.upTo = False,
                 Search.destination = SearchDestination.RevealThenHand,
                 Search.counters = Map.empty,
+                Search.under = Nothing,
                 -- CR 702.29e's destination attaches nothing and its filter asks no
                 -- CR 701.3a question, so no object is fixed for one to be about.
                 Search.subject = Nothing,
@@ -1982,7 +1983,7 @@ craft spec =
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = printed {Cost.components = Cost.components printed <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield GraveyardCostDestination.Exile), CostComponent.ExileMaterials (Craft.materials spec)]},
+          ActivatedAbility.cost = printed {Cost.components = Cost.components printed <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield CostDestination.Exile), CostComponent.ExileMaterials (Craft.materials spec)]},
           ActivatedAbility.modal =
             Mint.oneMode (Seq.singleton returned),
           ActivatedAbility.maximumX = [],
@@ -2040,6 +2041,7 @@ searchForSameManaValue cost filter_ destination =
               Search.upTo = False,
               Search.destination = destination,
               Search.counters = Map.empty,
+              Search.under = Nothing,
               -- Neither destination attaches anything and neither filter asks a
               -- CR 701.3a question, so no object is fixed for one to be about.
               Search.subject = Nothing,
@@ -2403,7 +2405,7 @@ graveyardTokenCopy exceptions cost =
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)]},
+          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)]},
           ActivatedAbility.modal =
             Mint.oneMode (Seq.singleton copied),
           ActivatedAbility.maximumX = [],
@@ -2452,7 +2454,7 @@ scavenge cost =
           )
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)]},
+          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)]},
           ActivatedAbility.modal =
             Mint.oneModeTargeting (Map.singleton scavengeTarget slot) (Seq.singleton effect),
           ActivatedAbility.maximumX = [],
@@ -2563,7 +2565,7 @@ encore cost =
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)]},
+          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)]},
           ActivatedAbility.modal =
             Mint.oneMode (Seq.fromList [loop, hasted, armed]),
           ActivatedAbility.maximumX = [],
@@ -3399,7 +3401,7 @@ withCost keyword cost = case keyword of
                      MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
                        { MoveCardsFromGraveyard.count = CostAmount.Fixed count,
                          MoveCardsFromGraveyard.whichCards = Filter.And [],
-                         MoveCardsFromGraveyard.destination = GraveyardCostDestination.Exile,
+                         MoveCardsFromGraveyard.destination = CostDestination.Exile,
                          MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You
                        }
                  ]
@@ -4991,14 +4993,24 @@ withChoices chosen colorless subtype cardType number keyword =
 -- none -- Eon Frolicker's "that player", whose slot dies with the resolution.
 -- Proved by data/scenarios/'s Eon Frolicker scenario.
 --
--- grantedBy does not call it: no static ability grants a permanent this
--- quality (Scryfall o:"protection from each of your opponents", 2026-11-13,
--- four cards; an Aura reading "enchanted creature has" it would refute this).
-withQualityPlayers :: (PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]) -> (SlotName.SlotName -> Maybe PlayerId.PlayerId) -> Keyword.Keyword -> Keyword.Keyword
-withQualityPlayers related bound keyword = case keyword of
+-- CR 702.16a / 608.2h: a bare Filter.Shares Trait.Color quality anchored at a
+-- bound slot likewise, as Filter.HasColor of each colour `colored` reads its
+-- object as having, an Or of them, and the empty Or, protection from nothing,
+-- for a colourless object or an empty slot -- Opal Titan's "protection from
+-- each of that spell's colors", whose slot dies with the resolution. Proved by
+-- data/scenarios/'s Opal Titan scenarios.
+--
+-- grantedBy does not call it: no static ability grants a permanent the player
+-- qualities (Scryfall o:"protection from each of your opponents", 2026-11-13,
+-- four cards; an Aura reading "enchanted creature has" it would refute this),
+-- and Parun.FilterPositionLintSpec's grantedBoundColor keeps a static colour
+-- one out of card data.
+withBoundQualities :: (PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]) -> (SlotName.SlotName -> Maybe PlayerId.PlayerId) -> (SlotName.SlotName -> Set.Set Color.Color) -> Keyword.Keyword -> Keyword.Keyword
+withBoundQualities related bound colored keyword = case keyword of
   Keyword.Protection protection -> case Protection.quality protection of
     Filter.OfRelatedPlayer relation -> Keyword.Protection protection {Protection.quality = Filter.Or (fmap Filter.OfSpecificPlayer (related relation))}
     Filter.OfBoundPlayer slot | Just pid <- bound slot -> Keyword.Protection protection {Protection.quality = Filter.OfSpecificPlayer pid}
+    Filter.Shares Trait.Color (Anchor.Bound Nothing slot) -> Keyword.Protection protection {Protection.quality = Filter.Or (fmap Filter.HasColor (Set.toList (colored slot)))}
     _ -> keyword
   _ -> keyword
 
@@ -7785,6 +7797,7 @@ partnerWith name =
               Search.upTo = False,
               Search.destination = SearchDestination.RevealThenHand,
               Search.counters = Map.empty,
+              Search.under = Nothing,
               -- Nothing attaches and the filter asks no CR 701.3a question.
               Search.subject = Nothing,
               Search.slot = Nothing,

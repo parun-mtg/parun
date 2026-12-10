@@ -1,0 +1,177 @@
+{
+ "description": "CR 614.9 whole card: Outrider en-Kor's {0} sends the next 1 damage to target creature its controller controls instead",
+ "note": "Bob shocks the Outrider; in response alice points it at her own Grizzly Bears (bob's Hill Giant is not a legal target and takes nothing), so the Outrider takes 1 of the 2 and the Bears 1, for no mana.",
+ "board": {
+  "active": "bob",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Outrider en-Kor",
+      "label": "kor"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "manaPool": "R",
+    "hand": [
+     {
+      "card": "Shock",
+      "label": "shock"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Cast": {
+     "object": "$shock",
+     "targets": [
+      "$kor"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "Activate": {
+     "object": "$kor",
+     "targets": [
+      "$giant"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$kor",
+     "targets": [
+      "$bears"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Damage": {
+     "object": "$kor",
+     "damage": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Damage": {
+     "object": "$bears",
+     "damage": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Damage": {
+     "object": "$giant",
+     "damage": 0
+    }
+   }
+  }
+ ]
+}

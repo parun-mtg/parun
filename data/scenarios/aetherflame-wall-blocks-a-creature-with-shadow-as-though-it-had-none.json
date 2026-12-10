@@ -1,0 +1,19 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Soltari Foot Soldier", "label": "soldier", "ready": true}, {"card": "Grizzly Bears", "label": "raider", "ready": true}]},
+      {"name": "bob", "battlefield": [{"card": "Aetherflame Wall", "label": "wall"}, {"card": "Grizzly Bears", "label": "bears"}]}
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.28b Aetherflame Wall can block a creature with shadow as though it didn't have shadow",
+  "note": "bob's Grizzly Bears, with no such permission, are refused as the shadow Soldier's blocker; the Wall is accepted. alice's unblocked Bears deal bob's whole 2 loss.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$soldier", "$raider"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "refuse": {"Block": {"$bears": ["$soldier"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$wall": ["$soldier"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Blockers": {"attacker": "$soldier", "blockers": ["$wall"]}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Life": {"player": "bob", "life": 18}}}
+  ]
+}

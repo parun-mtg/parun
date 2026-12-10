@@ -35,6 +35,7 @@ import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Ante as Ante
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.Cloak as Cloak
@@ -42,6 +43,7 @@ import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Effect as Effect
@@ -52,7 +54,6 @@ import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LookAt as LookAt
@@ -61,6 +62,7 @@ import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -273,18 +275,18 @@ costMovesLibraryCard component = case component of
   CostComponent.ReturnPermanents {} -> False
   CostComponent.ExilePermanents {} -> False
   CostComponent.Unattach _ -> False
-  -- Gurzigost's and Daniels, Temporal Agent's costs put the cards INTO a
-  -- library. A fence: no mana ability prints either cost, so no test observes
-  -- the answer.
-  CostComponent.MoveCardsFromGraveyard move -> MoveCardsFromGraveyard.destination move == GraveyardCostDestination.LibraryBottom
-  CostComponent.MoveThisFrom move -> MoveThisFrom.destination move == GraveyardCostDestination.LibraryBottom
+  -- Gurzigost's, Daniels, Temporal Agent's and Leashling's costs put the cards
+  -- INTO a library. A fence: no mana ability prints any of them, so no test
+  -- observes the answer.
+  CostComponent.MoveCardsFromGraveyard move -> MoveCardsFromGraveyard.destination move /= CostDestination.Exile
+  CostComponent.MoveThisFrom move -> MoveThisFrom.destination move /= CostDestination.Exile
+  CostComponent.MoveCardsFromHand move -> MoveCardsFromHand.destination move /= CostDestination.Exile
   CostComponent.ExileMaterials {} -> False
   CostComponent.ExileTopFromGraveyard _ -> False
   CostComponent.PutExiledIntoGraveyard _ -> False
   CostComponent.CollectEvidence _ -> False
   CostComponent.ExileCardsTotalling _ -> False
   CostComponent.CollectEvidenceOfTargets -> False
-  CostComponent.ExileCardsFromHand {} -> False
   CostComponent.BeholdAndExile _ -> False
   -- These move no card at all -- CR 701.20b leaves a revealed card in the zone it
   -- was shown from, and CR 701.4a leaves whichever object was beheld where it
@@ -476,6 +478,7 @@ manaProduced effect = case effect of
   Effect.ChooseNumber _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
+  Effect.BindObjects _ -> Nothing
   Effect.BindLeaders _ -> Nothing
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
@@ -694,6 +697,7 @@ playerChoice effect = case effect of
   Effect.ChooseNumber _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
+  Effect.BindObjects _ -> Nothing
   Effect.BindLeaders _ -> Nothing
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
@@ -904,6 +908,7 @@ slotFromRef effect = case effect of
   Effect.ChooseNumber _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
+  Effect.BindObjects payload -> Just (BindObjects.slot payload, BindObjects.objects payload, False)
   Effect.BindLeaders _ -> Nothing
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
@@ -1208,6 +1213,7 @@ movesLibraryCard effect = case effect of
   Effect.ChooseNumber _ -> False
   Effect.BindAmount _ -> False
   Effect.BindPlayers _ -> False
+  Effect.BindObjects _ -> False
   Effect.BindLeaders _ -> False
   Effect.Tap _ -> False
   Effect.Untap _ -> False

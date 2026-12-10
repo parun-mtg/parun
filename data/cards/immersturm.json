@@ -64,11 +64,13 @@
                 "targetSlots": {
                   "target": {
                     "chooser": {
-                      "type": "HolderOfBound",
-                      "value": {
-                        "holder": "Controller",
-                        "hop": "Itself",
-                        "slot": "became"
+                      "player": {
+                        "type": "HolderOfBound",
+                        "value": {
+                          "holder": "Controller",
+                          "hop": "Itself",
+                          "slot": "became"
+                        }
                       }
                     },
                     "pool": {

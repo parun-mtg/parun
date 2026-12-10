@@ -1313,7 +1313,7 @@ cantBeBlockedBy reaching defending blockers attackers gs =
 -- DefendingPlayerOfBlockGate group is the proof.
 --
 -- `reaching` is the pairs a permission lets block as though the blocker had
--- reach (Parun.Engine.RulePermission.reachWaived): CR 609.4 reads the blocker
+-- reach (Parun.Engine.RulePermission.blockWaived): CR 609.4 reads the blocker
 -- with reach for that pair's restrictions too. data/scenarios's
 -- dragon-hunter-blocks-a-dragon-past-sidar-kondo is the proof.
 barredBlocks :: Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)

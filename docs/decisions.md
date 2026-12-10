@@ -229,6 +229,27 @@ Entries are ordered by the first rule each cites.
   proves it.
 - **Issue**: #4627.
 
+## Whether Chorus of the Conclave's counters need Chorus as the creature enters
+
+- **Question**: Chorus of the Conclave's static ability lets its controller pay
+  any amount of mana as they cast a creature spell; "If you do, that creature
+  enters with that many additional +1/+1 counters on it." If Chorus leaves the
+  battlefield after the cast and before the creature enters, does it still get
+  the counters?
+- **Rules**: CR 601.2f, 601.2h, 611.3a, 614.1d; Chorus of the Conclave's
+  rulings of 2005-10-01; CR of 2026-11-06.
+- **Decision**: Yes. The counters are the payoff of the cost the caster paid,
+  fixed as it is paid: the ruling has the ability apply to creature spells
+  "only as they're being cast", so the replacement is created then and names
+  the spell, as Guildmages' Forum's mana rider's is.
+- **Rejected**: A replacement the static ability generates only while Chorus
+  is on the battlefield (CR 611.3a), so a Chorus removed in response leaves
+  the mana paid for nothing. The "If you do" links the counters to the
+  payment, not to the source's presence, and no ruling withdraws them.
+- **Site**: `Parun.Engine.Cast.installAdditionEntries`; the scenario
+  `chorus-of-the-conclave-leaving-after-the-cast-still-gives-the-paid-counters`.
+- **Issue**: #11867.
+
 ## Whether two "an additional time" grants stack
 
 - **Question**: Wonder Man, Hollywood Hero lets each power-up ability of
@@ -263,6 +284,25 @@ Entries are ordered by the first rule each cites.
   does not.
 - **Site**: `Parun.Engine.Activatable.loyaltyOk`.
 - **Issue**: #8775.
+
+## Thick-Skinned Goblin and an echo whose permanent is gone
+
+- **Question**: Thick-Skinned Goblin lets you pay {0} "rather than pay the
+  echo cost for permanents you control". When the echo ability resolves after
+  its source left the battlefield, is the {0} still offered?
+- **Rules**: CR 113.7a, 608.2h, 611.3a, 702.30a; CR of 2026-11-06. The
+  Goblin's ruling of 2021-03-19 speaks of "an echo ability of a permanent you
+  control" resolving, and does not say when that is read.
+- **Decision**: No. The Goblin's static ability applies to what its text
+  indicates at the moment (CR 611.3a), and a card in a graveyard is no
+  permanent; only the echo cost is offered.
+- **Rejected**: Reading the source's last known information (CR 608.2h), under
+  which it was a permanent you controlled. CR 608.2h governs what the
+  resolving ability's own effect reads of an object, not which objects
+  another permanent's static ability describes.
+- **Site**: `Parun.Engine.PlayerEffect.alternativeKeywordRows`; the scenario
+  `thick-skinned-goblin-offers-no-zero-for-the-echo-of-a-permanent-that-died-in-response`.
+- **Issue**: #11932.
 
 ## Which objects a cast trigger's "those creatures" names
 

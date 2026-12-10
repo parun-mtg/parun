@@ -127,7 +127,11 @@ phraseJoining joining f named = case f of
   Filter.Or fs
     | outlaw fs -> [noun (Text.pack "outlaw") (Just (Text.pack "outlaws"))]
     | Just ts <- traverse cardTypeOf fs, Just p <- permanentCard (Set.fromList ts) -> [p]
-    | otherwise -> disjunction joining =<< traverse (\g -> phraseJoining joining g named) fs
+    -- Free: the five names listed (Spoils of Victory) or "a basic land type"
+    -- (Perilous Forays).
+    | otherwise ->
+        (qualifier (Text.pack "with a basic land type") (Text.pack "with basic land types") <$ Monad.guard (basicLandType fs))
+          <> (disjunction joining =<< traverse (\g -> phraseJoining joining g named) fs)
   Filter.HasCardType t -> [noun (cardType Singular t) (Just (cardType Plural t))]
   Filter.HasSubtype s -> do
     name <- subtype s
@@ -286,6 +290,11 @@ cardTypeOf f = case f of
 -- "outlaw".
 outlaw :: [Filter.Filter k] -> Bool
 outlaw fs = fmap Set.fromList (traverse subtypeOf fs) == Just (Set.fromList [Subtype.Assassin, Subtype.Mercenary, Subtype.Pirate, Subtype.Rogue, Subtype.Warlock])
+
+-- | Whether a disjunction names every basic land type, CR 305.6's "a basic
+-- land type" (Perilous Forays).
+basicLandType :: [Filter.Filter k] -> Bool
+basicLandType fs = fmap Set.fromList (traverse subtypeOf fs) == Just (Set.fromList [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest])
 
 -- | The subtype a filter names, if that is all it names.
 subtypeOf :: Filter.Filter k -> Maybe Subtype.Subtype

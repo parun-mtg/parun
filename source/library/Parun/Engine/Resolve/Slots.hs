@@ -67,6 +67,7 @@ import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
@@ -89,6 +90,7 @@ import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.ColorAmong as ColorAmong
@@ -304,6 +306,7 @@ import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotArity as SlotArity
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -484,14 +487,19 @@ tokenBoxQuantities card =
 -- an entry rider holds.
 riderPlayerRefs :: EntryRiders.EntryRiders count ability -> [PlayerRef.PlayerRef]
 riderPlayerRefs riders =
-  let instructed = case EntryRiders.under riders of
-        EntryController.Instructed who -> [who]
-        EntryController.Owner -> []
+  let instructed = entryControllerRefs (EntryRiders.under riders)
       chooser = case EntryRiders.attachedTo riders of
         Just (EntryHost.Chosen _ who _) -> Maybe.maybeToList who
         Just (EntryHost.Specified _) -> []
         Nothing -> []
    in instructed <> chooser
+
+-- CR 110.2a's instructed player, the one reference whose control an entry is
+-- under holds. An owner is none.
+entryControllerRefs :: EntryController.EntryController -> [PlayerRef.PlayerRef]
+entryControllerRefs under = case under of
+  EntryController.Instructed who -> [who]
+  EntryController.Owner -> []
 
 riderSlots :: EntryRiders.EntryRiders count ability -> Map.Map SlotName.SlotName SlotArity.SlotArity
 riderSlots riders =
@@ -897,7 +905,7 @@ effectPlayerRefs effect = case effect of
   Effect.Firebend (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _) -> [ref]
   Effect.MoveMana (MoveMana.MkMoveMana from to) -> from : Maybe.maybeToList to
-  Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) -> [searcher, owner]
+  Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
   Effect.RestartGame {} -> []
   Effect.ControlPlayerNext {} -> []
@@ -979,6 +987,7 @@ effectPlayerRefs effect = case effect of
   Effect.ChooseNumber number -> [ChooseNumber.chooser number]
   Effect.BindAmount {} -> []
   Effect.BindPlayers payload -> [BindPlayers.players payload]
+  Effect.BindObjects {} -> []
   Effect.BindLeaders {} -> []
   Effect.Tap tap -> Maybe.maybeToList (Tap.tapper tap)
   Effect.Untap {} -> []
@@ -1276,7 +1285,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- matches it in the resolution's own context -- Bifurcate's "with the same
   -- name as target nontoken creature" is the whole of what its target slot is
   -- for, so without this the D4 dataflow lint would call that slot unread.
-  Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters subject _ _ _ _ _ _ top _) ->
+  Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ subject _ _ _ _ _ _ top _) ->
     joinTwo
       (joinTwo (joinSlots (fmap quantitySlots (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters))) (joinSlots (fmap filterSlotsOf (filter_ : Foldable.toList descriptions))))
       -- CR 701.3a's fixed host, read at arity ONE: a slot naming several objects
@@ -1512,6 +1521,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChooseNumber number -> foldMap quantitySlots (ChooseNumber.upTo number)
   Effect.BindAmount payload -> quantitySlots (BindAmount.quantity payload)
   Effect.BindPlayers {} -> Map.empty
+  Effect.BindObjects {} -> Map.empty
   Effect.BindLeaders payload -> Map.singleton (BindLeaders.among payload) SlotArity.Many
   Effect.Tap _ -> Map.empty
   Effect.Untap _ -> Map.empty
@@ -2307,7 +2317,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- slotsOf reports them through BoundSlots.boundSlots, the one walk that enumerates
   -- what a Filter reads, and no Filter atom carries a Quantity for
   -- Quantity.slotsAreExhaustive to be about.
-  Effect.Search (Search.MkSearch _ _ _ _ quantity _ _ _ _ counters _ _ _ _ _ _ _ top _) -> all Quantity.slotsAreExhaustive (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters)
+  Effect.Search (Search.MkSearch _ _ _ _ quantity _ _ _ _ counters _ _ _ _ _ _ _ _ top _) -> all Quantity.slotsAreExhaustive (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters)
   Effect.ExileAllGraveyards -> True
   Effect.Proliferate _ -> True
   Effect.Rethrow -> True
@@ -2452,6 +2462,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ChooseNumber number -> all Quantity.slotsAreExhaustive (ChooseNumber.upTo number)
   Effect.BindAmount payload -> Quantity.slotsAreExhaustive (BindAmount.quantity payload)
   Effect.BindPlayers {} -> True
+  Effect.BindObjects {} -> True
   Effect.BindLeaders {} -> True
   Effect.Tap _ -> True
   Effect.Untap _ -> True
@@ -2632,7 +2643,7 @@ hasRead wanted =
         Effect.MoveMana _ -> False
         -- The filter too: Citanul Flute's "mana value X or less" compares against
         -- X itself (Operand.AmountInSlot), which no Quantity holds.
-        Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ top _) -> any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters) || (isX && any (Set.member Binding.variableX . BoundSlots.boundSlots) (filter_ : Foldable.toList descriptions))
+        Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ _ top _) -> any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> Maybe.maybeToList top <> Map.elems counters) || (isX && any (Set.member Binding.variableX . BoundSlots.boundSlots) (filter_ : Foldable.toList descriptions))
         Effect.ExileAllGraveyards -> False
         Effect.Proliferate _ -> False
         Effect.Rethrow -> False
@@ -2758,6 +2769,7 @@ hasRead wanted =
         Effect.ChooseNumber number -> any (Quantity.hasRead wanted) (ChooseNumber.upTo number)
         Effect.BindAmount payload -> Quantity.hasRead wanted (BindAmount.quantity payload)
         Effect.BindPlayers {} -> False
+        Effect.BindObjects {} -> False
         Effect.BindLeaders {} -> False
         Effect.Tap _ -> False
         Effect.Untap _ -> False
@@ -2922,7 +2934,9 @@ boundSlots effect = case effect of
   -- Mill's reason: the incarnations the graveyard moves minted (CR 400.7).
   Effect.Surveil (Surveil.MkSurveil _ _ mSlot) -> foldMap Set.singleton mSlot
   Effect.Fateseal {} -> Set.empty
-  Effect.Clash slot -> Set.singleton slot
+  -- CR 701.30b / 701.30d: whether the controller won, and, where the card
+  -- reads it, the opponent they clashed with.
+  Effect.Clash clash -> Set.singleton (Clash.slot clash) <> foldMap Set.singleton (Clash.opponent clash)
   Effect.AsYouCascade {} -> Set.empty
   Effect.Explore {} -> Set.empty
   Effect.Assemble {} -> Set.empty
@@ -3089,6 +3103,7 @@ boundSlots effect = case effect of
   Effect.ChooseNumber (ChooseNumber.MkChooseNumber slot _ _ _) -> Set.singleton slot
   Effect.BindAmount payload -> Set.singleton (BindAmount.slot payload)
   Effect.BindPlayers payload -> Set.singleton (BindPlayers.slot payload)
+  Effect.BindObjects payload -> Set.singleton (BindObjects.slot payload)
   Effect.BindLeaders payload -> Set.singleton (BindLeaders.slot payload)
   Effect.Tap tap -> foldMap Set.singleton (Tap.tapped tap)
   Effect.Untap _ -> Set.empty
@@ -3915,9 +3930,11 @@ matchingFromAmong legal resolving controller source gs filter_ members =
 targetSlotSlots :: TargetSlot.TargetSlot -> Map.Map SlotName.SlotName SlotArity.SlotArity
 targetSlotSlots slot =
   -- CR 601.2c's "that player" of a "for each opponent" slot is bound by the
-  -- slot itself (Target.announcedSlots), so it is not a read of anything else.
-  maybe id (Map.delete . PlayerSlot.slot) (TargetSlot.perPlayer slot) $
-    joinSlots
+  -- slot itself (Target.announcedSlots), so it is not a read of anything else;
+  -- nor is the seat announcing it (SlotChooser.slot, Target.stampChoosers).
+  maybe id (Map.delete . PlayerSlot.slot) (TargetSlot.perPlayer slot)
+    . maybe id Map.delete (SlotChooser.slot =<< TargetSlot.chooser slot)
+    $ joinSlots
       [ poolSlot (TargetSlot.pool slot),
         -- Every slot the slot's own FILTER names -- CR 603.2's "target artifact or
         -- enchantment that player controls" -- at the arity its atom reads it,
@@ -3954,7 +3971,7 @@ targetSlotSlots slot =
         -- And the seat a CR 115.1 chooser names through a binding -- Curse of
         -- Inertia's "that attacking player", Necrotic Plague's "its controller"
         -- -- which its condition must supply.
-        maybe Map.empty playerRefSlots (TargetSlot.chooser slot)
+        maybe Map.empty (playerRefSlots . SlotChooser.player) (TargetSlot.chooser slot)
       ]
 
 -- Every slot a whole MODE reads: every clause's (clauseSlots), and every slot
@@ -4038,7 +4055,7 @@ poolSlot pool = case pool of
   Pool.SpellsAndPermanents -> Map.empty
   Pool.SpellsAndAbilities -> Map.empty
   Pool.PlayersAndPlaneswalkers -> Map.empty
-  Pool.PermanentsAndPlayers -> Map.empty
+  Pool.PermanentsAnd _ -> Map.empty
   Pool.CardsInGraveyard scope -> case scope of
     ZoneScope.Scoped _ -> Map.empty
     ZoneScope.InSlot slot -> oneSlot slot

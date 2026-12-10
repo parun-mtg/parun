@@ -17,6 +17,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetCount as TargetCount
@@ -62,13 +63,13 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
       TargetSlot.codec
       ((TargetSlot.required Pool.Players Nothing) {TargetSlot.selection = CardSelection.AtRandom})
       " {\"pool\":{\"type\":\"Players\"},\"selection\":\"AtRandom\"} "
-  -- CR 115.1: a slot another player announces, its chooser a PlayerRef.
+  -- CR 115.1: a slot another player announces, its chooser binding no seat.
   Spec.it s "a required spec: chosen by an opponent" $
     Common.assertCodec
       s
       TargetSlot.codec
       (TargetSlot.chosenBy (PlayerRef.Relative PlayerRelation.Opponent) (TargetSlot.required Pool.AnyTarget Nothing))
-      " {\"pool\":{\"type\":\"AnyTarget\"},\"chooser\":{\"type\":\"Relative\",\"value\":\"Opponent\"}} "
+      " {\"pool\":{\"type\":\"AnyTarget\"},\"chooser\":{\"player\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}} "
   -- CR 115.2 clause (a): a target slot over a graveyard, tagged with WHOSE.
   Spec.it s "a required spec: over a graveyard" $
     Common.assertCodec
@@ -114,6 +115,13 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
       TargetSlot.codec
       (TargetSlot.forEachPlayer PlayerRelation.Opponent (SlotName.MkSlotName (Text.pack "thatPlayer")) (TargetSlot.upTo 1 Pool.Permanents Nothing))
       " {\"pool\":{\"type\":\"Permanents\"},\"count\":{\"type\":\"Printed\",\"value\":{\"least\":0,\"most\":1}},\"perPlayer\":{\"players\":\"Opponent\",\"slot\":\"thatPlayer\"}} "
+  -- CR 601.2c's seat bound for the slot's own Filter (Evangelize).
+  Spec.it s "a spec binding its chooser" $
+    Common.assertCodec
+      s
+      TargetSlot.codec
+      ((TargetSlot.required Pool.Creatures Nothing) {TargetSlot.chooser = Just (SlotChooser.MkSlotChooser (PlayerRef.Relative PlayerRelation.Opponent) (Just (SlotName.MkSlotName (Text.pack "chooser"))))})
+      " {\"pool\":{\"type\":\"Creatures\"},\"chooser\":{\"player\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"slot\":\"chooser\"}} "
   -- CR 601.2d's divided slot: the one case that spends the divided key (Forked
   -- Lightning).
   Spec.it s "a divided spec" $

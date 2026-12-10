@@ -908,6 +908,15 @@ joined context predicates = case predicates of
             Just vp <- [Text.stripSuffix (Text.pack " until end of turn") (Predicate.verb p)]
             Just vq <- [Text.stripSuffix (Text.pack " until end of turn") (Predicate.verb q)]
             pure (Prose.sentence (Text.pack "until end of turn, " <> clauseText p {Predicate.verb = vp} <> Text.pack " and " <> clauseText q {Predicate.verb = vq}) <> trailing q, allMentions p <> allMentions q)
+        -- Free for one duration read twice: said once after both (Agrus Kos's
+        -- "attacking red creatures get +2/+0 and attacking white creatures get
+        -- +0/+2 until end of turn").
+        durationLast =
+          do
+            Just vp <- [Text.stripSuffix (Text.pack " until end of turn") (Predicate.verb p)]
+            Monad.guard (Text.isSuffixOf (Text.pack " until end of turn") (Predicate.verb q))
+            Monad.guard (Maybe.isJust (Predicate.subject p) && Maybe.isJust (Predicate.subject q))
+            pure (Prose.sentence (clauseText p {Predicate.verb = vp} <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q)
         -- Free: that duration ahead of both and one X defined once after them
         -- (Monoist Circuit-Feeder).
         durationFirstX =
@@ -1036,7 +1045,7 @@ joined context predicates = case predicates of
                   then apart <> apartRestated <> together <> togetherX <> thenImperative <> statedThenImperative <> statedAndImperative <> andImperative <> imperativeAnd <> imperativeThen <> eachDoes
                   -- Free: "and" (Vampiric Feast), two sentences (Soul Shred) or, after an
                   -- instruction naming no subject, ", then" (Rust Harvester).
-                  else together <> apart <> togetherX <> durationFirst <> durationFirstX <> subjectlessThen <> sourceAgain <> thosePlayers
+                  else together <> apart <> togetherX <> durationFirst <> durationLast <> durationFirstX <> subjectlessThen <> sourceAgain <> thosePlayers
   _ -> []
 
 -- | A verb ending "NOUN equal to E" as "X NOUN" and E: "draw cards equal to
@@ -1243,6 +1252,7 @@ effect context e = case e of
   Effect.ChooseNumber {} -> []
   Effect.BindAmount {} -> []
   Effect.BindPlayers {} -> []
+  Effect.BindObjects {} -> []
   Effect.BindLeaders {} -> []
   Effect.AddPhases {} -> []
   Effect.AddStep {} -> []

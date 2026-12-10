@@ -16,6 +16,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DifferentIn as DifferentIn
+import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -46,6 +47,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.upTo = True,
             Search.destination = SearchDestination.BattlefieldTapped,
             Search.counters = Map.singleton CounterKind.PlusOnePlusOne (Quantity.Literal 2),
+            Search.under = Just (EntryController.Instructed (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")))),
             Search.subject = Nothing,
             Search.slot = Just (SlotName.MkSlotName (Text.pack "found")),
             Search.handSlot = Just (SlotName.MkSlotName (Text.pack "hand")),
@@ -57,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.selection = CardSelection.ByChoice
           }
       )
-      " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"InSlot\",\"value\":\"player\"},\"zones\":[\"Library\",\"Graveyard\"],\"outsideTheGame\":true,\"andOr\":true,\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"descriptions\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HasCardType\",\"value\":\"Artifact\"}],\"upTo\":true,\"destination\":\"BattlefieldTapped\",\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":2}}],\"slot\":\"found\",\"handSlot\":\"hand\",\"librarySlot\":\"library\",\"differentIn\":[\"Names\",\"Powers\"],\"exactly\":true,\"top\":{\"type\":\"Literal\",\"value\":3}} "
+      " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"InSlot\",\"value\":\"player\"},\"zones\":[\"Library\",\"Graveyard\"],\"outsideTheGame\":true,\"andOr\":true,\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"descriptions\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HasCardType\",\"value\":\"Artifact\"}],\"upTo\":true,\"destination\":\"BattlefieldTapped\",\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":2}}],\"under\":{\"type\":\"Instructed\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"slot\":\"found\",\"handSlot\":\"hand\",\"librarySlot\":\"library\",\"differentIn\":[\"Names\",\"Powers\"],\"exactly\":true,\"top\":{\"type\":\"Literal\",\"value\":3}} "
   -- The other reading of the same count: no "upTo" key means the quantity is a
   -- quota. Paired with the case above so each key's absence is asserted, not
   -- just its presence -- a required key would have made every card file
@@ -78,6 +80,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.upTo = False,
             Search.destination = SearchDestination.BattlefieldTapped,
             Search.counters = Map.empty,
+            Search.under = Nothing,
             Search.subject = Nothing,
             Search.slot = Nothing,
             Search.handSlot = Nothing,
@@ -109,6 +112,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.upTo = False,
             Search.destination = SearchDestination.Exile,
             Search.counters = Map.empty,
+            Search.under = Nothing,
             Search.subject = Nothing,
             Search.slot = Nothing,
             Search.handSlot = Nothing,
@@ -137,6 +141,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.upTo = False,
             Search.destination = SearchDestination.Stay,
             Search.counters = Map.empty,
+            Search.under = Nothing,
             Search.subject = Nothing,
             Search.slot = Nothing,
             Search.handSlot = Nothing,

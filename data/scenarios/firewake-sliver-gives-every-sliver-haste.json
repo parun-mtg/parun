@@ -1,0 +1,80 @@
+{
+  "description": "CR 702.10a / 613.1f: Firewake Sliver gives each Sliver creature haste, itself included",
+  "note": "Both Slivers entered this turn, so only the haste Firewake Sliver grants lets them attack.",
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Firewake Sliver",
+            "label": "fire"
+          },
+          {
+            "card": "Metallic Sliver",
+            "label": "metal"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$fire",
+          "$metal"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Attackers": {
+          "attackers": {
+            "$fire": "$bob",
+            "$metal": "$bob"
+          }
+        }
+      }
+    }
+  ]
+}

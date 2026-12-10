@@ -68,7 +68,7 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationScope as ActivationScope
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
-import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationCost
+import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.BearersTrigger as BearersTrigger
@@ -753,7 +753,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.CantCastMoreThan criterion limit counted ->
           matchesObjectFor pid source criterion oid gs && castsMatchingThisTurn pid source criterion (countedSince counted) gs >= limit
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost {} -> False
+        PlayerEffect.AlternativeKeywordCost {} -> False
         -- CR 305.2 raises how many LANDS may be played, and a land is never
         -- cast (CR 305.1), so this grant reaches nothing here.
         PlayerEffect.PlayAdditionalLands _ -> False
@@ -966,7 +966,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost {} -> False
+        PlayerEffect.AlternativeKeywordCost {} -> False
         -- CR 305.2 raises HOW MANY lands may be played, never WHICH: a grant is
         -- no permission for a land this rule stops. landPlaysAllowed below is
         -- the gate that reads it.
@@ -1053,7 +1053,7 @@ searchPortion pid gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -1153,7 +1153,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost {} -> False
+        PlayerEffect.AlternativeKeywordCost {} -> False
         PlayerEffect.PlayAdditionalLands _ -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize _ -> False
@@ -1287,7 +1287,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost {} -> False
+        PlayerEffect.AlternativeKeywordCost {} -> False
         PlayerEffect.PlayAdditionalLands _ -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize _ -> False
@@ -1392,7 +1392,7 @@ exemptsFrom action oid gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost {} -> False
+        PlayerEffect.AlternativeKeywordCost {} -> False
         PlayerEffect.PlayAdditionalLands _ -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize _ -> False
@@ -1519,7 +1519,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost {} -> False
+        PlayerEffect.AlternativeKeywordCost {} -> False
         PlayerEffect.PlayAdditionalLands _ -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize _ -> False
@@ -1609,7 +1609,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -1725,7 +1725,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -1811,7 +1811,7 @@ prohibitsAttackingWithCreatures pid gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost {} -> False
+        PlayerEffect.AlternativeKeywordCost {} -> False
         PlayerEffect.PlayAdditionalLands _ -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize _ -> False
@@ -1884,7 +1884,7 @@ attackCostsOver pid gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -2496,22 +2496,46 @@ nthCast pid source criterion oid gs (TurnOrdinal.MkTurnOrdinal scope n) =
 -- CR 118.9 through CR 602.2b: the costs `pid` may pay RATHER THAN the stated
 -- cost of an ability of `srcId` stamped `stamp` -- Kíli the Resourceful's {0}
 -- for "the equip cost of the first equip ability you activate each turn", Heart
--- of Kiran's loyalty counter for its own crew cost. The criterion is matched
--- against `srcId` as activationCostAdjustmentsGiven matches a cost modifier's.
--- Offered at CR 601.2b by Parun.Engine.Activatable.costsFor; CR 118.9d's
--- increases and reductions then apply to whichever is chosen. `effects` is
--- `applying pid gs`, which an enumeration takes once for every ability (#6483).
+-- of Kiran's loyalty counter for its own crew cost. Offered at CR 601.2b by
+-- Parun.Engine.Activatable.costsFor; CR 118.9d's increases and reductions then
+-- apply to whichever is chosen. `effects` is `applying pid gs`, which an
+-- enumeration takes once for every ability (#6483).
 alternativeActivationCosts :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 alternativeActivationCosts effects pid srcId stamp gs =
-  let offered (source, effect) = case effect of
-        PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost granted criterion onlyFirst amount) ->
-          if any (Keyword.designates granted) stamp
-            && matchesObjectFrom source criterion srcId gs
-            && maybe True (nthActivation pid source criterion ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Just granted, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing} Nothing gs . firstOf) onlyFirst
-            then Just amount
-            else Nothing
+  let admitted (source, AlternativeKeywordCost.MkAlternativeKeywordCost granted criterion onlyFirst amount) =
+        if maybe True (nthActivation pid source criterion ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Just granted, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing} Nothing gs . firstOf) onlyFirst
+          then Just amount
+          else Nothing
+   in Maybe.mapMaybe admitted (alternativeKeywordRows effects pid srcId stamp gs)
+
+-- CR 118.12 and Thick-Skinned Goblin's ruling: the costs `pid` may pay rather
+-- than the cost a resolving ability that `stamp` TRIGGERED offers, its source
+-- being `srcId` -- "you may pay {0} rather than pay the echo cost for
+-- permanents you control" (CR 702.30a). Offered beside the stated cost by
+-- Parun.Engine.Resolve.Common.gateOptionsFor.
+--
+-- Unprinted: an ordinal on such a row, which counts activations and so is never
+-- offered here. Parun.CardSpec's "no card writes an ordinal alternative to a
+-- triggered keyword's cost" keeps it out of card data.
+alternativeTriggerCosts :: PlayerId.PlayerId -> ObjectId.ObjectId -> Keyword.Type.Keyword -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
+alternativeTriggerCosts pid srcId stamp gs =
+  fmap (AlternativeKeywordCost.cost . snd) (filter (Maybe.isNothing . AlternativeKeywordCost.onlyFirst . snd) (alternativeKeywordRows (applying pid gs) pid srcId (Just stamp) gs))
+
+-- The AlternativeKeywordCost rows among `effects` reaching an ability of
+-- `srcId` stamped `stamp`: the keyword designated, and the criterion matched
+-- against `srcId` with CR 109.5's "you" the player `pid` the rows apply to, not
+-- `srcId`'s controller: Thick-Skinned Goblin's "permanents you control" refuses
+-- an echo whose permanent an opponent took in response (the scenario
+-- thick-skinned-goblin-offers-no-zero-for-the-echo-of-a-permanent-an-opponent-took-in-response).
+-- A `srcId` no longer on the battlefield matches no "permanent": see
+-- docs/decisions.md, "Thick-Skinned Goblin and an echo whose permanent is gone".
+alternativeKeywordRows :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> [(RowSource.RowSource, AlternativeKeywordCost.AlternativeKeywordCost)]
+alternativeKeywordRows effects pid srcId stamp gs =
+  let reaching (source, effect) = case effect of
+        PlayerEffect.AlternativeKeywordCost row
+          | any (Keyword.designates (AlternativeKeywordCost.grantedBy row)) stamp && matchesObjectFor pid source (AlternativeKeywordCost.criterion row) srcId gs -> Just (source, row)
         _ -> Nothing
-   in Maybe.mapMaybe offered effects
+   in Maybe.mapMaybe reaching effects
 
 -- CR 613.11 / 601.2f through CR 602.2b: the cost increases, reductions and
 -- additional components that apply to `pid` ACTIVATING an ability of `srcId`
@@ -2772,7 +2796,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.CantActivateAbilities {} -> Nothing
   PlayerEffect.CantCastMoreThan {} -> Nothing
   PlayerEffect.ModifyCost {} -> Nothing
-  PlayerEffect.AlternativeActivationCost {} -> Nothing
+  PlayerEffect.AlternativeKeywordCost {} -> Nothing
   PlayerEffect.PlayAdditionalLands _ -> Nothing
   PlayerEffect.NoMaximumHandSize -> Nothing
   PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -3056,7 +3080,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.CantActivateAbilities {} -> Nothing
   PlayerEffect.CantCastMoreThan {} -> Nothing
   PlayerEffect.ModifyCost {} -> Nothing
-  PlayerEffect.AlternativeActivationCost {} -> Nothing
+  PlayerEffect.AlternativeKeywordCost {} -> Nothing
   PlayerEffect.NoMaximumHandSize -> Nothing
   PlayerEffect.SetMaximumHandSize _ -> Nothing
   PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
@@ -3520,7 +3544,7 @@ ratherThanManaCost pid oid gs =
         -- candidate CR 601.2b settled on -- so a reduction applied to {0} still
         -- floors at {0} and neither reader knows of the other.
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
@@ -3613,7 +3637,7 @@ playLandPiles effects pid gs =
         PlayerEffect.CantActivateAbilities {} -> []
         PlayerEffect.CantCastMoreThan {} -> []
         PlayerEffect.ModifyCost {} -> []
-        PlayerEffect.AlternativeActivationCost {} -> []
+        PlayerEffect.AlternativeKeywordCost {} -> []
         PlayerEffect.NoMaximumHandSize -> []
         PlayerEffect.SetMaximumHandSize _ -> []
         PlayerEffect.IncreaseMaximumHandSize _ -> []
@@ -3736,7 +3760,7 @@ protectedFromTargeting rows pastHexproof caster source sourceView pid gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost {} -> False
+        PlayerEffect.AlternativeKeywordCost {} -> False
         PlayerEffect.PlayAdditionalLands _ -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize _ -> False
@@ -3864,7 +3888,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost {} -> False
+        PlayerEffect.AlternativeKeywordCost {} -> False
         PlayerEffect.PlayAdditionalLands _ -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize _ -> False
@@ -3970,7 +3994,7 @@ protectionCarriers gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -4073,7 +4097,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
         PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
@@ -4167,7 +4191,7 @@ votesAllowed pid gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands {} -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize {} -> Nothing
@@ -4244,7 +4268,7 @@ offeredExtras pid gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost {} -> False
+        PlayerEffect.AlternativeKeywordCost {} -> False
         PlayerEffect.PlayAdditionalLands {} -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize {} -> False
@@ -4322,7 +4346,7 @@ cascadeActions pid gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands {} -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize {} -> Nothing
@@ -4399,7 +4423,7 @@ drawReveals pid nth gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands {} -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize {} -> Nothing
@@ -4477,7 +4501,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands {} -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize {} -> Nothing
@@ -4603,7 +4627,7 @@ maximumHandSize pid gs =
         PlayerEffect.CantActivateAbilities {} -> current
         PlayerEffect.CantCastMoreThan {} -> current
         PlayerEffect.ModifyCost {} -> current
-        PlayerEffect.AlternativeActivationCost {} -> current
+        PlayerEffect.AlternativeKeywordCost {} -> current
         PlayerEffect.PlayAdditionalLands _ -> current
         PlayerEffect.DontLoseUnspentMana {} -> current
         PlayerEffect.LoseLifeForUnspentMana -> current
@@ -4721,7 +4745,7 @@ unspentManaRows pid gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -4804,7 +4828,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost _ -> False
+        PlayerEffect.AlternativeKeywordCost _ -> False
         PlayerEffect.PlayAdditionalLands _ -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize _ -> False
@@ -4902,7 +4926,7 @@ forbids reaches pid gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost _ -> False
+        PlayerEffect.AlternativeKeywordCost _ -> False
         PlayerEffect.PlayAdditionalLands _ -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize _ -> False
@@ -5118,7 +5142,7 @@ precludes outcome pid gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost _ -> False
+        PlayerEffect.AlternativeKeywordCost _ -> False
         PlayerEffect.PlayAdditionalLands _ -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize _ -> False
@@ -5209,7 +5233,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -5393,7 +5417,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.CantActivateAbilities {} -> False
         PlayerEffect.CantCastMoreThan {} -> False
         PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeActivationCost {} -> False
+        PlayerEffect.AlternativeKeywordCost {} -> False
         PlayerEffect.PlayAdditionalLands _ -> False
         PlayerEffect.NoMaximumHandSize -> False
         PlayerEffect.SetMaximumHandSize _ -> False
@@ -5474,7 +5498,7 @@ targetingRestrictions =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -5566,7 +5590,7 @@ hexproofExemptions =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -5737,7 +5761,7 @@ unpreventable gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -5831,7 +5855,7 @@ unredirectable gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -5909,7 +5933,7 @@ damageAsThough gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -5964,7 +5988,7 @@ statedFlips pid gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -6054,7 +6078,7 @@ rollModifiers pid gs =
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeActivationCost {} -> Nothing
+        PlayerEffect.AlternativeKeywordCost {} -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
         PlayerEffect.NoMaximumHandSize -> Nothing
         PlayerEffect.SetMaximumHandSize _ -> Nothing
@@ -6220,7 +6244,7 @@ overPlayerRefs f effect = case effect of
   -- A `perEach` is fixed whole at resolution (overResolutionQuantities), and a
   -- per-target count reads the later cast's own targets (CR 601.2c).
   PlayerEffect.ModifyCost {} -> pure effect
-  PlayerEffect.AlternativeActivationCost _ -> pure effect
+  PlayerEffect.AlternativeKeywordCost _ -> pure effect
   PlayerEffect.PlayAdditionalLands _ -> pure effect
   PlayerEffect.NoMaximumHandSize -> pure effect
   PlayerEffect.SetMaximumHandSize _ -> pure effect
@@ -6331,7 +6355,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.CantActivateAbilities {} -> pure effect
   PlayerEffect.CantCastMoreThan {} -> pure effect
   PlayerEffect.ModifyCost {} -> pure effect
-  PlayerEffect.AlternativeActivationCost _ -> pure effect
+  PlayerEffect.AlternativeKeywordCost _ -> pure effect
   PlayerEffect.PlayAdditionalLands _ -> pure effect
   PlayerEffect.NoMaximumHandSize -> pure effect
   PlayerEffect.SetMaximumHandSize _ -> pure effect

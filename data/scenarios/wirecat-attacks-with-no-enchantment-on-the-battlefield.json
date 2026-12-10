@@ -1,0 +1,15 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {"battlefield": [{"card": "Wirecat", "label": "cat", "ready": true}], "name": "alice"},
+      {"name": "bob"}
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "Wirecat: with no enchantment on the battlefield it attacks",
+  "timeline": [
+    {"do": {"Attack": ["$cat"]}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"check": {"Life": {"life": 16, "player": "bob"}}, "player": "alice", "step": "CombatDamage", "turn": 1}
+  ]
+}

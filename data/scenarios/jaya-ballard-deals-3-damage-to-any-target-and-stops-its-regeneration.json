@@ -1,0 +1,162 @@
+{
+ "description": "Jaya Ballard: {1}{R}, {T}, discard a card: 3 damage to any target; a creature dealt damage this way can't be regenerated this turn",
+ "note": "Bob regenerates Drudge Skeletons in response; the shield is spent on nothing because Jaya's ability stops regeneration, so the dead Skeletons go to the graveyard.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "RR",
+    "battlefield": [
+     {
+      "card": "Jaya Ballard, Task Mage",
+      "label": "jaya",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Swamp",
+      "label": "junk"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "manaPool": "B",
+    "battlefield": [
+     {
+      "card": "Drudge Skeletons",
+      "label": "sk"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$jaya",
+     "ability": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "ChooseTargets": {
+     "target": [
+      "$sk"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "OrderCostComponents",
+     "with": [
+      0,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Activate": {
+     "object": "$sk"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Drudge Skeletons",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Battlefield",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  }
+ ]
+}

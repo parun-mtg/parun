@@ -20,6 +20,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -216,10 +217,10 @@ data CostComponent keyword
     -- from the payer's graveyard or the battlefield whose tally compares to the
     -- threshold; CollectEvidence's payment without CR 701.59a's keyword action.
     ExileCardsTotalling (ExileCardsTotalling.ExileCardsTotalling keyword)
-  | -- | CR 406.2 out of a hidden zone / Cadaverous Bloom, March of Wretched
-    -- Sorrow: the paying player exiles this many cards matching the Filter from
-    -- their own hand, which the payer chooses.
-    ExileCardsFromHand (CardsFromHand.CardsFromHand keyword)
+  | -- | CR 406.2 / 400.3 out of a hidden zone / Cadaverous Bloom, Leashling: the
+    -- paying player exiles this many cards matching the Filter from their own
+    -- hand, which the payer chooses, or puts them on top of their library.
+    MoveCardsFromHand (MoveCardsFromHand.MoveCardsFromHand keyword)
   | -- | CR 701.20a as a cost / Living Destiny, Martyr of Sands: the paying player
     -- reveals this many cards matching the Filter from their own hand, which the
     -- payer chooses. CR 701.20b leaves the cards in the hand, so this component

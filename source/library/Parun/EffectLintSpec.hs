@@ -92,6 +92,7 @@ import qualified Parun.Types.AttachedToBound as AttachedToBound
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
@@ -1353,7 +1354,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   -- AnyPlayer, Silence's stored prohibition says Opponent, and Prowling
   -- Serpopard says You.
   PlayerEffect.ModifyCost {} -> False
-  PlayerEffect.AlternativeActivationCost {} -> False
+  PlayerEffect.AlternativeKeywordCost {} -> False
   PlayerEffect.CantCastSpells -> False
   PlayerEffect.CantActivateAbilities {} -> False
   PlayerEffect.CantCastMoreThan {} -> False
@@ -1445,7 +1446,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.CantAttackWithCreatures -> False
   PlayerEffect.CostToAttack _ -> False
   PlayerEffect.ModifyCost {} -> False
-  PlayerEffect.AlternativeActivationCost {} -> False
+  PlayerEffect.AlternativeKeywordCost {} -> False
   PlayerEffect.CantCastSpells -> False
   PlayerEffect.CantActivateAbilities {} -> False
   PlayerEffect.CantCastMoreThan {} -> False
@@ -1925,6 +1926,8 @@ effectObjectRefs effect =
         Effect.ChooseNumber {} -> []
         Effect.BindAmount {} -> []
         Effect.BindPlayers {} -> []
+        -- Truth or Tale's "an opponent chooses one of those piles" asks here.
+        Effect.BindObjects payload -> [([PileFromAmong], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         Effect.Tap tap -> read_ [Tap.ref tap]
         Effect.Untap ref -> [(permanentQuestions, ref)]
@@ -2039,7 +2042,7 @@ inertChoosers effect =
 
 -- An ObjectRef.AllOf written anywhere but a move's ref, a play grant's, a
 -- loop's, a damage instruction's, a destruction's, a shuffle-in's, a
--- modification's or a copy's candidates'. MoveToZone gathers it
+-- modification's, a reveal's or a copy's candidates'. MoveToZone gathers it
 -- member by member (Parun.Engine.Resolve.Arms.Zones's gather), and
 -- GrantPlayFromExile reads its ref
 -- through
@@ -2072,12 +2075,18 @@ inertChoosers effect =
 -- Tap reads its ref through objectRefObjects and Untap through askingObjects
 -- -- Teferi, Who Slows the Sunset's "the chosen permanents you control", proved
 -- by the scenarios teferi-who-slows-the-sunset-untaps-the-chosen-permanents-*.
+-- Reveal reads its ref through askingObjects too -- Psychotic Episode's "their
+-- hand and the top card of their library", proved by the scenarios
+-- psychotic-episode-puts-the-chosen-*.
 -- The other opcodes' one-ref reads (a sticker's candidates, a copy's archived
--- source, a reveal's shower) would read the union as a single arm.
+-- source) would read the union as a single arm.
 strayAllOf :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 strayAllOf effect =
   let holdsAllOf ref = case ref of
         ObjectRef.AllOf _ -> True
+        _ -> False
+      fromAmong ref = case ref of
+        ObjectRef.ChosenCardFromAmong _ -> True
         _ -> False
    in case effect of
         Effect.MoveToZone {} -> False
@@ -2090,6 +2099,12 @@ strayAllOf effect =
         Effect.OfferCast {} -> False
         Effect.Tap {} -> False
         Effect.Untap {} -> False
+        -- Unprinted: a from-among pick in a revealed AllOf. Zones.reveal's shower
+        -- reads the ref whole, so its owner would show it rather than the
+        -- resolving controller; refused here.
+        Effect.Reveal payload -> case Reveal.ref payload of
+          ObjectRef.AllOf members -> any fromAmong members
+          _ -> any (holdsAllOf . snd) (effectObjectRefs effect)
         -- The lenders of a token's triggered abilities, read through
         -- Resolve.Common.objectRefRecipients, which takes every ref an AllOf holds
         -- (The Book of Vile Darkness).
@@ -3070,7 +3085,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
     Spec.assertBool s asks "the pool has a card asking a player to pick a card"
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a token's lenders or a copy's candidates" $ do
+  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a reveal, a token's lenders or a copy's candidates" $ do
     let offenders = fmap fst (filter (any (any strayAllOf . CardSpec.surveyedAuthoredEffects) . snd) pool)
         moved = any (any (any (any (isAllOf . snd) . effectObjectRefs) . CardSpec.surveyedAuthoredEffects) . snd) pool
         isAllOf ref = case ref of
@@ -3182,6 +3197,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "AllOf is refused outside a move, a play grant, a loop, a shuffle-in, a tap or an untap"
       (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))), Effect.Untap sourceAndOne, Effect.Transform sourceAndOne, Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))])
       [False, False, False, False, True, True]
+    -- A reveal's may be an AllOf (Psychotic Episode), but not one holding a
+    -- from-among pick, which its shower would misread.
+    Spec.assertEqWith
+      s
+      "AllOf is allowed under a reveal unless a member is a from-among pick"
+      (fmap strayAllOf [reveals (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| [])), reveals (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| [fromAmong]))])
+      [False, True]
     -- A copy's per-candidate ref may be an AllOf (Radiate); its own ref and a
     -- stated target may not.
     let both = ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| [ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)])
@@ -3506,9 +3528,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         moves effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> chosenAmong riders
           _ -> False
-        -- moveOne narrows only an Aura's host to what the slot names, so a
-        -- Specified move is performed only for a card moving itself that
-        -- enters as an Aura: an Equipment (CR 303.4h) would enter unattached.
+        -- A Specified move is written only where what moves enters as an
+        -- Aura: a card moving itself, or the Auras named below. Anything but
+        -- an Aura, Equipment or Fortification enters unattached (CR 303.4h).
         -- The face judged is the one it enters as, its back face when
         -- transformed (CR 712.11a): Vengeful Strangler's creature front
         -- returns as Strangling Grasp, and Radiant Grace as Radiant
@@ -3519,7 +3541,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 let entering = if EntryRiders.transformed riders then Maybe.fromMaybe face (Card.backFace card) else face
                  in not
                       (elem ref [ObjectRef.InSlot Binding.became, ObjectRef.InSlot Binding.triggerSource] && elem Subtype.Type.Aura (TypeLine.subtypes (Face.typeLine entering)))
-                      && notElem ref (fmap ObjectRef.InSlot (auraLoopSlots face))
+                      && notElem ref (fmap ObjectRef.InSlot (auraLoopSlots face <> auraMoveSlots face))
           _ -> False
         -- Or for a loop member drawn only from Auras that were attached to a
         -- host: Cass, Hand of Vengeance's "Aura cards that were attached to
@@ -3528,8 +3550,16 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.ForEach loop <- CardSpec.cardResolutionEffects face
           Monad.guard (attachedAuras (ForEach.ref loop))
           pure (ForEach.slot loop)
+        -- Or for the cards an earlier move took along with the Auras attached
+        -- to its host, the host gone by then: Flickerform's "the other cards
+        -- exiled this way".
+        auraMoveSlots face = do
+          Effect.MoveToZone move <- CardSpec.cardResolutionEffects face
+          Monad.guard (attachedAuras (MoveToZone.ref move))
+          Maybe.maybeToList (MoveToZone.slot move)
         attachedAuras ref = case ref of
           ObjectRef.AttachedToBound bound -> requiresAura (AttachedToBound.filter bound)
+          ObjectRef.AllOf refs -> any attachedAuras refs
           _ -> False
         requiresAura filter_ = case filter_ of
           Filter.Type.HasSubtype Subtype.Type.Aura -> True
@@ -3573,6 +3603,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       "a copy token's host is refused unless drawn at random"
       (fmap (\selection -> fmap (offends . withSelection selection) peacekeeperCopies) [CardSelection.AtRandom, CardSelection.ByChoice])
+      [[False], [True]]
+    -- The rejecting side for a move's companions: Flickerform's return passes
+    -- over the slot its exile of the Auras bound, and not over its loop's slot,
+    -- which holds the enchanted creature alone.
+    flickerform <- Printing.card <$> S.printingOf s registry "Flickerform"
+    let flickerFace = NonEmpty.head (Card.Type.faces flickerform)
+        flickerReturns = do
+          Effect.MoveToZone m <- CardSpec.cardResolutionEffects flickerFace
+          Monad.guard (specified (MoveToZone.riders m))
+          pure m
+        overSlot name m = Effect.MoveToZone m {MoveToZone.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack name))}
+    Spec.assertEqWith
+      s
+      "a companion move is refused unless over the slot that took the Auras"
+      (fmap (\name -> fmap (selfAuraMove flickerform flickerFace . overSlot name) flickerReturns) ["exiled", "enchanted"])
       [[False], [True]]
   -- The sibling lint for the OTHER face-down rider, one field over and pointed
   -- at the opposite zone: CR 708.3 is a rule about entering the BATTLEFIELD, so
@@ -3704,6 +3749,32 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Guards against a vacuous sweep. Vision Quest is the card that prints one.
     Spec.assertBool s (any (any (any counted . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a search whose find enters with counters"
     Spec.assertEqWith s "entry counters ride a battlefield destination" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: Search.under beside any destination but BattlefieldTapped, or
+  -- beside outsideTheGame -- putFound's plain arms are its only reader (CR
+  -- 110.2a), and Yavimaya Dryad prints only the tapped one -- or naming
+  -- EntryController.Owner, which no search prints (MTGJSON dump of 2026-12-10,
+  -- "search" then "onto the battlefield under its owner's control" in one
+  -- sentence).
+  Spec.it s "no search names who its find enters under unless it puts it onto the battlefield tapped under an instructed player" $ do
+    let plain = Set.singleton SearchDestination.BattlefieldTapped
+        handed effect = case effect of
+          Effect.Search search -> Maybe.isJust (Search.under search)
+          _ -> False
+        offends effect = case effect of
+          Effect.Search search -> handed effect && (Set.notMember (Search.destination search) plain || Search.outsideTheGame search || Search.under search == Just EntryController.Owner)
+          _ -> False
+        offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+        target = Just (EntryController.Instructed (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+        doctored search = offends (Effect.Search search)
+    -- Guards against a vacuous sweep. Yavimaya Dryad is the card that prints one.
+    Spec.assertBool s (any (any (any handed . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a search naming who its find enters under"
+    let searchOf effect = case effect of
+          Effect.Search search -> Just search
+          _ -> Nothing
+        isDryad = (== CardName.MkCardName (Text.pack "Yavimaya Dryad")) . S.nameOf . Printing.card . fst
+        dryadSearch = concatMap (concatMap (Maybe.mapMaybe searchOf . CardSpec.surveyedResolutionEffects) . snd) (filter isDryad pool)
+    Spec.assertBool s (all (\search -> doctored search {Search.destination = SearchDestination.Battlefield} && doctored search {Search.outsideTheGame = True} && doctored search {Search.under = Just EntryController.Owner} && not (doctored search {Search.under = Nothing}) && Search.under search == target) dryadSearch && not (null dryadSearch)) "the lint sees a doctored Yavimaya Dryad"
+    Spec.assertEqWith s "a search's controller rides a tapped battlefield destination" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "no Create names an instructed player in its entry rider" $ do
     let offends effect = case effect of
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> EntryRiders.under riders /= EntryRiders.under EntryRiders.defaultValue && EntryRiders.under riders /= EntryController.Owner
@@ -5364,6 +5435,7 @@ boundPlurally :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Car
 boundPlurally effect = case effect of
   Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ mSlot _ _ _ _) | not (movesAtMostOne ref) -> Maybe.maybeToList mSlot
   Effect.LookAt (LookAt.MkLookAt ref slot _) | not (movesAtMostOne ref) -> [slot]
+  Effect.BindObjects (BindObjects.MkBindObjects ref slot) | not (movesAtMostOne ref) -> [slot]
   Effect.Reveal (Reveal.MkReveal ref mSlot _) | not (movesAtMostOne ref) -> Maybe.maybeToList mSlot
   -- CR 701.17c's slot, plural at every depth and every seat count: an
   -- InstructionR row resizes the INSTRUCTION (Bruvac the Grandiloquent

@@ -1,0 +1,143 @@
+{
+ "description": "Ith, High Arcanist: {T}: untap target attacking creature (any controller's) and prevent all combat damage dealt to and by it this turn",
+ "note": "Bob's Hill Giant attacks and Ith blocks it, then taps to untap the Giant (its only legal target, so the engine does not ask): it untaps and neither it nor Ith (3 damage each way) takes combat damage. Ith, blocking, is untapped and ready, so the tap cost is payable, and Ith's own blocking is unaffected by tapping.",
+ "board": {
+  "active": "bob",
+  "step": "DeclareAttackers",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Ith, High Arcanist",
+      "label": "ith",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "bob",
+   "do": {
+    "Attack": [
+     "$giant"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "do": {
+    "Block": {
+     "$ith": [
+      "$giant"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$giant",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$ith",
+     "ability": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Tapped": {
+     "object": "$giant",
+     "tapped": false
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "Damage": {
+     "object": "$ith",
+     "damage": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "Damage": {
+     "object": "$giant",
+     "damage": 0
+    }
+   }
+  }
+ ]
+}

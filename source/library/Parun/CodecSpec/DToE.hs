@@ -77,7 +77,6 @@ import qualified Parun.Codec.EachCardFromAmongSpec
 import qualified Parun.Codec.EachCardInExiledPileSpec
 import qualified Parun.Codec.EachCardInGraveyardSpec
 import qualified Parun.Codec.EachCardInHandSpec
-import qualified Parun.Codec.EachKindSpec
 import qualified Parun.Codec.EffectSpec
 import qualified Parun.Codec.EmergeSpec
 import qualified Parun.Codec.EmperorsSpec
@@ -142,7 +141,6 @@ import qualified Parun.Spec as Spec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
-  Parun.Codec.EachKindSpec.spec s
   Parun.Codec.EntersTriggerSpec.spec s
   Parun.Codec.EntriesTriggerSpec.spec s
   Parun.Codec.EntryTriggeringSpec.spec s

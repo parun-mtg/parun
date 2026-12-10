@@ -34,8 +34,8 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AloneUnless as AloneUnless
-import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationCost
 import qualified Parun.Types.AlternativeCost as AlternativeCost
+import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
@@ -77,6 +77,7 @@ import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Blight as Blight
@@ -121,6 +122,7 @@ import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
@@ -232,7 +234,6 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHand as EachCardInHand
-import qualified Parun.Types.EachKind as EachKind
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Emerge as Emerge
@@ -362,6 +363,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MonarchTarget as MonarchTarget
 import qualified Parun.Types.Morph as Morph
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveMana as MoveMana
@@ -489,8 +491,10 @@ import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotArity as SlotArity
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
@@ -1155,7 +1159,7 @@ effectChildren c effect = case effect of
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
   Effect.MoveMana (MoveMana.MkMoveMana from to) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to)
-  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters subject named handSlot librarySlot differentIn exactly andOr top selection) ->
+  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr top selection) ->
     fmap
       Effect.Search
       ( Search.MkSearch
@@ -1169,6 +1173,7 @@ effectChildren c effect = case effect of
           <*> pure upTo
           <*> pure destination
           <*> fmap Map.fromList (traverse (\(kind, count) -> (,) <$> onCounterKind c kind <*> onQuantity c count) (Map.toList counters))
+          <*> traverse (entryControllerChildren (onPlayer c)) under
           <*> traverse (onSlot c) subject
           <*> traverse (onSlot c) named
           <*> traverse (onSlot c) handSlot
@@ -1206,7 +1211,7 @@ effectChildren c effect = case effect of
   Effect.Scry x -> fmap Effect.Scry (playerQuantityChildren c x)
   Effect.Surveil (Surveil.MkSurveil who quantity named) -> fmap Effect.Surveil (Surveil.MkSurveil <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named)
   Effect.Fateseal x -> fmap Effect.Fateseal (playerQuantityChildren c x)
-  Effect.Clash named -> fmap Effect.Clash (onSlot c named)
+  Effect.Clash (Clash.MkClash named opponent) -> fmap Effect.Clash (Clash.MkClash <$> onSlot c named <*> traverse (onSlot c) opponent)
   Effect.AsYouCascade named -> fmap Effect.AsYouCascade (onSlot c named)
   Effect.Explore ref -> fmap Effect.Explore (onObjectRef c ref)
   Effect.Connive (Connive.MkConnive quantity ref) -> fmap Effect.Connive (Connive.MkConnive <$> onQuantity c quantity <*> onObjectRef c ref)
@@ -1326,6 +1331,7 @@ effectChildren c effect = case effect of
     fmap Effect.ChooseNumber (ChooseNumber.MkChooseNumber <$> onSlot c named <*> traverse (onQuantity c) upTo <*> onPlayer c chooser <*> pure selection)
   Effect.BindAmount (BindAmount.MkBindAmount quantity named) -> fmap Effect.BindAmount (BindAmount.MkBindAmount <$> onQuantity c quantity <*> onSlot c named)
   Effect.BindPlayers (BindPlayers.MkBindPlayers who named) -> fmap Effect.BindPlayers (BindPlayers.MkBindPlayers <$> onPlayer c who <*> onSlot c named)
+  Effect.BindObjects (BindObjects.MkBindObjects ref named) -> fmap Effect.BindObjects (BindObjects.MkBindObjects <$> onObjectRef c ref <*> onSlot c named)
   Effect.BindLeaders (BindLeaders.MkBindLeaders among measure named) -> fmap Effect.BindLeaders (BindLeaders.MkBindLeaders <$> onSlot c among <*> pure measure <*> onSlot c named)
   Effect.Tap (Tap.MkTap ref tapped tapper) -> fmap Effect.Tap (Tap.MkTap <$> onObjectRef c ref <*> traverse (onSlot c) tapped <*> traverse (onPlayer c) tapper)
   Effect.Untap ref -> fmap Effect.Untap (onObjectRef c ref)
@@ -1410,9 +1416,10 @@ effectChildren c effect = case effect of
   Effect.ExileHandThenDraw -> pure effect
   Effect.Note {} -> pure effect
   Effect.Proliferate targeted ->
-    let anotherCounter x = case x of
-          AnotherCounter.EachKind (EachKind.MkEachKind named step) -> AnotherCounter.EachKind . (\y -> EachKind.MkEachKind y step) <$> onSlot c named
-          AnotherCounter.ChosenKind named -> AnotherCounter.ChosenKind <$> onSlot c named
+    let onSlotStep (SlotStep.MkSlotStep named step) = (\y -> SlotStep.MkSlotStep y step) <$> onSlot c named
+        anotherCounter x = case x of
+          AnotherCounter.EachKind each -> AnotherCounter.EachKind <$> onSlotStep each
+          AnotherCounter.ChosenKind chosen -> AnotherCounter.ChosenKind <$> onSlotStep chosen
      in fmap Effect.Proliferate (traverse anotherCounter targeted)
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection) ->
     fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection)
@@ -2283,7 +2290,7 @@ costComponentChildren c component = case component of
   CostComponent.CollectEvidence amount -> CostComponent.CollectEvidence <$> costAmountChildren c amount
   CostComponent.CollectEvidenceOfTargets -> pure component
   CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling threshold comparison fewest tally criterion zone) -> fmap CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling <$> costAmountChildren c threshold <*> pure comparison <*> pure fewest <*> cardTallyChildren c tally <*> costFilter c criterion <*> pure zone)
-  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand n criterion sharing) -> fmap CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure sharing)
+  CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand n criterion destination) -> fmap CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure destination)
   CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand n criterion sharing) -> fmap CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure sharing)
   CostComponent.Behold (Behold.MkBehold n criterion chosen zone) -> fmap CostComponent.Behold ((\f -> Behold.MkBehold n f chosen zone) <$> costFilter c criterion)
   CostComponent.BeholdAndExile criterion -> CostComponent.BeholdAndExile <$> costFilter c criterion
@@ -2399,8 +2406,8 @@ playerEffectChildren c effect = case effect of
   -- CR 601.3's limit counts the turn's casts.
   PlayerEffect.CantCastMoreThan criterion limit counted -> PlayerEffect.CantCastMoreThan <$> playerFilter c criterion <*> pure limit <*> pure counted <* playerLooksBack c HistoryRead.Casts
   PlayerEffect.ModifyCost modifier -> PlayerEffect.ModifyCost <$> costModifierChildren c modifier
-  PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost grantedBy criterion onlyFirst cost) ->
-    fmap PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost <$> playerDesignator c grantedBy <*> playerFilter c criterion <*> traverse (onlyFirstChildren c HistoryRead.Activations) onlyFirst <*> playerCost c cost)
+  PlayerEffect.AlternativeKeywordCost (AlternativeKeywordCost.MkAlternativeKeywordCost grantedBy criterion onlyFirst cost) ->
+    fmap PlayerEffect.AlternativeKeywordCost (AlternativeKeywordCost.MkAlternativeKeywordCost <$> playerDesignator c grantedBy <*> playerFilter c criterion <*> traverse (onlyFirstChildren c HistoryRead.Activations) onlyFirst <*> playerCost c cost)
   PlayerEffect.PlayAdditionalLands allowance ->
     PlayerEffect.PlayAdditionalLands <$> case allowance of
       LandAllowance.Additional extra -> LandAllowance.Additional <$> playerQuantity c extra
@@ -2538,7 +2545,7 @@ costChangeChildren :: (Applicative f) => PlayerEffectChildren f -> CostChange.Co
 costChangeChildren c change = case change of
   CostChange.Increase _ -> pure change
   CostChange.Reduce reduction -> CostChange.Reduce <$> appliedReductionChildren c reduction
-  CostChange.Add (CostAddition.MkCostAddition components scale optional) -> fmap CostChange.Add (CostAddition.MkCostAddition <$> traverse (playerCostComponent c) components <*> costScaleChildren c scale <*> traverse (appliedReductionChildren c) optional)
+  CostChange.Add (CostAddition.MkCostAddition components scale optional entersWith) -> fmap CostChange.Add (CostAddition.MkCostAddition <$> traverse (playerCostComponent c) components <*> costScaleChildren c scale <*> traverse (appliedReductionChildren c) optional <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith)
 
 -- | A reduction's confinement names mana (Defiler of Dreams' "blue mana");
 -- its amount is symbols, which no text change reaches (CR 612.2).
@@ -4324,9 +4331,6 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
       block b = case b of
         EntryBlock.Chosen -> pure b
         EntryBlock.Specified name -> EntryBlock.Specified <$> copySlot c name
-      controller u = case u of
-        EntryController.Instructed who -> EntryController.Instructed <$> copyPlayer c who
-        EntryController.Owner -> pure u
       host h = case h of
         EntryHost.Specified name -> EntryHost.Specified <$> copySlot c name
         EntryHost.Chosen selection chooser filter_ -> EntryHost.Chosen selection <$> traverse (copyPlayer c) chooser <*> copyFilter c filter_
@@ -4335,12 +4339,19 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> traverse block blocking
         <*> pure transformed
         <*> traverseEntryCounters counters
-        <*> controller under
+        <*> entryControllerChildren (copyPlayer c) under
         <*> pure exiledFaceDown
         <*> traverse host attachedTo
         <*> traverse (faceDownStateChildren c) faceDown
         <*> pure noted
         <*> traverse (copyModification c) characteristics
+
+-- | Whose control an entry is under (CR 110.2a): the instructed player, by the
+-- walk's player visit. An owner is left as it is.
+entryControllerChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> EntryController.EntryController -> f EntryController.EntryController
+entryControllerChildren onWho u = case u of
+  EntryController.Instructed who -> EntryController.Instructed <$> onWho who
+  EntryController.Owner -> pure u
 
 -- | A face-down state's listing (CR 708.2). Why it is face down and the events
 -- turning it up are left as they are.
@@ -4421,7 +4432,7 @@ targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser 
         Pool.SpellsAndPermanents -> pure p
         Pool.SpellsAndAbilities -> pure p
         Pool.PlayersAndPlaneswalkers -> pure p
-        Pool.PermanentsAndPlayers -> pure p
+        Pool.PermanentsAnd _ -> pure p
         Pool.CardsInGraveyard zones -> Pool.CardsInGraveyard <$> permissionZones c zones
         Pool.CardsInExile -> pure p
         Pool.CardsInAnte -> pure p
@@ -4438,7 +4449,7 @@ targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser 
         <*> traverse (permissionFilter c) filter_
         <*> slotCountChildren count
         <*> traverse (permissionQuantity c) amount
-        <*> traverse (permissionPlayer c) chooser
+        <*> traverse (\(SlotChooser.MkSlotChooser who bound) -> SlotChooser.MkSlotChooser <$> permissionPlayer c who <*> traverse (permissionSlot c) bound) chooser
         <*> traverse perPlayerChildren perPlayer
         <*> traverse (permissionQuantity c) divided
         <*> pure together

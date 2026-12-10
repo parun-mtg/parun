@@ -100,8 +100,8 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AloneUnless as AloneUnless
-import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationCost
 import qualified Parun.Types.AlternativeCost as AlternativeCost
+import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.Anchor as Anchor
@@ -141,6 +141,7 @@ import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Blight as Blight
 import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.BlockCost as BlockCost
@@ -215,6 +216,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
@@ -281,7 +283,6 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHand as EachCardInHand
-import qualified Parun.Types.EachKind as EachKind
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Emerge as Emerge
@@ -337,7 +338,6 @@ import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.HandAction as HandAction
@@ -412,6 +412,7 @@ import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.Morph as Morph
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveToZone as MoveToZone
@@ -442,6 +443,7 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.PermanentsDealDamageToPlayer as PermanentsDealDamageToPlayer
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
@@ -537,8 +539,10 @@ import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotArity as SlotArity
+import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
@@ -584,6 +588,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.TurnRole as TurnRole
+import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
@@ -890,6 +895,7 @@ objectRefPositions =
         ("move-to-zone", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "mz") Zone.Exile plainRiders Nothing Nothing (LibraryPlacement.EndChosenBy Nothing) Nothing False), [plantedRef "mz"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing Nothing), [plantedRef "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (PlayerRef.Relative PlayerRelation.You)), [plantedRef "la"]),
+        ("bind-objects", Effect.BindObjects (BindObjects.MkBindObjects (plantedRef "bo") (SlotName.MkSlotName (Text.pack "bound"))), [plantedRef "bo"]),
         ("guess", Effect.Guess Guess.MkGuess {Guess.subject = plantedRef "gu", Guess.slot = SlotName.MkSlotName (Text.pack "gs"), Guess.guesser = PlayerRef.Relative PlayerRelation.You, Guess.proposition = Filter.Type.And [], Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedRef "gu"]),
         ("explore", Effect.Explore (plantedRef "ex"), [plantedRef "ex"]),
         ("assemble", Effect.Assemble (Just (plantedRef "as")), [plantedRef "as"]),
@@ -983,7 +989,7 @@ playerRefPositions =
    in [ ("add-mana", Effect.AddMana (ManaAddition.MkManaAddition (plantedPlayer "am") (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "am"]),
         ("add-mana-pooled", Effect.AddMana (ManaAddition.MkManaAddition (plantedPlayer "amp") (ManaProduction.Pooled (ManaCount.MkManaCount (plantedPlayer "amp-pool") ManaFilter.Any)) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "amp", plantedPlayer "amp-pool"]),
         ("firebend", Effect.Firebend (ManaAddition.MkManaAddition (plantedPlayer "fb") (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "fb"]),
-        ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice), [plantedPlayer "se-searcher", plantedPlayer "se-owner"]),
+        ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty (Just (EntryController.Instructed (plantedPlayer "se-under"))) Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice), [plantedPlayer "se-searcher", plantedPlayer "se-owner", plantedPlayer "se-under"]),
         ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing), [plantedPlayer "dr"]),
         ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp"))), [plantedPlayer "pp"]),
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
@@ -1520,8 +1526,8 @@ payGateBound modal =
 exilesCardAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 exilesCardAsCost =
   let isExile component = case component of
-        CostComponent.MoveThisFrom move -> MoveThisFrom.destination move == GraveyardCostDestination.Exile
-        CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == GraveyardCostDestination.Exile
+        CostComponent.MoveThisFrom move -> MoveThisFrom.destination move == CostDestination.Exile
+        CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == CostDestination.Exile
         _ -> False
    in any isExile . Cost.Type.components
 
@@ -1822,7 +1828,7 @@ armedReads card mode =
         let condition = TriggeredAbility.condition delayed
             modal = TriggeredAbility.modal delayed
             declared = Modal.allTargetSlots modal
-            own = Set.unions [Event.eventBindingSlots condition, Event.eventBindingSlotsSometimes condition, Map.keysSet declared, foldMap perPlayerSlots declared, Resolve.definedSlots (Foldable.toList (Modal.allEffects modal))]
+            own = Set.unions [Event.eventBindingSlots condition, Event.eventBindingSlotsSometimes condition, Map.keysSet declared, foldMap selfBoundSlots declared, Resolve.definedSlots (Foldable.toList (Modal.allEffects modal))]
             effectReads = foldMap (Map.keysSet . Resolve.modeSlots) (Modal.sharedMode modal Seq.<| Modal.modes modal)
         pure (Set.union (Set.fromList (triggerConditionSlots condition)) (Set.difference (Set.union effectReads (foldMap (BoundSlots.boundSlots . snd) (triggeredAbilityFilters delayed))) own))
     )
@@ -2259,11 +2265,10 @@ cardKindChoiceReachesPlayer =
         or
           ( do
               Effect.Proliferate (Just targeted) <- Foldable.toList (Mode.allEffects mode)
-              named <- case targeted of
-                AnotherCounter.EachKind (EachKind.MkEachKind named KindStep.AnotherOrRemoveOne) -> [named]
-                AnotherCounter.EachKind (EachKind.MkEachKind _ KindStep.Another) -> []
-                AnotherCounter.ChosenKind _ -> []
-              pure (maybe True (\slot -> not (Card.poolWithin (TargetSlot.pool slot) Pool.Permanents)) (Map.lookup named (Mode.targetSlots mode)))
+              named <- case AnotherCounter.slotStepOf targeted of
+                SlotStep.MkSlotStep named KindStep.AnotherOrRemoveOne -> [named]
+                SlotStep.MkSlotStep _ KindStep.Another -> []
+              pure (maybe True (Card.poolWithin Pool.Players . TargetSlot.pool) (Map.lookup named (Mode.targetSlots mode)))
           )
    in any (any offends . Modal.modes) . faceModals
 
@@ -2781,8 +2786,9 @@ effectMintedFaces effect =
 -- triggered abilities, placed by that same rule. A lint about what DECLARING a
 -- slot means therefore has to range over all four, not over the spell alone.
 --
--- A CR 601.2c per-player slot's "that player" name counts as declared too: the
--- announcement binds it, so a reserved name there loses to the event's stamp
+-- A CR 601.2c per-player slot's "that player" name counts as declared too, as
+-- does a slot's chooser's seat binding (SlotChooser.slot): the announcement
+-- binds it, so a reserved name there loses to the event's stamp
 -- (CR 508.3a's `thatPlayer` under an attack trigger answers every copy).
 ownDeclaredTargetSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 ownDeclaredTargetSlots card =
@@ -2790,7 +2796,7 @@ ownDeclaredTargetSlots card =
       declaring :: Children.AbilityChildren Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) (Const.Const (Set.Set SlotName.SlotName))
       declaring = Children.abilityLeaves {Children.abilityModal = Const.Const . modalDeclaredSlots}
    in Map.keysSet enchant
-        <> foldMap perPlayerSlots enchant
+        <> foldMap selfBoundSlots enchant
         <> Const.getConst
           ( Children.faceChildren
               Children.faceLeaves
@@ -2803,20 +2809,21 @@ ownDeclaredTargetSlots card =
           )
         <> foldMap (modalDeclaredSlots . TriggeredAbility.modal) (carriedDelayedAbilities card)
 
--- Every slot a modal payload's modes declare (CR 601.2c), each per-player
--- slot's "that player" name included.
+-- Every slot a modal payload's modes declare (CR 601.2c), each slot's
+-- selfBoundSlots included.
 modalDeclaredSlots :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
 modalDeclaredSlots =
   Const.getConst
     . Children.modalChildren
       Children.modalLeaves
         { Children.modalSlot = Const.Const . Set.singleton,
-          Children.modalTargetSlot = Const.Const . perPlayerSlots
+          Children.modalTargetSlot = Const.Const . selfBoundSlots
         }
 
--- A per-player target slot's "that player" name (CR 601.2c), if it has one.
-perPlayerSlots :: TargetSlot.TargetSlot -> Set.Set SlotName.SlotName
-perPlayerSlots = foldMap (Set.singleton . PlayerSlot.slot) . TargetSlot.perPlayer
+-- The player names a target slot binds itself (CR 601.2c): a per-player slot's
+-- "that player" and the seat announcing it (SlotChooser.slot).
+selfBoundSlots :: TargetSlot.TargetSlot -> Set.Set SlotName.SlotName
+selfBoundSlots slot = foldMap (Set.singleton . PlayerSlot.slot) (TargetSlot.perPlayer slot) <> foldMap Set.singleton (SlotChooser.slot =<< TargetSlot.chooser slot)
 
 -- Every slot a card DECLARES as a target: the four carriers above, on the card's
 -- own face AND on every face it mints. A token's triggered ability
@@ -3755,7 +3762,7 @@ costComponentFilters component = case component of
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards _ f _ _) -> [f]
   CostComponent.PutCardFromHandOntoBattlefield f -> [f]
   -- CR 406.2 out of the hand: Cadaverous Bloom's "a card".
-  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand _ f _) -> [f]
+  CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand _ f _) -> [f]
   -- CR 701.20a out of the hand: Living Destiny's "a creature card".
   CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand _ f _) -> [f]
   -- CR 701.4a over the hand and the battlefield at once: Caustic Exhale's "a
@@ -4676,8 +4683,8 @@ playerEffectFilters playerEffect = case playerEffect of
         CostChange.Reduce _ -> []
   -- The criterion names the ability's SOURCE PERMANENT, a cost modifier's
   -- framing; the cost's components are a printed component's.
-  PlayerEffect.AlternativeActivationCost alternative ->
-    AlternativeActivationCost.criterion alternative : concatMap costComponentFilters (Cost.Type.components (AlternativeActivationCost.cost alternative))
+  PlayerEffect.AlternativeKeywordCost alternative ->
+    AlternativeKeywordCost.criterion alternative : concatMap costComponentFilters (Cost.Type.components (AlternativeKeywordCost.cost alternative))
   PlayerEffect.CantCastSpells -> []
   PlayerEffect.CantActivateAbilities f _ -> [f]
   PlayerEffect.CantCastMoreThan f _ _ -> [f]
@@ -5922,7 +5929,7 @@ effectFilters effect = case effect of
   -- THE one search-framed position. CR 701.3a from the candidate's side:
   -- Auratouched Mage's "an Aura card that could enchant it", where the host is
   -- fixed for the whole evaluation and the Aura varies per candidate.
-  Effect.Search (Search.MkSearch _ _ _ _ _ f descriptions _ _ counters _ _ _ _ _ _ _ top _) ->
+  Effect.Search (Search.MkSearch _ _ _ _ _ f descriptions _ _ counters _ _ _ _ _ _ _ _ top _) ->
     searchFramed (f : Foldable.toList descriptions)
       -- The entry counters' kinds and counts, riderFilters' first two halves.
       <> concatMap counterKindFilters (Map.keys counters)
@@ -6183,6 +6190,7 @@ effectFilters effect = case effect of
   Effect.ChooseNumber number -> frame Unframed (foldMap quantityFilters (ChooseNumber.upTo number))
   Effect.BindAmount payload -> frame Unframed (quantityFilters (BindAmount.quantity payload))
   Effect.BindPlayers _ -> []
+  Effect.BindObjects payload -> frame SourceHostFramed (objectRefFilters (BindObjects.objects payload))
   Effect.BindLeaders _ -> []
   Effect.Tap tap -> frame SourceHostFramed (objectRefFilters (Tap.ref tap))
   Effect.Untap ref -> frame SourceHostFramed (objectRefFilters ref)
@@ -6818,6 +6826,25 @@ investigateUnits face =
         <> concatMap (modalUnits . TriggeredAbility.modal) (grantedTriggeredAbilities face)
         <> handActions face
 
+-- The keywords the pool's faces print whose rules mint a triggered ability
+-- (Parun.Engine.Keyword.abilitiesFor): echo, and not equip.
+triggeredKeywordsOf :: [Printing.Printing] -> Set.Set Keyword.Keyword
+triggeredKeywordsOf ps = Set.fromList $ do
+  p <- ps
+  face <- Foldable.toList (Card.Type.faces (Printing.card p))
+  keyword <- Map.keys (Face.keywords face)
+  Monad.guard (not (null (KeywordEngine.abilitiesFor keyword 1)))
+  pure keyword
+
+-- Whether a face prints an AlternativeKeywordCost carrying an ordinal and
+-- designating one of `triggering`.
+ordinalTriggerAlternative :: Set.Set Keyword.Keyword -> Face.Face Card.Type.Card -> Bool
+ordinalTriggerAlternative triggering card =
+  let rows = do
+        PlayerEffect.AlternativeKeywordCost row <- fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
+        pure row
+   in any (\row -> Maybe.isJust (AlternativeKeywordCost.onlyFirst row) && any (KeywordEngine.designates (AlternativeKeywordCost.grantedBy row)) (Set.toList triggering)) rows
+
 anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
 anyFace p = any p . Card.Type.faces
 
@@ -7449,8 +7476,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardDivisionsDangle face)) "Forked Lightning reads its division, and is accepted"
     Spec.assertBool s (cardDivisionsDangle (rewrite undivided)) "a part read off an undivided slot is rejected"
     Spec.assertBool s (cardDivisionsDangle (rewrite unread)) "a division nothing reads is rejected"
-  -- Dramatist's Puppet's another-or-one-fewer is offered among a
-  -- PERMANENT's counters only.
+  -- Dramatist's Puppet's and Clockspinning's another-or-one-fewer is offered
+  -- among a PERMANENT's counters only.
   Spec.it s "no card's another-or-one-fewer proliferate slot admits a player" $ do
     ps <- S.allPrintings s corpus
     Spec.assertEqWith s "no another-or-one-fewer over a player" (fmap (S.nameOf . Printing.card) (filter (anyFace cardKindChoiceReachesPlayer . Printing.card) ps)) []
@@ -7458,14 +7485,18 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     module_ <- S.printingOf s registry "Animation Module"
     puppet <- S.printingOf s registry "Dramatist's Puppet"
     broker <- S.printingOf s registry "Powerful Broker"
-    let widen mode = mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.pool = Pool.PermanentsAndPlayers}) (Mode.targetSlots mode)}
+    clockspinning <- S.printingOf s registry "Clockspinning"
+    let widen mode = mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.pool = Pool.PermanentsAnd PermanentPartner.Players}) (Mode.targetSlots mode)}
         widenModal modal = modal {Modal.modes = fmap widen (Modal.modes modal)}
         widened face =
           face
             { Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = widenModal (ActivatedAbility.modal ability)}) (Face.activatedAbilities face),
-              Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = widenModal (TriggeredAbility.modal ability)}) (Face.triggeredAbilities face)
+              Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = widenModal (TriggeredAbility.modal ability)}) (Face.triggeredAbilities face),
+              Face.spell = widenModal (Face.spell face)
             }
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace module_))) "Animation Module's chosen kind reaches a player, and is accepted"
+    Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace clockspinning))) "Clockspinning targets a permanent or a suspended card, and is accepted"
+    Spec.assertBool s (cardKindChoiceReachesPlayer (widened (S.combinedFace clockspinning))) "a chosen kind's another-or-one-fewer slot admitting players is rejected"
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace puppet))) "Dramatist's Puppet targets a permanent, and is accepted"
     Spec.assertBool s (cardKindChoiceReachesPlayer (widened (S.combinedFace puppet))) "an another-or-one-fewer slot admitting players is rejected"
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace broker))) "Powerful Broker's another of each kind reaches a player, and is accepted"
@@ -7572,6 +7603,28 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (any ManaAbility.mayBeTriggeredManaAbility (triggers face) && not (offending face)) "Wild Growth's trigger is a triggered mana ability, and is accepted"
     Spec.assertBool s (offending limited) "the lint itself catches a limited one"
     Spec.assertBool s (offending modal) "the lint itself catches a two-mode one"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 601.2c / 608.2b: a target slot whose Filter reads the seat announcing
+  -- it (SlotChooser.slot) is stamped with that seat by the cast and activation
+  -- roads only (Target.stampChoosers); Engine.placeBorne's "Unprinted:" says
+  -- why a trigger is not. Scryfall o:"choice they control", 2026-12-10, finds
+  -- Evangelize, Preacher, Arena and Magus of the Arena, none triggered;
+  -- Mausoleum Turnkey doctored to bind its chooser proves the lint is not
+  -- vacuous.
+  Spec.it s "no card writes a chooser's seat binding on a triggered ability" $ do
+    ps <- S.allPrintings s corpus
+    turnkey <- S.combinedFace <$> S.printingOf s registry "Mausoleum Turnkey"
+    let binds slot = Maybe.isJust (SlotChooser.slot =<< TargetSlot.chooser slot)
+        modalBinds modal = any (any binds . Mode.targetSlots) (Modal.modes modal)
+        offending f =
+          any (modalBinds . TriggeredAbility.modal) (Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f)
+            || any (modalBinds . DungeonRoom.ability) (Face.rooms f)
+        bound = SlotName.MkSlotName (Text.pack "chooser")
+        bindChooser slot = slot {TargetSlot.chooser = fmap (\c -> c {SlotChooser.slot = Just bound}) (TargetSlot.chooser slot)}
+        doctored = turnkey {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap (\m -> m {Mode.targetSlots = fmap bindChooser (Mode.targetSlots m)}) (Modal.modes (TriggeredAbility.modal a))}}) (Face.triggeredAbilities turnkey)}
+        offenders = filter (anyFaceOrMinted offending . Printing.card) ps
+    Spec.assertBool s (any (any (any (Maybe.isJust . TargetSlot.chooser) . Mode.targetSlots) . Modal.modes . TriggeredAbility.modal) (Face.triggeredAbilities turnkey) && not (offending turnkey)) "Mausoleum Turnkey's trigger names a chooser binding no seat, and is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches a trigger binding its chooser's seat"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 734.1 with CR 508.1g: a mana ability exerting an attacker exerted as it
   -- attacks writes Object.exertedBy the value the declaration did, which
@@ -7767,6 +7820,23 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.payGate = fmap plusOne (Clause.payGate clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell face))}}
     Spec.assertBool s (not (gateMixesX face)) "Power Sink's {X} alone is accepted"
     Spec.assertBool s (gateMixesX doctored) "Power Sink's {X} or {1} is rejected"
+  -- Unprinted: an ordinal on an alternative to a TRIGGERED keyword's cost
+  -- ("the first echo cost you pay each turn"), which
+  -- Parun.Engine.PlayerEffect.alternativeTriggerCosts never offers, the
+  -- ordinal counting activations. Thick-Skinned Goblin doctored to one proves
+  -- the lint is not vacuous.
+  Spec.it s "no card writes an ordinal alternative to a triggered keyword's cost" $ do
+    ps <- S.allPrintings s corpus
+    goblin <- S.printingOf s registry "Thick-Skinned Goblin"
+    let triggering = triggeredKeywordsOf ps
+        face = S.combinedFace goblin
+        ordinal effect = case effect of
+          PlayerEffect.AlternativeKeywordCost row -> PlayerEffect.AlternativeKeywordCost row {AlternativeKeywordCost.onlyFirst = Just (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))}
+          _ -> effect
+        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = ordinal (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (ordinalTriggerAlternative triggering face)) "Thick-Skinned Goblin's echo alternative is accepted"
+    Spec.assertBool s (ordinalTriggerAlternative triggering doctored) "the same with an ordinal is rejected"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace (ordinalTriggerAlternative triggering) . Printing.card) ps)) []
   -- A land face writing {0} for CR 202.1b's absent mana cost: no printed land
   -- costs {0} (MTGJSON, 2026-11-26), and Filter.HasManaCost would match it.
   Spec.it s "CR 202.1b no land face writes the mana cost {0}" $ do

@@ -48,8 +48,8 @@ import qualified Parun.Codec.AimedAtSpec
 import qualified Parun.Codec.AimedPlayersSpec
 import qualified Parun.Codec.AloneAmongSpec
 import qualified Parun.Codec.AloneUnlessSpec
-import qualified Parun.Codec.AlternativeActivationCostSpec
 import qualified Parun.Codec.AlternativeCostSpec
+import qualified Parun.Codec.AlternativeKeywordCostSpec
 import qualified Parun.Codec.AmassKindSpec
 import qualified Parun.Codec.AnchorSpec
 import qualified Parun.Codec.AnnouncedChoiceSpec
@@ -111,6 +111,7 @@ import qualified Parun.Codec.BeholdSpec
 import qualified Parun.Codec.BidSpec
 import qualified Parun.Codec.BindAmountSpec
 import qualified Parun.Codec.BindLeadersSpec
+import qualified Parun.Codec.BindObjectsSpec
 import qualified Parun.Codec.BindPlayersSpec
 import qualified Parun.Codec.BindingSpec
 import qualified Parun.Codec.BlockCostSpec
@@ -173,7 +174,7 @@ spec s = do
   Parun.Codec.AggregationSpec.spec s
   Parun.Codec.AimedAtSpec.spec s
   Parun.Codec.AimedPlayersSpec.spec s
-  Parun.Codec.AlternativeActivationCostSpec.spec s
+  Parun.Codec.AlternativeKeywordCostSpec.spec s
   Parun.Codec.AlternativeCostSpec.spec s
   Parun.Codec.AmassKindSpec.spec s
   Parun.Codec.AnswerSpec.spec s
@@ -224,6 +225,7 @@ spec s = do
   Parun.Codec.BidSpec.spec s
   Parun.Codec.BindAmountSpec.spec s
   Parun.Codec.BindLeadersSpec.spec s
+  Parun.Codec.BindObjectsSpec.spec s
   Parun.Codec.BindPlayersSpec.spec s
   Parun.Codec.BindingSpec.spec s
   Parun.Codec.BlockCostSpec.spec s

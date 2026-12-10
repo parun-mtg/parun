@@ -333,10 +333,13 @@ spec s registry =
           asked <- intoOpenMana s registry
           let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 48, SearchBudget.turns = 0, SearchBudget.prompts = 80, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
               weights = Weights.neutral {Weights.theirs = (Weights.theirs Weights.neutral) {Features.life = 4}}
-          flatly <- traverse (searchedAt s (budget SearchMethod.Flat) weights asked) [1 .. 4]
-          Spec.assertBool s (not (any null flatly)) ("the flat bot attacked in every seed: " <> show flatly)
-          treed <- traverse (searchedAt s (budget SearchMethod.InformationSet) weights asked) [1 .. 4]
-          Spec.assertBool s (all null treed) ("the information-set bot attacked in no seed: " <> show treed)
+          -- One seed each: the case's cost is its playouts, and seeds 1 to 16
+          -- all split this way at this budget, as 32 samples or 30 prompts
+          -- do not.
+          flatly <- searchedAt s (budget SearchMethod.Flat) weights asked 1
+          Spec.assertBool s (not (null flatly)) "the flat bot attacked"
+          treed <- searchedAt s (budget SearchMethod.InformationSet) weights asked 1
+          Spec.assertEqWith s "the information-set bot's attackers" treed []
 
         Spec.it s "CR 601.2c the search bot casting Shock with an opponent at 2 life aims it at them, flat or by an information-set tree" $ do
           gs <- shockAtTwo s registry 1

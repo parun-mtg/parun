@@ -39,6 +39,7 @@ import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
 import qualified Parun.Types.CardName as CardName
@@ -61,6 +62,7 @@ import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.CoinReading as CoinReading
@@ -112,7 +114,6 @@ import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
-import qualified Parun.Types.EachKind as EachKind
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
@@ -259,6 +260,7 @@ import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
@@ -418,6 +420,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               Search.upTo = False,
               Search.destination = SearchDestination.BattlefieldTapped,
               Search.counters = Map.empty,
+              Search.under = Nothing,
               Search.subject = Nothing,
               Search.slot = Nothing,
               Search.handSlot = Nothing,
@@ -542,6 +545,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.BindPlayers BindPlayers.MkBindPlayers {BindPlayers.players = PlayerRef.EachInSlot (SlotName.MkSlotName (Text.pack "leaders")), BindPlayers.slot = SlotName.MkSlotName (Text.pack "contenders")})
       " {\"type\":\"BindPlayers\",\"value\":{\"players\":{\"type\":\"EachInSlot\",\"value\":\"leaders\"},\"slot\":\"contenders\"}} "
+  Spec.it s "BindObjects" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed")), BindObjects.slot = SlotName.MkSlotName (Text.pack "chosenPile")})
+      " {\"type\":\"BindObjects\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"revealed\"},\"slot\":\"chosenPile\"}} "
   Spec.it s "BindLeaders" $
     Common.assertJsonCodec
       s
@@ -817,8 +827,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Clash (SlotName.MkSlotName (Text.pack "won")))
-      " {\"type\":\"Clash\",\"value\":\"won\"} "
+      (Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing})
+      " {\"type\":\"Clash\",\"value\":{\"slot\":\"won\"}} "
   -- CR 702.85b's window over the slot cascade's walk binds; only
   -- Parun.Engine.Keyword.cascade mints it.
   Spec.it s "AsYouCascade" $
@@ -2650,7 +2660,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Proliferate (Just (AnotherCounter.EachKind (EachKind.MkEachKind (SlotName.MkSlotName (Text.pack "target")) KindStep.Another))))
+      (Effect.Proliferate (Just (AnotherCounter.EachKind (SlotStep.MkSlotStep (SlotName.MkSlotName (Text.pack "target")) KindStep.Another))))
       " {\"type\":\"Proliferate\",\"value\":{\"type\":\"EachKind\",\"value\":{\"slot\":\"target\",\"step\":\"Another\"}}} "
   Spec.it s "Rethrow" $
     Common.assertJsonCodec

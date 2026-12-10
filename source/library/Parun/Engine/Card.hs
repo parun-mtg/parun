@@ -47,6 +47,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
@@ -2051,10 +2052,10 @@ poolWithin inner outer =
     (Pool.Players, Pool.AnyTarget) -> True
     (Pool.Players, Pool.PlayersAndPlaneswalkers) -> True
     (Pool.PlayersAndPlaneswalkers, Pool.AnyTarget) -> True
-    (Pool.Creatures, Pool.PermanentsAndPlayers) -> True
-    (Pool.Players, Pool.PermanentsAndPlayers) -> True
-    (Pool.Permanents, Pool.PermanentsAndPlayers) -> True
-    (Pool.PlayersAndPlaneswalkers, Pool.PermanentsAndPlayers) -> True
+    (Pool.Creatures, Pool.PermanentsAnd _) -> True
+    (Pool.Permanents, Pool.PermanentsAnd _) -> True
+    (Pool.Players, Pool.PermanentsAnd PermanentPartner.Players) -> True
+    (Pool.PlayersAndPlaneswalkers, Pool.PermanentsAnd PermanentPartner.Players) -> True
     (Pool.Permanents, Pool.SpellsAndPermanents) -> True
     (Pool.Spells, Pool.SpellsAndPermanents) -> True
     (Pool.CardsInGraveyard scope, Pool.CardsInGraveyardAnd _ scope') -> scope == scope'

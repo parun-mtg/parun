@@ -118,6 +118,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
+import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CausedAct as CausedAct
@@ -138,6 +139,7 @@ import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostScale as CostScale
@@ -171,7 +173,6 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword.Type
@@ -199,6 +200,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ManaWindow as ManaWindow
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
@@ -582,7 +584,8 @@ withOffering onStack pid oid gs candidate =
 -- (Parun.Engine.PlayerEffect.spellOptionalAdditions) doubles the candidates:
 -- one announced without it, one with its components added at their scale
 -- (`plusComponents`) and its reduction brought along, so CR 601.2f takes the
--- reduction only from a cast that pays (Defiler of Dreams). Two offers are four
+-- reduction only from a cast that pays (Defiler of Dreams), as is its entry
+-- payoff (Chorus of the Conclave). Two offers are four
 -- candidates, CR 118.8a's "any number of additional costs". CR 118.9d applies
 -- it to an alternative cost too, so an effect's applied cost goes through this
 -- as `withOffering` does.
@@ -591,17 +594,23 @@ withOffering onStack pid oid gs candidate =
 -- prototype candidate its prototype cost's colour, so Defiler of Dreams offers
 -- its life to a prototyped Hulking Metamorph (the scenario
 -- defiler-of-dreams-offers-2-life-to-a-prototyped-hulking-metamorph proves it).
--- Bestow and mutate keep the spell's colour and permanence, and a face-down or
--- half cast is stamped before pricing (Parun.Engine.Cast.asProposed).
+-- CR 702.103b makes the bestow candidate an Aura enchantment spell, never also
+-- a creature spell (Boon Satyr's ruling), so Chorus of the Conclave offers a
+-- bestowed Boon Satyr nothing (the scenario
+-- chorus-of-the-conclave-offers-nothing-to-a-bestowed-boon-satyr proves it).
+-- Mutate keeps it a creature spell (CR 702.140a), and a face-down or half cast
+-- is stamped before pricing (Parun.Engine.Cast.asProposed).
 withOptionalAdditions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
 withOptionalAdditions pid oid gs candidate =
   let board = case CandidateCost.keyword candidate of
         Just (Keyword.Type.Prototype _) -> Maybe.fromMaybe gs (Maybe.listToMaybe (PlayerEffect.prototypedReading (Projection.project oid gs) oid gs))
+        Just (Keyword.Type.Bestow _) -> Game.stampBestowed oid gs
         _ -> gs
       paying sofar (addition, reduction) =
         sofar
           { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition))) (CandidateCost.cost sofar),
-            CandidateCost.reductions = CandidateCost.reductions sofar <> [reduction]
+            CandidateCost.reductions = CandidateCost.reductions sofar <> [reduction],
+            CandidateCost.entersWith = CandidateCost.entersWith sofar <> Maybe.maybeToList (CostAddition.entersWith addition)
           }
       variants candidates offer = concatMap (\sofar -> [sofar, paying sofar offer]) candidates
    in List.foldl' variants [candidate] (PlayerEffect.spellOptionalAdditions pid oid board)
@@ -979,6 +988,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                         Nothing
                         Nothing
                         []
+                        []
                  in concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
@@ -1280,6 +1290,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                 Nothing
                                 Nothing
                                 Nothing
+                                []
                                 []
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in concatMap
@@ -2099,7 +2110,7 @@ substituteComponent :: Keyword.Substitute -> Natural.Type.Natural -> CostCompone
 substituteComponent substitute n = case substitute of
   Keyword.TapUntapped criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
   Keyword.TapToConvoke criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
-  Keyword.ExileFromGraveyard criterion -> CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) criterion GraveyardCostDestination.Exile yourGraveyard)
+  Keyword.ExileFromGraveyard criterion -> CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) criterion CostDestination.Exile yourGraveyard)
 
 -- The components an offer's substitutes are paid as, `substituteComponent` over
 -- each.
@@ -2229,7 +2240,10 @@ withManaCostsOf pid srcId gs cost =
         ManaCostSource.OfObject Hop.Itself -> Just srcId
         ManaCostSource.OfObject Hop.Host -> Game.hostOf srcId gs
         ManaCostSource.OfMovedCard -> moved
-      manaOf moved source = fmap (Mana.substituteX 0) (objectOf moved source >>= \oid -> Filter.manaCost (Projection.viewOfObject oid gs))
+        ManaCostSource.Amount _ -> Nothing
+      manaOf moved source = case source of
+        ManaCostSource.Amount amount -> amountMana amount
+        _ -> fmap (Mana.substituteX 0) (objectOf moved source >>= \oid -> Filter.manaCost (Projection.viewOfObject oid gs))
    in do
         (components, moved) <- choices
         pure (List.foldl' (\summed source -> plus summed Cost.MkCost {Cost.mana = manaOf moved source, Cost.components = []}) cost {Cost.components = components} named)
@@ -2308,9 +2322,30 @@ repeated n cost = lifeSummed $ foldr plus (Cost.MkCost (fmap (const (ManaCost.Mk
 substituteX :: Natural.Type.Natural -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 substituteX x cost = (CostAmount.Engine.substituteAnnounced Binding.variableX x cost) {Cost.mana = fmap (Mana.substituteX x) (Cost.mana cost)}
 
--- CostAmount.Engine.substituteAnnounced for every count in the map.
+-- CostAmount.Engine.substituteAnnounced for every count in the map, and each
+-- announced amount of mana the counts fix folded into the mana part as generic
+-- mana (CR 601.2f, Chorus of the Conclave), where CR 601.2f's increases and
+-- reductions reach it as they reach the rest of the total.
 substituteCounts :: Map.Map SlotName.SlotName Natural.Type.Natural -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
-substituteCounts counts cost = Map.foldrWithKey CostAmount.Engine.substituteAnnounced cost counts
+substituteCounts counts cost =
+  let substituted = Map.foldrWithKey CostAmount.Engine.substituteAnnounced cost counts
+      fixed = do
+        CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Fixed n)) <- Cost.components substituted
+        pure n
+      kept = filter (\component -> case component of CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Fixed _)) -> False; _ -> True) (Cost.components substituted)
+   in List.foldl' (\summed n -> plus summed (Cost.MkCost (amountMana (CostAmount.Fixed n)) [])) substituted {Cost.components = kept} fixed
+
+-- CR 601.2b: does this cost pay an amount of mana announced under the slot
+-- (Chorus of the Conclave)?
+paysManaAmount :: SlotName.SlotName -> Cost.Cost Keyword.Type.Keyword -> Bool
+paysManaAmount slot = elem (CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced slot))) . Cost.components
+
+-- CR 601.2f: the generic mana an amount of mana of any type is, once fixed;
+-- Nothing, CR 118.6's unpayable cost, while it is still to be announced.
+amountMana :: CostAmount.CostAmount -> Maybe ManaCost.ManaCost
+amountMana amount = case amount of
+  CostAmount.Fixed n -> Just (ManaCost.MkManaCost (Monad.guard (n > 0) *> [ManaSymbol.Generic n]))
+  CostAmount.Announced _ -> Nothing
 
 -- CR 601.2b: the variables OTHER than X this cost's components leave to be
 -- announced, in the order the components name them -- March of Wretched
@@ -2502,7 +2537,7 @@ componentDemandGrowsWith slot component =
         CostComponent.ExileCardsTotalling exile -> ExileCardsTotalling.threshold exile == announced && elem (ExileCardsTotalling.comparison exile) [Comparison.AtLeast, Comparison.Exactly, Comparison.GreaterThan]
         -- One card per exile out of a finite hand, Sacrifice's reason, criterion
         -- included (Sickening Shoal's "a black card with mana value X").
-        CostComponent.ExileCardsFromHand exile -> CardsFromHand.count exile == announced || criterionBounds
+        CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.count exile == announced || criterionBounds
         -- One distinct card per reveal out of a finite hand, the arm above's reason.
         CostComponent.RevealCardsFromHand reveal -> CardsFromHand.count reveal == announced
         CostComponent.Behold _ -> False
@@ -2830,7 +2865,7 @@ causedActOf component = case component of
   CostComponent.CollectEvidence _ -> Nothing
   CostComponent.CollectEvidenceOfTargets -> Nothing
   CostComponent.ExileCardsTotalling {} -> Nothing
-  CostComponent.ExileCardsFromHand {} -> Nothing
+  CostComponent.MoveCardsFromHand {} -> Nothing
   CostComponent.RevealCardsFromHand {} -> Nothing
   CostComponent.Behold {} -> Nothing
   CostComponent.BeholdAndExile _ -> Nothing
@@ -2868,7 +2903,7 @@ componentStatesHiddenQuality component = case component of
   -- The second: CR 406.2's exile reads the same hidden hand, so the criterion
   -- decides -- Jhoira of the Ghitu's "a nonland card" states a quality,
   -- Cadaverous Bloom's "a card" does not.
-  CostComponent.ExileCardsFromHand exile -> Filter.statesAQuality (CardsFromHand.whichCards exile)
+  CostComponent.MoveCardsFromHand exile -> Filter.statesAQuality (MoveCardsFromHand.whichCards exile)
   -- The third: CR 701.20a reveals out of the same hidden hand, and the criterion
   -- decides -- Living Destiny's "a creature card" states a quality. CR 701.20b
   -- leaving the card in the hand does not matter here: rule 118.8c asks what the
@@ -3002,16 +3037,17 @@ discardCandidates slots pid oid criterion gs =
 putOntoBattlefieldCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 putOntoBattlefieldCandidates = discardCandidates
 
--- The cards this player may exile to pay an ExileCardsFromHand component on
+-- The cards this player may move to pay a MoveCardsFromHand component on
 -- `oid`: the same pool again, read out of the same hidden zone (CR 402.3) and
 -- narrowed by the same criterion through the same CR 613 projection. The
--- DESTINATION is what separates this component from the two above, and CR 406.2
--- says nothing about which cards may go there, so nothing separates the pools.
+-- DESTINATION is what separates this component from the two above, and neither
+-- CR 406.2 nor CR 400.3 says anything about which cards may go there, so nothing
+-- separates the pools.
 --
 -- `oid` is excluded, discardCandidates' CR 601.2a exclusion: a card being cast is
 -- on the stack and not in the hand this reads.
-exileFromHandCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-exileFromHandCandidates = discardCandidates
+moveFromHandCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+moveFromHandCandidates = discardCandidates
 
 -- The cards this player may reveal to pay a RevealCardsFromHand component on
 -- `oid`: the same pool once more, out of the same hidden zone (CR 402.3) and
@@ -3884,7 +3920,7 @@ claimOfGiven board slots pid oid component gs =
         -- measures, so no board separates this from any other axis.
         CostComponent.PutCardFromHandOntoBattlefield criterion ->
           claim (ClaimAxis.Removal Zone.Hand) (Set.fromList (putOntoBattlefieldCandidates slots pid oid criterion gs)) 1
-        -- The same hand pool and the same axis: CR 406.2's exile spends a card leaving
+        -- The same hand pool and the same axis: CR 406.2's exile, or a move to a library, spends a card leaving
         -- the hand exactly as a discard does. LOAD-BEARING and not a fence -- Cadaverous
         -- Bloom's cost has no mana part, so `repeatsOf` reads this claim to decide how
         -- many times the ability can be activated, which is the hand's size.
@@ -3892,10 +3928,10 @@ claimOfGiven board slots pid oid component gs =
         -- The pool excludes the card being CAST as well as the object the cost is on
         -- (Game.beingCast), so a spell being offered is not fuel for the source that would
         -- pay for it: CR 601.2a has it on the stack by the time CR 601.2h pays.
-        CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand (CostAmount.Fixed n) criterion _) ->
-          claim (ClaimAxis.Removal Zone.Hand) (Set.fromList (exileFromHandCandidates slots pid oid criterion gs)) n
+        CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed n) criterion _) ->
+          claim (ClaimAxis.Removal Zone.Hand) (Set.fromList (moveFromHandCandidates slots pid oid criterion gs)) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
-        CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand (CostAmount.Announced _) _ _) -> Nothing
+        CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Announced _) _ _) -> Nothing
         CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed n) criterion _ scope) ->
           claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList (exileCandidatesGiven board slots pid oid scope criterion gs)) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
@@ -4544,7 +4580,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.DiscardThis _ -> Nothing
         CostComponent.RevealThis -> Nothing
         CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
-        CostComponent.ExileCardsFromHand {} -> Nothing
+        CostComponent.MoveCardsFromHand {} -> Nothing
         CostComponent.MoveCardsFromGraveyard {} -> Nothing
         -- 1, and counted by none of the four totals: `claimOf` states no claim for
         -- this component either, Forage's answer below and for its reason. An
@@ -4859,7 +4895,7 @@ drawsOnCards component = case component of
   CostComponent.CollectEvidence _ -> True
   CostComponent.CollectEvidenceOfTargets -> True
   CostComponent.ExileCardsTotalling _ -> True
-  CostComponent.ExileCardsFromHand _ -> True
+  CostComponent.MoveCardsFromHand _ -> True
   CostComponent.RevealCardsFromHand _ -> True
   CostComponent.Behold _ -> True
   CostComponent.BeholdAndExile _ -> True
@@ -5152,7 +5188,7 @@ targetComputed component = case component of
   CostComponent.ExileMaterials _ -> False
   CostComponent.ExileTopFromGraveyard _ -> False
   CostComponent.PutExiledIntoGraveyard _ -> False
-  CostComponent.ExileCardsFromHand {} -> False
+  CostComponent.MoveCardsFromHand {} -> False
   CostComponent.RevealCardsFromHand _ -> False
   CostComponent.Behold _ -> False
   CostComponent.BeholdAndExile _ -> False
@@ -5216,7 +5252,7 @@ announcedRecord component = case component of
   CostComponent.ExileMaterials _ -> Nothing
   CostComponent.ExileTopFromGraveyard _ -> Nothing
   CostComponent.PutExiledIntoGraveyard _ -> Nothing
-  CostComponent.ExileCardsFromHand {} -> Nothing
+  CostComponent.MoveCardsFromHand {} -> Nothing
   CostComponent.RevealCardsFromHand _ -> Nothing
   CostComponent.Behold _ -> Just Binding.beheldObject
   CostComponent.BeholdAndExile _ -> Nothing
@@ -5293,7 +5329,7 @@ lifeOwedByComponent pid gs component = case component of
   CostComponent.CollectEvidence _ -> 0
   CostComponent.CollectEvidenceOfTargets -> 0
   CostComponent.ExileCardsTotalling _ -> 0
-  CostComponent.ExileCardsFromHand {} -> 0
+  CostComponent.MoveCardsFromHand {} -> 0
   CostComponent.RevealCardsFromHand _ -> 0
   CostComponent.Behold _ -> 0
   CostComponent.BeholdAndExile _ -> 0
@@ -5354,7 +5390,7 @@ energyOwedByComponent component = case component of
   CostComponent.CollectEvidence _ -> 0
   CostComponent.CollectEvidenceOfTargets -> 0
   CostComponent.ExileCardsTotalling _ -> 0
-  CostComponent.ExileCardsFromHand {} -> 0
+  CostComponent.MoveCardsFromHand {} -> 0
   CostComponent.RevealCardsFromHand _ -> 0
   CostComponent.Behold _ -> 0
   CostComponent.BeholdAndExile _ -> 0
@@ -5432,7 +5468,7 @@ countersOwedByComponent component = case component of
   CostComponent.CollectEvidence _ -> []
   CostComponent.CollectEvidenceOfTargets -> []
   CostComponent.ExileCardsTotalling _ -> []
-  CostComponent.ExileCardsFromHand {} -> []
+  CostComponent.MoveCardsFromHand {} -> []
   CostComponent.RevealCardsFromHand _ -> []
   CostComponent.Behold _ -> []
   CostComponent.BeholdAndExile _ -> []
@@ -5579,8 +5615,8 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- ReturnPermanents arm's note above: relaxing this arm to True leaves
   -- Parun.CostSpec's Cadaverous Bloom cases green, the empty claim pool refusing
   -- the same activation. A FENCE, not proven behaviour.
-  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion _) ->
-    payableAnnounced amount (\n -> Natural.length (exileFromHandCandidates slots pid oid criterion gs) >= n)
+  CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand amount criterion _) ->
+    payableAnnounced amount (\n -> Natural.length (moveFromHandCandidates slots pid oid criterion gs) >= n)
   -- CR 118.3: payable only if the hand holds that many cards the criterion
   -- admits, the arm above's reading. What it decides is the OFFER: `payComponent`
   -- below answers Unpaid on too small a pool anyway, so a caster with no creature card is refused
@@ -5796,7 +5832,10 @@ canPayComponentGiven board slots pid oid component gs = case component of
   CostComponent.TapInsteadOfMana _ -> True
   CostComponent.VariableAtLeast _ -> True
   -- CR 118.6: withManaCostsOf folds it into the mana part before any gate; one
-  -- left unfolded names no mana cost, so it is unpayable.
+  -- left unfolded names no mana cost, so it is unpayable. An amount still to be
+  -- announced spends nothing yet: substituteCounts folds it once announced, and
+  -- the mana half gates it there.
+  CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced _)) -> True
   CostComponent.PayManaCostOf _ -> False
   -- CR 701.17b's last sentence, stated of costs in as many words: "the player
   -- can't pay a cost that includes milling a number of cards greater than the
@@ -6030,7 +6069,7 @@ criteriaOf component = case component of
   CostComponent.Unattach criterion -> [criterion]
   CostComponent.DiscardCards discard -> [DiscardCards.whichCards discard]
   CostComponent.PutCardFromHandOntoBattlefield criterion -> [criterion]
-  CostComponent.ExileCardsFromHand exile -> [CardsFromHand.whichCards exile]
+  CostComponent.MoveCardsFromHand exile -> [MoveCardsFromHand.whichCards exile]
   CostComponent.RevealCardsFromHand reveal -> [CardsFromHand.whichCards reveal]
   CostComponent.Behold behold -> [Behold.whichObjects behold]
   CostComponent.BeholdAndExile criterion -> [criterion]
@@ -7228,7 +7267,7 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.CollectEvidence _ -> False
   CostComponent.CollectEvidenceOfTargets -> False
   CostComponent.ExileCardsTotalling _ -> False
-  CostComponent.ExileCardsFromHand {} -> False
+  CostComponent.MoveCardsFromHand {} -> False
   -- CR 601.2h's RANDOM half where CR 406.4 would have the payer draw out of a
   -- pile, and the first pass where every candidate is one they may name.
   -- Parun.CostSpec's "CR 601.2h a draw out of a face-down pile is paid after a
@@ -7382,7 +7421,7 @@ sourceOnly component = case component of
   CostComponent.CollectEvidence _ -> Nothing
   CostComponent.CollectEvidenceOfTargets -> Nothing
   CostComponent.ExileCardsTotalling _ -> Nothing
-  CostComponent.ExileCardsFromHand {} -> Nothing
+  CostComponent.MoveCardsFromHand {} -> Nothing
   CostComponent.RevealCardsFromHand _ -> Nothing
   CostComponent.Behold _ -> Nothing
   CostComponent.BeholdAndExile _ -> Nothing
@@ -7443,7 +7482,7 @@ orderSensitive component = case component of
   CostComponent.CollectEvidence _ -> True
   CostComponent.CollectEvidenceOfTargets -> True
   CostComponent.ExileCardsTotalling _ -> True
-  CostComponent.ExileCardsFromHand {} -> True
+  CostComponent.MoveCardsFromHand {} -> True
   -- FALSE, one of the two object-choosing components that answer so: CR 701.20b
   -- leaves the card where it was, so paying this changes no other part's pool.
   CostComponent.RevealCardsFromHand _ -> False
@@ -8930,16 +8969,21 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- earlier component of the same cost that emptied the hand leaves this Unpaid,
   -- and asked through Game.chooseAmong.
   --
-  -- Through Event.changeZone, CR 400.7's funnel, so the exile is a zone change
-  -- like any other and a CR 603.6 leaves-the-hand watcher sees it.
+  -- Through CR 400.7's funnel, so the move is a zone change like any other and a
+  -- CR 603.6 leaves-the-hand watcher sees it.
   --
   -- One card is asked as Prompt.ChooseCardInHand, the arm above's prompt; more
   -- are asked at once as Prompt.ChooseExiles, ExilePermanents' elision and
   -- reject-not-repair posture, and exiled as ONE event (Event.changeZonesTogether),
   -- MoveCardsFromGraveyard's reason.
-  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand amount criterion _) -> paidAnnounced amount $ \n -> do
+  --
+  -- Leashling's card goes on top of its owner's library (CR 400.3) instead, and
+  -- links nothing. One card, which Parun.Codec.MoveCardsFromHand's fence keeps
+  -- it to, leaves CR 401.4 no order to ask. The scenario
+  -- cost/leashling-puts-the-chosen-card-on-top-of-the-library is the proof.
+  CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand amount criterion destination) -> paidAnnounced amount $ \n -> do
     gs <- State.get
-    let candidates = exileFromHandCandidates slots pid oid criterion gs
+    let candidates = moveFromHandCandidates slots pid oid criterion gs
         decider = Decide.deciderFor pid gs
     -- A count of 0 (the March cycle announcing none) has the empty set as its
     -- one answer, so nothing is asked.
@@ -8955,8 +8999,13 @@ payPayable perform moment paidFor slots pid oid component = case component of
                 else Game.choose (Prompt.ChooseExiles decider pid oid candidates n)
     if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n
       then do
-        arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
-        linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
+        case destination of
+          CostDestination.Exile -> do
+            arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
+            linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
+          CostDestination.LibraryTop ->
+            Foldable.for_ chosen (\c -> Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty c Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty)
+          CostDestination.LibraryBottom -> Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Library)) (Set.toAscList chosen)))
         pure bindsNothing
       else pure Payment.Unpaid
   -- CR 701.20a's reveal as a cost, the arm above's pool and prompt with no zone
@@ -9361,11 +9410,14 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- what arrived; see that slot. The library move binds nothing,
   -- MoveCardsFromGraveyard's LibraryBottom arm.
   CostComponent.MoveThisFrom move -> case MoveThisFrom.destination move of
-    GraveyardCostDestination.Exile -> do
+    CostDestination.Exile -> do
       arrived <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Exile
       pure (bindExiled arrived)
-    GraveyardCostDestination.LibraryBottom -> do
+    CostDestination.LibraryBottom -> do
       _ <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Library
+      pure bindsNothing
+    CostDestination.LibraryTop -> do
+      _ <- Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty oid Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
       pure bindsNothing
   -- CR 406.2's move again, for CHOSEN cards: the payer picks which, so this is a
   -- prompt. Elided only when forced, Sacrifice's elision.
@@ -9402,11 +9454,13 @@ payPayable perform moment paidFor slots pid oid component = case component of
           if Natural.length candidates <= n
             then pure (Set.fromList candidates)
             else Game.choose (Prompt.ChooseExilesFromGraveyard decider pid oid candidates n)
-    if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n
+    -- Unpaid where Parun.Codec.MoveCardsFromGraveyard's fence keeps a card from
+    -- reaching: the top would owe CR 401.4's order, which nothing asks.
+    if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n && destination /= CostDestination.LibraryTop
       then do
         moves <- case destination of
-          GraveyardCostDestination.Exile -> pure (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
-          GraveyardCostDestination.LibraryBottom -> do
+          CostDestination.Exile -> pure (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
+          CostDestination.LibraryBottom -> do
             ordered <- case Set.toAscList chosen of
               batch@(_ : _ : _) -> do
                 asked <- State.get
@@ -9414,12 +9468,14 @@ payPayable perform moment paidFor slots pid oid component = case component of
                 pure (Game.permute batch order)
               batch -> pure batch
             pure (fmap (\c -> (c, Zone.Library)) (reverse ordered))
+          CostDestination.LibraryTop -> pure []
         arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) moves
         case destination of
-          GraveyardCostDestination.Exile -> do
+          CostDestination.Exile -> do
             linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
             State.gets (\after -> bindFindable Binding.exiledCard after (foldMap Foldable.toList arrived))
-          GraveyardCostDestination.LibraryBottom -> pure bindsNothing
+          CostDestination.LibraryBottom -> pure bindsNothing
+          CostDestination.LibraryTop -> pure bindsNothing
       else pure Payment.Unpaid
   -- CR 702.167a's [materials]: the arm above over the battlefield and the
   -- graveyard at once, with `materialCandidates` for the pool and

@@ -4,7 +4,7 @@ module Parun.Types.PlayerEffect where
 
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
-import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationCost
+import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
@@ -86,9 +86,10 @@ data PlayerEffect
   | -- | CR 613.11 / 601.2f / 602.2b / Thalia, Heartstone, Drought: matching
     -- spells or activated abilities cost more, less or an additional cost.
     ModifyCost CostModifier.CostModifier
-  | -- | CR 118.9 / 602.2b / Kíli the Resourceful: this player may pay this cost
-    -- rather than the activation cost of a matching keyword ability.
-    AlternativeActivationCost AlternativeActivationCost.AlternativeActivationCost
+  | -- | CR 118.9 / 602.2b / 118.12: this player may pay this cost rather than
+    -- the cost a matching keyword ability states (Kíli the Resourceful,
+    -- Thick-Skinned Goblin).
+    AlternativeKeywordCost AlternativeKeywordCost.AlternativeKeywordCost
   | -- | CR 305.2 / Exploration, Naya: this player may play this many more
     -- lands each turn than the one CR 305.2 normally allows.
     --

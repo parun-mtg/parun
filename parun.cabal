@@ -220,10 +220,10 @@ library
     Parun.Codec.AloneAmongSpec
     Parun.Codec.AloneUnless
     Parun.Codec.AloneUnlessSpec
-    Parun.Codec.AlternativeActivationCost
-    Parun.Codec.AlternativeActivationCostSpec
     Parun.Codec.AlternativeCost
     Parun.Codec.AlternativeCostSpec
+    Parun.Codec.AlternativeKeywordCost
+    Parun.Codec.AlternativeKeywordCostSpec
     Parun.Codec.Amass
     Parun.Codec.AmassKind
     Parun.Codec.AmassKindSpec
@@ -362,6 +362,8 @@ library
     Parun.Codec.BindingSpec
     Parun.Codec.BindLeaders
     Parun.Codec.BindLeadersSpec
+    Parun.Codec.BindObjects
+    Parun.Codec.BindObjectsSpec
     Parun.Codec.BindPlayers
     Parun.Codec.BindPlayersSpec
     Parun.Codec.Blight
@@ -508,6 +510,8 @@ library
     Parun.Codec.ChosenQuality
     Parun.Codec.ChosenQualitySpec
     Parun.Codec.ChoseSecretly
+    Parun.Codec.Clash
+    Parun.Codec.ClashSpec
     Parun.Codec.ClassLevel
     Parun.Codec.ClassLevelChange
     Parun.Codec.ClassLevelChangeSpec
@@ -644,6 +648,8 @@ library
     Parun.Codec.CostChoiceSpec
     Parun.Codec.CostComponent
     Parun.Codec.CostComponentSpec
+    Parun.Codec.CostDestination
+    Parun.Codec.CostDestinationSpec
     Parun.Codec.CostDirection
     Parun.Codec.CostDirectionSpec
     Parun.Codec.CostedSpecialAction
@@ -897,8 +903,6 @@ library
     Parun.Codec.EachCardInGraveyardSpec
     Parun.Codec.EachCardInHand
     Parun.Codec.EachCardInHandSpec
-    Parun.Codec.EachKind
-    Parun.Codec.EachKindSpec
     Parun.Codec.Earthbend
     Parun.Codec.Effect
     Parun.Codec.EffectSpec
@@ -1096,8 +1100,6 @@ library
     Parun.Codec.GrantPlayFromExileSpec
     Parun.Codec.GrantZone
     Parun.Codec.GrantZoneSpec
-    Parun.Codec.GraveyardCostDestination
-    Parun.Codec.GraveyardCostDestinationSpec
     Parun.Codec.GraveyardOrder
     Parun.Codec.GraveyardOrderSpec
     Parun.Codec.Grouping
@@ -1364,6 +1366,8 @@ library
     Parun.Codec.Move
     Parun.Codec.MoveCardsFromGraveyard
     Parun.Codec.MoveCardsFromGraveyardSpec
+    Parun.Codec.MoveCardsFromHand
+    Parun.Codec.MoveCardsFromHandSpec
     Parun.Codec.MoveCounters
     Parun.Codec.MoveCountersSpec
     Parun.Codec.Moved
@@ -1881,10 +1885,14 @@ library
     Parun.Codec.SkipPhaseSpec
     Parun.Codec.SkipWindow
     Parun.Codec.SkipWindowSpec
+    Parun.Codec.SlotChooser
+    Parun.Codec.SlotChooserSpec
     Parun.Codec.SlotCount
     Parun.Codec.SlotCountSpec
     Parun.Codec.SlotName
     Parun.Codec.SlotNameSpec
+    Parun.Codec.SlotStep
+    Parun.Codec.SlotStepSpec
     Parun.Codec.Source
     Parun.Codec.SourceChoices
     Parun.Codec.SourceChoicesSpec
@@ -2732,8 +2740,8 @@ library
     Parun.Types.AimedPlayers
     Parun.Types.AloneAmong
     Parun.Types.AloneUnless
-    Parun.Types.AlternativeActivationCost
     Parun.Types.AlternativeCost
+    Parun.Types.AlternativeKeywordCost
     Parun.Types.Amass
     Parun.Types.AmassKind
     Parun.Types.Anchor
@@ -2816,6 +2824,7 @@ library
     Parun.Types.BindAmount
     Parun.Types.Binding
     Parun.Types.BindLeaders
+    Parun.Types.BindObjects
     Parun.Types.BindPlayers
     Parun.Types.Blight
     Parun.Types.BlightCost
@@ -2901,6 +2910,7 @@ library
     Parun.Types.ChoseSecretly
     Parun.Types.Claim
     Parun.Types.ClaimAxis
+    Parun.Types.Clash
     Parun.Types.ClassLevel
     Parun.Types.ClassLevelChange
     Parun.Types.Clause
@@ -2976,6 +2986,7 @@ library
     Parun.Types.CostChange
     Parun.Types.CostChoice
     Parun.Types.CostComponent
+    Parun.Types.CostDestination
     Parun.Types.CostDirection
     Parun.Types.CostedSpecialAction
     Parun.Types.CostKeyword
@@ -3117,7 +3128,6 @@ library
     Parun.Types.EachCardInExiledPile
     Parun.Types.EachCardInGraveyard
     Parun.Types.EachCardInHand
-    Parun.Types.EachKind
     Parun.Types.Earthbend
     Parun.Types.Effect
     Parun.Types.Emerge
@@ -3230,7 +3240,6 @@ library
     Parun.Types.GrantPlayFromExile
     Parun.Types.GrantZone
     Parun.Types.GraveyardArrangement
-    Parun.Types.GraveyardCostDestination
     Parun.Types.GraveyardOrder
     Parun.Types.GraveyardPartner
     Parun.Types.Grouping
@@ -3394,6 +3403,7 @@ library
     Parun.Types.MorphVariant
     Parun.Types.Move
     Parun.Types.MoveCardsFromGraveyard
+    Parun.Types.MoveCardsFromHand
     Parun.Types.MoveCounters
     Parun.Types.Moved
     Parun.Types.MovedBetween
@@ -3487,6 +3497,7 @@ library
     Parun.Types.PermanentBecomesDesignated
     Parun.Types.PermanentCandidate
     Parun.Types.PermanentIsDealtDamage
+    Parun.Types.PermanentPartner
     Parun.Types.PermanentsDealDamageToPlayer
     Parun.Types.PermanentWasSacrificed
     Parun.Types.PermissionCost
@@ -3706,8 +3717,10 @@ library
     Parun.Types.SkipPhase
     Parun.Types.SkipWindow
     Parun.Types.SlotArity
+    Parun.Types.SlotChooser
     Parun.Types.SlotCount
     Parun.Types.SlotName
+    Parun.Types.SlotStep
     Parun.Types.Snapshots
     Parun.Types.Source
     Parun.Types.SourceChoices

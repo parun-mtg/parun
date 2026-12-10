@@ -3905,6 +3905,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.ChooseNumber {} -> False
         Effect.BindAmount {} -> False
         Effect.BindPlayers {} -> False
+        Effect.BindObjects {} -> False
         Effect.BindLeaders {} -> False
         -- CR 701.26a: "only untapped permanents can be tapped", and CR 101.2's
         -- can't-become-tapped (Event.tapPermitted), both of which Parun.Engine.Event.Core.tap
@@ -4911,14 +4912,19 @@ distinctlyAssigned =
 
 -- One found card's move, a member of the search's batch whose board is `asOf`
 -- (Event.changeZoneInBatch). `counters` is Search.counters, frozen: what a card
--- put onto the battlefield enters with (CR 122.6).
-putFound :: Settle.Settle -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> SearchDestination.SearchDestination -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
-putFound settle resolving asOf searcher subject destination counters cardId = case destination of
+-- put onto the battlefield enters with (CR 122.6). `under` is Search.under's
+-- player, the searcher where the card names none (CR 110.2a).
+putFound :: Settle.Settle -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> SearchDestination.SearchDestination -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
+putFound settle resolving asOf searcher under subject destination counters cardId = case destination of
   -- Nature's Lore's "put that card onto the battlefield", and Evolving Wilds'
   -- "put it onto the battlefield tapped": CR 110.5b's default, or the card's
-  -- own rider, is the one difference between the two arms.
-  SearchDestination.Battlefield -> putOntoBattlefield settle asOf searcher TapState.Untapped counters cardId
-  SearchDestination.BattlefieldTapped -> putOntoBattlefield settle asOf searcher TapState.Tapped counters cardId
+  -- own rider, is the one difference between the two arms. Yavimaya Dryad's
+  -- find enters under its target player (Search.under); the scenario
+  -- yavimaya-dryad-puts-its-forest-under-the-target-opponent is the proof. The
+  -- untapped arm's `under` is a fence: Parun.EffectLintSpec keeps it the
+  -- searcher.
+  SearchDestination.Battlefield -> putOntoBattlefield settle asOf under TapState.Untapped counters cardId
+  SearchDestination.BattlefieldTapped -> putOntoBattlefield settle asOf under TapState.Tapped counters cardId
   -- The reveal comes FIRST, in the card's own order, and CR 701.20b makes that an
   -- order rather than decoration: revealing does not move the card. The two lines
   -- do not commute -- swapped, CR 400.7 has already ceased `cardId` and the
@@ -5022,20 +5028,21 @@ attachFound settle asOf searcher host counters cardId = do
       Foldable.toList
         <$> Event.changeZoneAttaching settle (Just asOf) Set.empty cardId Zone.Battlefield LibraryPosition.defaultValue (Just seed) TapState.Untapped (Map.mapKeys EntryCounter.unconditional counters) (Just searcher) Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
 
--- Put a found card onto the battlefield, untapped or tapped as the card says.
+-- Put a found card onto the battlefield under `controller`, untapped or tapped
+-- as the card says.
 --
--- CR 110.2a: it enters under the SEARCHER, attachFound's reading -- Eternal
--- Dominion's "search target opponent's library ... put that card onto the
--- battlefield under your control". Parun.CastSpec's Eternal Dominion cases
--- prove it.
+-- CR 110.2a: putFound's controller is the SEARCHER unless Search.under names
+-- another, attachFound's reading -- Eternal Dominion's "search target
+-- opponent's library ... put that card onto the battlefield under your
+-- control". Parun.CastSpec's Eternal Dominion cases prove it.
 --
 -- The tap state rides the move rather than a write after it, for CR 603.2e's
 -- reason: this is the permanent ENTERING tapped, and an ability that triggers
 -- when a permanent "becomes tapped" doesn't trigger if it enters in that state.
 putOntoBattlefield :: Settle.Settle -> GameState.GameState -> PlayerId.PlayerId -> TapState.TapState -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
-putOntoBattlefield settle asOf searcher tapped counters cardId =
+putOntoBattlefield settle asOf controller tapped counters cardId =
   Foldable.toList
-    <$> Event.changeZoneAttaching settle (Just asOf) Set.empty cardId Zone.Battlefield LibraryPosition.defaultValue Nothing tapped (Map.mapKeys EntryCounter.unconditional counters) (Just searcher) Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
+    <$> Event.changeZoneAttaching settle (Just asOf) Set.empty cardId Zone.Battlefield LibraryPosition.defaultValue Nothing tapped (Map.mapKeys EntryCounter.unconditional counters) (Just controller) Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
 
 -- `arranger` puts the cards `cards` names back into a pile -- `holder`'s
 -- library, or their side deck of a kind -- in an order they state: at the
@@ -5181,8 +5188,9 @@ fatesealOne source n pid = do
 
 -- CR 701.30b: "Clash with an opponent" -- the controller chooses an opponent,
 -- and the two of them clash (CR 701.30c). Answers 1 where the CONTROLLER won the
--- clash and 0 otherwise, which is what the opcode binds at its slot; each
--- clashing player's outcome is recorded for a "whenever you clash" trigger.
+-- clash and 0 otherwise, which is what the opcode binds at its slot, beside the
+-- opponent chosen, Nothing where there was none; each clashing player's outcome
+-- is recorded for a "whenever you clash" trigger.
 --
 -- Every decision here is a player's, in this order: which opponent (the
 -- controller's, elided at one candidate by CR 102.2 and filtered rather than
@@ -5203,14 +5211,14 @@ fatesealOne source n pid = do
 -- An EMPTY library reveals nothing and so cannot win (CR 701.30d asks for a card
 -- that player revealed). CR 609.3 leaves the rest of the instruction to do what
 -- it can.
-clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game Natural.Type.Natural
+clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game (Natural.Type.Natural, Maybe PlayerId.PlayerId)
 clash resolving source controller = do
   gs <- State.get
   chosen <- Players.chooseOne controller source Nothing (Players.offer controller gs PlayerRelation.Opponent)
   case chosen of
     -- Every other seat has left (CR 104.2a): nobody to clash with, so rule
     -- 701.30b's instruction does nothing and nobody won.
-    Nothing -> pure 0
+    Nothing -> pure (0, Nothing)
     Just opponent -> do
       -- Re-read rather than reusing the state the opponent choice was made
       -- against: a prompt is the one place this function yields.
@@ -5267,7 +5275,7 @@ clash resolving source controller = do
         let wonIt = wonBy pid
         State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0))))
         Monad.when wonIt (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.WinClash pid))))
-      pure (if wonBy controller then 1 else 0)
+      pure (if wonBy controller then 1 else 0, Just opponent)
 
 -- CR 701.44a: one permanent's explore.
 --
@@ -5618,7 +5626,23 @@ gateSubject gate = foldr Cost.announcingFor (PaymentSubject.ForNeither ManaNarro
 gateAffordable :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> PayGate.PayGate -> GameState.GameState -> Bool
 gateAffordable resolving source controller legal payer gate gs =
   let (slots, options) = gateCostOf resolving source controller legal gate gs
-   in elem payer (Game.stillPlaying gs) && any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots (gateSubject gate) payer source cost gs) options
+   in elem payer (Game.stillPlaying gs) && any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots (gateSubject gate) payer source cost gs) (gateOptionsFor resolving source payer options gs)
+
+-- A gate's options as `payer` is offered them: the printed ones, then what a
+-- player effect lets them pay instead of the cost the keyword that triggered
+-- the resolving ability states -- Thick-Skinned Goblin's {0} for the echo cost
+-- (PlayerEffect.alternativeTriggerCosts). Its ruling lets the payer pay either
+-- or neither, and a payment of the {0} is still the echo cost paid
+-- (PayGate.marks, Shah of Naar Isle). A triggered ability alone: an activated
+-- keyword's cost is its activation cost (PlayerEffect.alternativeActivationCosts).
+-- Duplicates dropped, so Shah of Naar Isle's echo {0} and the Goblin's {0} are
+-- one option and no Prompt.ChooseCost is asked between them.
+gateOptionsFor :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword) -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
+gateOptionsFor resolving source payer options gs =
+  let alternatives = case thisAbilitySource resolving gs of
+        Just (Source.OfTrigger minted) -> foldMap (\stamp -> PlayerEffect.alternativeTriggerCosts payer source stamp gs) (TriggeredAbility.keyword (TriggeredAbilitySource.ability minted))
+        _ -> []
+   in ListUtils.nubOrd (NonEmpty.toList options <> alternatives)
 
 -- CR 101.2 / 118.12: whether this resolution, controlled by `controller`, may
 -- cause `payer` to pay `cost`: not where an effect says it can't cause them to
@@ -5647,7 +5671,7 @@ payGateAgreed :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> 
 payGateAgreed resolving source controller offer earlier payer gate slots owed options = do
   gs <- State.get
   let total cost = maybe cost (\x -> Cost.plus x cost) owed
-      payable = filter (\cost -> causablyPaid controller payer gs (total cost) && Cost.canPayReading slots (gateSubject gate) payer source (total cost) gs) (NonEmpty.toList options)
+      payable = filter (\cost -> causablyPaid controller payer gs (total cost) && Cost.canPayReading slots (gateSubject gate) payer source (total cost) gs) (gateOptionsFor resolving source payer options gs)
   if notElem payer (Game.stillPlaying gs)
     then pure Nothing
     else do

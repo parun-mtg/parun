@@ -1,0 +1,44 @@
+{
+  "description": "Magus of the Arena the opponent alice names picks only among creatures they control",
+  "note": "Three seats, so 'an opponent' and 'they control' come apart on an activated ability: alice aims her own slot at her Craw Wurm, and bob, the chooser she names, is offered his two creatures and not carol's lions, which the View Prompt check proves. Both are tapped and fight: the 6/4 Wurm kills bob's 3/3 Giant and takes 3.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "CCC",
+        "battlefield": [
+          {"card": "Magus of the Arena", "label": "magus", "ready": true},
+          {"card": "Craw Wurm", "label": "wurm"}
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {"card": "Grizzly Bears", "label": "bears"},
+          {"card": "Hill Giant", "label": "giant"}
+        ]
+      },
+      {
+        "name": "carol",
+        "battlefield": [
+          {"card": "Savannah Lions", "label": "lions"}
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseOpponent", "with": "bob"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$magus", "ability": 0, "targetsBySlot": {"mine": ["$wurm"]}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseTargets", "offer": {"source": "ability of $magus", "slots": [["theirs", [1, [["Creature", "$bears"], ["Creature", "$giant"]]]]]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseTargets", "with": [["theirs", [["Creature", "$giant"]]]]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Damage": {"object": "$wurm", "damage": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$wurm", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$bears", "tapped": false}}}
+  ]
+}

@@ -50,8 +50,10 @@
                 "targetSlots": {
                   "opponentsTarget": {
                     "chooser": {
-                      "type": "Relative",
-                      "value": "Opponent"
+                      "player": {
+                        "type": "Relative",
+                        "value": "Opponent"
+                      }
                     },
                     "pool": {
                       "type": "AnyTarget"
