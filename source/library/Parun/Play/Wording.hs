@@ -354,6 +354,7 @@ recalled view oid = case Map.lookup oid (objects view) of
         ObjectView.face = Nothing,
         ObjectView.foretellCostReduction = Nothing,
         ObjectView.ownEffects = Nothing,
+        ObjectView.printedPowerToughness = Nothing,
         ObjectView.merged = Seq.empty,
         ObjectView.beneathCopy = Nothing,
         ObjectView.ability = Nothing,
