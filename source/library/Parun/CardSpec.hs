@@ -1518,8 +1518,8 @@ payGateBound modal =
     )
 
 -- Does this cost EXILE a card it names? sacrificesAsCost's shape, for
--- Binding.exiledCard (Parun.Engine.Cost.payComponent's MoveThisFrom and
--- MoveCardsFromGraveyard arms, folded on by Activate, Cast
+-- Binding.exiledCard (Parun.Engine.Cost.payComponent's MoveThisFrom,
+-- MoveCardsFromGraveyard and MoveCardsFromHand arms, folded on by Activate, Cast
 -- and Resolve.Common.foldPaid), so CR 702.167a's "Return this card to the
 -- battlefield", Lamplight Phoenix's and Corpse Explosion's "the exiled card's
 -- power" are ordinary slot reads. Asked of both halves of the lint.
@@ -1528,6 +1528,7 @@ exilesCardAsCost =
   let isExile component = case component of
         CostComponent.MoveThisFrom move -> MoveThisFrom.destination move == CostDestination.Exile
         CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == CostDestination.Exile
+        CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.destination exile == CostDestination.Exile
         _ -> False
    in any isExile . Cost.Type.components
 

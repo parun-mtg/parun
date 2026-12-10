@@ -562,8 +562,9 @@ exiledPermanent = SlotName.MkSlotName (Text.pack "thatExiledPermanent")
 --
 -- Bound by Parun.Engine.Cost.payComponent's MoveThisFrom arm's exile, the
 -- component that exiles the object the cost is on, and by its
--- MoveCardsFromGraveyard arm's exile (CR 400.7j) -- Lamplight Phoenix's
--- "exile it" names the card its dies trigger's `became` found. A cost holding
+-- MoveCardsFromGraveyard and MoveCardsFromHand arms' exiles (CR 400.7j) --
+-- Lamplight Phoenix's "exile it" names the card its dies trigger's `became`
+-- found, Jhoira of the Ghitu's "the exiled card" the one from hand. A cost holding
 -- both binds both; Say Its Name does and reads neither. Left
 -- UNBOUND where nothing arrived in exile -- a replacement effect may have sent
 -- the object elsewhere, and a slot naming the object that did not arrive would

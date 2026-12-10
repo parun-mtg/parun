@@ -8731,8 +8731,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
           -- CR 608.2h: the permanents are gone by the time anything this cost paid
           -- for resolves, so an effect that reads one ("the sacrificed creature's
           -- power") needs a name for it. One of the components that bind a slot
-          -- -- TapPermanents and TapForTotalPower below, and the two exiling
-          -- components through `bindExiled`; every other returns bindsNothing.
+          -- -- TapPermanents and TapForTotalPower below, and the exiling
+          -- components through `bindExiled` and `bindFindable`, among others.
           --
           -- Bound under the id it had on the battlefield, which is the id
           -- Event.changeZone files its last known information under -- the graveyard
@@ -8982,7 +8982,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- One card is asked as Prompt.ChooseCardInHand, the arm above's prompt; more
   -- are asked at once as Prompt.ChooseExiles, ExilePermanents' elision and
   -- reject-not-repair posture, and exiled as ONE event (Event.changeZonesTogether),
-  -- MoveCardsFromGraveyard's reason.
+  -- MoveCardsFromGraveyard's reason, which BINDS what arrived under
+  -- Binding.exiledCard (CR 400.7j) as that arm does: Jhoira of the Ghitu's "the
+  -- exiled card". The scenarios under data/scenarios/cost named for her are the
+  -- proof.
   --
   -- Leashling's card goes on top of its owner's library (CR 400.3) instead, and
   -- links nothing. One card, which Parun.Codec.MoveCardsFromHand's fence keeps
@@ -9010,10 +9013,13 @@ payPayable perform moment paidFor slots pid oid component = case component of
           CostDestination.Exile -> do
             arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Exile)) (Set.toAscList chosen))
             linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
-          CostDestination.LibraryTop ->
+            State.gets (\after -> bindFindable Binding.exiledCard after (foldMap Foldable.toList arrived))
+          CostDestination.LibraryTop -> do
             Foldable.for_ chosen (\c -> Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty c Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty)
-          CostDestination.LibraryBottom -> Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Library)) (Set.toAscList chosen)))
-        pure bindsNothing
+            pure bindsNothing
+          CostDestination.LibraryBottom -> do
+            Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Library)) (Set.toAscList chosen)))
+            pure bindsNothing
       else pure Payment.Unpaid
   -- CR 701.20a's reveal as a cost, the arm above's pool and prompt with no zone
   -- change at the end of it (CR 701.20b): the candidates are re-read HERE so an
