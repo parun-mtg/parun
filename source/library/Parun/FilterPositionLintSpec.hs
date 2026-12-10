@@ -3499,6 +3499,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Steel of the Godhead", 2), -- Edge of the Divinity's wording
         ("Oppressive Rays", 1), -- a printed player ability's own effect (Parun.PlayerEffectSpec)
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
+        ("Pariah's Shield", 1), -- Pariah's wording on an Equipment (CR 301.5a)
         ("With Great Power . . .", 1), -- Pariah's wording
         ("Animate Dead", 1), -- the ObjectRef of its return
         ("Parasitic Implant", 1), -- the ObjectRef of its sacrifice

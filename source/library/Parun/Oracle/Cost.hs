@@ -334,6 +334,8 @@ articled one = case Text.Extra.splitOn (' ' :| "or ") one of
 payment :: Text.Text -> (k -> [Text.Text]) -> Cost.Cost k -> [(Text.Text, Text.Text)]
 payment self named c = case (Cost.mana c, Cost.components c) of
   (Just m, []) -> [(Text.pack "pay " <> manaCost m, Text.pack "pays " <> manaCost m)]
+  -- "Discard your hand" is "discards their hand" for a third person (Perplex).
+  (mana, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing)]) | maybe True (null . ManaCost.unwrap) mana -> [(Text.pack "discard your hand", Text.pack "discards their hand")]
   (mana, [one]) | maybe True (null . ManaCost.unwrap) mana -> do
     text <- component self named one
     Monad.guard (maybe False (Char.isAlpha . fst) (Text.uncons text))
