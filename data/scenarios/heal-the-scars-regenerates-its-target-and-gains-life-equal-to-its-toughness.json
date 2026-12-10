@@ -1,12 +1,8 @@
 {
-  "description": "CR 701.19a, 119.3: Heal the Scars regenerates target creature and its caster gains life equal to that creature's toughness",
-  "note": "The 3/5 Ironroot Treefolk gives 5 life, not its power 3, and the Bears' 2 is not read; the shield then taps it through Murder.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Ironroot Treefolk",
@@ -45,6 +41,16 @@
             "label": "f4"
           }
         ],
+        "hand": [
+          {
+            "card": "Heal the Scars",
+            "label": "heal"
+          },
+          {
+            "card": "Murder",
+            "label": "murder"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -65,20 +71,10 @@
             "card": "Island"
           }
         ],
-        "hand": [
-          {
-            "card": "Heal the Scars",
-            "label": "heal"
-          },
-          {
-            "card": "Murder",
-            "label": "murder"
-          }
-        ],
-        "life": 20
+        "life": 20,
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [],
         "library": [
           {
@@ -99,106 +95,110 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 701.19a, 119.3: Heal the Scars regenerates target creature and its caster gains life equal to that creature's toughness",
+  "note": "The 3/5 Ironroot Treefolk gives 5 life, not its power 3, and the Bears' 2 is not read; the shield then taps it through Murder.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$heal",
-          "targets": [
-            "$tree"
-          ],
           "mana": [
             "$f1",
             "$f2",
             "$f3",
             "$f4",
             null
-          ]
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": "Pass"
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "Life": {
-          "player": "alice",
-          "life": 25
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "Life": {
-          "player": "bob",
-          "life": 20
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": {
-        "Cast": {
-          "object": "$murder",
+          ],
+          "object": "$heal",
           "targets": [
             "$tree"
-          ],
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 25,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
           "mana": [
             "$s1",
             "$s2",
             "$s3"
+          ],
+          "object": "$murder",
+          "targets": [
+            "$tree"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Ironroot Treefolk",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Tapped": {
           "object": "$tree",
           "tapped": true
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

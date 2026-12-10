@@ -1,12 +1,8 @@
 {
-  "description": "CR 603.6a, 701.23a, 701.20a, 701.24a: Treefolk Harbinger's entering trigger may search its controller's library for a Treefolk or Forest card, reveal it, then shuffle and put that card on top",
-  "note": "Two Harbingers search a library of Island, Llanowar Elves, Grizzly Bears, Forest and Redwood Treefolk: the first refuses the Island and the Elves and finds the Treefolk, the second refuses the Island and the Bears and finds the Forest; each ends on top and is shown to bob.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Forest",
@@ -48,10 +44,10 @@
             "card": "Redwood Treefolk",
             "label": "tree"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -65,49 +61,51 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 603.6a, 701.23a, 701.20a, 701.24a: Treefolk Harbinger's entering trigger may search its controller's library for a Treefolk or Forest card, reveal it, then shuffle and put that card on top",
+  "note": "Two Harbingers search a library of Island, Llanowar Elves, Grizzly Bears, Forest and Redwood Treefolk: the first refuses the Island and the Elves and finds the Treefolk, the second refuses the Island and the Bears and finds the Forest; each ends on top and is shown to bob.",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$th1",
           "mana": [
             "$g1",
             null
-          ]
+          ],
+          "object": "$th1"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "ChooseOptional": "Exercises"
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "refuse": {
         "Answer": {
           "prompt": "Search",
@@ -115,12 +113,12 @@
             "$isl"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "refuse": {
         "Answer": {
           "prompt": "Search",
@@ -128,12 +126,11 @@
             "$elf"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Answer": {
           "prompt": "Search",
@@ -141,12 +138,12 @@
             "$tree"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -157,64 +154,65 @@
             "$bear"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Library",
           "is": [
             "Redwood Treefolk",
             "Island#5",
             "Forest#3",
             "Llanowar Elves",
             "Grizzly Bears"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Cast": {
-          "object": "$th2",
           "mana": [
             "$g2"
-          ]
+          ],
+          "object": "$th2"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "ChooseOptional": "Exercises"
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "refuse": {
         "Answer": {
           "prompt": "Search",
@@ -222,12 +220,12 @@
             "Island#5"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "refuse": {
         "Answer": {
           "prompt": "Search",
@@ -235,12 +233,11 @@
             "Grizzly Bears"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Answer": {
           "prompt": "Search",
@@ -248,12 +245,12 @@
             "Forest#3"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -264,41 +261,44 @@
             "Grizzly Bears"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Library",
           "is": [
             "Forest#3",
             "Redwood Treefolk",
             "Island#5",
             "Llanowar Elves",
             "Grizzly Bears"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
-          "of": "Witnessed",
-          "player": "bob",
           "is": [
             "Redwood Treefolk",
             "Forest"
-          ]
+          ],
+          "of": "Witnessed",
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

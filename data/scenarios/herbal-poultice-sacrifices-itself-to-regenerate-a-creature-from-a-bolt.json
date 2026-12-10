@@ -1,12 +1,8 @@
 {
-  "description": "CR 701.21a, 701.19a: Herbal Poultice's {3}, sacrifice it regenerates target creature, so lethal damage taps the creature and removes the damage instead",
-  "note": "The Poultice goes to the graveyard as its cost; the shielded Grizzly Bears survive Lightning Bolt tapped and undamaged.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Herbal Poultice",
@@ -19,6 +15,12 @@
           {
             "card": "Mountain",
             "label": "m1"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
           }
         ],
         "library": [
@@ -41,16 +43,10 @@
             "card": "Island"
           }
         ],
-        "hand": [
-          {
-            "card": "Lightning Bolt",
-            "label": "bolt"
-          }
-        ],
-        "manaPool": "CCC"
+        "manaPool": "CCC",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Hill Giant",
@@ -76,102 +72,106 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 701.21a, 701.19a: Herbal Poultice's {3}, sacrifice it regenerates target creature, so lethal damage taps the creature and removes the damage instead",
+  "note": "The Poultice goes to the graveyard as its cost; the shielded Grizzly Bears survive Lightning Bolt tapped and undamaged.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
+          "mana": [
+            null
+          ],
           "object": "$poultice",
           "targets": [
             "$bears"
-          ],
-          "mana": [
-            null
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Graveyard",
           "card": "Herbal Poultice",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
+          "mana": [
+            "$m1"
+          ],
           "object": "$bolt",
           "targets": [
             "$bears"
-          ],
-          "mana": [
-            "$m1"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Battlefield",
           "card": "Grizzly Bears",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Tapped": {
           "object": "$bears",
           "tapped": true
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$bears",
-          "damage": 0
+          "damage": 0,
+          "object": "$bears"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
