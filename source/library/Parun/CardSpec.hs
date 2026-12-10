@@ -443,6 +443,7 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.PermanentsDealDamageToPlayer as PermanentsDealDamageToPlayer
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
@@ -7479,7 +7480,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     module_ <- S.printingOf s registry "Animation Module"
     puppet <- S.printingOf s registry "Dramatist's Puppet"
     broker <- S.printingOf s registry "Powerful Broker"
-    let widen mode = mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.pool = Pool.PermanentsAndPlayers}) (Mode.targetSlots mode)}
+    let widen mode = mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.pool = Pool.PermanentsAnd PermanentPartner.Players}) (Mode.targetSlots mode)}
         widenModal modal = modal {Modal.modes = fmap widen (Modal.modes modal)}
         widened face =
           face

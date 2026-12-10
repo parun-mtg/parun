@@ -4041,7 +4041,7 @@ poolSlot pool = case pool of
   Pool.SpellsAndPermanents -> Map.empty
   Pool.SpellsAndAbilities -> Map.empty
   Pool.PlayersAndPlaneswalkers -> Map.empty
-  Pool.PermanentsAndPlayers -> Map.empty
+  Pool.PermanentsAnd _ -> Map.empty
   Pool.CardsInGraveyard scope -> case scope of
     ZoneScope.Scoped _ -> Map.empty
     ZoneScope.InSlot slot -> oneSlot slot
