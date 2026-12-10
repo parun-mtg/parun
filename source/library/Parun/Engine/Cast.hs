@@ -1330,36 +1330,13 @@ stampBoughtBack sid gs =
         Map.adjust (\o -> o {Object.boughtBack = True}) sid (GameState.objects gs)
     }
 
--- CR 702.103b: "as a spell cast bestowed is put onto the stack, it becomes an
--- Aura enchantment and gains enchant creature". The designation the projection
--- mints those three modifications from (Projection.bestowGathered), stamped
--- HERE -- the moment the announcement CR 601.2b settles on the bestow candidate,
--- which is the earliest point anything knows -- and read from CR 601.2c's target
--- choice one step below onward.
---
--- The rule says "as [it] is put onto the stack", one step earlier than this
--- (CR 601.2a). Nothing can observe the difference: every rule that asks whether
--- the spell is an Aura -- CR 601.2c's targets, CR 608.2b's re-check, CR 608.3c's
--- move -- is asked after CR 601.2b, and a proposal that rewinds takes the stamp
--- back with the spell (`reject` restores the pre-move state).
---
--- An idempotent write of a field no layer computes, stampPaidCosts' shape, and one
--- direction only: rule 702.103a's choice is available while casting and never
--- after, so nothing here can set it back.
-stampBestowed :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-stampBestowed sid gs =
-  gs
-    { GameState.objects =
-        Map.adjust (\o -> o {Object.bestowed = True}) sid (GameState.objects gs)
-    }
-
 -- CR 719.3: "as a player casts a prototype card, the player chooses whether they
 -- cast the card normally or cast it as a prototyped spell". The record of that
 -- choice, stamped at the moment CR 601.2b settles on the candidate rule 702.160a
 -- offers, and read back by Parun.Engine.Projection.View.withPrototype, which
 -- swaps CR 719.3b's alternative cost, box and colours in.
 --
--- stampBestowed's shape above in every respect: an idempotent write of a field no
+-- Game.stampBestowed's shape in every respect: an idempotent write of a field no
 -- layer computes, one direction only, rule 719.3's choice being available while
 -- casting and never after.
 stampPrototyped :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -1457,7 +1434,7 @@ exileLinkLeaving oid before
 -- onto the card before the move, for the gate; this is the write CR 601.2f's
 -- pricing and every later reader see (Filter.WasCastFrom).
 --
--- stampBestowed's shape above: an idempotent write of a field no layer computes.
+-- Game.stampBestowed's shape: an idempotent write of a field no layer computes.
 -- Nothing means the id was unknown before the move, and a cast whose origin
 -- nothing recorded taxes and discounts nobody.
 stampCastFrom :: ObjectId.ObjectId -> Maybe Zone.Zone -> GameState.GameState -> GameState.GameState
@@ -1499,7 +1476,7 @@ stampForetold sid foretold gs =
 -- 601.2c's target choice, at CR 608.2b's re-check and at CR 702.140b/702.140c's
 -- fork in Parun.Engine.Stack.
 --
--- stampBestowed's shape above in every respect: an idempotent write of a field
+-- Game.stampBestowed's shape in every respect: an idempotent write of a field
 -- no layer computes, one direction only, rule 702.140a's choice being available
 -- while casting and never after.
 stampMutating :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -1558,7 +1535,7 @@ proposedFor pid oid castFor gs = proposedUnder (Cost.permissionKeywords pid oid 
 -- the stack, which no longer carries that permission (CR 400.7).
 proposedUnder :: [Keyword.Type.Keyword] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> GameState.GameState
 proposedUnder held pid oid castFor gs =
-  let bestowedGs = if castBestowed castFor then stampBestowed oid gs else gs
+  let bestowedGs = if castBestowed castFor then Game.stampBestowed oid gs else gs
       -- CR 702.140a's stamp joins the fold for the TARGET gate rather than for a
       -- characteristic: `targetable` reads it to decide whether rule 702.140a's
       -- target can be chosen at all, which CR 601.2e would otherwise take the
@@ -4820,7 +4797,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- own last sentence demands ("its controller must choose a legal
               -- target for that spell as defined by its enchant creature ability
               -- and rule 601.2c").
-              Monad.when (castBestowed castFor) (State.modify' (stampBestowed sid))
+              Monad.when (castBestowed castFor) (State.modify' (Game.stampBestowed sid))
               -- CR 719.3b: the announcement has settled on the prototype
               -- candidate, so the spell has only its alternative mana cost,
               -- power and toughness -- and, rule 719.3b's second sentence, the

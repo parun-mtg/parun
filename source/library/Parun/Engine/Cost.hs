@@ -594,12 +594,17 @@ withOffering onStack pid oid gs candidate =
 -- prototype candidate its prototype cost's colour, so Defiler of Dreams offers
 -- its life to a prototyped Hulking Metamorph (the scenario
 -- defiler-of-dreams-offers-2-life-to-a-prototyped-hulking-metamorph proves it).
--- Bestow and mutate keep the spell's colour and permanence, and a face-down or
--- half cast is stamped before pricing (Parun.Engine.Cast.asProposed).
+-- CR 702.103b makes the bestow candidate an Aura enchantment spell, never also
+-- a creature spell (Boon Satyr's ruling), so Chorus of the Conclave offers a
+-- bestowed Boon Satyr nothing (the scenario
+-- chorus-of-the-conclave-offers-nothing-to-a-bestowed-boon-satyr proves it).
+-- Mutate keeps it a creature spell (CR 702.140a), and a face-down or half cast
+-- is stamped before pricing (Parun.Engine.Cast.asProposed).
 withOptionalAdditions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
 withOptionalAdditions pid oid gs candidate =
   let board = case CandidateCost.keyword candidate of
         Just (Keyword.Type.Prototype _) -> Maybe.fromMaybe gs (Maybe.listToMaybe (PlayerEffect.prototypedReading (Projection.project oid gs) oid gs))
+        Just (Keyword.Type.Bestow _) -> Game.stampBestowed oid gs
         _ -> gs
       paying sofar (addition, reduction) =
         sofar
