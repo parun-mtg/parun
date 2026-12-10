@@ -478,5 +478,9 @@
   "SHM": {
     "name": "Shadowmoor",
     "releaseDate": "2008-05-02"
+  },
+  "MOR": {
+    "name": "Morningtide",
+    "releaseDate": "2008-02-01"
   }
 }
