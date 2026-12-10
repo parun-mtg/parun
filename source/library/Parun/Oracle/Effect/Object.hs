@@ -375,7 +375,16 @@ moved context m
       phrase <- case MoveToZone.zone m of
         Zone.Hand | plain -> do
           zone <- owner graveyard number (Text.pack "hand")
-          [Text.pack "return " <> what <> Text.pack " to " <> zone]
+          let everyGraveyard = case ref of
+                ObjectRef.EachCardInGraveyard e -> EachCardInGraveyard.graveyards e == ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)
+                _ -> False
+              graveyards = Text.pack " from graveyards"
+              -- "Each player returns all creature cards from their graveyard to their hand" (Empty the Catacombs).
+              eachPlayer :: [Text.Text]
+              eachPlayer = do
+                Monad.guard (everyGraveyard && Text.isSuffixOf graveyards what)
+                pure (Text.pack "each player returns " <> Text.replace graveyards (Text.pack " from their graveyard") what <> Text.pack " to their hand")
+          Text.pack "return " <> what <> Text.pack " to " <> zone : eachPlayer
         Zone.Battlefield
           | yours,
             plain || riders == EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped} ->
