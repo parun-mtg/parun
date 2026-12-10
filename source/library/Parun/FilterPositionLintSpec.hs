@@ -3553,6 +3553,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Freed from the Real", 2), -- an activated tap and untap
         ("Instill Energy", 1), -- an activated untap
         ("Burden of Guilt", 1), -- an activated tap
+        ("Pooling Venom", 1), -- an activated destroy of its host
         ("Call to the Kindred", 1), -- its upkeep put's filter, a Shares anchor
         ("Infinite Reflection", 1), -- a CR 707.5 copy entry, read as Pariah's is
         ("Mirrormind Crown", 1), -- a CR 614.1a token row's copied permanent, read as Pariah's is
