@@ -1,0 +1,159 @@
+{
+ "description": "CR 702.34a: Momentary Blink cast from the graveyard for its flashback cost blinks the creature, then is exiled",
+ "note": "Alice pays {3}{U} from her pool. Her Grizzly Bears makes the target a real choice.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Elvish Visionary",
+      "label": "visionary"
+     },
+     {
+      "card": "Island",
+      "label": "l0"
+     },
+     {
+      "card": "Island",
+      "label": "l1"
+     },
+     {
+      "card": "Island",
+      "label": "l2"
+     },
+     {
+      "card": "Island",
+      "label": "l3"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Momentary Blink",
+      "label": "blink"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$blink",
+     "targets": [
+      "$visionary"
+     ],
+     "mana": [
+      "$l0",
+      "$l1",
+      "$l2",
+      "$l3"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Island",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Exile",
+     "card": "Momentary Blink",
+     "count": 1
+    }
+   }
+  }
+ ]
+}
