@@ -5180,8 +5180,8 @@ fatesealOne source n pid = do
 
 -- CR 701.30b: "Clash with an opponent" -- the controller chooses an opponent,
 -- and the two of them clash (CR 701.30c). Answers 1 where the CONTROLLER won the
--- clash and 0 otherwise, which is what the opcode binds at its slot; rule 701.30
--- gives the other clashing player nothing to read.
+-- clash and 0 otherwise, which is what the opcode binds at its slot; each
+-- clashing player's outcome is recorded for a "whenever you clash" trigger.
 --
 -- Every decision here is a player's, in this order: which opponent (the
 -- controller's, elided at one candidate by CR 102.2 and filtered rather than
@@ -5230,10 +5230,9 @@ clash resolving source controller = do
           -- id here coming out of a library.
           manaValueOf oid = Maybe.fromMaybe 0 (Filter.manaValue (Projection.viewOfObject oid shown))
           valued = fmap (Bifunctor.second manaValueOf) revealed
-          others = fmap snd (filter (\(pid, _) -> pid /= controller) valued)
-          won = case lookup controller valued of
+          wonBy who = case lookup who valued of
             Nothing -> False
-            Just value -> all (value >) others
+            Just value -> all ((value >) . snd) (filter ((/= who) . fst) valued)
       decisions <- case revealed of
         [] -> pure Seq.empty
         first : rest -> do
@@ -5259,7 +5258,14 @@ clash resolving source controller = do
           moving <- State.get
           let whole = Game.zoneMembers Zone.Library pid moving
           State.modify' (Event.reorderLibrary pid [top] (filter (/= top) whole <> [top]))
-      pure (if won then 1 else 0)
+      -- CR 701.30b: each of them clashed, an empty library included. Recorded
+      -- after the moves: a "whenever you clash" ability "triggers after the
+      -- clash ends" (Entangling Trap's reminder text).
+      Monad.forM_ clashers $ \pid -> do
+        let wonIt = wonBy pid
+        State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0))))
+        Monad.when wonIt (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.WinClash pid))))
+      pure (if wonBy controller then 1 else 0)
 
 -- CR 701.44a: one permanent's explore.
 --

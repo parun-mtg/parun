@@ -873,6 +873,8 @@ playerActed naming reader pid action =
         PlayerAction.Discover -> does "discovers"
         PlayerAction.ScryToBottom -> does "puts scried cards on the bottom"
         PlayerAction.Investigate -> does "investigates"
+        PlayerAction.Clash -> does "clashes"
+        PlayerAction.WinClash -> does "wins the clash"
 
 -- | The objects whose arrival another witnessed entry already tells: a spell
 -- cast, a land played, a card discarded or milled. Only the move that made
