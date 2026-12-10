@@ -19,7 +19,7 @@ on:
         type: boolean
 env:
   # The version of the flake's integer-native GHC.
-  GHC: 9.10.3
+  GHC: 9.12.4
 jobs:
   # The integer-native GHC bindist the flake's ghc-int-native-nix pin records,
   # installed without Nix (whose builds load libraries from /nix/store),
@@ -44,7 +44,7 @@ jobs:
           rev=$(jq --raw-output '.nodes."ghc-int-native-nix".locked.rev' flake.lock)
           source=$(curl --fail --location --silent --show-error \
             "https://raw.githubusercontent.com/tfausak/ghc-int-native-nix/$rev/sources.json" \
-            | jq '."ghc-darwin-native-9.10"."aarch64-darwin"')
+            | jq '."ghc-darwin-native-9.12"."aarch64-darwin"')
           test "$(jq --raw-output .version <<< "$source")" = "$GHC"
           cd "$RUNNER_TEMP"
           curl --fail --location --silent --show-error --output ghc.tar.xz \

@@ -65,7 +65,9 @@ to agents as written. What it doesn't say:
   selects without running it); repeat `-p` to run the tests matching any.
 
 - Find performance work with `--profiling-detail=late` (`-fprof-late`), in its
-  own `--builddir`: `toplevel-functions` blocks inlining and inflates small hot
+  own `--builddir`, and a GHC with profiling libraries, which the flake's lack:
+  nixpkgs' `haskell.compiler.native-bignum.ghc9124`, passed by `-w`.
+  `toplevel-functions` blocks inlining and inflates small hot
   functions, and even `late` overstates some. Time a fix on an optimized,
   unprofiled build. A fix that is neutral there still ships: clearing a
   hotspot from the profile reveals the next.
