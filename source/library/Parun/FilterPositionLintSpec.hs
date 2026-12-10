@@ -3834,6 +3834,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Flowstone Embrace", 1), -- Armor of Faith's activated pump
         ("Quiet Disrepair", 1), -- Artificer's Hex's upkeep destruction, as one mode
         ("Second Wind", 2), -- Instill Energy's activated untap, and a tap beside it
+        ("Mantle of Leadership", 1), -- an entering trigger pumping its host, Ephara's Enlightenment's position
         ("Spellweaver Volute", 2) -- its exile and the other card its re-attach chooses
       ]
     -- The rejected side, which the sweep above cannot show while the pool has no
