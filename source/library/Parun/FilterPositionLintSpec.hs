@@ -524,6 +524,32 @@ matchingIntoItselves value = case value of
   Value.Boolean _ -> []
   Value.Number _ -> []
 
+-- Every encoded cost change whose `matching` reads the spell's targets
+-- (Parun.Engine.Filter's atoms over a view's `targets`, `targetViews` or
+-- `targetCount`): Parun.Engine.Cast's gate prices a cast before
+-- CR 601.2c and searches the aimings only for a change reading them through
+-- `whichTargets` or `perTarget` (Parun.Engine.PlayerEffect.spellCostReadsTargets).
+targetBlindCostChanges :: Value.Value -> [Value.Value]
+targetBlindCostChanges value = case value of
+  Value.Object o ->
+    let pairs = Object.unwrap o
+        named k p = String.unwrap (Pair.name p) == Text.pack k
+        readsTargets v = any (\tag -> jsonAtoms (Text.pack tag) v > 0) ["TargetsSource", "TargetsOnlyOne", "HasSingleTarget", "TargetsMatching", "TargetsPlayer"]
+        blind v = case v of
+          Value.Object inner -> any (\p -> named "matching" p && readsTargets (Pair.value p)) (Object.unwrap inner)
+          _ -> False
+        here = do
+          Monad.guard (any (\p -> named "type" p && Pair.value p == Value.String (String.MkString (Text.pack "ModifyCost"))) pairs)
+          p <- pairs
+          Monad.guard (named "value" p && blind (Pair.value p))
+          pure value
+     in here <> concatMap (targetBlindCostChanges . Pair.value) pairs
+  Value.Array a -> concatMap targetBlindCostChanges (Array.unwrap a)
+  Value.String _ -> []
+  Value.Null _ -> []
+  Value.Boolean _ -> []
+  Value.Number _ -> []
+
 -- Every encoded rule permission's `against` carrying a "permanents" key.
 filteredWaivers :: Value.Value -> [Value.Value]
 filteredWaivers value = case value of
@@ -4833,6 +4859,21 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> ta
         planted = (S.combinedFace cult) {Face.triggeredAbilities = fmap intoItself (Face.triggeredAbilities (S.combinedFace cult))}
     Spec.assertEqWith s "a planted Matching into itself is seen" (length (found planted)) 1
+  -- CR 601.2c / 601.2f: "spells that target this" is written `whichTargets`,
+  -- which the cast gate searches the aimings for; the same words as a
+  -- `matching` atom read targets no gate-time spell has.
+  Spec.it s "CR 601.2f no card reads a spell's targets in a cost change's matching" $ do
+    ouphe <- S.printingOf s registry "Spellwild Ouphe"
+    let found = targetBlindCostChanges . CardSpec.encodeFace
+        offenders = fmap fst (filter (not . all (null . targetBlindCostChanges . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "no card reads them there" (fmap (S.nameOf . Printing.card) offenders) []
+    let face = S.combinedFace ouphe
+        blind ability = case PlayerStaticAbility.effect ability of
+          PlayerEffect.ModifyCost modifier -> ability {PlayerStaticAbility.effect = PlayerEffect.ModifyCost modifier {CostModifier.matching = Filter.Type.TargetsSource, CostModifier.whichTargets = Nothing}}
+          _ -> ability
+        planted = face {Face.playerAbilities = fmap blind (Face.playerAbilities face)}
+    Spec.assertEqWith s "the control: Spellwild Ouphe as printed is accepted" (length (found face)) 0
+    Spec.assertEqWith s "a planted TargetsSource matching is seen" (length (found planted)) 1
   -- Parun.Types.ChooseNumber's selection at random reads a bound and no
   -- chooser: every random number printed ranges from 0 to a stated most, and
   -- nobody chooses it.

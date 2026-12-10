@@ -196,8 +196,8 @@ data Filter keyword
     -- being meaningless (#199).
     IsObject ObjectId.ObjectId
   | -- | CR 115.1: the candidate, a stack object, has the evaluation's source
-    -- among its CR 601.2c targets (Terror of the Peaks' "spells ... that target
-    -- this creature"); IsSource's posture, vacuously False off the stack.
+    -- among its CR 601.2c targets (heroic's "a spell that targets this
+    -- creature"); IsSource's posture, vacuously False off the stack.
     TargetsSource
   | -- | CR 115.1 / 601.2c narrowed by "only": the candidate, a stack object,
     -- targets exactly one thing, however many "target" words chose it, and this
