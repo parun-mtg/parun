@@ -11,7 +11,7 @@
         }
       ],
       "name": "Gamble",
-      "oracleText": "x",
+      "oracleText": "Search your library for a card, put that card into your hand, discard a card at random, then shuffle.",
       "spell": {
         "modes": [
           {

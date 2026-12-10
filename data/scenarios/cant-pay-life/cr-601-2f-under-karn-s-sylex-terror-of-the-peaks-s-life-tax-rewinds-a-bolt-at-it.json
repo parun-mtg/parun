@@ -46,7 +46,7 @@
       }
     }
   ],
-  "note": "The tax joins the total cost after the castability gate (CR 601.2f), so the payment refuses it (CR 601.2h): the Bolt at the Dragon is rewound with alice's life untouched, and the same Bolt at the Piker is cast.",
+  "note": "The gate offers the Bolt for an aiming it can pay, at the Piker; at the Dragon the tax joins the total cost (CR 601.2f) and Karn's Sylex forbids paying it, so the payment refuses it (CR 601.2h): the Bolt at the Dragon is rewound with alice's life untouched, and the same Bolt at the Piker is cast.",
   "timeline": [
     {
       "player": "alice",

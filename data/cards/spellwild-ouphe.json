@@ -15,7 +15,7 @@
         }
       ],
       "name": "Spellwild Ouphe",
-      "oracleText": "x",
+      "oracleText": "Spells that target this creature cost {2} less to cast.",
       "playerAbilities": [
         {
           "effect": {
