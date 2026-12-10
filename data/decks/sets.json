@@ -486,5 +486,9 @@
   "LRW": {
     "name": "Lorwyn",
     "releaseDate": "2007-10-12"
+  },
+  "RAV": {
+    "name": "Ravnica: City of Guilds",
+    "releaseDate": "2005-10-07"
   }
 }
