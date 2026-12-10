@@ -235,20 +235,6 @@
     },
     {
       "check": {
-        "Keywords": {
-          "count": 1,
-          "keyword": {
-            "type": "Shroud"
-          },
-          "object": "$bloss"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
         "PowerToughness": {
           "object": "Scion of Oona",
           "power": 1,

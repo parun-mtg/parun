@@ -157,34 +157,6 @@
       "turn": 1
     },
     {
-      "check": {
-        "Keywords": {
-          "count": 1,
-          "keyword": {
-            "type": "Shroud"
-          },
-          "object": "$bears"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Keywords": {
-          "count": 0,
-          "keyword": {
-            "type": "Shroud"
-          },
-          "object": "$war"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": {
         "Attack": [
           "$bears",

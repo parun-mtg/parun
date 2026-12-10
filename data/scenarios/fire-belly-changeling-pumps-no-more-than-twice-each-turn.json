@@ -70,7 +70,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 602.5b: Fire-Belly Changeling's {R}: +1/+0 until end of turn can be activated no more than twice each turn",
+  "description": "CR 602.5, 602.5b: Fire-Belly Changeling's {R}: +1/+0 until end of turn can be activated no more than twice each turn",
   "note": "After two activations the 1/1 is 3/1, and a third, with a Mountain still untapped to pay it, is refused.",
   "timeline": [
     {
