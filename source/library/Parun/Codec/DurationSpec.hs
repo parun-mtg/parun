@@ -30,6 +30,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.UntilPaid as UntilPaid
+import qualified Parun.Types.WhileLimit as WhileLimit
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Duration" $ do
@@ -126,8 +127,15 @@ spec s = Spec.describe s "Parun.Codec.Duration" $ do
     Common.assertCodec
       s
       Duration.codec
-      (Duration.ForAsLongAs (Condition.Compares (Compares.MkCompares (Quantity.Literal 0) Comparison.Exactly (Quantity.Literal 0))))
+      (Duration.ForAsLongAs (Condition.Compares (Compares.MkCompares (Quantity.Literal 0) Comparison.Exactly (Quantity.Literal 0))) WhileLimit.Unlimited)
       " {\"type\":\"ForAsLongAs\",\"value\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
+  -- CR 611.2b / 514.2: until end of turn as well (Temporal Aperture).
+  Spec.it s "UntilEndOfTurnForAsLongAs carries its condition" $
+    Common.assertCodec
+      s
+      Duration.codec
+      (Duration.ForAsLongAs (Condition.Compares (Compares.MkCompares (Quantity.Literal 0) Comparison.Exactly (Quantity.Literal 0))) WhileLimit.UntilEndOfTurn)
+      " {\"type\":\"UntilEndOfTurnForAsLongAs\",\"value\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
   -- CR 500.5a: until end of combat.
   Spec.it s "UntilEndOfCombat" $
     Common.assertCodec

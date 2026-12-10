@@ -2945,7 +2945,7 @@ durationChildren c duration = case duration of
   Duration.DuringYourNextTurn -> pure duration
   Duration.DuringThatExtraTurn -> pure duration
   Duration.DuringThatCombatPhase -> pure duration
-  Duration.ForAsLongAs condition -> Duration.ForAsLongAs <$> durationCondition c condition
+  Duration.ForAsLongAs condition limit -> (\x -> Duration.ForAsLongAs x limit) <$> durationCondition c condition
   Duration.UntilEndOfCombat -> pure duration
   Duration.UntilEndOfCombatOnYourNextTurn -> pure duration
   Duration.UntilPaid (UntilPaid.MkUntilPaid payer cost) -> fmap Duration.UntilPaid (UntilPaid.MkUntilPaid <$> durationPlayer c payer <*> durationCost c cost)
@@ -3557,7 +3557,7 @@ expiryChildren c expiry = case expiry of
   Expiry.AtCleanup -> pure expiry
   Expiry.Never -> pure expiry
   Expiry.Perpetual -> pure expiry
-  Expiry.While (While.MkWhile you condition unbegun) -> fmap Expiry.While (While.MkWhile you <$> storedCondition c condition <*> traverse (storedObject c) unbegun)
+  Expiry.While (While.MkWhile you condition unbegun limit) -> fmap Expiry.While (While.MkWhile you <$> storedCondition c condition <*> traverse (storedObject c) unbegun <*> pure limit)
   Expiry.AtTurnOf _whose -> pure expiry
   Expiry.AtStepOf _stepOfSeats -> pure expiry
   Expiry.AtStepOfControllerOf (StepOfControllerOf.MkStepOfControllerOf phase whose) -> fmap Expiry.AtStepOfControllerOf (StepOfControllerOf.MkStepOfControllerOf phase <$> storedObject c whose)

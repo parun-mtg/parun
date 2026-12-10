@@ -117,6 +117,7 @@ import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.While as While
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -391,7 +392,7 @@ whileEffect src target you gs =
         ContinuousEffect.MkContinuousEffect
           { ContinuousEffect.source = src,
             ContinuousEffect.timestamp = ts,
-            ContinuousEffect.expiry = Expiry.Type.While (While.MkWhile you S.youControlSource Nothing),
+            ContinuousEffect.expiry = Expiry.Type.While (While.MkWhile you S.youControlSource Nothing WhileLimit.Unlimited),
             ContinuousEffect.modification = Modification.SetController you,
             ContinuousEffect.affected = Affected.TheseObjects (Set.singleton target)
           }
@@ -440,7 +441,7 @@ conditionalSpec s registry = Spec.describe s "Conditional" $ do
     Spec.assertEqWith
       s
       "never starts"
-      (Expiry.arm Nothing Map.empty S.alice srcId (Duration.ForAsLongAs S.youControlSource) gone)
+      (Expiry.arm Nothing Map.empty S.alice srcId (Duration.ForAsLongAs S.youControlSource WhileLimit.Unlimited) gone)
       Nothing
   Spec.it s "CR 611.2b arm returns a While when the condition holds now" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -449,8 +450,8 @@ conditionalSpec s registry = Spec.describe s "Conditional" $ do
     Spec.assertEqWith
       s
       "starts"
-      (Expiry.arm Nothing Map.empty S.alice srcId (Duration.ForAsLongAs S.youControlSource) gs)
-      (Just (Expiry.Type.While (While.MkWhile S.alice S.youControlSource Nothing)))
+      (Expiry.arm Nothing Map.empty S.alice srcId (Duration.ForAsLongAs S.youControlSource WhileLimit.Unlimited) gs)
+      (Just (Expiry.Type.While (While.MkWhile S.alice S.youControlSource Nothing WhileLimit.Unlimited)))
   Spec.it s "CR 611.2b the sweep DELETES the effect once the condition fails" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     warMammoth <- S.printingOf s registry "War Mammoth"
@@ -835,7 +836,7 @@ garlandSpec s registry = Spec.describe s "GarlandRoyalKidnapper" $ do
       s
       "CR 611.2b: the duration reads bob's crown, with no slot left to resolve"
       (fmap ContinuousEffect.expiry (filter (S.continuousEffectAffects bobs) (StoredEffects.continuousEffects (GameState.stored stolen))))
-      [Expiry.Type.While (While.MkWhile S.alice garlandCondition Nothing)]
+      [Expiry.Type.While (While.MkWhile S.alice garlandCondition Nothing WhileLimit.Unlimited)]
   -- The other half of a duration: it must not end while its condition holds. A
   -- duration that never ends passes every assertion in the case above, so this
   -- and data/scenarios/expiry's two crown-moving scenarios are what separate the

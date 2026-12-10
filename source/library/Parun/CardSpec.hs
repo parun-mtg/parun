@@ -4254,7 +4254,7 @@ durationFilters duration =
           Duration.DuringYourNextTurn -> []
           Duration.DuringThatExtraTurn -> []
           Duration.DuringThatCombatPhase -> []
-          Duration.ForAsLongAs _ -> []
+          Duration.ForAsLongAs _ _ -> []
           Duration.UntilEndOfCombat -> []
           Duration.UntilEndOfCombatOnYourNextTurn -> []
           Duration.UntilUsed _ -> []

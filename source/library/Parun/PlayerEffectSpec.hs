@@ -173,6 +173,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.VariableChoice as VariableChoice
 import qualified Parun.Types.While as While
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 
 -- Rule of Law {2}{W} Enchantment: "Each player can't cast more than one spell
@@ -2202,7 +2203,7 @@ storedConditional piker =
       conditional =
         addPlayerEffectAt
           srcId
-          (Expiry.Type.While (While.MkWhile S.alice S.youControlSource Nothing))
+          (Expiry.Type.While (While.MkWhile S.alice S.youControlSource Nothing WhileLimit.Unlimited))
           (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.Opponent))
           PlayerEffect.Type.CantCastSpells
           S.alice

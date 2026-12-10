@@ -12,6 +12,7 @@ import qualified Parun.Codec.UntilPaid as UntilPaid
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.WhileLimit as WhileLimit
 
 -- | The wire format is unchanged by the conversion to a bundle; what it adds is
 -- the schema.
@@ -30,7 +31,8 @@ codec =
       Arm.nullary "DuringYourNextTurn" Duration.DuringYourNextTurn,
       Arm.nullary "DuringThatExtraTurn" Duration.DuringThatExtraTurn,
       Arm.nullary "DuringThatCombatPhase" Duration.DuringThatCombatPhase,
-      Arm.payload "ForAsLongAs" Condition.codec Duration.ForAsLongAs (\x -> case x of Duration.ForAsLongAs y -> Just y; _ -> Nothing),
+      Arm.payload "ForAsLongAs" Condition.codec (\c -> Duration.ForAsLongAs c WhileLimit.Unlimited) (\x -> case x of Duration.ForAsLongAs y WhileLimit.Unlimited -> Just y; _ -> Nothing),
+      Arm.payload "UntilEndOfTurnForAsLongAs" Condition.codec (\c -> Duration.ForAsLongAs c WhileLimit.UntilEndOfTurn) (\x -> case x of Duration.ForAsLongAs y WhileLimit.UntilEndOfTurn -> Just y; _ -> Nothing),
       Arm.nullary "UntilEndOfCombat" Duration.UntilEndOfCombat,
       Arm.nullary "UntilEndOfCombatOnYourNextTurn" Duration.UntilEndOfCombatOnYourNextTurn,
       Arm.payload "UntilPaid" UntilPaid.codec Duration.UntilPaid (\x -> case x of Duration.UntilPaid y -> Just y; _ -> Nothing),
@@ -51,7 +53,8 @@ tagOf x = case x of
   Duration.DuringYourNextTurn {} -> "DuringYourNextTurn"
   Duration.DuringThatExtraTurn {} -> "DuringThatExtraTurn"
   Duration.DuringThatCombatPhase {} -> "DuringThatCombatPhase"
-  Duration.ForAsLongAs {} -> "ForAsLongAs"
+  Duration.ForAsLongAs _ WhileLimit.Unlimited -> "ForAsLongAs"
+  Duration.ForAsLongAs _ WhileLimit.UntilEndOfTurn -> "UntilEndOfTurnForAsLongAs"
   Duration.UntilEndOfCombat {} -> "UntilEndOfCombat"
   Duration.UntilEndOfCombatOnYourNextTurn {} -> "UntilEndOfCombatOnYourNextTurn"
   Duration.UntilPaid {} -> "UntilPaid"
