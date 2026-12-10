@@ -3657,7 +3657,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Forced Adaptation", 1), -- De-evolve's upkeep trigger, putting a counter on its host
         ("Glistening Oil", 1), -- Forced Adaptation's upkeep put, its counter a -1/-1
         ("Crab Umbra", 1), -- Instill Energy's activated untap
-        ("Unscythe, Killer of Kings", 1) -- a dies trigger's departed permanent, its host looked back at (CR 603.10a)
+        ("Unscythe, Killer of Kings", 1), -- a dies trigger's departed permanent, its host looked back at (CR 603.10a)
+        ("Flowstone Embrace", 1), -- Armor of Faith's activated pump
+        ("Quiet Disrepair", 1), -- Artificer's Hex's upkeep destruction, as one mode
+        ("Second Wind", 2) -- Instill Energy's activated untap, and a tap beside it
       ]
     -- The rejected side, which the sweep above cannot show while the pool has no
     -- offender: the same atom planted in a SPELL's target slot -- the position a
