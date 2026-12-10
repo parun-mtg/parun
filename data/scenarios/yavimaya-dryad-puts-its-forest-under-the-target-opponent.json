@@ -41,7 +41,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 110.2a, 701.23a: Yavimaya Dryad's Forest, found in its controller's library, enters tapped under the target player's control and stays its owner's",
-  "note": "Three seats, so the target is not merely the one opponent. The search refuses an Island and takes the Forest.",
+  "note": "Three seats, and the target is carol: neither the next seat nor the first opponent in APNAP order. The search refuses an Island and takes the Forest.",
   "timeline": [
     {
       "do": {
@@ -75,7 +75,7 @@
       "do": {
         "ChooseTargets": {
           "target": [
-            "$bob"
+            "$carol"
           ]
         }
       },
@@ -152,7 +152,7 @@
     {
       "check": {
         "View": {
-          "is": "bob",
+          "is": "carol",
           "object": "Forest",
           "of": "Controller"
         }
@@ -164,8 +164,9 @@
     {
       "check": {
         "View": {
-          "is": [],
-          "of": "OwnershipChanges"
+          "is": "alice",
+          "object": "Forest",
+          "of": "Owner"
         }
       },
       "player": "alice",
