@@ -35,6 +35,8 @@ import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
+import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.EndingStep as EndingStep
@@ -53,7 +55,9 @@ import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Question as Question
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.SeatView as SeatView
@@ -776,7 +780,7 @@ cues naming request chosen focused =
           )
       objects = once (\option -> Monad.mplus (Offer.objectOf option) (Offer.recipientObject option))
       players = once Offer.recipientPlayer
-      toggled (g, i) = Card.MkCue [if Set.member (g, i) chosen then "chosen" else "choosable"] (MkToggle g i) Nothing
+      toggled (g, i) = Card.MkCue [if Set.member (g, i) chosen then "chosen" else "choosable"] (MkToggle g i) Nothing []
       -- Blocks are made on the table: a blocker's tile, then the tile of the
       -- attacker it blocks.
       (blockers, attackers) = Maybe.fromMaybe ([], []) (blocks request)
@@ -786,7 +790,7 @@ cues naming request chosen focused =
             assigned = any ((== gn) . fst) (Set.toList chosen)
         pure
           ( withMark
-              (Card.MkCue [if focused == Just gn then "focused" else "choosable"] (MkFocus gn) Nothing)
+              (Card.MkCue [if focused == Just gn then "focused" else "choosable"] (MkFocus gn) Nothing [])
               ( do
                   Monad.guard assigned
                   ["blocking"]
@@ -805,7 +809,7 @@ cues naming request chosen focused =
             blocked = any (\(g, i) -> Just g /= focused && Maybe.listToMaybe (List.genericDrop i (blockable g)) == Just oid) chosen
             attacking = ["attacking"] <> (Monad.guard blocked *> ["blocked"])
         pure $ case pick of
-          Just (g, i) -> Card.MkCue (attacking <> [if Set.member (g, i) chosen then "chosen" else "choosable"]) (MkToggle g i) Nothing
+          Just (g, i) -> Card.MkCue (attacking <> [if Set.member (g, i) chosen then "chosen" else "choosable"]) (MkToggle g i) Nothing []
           Nothing -> reader attacking oid
       objectCue o =
         let oid = ObjectView.object o
@@ -818,19 +822,68 @@ cues naming request chosen focused =
                   (["choosable"] <> (Monad.guard (auto request == Just source) *> ["auto-next"]))
                   (MkAnswer source)
                   Nothing
+                  []
               _ ->
                 reader
                   (Monad.guard (Set.member oid acting) *> ["playable"])
                   oid
       -- Every tile previews its sheet under a resting pointer, and opens it
       -- on a long press, which leaves a pick it toggles unmade.
-      previewing o = (objectCue o) {Card.peek = Just (MkPeek (ObjectView.object o), MkUnpeek, MkRead (ObjectView.object o))}
+      previewing o = (objectCue o) {Card.peek = Just (MkPeek (ObjectView.object o), MkUnpeek, MkRead (ObjectView.object o)), Card.proposed = Map.findWithDefault [] (ObjectView.object o) (proposals request chosen)}
    in Board.MkMarks previewing (\pid -> fmap toggled (Map.lookup pid players))
+
+-- | What the picks so far would have each tile attack (CR 508.1), block
+-- (CR 509.1) or target (CR 601.2c), drawn dashed until the answer is sent.
+proposals :: Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Map.Map ObjectId.ObjectId [Card.Pointer]
+proposals request chosen =
+  let question = Request.question request
+      offer = Question.offer question
+      at :: Natural.Type.Natural -> [a] -> Maybe a
+      at n = Maybe.listToMaybe . List.genericDrop n
+      picks = Set.toList chosen
+   in Map.fromListWith (flip (<>)) $ case Text.unpack (Question.kind question) of
+        "DeclareAttackers" -> do
+          shown <- Foldable.toList (Request.view request)
+          attackers <- Foldable.toList (Protocol.arrayOf offer)
+          (_, i) <- picks
+          Just oid <- [at i attackers >>= Offer.objectOf]
+          Just defender <- [soleDefender shown oid]
+          pure (oid, [Card.MkAttacks (AttackTarget.OfPlayer defender)])
+        "DeclareBlockers" -> do
+          (blockers, _) <- Foldable.toList (blocks request)
+          (g, i) <- picks
+          Just (blocker, blockable) <- [at g blockers]
+          Just attacker <- [at i blockable]
+          pure (blocker, [Card.MkBlocks attacker])
+        "ChooseTargets" -> do
+          shown <- Foldable.toList (Request.view request)
+          (source, slots) <- Foldable.toList (Offer.slotsOf question)
+          Just oid <- [Offer.objectOf source]
+          (g, i) <- picks
+          -- The picker's order (Offer.bySeat), which a pick's index counts in.
+          Just option <- [at g slots >>= \(_, _, offered) -> at i (Offer.bySeat shown offered)]
+          Just recipient <- [Monad.mplus (fmap Recipient.ToPlayer (Offer.recipientPlayer option)) (fmap Recipient.ToObject (Offer.recipientObject option))]
+          pure (oid, [Card.MkTargets recipient])
+        _ -> []
+
+-- | The one player an attacker could attack, where CR 508.1b announces
+-- nothing: one opposing seat still playing, and no planeswalker or battle
+-- on the battlefield.
+soleDefender :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId
+soleDefender shown attacker = do
+  controller <- List.find ((== attacker) . ObjectView.object) (PlayerView.battlefield shown) >>= ObjectView.controller
+  let team p = List.find ((== p) . SeatView.player) (PlayerView.seats shown) >>= SeatView.team
+      opposed seat = SeatView.status seat == Status.Playing && SeatView.player seat /= controller && (Maybe.isNothing (team controller) || SeatView.team seat /= team controller)
+      defensible o = any (\c -> not (Set.null (Set.intersection (ProjectedCharacteristics.cardTypes c) (Set.fromList [CardType.Planeswalker, CardType.Battle])))) (ObjectView.characteristics o)
+  Monad.guard (not (any defensible (PlayerView.battlefield shown)))
+  case filter opposed (PlayerView.seats shown) of
+    [seat] -> Just (SeatView.player seat)
+    _ -> Nothing
 
 -- | A tile with these marks whose tap only reads its card, marked so
 -- ("reads") for style.css to take it while the page is busy.
 reader :: [String] -> ObjectId.ObjectId -> Card.Cue Event
-reader extra oid = Card.MkCue (extra <> ["reads"]) (MkRead oid) Nothing
+reader extra oid = Card.MkCue (extra <> ["reads"]) (MkRead oid) Nothing []
 
 withMark :: Card.Cue msg -> [String] -> Card.Cue msg
 withMark cue extra = cue {Card.marks = Card.marks cue <> extra}
@@ -2059,7 +2112,7 @@ looking naming shown oids answer =
     ( do
         oid <- oids
         Just o <- [Wording.recalled shown oid]
-        pure (Card.tile naming shown ((maybe (reader [] oid) (\reply -> Card.MkCue ["choosable"] (MkAnswer reply) Nothing) (answer oid)) {Card.peek = Just (MkPeek oid, MkUnpeek, MkRead oid)}) o)
+        pure (Card.tile naming shown ((maybe (reader [] oid) (\reply -> Card.MkCue ["choosable"] (MkAnswer reply) Nothing []) (answer oid)) {Card.peek = Just (MkPeek oid, MkUnpeek, MkRead oid)}) o)
     )
 
 -- | A label naming a player, the seat itself named as its table names it

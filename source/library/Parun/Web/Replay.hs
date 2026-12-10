@@ -261,7 +261,7 @@ readOn naming = List.foldl' (\(seen, logged) v -> let (moved, later) = Log.unsee
 
 -- | Every tile opens its sheet, and no seat may be tapped.
 readOnly :: Board.Marks Event
-readOnly = Board.MkMarks (\o -> Card.MkCue [] (MkTable (Web.Question.MkRead (ObjectView.object o))) Nothing) (const Nothing)
+readOnly = Board.MkMarks (\o -> Card.MkCue [] (MkTable (Web.Question.MkRead (ObjectView.object o))) Nothing []) (const Nothing)
 
 -- | A scenario's title, and what of its description is left beneath it:
 -- a leading rules citation ("CR 702.9b: flying blocks" as ("Flying
