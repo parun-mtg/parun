@@ -1731,7 +1731,21 @@ yourCommanderOffends card =
 boundCreatureTypeCounts :: CardSpec.Surveyed -> (Int, Int)
 boundCreatureTypeCounts card =
   let total wanted = sum (fmap (\(_, f) -> boundCreatureTypeAtoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.MillTallyFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.InTargetSlot, CardSpec.SlotPoolFramed, CardSpec.ChosenEntryHostFramed] == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+      granted = grantedBoundColor (CardSpec.surveyedFace card)
+   in (total True + granted, total False - granted)
+
+-- CR 702.16a's "protection from each of that spell's colors" granted by a
+-- resolution's ModifyTarget, a bare Shares Color quality at a slot: the one
+-- keyword position the slot's colours are answered at, since
+-- Parun.Engine.Keyword.withBoundQualities bakes them in as freezeQuantities
+-- stores the grant (Opal Titan). A static grant, or the atom buried in a
+-- quality, stays an offence.
+grantedBoundColor :: Face.Face Card.Type.Card -> Int
+grantedBoundColor card = length $ do
+  Effect.ModifyTarget modify <- CardSpec.cardResolutionEffects card
+  Modification.GainKeyword (Keyword.Protection protection) <- [ModifyTarget.modification modify]
+  Filter.Type.Shares Trait.Color (Anchor.Bound Nothing _) <- [Protection.quality protection]
+  pure ()
 
 -- The atom outside those positions, or the traversal and the codec disagreeing
 -- about how many the card holds -- framedNameOffends' two offences, and its
@@ -2783,6 +2797,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Fatal Grudge's CR 205.2a atom is in its edict's filter" (boundCreatureTypeCounts (CardSpec.survey (S.combinedFace grudge))) (1, 0)
     reins <- S.printingOf s registry "Reins of the Vinesteed"
     Spec.assertEqWith s "Reins of the Vinesteed's atom is in its return's host filter" (boundCreatureTypeCounts (CardSpec.survey (S.combinedFace reins))) (1, 0)
+    titan <- S.printingOf s registry "Opal Titan"
+    Spec.assertEqWith s "Opal Titan's CR 105.2 atom is its resolution's bare protection quality" (boundCreatureTypeCounts (CardSpec.survey (S.combinedFace titan))) (1, 0)
+    -- The same quality granted by a static ability, which nothing bakes.
+    voice <- S.printingOf s registry "Voice of All"
+    let voiceFace = S.combinedFace voice
+        regrant m = case m of
+          Modification.GainKeyword (Keyword.Protection protection) -> Modification.GainKeyword (Keyword.Protection protection {Protection.quality = Filter.Type.Shares Trait.Color (Anchor.Bound Nothing (SlotName.MkSlotName (Text.pack "thatSpell")))})
+          other -> other
+        statically = voiceFace {Face.staticAbilities = fmap (\ability -> ability {StaticAbility.modifications = fmap regrant (StaticAbility.modifications ability)}) (Face.staticAbilities voiceFace)}
+    Spec.assertEqWith s "the quality granted statically offends" (boundCreatureTypeCounts (CardSpec.survey statically)) (0, 1)
     -- The lint's own proof, the pair differing in one position: the same atom in
     -- a static restriction's affected set, read through a bare contextFor.
     Spec.assertBool s (boundCreatureTypeOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
@@ -4873,7 +4897,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "a planted atom is seen" (atoms planted) 1
   -- CR 702.16i's baked half, HeldByPlayer's position: a PlayerId only a
-  -- resolution can know, written by Parun.Engine.Keyword.withQualityPlayers
+  -- resolution can know, written by Parun.Engine.Keyword.withBoundQualities
   -- into a granted protection's quality. The UNBAKED OfRelatedPlayer and
   -- OfBoundPlayer beside it are card data -- Figure of Fable and Eon Frolicker
   -- write them -- and are not swept.
