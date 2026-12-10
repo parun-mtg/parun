@@ -100,8 +100,8 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AloneUnless as AloneUnless
-import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationCost
 import qualified Parun.Types.AlternativeCost as AlternativeCost
+import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.Anchor as Anchor
@@ -584,6 +584,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.TurnRole as TurnRole
+import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
@@ -4676,8 +4677,8 @@ playerEffectFilters playerEffect = case playerEffect of
         CostChange.Reduce _ -> []
   -- The criterion names the ability's SOURCE PERMANENT, a cost modifier's
   -- framing; the cost's components are a printed component's.
-  PlayerEffect.AlternativeActivationCost alternative ->
-    AlternativeActivationCost.criterion alternative : concatMap costComponentFilters (Cost.Type.components (AlternativeActivationCost.cost alternative))
+  PlayerEffect.AlternativeKeywordCost alternative ->
+    AlternativeKeywordCost.criterion alternative : concatMap costComponentFilters (Cost.Type.components (AlternativeKeywordCost.cost alternative))
   PlayerEffect.CantCastSpells -> []
   PlayerEffect.CantActivateAbilities f _ -> [f]
   PlayerEffect.CantCastMoreThan f _ _ -> [f]
@@ -6818,6 +6819,25 @@ investigateUnits face =
         <> concatMap (modalUnits . TriggeredAbility.modal) (grantedTriggeredAbilities face)
         <> handActions face
 
+-- The keywords the pool's faces print whose rules mint a triggered ability
+-- (Parun.Engine.Keyword.abilitiesFor): echo, and not equip.
+triggeredKeywordsOf :: [Printing.Printing] -> Set.Set Keyword.Keyword
+triggeredKeywordsOf ps = Set.fromList $ do
+  p <- ps
+  face <- Foldable.toList (Card.Type.faces (Printing.card p))
+  keyword <- Map.keys (Face.keywords face)
+  Monad.guard (not (null (KeywordEngine.abilitiesFor keyword 1)))
+  pure keyword
+
+-- Whether a face prints an AlternativeKeywordCost carrying an ordinal and
+-- designating one of `triggering`.
+ordinalTriggerAlternative :: Set.Set Keyword.Keyword -> Face.Face Card.Type.Card -> Bool
+ordinalTriggerAlternative triggering card =
+  let rows = do
+        PlayerEffect.AlternativeKeywordCost row <- fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
+        pure row
+   in any (\row -> Maybe.isJust (AlternativeKeywordCost.onlyFirst row) && any (KeywordEngine.designates (AlternativeKeywordCost.grantedBy row)) (Set.toList triggering)) rows
+
 anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
 anyFace p = any p . Card.Type.faces
 
@@ -7767,6 +7787,23 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.payGate = fmap plusOne (Clause.payGate clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell face))}}
     Spec.assertBool s (not (gateMixesX face)) "Power Sink's {X} alone is accepted"
     Spec.assertBool s (gateMixesX doctored) "Power Sink's {X} or {1} is rejected"
+  -- Unprinted: an ordinal on an alternative to a TRIGGERED keyword's cost
+  -- ("the first echo cost you pay each turn"), which
+  -- Parun.Engine.PlayerEffect.alternativeTriggerCosts never offers, the
+  -- ordinal counting activations. Thick-Skinned Goblin doctored to one proves
+  -- the lint is not vacuous.
+  Spec.it s "no card writes an ordinal alternative to a triggered keyword's cost" $ do
+    ps <- S.allPrintings s corpus
+    goblin <- S.printingOf s registry "Thick-Skinned Goblin"
+    let triggering = triggeredKeywordsOf ps
+        face = S.combinedFace goblin
+        ordinal effect = case effect of
+          PlayerEffect.AlternativeKeywordCost row -> PlayerEffect.AlternativeKeywordCost row {AlternativeKeywordCost.onlyFirst = Just (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))}
+          _ -> effect
+        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = ordinal (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (ordinalTriggerAlternative triggering face)) "Thick-Skinned Goblin's echo alternative is accepted"
+    Spec.assertBool s (ordinalTriggerAlternative triggering doctored) "the same with an ordinal is rejected"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace (ordinalTriggerAlternative triggering) . Printing.card) ps)) []
   -- A land face writing {0} for CR 202.1b's absent mana cost: no printed land
   -- costs {0} (MTGJSON, 2026-11-26), and Filter.HasManaCost would match it.
   Spec.it s "CR 202.1b no land face writes the mana cost {0}" $ do

@@ -5619,7 +5619,21 @@ gateSubject gate = foldr Cost.announcingFor (PaymentSubject.ForNeither ManaNarro
 gateAffordable :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> PayGate.PayGate -> GameState.GameState -> Bool
 gateAffordable resolving source controller legal payer gate gs =
   let (slots, options) = gateCostOf resolving source controller legal gate gs
-   in elem payer (Game.stillPlaying gs) && any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots (gateSubject gate) payer source cost gs) options
+   in elem payer (Game.stillPlaying gs) && any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots (gateSubject gate) payer source cost gs) (gateOptionsFor resolving source payer options gs)
+
+-- A gate's options as `payer` is offered them: the printed ones, then what a
+-- player effect lets them pay instead of the cost the keyword that triggered
+-- the resolving ability states -- Thick-Skinned Goblin's {0} for the echo cost
+-- (PlayerEffect.alternativeTriggerCosts). Its ruling lets the payer pay either
+-- or neither, and a payment of the {0} is still the echo cost paid
+-- (PayGate.marks, Shah of Naar Isle). A triggered ability alone: an activated
+-- keyword's cost is its activation cost (PlayerEffect.alternativeActivationCosts).
+gateOptionsFor :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword) -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
+gateOptionsFor resolving source payer options gs =
+  let alternatives = case thisAbilitySource resolving gs of
+        Just (Source.OfTrigger minted) -> foldMap (\stamp -> PlayerEffect.alternativeTriggerCosts payer source stamp gs) (TriggeredAbility.keyword (TriggeredAbilitySource.ability minted))
+        _ -> []
+   in NonEmpty.toList options <> alternatives
 
 -- CR 101.2 / 118.12: whether this resolution, controlled by `controller`, may
 -- cause `payer` to pay `cost`: not where an effect says it can't cause them to
@@ -5648,7 +5662,7 @@ payGateAgreed :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> 
 payGateAgreed resolving source controller offer earlier payer gate slots owed options = do
   gs <- State.get
   let total cost = maybe cost (\x -> Cost.plus x cost) owed
-      payable = filter (\cost -> causablyPaid controller payer gs (total cost) && Cost.canPayReading slots (gateSubject gate) payer source (total cost) gs) (NonEmpty.toList options)
+      payable = filter (\cost -> causablyPaid controller payer gs (total cost) && Cost.canPayReading slots (gateSubject gate) payer source (total cost) gs) (gateOptionsFor resolving source payer options gs)
   if notElem payer (Game.stillPlaying gs)
     then pure Nothing
     else do
