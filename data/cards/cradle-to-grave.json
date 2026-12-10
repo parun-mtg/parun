@@ -15,6 +15,7 @@
         }
       ],
       "name": "Cradle to Grave",
+      "oracleText": "Destroy target nonblack creature that entered this turn.",
       "spell": {
         "modes": [
           {

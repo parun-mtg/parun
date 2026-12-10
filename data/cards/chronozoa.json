@@ -24,6 +24,7 @@
         }
       ],
       "name": "Chronozoa",
+      "oracleText": "Flying\nVanishing 3 (This creature enters with three time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)\nWhen this creature dies, if it had no time counters on it, create two tokens that are copies of it.",
       "power": {
         "type": "Literal",
         "value": 3

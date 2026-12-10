@@ -35,6 +35,7 @@
         }
       ],
       "name": "Citanul Woodreaders",
+      "oracleText": "Kicker {2}{G} (You may pay an additional {2}{G} as you cast this spell.)\nWhen this creature enters, if it was kicked, draw two cards.",
       "power": {
         "type": "Literal",
         "value": 1

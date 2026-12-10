@@ -153,6 +153,7 @@
         }
       ],
       "name": "Blightspeaker",
+      "oracleText": "{T}: Target player loses 1 life.\n{4}, {T}: Search your library for a Rebel permanent card with mana value 3 or less, put it onto the battlefield, then shuffle.",
       "power": {
         "type": "Literal",
         "value": 1

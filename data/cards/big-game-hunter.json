@@ -41,6 +41,7 @@
         }
       ],
       "name": "Big Game Hunter",
+      "oracleText": "When this creature enters, destroy target creature with power 4 or greater. It can't be regenerated.\nMadness {B} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
       "power": {
         "type": "Literal",
         "value": 1

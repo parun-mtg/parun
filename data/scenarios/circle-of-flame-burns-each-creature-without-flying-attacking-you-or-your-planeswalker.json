@@ -1,12 +1,8 @@
 {
-  "description": "CR 508.3a / 603.2: Circle of Flame deals 1 damage to each creature without flying that attacks its controller or a planeswalker its controller controls",
-  "note": "Bob's Bears attacking Alice takes 1; his Wind Drake, flying, and his Hill Giant, attacking Carol, take none. On Carol's turn her Bears attacking Alice's Chandra Nalaar takes 1.",
   "board": {
     "active": "bob",
-    "step": "BeginningOfCombat",
     "seats": [
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -34,10 +30,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       },
       {
-        "name": "carol",
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -55,10 +51,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "carol"
       },
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Circle of Flame",
@@ -66,7 +62,6 @@
           },
           {
             "card": "Chandra Nalaar",
-            "label": "chandra",
             "counters": [
               {
                 "key": {
@@ -74,7 +69,8 @@
                 },
                 "value": 6
               }
-            ]
+            ],
+            "label": "chandra"
           }
         ],
         "library": [
@@ -87,132 +83,136 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       }
-    ]
+    ],
+    "step": "BeginningOfCombat"
   },
+  "description": "CR 508.3a / 603.2: Circle of Flame deals 1 damage to each creature without flying that attacks its controller or a planeswalker its controller controls",
+  "note": "Bob's Bears attacking Alice takes 1; his Wind Drake, flying, and his Hill Giant, attacking Carol, take none. On Carol's turn her Bears attacking Alice's Chandra Nalaar takes 1.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "do": {
         "Attack": [
           "$bears",
           "$drake",
           "$giant"
         ]
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
+      "do": {
+        "ChooseAttackTarget": "$alice"
+      },
       "player": "bob",
       "source": "$bears",
-      "do": {
-        "ChooseAttackTarget": "$alice"
-      }
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
+      "do": {
+        "ChooseAttackTarget": "$alice"
+      },
       "player": "bob",
       "source": "$drake",
-      "do": {
-        "ChooseAttackTarget": "$alice"
-      }
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
-      "source": "$giant",
       "do": {
         "ChooseAttackTarget": "$carol"
-      }
+      },
+      "player": "bob",
+      "source": "$giant",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "check": {
         "Damage": {
-          "object": "$bears",
-          "damage": 1
+          "damage": 1,
+          "object": "$bears"
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "check": {
         "Damage": {
-          "object": "$drake",
-          "damage": 0
+          "damage": 0,
+          "object": "$drake"
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "check": {
         "Damage": {
-          "object": "$giant",
-          "damage": 0
+          "damage": 0,
+          "object": "$giant"
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "carol",
       "do": {
         "Block": {}
-      }
+      },
+      "player": "carol",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 2,
-      "step": "DeclareAttackers",
-      "player": "carol",
       "do": {
         "Attack": [
           "$carolbears"
         ]
-      }
+      },
+      "player": "carol",
+      "step": "DeclareAttackers",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "DeclareAttackers",
-      "player": "carol",
-      "source": "$carolbears",
       "do": {
         "ChooseAttackTarget": "$chandra"
-      }
+      },
+      "player": "carol",
+      "source": "$carolbears",
+      "step": "DeclareAttackers",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "DeclareAttackers",
+      "do": "Pass",
       "player": "carol",
-      "do": "Pass"
+      "step": "DeclareAttackers",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "DeclareAttackers",
-      "player": "carol",
       "check": {
         "Damage": {
-          "object": "$carolbears",
-          "damage": 1
+          "damage": 1,
+          "object": "$carolbears"
         }
-      }
+      },
+      "player": "carol",
+      "step": "DeclareAttackers",
+      "turn": 2
     }
   ]
 }
