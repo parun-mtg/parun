@@ -172,6 +172,30 @@
       "check": {
         "View": {
           "is": [
+            [
+              "alice",
+              "ChoosePermanent"
+            ],
+            [
+              "alice",
+              "ChoosePermanent"
+            ],
+            [
+              "alice",
+              "ChooseDiscard"
+            ]
+          ],
+          "of": "Asked"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
             "$l2",
             "$giant"
           ],

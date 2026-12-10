@@ -136,88 +136,6 @@
                     }
                   },
                   {
-                    "type": "Discard",
-                    "value": {
-                      "type": "Counted",
-                      "value": {
-                        "player": {
-                          "type": "Relative",
-                          "value": "AnyPlayer"
-                        },
-                        "quantity": {
-                          "type": "Plus",
-                          "value": {
-                            "left": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Members"
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": []
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Candidate"
-                                    },
-                                    "zone": "Hand"
-                                  }
-                                }
-                              }
-                            },
-                            "right": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Greatest",
-                                  "value": {
-                                    "type": "Negate",
-                                    "value": {
-                                      "type": "Count",
-                                      "value": {
-                                        "aggregation": {
-                                          "type": "Members"
-                                        },
-                                        "filter": {
-                                          "type": "HeldByRecipient",
-                                          "value": "Owner"
-                                        },
-                                        "scope": {
-                                          "type": "InZone",
-                                          "value": {
-                                            "player": {
-                                              "type": "Relative",
-                                              "value": "AnyPlayer"
-                                            },
-                                            "zone": "Hand"
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": []
-                                },
-                                "scope": {
-                                  "type": "OverPlayers",
-                                  "value": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
                     "type": "Sacrifice",
                     "value": {
                       "ref": {
@@ -369,6 +287,88 @@
                         }
                       },
                       "sacrificer": "PermanentController"
+                    }
+                  },
+                  {
+                    "type": "Discard",
+                    "value": {
+                      "type": "Counted",
+                      "value": {
+                        "player": {
+                          "type": "Relative",
+                          "value": "AnyPlayer"
+                        },
+                        "quantity": {
+                          "type": "Plus",
+                          "value": {
+                            "left": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Members"
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": []
+                                },
+                                "scope": {
+                                  "type": "InZone",
+                                  "value": {
+                                    "player": {
+                                      "type": "Candidate"
+                                    },
+                                    "zone": "Hand"
+                                  }
+                                }
+                              }
+                            },
+                            "right": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Greatest",
+                                  "value": {
+                                    "type": "Negate",
+                                    "value": {
+                                      "type": "Count",
+                                      "value": {
+                                        "aggregation": {
+                                          "type": "Members"
+                                        },
+                                        "filter": {
+                                          "type": "HeldByRecipient",
+                                          "value": "Owner"
+                                        },
+                                        "scope": {
+                                          "type": "InZone",
+                                          "value": {
+                                            "player": {
+                                              "type": "Relative",
+                                              "value": "AnyPlayer"
+                                            },
+                                            "zone": "Hand"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": []
+                                },
+                                "scope": {
+                                  "type": "OverPlayers",
+                                  "value": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
                     }
                   }
                 ]

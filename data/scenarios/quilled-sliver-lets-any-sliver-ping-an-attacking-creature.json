@@ -13,6 +13,11 @@
             "card": "Grizzly Bears",
             "label": "bears",
             "ready": true
+          },
+          {
+            "card": "Hill Giant",
+            "label": "idle",
+            "ready": true
           }
         ],
         "library": [
@@ -83,7 +88,7 @@
     "step": "DeclareAttackers"
   },
   "description": "Quilled Sliver: bob's Quilled Sliver kills alice's attacking Llanowar Elves, and the equally attacking Grizzly Bears survives the 1 damage it was not sent",
-  "note": "All Slivers (alice's too, but she has none) get the ability; two attackers make the target a choice: the Elves is picked, the 2/2 Bears is left alone.",
+  "note": "All Slivers (alice's too, but she has none) get the ability; two attackers make the target a choice: the Elves is picked, the 2/2 Bears is left alone, and the idle (non-attacking) Hill Giant is refused as a target.",
   "timeline": [
     {
       "do": {
@@ -99,6 +104,19 @@
     {
       "do": "Pass",
       "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Activate": {
+          "object": "$sliver",
+          "targets": [
+            "$idle"
+          ]
+        }
+      },
       "step": "DeclareAttackers",
       "turn": 1
     },
