@@ -5634,12 +5634,14 @@ gateAffordable resolving source controller legal payer gate gs =
 -- or neither, and a payment of the {0} is still the echo cost paid
 -- (PayGate.marks, Shah of Naar Isle). A triggered ability alone: an activated
 -- keyword's cost is its activation cost (PlayerEffect.alternativeActivationCosts).
+-- Duplicates dropped, so Shah of Naar Isle's echo {0} and the Goblin's {0} are
+-- one option and no Prompt.ChooseCost is asked between them.
 gateOptionsFor :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword) -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 gateOptionsFor resolving source payer options gs =
   let alternatives = case thisAbilitySource resolving gs of
         Just (Source.OfTrigger minted) -> foldMap (\stamp -> PlayerEffect.alternativeTriggerCosts payer source stamp gs) (TriggeredAbility.keyword (TriggeredAbilitySource.ability minted))
         _ -> []
-   in NonEmpty.toList options <> alternatives
+   in ListUtils.nubOrd (NonEmpty.toList options <> alternatives)
 
 -- CR 101.2 / 118.12: whether this resolution, controlled by `controller`, may
 -- cause `payer` to pay `cost`: not where an effect says it can't cause them to
