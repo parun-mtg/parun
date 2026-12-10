@@ -87,7 +87,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 113.3b / 603.5 / 701.5: Voidmage Husher's enters trigger counters target activated ability, and casting a spell lets it return to hand",
+  "description": "CR 113.3b / 603.5 / 701.6: Voidmage Husher's enters trigger counters target activated ability, and casting a spell lets it return to hand",
   "note": "Bob's Prodigal Sorcerer ping is countered by the Husher flashed in with the ping on the stack; then alice casts a Shock and returns the Husher to her hand.",
   "timeline": [
     {

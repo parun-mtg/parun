@@ -80,7 +80,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.6 / 509.1b / 603.10a: Undying Rage gives the enchanted creature +2/+2 and returns to its owner's hand when put into a graveyard from the battlefield",
+  "description": "CR 303.4 / 603.10a: Undying Rage gives the enchanted creature +2/+2 and returns to its owner's hand when put into a graveyard from the battlefield",
   "note": "Alice enchants her Bears (4/4); her Terror then kills the Bears, the Aura goes to the graveyard and comes back to her hand.",
   "timeline": [
     {

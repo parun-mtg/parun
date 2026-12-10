@@ -81,7 +81,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.27a / 701.17a / 500.7: Walk the Aeons' Buyback—Sacrifice three Islands returns it to hand as it resolves, and the target player takes an extra turn after this one",
+  "description": "CR 702.27a / 701.21a / 500.7: Walk the Aeons' Buyback—Sacrifice three Islands returns it to hand as it resolves, and the target player takes an extra turn after this one",
   "note": "Alice casts it with the buyback cost, sacrificing her three Islands, targeting herself; her next turn is the extra one.",
   "timeline": [
     {
