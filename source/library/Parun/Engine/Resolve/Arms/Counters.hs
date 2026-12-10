@@ -173,7 +173,6 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
-import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
@@ -216,10 +215,7 @@ counter settle resolving source controller legal (Counter.MkCounter ref mSlot mS
   -- copy ceases wherever it lands, so the reading is the same.
   let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       viewOf = Slots.effectViewOf resolving source legal gs
-      isCard oid = case fmap Object.source (Game.lookupObject oid gs) of
-        Just (Source.OfCard _) -> True
-        _ -> False
-      applies destination oid = isCard oid && maybe True (\only -> maybe False (\view -> Filter.matches context view only) (viewOf oid)) (CounterDestination.only destination)
+      applies destination oid = Game.isCardObject oid gs && maybe True (\only -> maybe False (\view -> Filter.matches context view only) (viewOf oid)) (CounterDestination.only destination)
       -- Hinder's "your choice of the top or bottom": the countering spell's
       -- controller is asked (CR 401.2's end), and only once the funnel has
       -- passed the can't-be-countered gates, so a spell that is not
