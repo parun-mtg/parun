@@ -8,6 +8,7 @@
 -- and the stored-grant term pinned on its own.
 module Parun.VisibilitySpec where
 
+import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
@@ -74,6 +75,7 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
   miracleBeforePlacementSpec s registry
   shuffledRevealSpec s registry
   specialActionTopSpec s registry
+  apertureMidInstructionSpec s registry
   -- A card CR 121.8 keeps face down in hand exists only mid-cast, which no
   -- scenario check reaches, so the mark is written onto the state directly.
   Spec.it s "CR 121.8 / 708.5 a card kept face down in hand is hidden from its owner" $ do
@@ -381,6 +383,54 @@ specialActionTopSpec s registry =
     Spec.assertBool s (not (null (at "payment before")) && all (== Visibility.Type.Visible) (at "payment before")) "before the shuffle, he sees the top card as the action began"
     Spec.assertEqWith s "CR 702.37e the Walker was turned face up" (fmap Object.facing (Game.lookupObject walker after)) (Just Facing.FaceUp)
     Spec.assertBool s (Game.topOf Zone.Library S.alice after /= Just top) "the shuffle changed her top card"
+
+-- Temporal Aperture's ruling ("if ... that card otherwise leaves the top of
+-- your library, the effect ends", CR 611.2b): the Aperture reveals Grizzly
+-- Bears on top, and Quick Study draws it with Golgari Thug in alice's
+-- graveyard, so each draw first asks whether to dredge (CR 702.52a). What bob
+-- sees of her top card is noted at each dredge prompt; at the second, still
+-- inside the one instruction, the Bears are in hand and Craw Wurm is on top.
+-- Driven through Engine.priorityLoop.
+apertureMidInstructionSpec :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+apertureMidInstructionSpec s registry =
+  Spec.it s "CR 611.2b Temporal Aperture's reveal ends as its card leaves the top, inside one instruction" $ do
+    let alice =
+          (S.battlefield S.alice (S.aliased "aperture" (S.permanent "Temporal Aperture") : replicate 8 (S.permanent "Island")))
+            { Seat.hand = Seq.fromList [S.aliased "study" (S.cardSetup "Quick Study")],
+              Seat.graveyard = Seq.fromList [S.cardSetup "Golgari Thug"],
+              Seat.library = Seq.fromList (S.aliased "bears" (S.cardSetup "Grizzly Bears") : S.aliased "wurm" (S.cardSetup "Craw Wurm") : replicate 4 (S.cardSetup "Island"))
+            }
+    built <- S.buildBoardOrFail s registry (S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain)
+    let labelled :: (Stack.HasCallStack) => String -> m ObjectId.ObjectId
+        labelled name = maybe (Spec.assertFailure s ("no " <> name)) pure (Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built))
+    aperture <- labelled "aperture"
+    study <- labelled "study"
+    bears <- labelled "bears"
+    wurm <- labelled "wurm"
+    let answer :: Asked.Asked GameState.GameState r -> State.State [(Maybe ObjectId.ObjectId, Visibility.Type.Visibility)] r
+        answer asked =
+          let g = Asked.game asked
+              idle = null (TurnRegisters.stack (GameState.turn g))
+           in case Asked.prompt asked of
+                Prompt.ChooseAction _ pid actions
+                  | pid == S.alice ->
+                      let activation action = case action of Action.Type.Activate oid _ -> oid == aperture; _ -> False
+                       in pure (Maybe.fromMaybe Action.Type.Pass (List.find activation actions <|> (if idle then List.find (S.isCastOf study) actions else Nothing)))
+                Prompt.ChooseManaSource _ _ _ sources _ -> pure (Just (NonEmpty.head sources))
+                Prompt.ChooseExtraManaSource {} -> pure Nothing
+                Prompt.Shuffle cards -> pure (filter (== bears) cards <> filter (/= bears) cards)
+                Prompt.ChooseDredge {} -> do
+                  let top = Game.topOf Zone.Library S.alice g
+                  State.modify' (<> [(top, maybe Visibility.Type.Obscured (\oid -> Visibility.sees S.bob oid g) top)])
+                  pure OptionalDecision.Declines
+                p -> pure (S.identityAnswer p)
+        ((_, after), seen) = State.runState (Engine.runGameAsked answer (Staged.state built) Engine.priorityLoop) []
+    -- THE gameplay reading, and first: at the second dredge prompt bob does not
+    -- see the Wurm, which the Bears' draw left on top.
+    Spec.assertEqWith s "CR 611.2b at the second dredge prompt bob does not see the new top card" (drop 1 seen) [(Just wurm, Visibility.Type.Obscured)]
+    -- The control, off the same run: at the first, he sees the revealed Bears.
+    Spec.assertEqWith s "CR 401.5 at the first dredge prompt bob sees the revealed card" (take 1 seen) [(Just bears, Visibility.Type.Visible)]
+    Spec.assertEqWith s "Quick Study drew the Bears" (fmap Object.zone (Game.lookupObject bears after)) Nothing
 
 -- Alice holds one card and has two in her library; bob has nothing.
 shownBoard :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
