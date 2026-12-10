@@ -58,6 +58,7 @@ import qualified Parun.Codec.ChosenCardFromAmongSpec
 import qualified Parun.Codec.ChosenCardInGraveyardSpec
 import qualified Parun.Codec.ChosenCardInHandSpec
 import qualified Parun.Codec.ChosenQualitySpec
+import qualified Parun.Codec.ClashSpec
 import qualified Parun.Codec.ClassLevelChangeSpec
 import qualified Parun.Codec.ClassLevelSpec
 import qualified Parun.Codec.ClauseIndexSpec
@@ -222,6 +223,7 @@ spec s = do
   Parun.Codec.ChosenCardInGraveyardSpec.spec s
   Parun.Codec.ChosenCardInHandSpec.spec s
   Parun.Codec.ChosenQualitySpec.spec s
+  Parun.Codec.ClashSpec.spec s
   Parun.Codec.ClassLevelChangeSpec.spec s
   Parun.Codec.ClassLevelSpec.spec s
   Parun.Codec.ClauseIndexSpec.spec s

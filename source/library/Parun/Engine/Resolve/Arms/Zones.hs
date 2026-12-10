@@ -84,6 +84,7 @@ import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
+import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Connive as Connive.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyChoice as CopyChoice
@@ -1903,11 +1904,14 @@ fateseal resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref 
 
 -- CR 701.30b: the resolving controller clashes with an opponent they choose,
 -- and the outcome is bound at the slot for a later clause to read (Pulling
--- Teeth's "if you win" against its "otherwise").
-clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Game.Type.Game ()
-clash resolving source controller slot = do
-  won <- Common.clash resolving source controller
-  State.modify' (Common.bindAmountSlot resolving source slot won)
+-- Teeth's "if you win" against its "otherwise"), the opponent at its own slot
+-- for "that player" (Pollen Lullaby).
+clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Clash.Clash -> Game.Type.Game ()
+clash resolving source controller payload = do
+  (won, opponent) <- Common.clash resolving source controller
+  State.modify' (Common.bindAmountSlot resolving source (Clash.slot payload) won)
+  Monad.forM_ ((,) <$> Clash.opponent payload <*> opponent) $ \(slot, pid) ->
+    State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
 
 -- CR 702.85b: each "as you cascade" action the cascading player has, taken
 -- over the exiled batch before the cast decision. Each is "you may put a

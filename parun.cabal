@@ -508,6 +508,8 @@ library
     Parun.Codec.ChosenQuality
     Parun.Codec.ChosenQualitySpec
     Parun.Codec.ChoseSecretly
+    Parun.Codec.Clash
+    Parun.Codec.ClashSpec
     Parun.Codec.ClassLevel
     Parun.Codec.ClassLevelChange
     Parun.Codec.ClassLevelChangeSpec
@@ -2901,6 +2903,7 @@ library
     Parun.Types.ChoseSecretly
     Parun.Types.Claim
     Parun.Types.ClaimAxis
+    Parun.Types.Clash
     Parun.Types.ClassLevel
     Parun.Types.ClassLevelChange
     Parun.Types.Clause

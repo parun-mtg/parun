@@ -5181,8 +5181,9 @@ fatesealOne source n pid = do
 
 -- CR 701.30b: "Clash with an opponent" -- the controller chooses an opponent,
 -- and the two of them clash (CR 701.30c). Answers 1 where the CONTROLLER won the
--- clash and 0 otherwise, which is what the opcode binds at its slot; each
--- clashing player's outcome is recorded for a "whenever you clash" trigger.
+-- clash and 0 otherwise, which is what the opcode binds at its slot, beside the
+-- opponent chosen, Nothing where there was none; each clashing player's outcome
+-- is recorded for a "whenever you clash" trigger.
 --
 -- Every decision here is a player's, in this order: which opponent (the
 -- controller's, elided at one candidate by CR 102.2 and filtered rather than
@@ -5203,14 +5204,14 @@ fatesealOne source n pid = do
 -- An EMPTY library reveals nothing and so cannot win (CR 701.30d asks for a card
 -- that player revealed). CR 609.3 leaves the rest of the instruction to do what
 -- it can.
-clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game Natural.Type.Natural
+clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game (Natural.Type.Natural, Maybe PlayerId.PlayerId)
 clash resolving source controller = do
   gs <- State.get
   chosen <- Players.chooseOne controller source Nothing (Players.offer controller gs PlayerRelation.Opponent)
   case chosen of
     -- Every other seat has left (CR 104.2a): nobody to clash with, so rule
     -- 701.30b's instruction does nothing and nobody won.
-    Nothing -> pure 0
+    Nothing -> pure (0, Nothing)
     Just opponent -> do
       -- Re-read rather than reusing the state the opponent choice was made
       -- against: a prompt is the one place this function yields.
@@ -5266,7 +5267,7 @@ clash resolving source controller = do
         let wonIt = wonBy pid
         State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0))))
         Monad.when wonIt (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.WinClash pid))))
-      pure (if wonBy controller then 1 else 0)
+      pure (if wonBy controller then 1 else 0, Just opponent)
 
 -- CR 701.44a: one permanent's explore.
 --
