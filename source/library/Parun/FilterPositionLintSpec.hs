@@ -4550,17 +4550,20 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "NOT vacuous: the real Balthier and Fran is accepted" (atoms (CardSpec.encodeFace face)) 0
     Spec.assertEqWith s "a planted slot crewer is seen" (atoms (CardSpec.encodeFace planted)) 1
   -- CR 400.7: what the SOURCE was before its move is filled where what it
-  -- crewed is (Projection.withCharacteristicsOf), so the same positions admit it.
+  -- crewed is (Projection.withCharacteristicsOf), so the same positions admit it,
+  -- with a replacement row's, read through Replacement.candidateContext.
   Spec.it s "CR 400.7 no card asks what its source was before its move outside the positions that fill it" $ do
     let atoms = jsonAtoms (Text.pack "BecameSource")
         admitted c =
           sum
-            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed]) (CardSpec.surveyedFilters c)))
+            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed]) (CardSpec.surveyedFilters c)))
         outside c = CardSpec.surveyedAtoms (Text.pack "BecameSource") c - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's earlier incarnation is filled" (fmap (S.nameOf . Printing.card) offenders) []
     alania <- S.printingOf s registry "Alania, Divergent Storm"
     Spec.assertEqWith s "NOT vacuous: Alania, Divergent Storm's is accepted" (admitted (CardSpec.survey (S.combinedFace alania)), outside (CardSpec.survey (S.combinedFace alania))) (1, 0)
+    entity <- S.printingOf s registry "Storm Entity"
+    Spec.assertEqWith s "NOT vacuous: Storm Entity's is accepted" (admitted (CardSpec.survey (S.combinedFace entity)), outside (CardSpec.survey (S.combinedFace entity))) (1, 0)
     let planted =
           (S.combinedFace alania)
             { Face.staticAbilities =

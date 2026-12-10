@@ -436,12 +436,17 @@ revealedArriving gs oid =
 
 -- CR 400.7: the id this incarnation had before the move that made it, off the
 -- Moved entry naming it as an arrival; Nothing if no move this turn made it.
+-- A resolving permanent spell's move is unlogged while it enters, so there the
+-- spell it is becoming answers (CR 400.7d, Scratch.enteringSpells): Storm
+-- Entity's "each other spell", which the scenario
+-- storm-entity-does-not-count-its-own-cast proves.
 departedAs :: GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId
 departedAs gs oid =
   let departure event = case LoggedEvent.event event of
         GameEvent.Moved m | Foldable.elem oid (Moved.arrivals m) -> Just (ZoneChange.departed (Moved.change m))
         _ -> Nothing
-   in Maybe.listToMaybe (Maybe.mapMaybe departure (Foldable.toList (Turn.eventsThisTurn gs)))
+      entering = Map.lookup oid (Scratch.enteringSpells (GameState.scratch gs))
+   in Maybe.listToMaybe (Maybe.mapMaybe departure (Foldable.toList (Turn.eventsThisTurn gs)) <> Maybe.maybeToList entering)
 
 -- CR 109.1 / 120.1: THE player candidate's view -- Parun.Engine.Filter.playerView
 -- with the fields a bare PlayerId cannot answer filled from the board.
