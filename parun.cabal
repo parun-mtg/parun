@@ -1127,6 +1127,8 @@ library
     Parun.Codec.IfTakenSpec
     Parun.Codec.IgnoredAbility
     Parun.Codec.IgnoredAbilitySpec
+    Parun.Codec.IllegalTarget
+    Parun.Codec.IllegalTargetSpec
     Parun.Codec.Impending
     Parun.Codec.ImpendingSpec
     Parun.Codec.InherentTriggerSource
@@ -3263,6 +3265,7 @@ library
     Parun.Types.HybridPhyrexian
     Parun.Types.IfTaken
     Parun.Types.IgnoredAbility
+    Parun.Types.IllegalTarget
     Parun.Types.Impending
     Parun.Types.InherentTriggerSource
     Parun.Types.InitiativeTarget
