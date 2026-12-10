@@ -805,8 +805,8 @@ modified context m more = do
       ]
         <> fmap (\text -> Predicate.MkPredicate Nothing (text <> Text.pack " " <> period) [] (Target.mentions who) Nothing False) chosenFirst
         <> (Monad.guard (Text.isPrefixOf (Text.pack " for each ") defined) *> [Predicate.MkPredicate (Just who) (change <> defined <> Text.pack " " <> period) [] [] Nothing False])
-        -- Vines of Vastwood: hexproof spelled out ends "this turn" (CR 702.11b).
-        <> (Monad.guard (Text.isPrefixOf (Text.pack "can't be the target of ") change) *> [Predicate.MkPredicate (Just who) (change <> Text.pack " this turn" <> defined) [] [] Nothing False])
+        -- Vines of Vastwood, Veilstone Amulet: hexproof spelled out ends "this turn" (CR 702.11b).
+        <> (Monad.guard (Text.isPrefixOf (Text.pack "can't be the target") change) *> [Predicate.MkPredicate (Just who) (change <> Text.pack " this turn" <> defined) [] [] Nothing False])
 
 -- | One sentence and the next, as the context's breaks allow, or the next
 -- opened by "Then", which leaves the card's name capitalised. Free: "Then"
