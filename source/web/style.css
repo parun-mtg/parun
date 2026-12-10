@@ -3548,11 +3548,12 @@ details.pile[open] {
   color: var(--turn);
 }
 
-/* A crown or mask on a line of text sits on its baseline: the legendary
-   tile's, the monarch's and the archenemy's. */
+/* An icon on a line of text sits on its baseline: the legendary tile's
+   crown, the monarch's, the archenemy's mask, and poison's droplet. */
 .card .legend .icon,
 .count.monarch .k .icon,
-.count.archenemy .k .icon {
+.count.archenemy .k .icon,
+.count.poison .k .icon {
   vertical-align: -0.125em;
 }
 
