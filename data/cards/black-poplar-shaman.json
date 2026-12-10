@@ -1,1 +1,102 @@
-{"faces":[{"name":"Black Poplar Shaman","oracleText":"{2}{B}: Regenerate target Treefolk.","typeLine":{"types":["Creature"],"subtypes":["Treefolk","Shaman"]},"manaCost":[{"type":"Generic","value":2},{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"power":{"type":"Literal","value":1},"toughness":{"type":"Literal","value":3},"activatedAbilities":[{"cost":{"mana":[{"type":"Generic","value":2},{"type":"OfType","value":{"type":"Colored","value":"Black"}}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Replace","value":{"duration":{"type":"UntilEndOfTurn"},"uses":"Once","origin":"Other","effect":{"type":"DestructionR","value":{"matching":{"type":"IsBound","value":"target"},"rewrite":{"type":"Regenerate"}}}}}]}],"targetSlots":{"target":{"pool":{"type":"Permanents"},"filter":{"type":"HasSubtype","value":"Treefolk"}}}}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 2
+              },
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Black"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Replace",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "effect": {
+                            "type": "DestructionR",
+                            "value": {
+                              "matching": {
+                                "type": "IsBound",
+                                "value": "target"
+                              },
+                              "rewrite": {
+                                "type": "Regenerate"
+                              }
+                            }
+                          },
+                          "origin": "Other",
+                          "uses": "Once"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "HasSubtype",
+                      "value": "Treefolk"
+                    },
+                    "pool": {
+                      "type": "Permanents"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Black Poplar Shaman",
+      "oracleText": "{2}{B}: Regenerate target Treefolk.",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Treefolk",
+          "Shaman"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

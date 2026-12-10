@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.6a, 111.1, 602.2, 118.3: Guardian of Cloverdell's enters trigger creates three 1/1 white Kithkin Soldier tokens, and {G}, sacrifice a Kithkin gains its controller 1 life",
+  "description": "CR 603.6a, 111.1, 602.2, 701.21a: Guardian of Cloverdell's enters trigger creates three 1/1 white Kithkin Soldier tokens, and {G}, sacrifice a Kithkin gains its controller 1 life",
   "note": "The sacrifice is offered Amrou Kithkin beside the three tokens but not the non-Kithkin Grizzly Bears; paying with Amrou Kithkin gains exactly 1 life.",
   "timeline": [
     {

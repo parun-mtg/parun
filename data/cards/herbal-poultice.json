@@ -1,1 +1,72 @@
-{"faces":[{"name":"Herbal Poultice","oracleText":"{3}, Sacrifice this artifact: Regenerate target creature.","typeLine":{"types":["Artifact"]},"manaCost":[],"activatedAbilities":[{"cost":{"mana":[{"type":"Generic","value":3}],"components":[{"type":"SacrificeThis"}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Replace","value":{"duration":{"type":"UntilEndOfTurn"},"uses":"Once","origin":"Other","effect":{"type":"DestructionR","value":{"matching":{"type":"IsBound","value":"target"},"rewrite":{"type":"Regenerate"}}}}}]}],"targetSlots":{"target":{"pool":{"type":"Creatures"}}}}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "SacrificeThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 3
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Replace",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "effect": {
+                            "type": "DestructionR",
+                            "value": {
+                              "matching": {
+                                "type": "IsBound",
+                                "value": "target"
+                              },
+                              "rewrite": {
+                                "type": "Regenerate"
+                              }
+                            }
+                          },
+                          "origin": "Other",
+                          "uses": "Once"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [],
+      "name": "Herbal Poultice",
+      "oracleText": "{3}, Sacrifice this artifact: Regenerate target creature.",
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

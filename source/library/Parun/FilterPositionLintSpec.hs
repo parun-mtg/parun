@@ -3493,6 +3493,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Flood the Engine", 1), -- Enchanted River's Grasp's entering tap
         ("Stop Cold", 1), -- Flood the Engine's wording
         ("Silken Strength", 1), -- Abduction's entering untap
+        ("Triclopean Sight", 1), -- Abduction's entering untap
         ("Super Speed", 1), -- a pump in the entering trigger, as Abduction's untap
         ("Uneasy Alliance", 1), -- an activated exile of it, the Aura sacrificed as Carapace's is
         ("Spiral into Solitude", 1), -- Uneasy Alliance's wording

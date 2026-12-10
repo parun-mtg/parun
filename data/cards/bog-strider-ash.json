@@ -1,1 +1,113 @@
-{"faces":[{"name":"Bog-Strider Ash","oracleText":"Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)\nWhenever a player casts a Goblin spell, you may pay {G}. If you do, you gain 2 life.","typeLine":{"types":["Creature"],"subtypes":["Treefolk","Shaman"]},"manaCost":[{"type":"Generic","value":3},{"type":"OfType","value":{"type":"Colored","value":"Green"}}],"power":{"type":"Literal","value":2},"toughness":{"type":"Literal","value":4},"keywords":[{"type":"Landwalk","value":{"type":"HasSubtype","value":"Swamp"}}],"triggeredAbilities":[{"condition":{"type":"SpellCast","value":{"spell":{"type":"Matching","value":{"type":"HasSubtype","value":"Goblin"}},"scope":{"type":"PlayersTurn","value":{"type":"Relative","value":"AnyPlayer"}}}},"modal":{"modes":[{"clauses":[{"effects":[{"type":"GainLife","value":{"player":{"type":"Relative","value":"You"},"quantity":{"type":"Literal","value":2}}}],"payGate":{"payer":{"type":"InSlot","value":"you"},"cost":{"mana":[{"type":"OfType","value":{"type":"Colored","value":"Green"}}]},"branch":"IfPaid"}}]}]}}]}]}
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Landwalk",
+          "value": {
+            "type": "HasSubtype",
+            "value": "Swamp"
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Bog-Strider Ash",
+      "oracleText": "Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)\nWhenever a player casts a Goblin spell, you may pay {G}. If you do, you gain 2 life.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Matching",
+                "value": {
+                  "type": "HasSubtype",
+                  "value": "Goblin"
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "GainLife",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 2
+                          }
+                        }
+                      }
+                    ],
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "mana": [
+                          {
+                            "type": "OfType",
+                            "value": {
+                              "type": "Colored",
+                              "value": "Green"
+                            }
+                          }
+                        ]
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Treefolk",
+          "Shaman"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

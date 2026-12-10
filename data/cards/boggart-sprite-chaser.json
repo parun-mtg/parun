@@ -1,1 +1,113 @@
-{"faces":[{"name":"Boggart Sprite-Chaser","oracleText":"As long as you control a Faerie, this creature gets +1/+1 and has flying.","typeLine":{"types":["Creature"],"subtypes":["Goblin","Warrior"]},"manaCost":[{"type":"Generic","value":1},{"type":"OfType","value":{"type":"Colored","value":"Red"}}],"power":{"type":"Literal","value":1},"toughness":{"type":"Literal","value":2},"staticAbilities":[{"affected":{"type":"Matching","value":{"type":"IsSource"}},"condition":{"type":"Compares","value":{"measured":{"type":"Count","value":{"scope":{"type":"InZone","value":{"zone":"Battlefield","player":{"type":"Relative","value":"AnyPlayer"}}},"filter":{"type":"And","value":[{"type":"HasSubtype","value":"Faerie"},{"type":"HeldBy","value":{"holder":"Controller","relation":"You"}}]},"aggregation":{"type":"Members"}}},"comparison":"AtLeast","threshold":{"type":"Literal","value":1}}},"modifications":[{"type":"ModifyPowerToughness","value":{"power":{"type":"Literal","value":1},"toughness":{"type":"Literal","value":1}}},{"type":"GainKeyword","value":{"type":"Flying"}}]}]}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Boggart Sprite-Chaser",
+      "oracleText": "As long as you control a Faerie, this creature gets +1/+1 and has flying.",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "IsSource"
+            }
+          },
+          "condition": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Count",
+                "value": {
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Faerie"
+                      },
+                      {
+                        "type": "HeldBy",
+                        "value": {
+                          "holder": "Controller",
+                          "relation": "You"
+                        }
+                      }
+                    ]
+                  },
+                  "scope": {
+                    "type": "InZone",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      },
+                      "zone": "Battlefield"
+                    }
+                  }
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
+              }
+            }
+          },
+          "modifications": [
+            {
+              "type": "ModifyPowerToughness",
+              "value": {
+                "power": {
+                  "type": "Literal",
+                  "value": 1
+                },
+                "toughness": {
+                  "type": "Literal",
+                  "value": 1
+                }
+              }
+            },
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Flying"
+              }
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "typeLine": {
+        "subtypes": [
+          "Goblin",
+          "Warrior"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

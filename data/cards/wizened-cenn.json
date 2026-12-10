@@ -1,1 +1,89 @@
-{"faces":[{"name":"Wizened Cenn","oracleText":"Other Kithkin creatures you control get +1/+1.","typeLine":{"types":["Creature"],"subtypes":["Kithkin","Cleric"]},"manaCost":[{"type":"OfType","value":{"type":"Colored","value":"White"}},{"type":"OfType","value":{"type":"Colored","value":"White"}}],"power":{"type":"Literal","value":2},"toughness":{"type":"Literal","value":2},"staticAbilities":[{"affected":{"type":"Matching","value":{"type":"And","value":[{"type":"Not","value":{"type":"IsSource"}},{"type":"HasSubtype","value":"Kithkin"},{"type":"HasCardType","value":"Creature"},{"type":"HeldBy","value":{"holder":"Controller","relation":"You"}}]}},"modifications":[{"type":"ModifyPowerToughness","value":{"power":{"type":"Literal","value":1},"toughness":{"type":"Literal","value":1}}}]}]}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Wizened Cenn",
+      "oracleText": "Other Kithkin creatures you control get +1/+1.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "Not",
+                  "value": {
+                    "type": "IsSource"
+                  }
+                },
+                {
+                  "type": "HasSubtype",
+                  "value": "Kithkin"
+                },
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
+                  "type": "HeldBy",
+                  "value": {
+                    "holder": "Controller",
+                    "relation": "You"
+                  }
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "ModifyPowerToughness",
+              "value": {
+                "power": {
+                  "type": "Literal",
+                  "value": 1
+                },
+                "toughness": {
+                  "type": "Literal",
+                  "value": 1
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "typeLine": {
+        "subtypes": [
+          "Kithkin",
+          "Cleric"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

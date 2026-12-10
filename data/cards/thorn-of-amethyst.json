@@ -1,1 +1,50 @@
-{"faces":[{"name":"Thorn of Amethyst","oracleText":"Noncreature spells cost {1} more to cast.","typeLine":{"types":["Artifact"]},"manaCost":[{"type":"Generic","value":2}],"playerAbilities":[{"scope":{"type":"AnyPlayer"},"effect":{"type":"ModifyCost","value":{"subject":{"type":"Spells"},"matching":{"type":"Not","value":{"type":"HasCardType","value":"Creature"}},"change":{"type":"Increase","value":[{"type":"Generic","value":1}]}}}}]}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        }
+      ],
+      "name": "Thorn of Amethyst",
+      "oracleText": "Noncreature spells cost {1} more to cast.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "ModifyCost",
+            "value": {
+              "change": {
+                "type": "Increase",
+                "value": [
+                  {
+                    "type": "Generic",
+                    "value": 1
+                  }
+                ]
+              },
+              "matching": {
+                "type": "Not",
+                "value": {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                }
+              },
+              "subject": {
+                "type": "Spells"
+              }
+            }
+          },
+          "scope": {
+            "type": "AnyPlayer"
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

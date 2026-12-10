@@ -103,7 +103,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 513.1a, 603.2, 205.3m, 702.73a: at the beginning of its controller's end step Merrow Commerce untaps each Merfolk they control",
+  "description": "CR 513.1, 603.2, 205.3m, 702.73a: at the beginning of its controller's end step Merrow Commerce untaps each Merfolk they control",
   "note": "Alice's tapped Merfolk and changeling untap; her tapped non-Merfolk Grizzly Bears and bob's tapped Merfolk stay tapped.",
   "timeline": [
     {

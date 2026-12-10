@@ -1,1 +1,89 @@
-{"faces":[{"name":"Elvish Eulogist","oracleText":"Sacrifice this creature: You gain 1 life for each Elf card in your graveyard.","typeLine":{"types":["Creature"],"subtypes":["Elf","Shaman"]},"manaCost":[{"type":"OfType","value":{"type":"Colored","value":"Green"}}],"power":{"type":"Literal","value":1},"toughness":{"type":"Literal","value":1},"activatedAbilities":[{"cost":{"mana":[],"components":[{"type":"SacrificeThis"}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"GainLife","value":{"player":{"type":"Relative","value":"You"},"quantity":{"type":"Count","value":{"scope":{"type":"InZone","value":{"zone":"Graveyard","player":{"type":"Relative","value":"You"}}},"filter":{"type":"HasSubtype","value":"Elf"},"aggregation":{"type":"Members"}}}}}]}]}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "SacrificeThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "GainLife",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasSubtype",
+                                "value": "Elf"
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  },
+                                  "zone": "Graveyard"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Elvish Eulogist",
+      "oracleText": "Sacrifice this creature: You gain 1 life for each Elf card in your graveyard.",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "typeLine": {
+        "subtypes": [
+          "Elf",
+          "Shaman"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

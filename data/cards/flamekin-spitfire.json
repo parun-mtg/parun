@@ -1,1 +1,93 @@
-{"faces":[{"name":"Flamekin Spitfire","oracleText":"{3}{R}: This creature deals 1 damage to any target.","typeLine":{"types":["Creature"],"subtypes":["Elemental","Shaman"]},"manaCost":[{"type":"Generic","value":1},{"type":"OfType","value":{"type":"Colored","value":"Red"}}],"power":{"type":"Literal","value":1},"toughness":{"type":"Literal","value":1},"activatedAbilities":[{"cost":{"mana":[{"type":"Generic","value":3},{"type":"OfType","value":{"type":"Colored","value":"Red"}}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"DealDamage","value":{"parts":[{"ref":{"type":"InSlot","value":"target"},"quantity":{"type":"Literal","value":1}}]}}]}],"targetSlots":{"target":{"pool":{"type":"AnyTarget"}}}}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 3
+              },
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Red"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "DealDamage",
+                        "value": {
+                          "parts": [
+                            {
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "target"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "pool": {
+                      "type": "AnyTarget"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Flamekin Spitfire",
+      "oracleText": "{3}{R}: This creature deals 1 damage to any target.",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "typeLine": {
+        "subtypes": [
+          "Elemental",
+          "Shaman"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -1,1 +1,131 @@
-{"faces":[{"name":"Lys Alana Huntmaster","oracleText":"Whenever you cast an Elf spell, you may create a 1/1 green Elf Warrior creature token.","typeLine":{"types":["Creature"],"subtypes":["Elf","Warrior"]},"manaCost":[{"type":"Generic","value":2},{"type":"OfType","value":{"type":"Colored","value":"Green"}},{"type":"OfType","value":{"type":"Colored","value":"Green"}}],"power":{"type":"Literal","value":3},"toughness":{"type":"Literal","value":3},"triggeredAbilities":[{"condition":{"type":"SpellCast","value":{"spell":{"type":"Matching","value":{"type":"And","value":[{"type":"HasSubtype","value":"Elf"},{"type":"HeldBy","value":{"holder":"Controller","relation":"You"}}]}},"scope":{"type":"PlayersTurn","value":{"type":"Relative","value":"AnyPlayer"}}}},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Create","value":{"quantity":{"type":"Literal","value":1},"card":{"faces":[{"name":"Elf Warrior Token","typeLine":{"types":["Creature"],"subtypes":["Elf","Warrior"]},"power":{"type":"Literal","value":1},"toughness":{"type":"Literal","value":1},"colorIndicator":["Green"]}]}}}],"optionality":{"type":"Optional"}}]}]}}]}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Lys Alana Huntmaster",
+      "oracleText": "Whenever you cast an Elf spell, you may create a 1/1 green Elf Warrior creature token.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasSubtype",
+                      "value": "Elf"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Create",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "colorIndicator": [
+                                  "Green"
+                                ],
+                                "name": "Elf Warrior Token",
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 1
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": 1
+                                },
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Elf",
+                                    "Warrior"
+                                  ],
+                                  "types": [
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Elf",
+          "Warrior"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

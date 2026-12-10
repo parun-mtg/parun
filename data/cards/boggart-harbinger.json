@@ -1,1 +1,83 @@
-{"faces":[{"name":"Boggart Harbinger","oracleText":"When this creature enters, you may search your library for a Goblin card, reveal it, then shuffle and put that card on top.","typeLine":{"types":["Creature"],"subtypes":["Goblin","Shaman"]},"manaCost":[{"type":"Generic","value":2},{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"power":{"type":"Literal","value":2},"toughness":{"type":"Literal","value":1},"triggeredAbilities":[{"condition":{"type":"Enters","value":{}},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Search","value":{"searcher":{"type":"Relative","value":"You"},"owner":{"type":"Relative","value":"You"},"quantity":{"type":"Literal","value":1},"filter":{"type":"HasSubtype","value":"Goblin"},"destination":"RevealThenTop"}}],"optionality":{"type":"Optional"}}]}]}}]}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Boggart Harbinger",
+      "oracleText": "When this creature enters, you may search your library for a Goblin card, reveal it, then shuffle and put that card on top.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Search",
+                        "value": {
+                          "destination": "RevealThenTop",
+                          "filter": {
+                            "type": "HasSubtype",
+                            "value": "Goblin"
+                          },
+                          "owner": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "searcher": {
+                            "type": "Relative",
+                            "value": "You"
+                          }
+                        }
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Goblin",
+          "Shaman"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

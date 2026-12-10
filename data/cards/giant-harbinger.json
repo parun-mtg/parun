@@ -1,1 +1,83 @@
-{"faces":[{"name":"Giant Harbinger","oracleText":"When this creature enters, you may search your library for a Giant card, reveal it, then shuffle and put that card on top.","typeLine":{"types":["Creature"],"subtypes":["Giant","Shaman"]},"manaCost":[{"type":"Generic","value":4},{"type":"OfType","value":{"type":"Colored","value":"Red"}}],"power":{"type":"Literal","value":3},"toughness":{"type":"Literal","value":4},"triggeredAbilities":[{"condition":{"type":"Enters","value":{}},"modal":{"modes":[{"clauses":[{"effects":[{"type":"Search","value":{"searcher":{"type":"Relative","value":"You"},"owner":{"type":"Relative","value":"You"},"quantity":{"type":"Literal","value":1},"filter":{"type":"HasSubtype","value":"Giant"},"destination":"RevealThenTop"}}],"optionality":{"type":"Optional"}}]}]}}]}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Giant Harbinger",
+      "oracleText": "When this creature enters, you may search your library for a Giant card, reveal it, then shuffle and put that card on top.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Search",
+                        "value": {
+                          "destination": "RevealThenTop",
+                          "filter": {
+                            "type": "HasSubtype",
+                            "value": "Giant"
+                          },
+                          "owner": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "searcher": {
+                            "type": "Relative",
+                            "value": "You"
+                          }
+                        }
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Giant",
+          "Shaman"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

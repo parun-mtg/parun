@@ -1,1 +1,66 @@
-{"faces":[{"name":"Eyeblight's Ending","oracleText":"Destroy target non-Elf creature.","typeLine":{"types":["Instant","Kindred"],"subtypes":["Elf"]},"manaCost":[{"type":"Generic","value":2},{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"spell":{"modes":[{"clauses":[{"effects":[{"type":"Destroy","value":{"ref":{"type":"InSlot","value":"target"},"regenerability":"Regenerable"}}]}],"targetSlots":{"target":{"pool":{"type":"Creatures"},"filter":{"type":"Not","value":{"type":"HasSubtype","value":"Elf"}}}}}]}}]}
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Eyeblight's Ending",
+      "oracleText": "Destroy target non-Elf creature.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Destroy",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "regenerability": "Regenerable"
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "Not",
+                  "value": {
+                    "type": "HasSubtype",
+                    "value": "Elf"
+                  }
+                },
+                "pool": {
+                  "type": "Creatures"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "subtypes": [
+          "Elf"
+        ],
+        "types": [
+          "Instant",
+          "Kindred"
+        ]
+      }
+    }
+  ]
+}

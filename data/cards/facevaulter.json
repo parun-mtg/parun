@@ -1,1 +1,101 @@
-{"faces":[{"name":"Facevaulter","oracleText":"{B}, Sacrifice a Goblin: This creature gets +2/+2 until end of turn.","typeLine":{"types":["Creature"],"subtypes":["Goblin","Warrior"]},"manaCost":[{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"power":{"type":"Literal","value":1},"toughness":{"type":"Literal","value":1},"activatedAbilities":[{"cost":{"mana":[{"type":"OfType","value":{"type":"Colored","value":"Black"}}],"components":[{"type":"Sacrifice","value":{"count":{"type":"Fixed","value":1},"whichPermanents":{"type":"HasSubtype","value":"Goblin"}}}]},"modal":{"modes":[{"clauses":[{"effects":[{"type":"ModifyTarget","value":{"duration":{"type":"UntilEndOfTurn"},"modification":{"type":"ModifyPowerToughness","value":{"power":{"type":"Literal","value":2},"toughness":{"type":"Literal","value":2}}},"ref":{"type":"InSlot","value":"self"}}}]}]}]}}]}]}
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "Sacrifice",
+                "value": {
+                  "count": {
+                    "type": "Fixed",
+                    "value": 1
+                  },
+                  "whichPermanents": {
+                    "type": "HasSubtype",
+                    "value": "Goblin"
+                  }
+                }
+              }
+            ],
+            "mana": [
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Black"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "modification": {
+                            "type": "ModifyPowerToughness",
+                            "value": {
+                              "power": {
+                                "type": "Literal",
+                                "value": 2
+                              },
+                              "toughness": {
+                                "type": "Literal",
+                                "value": 2
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Facevaulter",
+      "oracleText": "{B}, Sacrifice a Goblin: This creature gets +2/+2 until end of turn.",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "typeLine": {
+        "subtypes": [
+          "Goblin",
+          "Warrior"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

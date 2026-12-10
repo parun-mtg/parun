@@ -96,7 +96,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.6a, 111.1, 602.2, 611.2a: Hearthcage Giant's enters trigger creates two 3/1 red Elemental Shaman tokens, and sacrificing an Elemental gives target Giant +3/+1 until end of turn",
+  "description": "CR 603.6a, 111.1, 602.2, 701.21a, 611.2a: Hearthcage Giant's enters trigger creates two 3/1 red Elemental Shaman tokens, and sacrificing an Elemental gives target Giant +3/+1 until end of turn",
   "note": "The sacrifice refuses the non-Elemental Grizzly Bears and takes Air Elemental; of two Giants the targeted Hill Giant becomes 6/4 while Hearthcage Giant stays 5/5.",
   "timeline": [
     {
