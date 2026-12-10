@@ -2733,10 +2733,16 @@ protectionQuality keyword = case keyword of
 -- Ward). Multicolored (Argentum Masticore) is a quality of its own, no colour
 -- (CR 105.4). CR 702.16j's "everything" is no colour either, unobservably:
 -- such a permanent is never a legal target at resolution (CR 608.2b).
+--
+-- An Or is CR 702.16i's "protection from each" of its members, separate
+-- abilities, as Parun.Engine.Keyword.withBoundQualities bakes Opal Titan's
+-- spell colours. Proved by data/scenarios/'s Opal Titan scenarios for
+-- Escaped Shapeshifter and Eight-and-a-Half-Tails Avatar.
 protectsFromColor :: Color.Color -> Filter.Filter keyword -> Bool
 protectsFromColor c quality = case quality of
   Filter.HasColor c' -> c == c'
   Filter.Unwritten q -> protectsFromColor c q
+  Filter.Or qs -> any (protectsFromColor c) qs
   _ -> False
 
 -- The one generic matcher. A pure fold over the Filter tree; it never inspects
