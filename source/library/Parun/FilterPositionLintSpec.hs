@@ -3572,6 +3572,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Soul Tithe", 1), -- an upkeep trigger's ForEach over its host, Erosion's atom
         ("Mark of Eviction", 2), -- an upkeep trigger's return of its host and the Auras attached to it
         ("Cooped Up", 1), -- an activated exile of its host
+        ("Flickerform", 1), -- Soul Tithe's ForEach over its host, in an activated exile
         ("Sigarda's Imprisonment", 1), -- Cooped Up's wording
         ("De-evolve", 1), -- an upkeep trigger's exile of its host
         ("Crystallization", 1), -- De-evolve's exile, in a becomes-targeted trigger
