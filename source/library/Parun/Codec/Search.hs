@@ -9,6 +9,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.CardSelection as CardSelection
 import qualified Parun.Codec.DifferentIn as DifferentIn
+import qualified Parun.Codec.EntryController as EntryController
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.PlayerRef as PlayerRef
@@ -61,7 +62,7 @@ codec = Fields.objectWith randomFindIsPrinted $ do
   -- Defaulted: an absent key is a search whose find enters with no counters.
   counters <- Fields.defaulted "counters" Map.empty (Common.keyedList WithCounters.counter) Search.counters
   -- Defaulted: an absent key is a find entering under its searcher.
-  under <- Fields.defaulted "under" Nothing (Common.maybe PlayerRef.codec) Search.under
+  under <- Fields.defaulted "under" Nothing (Common.maybe EntryController.codec) Search.under
   -- Defaulted rather than required: an absent key is a card whose "it" is its own
   -- source, which is every card file already written and the reading CR 113.7
   -- gives a search that names no slot.

@@ -3492,6 +3492,7 @@ library
     Parun.Types.PermanentBecomesDesignated
     Parun.Types.PermanentCandidate
     Parun.Types.PermanentIsDealtDamage
+    Parun.Types.PermanentPartner
     Parun.Types.PermanentsDealDamageToPlayer
     Parun.Types.PermanentWasSacrificed
     Parun.Types.PermissionCost

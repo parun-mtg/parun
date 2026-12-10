@@ -52,7 +52,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 122.1 / 608.2d: Clockspinning removes one counter of the kind chosen on its target, the one kind its removal offers",
-  "note": "Bob's Giant loses one of its two +1/+1 counters and keeps its stun counter; Bob's untargeted Bears keep their three. Targeting a suspended card is not implemented (#11891).",
+  "note": "Bob's Giant loses one of its two +1/+1 counters and keeps its stun counter; Bob's untargeted Bears keep their three.",
   "timeline": [
     {
       "do": {

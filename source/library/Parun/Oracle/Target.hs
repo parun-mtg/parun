@@ -33,6 +33,7 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -685,7 +686,7 @@ heads context slot =
    in case (TargetSlot.pool slot, TargetSlot.filter slot) of
         (Pool.AnyTarget, Nothing) -> [(Text.pack "any target", Text.pack "targets")]
         (Pool.PlayersAndPlaneswalkers, Nothing) -> [(Text.pack "target player or planeswalker", Text.pack "target players and/or planeswalkers")]
-        (Pool.PermanentsAndPlayers, Nothing) -> [(Text.pack "target permanent or player", Text.pack "target permanents and/or players")]
+        (Pool.PermanentsAnd PermanentPartner.Players, Nothing) -> [(Text.pack "target permanent or player", Text.pack "target permanents and/or players")]
         _ -> do
           (one, many) <- described context slot
           (targeted (Text.pack "another target ") one, targeted (Text.pack "other target ") many) : otherThan one many

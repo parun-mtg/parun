@@ -442,6 +442,7 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.PermanentsDealDamageToPlayer as PermanentsDealDamageToPlayer
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
@@ -985,7 +986,7 @@ playerRefPositions =
    in [ ("add-mana", Effect.AddMana (ManaAddition.MkManaAddition (plantedPlayer "am") (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "am"]),
         ("add-mana-pooled", Effect.AddMana (ManaAddition.MkManaAddition (plantedPlayer "amp") (ManaProduction.Pooled (ManaCount.MkManaCount (plantedPlayer "amp-pool") ManaFilter.Any)) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "amp", plantedPlayer "amp-pool"]),
         ("firebend", Effect.Firebend (ManaAddition.MkManaAddition (plantedPlayer "fb") (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "fb"]),
-        ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty (Just (plantedPlayer "se-under")) Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice), [plantedPlayer "se-searcher", plantedPlayer "se-owner", plantedPlayer "se-under"]),
+        ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty (Just (EntryController.Instructed (plantedPlayer "se-under"))) Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice), [plantedPlayer "se-searcher", plantedPlayer "se-owner", plantedPlayer "se-under"]),
         ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing), [plantedPlayer "dr"]),
         ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp"))), [plantedPlayer "pp"]),
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
@@ -2264,7 +2265,7 @@ cardKindChoiceReachesPlayer =
               named <- case AnotherCounter.slotStepOf targeted of
                 SlotStep.MkSlotStep named KindStep.AnotherOrRemoveOne -> [named]
                 SlotStep.MkSlotStep _ KindStep.Another -> []
-              pure (maybe True (\slot -> not (Card.poolWithin (TargetSlot.pool slot) Pool.Permanents)) (Map.lookup named (Mode.targetSlots mode)))
+              pure (maybe True (Card.poolWithin Pool.Players . TargetSlot.pool) (Map.lookup named (Mode.targetSlots mode)))
           )
    in any (any offends . Modal.modes) . faceModals
 
@@ -7479,7 +7480,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     puppet <- S.printingOf s registry "Dramatist's Puppet"
     broker <- S.printingOf s registry "Powerful Broker"
     clockspinning <- S.printingOf s registry "Clockspinning"
-    let widen mode = mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.pool = Pool.PermanentsAndPlayers}) (Mode.targetSlots mode)}
+    let widen mode = mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.pool = Pool.PermanentsAnd PermanentPartner.Players}) (Mode.targetSlots mode)}
         widenModal modal = modal {Modal.modes = fmap widen (Modal.modes modal)}
         widened face =
           face
@@ -7488,7 +7489,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
               Face.spell = widenModal (Face.spell face)
             }
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace module_))) "Animation Module's chosen kind reaches a player, and is accepted"
-    Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace clockspinning))) "Clockspinning targets a permanent, and is accepted"
+    Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace clockspinning))) "Clockspinning targets a permanent or a suspended card, and is accepted"
     Spec.assertBool s (cardKindChoiceReachesPlayer (widened (S.combinedFace clockspinning))) "a chosen kind's another-or-one-fewer slot admitting players is rejected"
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace puppet))) "Dramatist's Puppet targets a permanent, and is accepted"
     Spec.assertBool s (cardKindChoiceReachesPlayer (widened (S.combinedFace puppet))) "an another-or-one-fewer slot admitting players is rejected"

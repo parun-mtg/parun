@@ -16,6 +16,8 @@ data View
     AttachedTo
   | -- | CR 108.4: an object's controller.
     Controller
+  | -- | CR 108.3: an object's owner.
+    Owner
   | -- | CR 104: how the game ended, if it has.
     Result
   | -- | CR 102.1: the active player.

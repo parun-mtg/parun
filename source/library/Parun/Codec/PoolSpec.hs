@@ -7,6 +7,7 @@ import qualified Parun.Codec.Pool as Pool
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.GraveyardPartner as GraveyardPartner
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Pool as Pool
@@ -76,8 +77,16 @@ spec s = Spec.describe s "Parun.Codec.Pool" $ do
     Common.assertCodec
       s
       Pool.codec
-      Pool.PermanentsAndPlayers
+      (Pool.PermanentsAnd PermanentPartner.Players)
       " {\"type\":\"PermanentsAndPlayers\"} "
+  -- CR 115.2: battlefield permanents plus clause (a)'s other zone, exile, told
+  -- apart from the arm above by the tag alone.
+  Spec.it s "PermanentsAndExiledCards" $
+    Common.assertCodec
+      s
+      Pool.codec
+      (Pool.PermanentsAnd PermanentPartner.ExiledCards)
+      " {\"type\":\"PermanentsAndExiledCards\"} "
   -- CR 404.1: the cards in a graveyard, tagged with WHOSE.
   Spec.it s "CardsInGraveyard" $
     Common.assertCodec

@@ -329,7 +329,7 @@ instancePool rename pool = case pool of
   Pool.SpellsAndPermanents -> pool
   Pool.SpellsAndAbilities -> pool
   Pool.PlayersAndPlaneswalkers -> pool
-  Pool.PermanentsAndPlayers -> pool
+  Pool.PermanentsAnd _ -> pool
   Pool.CardsInExile -> pool
   Pool.CardsInAnte -> pool
 

@@ -73,8 +73,11 @@
                             "value": "You"
                           },
                           "under": {
-                            "type": "InSlot",
-                            "value": "target"
+                            "type": "Instructed",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
                           }
                         }
                       }

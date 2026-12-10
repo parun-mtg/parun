@@ -3748,17 +3748,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "entry counters ride a battlefield destination" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: Search.under beside any destination but BattlefieldTapped, or
   -- beside outsideTheGame -- putFound's plain arms are its only reader (CR
-  -- 110.2a), and Yavimaya Dryad prints only the tapped one.
-  Spec.it s "no search names who its find enters under unless it puts it onto the battlefield tapped" $ do
+  -- 110.2a), and Yavimaya Dryad prints only the tapped one -- or naming
+  -- EntryController.Owner, which no search prints (MTGJSON dump of 2026-12-10,
+  -- "search" then "onto the battlefield under its owner's control" in one
+  -- sentence).
+  Spec.it s "no search names who its find enters under unless it puts it onto the battlefield tapped under an instructed player" $ do
     let plain = Set.singleton SearchDestination.BattlefieldTapped
         handed effect = case effect of
           Effect.Search search -> Maybe.isJust (Search.under search)
           _ -> False
         offends effect = case effect of
-          Effect.Search search -> handed effect && (Set.notMember (Search.destination search) plain || Search.outsideTheGame search)
+          Effect.Search search -> handed effect && (Set.notMember (Search.destination search) plain || Search.outsideTheGame search || Search.under search == Just EntryController.Owner)
           _ -> False
         offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
-        target = Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")))
+        target = Just (EntryController.Instructed (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
         doctored search = offends (Effect.Search search)
     -- Guards against a vacuous sweep. Yavimaya Dryad is the card that prints one.
     Spec.assertBool s (any (any (any handed . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a search naming who its find enters under"
@@ -3767,7 +3770,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> Nothing
         isDryad = (== CardName.MkCardName (Text.pack "Yavimaya Dryad")) . S.nameOf . Printing.card . fst
         dryadSearch = concatMap (concatMap (Maybe.mapMaybe searchOf . CardSpec.surveyedResolutionEffects) . snd) (filter isDryad pool)
-    Spec.assertBool s (all (\search -> doctored search {Search.destination = SearchDestination.Battlefield} && doctored search {Search.outsideTheGame = True} && not (doctored search {Search.under = Nothing}) && Search.under search == target) dryadSearch && not (null dryadSearch)) "the lint sees a doctored Yavimaya Dryad"
+    Spec.assertBool s (all (\search -> doctored search {Search.destination = SearchDestination.Battlefield} && doctored search {Search.outsideTheGame = True} && doctored search {Search.under = Just EntryController.Owner} && not (doctored search {Search.under = Nothing}) && Search.under search == target) dryadSearch && not (null dryadSearch)) "the lint sees a doctored Yavimaya Dryad"
     Spec.assertEqWith s "a search's controller rides a tapped battlefield destination" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "no Create names an instructed player in its entry rider" $ do
     let offends effect = case effect of

@@ -2506,7 +2506,7 @@ alternativeActivationCosts effects pid srcId stamp gs =
         if maybe True (nthActivation pid source criterion ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Just granted, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing} Nothing gs . firstOf) onlyFirst
           then Just amount
           else Nothing
-   in Maybe.mapMaybe admitted (alternativeKeywordRows effects srcId stamp gs)
+   in Maybe.mapMaybe admitted (alternativeKeywordRows effects pid srcId stamp gs)
 
 -- CR 118.12 and Thick-Skinned Goblin's ruling: the costs `pid` may pay rather
 -- than the cost a resolving ability that `stamp` TRIGGERED offers, its source
@@ -2519,16 +2519,21 @@ alternativeActivationCosts effects pid srcId stamp gs =
 -- triggered keyword's cost" keeps it out of card data.
 alternativeTriggerCosts :: PlayerId.PlayerId -> ObjectId.ObjectId -> Keyword.Type.Keyword -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 alternativeTriggerCosts pid srcId stamp gs =
-  fmap (AlternativeKeywordCost.cost . snd) (filter (Maybe.isNothing . AlternativeKeywordCost.onlyFirst . snd) (alternativeKeywordRows (applying pid gs) srcId (Just stamp) gs))
+  fmap (AlternativeKeywordCost.cost . snd) (filter (Maybe.isNothing . AlternativeKeywordCost.onlyFirst . snd) (alternativeKeywordRows (applying pid gs) pid srcId (Just stamp) gs))
 
 -- The AlternativeKeywordCost rows among `effects` reaching an ability of
 -- `srcId` stamped `stamp`: the keyword designated, and the criterion matched
--- against `srcId` as activationCostAdjustmentsGiven matches a cost modifier's.
-alternativeKeywordRows :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> [(RowSource.RowSource, AlternativeKeywordCost.AlternativeKeywordCost)]
-alternativeKeywordRows effects srcId stamp gs =
+-- against `srcId` with CR 109.5's "you" the player `pid` the rows apply to, not
+-- `srcId`'s controller: Thick-Skinned Goblin's "permanents you control" refuses
+-- an echo whose permanent an opponent took in response (the scenario
+-- thick-skinned-goblin-offers-no-zero-for-the-echo-of-a-permanent-an-opponent-took-in-response).
+-- A `srcId` no longer on the battlefield matches no "permanent": see
+-- docs/decisions.md, "Thick-Skinned Goblin and an echo whose permanent is gone".
+alternativeKeywordRows :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> [(RowSource.RowSource, AlternativeKeywordCost.AlternativeKeywordCost)]
+alternativeKeywordRows effects pid srcId stamp gs =
   let reaching (source, effect) = case effect of
         PlayerEffect.AlternativeKeywordCost row
-          | any (Keyword.designates (AlternativeKeywordCost.grantedBy row)) stamp && matchesObjectFrom source (AlternativeKeywordCost.criterion row) srcId gs -> Just (source, row)
+          | any (Keyword.designates (AlternativeKeywordCost.grantedBy row)) stamp && matchesObjectFor pid source (AlternativeKeywordCost.criterion row) srcId gs -> Just (source, row)
         _ -> Nothing
    in Maybe.mapMaybe reaching effects
 

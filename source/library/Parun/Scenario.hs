@@ -2640,6 +2640,9 @@ renderView gs asked viewIs =
         View.Controller -> do
           oid <- needObject
           maybe (pure ReplyType.Null) (named . labelOf) (Projection.controllerOf oid gs)
+        View.Owner -> do
+          oid <- needObject
+          maybe (pure ReplyType.Null) (named . labelOf . Object.owner) (Game.lookupObject oid gs)
         View.Result -> case GameState.result gs of
           Nothing -> pure ReplyType.Null
           Just (Result.Won pid) -> fmap (\l -> ReplyType.Object [(Text.pack "won", ReplyType.Text (Label.unwrap l))]) (labelOf pid)

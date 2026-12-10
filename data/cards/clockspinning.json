@@ -46,8 +46,38 @@
             ],
             "targetSlots": {
               "target": {
+                "filter": {
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "IsInZone",
+                      "value": "Battlefield"
+                    },
+                    {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "IsInZone",
+                          "value": "Exile"
+                        },
+                        {
+                          "type": "HasKeywordFamily",
+                          "value": "Suspend"
+                        },
+                        {
+                          "type": "HasCounters",
+                          "value": {
+                            "kind": {
+                              "type": "Time"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
                 "pool": {
-                  "type": "Permanents"
+                  "type": "PermanentsAndExiledCards"
                 }
               }
             }

@@ -1171,7 +1171,7 @@ effectChildren c effect = case effect of
           <*> pure upTo
           <*> pure destination
           <*> fmap Map.fromList (traverse (\(kind, count) -> (,) <$> onCounterKind c kind <*> onQuantity c count) (Map.toList counters))
-          <*> traverse (onPlayer c) under
+          <*> traverse (entryControllerChildren (onPlayer c)) under
           <*> traverse (onSlot c) subject
           <*> traverse (onSlot c) named
           <*> traverse (onSlot c) handSlot
@@ -4328,9 +4328,6 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
       block b = case b of
         EntryBlock.Chosen -> pure b
         EntryBlock.Specified name -> EntryBlock.Specified <$> copySlot c name
-      controller u = case u of
-        EntryController.Instructed who -> EntryController.Instructed <$> copyPlayer c who
-        EntryController.Owner -> pure u
       host h = case h of
         EntryHost.Specified name -> EntryHost.Specified <$> copySlot c name
         EntryHost.Chosen selection chooser filter_ -> EntryHost.Chosen selection <$> traverse (copyPlayer c) chooser <*> copyFilter c filter_
@@ -4339,12 +4336,19 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> traverse block blocking
         <*> pure transformed
         <*> traverseEntryCounters counters
-        <*> controller under
+        <*> entryControllerChildren (copyPlayer c) under
         <*> pure exiledFaceDown
         <*> traverse host attachedTo
         <*> traverse (faceDownStateChildren c) faceDown
         <*> pure noted
         <*> traverse (copyModification c) characteristics
+
+-- | Whose control an entry is under (CR 110.2a): the instructed player, by the
+-- walk's player visit. An owner is left as it is.
+entryControllerChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> EntryController.EntryController -> f EntryController.EntryController
+entryControllerChildren onWho u = case u of
+  EntryController.Instructed who -> EntryController.Instructed <$> onWho who
+  EntryController.Owner -> pure u
 
 -- | A face-down state's listing (CR 708.2). Why it is face down and the events
 -- turning it up are left as they are.
@@ -4425,7 +4429,7 @@ targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser 
         Pool.SpellsAndPermanents -> pure p
         Pool.SpellsAndAbilities -> pure p
         Pool.PlayersAndPlaneswalkers -> pure p
-        Pool.PermanentsAndPlayers -> pure p
+        Pool.PermanentsAnd _ -> pure p
         Pool.CardsInGraveyard zones -> Pool.CardsInGraveyard <$> permissionZones c zones
         Pool.CardsInExile -> pure p
         Pool.CardsInAnte -> pure p
