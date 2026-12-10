@@ -15,7 +15,7 @@
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Wind Drake", "count": 1}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Library", "card": "Island", "count": 7}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "Commercial District", "subtypes": ["Forest", "Mountain"]}}},
-    {"turn": 3, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$elves", "mana": ["Commercial District"], "yields": [[{"manaType": {"type": "Colored", "value": "Green"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]]}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$elves", "mana": ["Commercial District"], "yields": [[{"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]]}}},
     {"turn": 3, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
     {"turn": 3, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Llanowar Elves", "count": 1}}},
     {"turn": 3, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "Commercial District", "tapped": true}}}

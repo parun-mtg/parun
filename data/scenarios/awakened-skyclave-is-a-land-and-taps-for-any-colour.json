@@ -118,6 +118,9 @@
                 "tags": [
                   {
                     "CardType": "Creature"
+                  },
+                  {
+                    "CardType": "Land"
                   }
                 ]
               }

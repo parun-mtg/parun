@@ -80,7 +80,11 @@
                 "retention": "Ordinary",
                 "rider": null,
                 "sourceChoices": null,
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]
@@ -112,7 +116,11 @@
                 "type": "Colored",
                 "value": "Green"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -151,7 +159,11 @@
                 "retention": "Ordinary",
                 "rider": null,
                 "sourceChoices": null,
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]
@@ -183,7 +195,11 @@
                 "type": "Colored",
                 "value": "Black"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -222,7 +238,11 @@
                 "retention": "Ordinary",
                 "rider": null,
                 "sourceChoices": null,
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]
@@ -254,7 +274,11 @@
                 "type": "Colored",
                 "value": "Blue"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -293,7 +317,11 @@
                 "retention": "Ordinary",
                 "rider": null,
                 "sourceChoices": null,
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]
@@ -325,7 +353,11 @@
                 "type": "Colored",
                 "value": "Red"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -364,7 +396,11 @@
                 "retention": "Ordinary",
                 "rider": null,
                 "sourceChoices": null,
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]
@@ -396,7 +432,11 @@
                 "type": "Colored",
                 "value": "White"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -434,7 +474,11 @@
                 "retention": "Ordinary",
                 "rider": null,
                 "sourceChoices": null,
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]
@@ -465,7 +509,11 @@
               "manaType": {
                 "type": "Colorless"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,

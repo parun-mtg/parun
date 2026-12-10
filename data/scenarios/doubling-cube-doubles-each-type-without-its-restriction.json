@@ -99,6 +99,9 @@
             "tags": [
               {
                 "Supertype": "Basic"
+              },
+              {
+                "CardType": "Land"
               }
             ],
             "retention": "Ordinary",
@@ -124,6 +127,9 @@
             "tags": [
               {
                 "Supertype": "Basic"
+              },
+              {
+                "CardType": "Land"
               }
             ],
             "retention": "Ordinary",
@@ -149,6 +155,9 @@
             "tags": [
               {
                 "Supertype": "Basic"
+              },
+              {
+                "CardType": "Land"
               }
             ],
             "retention": "Ordinary",
@@ -172,7 +181,11 @@
               "manaType": {
                 "type": "Colorless"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": {
                 "casts": {
@@ -187,7 +200,11 @@
               "manaType": {
                 "type": "Colorless"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": {
                 "casts": {
@@ -202,7 +219,11 @@
               "manaType": {
                 "type": "Colorless"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": {
                 "casts": {

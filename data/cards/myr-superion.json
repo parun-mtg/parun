@@ -6,9 +6,11 @@
           "type": "SpendOnly",
           "value": {
             "type": "ProducedBy",
-            "value": {
-              "CardType": "Creature"
-            }
+            "value": [
+              {
+                "CardType": "Creature"
+              }
+            ]
           }
         }
       ],

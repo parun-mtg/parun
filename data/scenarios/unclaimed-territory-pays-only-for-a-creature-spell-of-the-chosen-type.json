@@ -122,7 +122,11 @@
                     "Goblin"
                   ]
                 },
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]

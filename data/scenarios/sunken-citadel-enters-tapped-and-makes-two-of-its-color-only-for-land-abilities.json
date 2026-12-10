@@ -172,7 +172,7 @@
                     "Green"
                   ]
                 },
-                "tags": [{"Subtype": "Cave"}]
+                "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}]
               },
               {
                 "manaType": {
@@ -192,7 +192,7 @@
                     "Green"
                   ]
                 },
-                "tags": [{"Subtype": "Cave"}]
+                "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}]
               }
             ]
           ]
@@ -254,7 +254,7 @@
                     "Green"
                   ]
                 },
-                "tags": [{"Subtype": "Cave"}]
+                "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}]
               },
               {
                 "manaType": {
@@ -274,7 +274,7 @@
                     "Green"
                   ]
                 },
-                "tags": [{"Subtype": "Cave"}]
+                "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}]
               }
             ]
           ]
@@ -336,7 +336,7 @@
                     "Green"
                   ]
                 },
-                "tags": [{"Subtype": "Cave"}]
+                "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}]
               }
             ]
           ]

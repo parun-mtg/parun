@@ -91,6 +91,9 @@
               "tags": [
                 {
                   "CardType": "Creature"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",

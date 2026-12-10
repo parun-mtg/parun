@@ -1,0 +1,114 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Life and Limb"
+          },
+          {
+            "card": "Forest",
+            "label": "pet",
+            "ready": true
+          },
+          {
+            "attached": "pet",
+            "card": "Darksteel Mutation"
+          },
+          {
+            "card": "Cryptolith Rite"
+          },
+          {
+            "card": "Forest",
+            "label": "f1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Imperiosaur",
+            "label": "saur"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2h / 205.4c Imperiosaur is not cast with a basic nonland permanent's mana",
+  "note": "Life and Limb makes alice's Forests creatures; Darksteel Mutation then takes the enchanted one's land type away, leaving it basic but no land, and Cryptolith Rite, later still, gives it a mana ability. Its mana is not produced by a basic land, so three Forests and it cannot pay Imperiosaur's {2}{G}{G}. The -with-four-basic-lands-mana file casts it with a fourth Forest.",
+  "timeline": [
+    {
+      "check": {
+        "Types": {
+          "object": "$pet",
+          "types": [
+            "Artifact",
+            "Creature"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$pet",
+          "power": 0,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Indestructible"
+          },
+          "object": "$pet"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $pet",
+            "ActivateManaAbility $f1",
+            "ActivateManaAbility $f2",
+            "ActivateManaAbility $f3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

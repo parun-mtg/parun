@@ -2,6 +2,7 @@
 
 module Parun.Codec.AlternativeCostSpec where
 
+import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AlternativeCost as AlternativeCost
 import qualified Parun.JsonCodec.Common as Common
@@ -75,7 +76,7 @@ spec s = Spec.describe s "Parun.Codec.AlternativeCost" $ do
       AlternativeCost.MkAlternativeCost
         { AlternativeCost.condition = Nothing,
           AlternativeCost.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []},
-          AlternativeCost.spendOnly = Just (ManaSpecification.ProducedBy (ProductionTag.Subtype Subtype.Treasure))
+          AlternativeCost.spendOnly = Just (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype Subtype.Treasure)))
         }
-      " {\"cost\":{\"mana\":[]},\"spendOnly\":{\"type\":\"ProducedBy\",\"value\":{\"Subtype\":\"Treasure\"}}} "
+      " {\"cost\":{\"mana\":[]},\"spendOnly\":{\"type\":\"ProducedBy\",\"value\":[{\"Subtype\":\"Treasure\"}]}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s AlternativeCost.codec

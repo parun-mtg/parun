@@ -6,9 +6,14 @@
           "type": "SpendOnly",
           "value": {
             "type": "ProducedBy",
-            "value": {
-              "Supertype": "Basic"
-            }
+            "value": [
+              {
+                "Supertype": "Basic"
+              },
+              {
+                "CardType": "Land"
+              }
+            ]
           }
         }
       ],

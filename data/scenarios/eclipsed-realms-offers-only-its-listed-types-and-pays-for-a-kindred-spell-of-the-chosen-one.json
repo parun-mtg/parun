@@ -172,7 +172,11 @@
                 "sourceChoices": {
                   "subtype": ["Goblin"]
                 },
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]

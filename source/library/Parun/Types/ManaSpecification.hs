@@ -2,6 +2,7 @@
 
 module Parun.Types.ManaSpecification where
 
+import qualified Data.Set as Set
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
 
@@ -33,7 +34,8 @@ data ManaSpecification
   | -- | CR 106.1b: mana of this printed type -- Crimson Hellkite's "red mana",
     -- Ultima, Origin of Oblivion's "for {C}".
     OfType ManaType.ManaType
-  | -- | CR 106.3: mana whose source carried this production tag -- Security
-    -- Rhox's "mana produced by Treasures".
-    ProducedBy ProductionTag.ProductionTag
+  | -- | CR 106.3: mana whose source carried every one of these production
+    -- tags -- Security Rhox's "mana produced by Treasures", Imperiosaur's "by
+    -- basic lands" (basic and land, CR 205.4c).
+    ProducedBy (Set.Set ProductionTag.ProductionTag)
   deriving (Eq, Ord, Show)

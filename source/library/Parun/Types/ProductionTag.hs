@@ -17,8 +17,8 @@ import qualified Parun.Types.Supertype as Supertype
 -- identity.
 data ProductionTag
   = -- | The mana's source (CR 106.3) was a permanent with that supertype (CR
-    -- 205.4a): snow for {S} (CR 107.4h), basic for Imperiosaur's "mana produced
-    -- by basic lands" (CR 205.4c).
+    -- 205.4a): snow for {S} (CR 107.4h), basic for half of Imperiosaur's "mana
+    -- produced by basic lands" (CR 205.4c; CardType Land is the other half).
     --
     -- The tag says the mana WAS so produced; whether the permanent that made it
     -- is still on the battlefield, or still snow, is no longer asked. That is why

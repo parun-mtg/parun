@@ -33,6 +33,6 @@
     {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 4},
     {"check": {"PowerToughness": {"object": "$bears", "power": 5, "toughness": 5}}, "player": "alice", "step": "PrecombatMain", "turn": 4},
     {"do": {"Take": {"action": "ActivateManaAbility Roiling Canopy"}}, "player": "alice", "step": "PrecombatMain", "turn": 4},
-    {"check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Green"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}, "player": "alice", "step": "PrecombatMain", "turn": 4}
+    {"check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}, "player": "alice", "step": "PrecombatMain", "turn": 4}
   ]
 }

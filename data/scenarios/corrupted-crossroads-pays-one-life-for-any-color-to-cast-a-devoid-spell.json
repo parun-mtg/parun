@@ -104,7 +104,11 @@
                 "retention": "Ordinary",
                 "rider": null,
                 "sourceChoices": null,
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]
@@ -128,7 +132,11 @@
                 "retention": "Ordinary",
                 "rider": null,
                 "sourceChoices": null,
-                "tags": []
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
               }
             ]
           ]

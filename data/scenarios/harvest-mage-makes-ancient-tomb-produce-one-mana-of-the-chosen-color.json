@@ -107,7 +107,11 @@
                   "type": "Colored",
                   "value": "Blue"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -132,7 +136,11 @@
                 "type": "Colored",
                 "value": "Blue"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -171,7 +179,11 @@
               "manaType": {
                 "type": "Colorless"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -181,7 +193,11 @@
               "manaType": {
                 "type": "Colorless"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,

@@ -12,6 +12,6 @@
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseManaType", "with": {"type": "Colored", "value": "Green"}}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Branch of Vitu-Ghazi", "names": ["Branch of Vitu-Ghazi"]}}},
-    {"turn": 1, "step": "PostcombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Green"}, "tags": [], "retention": "UntilEndOfTurn", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Green"}, "tags": [], "retention": "UntilEndOfTurn", "restriction": null, "rider": null, "sourceChoices": null}]}}}
+    {"turn": 1, "step": "PostcombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"CardType": "Land"}], "retention": "UntilEndOfTurn", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"CardType": "Land"}], "retention": "UntilEndOfTurn", "restriction": null, "rider": null, "sourceChoices": null}]}}}
   ]
 }

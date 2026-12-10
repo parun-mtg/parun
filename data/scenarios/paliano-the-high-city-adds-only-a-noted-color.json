@@ -11,7 +11,7 @@
   },
   "timeline": [
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Cast": {"object": "$growth", "targets": ["$bears"], "mana": ["$paliano"]}}},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$bolt", "targets": ["$bob"], "mana": ["$paliano"], "yields": [[{"manaType": {"type": "Colored", "value": "Red"}, "tags": [], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$bolt", "targets": ["$bob"], "mana": ["$paliano"], "yields": [[{"manaType": {"type": "Colored", "value": "Red"}, "tags": [{"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]]}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "bob", "life": 17}}}
   ]

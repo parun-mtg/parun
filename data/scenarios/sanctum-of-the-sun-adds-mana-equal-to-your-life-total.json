@@ -88,7 +88,11 @@
                   "type": "Colored",
                   "value": "White"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -99,7 +103,11 @@
                   "type": "Colored",
                   "value": "White"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -110,7 +118,11 @@
                   "type": "Colored",
                   "value": "White"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -121,7 +133,11 @@
                   "type": "Colored",
                   "value": "White"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -132,7 +148,11 @@
                   "type": "Colored",
                   "value": "White"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -143,7 +163,11 @@
                   "type": "Colored",
                   "value": "White"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -154,7 +178,11 @@
                   "type": "Colored",
                   "value": "White"
                 },
-                "tags": [],
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
@@ -179,7 +207,11 @@
                 "type": "Colored",
                 "value": "White"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -190,7 +222,11 @@
                 "type": "Colored",
                 "value": "White"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -201,7 +237,11 @@
                 "type": "Colored",
                 "value": "White"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -212,7 +252,11 @@
                 "type": "Colored",
                 "value": "White"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -223,7 +267,11 @@
                 "type": "Colored",
                 "value": "White"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -234,7 +282,11 @@
                 "type": "Colored",
                 "value": "White"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -245,7 +297,11 @@
                 "type": "Colored",
                 "value": "White"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,

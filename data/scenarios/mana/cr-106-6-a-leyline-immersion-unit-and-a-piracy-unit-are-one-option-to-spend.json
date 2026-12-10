@@ -1,6 +1,6 @@
 {
   "description": "CR 106.6 a Leyline Immersion unit and a Piracy unit are one option to spend",
-  "note": "Alice taps Isamaru through Leyline Immersion for five green restricted by the ability, and bob's Dryad Arbor under Piracy for one green restricted by the grant. Both say \"only to cast spells\", so nothing tells the six apart, and casting Grizzly Bears off four of them asks nothing (CR 601.2h): an unscheduled ChooseManaToSpend fails the scenario.",
+  "note": "Alice taps Isamaru, a Forest land under her Ashaya, through Leyline Immersion for five green restricted by the ability, and bob's Dryad Arbor under Piracy for one green restricted by the grant. Both sources are land creatures, both restrictions say \"only to cast spells\", so nothing tells the six apart, and casting Grizzly Bears off four of them asks nothing (CR 601.2h): an unscheduled ChooseManaToSpend fails the scenario.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -27,6 +27,10 @@
             "card": "Leyline Immersion",
             "label": "leyline",
             "attached": "isamaru"
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "label": "ashaya"
           }
         ],
         "hand": [
@@ -126,6 +130,9 @@
                 "tags": [
                   {
                     "CardType": "Creature"
+                  },
+                  {
+                    "CardType": "Land"
                   }
                 ],
                 "retention": "Ordinary",
@@ -146,6 +153,9 @@
                 "tags": [
                   {
                     "CardType": "Creature"
+                  },
+                  {
+                    "CardType": "Land"
                   }
                 ],
                 "retention": "Ordinary",
@@ -166,6 +176,9 @@
                 "tags": [
                   {
                     "CardType": "Creature"
+                  },
+                  {
+                    "CardType": "Land"
                   }
                 ],
                 "retention": "Ordinary",
@@ -186,6 +199,9 @@
                 "tags": [
                   {
                     "CardType": "Creature"
+                  },
+                  {
+                    "CardType": "Land"
                   }
                 ],
                 "retention": "Ordinary",
@@ -206,6 +222,9 @@
                 "tags": [
                   {
                     "CardType": "Creature"
+                  },
+                  {
+                    "CardType": "Land"
                   }
                 ],
                 "retention": "Ordinary",
@@ -259,6 +278,9 @@
               "tags": [
                 {
                   "CardType": "Creature"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",
@@ -279,6 +301,9 @@
               "tags": [
                 {
                   "CardType": "Creature"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",
@@ -299,6 +324,9 @@
               "tags": [
                 {
                   "CardType": "Creature"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",
@@ -319,6 +347,9 @@
               "tags": [
                 {
                   "CardType": "Creature"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",

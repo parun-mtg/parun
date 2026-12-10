@@ -6,6 +6,7 @@ import qualified Parun.Codec.ManaType as ManaType
 import qualified Parun.Codec.ProductionTag as ProductionTag
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 
 codec :: Codec.Codec ManaSpecification.ManaSpecification
@@ -15,7 +16,7 @@ codec =
     [ Arm.nullary "AnyMana" ManaSpecification.AnyMana,
       Arm.nullary "ChosenColor" ManaSpecification.ChosenColor,
       Arm.payload "OfType" ManaType.codec ManaSpecification.OfType (\x -> case x of ManaSpecification.OfType y -> Just y; _ -> Nothing),
-      Arm.payload "ProducedBy" ProductionTag.codec ManaSpecification.ProducedBy (\x -> case x of ManaSpecification.ProducedBy y -> Just y; _ -> Nothing)
+      Arm.payload "ProducedBy" (Common.set ProductionTag.codec) ManaSpecification.ProducedBy (\x -> case x of ManaSpecification.ProducedBy y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: ManaSpecification.ManaSpecification -> String

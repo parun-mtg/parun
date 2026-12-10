@@ -183,8 +183,8 @@ conquerorCounter = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack
 
 -- One mana unit of `mt`, untagged -- what tapping a land for its one mana ability
 -- floats.
-oneUnit :: ManaType.ManaType -> Mana.Type.Mana
-oneUnit mt = Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = mt, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}]
+oneLandUnit :: ManaType.ManaType -> Mana.Type.Mana
+oneLandUnit mt = Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = mt, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}]
 
 pikerCost :: ManaCost.ManaCost
 pikerCost = ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.Red)]
@@ -260,7 +260,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
           s
           "pool"
           (Game.poolOf S.alice after)
-          (Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, ManaUnit.tags = Set.singleton (ProductionTag.Supertype Supertype.Basic), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}])
+          (Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, ManaUnit.tags = Set.fromList [ProductionTag.Supertype Supertype.Basic, ProductionTag.CardType CardType.Land], ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}])
 
   Spec.it s "two Mountains can pay {1}{R}" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -362,7 +362,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     zhao <- S.printingOf s registry "Zhao, the Moon Slayer"
     reliquaryTower <- S.printingOf s registry "Reliquary Tower"
     let (towerId, gs) = zhaoBoard zhao reliquaryTower []
-    Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneUnit ManaType.Colorless)
+    Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneLandUnit ManaType.Colorless)
     Spec.assertBool s (notElem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId gs))) "and the layer-4 set did not happen either"
 
   -- The discriminating case: Zhao carries a counter, but of the WRONG KIND. An
@@ -375,7 +375,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     zhao <- S.printingOf s registry "Zhao, the Moon Slayer"
     reliquaryTower <- S.printingOf s registry "Reliquary Tower"
     let (towerId, gs) = zhaoBoard zhao reliquaryTower [CounterKind.PlusOnePlusOne]
-    Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneUnit ManaType.Colorless)
+    Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneLandUnit ManaType.Colorless)
     Spec.assertBool s (notElem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId gs))) "and the layer-4 set did not happen either"
 
   -- The same board with the clause satisfied, which is what keeps the two cases
@@ -386,7 +386,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     zhao <- S.printingOf s registry "Zhao, the Moon Slayer"
     reliquaryTower <- S.printingOf s registry "Reliquary Tower"
     let (towerId, gs) = zhaoBoard zhao reliquaryTower [conquerorCounter]
-    Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneUnit (ManaType.Colored Color.Red))
+    Spec.assertEqWith s "pool" (Game.poolOf S.alice (S.runPure S.identityAnswer gs (S.tapForMana towerId))) (oneLandUnit (ManaType.Colored Color.Red))
     Spec.assertBool s (elem Subtype.Mountain (Set.toList (Projection.subtypesOf towerId gs))) "the Tower is a Mountain (CR 305.7's set)"
     Spec.assertEqWith s "and its printed ability is gone" (Projection.abilitiesOf towerId gs) []
 
@@ -1308,7 +1308,7 @@ paysWithWhite p = case p of
   Prompt.ChooseManaSource _ _ _ candidates _ -> Just (NonEmpty.head candidates)
   Prompt.ChooseManaYield _ _ _ candidates ->
     S.optionYielding
-      (Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.White, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}])
+      (Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.White, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}])
       candidates
   _ -> S.identityAnswer p
 
@@ -1486,10 +1486,9 @@ palladiumMyrSpec s registry = Spec.describe s "Palladium Myr" $ do
     palladiumMyr <- S.printingOf s registry "Palladium Myr"
     let (_, g1) = S.addPermanent ashaya S.alice (Setup.emptyGame S.bothPlayers)
         (myrId, gs) = S.addPermanent palladiumMyr S.alice g1
-        -- CR 106.3: the Myr is an artifact creature whichever yield is taken, so
-        -- both units carry both card-type tags -- including the {G} Ashaya's land
-        -- grant adds, which is a land that is still an artifact creature.
-        artifactUnit t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.fromList [ProductionTag.CardType CardType.Artifact, ProductionTag.CardType CardType.Creature], ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
+        -- CR 106.3: the Myr is an artifact creature and, under Ashaya, a land
+        -- whichever yield is taken, so both units carry all three card-type tags.
+        artifactUnit t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.fromList [ProductionTag.CardType CardType.Artifact, ProductionTag.CardType CardType.Creature, ProductionTag.CardType CardType.Land], ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
         green = artifactUnit (ManaType.Colored Color.Green)
         colorless = artifactUnit ManaType.Colorless
     Spec.assertEqWith
@@ -1753,7 +1752,7 @@ manaConfluenceSpec s registry = Spec.describe s "Mana Confluence" $ do
     urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
     let (confluenceId, g1) = S.addPermanent manaConfluence S.alice (Setup.emptyGame S.bothPlayers)
         (_, gs) = S.addPermanent urborg S.alice g1
-        black = Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Black, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}]
+        black = Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Black, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}]
         -- The offered black option that is CR 305.6's free one, or the printed
         -- one that charges the life -- `printed` picks which.
         buysBlack :: Bool -> Prompt.Prompt r -> r
@@ -1779,7 +1778,7 @@ manaConfluenceSpec s registry = Spec.describe s "Mana Confluence" $ do
 prefersDoubleBlack :: Prompt.Prompt r -> r
 prefersDoubleBlack p = case p of
   Prompt.ChooseManaYield _ _ _ candidates ->
-    let unit = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Black, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
+    let unit = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Black, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
      in S.optionYielding (Mana.Type.MkMana [unit, unit]) candidates
   _ -> S.identityAnswer p
 

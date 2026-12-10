@@ -6070,7 +6070,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "every production-tag supertype, subtype and card type is stamped" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Imperiosaur's basic, Bat Colony's Cave and Shadow the
     -- Hedgehog's artifact are seen and accepted, and the same count over a
-    -- legendary source, a Forest or a land is rejected.
+    -- legendary source, a Forest or an enchantment is rejected.
     imperiosaur <- S.printingOf s registry "Imperiosaur"
     Spec.assertBool s (not (null (productionTagPayloads "Supertype" (CardSpec.survey (S.combinedFace imperiosaur))))) "Imperiosaur's basic tag is seen"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (S.combinedFace imperiosaur)))) "and accepted"
@@ -6090,7 +6090,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype Supertype.Snow))))) "and the same count from a snow source is not"
     Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype Subtype.Forest)))) "a count of mana from a Forest is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype Subtype.Cave))))) "and the same count from a Cave is not"
-    Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Land)))) "a count of mana from a land is an offence"
+    Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Enchantment)))) "a count of mana from an enchantment is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Creature))))) "and the same count from a creature is not"
   -- Unprinted: ManaSpecification.ProducedBy is spent only by a spend rule on
   -- casting a spell, an alternative cost's (Security Rhox) or the spell's own
@@ -6108,7 +6108,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     superion <- S.printingOf s registry "Myr Superion"
     Spec.assertBool s (not (producedByOffends (S.combinedFace superion))) "Myr Superion's spend rule is accepted"
     throne <- S.printingOf s registry "Throne of Eldraine"
-    let treasureOnly ability = ability {ActivatedAbility.restrictions = [ActivationRestriction.SpendOnly (ManaSpecification.ProducedBy (ProductionTag.Subtype Subtype.Treasure))]}
+    let treasureOnly ability = ability {ActivatedAbility.restrictions = [ActivationRestriction.SpendOnly (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype Subtype.Treasure)))]}
         doctored = (S.combinedFace throne) {Face.activatedAbilities = fmap treasureOnly (Face.activatedAbilities (S.combinedFace throne))}
     Spec.assertBool s (not (producedByOffends (S.combinedFace throne))) "Throne of Eldraine's chosen colour is accepted"
     Spec.assertBool s (producedByOffends doctored) "and the same ability spending only Treasures' mana is an offence"

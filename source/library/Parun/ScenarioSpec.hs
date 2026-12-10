@@ -1164,9 +1164,9 @@ highlandLakeFor colour =
     <> manaUnit colour
     <> "]]}}}]}"
 
--- One untagged, unrestricted mana of `colour`, as Parun.Codec.ManaUnit writes it.
+-- One unrestricted mana of `colour` from a land, as Parun.Codec.ManaUnit writes it.
 manaUnit :: String -> String
-manaUnit colour = "{\"manaType\":{\"type\":\"Colored\",\"value\":\"" <> colour <> "\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}"
+manaUnit colour = "{\"manaType\":{\"type\":\"Colored\",\"value\":\"" <> colour <> "\"},\"tags\":[{\"CardType\":\"Land\"}],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}"
 
 -- alice's Colossal Dreadmaw (6/6 trample), blocked by bob's War Mammoth (3/3),
 -- assigns 2 to the Mammoth and 4 to bob.

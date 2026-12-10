@@ -139,6 +139,9 @@
                 "tags": [
                   {
                     "CardType": "Artifact"
+                  },
+                  {
+                    "CardType": "Land"
                   }
                 ],
                 "retention": "Ordinary",
@@ -189,6 +192,9 @@
               "tags": [
                 {
                   "CardType": "Artifact"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",
@@ -217,6 +223,9 @@
                 "tags": [
                   {
                     "CardType": "Artifact"
+                  },
+                  {
+                    "CardType": "Land"
                   }
                 ],
                 "retention": "Ordinary",
@@ -332,6 +341,9 @@
               "tags": [
                 {
                   "CardType": "Artifact"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",
@@ -347,6 +359,9 @@
               "tags": [
                 {
                   "CardType": "Artifact"
+                },
+                {
+                  "CardType": "Land"
                 }
               ],
               "retention": "Ordinary",

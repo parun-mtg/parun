@@ -555,4 +555,4 @@ narrowingFor srcId specified gs =
         ManaSpecification.AnyMana -> ManaNarrowing.none
         ManaSpecification.ChosenColor -> ofTypes (Set.map ManaType.Colored (Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors (Game.acquisitionOf srcId gs) srcId gs)))
         ManaSpecification.OfType manaType -> ofTypes (Set.singleton manaType)
-        ManaSpecification.ProducedBy tag -> ManaNarrowing.none {ManaNarrowing.tags = Set.singleton tag}
+        ManaSpecification.ProducedBy tags -> ManaNarrowing.none {ManaNarrowing.tags = tags}
