@@ -5259,9 +5259,10 @@ clash resolving source controller = do
           moving <- State.get
           let whole = Game.zoneMembers Zone.Library pid moving
           State.modify' (Event.reorderLibrary pid [top] (filter (/= top) whole <> [top]))
-      -- CR 701.30b: each of them clashed, an empty library included. Recorded
-      -- after the moves: a "whenever you clash" ability "triggers after the
-      -- clash ends" (Entangling Trap's reminder text).
+      -- Each of them clashed, an empty library included (docs/decisions.md,
+      -- "Whether a player with an empty library clashes"). Recorded after the
+      -- moves: a "whenever you clash" ability "triggers after the clash ends"
+      -- (Entangling Trap's reminder text).
       Monad.forM_ clashers $ \pid -> do
         let wonIt = wonBy pid
         State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0))))
