@@ -459,7 +459,6 @@ supported context p = case PutCounters.ref p of
       SlotCount.Printed (TargetCount.MkTargetCount 0 (Just n)) <- TargetSlot.count slot,
       TargetSlot.filter slot == (if elem (Text.pack "\n") (Target.breaks context) then Nothing else Just (Filter.Type.Not Filter.Type.IsSource)),
       Maybe.isNothing (TargetSlot.chooser slot),
-      Maybe.isNothing (TargetSlot.chooserSlot slot),
       Maybe.isNothing (TargetSlot.perPlayer slot),
       Maybe.isNothing (TargetSlot.together slot),
       Maybe.isNothing (TargetSlot.amount slot),

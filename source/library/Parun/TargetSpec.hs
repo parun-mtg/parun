@@ -486,7 +486,7 @@ unburySpec s registry = Spec.describe s "Unbury" $ do
       (Set.fromList (fmap Just [giantA, giantB, pikerId, changelingId]))
 
 -- CR 601.2c: Evangelize's "target creature of an opponent's choice they
--- control" (TargetSlot.chooserSlot). bob, the opponent alice names, answering
+-- control" (SlotChooser.slot). bob, the opponent alice names, answering
 -- with carol's Savannah Lions names what he was not offered: the cast is
 -- reversed (CR 601.2e), where a stray answer let through would fizzle the spell
 -- into the graveyard at CR 608.2b. A local answerer, since the scenario runner

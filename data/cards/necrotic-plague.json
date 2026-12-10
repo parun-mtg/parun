@@ -143,11 +143,13 @@
                 "targetSlots": {
                   "target": {
                     "chooser": {
-                      "type": "HolderOfBound",
-                      "value": {
-                        "holder": "Controller",
-                        "hop": "Itself",
-                        "slot": "thatDepartedPermanent"
+                      "player": {
+                        "type": "HolderOfBound",
+                        "value": {
+                          "holder": "Controller",
+                          "hop": "Itself",
+                          "slot": "thatDepartedPermanent"
+                        }
                       }
                     },
                     "filter": {

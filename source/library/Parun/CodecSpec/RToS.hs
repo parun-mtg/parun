@@ -93,6 +93,7 @@ import qualified Parun.Codec.SicknessSpec
 import qualified Parun.Codec.SideDeckSpec
 import qualified Parun.Codec.SkipPhaseSpec
 import qualified Parun.Codec.SkipWindowSpec
+import qualified Parun.Codec.SlotChooserSpec
 import qualified Parun.Codec.SlotCountSpec
 import qualified Parun.Codec.SlotNameSpec
 import qualified Parun.Codec.SourceChoicesSpec
@@ -224,6 +225,7 @@ spec s = do
   Parun.Codec.SideDeckSpec.spec s
   Parun.Codec.SkipPhaseSpec.spec s
   Parun.Codec.SkipWindowSpec.spec s
+  Parun.Codec.SlotChooserSpec.spec s
   Parun.Codec.SlotCountSpec.spec s
   Parun.Codec.SlotNameSpec.spec s
   Parun.Codec.SourceChoicesSpec.spec s

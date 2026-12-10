@@ -1887,6 +1887,8 @@ library
     Parun.Codec.SkipPhaseSpec
     Parun.Codec.SkipWindow
     Parun.Codec.SkipWindowSpec
+    Parun.Codec.SlotChooser
+    Parun.Codec.SlotChooserSpec
     Parun.Codec.SlotCount
     Parun.Codec.SlotCountSpec
     Parun.Codec.SlotName
@@ -3716,6 +3718,7 @@ library
     Parun.Types.SkipPhase
     Parun.Types.SkipWindow
     Parun.Types.SlotArity
+    Parun.Types.SlotChooser
     Parun.Types.SlotCount
     Parun.Types.SlotName
     Parun.Types.Snapshots

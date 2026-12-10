@@ -67,10 +67,12 @@
             "targetSlots": {
               "target": {
                 "chooser": {
-                  "type": "Relative",
-                  "value": "Opponent"
+                  "player": {
+                    "type": "Relative",
+                    "value": "Opponent"
+                  },
+                  "slot": "chooser"
                 },
-                "chooserSlot": "chooser",
                 "filter": {
                   "type": "HeldByBound",
                   "value": {

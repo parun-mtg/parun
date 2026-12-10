@@ -1,6 +1,6 @@
 {
   "description": "Evangelize the opponent alice names picks only among creatures they control",
-  "note": "Three seats, so 'an opponent' and 'they control' come apart: bob, the chooser alice names, is offered his two creatures and not carol's lions. The spell resolving proves CR 608.2b re-judges the target against bob, the seat that chose it.",
+  "note": "Three seats, so 'an opponent' and 'they control' come apart: bob, the chooser alice names, is offered his two creatures and not carol's lions, which only the View Prompt check proves: the unbound union admits bob's giant too, so the spell resolving does not. The other Evangelize scenario proves CR 608.2b's binding to bob.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
