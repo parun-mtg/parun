@@ -26,7 +26,10 @@
                         "type": "Proliferate",
                         "value": {
                           "type": "ChosenKind",
-                          "value": "target"
+                          "value": {
+                            "slot": "target",
+                            "step": "Another"
+                          }
                         }
                       }
                     ]

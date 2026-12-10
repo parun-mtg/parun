@@ -282,7 +282,6 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHand as EachCardInHand
-import qualified Parun.Types.EachKind as EachKind
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Emerge as Emerge
@@ -540,6 +539,7 @@ import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
@@ -2261,10 +2261,9 @@ cardKindChoiceReachesPlayer =
         or
           ( do
               Effect.Proliferate (Just targeted) <- Foldable.toList (Mode.allEffects mode)
-              named <- case targeted of
-                AnotherCounter.EachKind (EachKind.MkEachKind named KindStep.AnotherOrRemoveOne) -> [named]
-                AnotherCounter.EachKind (EachKind.MkEachKind _ KindStep.Another) -> []
-                AnotherCounter.ChosenKind _ -> []
+              named <- case AnotherCounter.slotStepOf targeted of
+                SlotStep.MkSlotStep named KindStep.AnotherOrRemoveOne -> [named]
+                SlotStep.MkSlotStep _ KindStep.Another -> []
               pure (maybe True (\slot -> not (Card.poolWithin (TargetSlot.pool slot) Pool.Permanents)) (Map.lookup named (Mode.targetSlots mode)))
           )
    in any (any offends . Modal.modes) . faceModals
@@ -7470,8 +7469,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardDivisionsDangle face)) "Forked Lightning reads its division, and is accepted"
     Spec.assertBool s (cardDivisionsDangle (rewrite undivided)) "a part read off an undivided slot is rejected"
     Spec.assertBool s (cardDivisionsDangle (rewrite unread)) "a division nothing reads is rejected"
-  -- Dramatist's Puppet's another-or-one-fewer is offered among a
-  -- PERMANENT's counters only.
+  -- Dramatist's Puppet's and Clockspinning's another-or-one-fewer is offered
+  -- among a PERMANENT's counters only.
   Spec.it s "no card's another-or-one-fewer proliferate slot admits a player" $ do
     ps <- S.allPrintings s corpus
     Spec.assertEqWith s "no another-or-one-fewer over a player" (fmap (S.nameOf . Printing.card) (filter (anyFace cardKindChoiceReachesPlayer . Printing.card) ps)) []
@@ -7479,14 +7478,18 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     module_ <- S.printingOf s registry "Animation Module"
     puppet <- S.printingOf s registry "Dramatist's Puppet"
     broker <- S.printingOf s registry "Powerful Broker"
+    clockspinning <- S.printingOf s registry "Clockspinning"
     let widen mode = mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.pool = Pool.PermanentsAndPlayers}) (Mode.targetSlots mode)}
         widenModal modal = modal {Modal.modes = fmap widen (Modal.modes modal)}
         widened face =
           face
             { Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = widenModal (ActivatedAbility.modal ability)}) (Face.activatedAbilities face),
-              Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = widenModal (TriggeredAbility.modal ability)}) (Face.triggeredAbilities face)
+              Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = widenModal (TriggeredAbility.modal ability)}) (Face.triggeredAbilities face),
+              Face.spell = widenModal (Face.spell face)
             }
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace module_))) "Animation Module's chosen kind reaches a player, and is accepted"
+    Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace clockspinning))) "Clockspinning targets a permanent, and is accepted"
+    Spec.assertBool s (cardKindChoiceReachesPlayer (widened (S.combinedFace clockspinning))) "a chosen kind's another-or-one-fewer slot admitting players is rejected"
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace puppet))) "Dramatist's Puppet targets a permanent, and is accepted"
     Spec.assertBool s (cardKindChoiceReachesPlayer (widened (S.combinedFace puppet))) "an another-or-one-fewer slot admitting players is rejected"
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace broker))) "Powerful Broker's another of each kind reaches a player, and is accepted"
