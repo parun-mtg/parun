@@ -3557,6 +3557,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Mirrormind Crown", 1), -- a CR 614.1a token row's copied permanent, read as Pariah's is
         ("Moonlit Meditation", 1), -- Mirrormind Crown's token row, through an Aura
         ("Firebreathing", 1), -- an activated pump
+        ("Fiery Mantle", 1), -- Firebreathing's wording
         ("Adventuring Gear", 1), -- Firebreathing's pump, from a landfall trigger
         ("Skyclave Pick-Axe", 1), -- Adventuring Gear's wording
         ("Leering Emblem", 1), -- Adventuring Gear's pump on an Equipment's host, from a cast trigger
@@ -3565,6 +3566,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Demonspine Whip", 1), -- Firebreathing's wording, on an Equipment's host
         ("Blessing", 1), -- Firebreathing's shape, its pump +1/+1
         ("Regeneration", 1), -- a loop whose member its shield names
+        ("Fortitude", 1), -- Regeneration's wording, its cost a Forest sacrifice
         ("Ring of Xathrid", 1), -- Regeneration's wording, through an Equipment
         ("Gaea's Embrace", 1), -- Regeneration's wording
         ("Claustrophobia", 1), -- Bewitching Leechcraft's entering tap
