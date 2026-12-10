@@ -33,11 +33,9 @@ import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.MoveDuration as MoveDuration.Type
-import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PhasedOut as PhasedOut
@@ -164,7 +162,7 @@ markPlaneswalked gs =
 dueIn :: ReturnEnding.ReturnEnding -> GameState.GameState -> Maybe (Maybe EventGroup.EventGroup)
 dueIn ending gs = case ending of
   ReturnEnding.Leaves watched
-    | hasLeftTheBattlefield watched gs -> Just (departedIn watched gs)
+    | hasLeftTheBattlefield watched gs -> Just (Game.departedIn watched gs)
     | otherwise -> Nothing
   ReturnEnding.OpponentCrowned crowned -> fmap Just (MonarchWatch.due crowned)
   ReturnEnding.Planeswalked due -> fmap Just due
@@ -244,16 +242,3 @@ linkArrival gs (link, arrivals) =
     (\g new -> if Set.member new (GameState.battlefield g) then LinkReaders.recordEntry link new g else g)
     gs
     arrivals
-
--- The event group an object left the battlefield in: the first logged
--- GameEvent.Moved that took it away, or CR 800.4a's GameEvent.LeftTheGame.
-departedIn :: ObjectId.ObjectId -> GameState.GameState -> Maybe EventGroup.EventGroup
-departedIn src gs =
-  Foldable.foldl'
-    ( \found logged -> case (found, LoggedEvent.event logged) of
-        (Nothing, GameEvent.Moved m) | elem src (Moved.departures m) -> Just (LoggedEvent.group logged)
-        (Nothing, GameEvent.LeftTheGame l) | LeftTheGame.object l == src -> Just (LoggedEvent.group logged)
-        _ -> found
-    )
-    Nothing
-    (Turn.eventsThisTurn gs)
