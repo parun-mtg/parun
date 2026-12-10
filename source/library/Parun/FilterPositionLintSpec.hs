@@ -1518,8 +1518,8 @@ framedNameAtoms :: Value.Value -> Int
 framedNameAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Name (Anchor.Bound _ _) -> True; _ -> pooledAtom atom)
 
 -- Name, Controller, Color, CreatureType or CardType at AnyObject's Permanents,
--- GraveyardCards or BoundAt (Filter.Context.battlefieldViews, graveyardViews,
--- slotViews), in an encoding: the framedBySlots group atoms.
+-- GraveyardCards, SpellsCastThisTurn or BoundAt (Filter.Context.battlefieldViews,
+-- graveyardViews, castViews, slotViews), in an encoding: the framedBySlots group atoms.
 pooledAtoms :: Value.Value -> Int
 pooledAtoms = decodedAtoms "Shares" pooledAtom
 
@@ -1531,6 +1531,7 @@ pooledAtom atom = case atom of
           AnchorPool.GraveyardCards -> True
           AnchorPool.ExiledCards -> False
           AnchorPool.LibraryTops -> False
+          AnchorPool.SpellsCastThisTurn -> True
           AnchorPool.BoundAt _ -> True
         pooledTrait = case trait of
           Trait.Name -> True
@@ -1939,6 +1940,7 @@ sourceFramedPool pool = case pool of
   AnchorPool.LibraryTops -> True
   AnchorPool.Permanents -> False
   AnchorPool.GraveyardCards -> False
+  AnchorPool.SpellsCastThisTurn -> False
   AnchorPool.BoundAt _ -> False
 
 -- How many source-framed-pool atoms this card asks where `sourceFramed` admits
@@ -2678,7 +2680,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Tibalt's Trickery", 2), -- its exile-until filter and its cast offer's filter, against its countered target
         ("Mondassian Colony Ship", 2), -- its pump's power and toughness Count filters, Controller at AnyPermanent
         ("Reflector Mage", 1), -- its stored cast prohibition's filter, against its bounced target
-        ("Call to the Kindred", 1) -- its put's filter, CreatureType at AnyPermanent of the host
+        ("Call to the Kindred", 1), -- its put's filter, CreatureType at AnyPermanent of the host
+        ("Twinning Glass", 1) -- its cast offer's hand filter, Name at AnySpellCastThisTurn
       ]
     -- The cast trigger admits the pooled atoms alone: the same trigger asking a
     -- Bound name is an offence.
