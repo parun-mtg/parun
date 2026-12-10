@@ -3118,7 +3118,7 @@ matches context view predicate = case predicate of
   -- The arm above with its players fixed (CR 608.2h), so no perspective is read.
   Filter.OfSpecificPlayer pid -> ofPlayer (== Just pid) (aimingController context) view
   -- Baked to the arm above before any match (bakeBound,
-  -- Keyword.withQualityPlayers), so vacuously False if it survives to one.
+  -- Keyword.withBoundQualities), so vacuously False if it survives to one.
   Filter.OfBoundPlayer _ -> False
   -- CR 115.1's "target opponent". The same CR 102.3 reading the HeldBy Controller arm
   -- above argues for, and HeldBy's CR 303.4b enchanted player (Infectious
