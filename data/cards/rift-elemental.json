@@ -18,6 +18,7 @@
                       "type": "Time"
                     }
                   },
+                  "partner": "ExiledCards",
                   "whichPermanent": {
                     "type": "Or",
                     "value": [
@@ -66,11 +67,7 @@
                         ]
                       }
                     ]
-                  },
-                  "zones": [
-                    "Battlefield",
-                    "Exile"
-                  ]
+                  }
                 }
               }
             ],

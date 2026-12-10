@@ -106,6 +106,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -911,37 +912,39 @@ leftOrigin zc
       Zone.Command -> False
       Zone.Ante -> False
 
-zoneMembers :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-zoneMembers zone pid gs =
-  let perPlayer m = foldMap (foldr (:) []) (Map.lookup pid m)
-      ownedBy oid = case lookupObject oid gs of
-        Just obj -> Object.owner obj == pid
-        Nothing -> False
-      ownedShared s = filter ownedBy (Set.toList s)
-   in case zone of
-        Zone.Library -> perPlayer (GameState.library gs)
-        Zone.Hand -> perPlayer (GameState.hand gs)
-        Zone.Graveyard -> perPlayer (GameState.graveyard gs)
-        Zone.Battlefield -> ownedShared (GameState.battlefield gs)
-        Zone.Exile -> ownedShared (GameState.exile gs)
-        Zone.Command -> ownedShared (GameState.command gs)
-        Zone.Ante -> ownedShared (GameState.ante gs)
-        Zone.Stack -> filter ownedBy (allStacks gs)
-
--- Every object in a zone, whoever owns it: each player's pile for a per-player
--- zone (CR 400.1), every stack's for the stack.
-everyMember :: Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
-everyMember zone gs =
-  let piles m = foldMap (foldr (:) []) (Map.elems m)
+-- The objects in a zone that `owner` owns, or every owner's for Nothing: that
+-- player's pile of a per-player zone (CR 400.1) or every pile, and every
+-- stack's for the stack.
+ownedMembers :: Zone.Zone -> Maybe PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+ownedMembers zone owner gs =
+  let piles m = foldMap (foldr (:) []) (maybe (Map.elems m) (\pid -> Maybe.maybeToList (Map.lookup pid m)) owner)
+      ownedBy oid = case owner of
+        Nothing -> True
+        Just pid -> maybe False (\obj -> Object.owner obj == pid) (lookupObject oid gs)
+      shared = filter ownedBy
    in case zone of
         Zone.Library -> piles (GameState.library gs)
         Zone.Hand -> piles (GameState.hand gs)
         Zone.Graveyard -> piles (GameState.graveyard gs)
-        Zone.Battlefield -> Set.toList (GameState.battlefield gs)
-        Zone.Exile -> Set.toList (GameState.exile gs)
-        Zone.Command -> Set.toList (GameState.command gs)
-        Zone.Ante -> Set.toList (GameState.ante gs)
-        Zone.Stack -> allStacks gs
+        Zone.Battlefield -> shared (Set.toList (GameState.battlefield gs))
+        Zone.Exile -> shared (Set.toList (GameState.exile gs))
+        Zone.Command -> shared (Set.toList (GameState.command gs))
+        Zone.Ante -> shared (Set.toList (GameState.ante gs))
+        Zone.Stack -> shared (allStacks gs)
+
+-- `ownedMembers` of one owner.
+zoneMembers :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+zoneMembers zone pid = ownedMembers zone (Just pid)
+
+-- The objects among every permanent and, beside them, a
+-- Parun.Types.PermanentPartner: exile's cards for Rift Elemental's suspended
+-- card. A player is no object, so Players adds none.
+permanentsAnd :: Maybe PermanentPartner.PermanentPartner -> GameState.GameState -> [ObjectId.ObjectId]
+permanentsAnd partner gs =
+  ownedMembers Zone.Battlefield Nothing gs <> case partner of
+    Nothing -> []
+    Just PermanentPartner.ExiledCards -> ownedMembers Zone.Exile Nothing gs
+    Just PermanentPartner.Players -> []
 
 -- CR 602.2's off-battlefield candidates: this player's own cards in a hand, a
 -- graveyard, the command zone or exile, whose owner activates them (CR 108.4a).

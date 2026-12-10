@@ -944,13 +944,13 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                                   CostComponent.RemoveCounters removal <- Cost.components (ManaOption.cost option)
                                   pure removal
                               ) of
-        [CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly (CostAmount.Fixed floor_)) which criterion spread zones]
+        [CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly (CostAmount.Fixed floor_)) which criterion spread partner]
           | any (any (Set.member Binding.removedCounters . QuantitySlot.slots . ManaAddition.count) . Maybe.mapMaybe ManaAbility.manaProduced . Foldable.toList . Clause.effects . fst) (ManaOption.steps option) ->
               let context = Projection.sourceContext gs (Just pid) oid
                   carried candidate = case which of
                     WhichCounters.OfKind kind -> Map.findWithDefault 0 kind (foldMap Object.counters (Game.lookupObject candidate gs))
                     WhichCounters.OfAnyKind -> sum (foldMap Object.counters (Game.lookupObject candidate gs))
-                  carriers = fmap carried (filter (maybe False (\view -> Filter.matches context view criterion) . Projection.fullView gs) (foldMap (\zone -> Game.everyMember zone gs) zones))
+                  carriers = fmap carried (filter (maybe False (\view -> Filter.matches context view criterion) . Projection.fullView gs) (Game.permanentsAnd partner gs))
                in Just $ case spread of
                     CounterSpread.FromAmongAtLeast -> [floor_ .. sum carriers]
                     CounterSpread.FromAmong -> [floor_]

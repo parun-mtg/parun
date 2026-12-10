@@ -2039,8 +2039,8 @@ permitsCastWarped pid oid gs = Maybe.fromMaybe False $ do
 zoneCandidates :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 zoneCandidates zone pid gs = case zone of
   Zone.Exile -> Set.toList (GameState.exile gs)
-  Zone.Hand -> everyPlayersCopyOf zone gs
-  Zone.Graveyard -> everyPlayersCopyOf zone gs
+  Zone.Hand -> Game.ownedMembers zone Nothing gs
+  Zone.Graveyard -> Game.ownedMembers zone Nothing gs
   Zone.Library -> concatMap (\owner -> pileCandidates zone owner gs) (Game.stillPlaying gs)
   _ -> Game.zoneMembers zone pid gs
 
@@ -2068,10 +2068,6 @@ pileCandidates :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Obje
 pileCandidates zone owner gs = case zone of
   Zone.Library -> take 1 (Game.zoneMembers zone owner gs)
   _ -> Game.zoneMembers zone owner gs
-
--- Every player's copy of a per-player zone (CR 400.1), in seat order.
-everyPlayersCopyOf :: Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
-everyPlayersCopyOf zone gs = concatMap (\owner -> Game.zoneMembers zone owner gs) (Game.stillPlaying gs)
 
 -- Is this object somewhere this player may cast it from?
 inCastableZone :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
