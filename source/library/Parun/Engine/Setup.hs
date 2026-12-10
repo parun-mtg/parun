@@ -1588,7 +1588,7 @@ applyCrossings finalSub parent =
       -- Witness draws when a subgame takes a face-down permanent" proves it.
       cross g oid =
         let gone = Event.leaveTheGame g g oid
-            left zone = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid zone GameExit.IntoSubgame)
+            left zone = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid zone GameExit.IntoSubgame (Event.leavingSeen g oid))
             recordLeft zone = case Event.leavingReveals g oid of
               [] -> Event.recordEvent (left zone)
               revealed -> Event.simultaneouslyPure (Event.recordEvent (left zone) . (\g1 -> List.foldl' (flip Event.recordEvent) g1 revealed))

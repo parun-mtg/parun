@@ -1680,7 +1680,7 @@ eventTriggersGiven scope standing events gs =
         -- Battlefield only: CR 730.4a's crossing records the event for a card
         -- leaving any main-game zone, and a card in a graveyard has no
         -- battlefield abilities to offer.
-        GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid from _)
+        GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid from _ _)
           | from == Zone.Battlefield -> case Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)) of
               Nothing -> Map.empty
               Just lk -> Map.singleton oid (LastKnown.controller lk, battlefieldAbilitiesOf (LastKnown.characteristics lk))

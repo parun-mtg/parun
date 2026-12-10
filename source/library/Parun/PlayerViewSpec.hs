@@ -70,6 +70,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Decider as Decider
+import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DraftNote as DraftNote
@@ -84,6 +85,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Generator as Generator
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
@@ -996,6 +998,28 @@ spec s registry = Spec.describe s "PlayerView" $ do
       Spec.assertEqWith s (seat <> "the land play, once") (filter (Text.isInfixOf (Text.pack "Plains moves")) drawn <> filter (== Text.pack "Player 1 plays Plains.") drawn) [Text.pack "Player 1 plays Plains."]
       Spec.assertBool s (elem (Text.pack "Armageddon is put into Player 1's graveyard from the stack.") drawn) (seat <> "CR 608.2n the spell's own move, told by no other entry")
       Spec.assertEqWith s (seat <> "CR 601.2a the cast's move, told by the cast") (filter (Text.isInfixOf (Text.pack "to the stack")) drawn) []
+  -- CR 800.4a: carol concedes with a card in each zone; her permanent's and
+  -- graveyard card's departures are in the open, her hand's and library's not.
+  Spec.it s "CR 400.2 a conceding player's hidden cards leave unseen" $ do
+    let carols =
+          (S.playerSetup S.carol)
+            { Seat.battlefield = Seq.singleton (S.settled "bears" "Grizzly Bears"),
+              Seat.graveyard = Seq.singleton (S.aliased "giant" (S.cardSetup "Hill Giant")),
+              Seat.hand = Seq.singleton (S.aliased "axe" (S.cardSetup "Lava Axe")),
+              Seat.library = Seq.singleton (S.aliased "forest" (S.cardSetup "Forest"))
+            }
+        setup = S.board (S.playerSetup S.alice :| [S.playerSetup S.bob, carols]) S.alice S.precombatMain
+    built <- S.buildBoardOrFail s registry setup
+    let labelled name = maybe (Spec.assertFailure s ("no " <> name)) pure (Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built))
+    bears <- labelled "bears"
+    giant <- labelled "giant"
+    axe <- labelled "axe"
+    forest <- labelled "forest"
+    let gs = S.departs Departure.Type.Conceded S.carol (Staged.state built)
+        leftIn events = Set.fromList (do GameEvent.LeftTheGame l <- events; pure (LeftTheGame.object l))
+    Spec.assertEqWith s "the control: every one of carol's cards left the game" (leftIn (fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs))))) (Set.fromList [bears, giant, axe, forest])
+    Monad.forM_ [S.alice, S.bob] $ \pid ->
+      Spec.assertEqWith s (Text.unpack (Wording.player Wording.unnamed pid) <> ": CR 400.2 only the public departures") (leftIn (witnessedBy pid gs)) (Set.fromList [bears, giant])
   Spec.it s "CR 121.1 / 401.2 a draw is witnessed by both seats as the act alone, never the card" $ do
     let mine = (S.playerSetup S.alice) {Seat.library = Seq.fromList [S.cardSetup "Lava Axe", S.cardSetup "Forest"]}
         theirs = (S.playerSetup S.bob) {Seat.library = Seq.fromList [S.cardSetup "Forest"]}

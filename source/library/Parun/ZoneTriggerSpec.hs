@@ -1694,7 +1694,7 @@ representativeEvents cond =
       arrived = ObjectId.MkObjectId 2
       moved from to = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed arrived from to) S.emptyCharacteristics)
       -- CR 730.4a's crossing: the zone left, and no destination.
-      leftTheGameFrom from = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame departed from GameExit.IntoSubgame)
+      leftTheGameFrom from = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame departed from GameExit.IntoSubgame True)
       -- CR 608.2n's own move: the same shape with Moved.duringResolution set,
       -- which is the only thing the condition one rule over reads.
       resolvedIntoGraveyard = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed arrived Zone.Stack Zone.Graveyard) S.emptyCharacteristics) {Moved.duringResolution = True}

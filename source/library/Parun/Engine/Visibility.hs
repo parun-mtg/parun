@@ -23,6 +23,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.MatchScope as MatchScope
@@ -72,7 +73,8 @@ revealedNow oid gs =
 -- 701.38a) or a secret choice (A Killer Among Us's ruling), and everyone a
 -- secret vote's ballots or a secret choice once revealed. An event in
 -- the open (CR 400.2) is seen by everyone: a draw as the act alone (CR 121.1),
--- and a move only when everyone saw the card leave (CR 603.10a) or arrive.
+-- a move only when everyone saw the card leave (CR 603.10a) or arrive, and a
+-- departure from the game only when everyone saw it leave.
 witnessed :: PlayerId.PlayerId -> LoggedEvent.LoggedEvent -> Visibility.Visibility
 witnessed pid logged = case LoggedEvent.event logged of
   GameEvent.Revealed _ -> Visibility.Visible
@@ -131,7 +133,7 @@ witnessed pid logged = case LoggedEvent.event logged of
   GameEvent.BecameTarget {} -> Visibility.Visible
   GameEvent.BecameAttached {} -> Visibility.Visible
   GameEvent.BecameUnattached {} -> Visibility.Visible
-  GameEvent.LeftTheGame {} -> Visibility.Visible
+  GameEvent.LeftTheGame left -> visibleIf (LeftTheGame.revealed left) -- CR 400.2, as a move out of its zone
   GameEvent.ArrivedUnseen {} -> Visibility.Visible
   GameEvent.LostTheGame {} -> Visibility.Visible
   GameEvent.LandPlayed {} -> Visibility.Visible
