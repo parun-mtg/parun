@@ -81,7 +81,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 118.3, 611.2a: Carrion Howler pays 1 life for +2/-1, Greater Forgeling's {1}{R} gives +3/-3, Ursapine's {G} gives target creature +1/+1",
+  "description": "CR 119.4, 611.2a: Carrion Howler pays 1 life for +2/-1, Greater Forgeling's {1}{R} gives +3/-3, Ursapine's {G} gives target creature +1/+1",
   "note": "Each pump is read at once and is gone on bob's turn; Ursapine pumps Grizzly Bears, not itself.",
   "timeline": [
     {

@@ -85,7 +85,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 506.4, 509.1, 701.21a: War-Torch Goblin's {R}, sacrifice deals 2 damage to target blocking creature; Divebomber Griffin's {T}, sacrifice deals 3 to target attacking or blocking creature",
+  "description": "CR 509.1g, 701.21a: War-Torch Goblin's {R}, sacrifice deals 2 damage to target blocking creature; Divebomber Griffin's {T}, sacrifice deals 3 to target attacking or blocking creature",
   "note": "bob double-blocks alice's Hill Giant; the Goblin kills the blocking Grizzly Bears and the Griffin the blocking Gray Ogre, while bob's unblocking Raging Goblin, also a legal-looking creature, is untouched.",
   "timeline": [
     {

@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 401.4, 603.3d: Vedalken Dismisser entering puts target creature on top of its owner's library",
+  "description": "CR 115.1d, 603.3d: Vedalken Dismisser entering puts target creature on top of its owner's library",
   "note": "bob's Hill Giant goes on top of his library; his Grizzly Bears stays.",
   "timeline": [
     {

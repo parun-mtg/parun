@@ -65,7 +65,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 602.5, 611.2a: Undercity Shade's {B} gives it +1/+1 until end of turn, once per activation",
+  "description": "CR 602.2, 611.2a: Undercity Shade's {B} gives it +1/+1 until end of turn, once per activation",
   "note": "Two activations make it 3/3; it is 1/1 again on bob's turn.",
   "timeline": [
     {

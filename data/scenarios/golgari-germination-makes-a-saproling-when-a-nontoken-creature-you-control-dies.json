@@ -82,7 +82,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 111.1, 700.4, 603.10a: Golgari Germination creates a 1/1 green Saproling when a nontoken creature its controller controls dies",
-  "note": "alice's Grizzly Bears dying creates a Saproling; that token dying, and then bob's Grizzly Bears dying, create none.",
+  "note": "alice's Grizzly Bears dying creates a Saproling; that token dying, and then bob's Grizzly Bears dying, create none: the stack is empty after each Shock resolves, so no trigger waits there.",
   "timeline": [
     {
       "do": {
@@ -143,6 +143,17 @@
     },
     {
       "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
         "Count": {
           "card": "Saproling Token",
           "count": 0,
@@ -169,6 +180,17 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1

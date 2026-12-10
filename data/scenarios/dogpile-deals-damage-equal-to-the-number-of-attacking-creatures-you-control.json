@@ -95,7 +95,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 506.4, 120.3a: Dogpile deals damage to any target equal to the number of attacking creatures its controller controls",
+  "description": "CR 508.1a, 120.3a: Dogpile deals damage to any target equal to the number of attacking creatures its controller controls",
   "note": "Three of alice's four creatures attack; Dogpile, cast after blockers, takes bob from 20 to 17 before combat damage.",
   "timeline": [
     {
