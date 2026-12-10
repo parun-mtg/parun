@@ -1948,6 +1948,7 @@ turnUpRewriteReads rewrite = case rewrite of
   TurnUpRewrite.WithCounters counters -> ([], Map.elems (WithCounters.counters counters))
   TurnUpRewrite.MayAttachTo filter_ -> ([filter_], [])
   TurnUpRewrite.AsCopy asCopy -> asCopyReads asCopy
+  TurnUpRewrite.ChoiceOf _ -> ([], [])
 
 -- What a copy rewrite reads, on either event class: the eligible filter, its
 -- amount, each clause's CR 707.9f condition and CR 707.9e counters, and a

@@ -5024,6 +5024,7 @@ turnUpRewriteFilters turnUpRewrite = case turnUpRewrite of
   TurnUpRewrite.WithCounters w -> withCountersFilters w
   TurnUpRewrite.MayAttachTo f -> unframed [f]
   TurnUpRewrite.AsCopy asCopy -> asCopyFilters asCopy
+  TurnUpRewrite.ChoiceOf options -> concatMap entryOptionFilters options
 
 -- The Filters a copy rewrite carries, on either event class (CR 614.1c,
 -- 614.1e): the printed noun phrase after "a copy of", and CR 707.9's exceptions,
