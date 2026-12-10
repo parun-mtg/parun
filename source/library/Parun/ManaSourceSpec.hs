@@ -137,6 +137,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.Types.While as While
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 
 -- CR 118.3 on the supply side again, for a repeatable ability whose cost spends no
@@ -1781,7 +1782,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     let (elves, plain) = elfBoard elf 3
         (bear, withBears) = S.addPermanent bears S.bob plain
         board = S.withEffect bear nothingMore withBears
-        lasting criterion = board {GameState.stored = (GameState.stored board) {StoredEffects.continuousEffects = fmap (\row -> row {ContinuousEffect.expiry = Expiry.While (While.MkWhile S.alice (onBattlefield criterion) Nothing)}) (StoredEffects.continuousEffects (GameState.stored board))}}
+        lasting criterion = board {GameState.stored = (GameState.stored board) {StoredEffects.continuousEffects = fmap (\row -> row {ContinuousEffect.expiry = Expiry.While (While.MkWhile S.alice (onBattlefield criterion) Nothing WhileLimit.Unlimited)}) (StoredEffects.continuousEffects (GameState.stored board))}}
         (offers, paid, after) = greenWindow (lasting (Filter.HeldByPlayer Holder.Controller S.bob))
         (named, _, _) = greenWindow (lasting (Filter.IsObject (NonEmpty.head elves)))
     Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]

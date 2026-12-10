@@ -2149,6 +2149,8 @@ library
     Parun.Codec.WhichTurn
     Parun.Codec.WhichTurnSpec
     Parun.Codec.While
+    Parun.Codec.WhileLimit
+    Parun.Codec.WhileLimitSpec
     Parun.Codec.WhileSpec
     Parun.Codec.WithCounters
     Parun.Codec.WithCountersSpec
@@ -3881,6 +3883,7 @@ library
     Parun.Types.WhichCounters
     Parun.Types.WhichTurn
     Parun.Types.While
+    Parun.Types.WhileLimit
     Parun.Types.WithCounters
     Parun.Types.WordFamily
     Parun.Types.XDecision

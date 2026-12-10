@@ -90,6 +90,7 @@ import qualified Parun.Codec.WhenSpec
 import qualified Parun.Codec.WhenSpentSpec
 import qualified Parun.Codec.WhichCountersSpec
 import qualified Parun.Codec.WhichTurnSpec
+import qualified Parun.Codec.WhileLimitSpec
 import qualified Parun.Codec.WhileSpec
 import qualified Parun.Codec.WithCountersSpec
 import qualified Parun.Codec.WordFamilySpec
@@ -190,6 +191,7 @@ spec s = do
   Parun.Codec.WhenSpec.spec s
   Parun.Codec.WhenSpentSpec.spec s
   Parun.Codec.WhichCountersSpec.spec s
+  Parun.Codec.WhileLimitSpec.spec s
   Parun.Codec.WhileSpec.spec s
   Parun.Codec.WithCountersSpec.spec s
   Parun.Codec.ZoneChangePatternSpec.spec s

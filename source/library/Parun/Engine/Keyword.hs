@@ -290,6 +290,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.WhichCounters as WhichCounters
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
@@ -8871,7 +8872,7 @@ madnessCast manaCost payload =
 -- "the spell" half.
 castUsingHaste :: Maybe Keyword.Keyword -> Maybe Duration.Duration
 castUsingHaste castUsing = case castUsing of
-  Just (Keyword.Suspend _) -> Just (Duration.ForAsLongAs youControlSource)
+  Just (Keyword.Suspend _) -> Just (Duration.ForAsLongAs youControlSource WhileLimit.Unlimited)
   _ -> Nothing
 
 -- CR 702.190b: "A permanent spell whose sneak cost was paid enters the

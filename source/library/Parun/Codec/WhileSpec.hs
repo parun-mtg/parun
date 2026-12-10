@@ -13,6 +13,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.While as While
+import qualified Parun.Types.WhileLimit as WhileLimit
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.While" $ do
@@ -25,7 +26,8 @@ spec s = Spec.describe s "Parun.Codec.While" $ do
       ( While.MkWhile
           { While.player = PlayerId.MkPlayerId 0,
             While.condition = Condition.Compares (Compares.MkCompares (Quantity.Literal 0) Comparison.Exactly (Quantity.Literal 0)),
-            While.unbegun = Nothing
+            While.unbegun = Nothing,
+            While.limit = WhileLimit.Unlimited
           }
       )
       " {\"player\":0,\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
@@ -37,7 +39,8 @@ spec s = Spec.describe s "Parun.Codec.While" $ do
       ( While.MkWhile
           { While.player = PlayerId.MkPlayerId 0,
             While.condition = Condition.Compares (Compares.MkCompares (Quantity.Literal 0) Comparison.Exactly (Quantity.Literal 0)),
-            While.unbegun = Just (ObjectId.MkObjectId 7)
+            While.unbegun = Just (ObjectId.MkObjectId 7),
+            While.limit = WhileLimit.Unlimited
           }
       )
       " {\"player\":0,\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}},\"unbegun\":7} "

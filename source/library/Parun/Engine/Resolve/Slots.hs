@@ -1694,7 +1694,7 @@ durationPlayerRefs duration = case duration of
   Duration.UntilEndOfYourNextTurn -> []
   -- A Condition's own references are Quantity.bakePlayerRef's half, reached
   -- through conditionSlots rather than through a list of references.
-  Duration.ForAsLongAs _ -> []
+  Duration.ForAsLongAs _ _ -> []
   Duration.UntilPaid untilPaid -> [UntilPaid.payer untilPaid]
   Duration.UntilEndOfCombat -> []
   Duration.UntilEndOfCombatOnYourNextTurn -> []
@@ -1726,7 +1726,7 @@ durationSlots duration = case duration of
   Duration.DuringYourNextTurn -> Map.empty
   Duration.DuringThatExtraTurn -> Map.empty
   Duration.DuringThatCombatPhase -> Map.empty
-  Duration.ForAsLongAs condition -> conditionSlots condition
+  Duration.ForAsLongAs condition _ -> conditionSlots condition
   -- A Cost reads no slot: the activation cost of an ability is not walked by
   -- modeSlots either, and CR 116.2c's price is paid outside any resolution, so
   -- there is no binding environment for it to name. The payer is a reference,
@@ -2581,7 +2581,7 @@ durationSlotsAreExhaustive duration = case duration of
   Duration.DuringYourNextTurn -> True
   Duration.DuringThatExtraTurn -> True
   Duration.DuringThatCombatPhase -> True
-  Duration.ForAsLongAs condition -> conditionSlotsAreExhaustive condition
+  Duration.ForAsLongAs condition _ -> conditionSlotsAreExhaustive condition
   -- durationSlots' answer: a Cost reads no slot, and its payer names at most one,
   -- so the enumeration is complete.
   Duration.UntilPaid _ -> True

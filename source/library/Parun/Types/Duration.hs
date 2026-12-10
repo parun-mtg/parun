@@ -9,6 +9,7 @@ import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.UntilPaid as UntilPaid
+import qualified Parun.Types.WhileLimit as WhileLimit
 
 -- | How long a stored continuous effect lasts, as the CARD says it (CR 611.2).
 -- PRINTED data: this is what appears in card JSON. The game stores
@@ -77,8 +78,9 @@ data Duration
     DuringThatCombatPhase
   | -- | CR 611.2b: "for as long as ...". The duration has a BEGINNING as well as
     -- an end -- "if the 'for as long as' duration never starts, the effect does
-    -- nothing" -- which is why Parun.Engine.Expiry.arm returns a Maybe.
-    ForAsLongAs Condition.Condition
+    -- nothing" -- which is why Parun.Engine.Expiry.arm returns a Maybe. The
+    -- limit is any other end it states (Temporal Aperture's "until end of turn").
+    ForAsLongAs Condition.Condition WhileLimit.WhileLimit
   | -- | CR 500.5a / 511.2: expires at the end of the combat PHASE, not at the
     -- beginning of the end of combat step. Jade Statue's animation.
     --

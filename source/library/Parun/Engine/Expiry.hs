@@ -100,6 +100,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnWindow as TurnWindow
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.While as While
+import qualified Parun.Types.WhileLimit as WhileLimit
 
 -- CR 611.2: the moment a duration BEGINS. `controller` is the effect's
 -- controller -- CR 109.5's "you" -- and `source` is the object the effect comes
@@ -229,12 +230,12 @@ arm resolution targets controller source duration gs =
         -- the rest of the resolution, so the row is stored as yet to begin
         -- (While.unbegun), and sweepConditional holds it off the board until a later
         -- instruction begins it. With no resolution behind it, nothing can.
-        Duration.ForAsLongAs cond ->
+        Duration.ForAsLongAs cond limit ->
           let baked = Condition.bakeBound targets cond
               holds = Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just controller) source) gs source baked
            in case (holds, resolution) of
-                (True, _) -> Just (Expiry.While (While.MkWhile controller baked Nothing))
-                (False, Just _) -> Just (Expiry.While (While.MkWhile controller baked resolution))
+                (True, _) -> Just (Expiry.While (While.MkWhile controller baked Nothing limit))
+                (False, Just _) -> Just (Expiry.While (While.MkWhile controller baked resolution limit))
                 (False, Nothing) -> Nothing
         -- CR 500.5a / 511.2: "until end of combat" is the end of the combat PHASE, so
         -- the stored window is PhaseSelector.CombatPhase and never the end of combat
@@ -353,7 +354,7 @@ perSeat duration = case duration of
   Duration.DuringYourNextTurn -> Nothing
   Duration.DuringThatExtraTurn -> Nothing
   Duration.DuringThatCombatPhase -> Nothing
-  Duration.ForAsLongAs _ -> Nothing
+  Duration.ForAsLongAs _ _ -> Nothing
   Duration.UntilEndOfCombat -> Nothing
   Duration.UntilEndOfCombatOnYourNextTurn -> Nothing
   Duration.UntilPaid _ -> Nothing
@@ -517,11 +518,14 @@ endsAt gs moment source expiry =
         -- "perpetually".
         Expiry.Never -> False
         Expiry.Perpetual -> False
-        Expiry.While (While.MkWhile you cond Nothing) ->
-          moment == Settle && not (Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just you) source) gs source cond)
+        -- CR 514.2: a stated "until end of turn" ends it at cleanup as well,
+        -- AtCleanup's moment.
+        Expiry.While (While.MkWhile you cond Nothing limit) ->
+          (moment == Settle && not (Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just you) source) gs source cond))
+            || (moment == Cleanup && limit == WhileLimit.UntilEndOfTurn)
         -- CR 611.2b: not yet begun, so nothing ends it; sweepConditional begins it
         -- or holds it off the board.
-        Expiry.While (While.MkWhile _ _ (Just _)) -> False
+        Expiry.While (While.MkWhile _ _ (Just _) _) -> False
         Expiry.AtTurnOf p -> moment == TurnOf p
         -- CR 800.4m's "a specific point in that turn": a departed player's step
         -- never begins, so the duration ends where that turn would have, unless

@@ -286,6 +286,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -4134,7 +4135,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             -- Counts alone answers [] here, since quantityCounts has no Count to
             -- hand back for an ObjectCounters.
             ("a Condition's own number", holds (CardSpec.conditionFilters counting)),
-            ("CR 611.2b's for-as-long-as clause", holds (CardSpec.durationFilters (Duration.ForAsLongAs counting))),
+            ("CR 611.2b's for-as-long-as clause", holds (CardSpec.durationFilters (Duration.ForAsLongAs counting WhileLimit.Unlimited))),
             ("a library depth", holds (CardSpec.objectRefFilters topDepth)),
             ("its reveal-until mirror", holds (CardSpec.objectRefFilters (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Type.HasCardType CardType.Land) (Quantity.Type.Literal 1) (Quantity.Type.ObjectCounters kind) Nothing)))),
             -- The fourth: the gate is a clause's FIELD rather than an effect, so
@@ -4144,7 +4145,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             -- or trigger condition deep, so the tagging survives the quoting
             -- position rather than only the leaf.
             ("CR 603.8's state trigger", holds (CardSpec.triggerConditionFilters (TriggerCondition.StateIs counting))),
-            ("a stored duration's clause", holds (CardSpec.effectFilters (Effect.GainControl (GainControl.MkGainControl (Duration.ForAsLongAs counting) anywhere Nothing (PlayerRef.Relative PlayerRelation.You))))),
+            ("a stored duration's clause", holds (CardSpec.effectFilters (Effect.GainControl (GainControl.MkGainControl (Duration.ForAsLongAs counting WhileLimit.Unlimited) anywhere Nothing (PlayerRef.Relative PlayerRelation.You))))),
             ("a depth under an opcode", holds (CardSpec.effectFilters (Effect.Tap (Tap.plain topDepth))))
           ]
     -- Ordered FIRST, and the assertion this case exists for: every position digs
@@ -4171,7 +4172,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       "a number naming a plain kind contributes nothing either"
       ( CardSpec.conditionFilters plainNumber,
-        CardSpec.durationFilters (Duration.ForAsLongAs plainNumber),
+        CardSpec.durationFilters (Duration.ForAsLongAs plainNumber WhileLimit.Unlimited),
         CardSpec.objectRefFilters (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ObjectCounters plain) Nothing LibraryPosition.Top))
       )
       ([], [], [])
@@ -4948,7 +4949,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures Nothing)) (Seq.singleton (Effect.GainControl (GainControl.MkGainControl (Duration.ForAsLongAs crowned) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing (PlayerRef.Relative PlayerRelation.You))))
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures Nothing)) (Seq.singleton (Effect.GainControl (GainControl.MkGainControl (Duration.ForAsLongAs crowned WhileLimit.Unlimited) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing (PlayerRef.Relative PlayerRelation.You))))
             }
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
   -- Unprinted: a PlayerRef.Together anywhere but an Effect.GainLife's player,
