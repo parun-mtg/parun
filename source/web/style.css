@@ -2531,14 +2531,16 @@ main.game {
   }
 }
 
-/* The seat's designations: the monarch, the initiative, the Ring, speed. */
+/* The seat's designations: the monarch, the initiative, the archenemy, the Ring, speed. */
 .count.monarch,
-.count.initiative {
+.count.initiative,
+.count.archenemy {
   background: color-mix(in srgb, var(--band-multi) 22%, var(--raised));
 }
 
 .count.monarch .k,
-.count.initiative .k {
+.count.initiative .k,
+.count.archenemy .k {
   color: var(--text);
 }
 
@@ -3546,10 +3548,11 @@ details.pile[open] {
   color: var(--turn);
 }
 
-/* A crown on a line of text sits on its baseline: the legendary tile's
-   and the monarch's. */
+/* A crown or mask on a line of text sits on its baseline: the legendary
+   tile's, the monarch's and the archenemy's. */
 .card .legend .icon,
-.count.monarch .k .icon {
+.count.monarch .k .icon,
+.count.archenemy .k .icon {
   vertical-align: -0.125em;
 }
 

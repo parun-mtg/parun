@@ -12,6 +12,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Decide as Decide
@@ -113,8 +114,8 @@ extraStep gs =
 -- | CR 400.2: a hidden zone by its size and the members `pid` may see; a public
 -- one in full. A library card whose id reached a seat is re-minted when
 -- shuffled (Parun.Engine.Event.Reveal.forgetShown), so no seat follows it through.
--- The draft notes and the commander damage go to every seat (CR 905.2b,
--- 903.10a).
+-- The draft notes, the commander damage and who is an archenemy go to every
+-- seat (CR 905.2b, 903.10a, 904.2a).
 seatView :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> Maybe SeatView.SeatView
 seatView pid gs seat = do
   player <- Map.lookup seat (GameState.players gs)
@@ -126,6 +127,7 @@ seatView pid gs seat = do
       { SeatView.player = seat,
         SeatView.status = Player.status player,
         SeatView.team = Teams.teamOf (GameSettings.teams (MatchScope.settings (GameState.match gs))) seat,
+        SeatView.archenemy = Archenemy.isArchenemy seat gs,
         SeatView.life = Player.life player,
         SeatView.counters = Player.counters player,
         SeatView.handSize = Natural.length (members Zone.Hand),

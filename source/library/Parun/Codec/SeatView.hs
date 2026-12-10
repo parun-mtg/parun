@@ -42,11 +42,13 @@ codec = Fields.object $ do
   commanderDamage <- Fields.defaulted "commanderDamage" Map.empty (Common.naturalMap PlayerId.codec (Common.multiset CardName.codec)) SeatView.commanderDamage
   status <- Fields.defaulted "status" Status.Type.Playing Status.codec SeatView.status
   team <- Fields.defaulted "team" Nothing (Common.maybe TeamId.codec) SeatView.team
+  archenemy <- Fields.defaulted "archenemy" False Common.boolean SeatView.archenemy
   pure
     SeatView.MkSeatView
       { SeatView.player = player,
         SeatView.status = status,
         SeatView.team = team,
+        SeatView.archenemy = archenemy,
         SeatView.life = life,
         SeatView.counters = counters,
         SeatView.handSize = handSize,

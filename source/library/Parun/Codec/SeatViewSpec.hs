@@ -61,6 +61,12 @@ spec s = Spec.describe s "Parun.Codec.SeatView" $ do
       SeatView.codec
       testSeat {SeatView.team = Just (TeamId.MkTeamId 1)}
       (Common.withMembers testSeatJson "\"team\":1")
+  Spec.it s "CR 904.2a an archenemy's seat" $
+    Common.assertCodec
+      s
+      SeatView.codec
+      testSeat {SeatView.archenemy = True}
+      (Common.withMembers testSeatJson "\"archenemy\":true")
   Spec.it s "CR 407.2 the seat's ante" $
     Common.assertCodec
       s
@@ -76,6 +82,7 @@ testSeat =
     { SeatView.player = PlayerId.MkPlayerId 0,
       SeatView.status = Status.Playing,
       SeatView.team = Nothing,
+      SeatView.archenemy = False,
       SeatView.life = 20,
       SeatView.counters = Map.empty,
       SeatView.handSize = 3,

@@ -369,13 +369,16 @@ seatHead naming marks board own s =
                       Element.el "span" ["dealt-by"] [] (fmap dealtLine dealtBy)
                     ]
                 )
-          -- The seat's team (CR 808.1), designations (CR 726.1, 727.1,
-          -- 701.54c, 702.179b, 702.131c, 702.195b, 309.7) and player counters
-          -- (CR 122.1).
+          -- The seat's team (CR 808.1), or that it is an archenemy (CR
+          -- 904.2a / 904.12b) in its team's place, designations (CR 726.1,
+          -- 727.1, 701.54c, 702.179b, 702.131c, 702.195b, 309.7) and player
+          -- counters (CR 122.1).
           designations =
-            ( do
-                Just team <- [SeatView.team s]
-                pure (chip "team" (Text.unpack (Wording.team team)) "" ("On " <> Text.unpack (Wording.team team) <> " (CR 808.1)"))
+            ( if SeatView.archenemy s
+                then [Element.el "span" ["count", "archenemy"] [Element.attr "title" (Text.pack "An archenemy, who sets a scheme in motion on each of their turns (CR 904.2a, 904.9)")] [Element.el "span" ["k"] [] [Icon.icon [] Icon.MkArchenemy, Element.string " Archenemy"]]]
+                else do
+                  Just team <- [SeatView.team s]
+                  pure (chip "team" (Text.unpack (Wording.team team)) "" ("On " <> Text.unpack (Wording.team team) <> " (CR 808.1)"))
             )
               <> ( do
                      Monad.guard (PlayerView.monarch board == Just pid)

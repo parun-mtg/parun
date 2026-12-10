@@ -47,6 +47,8 @@ data Icon
     MkExile
   | -- | The command zone (CR 408): a pennant.
     MkCommand
+  | -- | An archenemy (CR 904.2a): a horned mask.
+    MkArchenemy
   deriving (Bounded, Enum, Eq, Ord, Show)
 
 -- | The id of an icon's @<symbol>@ in the sprite.
@@ -69,6 +71,7 @@ iconId i = Text.pack . ("ui-" <>) $ case i of
   MkGraveyard -> "graveyard"
   MkExile -> "exile"
   MkCommand -> "command"
+  MkArchenemy -> "archenemy"
 
 -- | A zone's icon, where it has one.
 zoneIcon :: Zone.Zone -> Maybe Icon
