@@ -108,6 +108,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.Count as Count.Type
@@ -138,7 +139,6 @@ import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.InZone as InZone
@@ -170,6 +170,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
@@ -562,15 +563,15 @@ exilesTotallingAsCost =
 
 -- Does this cost exile cards Parun.Engine.Cost.linkPaidExiles links to its
 -- source on the activated road (CR 607.2a)? Its ExilePermanents,
--- ExileCardsFromHand, BeholdAndExile, MoveCardsFromGraveyard-to-exile and
+-- BeholdAndExile, MoveCardsFromHand- and MoveCardsFromGraveyard-to-exile and
 -- CollectEvidence arms; CollectEvidenceOfTargets is fixed to the last.
 linksExilesAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 linksExilesAsCost =
   let links component = case component of
         CostComponent.ExilePermanents {} -> True
-        CostComponent.ExileCardsFromHand {} -> True
+        CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.destination exile == CostDestination.Exile
         CostComponent.BeholdAndExile {} -> True
-        CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == GraveyardCostDestination.Exile
+        CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == CostDestination.Exile
         CostComponent.CollectEvidence {} -> True
         CostComponent.CollectEvidenceOfTargets -> True
         _ -> False

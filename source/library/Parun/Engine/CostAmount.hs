@@ -23,6 +23,7 @@ import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -124,7 +125,7 @@ traverseAmount f component = case component of
   -- CR 601.2f's computed amount, not CR 601.2b's X: fixComputed reads it once the
   -- targets exist.
   CostComponent.CollectEvidenceOfTargets -> pure component
-  CostComponent.ExileCardsFromHand exile -> (\amount -> CostComponent.ExileCardsFromHand exile {CardsFromHand.count = amount}) <$> f (CardsFromHand.count exile)
+  CostComponent.MoveCardsFromHand exile -> (\amount -> CostComponent.MoveCardsFromHand exile {MoveCardsFromHand.count = amount}) <$> f (MoveCardsFromHand.count exile)
   CostComponent.RevealCardsFromHand reveal -> (\amount -> CostComponent.RevealCardsFromHand reveal {CardsFromHand.count = amount}) <$> f (CardsFromHand.count reveal)
   CostComponent.Behold _ -> pure component
   CostComponent.BeholdAndExile _ -> pure component

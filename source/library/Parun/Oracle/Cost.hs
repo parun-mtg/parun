@@ -21,6 +21,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CounterSpread as CounterSpread
@@ -29,7 +30,6 @@ import qualified Parun.Types.CountersOnPayer as CountersOnPayer
 import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.Filter as Filter.Type
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
@@ -38,6 +38,7 @@ import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -197,11 +198,11 @@ component self named c =
         CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Itself) -> [Text.pack "Pay " <> self <> Text.pack "'s mana cost"]
         CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host) -> fmap (\noun -> Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost") ["creature", "artifact", "enchantment", "land", "permanent"]
         CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom zone destination) -> case (zone, destination) of
-          (Zone.Battlefield, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self]
-          (Zone.Battlefield, GraveyardCostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " on the bottom of its owner's library"]
-          (Zone.Graveyard, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your graveyard"]
-          (Zone.Hand, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your hand"]
-          (Zone.Graveyard, GraveyardCostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " from your graveyard on the bottom of your library"]
+          (Zone.Battlefield, CostDestination.Exile) -> [Text.pack "Exile " <> self]
+          (Zone.Battlefield, CostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " on the bottom of its owner's library"]
+          (Zone.Graveyard, CostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your graveyard"]
+          (Zone.Hand, CostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your hand"]
+          (Zone.Graveyard, CostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " from your graveyard on the bottom of your library"]
           _ -> []
         CostComponent.PayEnergy (CostAmount.Fixed n) | n > 0 -> [Text.pack "Pay " <> foldMap (const energy) [1 .. n]]
         CostComponent.PayEnergy (CostAmount.Announced _) -> [Text.pack "Pay X " <> energy]
@@ -221,9 +222,16 @@ component self named c =
           p <- Filter.phrase f named
           moved <- some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] []))
           case (destination, scope) of
-            (GraveyardCostDestination.Exile, PlayerScope.Related PlayerRelation.You) -> [Text.pack "Exile " <> moved <> Text.pack " from your graveyard"]
-            (GraveyardCostDestination.LibraryBottom, PlayerScope.Related PlayerRelation.You) -> [Text.pack "Put " <> moved <> Text.pack " from your graveyard on the bottom of your library"]
+            (CostDestination.Exile, PlayerScope.Related PlayerRelation.You) -> [Text.pack "Exile " <> moved <> Text.pack " from your graveyard"]
+            (CostDestination.LibraryBottom, PlayerScope.Related PlayerRelation.You) -> [Text.pack "Put " <> moved <> Text.pack " from your graveyard on the bottom of your library"]
             _ -> []
+        CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed n) f destination) -> do
+          p <- Filter.phrase f named
+          moved <- some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] []))
+          case destination of
+            CostDestination.Exile -> [Text.pack "Exile " <> moved <> Text.pack " from your hand"]
+            CostDestination.LibraryTop -> [Text.pack "Put " <> moved <> Text.pack " from your hand on top of your library"]
+            CostDestination.LibraryBottom -> []
         CostComponent.RemoveCountersFromThis (CountersOnThis.MkCountersOnThis kind (CostAmount.Fixed n) Nothing) -> do
           word <- counterWord named kind
           removed <- counted (word <> Text.pack " ") (toInteger n)

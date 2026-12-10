@@ -2,6 +2,7 @@
 
 module Parun.Codec.MoveCardsFromGraveyardSpec where
 
+import qualified Data.Either as Either
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
@@ -11,8 +12,8 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.Filter as Filter
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -34,7 +35,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
           { MoveCardsFromGraveyard.count = CostAmount.Fixed 1,
             MoveCardsFromGraveyard.whichCards = Filter.HasCardType CardType.Creature,
-            MoveCardsFromGraveyard.destination = GraveyardCostDestination.Exile,
+            MoveCardsFromGraveyard.destination = CostDestination.Exile,
             MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You
           }
       )
@@ -47,7 +48,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
           { MoveCardsFromGraveyard.count = CostAmount.Announced (SlotName.MkSlotName (Text.pack "X")),
             MoveCardsFromGraveyard.whichCards = Filter.HasCardType CardType.Creature,
-            MoveCardsFromGraveyard.destination = GraveyardCostDestination.Exile,
+            MoveCardsFromGraveyard.destination = CostDestination.Exile,
             MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You
           }
       )
@@ -60,7 +61,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
           { MoveCardsFromGraveyard.count = CostAmount.Fixed 2,
             MoveCardsFromGraveyard.whichCards = Filter.And [],
-            MoveCardsFromGraveyard.destination = GraveyardCostDestination.LibraryBottom,
+            MoveCardsFromGraveyard.destination = CostDestination.LibraryBottom,
             MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You
           }
       )
@@ -74,9 +75,15 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromGraveyard" $ do
       ( MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
           { MoveCardsFromGraveyard.count = CostAmount.Fixed 1,
             MoveCardsFromGraveyard.whichCards = Filter.IsBound (SlotName.MkSlotName (Text.pack "became")),
-            MoveCardsFromGraveyard.destination = GraveyardCostDestination.Exile,
+            MoveCardsFromGraveyard.destination = CostDestination.Exile,
             MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.AnyPlayer
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"players\":{\"type\":\"AnyPlayer\"},\"whichCards\":{\"type\":\"IsBound\",\"value\":\"became\"}} "
+  -- Unprinted: graveyard cards on top of a library, so refused.
+  Spec.it s "rejects LibraryTop" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Fixed\",\"value\":1},\"destination\":\"LibraryTop\",\"whichCards\":{\"type\":\"And\",\"value\":[]}}")))
+      "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

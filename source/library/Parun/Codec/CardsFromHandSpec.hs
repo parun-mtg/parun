@@ -2,7 +2,6 @@
 
 module Parun.Codec.CardsFromHandSpec where
 
-import qualified Data.Either as Either
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CardsFromHand as CardsFromHand
@@ -61,10 +60,4 @@ spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":2},\"sharing\":{\"type\":\"Color\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}} "
-  -- Unprinted: a shared trait on an exile from hand, so refused.
-  Spec.it s "exileCodec rejects sharing" $
-    Spec.assertBool
-      s
-      (Either.isLeft (Codec.decode (CardsFromHand.exileCodec Keyword.codec) =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Fixed\",\"value\":2},\"sharing\":{\"type\":\"Color\"},\"whichCards\":{\"type\":\"And\",\"value\":[]}}")))
-      "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

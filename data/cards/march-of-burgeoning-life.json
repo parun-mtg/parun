@@ -3,7 +3,7 @@
     {
       "additionalCosts": [
         {
-          "type": "ExileCardsFromHand",
+          "type": "MoveCardsFromHand",
           "value": {
             "count": {
               "type": "Announced",
