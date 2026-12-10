@@ -1,5 +1,5 @@
 {
- "description": "CR 702.3 / 701.9a: Mindlash Sliver gives every Sliver '{1}, Sacrifice this permanent: Each player discards a card', bob's included",
+ "description": "CR 602.2 / 701.9a: Mindlash Sliver gives every Sliver '{1}, Sacrifice this permanent: Each player discards a card', bob's included",
  "note": "Bob sacrifices his own Sedge Sliver, which Mindlash gave the ability; each player discards their one card.",
  "board": {
   "active": "bob",
