@@ -59,8 +59,8 @@ import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prevention as Prevention
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RuleWaiver as RuleWaiver
@@ -384,7 +384,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             -- battle is not attacking its controller.
             assignerFor pid = case attacked of
               Just (Recipient.ToPlayer you)
-                | any (Set.member ControllerGrant.AssignsAttackersCombatDamage . PC.controllerGrants . (`Projection.project` gs)) (Projection.controls you gs) -> you
+                | any (\oid -> Set.member ControllerGrant.AssignsAttackersCombatDamage (PC.controllerGrants (Projection.project oid gs))) (Projection.controls you gs) -> you
               _ -> pid
             -- CR 702.19b: the trample-through recipient is whatever the creature
             -- is attacking, at threshold 0 -- there is no minimum to assign to it.
