@@ -1,0 +1,154 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Suspend",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 1
+                },
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "Green"
+                  }
+                },
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "Green"
+                  }
+                }
+              ]
+            },
+            "counters": {
+              "type": "Literal",
+              "value": 3
+            }
+          }
+        }
+      ],
+      "name": "Hypergenesis",
+      "oracleText": "Suspend 3—{1}{G}{G}\nStarting with you, each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield. Repeat this process until no one puts a card onto the battlefield.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "RepeatIf",
+                    "value": {
+                      "across": [
+                        "put"
+                      ],
+                      "condition": {
+                        "type": "Compares",
+                        "value": {
+                          "comparison": "AtLeast",
+                          "measured": {
+                            "type": "BoundCount",
+                            "value": "put"
+                          },
+                          "threshold": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      },
+                      "ifHolds": [],
+                      "process": [
+                        {
+                          "type": "ForEach",
+                          "value": {
+                            "body": [
+                              {
+                                "type": "MoveToZone",
+                                "value": {
+                                  "ref": {
+                                    "type": "ChosenCardInHand",
+                                    "value": {
+                                      "count": {
+                                        "type": "UpTo",
+                                        "value": {
+                                          "type": "Literal",
+                                          "value": 1
+                                        }
+                                      },
+                                      "filter": {
+                                        "type": "Or",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Artifact"
+                                          },
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Enchantment"
+                                          },
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Land"
+                                          }
+                                        ]
+                                      },
+                                      "player": {
+                                        "type": "InSlot",
+                                        "value": "chooser"
+                                      }
+                                    }
+                                  },
+                                  "riders": {
+                                    "under": {
+                                      "type": "Owner"
+                                    }
+                                  },
+                                  "slot": "put",
+                                  "zone": "Battlefield"
+                                }
+                              }
+                            ],
+                            "individually": true,
+                            "ref": {
+                              "type": "Players",
+                              "value": {
+                                "players": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                }
+                              }
+                            },
+                            "slot": "chooser",
+                            "startingWith": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

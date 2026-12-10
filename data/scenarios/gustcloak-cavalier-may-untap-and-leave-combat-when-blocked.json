@@ -1,0 +1,18 @@
+{
+  "description": "Gustcloak Cavalier: whenever it becomes blocked, its controller may untap it and remove it from combat",
+  "note": "Bob's Grizzly Bears blocks the Cavalier; alice accepts, so the Cavalier is untapped, no longer attacking, and deals and takes no damage. Without the trigger the Bears would take 2 damage.",
+  "board": {"active": "alice", "step": "DeclareAttackers", "seats": [{"name": "alice", "battlefield": [{"card": "Gustcloak Cavalier", "label": "cav", "ready": true}, {"card": "Hill Giant", "label": "giant"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$cav"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"ChooseTargets": {"target": ["$giant"]}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"ChooseOptional": "Declines"}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$bears": ["$cav"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": {"OrderTriggers": ["$cav", "$cav"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": {"ChooseOptional": "Exercises"}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Tapped": {"object": "$cav", "tapped": false}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Attackers": {"attackers": {}}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"Damage": {"object": "$bears", "damage": 0}}}
+  ]
+}
