@@ -189,13 +189,13 @@
     {
       "do": {
         "Cast": {
-          "mana": [
-            "$p3",
-            null
-          ],
           "object": "$disfigure",
           "targets": [
             "$bears"
+          ],
+          "mana": [
+            "$p3",
+            null
           ],
           "yields": [
             [
@@ -204,11 +204,15 @@
                   "type": "Colored",
                   "value": "Black"
                 },
-                "restriction": null,
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
+                "restriction": null,
                 "rider": null,
-                "sourceChoices": null,
-                "tags": []
+                "sourceChoices": null
               }
             ]
           ]

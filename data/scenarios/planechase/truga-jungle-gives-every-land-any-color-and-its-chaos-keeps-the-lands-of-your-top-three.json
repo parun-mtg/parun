@@ -85,12 +85,12 @@
     {
       "do": {
         "Cast": {
-          "mana": [
-            "$bplains"
-          ],
           "object": "$bolt",
           "targets": [
             "$carol"
+          ],
+          "mana": [
+            "$bplains"
           ],
           "yields": [
             [
@@ -99,11 +99,15 @@
                   "type": "Colored",
                   "value": "Red"
                 },
-                "restriction": null,
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
+                "restriction": null,
                 "rider": null,
-                "sourceChoices": null,
-                "tags": []
+                "sourceChoices": null
               }
             ]
           ]

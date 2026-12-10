@@ -197,7 +197,11 @@
                 "type": "Colored",
                 "value": "Red"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
@@ -208,7 +212,11 @@
                 "type": "Colored",
                 "value": "Red"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,

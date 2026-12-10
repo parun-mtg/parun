@@ -132,6 +132,8 @@
     {
       "check": {
         "View": {
+          "of": "ManaPool",
+          "player": "alice",
           "is": [
             {
               "manaType": {
@@ -166,15 +168,17 @@
                 "type": "Colored",
                 "value": "Green"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
               "sourceChoices": null
             }
-          ],
-          "of": "ManaPool",
-          "player": "alice"
+          ]
         }
       },
       "player": "alice",

@@ -107,6 +107,31 @@
           "prompt": "ChooseManaToSpend",
           "with": {
             "manaType": {
+              "type": "Colored",
+              "value": "Green"
+            },
+            "restriction": null,
+            "retention": "Ordinary",
+            "rider": null,
+            "sourceChoices": null,
+            "tags": [
+              {
+                "Supertype": "Basic"
+              }
+            ]
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaToSpend",
+          "with": {
+            "manaType": {
               "type": "Colorless"
             },
             "restriction": null,

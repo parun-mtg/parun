@@ -92,11 +92,11 @@
     {
       "do": {
         "Cast": {
+          "object": "$ritual",
           "mana": [
             "$plains",
             null
           ],
-          "object": "$ritual",
           "yields": [
             [
               {
@@ -104,11 +104,15 @@
                   "type": "Colored",
                   "value": "Black"
                 },
-                "restriction": null,
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  }
+                ],
                 "retention": "Ordinary",
+                "restriction": null,
                 "rider": null,
-                "sourceChoices": null,
-                "tags": []
+                "sourceChoices": null
               }
             ]
           ]

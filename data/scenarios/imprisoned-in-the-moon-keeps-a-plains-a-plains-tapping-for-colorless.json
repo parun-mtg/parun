@@ -125,19 +125,23 @@
       "check": {
         "View": {
           "of": "ManaPool",
+          "player": "bob",
           "is": [
             {
               "manaType": {
                 "type": "Colorless"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
               "sourceChoices": null
             }
-          ],
-          "player": "bob"
+          ]
         }
       }
     }

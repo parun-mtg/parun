@@ -137,6 +137,9 @@
               },
               "tags": [
                 {
+                  "Supertype": "Basic"
+                },
+                {
                   "Supertype": "Snow"
                 }
               ],
@@ -150,7 +153,11 @@
                 "type": "Colored",
                 "value": "Green"
               },
-              "tags": [],
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                }
+              ],
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,

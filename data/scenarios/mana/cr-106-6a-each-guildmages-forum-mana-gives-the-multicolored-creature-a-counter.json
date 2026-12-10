@@ -207,7 +207,11 @@
             "retention": "Ordinary",
             "rider": null,
             "sourceChoices": null,
-            "tags": []
+            "tags": [
+              {
+                "Supertype": "Basic"
+              }
+            ]
           }
         }
       },
