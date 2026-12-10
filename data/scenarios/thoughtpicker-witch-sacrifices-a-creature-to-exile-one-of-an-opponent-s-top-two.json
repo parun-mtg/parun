@@ -75,7 +75,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.21, 701.20: Thoughtpicker Witch looks at the top two cards of target opponent's library and exiles one",
+  "description": "CR 701.21, 406.1: Thoughtpicker Witch looks at the top two cards of target opponent's library and exiles one",
   "timeline": [
     {
       "do": {

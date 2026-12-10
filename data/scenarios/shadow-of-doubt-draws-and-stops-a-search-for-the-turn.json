@@ -97,7 +97,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.23, 614.10: Shadow of Doubt draws a card, and a search of any library later this turn finds nothing",
+  "description": "CR 701.23, 101.2: Shadow of Doubt draws a card, and a search of any library later this turn finds nothing",
   "note": "Idyllic Tutor, cast after Shadow of Doubt resolved, would fetch the one enchantment in alice's library; the ban leaves it there.",
   "timeline": [
     {

@@ -86,7 +86,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.10a, 700.13: Surge of Zeal's radiance gives haste to the target and each other creature sharing a colour with it, whoever controls it",
+  "description": "CR 702.10a: Surge of Zeal's radiance gives haste to the target and each other creature sharing a colour with it, whoever controls it",
   "timeline": [
     {
       "do": {
