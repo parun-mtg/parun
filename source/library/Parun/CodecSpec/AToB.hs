@@ -111,6 +111,7 @@ import qualified Parun.Codec.BeholdSpec
 import qualified Parun.Codec.BidSpec
 import qualified Parun.Codec.BindAmountSpec
 import qualified Parun.Codec.BindLeadersSpec
+import qualified Parun.Codec.BindObjectsSpec
 import qualified Parun.Codec.BindPlayersSpec
 import qualified Parun.Codec.BindingSpec
 import qualified Parun.Codec.BlockCostSpec
@@ -224,6 +225,7 @@ spec s = do
   Parun.Codec.BidSpec.spec s
   Parun.Codec.BindAmountSpec.spec s
   Parun.Codec.BindLeadersSpec.spec s
+  Parun.Codec.BindObjectsSpec.spec s
   Parun.Codec.BindPlayersSpec.spec s
   Parun.Codec.BindingSpec.spec s
   Parun.Codec.BlockCostSpec.spec s

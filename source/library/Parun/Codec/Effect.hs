@@ -30,6 +30,7 @@ import qualified Parun.Codec.BecomeCopy as BecomeCopy
 import qualified Parun.Codec.Bid as Bid
 import qualified Parun.Codec.BindAmount as BindAmount
 import qualified Parun.Codec.BindLeaders as BindLeaders
+import qualified Parun.Codec.BindObjects as BindObjects
 import qualified Parun.Codec.BindPlayers as BindPlayers
 import qualified Parun.Codec.Blight as Blight
 import qualified Parun.Codec.CastOffer as CastOffer
@@ -287,6 +288,7 @@ codec cardCodec abilityCodec =
           Arm.payload "ChooseNumber" ChooseNumber.codec Effect.ChooseNumber (\x -> case x of Effect.ChooseNumber y -> Just y; _ -> Nothing),
           Arm.payload "BindAmount" BindAmount.codec Effect.BindAmount (\x -> case x of Effect.BindAmount y -> Just y; _ -> Nothing),
           Arm.payload "BindPlayers" BindPlayers.codec Effect.BindPlayers (\x -> case x of Effect.BindPlayers y -> Just y; _ -> Nothing),
+          Arm.payload "BindObjects" BindObjects.codec Effect.BindObjects (\x -> case x of Effect.BindObjects y -> Just y; _ -> Nothing),
           Arm.payload "BindLeaders" BindLeaders.codec Effect.BindLeaders (\x -> case x of Effect.BindLeaders y -> Just y; _ -> Nothing),
           Arm.payload "Tap" Tap.codec Effect.Tap (\x -> case x of Effect.Tap y -> Just y; _ -> Nothing),
           Arm.payload "Untap" ObjectRef.codec Effect.Untap (\x -> case x of Effect.Untap y -> Just y; _ -> Nothing),
@@ -487,6 +489,7 @@ tagOf x = case x of
   Effect.ChooseNumber {} -> "ChooseNumber"
   Effect.BindAmount {} -> "BindAmount"
   Effect.BindPlayers {} -> "BindPlayers"
+  Effect.BindObjects {} -> "BindObjects"
   Effect.BindLeaders {} -> "BindLeaders"
   Effect.Tap {} -> "Tap"
   Effect.Untap {} -> "Untap"

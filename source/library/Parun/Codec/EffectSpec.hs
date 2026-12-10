@@ -39,6 +39,7 @@ import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
 import qualified Parun.Types.CardName as CardName
@@ -544,6 +545,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.BindPlayers BindPlayers.MkBindPlayers {BindPlayers.players = PlayerRef.EachInSlot (SlotName.MkSlotName (Text.pack "leaders")), BindPlayers.slot = SlotName.MkSlotName (Text.pack "contenders")})
       " {\"type\":\"BindPlayers\",\"value\":{\"players\":{\"type\":\"EachInSlot\",\"value\":\"leaders\"},\"slot\":\"contenders\"}} "
+  Spec.it s "BindObjects" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed")), BindObjects.slot = SlotName.MkSlotName (Text.pack "chosenPile")})
+      " {\"type\":\"BindObjects\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"revealed\"},\"slot\":\"chosenPile\"}} "
   Spec.it s "BindLeaders" $
     Common.assertJsonCodec
       s
