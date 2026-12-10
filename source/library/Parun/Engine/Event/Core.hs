@@ -1108,32 +1108,8 @@ apply settle batch applied batchPrevented candidate event =
       -- free: a Clone that copies Primal Plasma also copies this ability (CR
       -- 707.5), and the loop's next iteration finds it newly applicable.
       EntryRewrite.ChoiceOf options -> do
-        gs <- State.get
-        case options of
-          -- Malformed card data: an as-enters choice with nothing to choose
-          -- from. No-op rather than a partial function, but still consumed -- a
-          -- floating one-shot must not survive to apply again.
-          [] -> do
-            Replacement.consume (ReplacementCandidate.identity candidate)
-            pure (Just event)
-          first : rest -> do
-            picked <-
-              if null rest
-                then -- One option is not a choice; where the rules leave
-                -- nothing to ask, don't prompt.
-                  pure first
-                else case Projection.controllerOf oid gs of
-                  -- Unreachable: the object is materialized on the
-                  -- battlefield before this loop runs, so controllerOf falls
-                  -- back to its owner. Defensive: make no unprompted choice.
-                  Nothing -> pure first
-                  Just controller -> do
-                    let decider = Decide.deciderFor controller gs
-                    answer <- Game.choose (Prompt.ChooseEntryOption decider controller oid options)
-                    pure (Replacement.at options answer first)
-            Replacement.consume (ReplacementCandidate.identity candidate)
-            State.modify' (Replacement.applyEntryOption oid picked)
-            pure (Just event)
+        Choice.chooseEntryOptionAs candidate options oid
+        pure (Just event)
       -- CR 614.1c decided by CR 705.2's first sentence: Molten Sentry's "as this
       -- creature enters, flip a coin", whose face picks between the same two
       -- shapes ChoiceOf offers a player. Written into the COPIABLE snapshot
@@ -3996,6 +3972,13 @@ apply settle batch applied batchPrevented candidate event =
               let (ts, g1) = Game.freshTimestamp g
                in g1 {GameState.objects = Map.adjust (\o -> o {Object.acquisition = Acquisition.Copied ts}) oid (GameState.objects g1)}
         Monad.when (Maybe.isJust made && Maybe.isNothing (AsCopy.duration asCopy)) (State.modify' acquired)
+        pure (Just event)
+      -- CR 208.2b / 708.11: Aquamorph Entity's "as this creature is turned face
+      -- up, it becomes your choice of", the entry arm's process. Applied after
+      -- the status write, so the shape is stamped over the face-up copiable
+      -- values CR 708.8 has already restored.
+      TurnUpRewrite.ChoiceOf options -> do
+        Choice.chooseEntryOptionAs candidate options oid
         pure (Just event)
     -- Unreachable: `applies` admits TurnUpR only against WouldTurnFaceUp.
     (ReplacementEffect.TurnUpR {}, _) -> pure (Just event)

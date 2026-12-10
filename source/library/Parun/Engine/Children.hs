@@ -2776,6 +2776,7 @@ turnUpRewriteChildren c rewrite = case rewrite of
   TurnUpRewrite.WithCounters counters -> TurnUpRewrite.WithCounters <$> replacementCounters c counters
   TurnUpRewrite.MayAttachTo filter_ -> TurnUpRewrite.MayAttachTo <$> replacementFilter c filter_
   TurnUpRewrite.AsCopy copy -> TurnUpRewrite.AsCopy <$> replacementCopy c copy
+  TurnUpRewrite.ChoiceOf options -> TurnUpRewrite.ChoiceOf <$> traverse (entryOptionChildren c) options
 
 -- | What an attachment replacement does (CR 701.3a).
 attachRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> AttachRewrite.AttachRewrite ability effect -> f (AttachRewrite.AttachRewrite ability effect)
