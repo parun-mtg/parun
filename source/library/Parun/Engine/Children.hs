@@ -3667,7 +3667,9 @@ objectRefChildren c ref = case ref of
   ObjectRef.ChosenPermanents choice -> ObjectRef.ChosenPermanents <$> chosenPermanentsChildren c choice
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound bound filter_ zone) -> fmap ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound <$> refSlot c bound <*> refFilter c filter_ <*> pure zone)
   ObjectRef.AttackedBy bound -> ObjectRef.AttackedBy <$> refSlot c bound
-  ObjectRef.HostOfBound bound -> ObjectRef.HostOfBound <$> refSlot c bound
+  -- CR 608.2h: whether the host left before the bound object is read off the
+  -- zone moves (Game.hostAsLastExisted). A fence: no test observes it.
+  ObjectRef.HostOfBound bound -> refLooksBack c HistoryRead.Moves *> fmap ObjectRef.HostOfBound (refSlot c bound)
   -- CR 120.1: which source dealt the damage is read off the turn's damage.
   ObjectRef.LastDamagerController by -> refLooksBack c HistoryRead.Damage *> fmap ObjectRef.LastDamagerController (refFilter c by)
   ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage kind recipients) by) ->
