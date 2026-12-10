@@ -613,7 +613,12 @@ applyingGiven printed pid gs =
         )
       -- CR 611.2a: a row whose window has not begun applies to nobody yet --
       -- Sphinx's Decree's "during that player's next turn" (Expiry.begun).
-      stored = fmap storedOne (filter (Expiry.begun gs . ActivePlayerEffect.expiry) (StoredEffects.playerEffects (GameState.stored gs)))
+      -- CR 611.2b: nor does one whose duration has ended though the sweep at the
+      -- next settle has yet to drop it, as inside one instruction. Parun.VisibilitySpec's
+      -- "CR 611.2b Temporal Aperture's reveal ends as its card leaves the top,
+      -- inside one instruction" proves it.
+      standing active = Expiry.begun gs (ActivePlayerEffect.expiry active) && not (Expiry.endsAt gs Expiry.Settle (ActivePlayerEffect.source active) (ActivePlayerEffect.expiry active))
+      stored = fmap storedOne (filter standing (StoredEffects.playerEffects (GameState.stored gs)))
       -- CR 116.2d: a player who has paid to ignore a permanent's static ability
       -- sees no row that ability produced -- "the effect from that ability",
       -- matched by the name its face gives it, so a permanent's OTHER abilities

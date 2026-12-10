@@ -44,4 +44,17 @@ spec s = Spec.describe s "Parun.Codec.While" $ do
           }
       )
       " {\"player\":0,\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}},\"unbegun\":7} "
+  -- CR 514.2: "until end of turn, for as long as" (Temporal Aperture).
+  Spec.it s "MkWhile, until end of turn" $
+    Common.assertCodec
+      s
+      While.codec
+      ( While.MkWhile
+          { While.player = PlayerId.MkPlayerId 0,
+            While.condition = Condition.Compares (Compares.MkCompares (Quantity.Literal 0) Comparison.Exactly (Quantity.Literal 0)),
+            While.unbegun = Nothing,
+            While.limit = WhileLimit.UntilEndOfTurn
+          }
+      )
+      " {\"player\":0,\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}},\"limit\":\"UntilEndOfTurn\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s While.codec
