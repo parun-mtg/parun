@@ -55,7 +55,9 @@
                     "effects": [
                       {
                         "type": "Clash",
-                        "value": "won"
+                        "value": {
+                          "slot": "won"
+                        }
                       }
                     ],
                     "optionality": {
