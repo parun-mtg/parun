@@ -73,10 +73,10 @@
                 },
                 "effects": [
                   {
-                    "type": "DoesNotUntapNext",
+                    "type": "Prohibit",
                     "value": {
-                      "ref": {
-                        "type": "EachMatching",
+                      "affected": {
+                        "type": "Matching",
                         "value": {
                           "type": "And",
                           "value": [
@@ -97,6 +97,20 @@
                             }
                           ]
                         }
+                      },
+                      "duration": {
+                        "type": "DuringNextOf",
+                        "value": {
+                          "player": {
+                            "type": "InSlot",
+                            "value": "opponent"
+                          },
+                          "window": "UntapStep"
+                        }
+                      },
+                      "what": {
+                        "type": "Untap",
+                        "value": "UntapStep"
                       }
                     }
                   }
