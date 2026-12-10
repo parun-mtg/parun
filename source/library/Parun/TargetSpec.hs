@@ -96,6 +96,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
@@ -484,9 +485,40 @@ unburySpec s registry = Spec.describe s "Unbury" $ do
       (Set.map Recipient.objectOf (Map.findWithDefault Set.empty (SlotName.MkSlotName (Text.pack "second")) offered))
       (Set.fromList (fmap Just [giantA, giantB, pikerId, changelingId]))
 
+-- CR 601.2c: Evangelize's "target creature of an opponent's choice they
+-- control" (TargetSlot.chooserSlot). bob, the opponent alice names, answering
+-- with carol's Savannah Lions names what he was not offered: the cast is
+-- reversed (CR 601.2e), where a stray answer let through would fizzle the spell
+-- into the graveyard at CR 608.2b. A local answerer, since the scenario runner
+-- refuses an unoffered answer itself. Paired with bob naming his own Hill Giant.
+evangelizeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+evangelizeSpec s registry = Spec.it s "CR 601.2c an opponent's choice they control refuses a creature another opponent controls" $ do
+  plains <- S.printingOf s registry "Plains"
+  evangelize <- S.printingOf s registry "Evangelize"
+  giant <- S.printingOf s registry "Hill Giant"
+  bears <- S.printingOf s registry "Grizzly Bears"
+  lions <- S.printingOf s registry "Savannah Lions"
+  let (giantId, g0) = S.addPermanent giant S.bob (S.landsFor plains S.alice 5 S.threePlayerGame)
+      (_, g1) = S.addPermanent bears S.bob g0
+      (lionsId, g2) = S.addPermanent lions S.carol g1
+      (spellId, ready) = S.addHandCard evangelize S.alice g2
+      board = ready {GameState.turn = (GameState.turn ready) {TurnRegisters.priority = Just S.alice}}
+      naming :: ObjectId.ObjectId -> Prompt.Prompt r -> r
+      naming oid p = case p of
+        Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature oid))) sets
+        _ -> S.identityAnswer p
+      castNaming oid = S.runPure (naming oid) board (S.cast S.alice spellId >> Stack.resolveTop)
+      inHand gs = length (Game.zoneMembers Zone.Hand S.alice gs)
+      owned = castNaming giantId
+      stray = castNaming lionsId
+  Spec.assertEqWith s "naming his own Hill Giant, bob hands it to alice" (Projection.controllerOf giantId owned) (Just S.alice)
+  Spec.assertEqWith s "naming carol's Savannah Lions reverses the cast: Evangelize is back in alice's hand" (inHand stray) 1
+  Spec.assertEqWith s "and carol keeps her Savannah Lions" (Projection.controllerOf lionsId stray) (Just S.carol)
+
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   unburySpec s registry
+  evangelizeSpec s registry
   beholdSpec s registry
   pentarchPaladinSpec s registry
   fromTheRubbleSpec s registry

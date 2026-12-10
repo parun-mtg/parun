@@ -619,6 +619,7 @@ target :: Context -> SlotName.SlotName -> [Reference]
 target context s = case Map.lookup s (slots context) of
   Just slot
     | Maybe.isNothing (TargetSlot.chooser slot),
+      Maybe.isNothing (TargetSlot.chooserSlot slot),
       Maybe.isNothing (TargetSlot.perPlayer slot),
       Maybe.isNothing (TargetSlot.amount slot),
       Maybe.isNothing (TargetSlot.total slot),
@@ -638,6 +639,7 @@ among :: Context -> SlotName.SlotName -> [(Reference, Quantity.Quantity)]
 among context s = case Map.lookup s (slots context) of
   Just slot
     | Maybe.isNothing (TargetSlot.chooser slot),
+      Maybe.isNothing (TargetSlot.chooserSlot slot),
       Maybe.isNothing (TargetSlot.perPlayer slot),
       Maybe.isNothing (TargetSlot.together slot),
       Maybe.isNothing (TargetSlot.amount slot),

@@ -331,8 +331,23 @@ admittedGiven reader pools perspective unannounced bindings acquisition source s
   Set.fromDistinctAscList (admittedListGiven reader pools perspective unannounced bindings acquisition source slot gs)
 
 -- The same recipients ascending and lazily, legalRecipientListGiven's half.
+--
+-- A slot whose chooserSlot the bindings do not hold yet admits the union over
+-- every seat that could announce it (chooserSeats): CR 601.2c's offer and every
+-- fillability gate ahead of it. askChooser narrows it to the seat that does,
+-- and once stampChoosers has bound that seat, CR 608.2b reads it alone.
 admittedListGiven :: Maybe AbilityName.AbilityName -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> GameState.GameState -> [Recipient.Recipient]
-admittedListGiven reader pools perspective unannounced bindings acquisition source slot gs =
+admittedListGiven reader pools perspective unannounced bindings acquisition source slot gs = case TargetSlot.chooserSlot slot of
+  Just bound
+    | not (Map.member bound bindings) ->
+        let seats = foldMap (\you -> chooserSeats you source bindings (TargetSlot.chooser slot) gs) perspective
+            bySeat seat = Set.fromDistinctAscList (admittedOnceGiven reader pools perspective unannounced (Map.insert bound (Binding.toPlayer seat) bindings) acquisition source slot gs)
+         in Set.toAscList (foldMap bySeat seats)
+  _ -> admittedOnceGiven reader pools perspective unannounced bindings acquisition source slot gs
+
+-- admittedListGiven under one binding environment.
+admittedOnceGiven :: Maybe AbilityName.AbilityName -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> GameState.GameState -> [Recipient.Recipient]
+admittedOnceGiven reader pools perspective unannounced bindings acquisition source slot gs =
   let Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants} = board pools
       pool = TargetSlot.pool slot
       narrowing = TargetSlot.filter slot
@@ -2207,9 +2222,10 @@ slotCapacities counting x slots sets gs =
 --
 -- ONE OFFER, many prompts. Every group is narrowed from the same `sets`, built
 -- once by the caller off the board before any answer, so CR 601.2c's one
--- announcement still holds of what may be named; what the split changes is only
--- which seat is asked. A later group therefore cannot be offered less because
--- an earlier one answered, and the joint check (selectionLegal,
+-- announcement still holds of what may be named; what the split changes is
+-- which seat is asked, and for a slot whose Filter reads that seat
+-- (TargetSlot.chooserSlot), askChooser's narrowing to it. A later group
+-- therefore cannot be offered less because an earlier one answered, and the joint check (selectionLegal,
 -- jointlyCoherent) is still taken over the whole announcement afterwards.
 --
 -- The controller's slots go first (Ord on Maybe; CR 601.7b, CR 602.3b), and the
@@ -2282,11 +2298,35 @@ chooseTargets reader pid oid source seed x slots sets = do
 chooserOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe PlayerRef.PlayerRef -> Game.Type.Game (Maybe PlayerId.PlayerId)
 chooserOf controller oid source seed chooser = do
   gs <- State.get
-  let given = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Game.acquisitionOf x gs) (Binding.targetsOf seed) (Plane.rangePerspective source controller gs) controller gs
   case chooser of
     Nothing -> pure (Just controller)
-    Just (PlayerRef.Relative r) -> Players.chooseOne controller oid Nothing (Players.chooserOffer controller gs r)
-    Just ref -> Players.chooseOne controller oid Nothing (Maybe.fromMaybe [] (Players.named given gs ref))
+    Just _ -> Players.chooseOne controller oid Nothing (chooserSeats controller source seed chooser gs)
+
+-- The seats a slot's chooser could be, chooserOf's offer: the controller alone
+-- for the default. admittedListGiven offers a chooserSlot slot the union over
+-- them.
+chooserSeats :: PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe PlayerRef.PlayerRef -> GameState.GameState -> [PlayerId.PlayerId]
+chooserSeats controller source seed chooser gs =
+  let given = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Game.acquisitionOf x gs) (Binding.targetsOf seed) (Plane.rangePerspective source controller gs) controller gs
+   in case chooser of
+        Nothing -> [controller]
+        Just (PlayerRef.Relative r) -> Players.chooserOffer controller gs r
+        Just ref -> Maybe.fromMaybe [] (Players.named given gs ref)
+
+-- CR 601.2c / 608.2b: the seat that announced each slot naming a chooserSlot
+-- (`seats`, from chooseTargets), bound under that name, so CR 608.2b re-judges
+-- the target against the player who chose it, whoever controls the spell now.
+stampChoosers :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
+stampChoosers slots seats =
+  Map.union
+    ( Map.fromList
+        ( do
+            (name, slot) <- Map.toList slots
+            Just bound <- [TargetSlot.chooserSlot slot]
+            Just seat <- [Map.lookup name seats]
+            pure (bound, Binding.toPlayer seat)
+        )
+    )
 
 -- CR 601.2c's two announcements over ONE chooser's slots, in the rule's own
 -- order: how many targets each variable slot gets, then the targets themselves.
@@ -2326,7 +2366,16 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
       most slot = TargetCount.most . SlotCount.at counting x . TargetSlot.count =<< Map.lookup slot slots
       -- CR 801.5a: a chooser names only what lies in their own range as well as
       -- the controller's, which `sets` already holds to.
-      offered = Map.mapWithKey (\slot -> piledOffer (most slot) (Just chooser) gs . inChooserRange source chooser gs) sets
+      offered = Map.mapWithKey (\slot -> piledOffer (most slot) (Just chooser) gs . inChooserRange source chooser gs . chosenBySeat slot) sets
+      -- CR 601.2c: a slot whose Filter reads its own chooser (chooserSlot) is
+      -- offered what it admits with this seat bound, out of the union
+      -- admittedListGiven offered over every seat that could have announced it.
+      chosenBySeat slot = case Map.lookup slot slots of
+        Just targetSlot
+          | Set.member slot mine,
+            Just bound <- TargetSlot.chooserSlot targetSlot ->
+              Set.intersection (admittedGiven reader (wholePools gs) (Just controller) False (Map.insert bound (Binding.toPlayer chooser) seed) (Game.acquisitionFor reader source gs) source targetSlot gs)
+        _ -> id
       ranges = Map.restrictKeys (Map.intersectionWith (announcedRange counting (Just x)) slots (slotCapacities counting (Just x) slots offered gs)) mine
       variable = Map.keysSet (Map.filter (uncurry (/=)) ranges)
       offers = Map.restrictKeys (Map.intersectionWith (\targetSlot legal -> (SlotCount.at counting x (TargetSlot.count targetSlot), legal)) slots offered) variable
@@ -2358,10 +2407,18 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
       | Map.null asked -> pure (Map.empty, Set.empty)
       | otherwise -> do
           picked <- traverse (\(n, legal) -> fmap Set.fromList (Game.drawDistinct Prompt.RandomTarget n (Set.toAscList legal))) random
-          answer <-
+          answered <-
             if forced
               then pure (fmap snd decided)
               else Game.choose (Prompt.ChooseTargets decider chooser oid decided)
+          -- CR 601.2c: an answer naming what this seat was not offered, in a
+          -- slot its offer narrowed to the seat (chosenBySeat), is illegal:
+          -- selectionLegal judges the union, so it is refused here, the way an
+          -- unoffered count is above.
+          let strays = Map.keys (Map.filterWithKey (\slot picks -> maybe False (Maybe.isJust . TargetSlot.chooserSlot) (Map.lookup slot slots) && not (Set.isSubsetOf picks (Map.findWithDefault Set.empty slot offered))) answered)
+              answer = case strays of
+                slot : _ -> Map.insert slot (Set.singleton (Recipient.ToObject oid)) answered
+                [] -> answered
           -- CR 406.4's draw, taken before selectionLegal judges the announcement:
           -- the drawn card can be one the slot's Filter refuses, and CR 601.2e is
           -- what then reverses the casting.

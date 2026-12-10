@@ -3918,9 +3918,11 @@ matchingFromAmong legal resolving controller source gs filter_ members =
 targetSlotSlots :: TargetSlot.TargetSlot -> Map.Map SlotName.SlotName SlotArity.SlotArity
 targetSlotSlots slot =
   -- CR 601.2c's "that player" of a "for each opponent" slot is bound by the
-  -- slot itself (Target.announcedSlots), so it is not a read of anything else.
-  maybe id (Map.delete . PlayerSlot.slot) (TargetSlot.perPlayer slot) $
-    joinSlots
+  -- slot itself (Target.announcedSlots), so it is not a read of anything else;
+  -- nor is the seat announcing it (TargetSlot.chooserSlot, Target.stampChoosers).
+  maybe id (Map.delete . PlayerSlot.slot) (TargetSlot.perPlayer slot)
+    . maybe id Map.delete (TargetSlot.chooserSlot slot)
+    $ joinSlots
       [ poolSlot (TargetSlot.pool slot),
         -- Every slot the slot's own FILTER names -- CR 603.2's "target artifact or
         -- enchantment that player controls" -- at the arity its atom reads it,

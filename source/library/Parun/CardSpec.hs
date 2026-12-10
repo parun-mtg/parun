@@ -1824,7 +1824,7 @@ armedReads card mode =
         let condition = TriggeredAbility.condition delayed
             modal = TriggeredAbility.modal delayed
             declared = Modal.allTargetSlots modal
-            own = Set.unions [Event.eventBindingSlots condition, Event.eventBindingSlotsSometimes condition, Map.keysSet declared, foldMap perPlayerSlots declared, Resolve.definedSlots (Foldable.toList (Modal.allEffects modal))]
+            own = Set.unions [Event.eventBindingSlots condition, Event.eventBindingSlotsSometimes condition, Map.keysSet declared, foldMap selfBoundSlots declared, Resolve.definedSlots (Foldable.toList (Modal.allEffects modal))]
             effectReads = foldMap (Map.keysSet . Resolve.modeSlots) (Modal.sharedMode modal Seq.<| Modal.modes modal)
         pure (Set.union (Set.fromList (triggerConditionSlots condition)) (Set.difference (Set.union effectReads (foldMap (BoundSlots.boundSlots . snd) (triggeredAbilityFilters delayed))) own))
     )
@@ -2783,8 +2783,8 @@ effectMintedFaces effect =
 -- triggered abilities, placed by that same rule. A lint about what DECLARING a
 -- slot means therefore has to range over all four, not over the spell alone.
 --
--- A CR 601.2c per-player slot's "that player" name counts as declared too: the
--- announcement binds it, so a reserved name there loses to the event's stamp
+-- A CR 601.2c per-player slot's "that player" name counts as declared too, as
+-- does a slot's chooserSlot: the announcement binds it, so a reserved name there loses to the event's stamp
 -- (CR 508.3a's `thatPlayer` under an attack trigger answers every copy).
 ownDeclaredTargetSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 ownDeclaredTargetSlots card =
@@ -2792,7 +2792,7 @@ ownDeclaredTargetSlots card =
       declaring :: Children.AbilityChildren Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) (Const.Const (Set.Set SlotName.SlotName))
       declaring = Children.abilityLeaves {Children.abilityModal = Const.Const . modalDeclaredSlots}
    in Map.keysSet enchant
-        <> foldMap perPlayerSlots enchant
+        <> foldMap selfBoundSlots enchant
         <> Const.getConst
           ( Children.faceChildren
               Children.faceLeaves
@@ -2805,20 +2805,21 @@ ownDeclaredTargetSlots card =
           )
         <> foldMap (modalDeclaredSlots . TriggeredAbility.modal) (carriedDelayedAbilities card)
 
--- Every slot a modal payload's modes declare (CR 601.2c), each per-player
--- slot's "that player" name included.
+-- Every slot a modal payload's modes declare (CR 601.2c), each slot's
+-- selfBoundSlots included.
 modalDeclaredSlots :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
 modalDeclaredSlots =
   Const.getConst
     . Children.modalChildren
       Children.modalLeaves
         { Children.modalSlot = Const.Const . Set.singleton,
-          Children.modalTargetSlot = Const.Const . perPlayerSlots
+          Children.modalTargetSlot = Const.Const . selfBoundSlots
         }
 
--- A per-player target slot's "that player" name (CR 601.2c), if it has one.
-perPlayerSlots :: TargetSlot.TargetSlot -> Set.Set SlotName.SlotName
-perPlayerSlots = foldMap (Set.singleton . PlayerSlot.slot) . TargetSlot.perPlayer
+-- The player names a target slot binds itself (CR 601.2c): a per-player slot's
+-- "that player" and the seat announcing it (TargetSlot.chooserSlot).
+selfBoundSlots :: TargetSlot.TargetSlot -> Set.Set SlotName.SlotName
+selfBoundSlots slot = foldMap (Set.singleton . PlayerSlot.slot) (TargetSlot.perPlayer slot) <> foldMap Set.singleton (TargetSlot.chooserSlot slot)
 
 -- Every slot a card DECLARES as a target: the four carriers above, on the card's
 -- own face AND on every face it mints. A token's triggered ability

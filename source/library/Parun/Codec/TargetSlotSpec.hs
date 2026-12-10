@@ -114,6 +114,13 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
       TargetSlot.codec
       (TargetSlot.forEachPlayer PlayerRelation.Opponent (SlotName.MkSlotName (Text.pack "thatPlayer")) (TargetSlot.upTo 1 Pool.Permanents Nothing))
       " {\"pool\":{\"type\":\"Permanents\"},\"count\":{\"type\":\"Printed\",\"value\":{\"least\":0,\"most\":1}},\"perPlayer\":{\"players\":\"Opponent\",\"slot\":\"thatPlayer\"}} "
+  -- CR 601.2c's seat bound for the slot's own Filter (Evangelize).
+  Spec.it s "a spec binding its chooser" $
+    Common.assertCodec
+      s
+      TargetSlot.codec
+      ((TargetSlot.required Pool.Creatures Nothing) {TargetSlot.chooserSlot = Just (SlotName.MkSlotName (Text.pack "chooser"))})
+      " {\"pool\":{\"type\":\"Creatures\"},\"chooserSlot\":\"chooser\"} "
   -- CR 601.2d's divided slot: the one case that spends the divided key (Forked
   -- Lightning).
   Spec.it s "a divided spec" $
