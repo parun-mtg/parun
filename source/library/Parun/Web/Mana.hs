@@ -187,10 +187,14 @@ symbol inside =
 
 -- | A coordinate attribute, to two decimal places at most.
 number :: String -> Double -> Attribute.Attribute msg
-number name n =
+number name = Element.attr name . decimal
+
+-- | A coordinate, to two decimal places at most.
+decimal :: Double -> Text.Text
+decimal n =
   let shown = Numeric.showFFloat (Just 2) n ""
       trimmed = reverse . dropWhile (== '.') . dropWhile (== '0') $ reverse shown
-   in Element.attr name (Text.pack trimmed)
+   in Text.pack trimmed
 
 -- | A loyalty cost's symbol, by what is inside its brackets: up for a gain,
 -- down for a loss, level for zero (CR 107.7); Nothing for anything else

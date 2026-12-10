@@ -36,6 +36,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Web.Art as Art
 import qualified Parun.Web.Card as Card
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
@@ -239,9 +240,10 @@ stackItem naming marks texts board o =
         "button"
         (["stack-item", Card.colour o] <> Card.marks cue)
         ([Element.attr "type" (Text.pack "button"), Element.on "click" (Card.tap cue)] <> Card.peeking cue <> Card.objectData board o)
-        ( [ Element.el "span" ["who"] [] [Element.text whose],
-            Element.el "span" ["name"] [] [Element.text (Wording.nameOf board o)]
-          ]
+        ( foldMap (pure . Art.art) (Card.artName board o)
+            <> [ Element.el "span" ["who"] [] [Element.text whose],
+                 Element.el "span" ["name"] [] [Element.text (Wording.nameOf board o)]
+               ]
             <> fmap (Element.el "span" ["detail"] [] . Web.Mana.rich) (Card.stackDetail naming texts board o)
         )
 

@@ -242,6 +242,7 @@ import qualified Parun.VariableEffectSpec
 import qualified Parun.VisibilitySpec
 import qualified Parun.VoteSpec
 import qualified Parun.Web.AppSpec
+import qualified Parun.Web.ArtSpec
 import qualified Parun.Web.BarSpec
 import qualified Parun.Web.BreathSpec
 import qualified Parun.Web.BuilderSpec
@@ -545,6 +546,7 @@ spec s dataRoot reference corpus = do
   Parun.VisibilitySpec.spec s registry
   Parun.VoteSpec.spec s registry
   Parun.Web.AppSpec.spec s
+  Parun.Web.ArtSpec.spec s
   Parun.Web.BarSpec.spec s
   Parun.Web.CardSpec.spec s
   Parun.Web.DiffSpec.spec s

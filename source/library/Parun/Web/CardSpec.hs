@@ -9,22 +9,28 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectViewSpec as ObjectViewSpec
 import qualified Parun.Codec.PlayerViewSpec as PlayerViewSpec
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
+import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Moved as Moved
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Html as Html
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Card" $ do
@@ -88,3 +94,23 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       Spec.assertEqWith s "attacker" (Web.Card.objectData combat (named attacker)) [attr "data-object" "8", attr "data-attacks" "p1"]
       Spec.assertEqWith s "planeswalker" (Web.Card.objectData combat (named walker)) [attr "data-object" "10", attr "data-attacks" "5"]
       Spec.assertEqWith s "blocker" (Web.Card.objectData combat (named blocker)) [attr "data-object" "9", attr "data-blocks" "8"]
+
+  Spec.describe s "artName" $ do
+    let quiet = view {PlayerView.witnessed = [], PlayerView.witnessedLastTurn = []}
+        card = ObjectViewSpec.hidden {ObjectView.object = permanent, ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics}
+        faceDown = card {ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics {ProjectedCharacteristics.names = Set.empty}}
+        ability source = ObjectViewSpec.hidden {ObjectView.object = spell, ObjectView.ability = Just (AbilityView.MkAbilityView source (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability))}
+        drawn o = Text.isInfixOf (Text.pack "<svg class=\"art\"") (Html.toText (Web.Card.tile (Naming.MkNaming Map.empty) quiet (Web.Card.MkCue [] () Nothing) o))
+    Spec.it s "draws a card by its name" $ do
+      Spec.assertEqWith s "name" (Web.Card.artName quiet card) (Just (Text.pack "Test Creature"))
+      Spec.assertBool s (drawn card) "the tile draws it"
+
+    Spec.it s "CR 708.2a draws nothing for a card the seat cannot name" $ do
+      Spec.assertEqWith s "hidden" (Web.Card.artName quiet ObjectViewSpec.hidden) Nothing
+      Spec.assertEqWith s "face down" (Web.Card.artName quiet faceDown) Nothing
+      Spec.assertBool s (not (drawn faceDown)) "the tile draws nothing"
+
+    Spec.it s "draws an ability by its source's name" $ do
+      Spec.assertEqWith s "on the battlefield" (Web.Card.artName quiet {PlayerView.battlefield = [card]} (ability (Just permanent))) (Just (Text.pack "Test Creature"))
+      Spec.assertEqWith s "unknown" (Web.Card.artName quiet (ability (Just permanent))) Nothing
+      Spec.assertEqWith s "inherent" (Web.Card.artName quiet (ability Nothing)) Nothing
