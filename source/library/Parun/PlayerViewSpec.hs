@@ -427,7 +427,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         (spell, staged) = S.addHandCard priestCard S.alice (S.landsFor plains S.alice 3 withGiant)
         aimed = (== Just victim) . Recipient.objectOf
         exiled = S.runPure (aimedAt aimed) (S.runPure (aimedAt aimed) (primedMain staged) (S.cast S.alice spell)) Engine.priorityLoop
-        plain = Web.Board.MkMarks (\o -> Web.Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
+        plain = Web.Board.MkMarks (\o -> Web.Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
         priest = List.find ((== Just (S.printingName priestCard)) . fmap S.nameOf . (\x -> Game.cardOf x exiled)) (Set.toList (GameState.battlefield exiled))
     case priest of
       Nothing -> Spec.assertFailure s "the Priest should be on the battlefield"

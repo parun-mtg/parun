@@ -464,13 +464,17 @@ function fly(element, place, width, height, target, { scale, duration, easing })
 }
 
 // Arrows from each tile to what it targets, attacks or blocks
-// (Parun.Web.Card.objectData), drawn over the board in a layer outside the
-// view's paths (at), and redrawn while the board moves: through each
-// view's slides, and on a scroll or a resize.
+// (Parun.Web.Card.objectData), and dashed ones to what a question's picks
+// so far would have it do (Parun.Web.Card.proposing), drawn over the board
+// in a layer outside the view's paths (at), and redrawn while the board
+// moves: through each view's slides, and on a scroll or a resize.
 const pointerKinds = [
-  ["data-targets", "target"],
-  ["data-attacks", "attack"],
-  ["data-blocks", "block"],
+  ["data-targets", "target", false],
+  ["data-attacks", "attack", false],
+  ["data-blocks", "block", false],
+  ["data-proposed-targets", "target", true],
+  ["data-proposed-attacks", "attack", true],
+  ["data-proposed-blocks", "block", true],
 ];
 let pointerLayer = null;
 let pointersUntil = 0;
@@ -504,7 +508,7 @@ function pointerLayerFor() {
   pointerLayer.classList.add("pointers");
   pointerLayer.setAttribute("aria-hidden", "true");
   const defs = document.createElementNS(svgNamespace, "defs");
-  for (const [, kind] of pointerKinds) {
+  for (const kind of new Set(pointerKinds.map(([, kind]) => kind))) {
     const marker = document.createElementNS(svgNamespace, "marker");
     for (const [name, value] of Object.entries({ id: `pointer-${kind}`, class: kind, viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "4", markerHeight: "4", orient: "auto-start-reverse" })) marker.setAttribute(name, value);
     const head = document.createElementNS(svgNamespace, "path");
@@ -521,13 +525,13 @@ function drawPointers() {
   const scope = root.firstChild;
   const lines = [];
   if (scope?.querySelectorAll) {
-    for (const [attribute, kind] of pointerKinds) {
+    for (const [attribute, kind, proposed] of pointerKinds) {
       for (const source of scope.querySelectorAll(`[${attribute}]`)) {
         if (!centre(source)) continue;
         const from = source.getBoundingClientRect();
         for (const token of source.getAttribute(attribute).split(" ")) {
           const end = pointerEnd(token);
-          if (end && end !== source) lines.push([kind, from, end.getBoundingClientRect()]);
+          if (end && end !== source) lines.push([kind, proposed, from, end.getBoundingClientRect()]);
         }
       }
     }
@@ -539,7 +543,7 @@ function drawPointers() {
   }
   const layer = pointerLayerFor();
   for (const old of layer.querySelectorAll(":scope > path")) old.remove();
-  for (const [kind, from, to] of lines) {
+  for (const [kind, proposed, from, to] of lines) {
     const toCentre = { x: to.left + to.width / 2, y: to.top + to.height / 2 };
     const fromCentre = { x: from.left + from.width / 2, y: from.top + from.height / 2 };
     const a = rectEdge(from, toCentre);
@@ -548,7 +552,7 @@ function drawPointers() {
     const bow = 0.18;
     const c = { x: (a.x + b.x) / 2 - (b.y - a.y) * bow, y: (a.y + b.y) / 2 + (b.x - a.x) * bow };
     const path = document.createElementNS(svgNamespace, "path");
-    path.setAttribute("class", kind);
+    path.setAttribute("class", proposed ? `${kind} proposed` : kind);
     path.setAttribute("d", `M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`);
     path.setAttribute("marker-end", `url(#pointer-${kind})`);
     layer.append(path);
