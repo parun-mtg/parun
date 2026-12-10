@@ -1,0 +1,9 @@
+{
+  "description": "CR 106.1, 605.1a: Magus of the Coffers adds {B} for each Swamp its controller controls",
+  "note": "Alice controls three Swamps and bob one, so three black means counting only the activator's.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "manaPool": "CC", "battlefield": [{"card": "Magus of the Coffers", "label": "magus", "ready": true}, {"card": "Swamp", "label": "s1"}, {"card": "Swamp", "label": "s2"}, {"card": "Swamp", "label": "s3"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Swamp"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "ActivateManaAbility $magus", "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Black"}, "tags": [{"CardType": "Creature"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Black"}, "tags": [{"CardType": "Creature"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}, {"manaType": {"type": "Colored", "value": "Black"}, "tags": [{"CardType": "Creature"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}}
+  ]
+}
