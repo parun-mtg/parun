@@ -954,6 +954,23 @@ spec s registry = Spec.describe s "PlayerView" $ do
     Spec.assertEqWith s "bob did not see the face-down pile reach alice's hand" (movedTo Zone.Hand faceDownTaken) []
     Spec.assertEqWith s "bob saw the face-up pile land in her graveyard" (movedTo Zone.Graveyard faceDownTaken) [nameOf "Goblin Piker"]
     Spec.assertBool s (not (List.isInfixOf "Hill Giant" (encodedFor S.bob faceDownTaken))) "the face-down card reaches no part of bob's view"
+  Spec.it s "CR 400.2 / 401.2 the card Leashling's cost puts from hand on top of the library reaches no part of the opponent's view" $ do
+    let mine =
+          (S.battlefield S.alice [S.settled "leashling" "Leashling"])
+            { Seat.hand = Seq.fromList [S.aliased "giant" (S.cardSetup "Hill Giant"), S.aliased "piker" (S.cardSetup "Goblin Piker")],
+              Seat.library = Seq.singleton (S.aliased "bears" (S.cardSetup "Grizzly Bears"))
+            }
+        setup = S.board (mine :| [S.playerSetup S.bob]) S.alice S.precombatMain
+        script =
+          S.turn
+            1
+            [ S.on S.precombatMain S.alice (Move.Answer (Answer.MkAnswer (Text.pack "ChooseCardInHand") (Reply.Text (Text.pack "$piker")) False)),
+              S.on S.precombatMain S.alice (S.activateAction (S.aliasRef "leashling") Choices.none)
+            ]
+    gs <- S.play s registry setup script S.priorityGame
+    Spec.assertEqWith s "the Piker went on top of alice's library" (fmap (\oid -> Projection.namesOf oid gs) (take 1 (Game.zoneMembers Zone.Library S.alice gs))) [Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))]
+    Spec.assertBool s (List.isInfixOf "Leashling" (encodedFor S.bob gs)) "the control: bob's view names the card he saw"
+    Spec.assertBool s (not (List.isInfixOf "Goblin Piker" (encodedFor S.bob gs))) "the Piker reaches no part of bob's view"
   Spec.it s "CR 305.1 / 701.8a a land played this turn and then destroyed is drawn leaving the battlefield like every other" $ do
     let lands = [("p1", "Plains"), ("p2", "Plains"), ("p3", "Plains"), ("p4", "Plains")]
         mine =
