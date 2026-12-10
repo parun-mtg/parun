@@ -35,6 +35,7 @@ import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Ante as Ante
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.Cloak as Cloak
@@ -477,6 +478,7 @@ manaProduced effect = case effect of
   Effect.ChooseNumber _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
+  Effect.BindObjects _ -> Nothing
   Effect.BindLeaders _ -> Nothing
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
@@ -695,6 +697,7 @@ playerChoice effect = case effect of
   Effect.ChooseNumber _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
+  Effect.BindObjects _ -> Nothing
   Effect.BindLeaders _ -> Nothing
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
@@ -905,6 +908,7 @@ slotFromRef effect = case effect of
   Effect.ChooseNumber _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
+  Effect.BindObjects payload -> Just (BindObjects.slot payload, BindObjects.objects payload, False)
   Effect.BindLeaders _ -> Nothing
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
@@ -1209,6 +1213,7 @@ movesLibraryCard effect = case effect of
   Effect.ChooseNumber _ -> False
   Effect.BindAmount _ -> False
   Effect.BindPlayers _ -> False
+  Effect.BindObjects _ -> False
   Effect.BindLeaders _ -> False
   Effect.Tap _ -> False
   Effect.Untap _ -> False

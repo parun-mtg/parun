@@ -17,6 +17,7 @@ import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
 import qualified Parun.Types.CastOffer as CastOffer
@@ -493,6 +494,9 @@ data Effect card ability
   | -- | CR 608.2c: bind the players the PlayerRef names under the slot for a
     -- later effect to read.
     BindPlayers BindPlayers.BindPlayers
+  | -- | CR 608.2c: bind the objects the ObjectRef names under the slot for a
+    -- later effect to read, acting on none of them.
+    BindObjects BindObjects.BindObjects
   | -- | CR 608.2c: bind under the slot the players owning the objects the
     -- `among` slot holds that measure greatest, ties included.
     BindLeaders BindLeaders.BindLeaders

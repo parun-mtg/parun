@@ -3905,6 +3905,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.ChooseNumber {} -> False
         Effect.BindAmount {} -> False
         Effect.BindPlayers {} -> False
+        Effect.BindObjects {} -> False
         Effect.BindLeaders {} -> False
         -- CR 701.26a: "only untapped permanents can be tapped", and CR 101.2's
         -- can't-become-tapped (Event.tapPermitted), both of which Parun.Engine.Event.Core.tap

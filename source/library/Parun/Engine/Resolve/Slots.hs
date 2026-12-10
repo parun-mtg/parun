@@ -67,6 +67,7 @@ import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Bid as Bid
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
@@ -980,6 +981,7 @@ effectPlayerRefs effect = case effect of
   Effect.ChooseNumber number -> [ChooseNumber.chooser number]
   Effect.BindAmount {} -> []
   Effect.BindPlayers payload -> [BindPlayers.players payload]
+  Effect.BindObjects {} -> []
   Effect.BindLeaders {} -> []
   Effect.Tap tap -> Maybe.maybeToList (Tap.tapper tap)
   Effect.Untap {} -> []
@@ -1513,6 +1515,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChooseNumber number -> foldMap quantitySlots (ChooseNumber.upTo number)
   Effect.BindAmount payload -> quantitySlots (BindAmount.quantity payload)
   Effect.BindPlayers {} -> Map.empty
+  Effect.BindObjects {} -> Map.empty
   Effect.BindLeaders payload -> Map.singleton (BindLeaders.among payload) SlotArity.Many
   Effect.Tap _ -> Map.empty
   Effect.Untap _ -> Map.empty
@@ -2453,6 +2456,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ChooseNumber number -> all Quantity.slotsAreExhaustive (ChooseNumber.upTo number)
   Effect.BindAmount payload -> Quantity.slotsAreExhaustive (BindAmount.quantity payload)
   Effect.BindPlayers {} -> True
+  Effect.BindObjects {} -> True
   Effect.BindLeaders {} -> True
   Effect.Tap _ -> True
   Effect.Untap _ -> True
@@ -2759,6 +2763,7 @@ hasRead wanted =
         Effect.ChooseNumber number -> any (Quantity.hasRead wanted) (ChooseNumber.upTo number)
         Effect.BindAmount payload -> Quantity.hasRead wanted (BindAmount.quantity payload)
         Effect.BindPlayers {} -> False
+        Effect.BindObjects {} -> False
         Effect.BindLeaders {} -> False
         Effect.Tap _ -> False
         Effect.Untap _ -> False
@@ -3092,6 +3097,7 @@ boundSlots effect = case effect of
   Effect.ChooseNumber (ChooseNumber.MkChooseNumber slot _ _ _) -> Set.singleton slot
   Effect.BindAmount payload -> Set.singleton (BindAmount.slot payload)
   Effect.BindPlayers payload -> Set.singleton (BindPlayers.slot payload)
+  Effect.BindObjects payload -> Set.singleton (BindObjects.slot payload)
   Effect.BindLeaders payload -> Set.singleton (BindLeaders.slot payload)
   Effect.Tap tap -> foldMap Set.singleton (Tap.tapped tap)
   Effect.Untap _ -> Set.empty

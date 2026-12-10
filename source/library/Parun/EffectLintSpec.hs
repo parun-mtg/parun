@@ -92,6 +92,7 @@ import qualified Parun.Types.AttachedToBound as AttachedToBound
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
@@ -1925,6 +1926,8 @@ effectObjectRefs effect =
         Effect.ChooseNumber {} -> []
         Effect.BindAmount {} -> []
         Effect.BindPlayers {} -> []
+        -- Truth or Tale's "an opponent chooses one of those piles" asks here.
+        Effect.BindObjects payload -> [([PileFromAmong], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         Effect.Tap tap -> read_ [Tap.ref tap]
         Effect.Untap ref -> [(permanentQuestions, ref)]
@@ -5429,6 +5432,7 @@ boundPlurally :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Car
 boundPlurally effect = case effect of
   Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ mSlot _ _ _ _) | not (movesAtMostOne ref) -> Maybe.maybeToList mSlot
   Effect.LookAt (LookAt.MkLookAt ref slot _) | not (movesAtMostOne ref) -> [slot]
+  Effect.BindObjects (BindObjects.MkBindObjects ref slot) | not (movesAtMostOne ref) -> [slot]
   Effect.Reveal (Reveal.MkReveal ref mSlot _) | not (movesAtMostOne ref) -> Maybe.maybeToList mSlot
   -- CR 701.17c's slot, plural at every depth and every seat count: an
   -- InstructionR row resizes the INSTRUCTION (Bruvac the Grandiloquent

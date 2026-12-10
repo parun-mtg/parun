@@ -288,6 +288,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.ChooseNumber _ -> Set.empty
         Effect.BindAmount _ -> Set.empty
         Effect.BindPlayers _ -> Set.empty
+        Effect.BindObjects _ -> Set.empty
         Effect.BindLeaders _ -> Set.empty
         Effect.Tap _ -> Set.empty
         Effect.Untap _ -> Set.empty

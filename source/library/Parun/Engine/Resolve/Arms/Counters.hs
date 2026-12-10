@@ -82,6 +82,7 @@ import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BindLeaders as BindLeaders
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
@@ -1964,6 +1965,14 @@ bindPlayers :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Ma
 bindPlayers resolving source controller legal (BindPlayers.MkBindPlayers who slot) = do
   gs <- State.get
   State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList (Slots.playerRefPlayers legal resolving source controller gs who)))
+
+-- CR 608.2c: the objects named once, here, through askingObjects, so a choice
+-- the ref asks -- Truth or Tale's pile (CR 700.3) -- is asked once and its
+-- answer bound; nothing named binds nothing. Proved by the Truth or Tale
+-- scenarios.
+bindObjects :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> BindObjects.BindObjects -> Game.Type.Game ()
+bindObjects resolving source controller legal chosen (BindObjects.MkBindObjects ref slot) =
+  Common.bindObjects resolving (Just slot) =<< Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
 
 -- CR 608.2c: each player's measure is the greatest among the objects the slot
 -- holds that they own (CR 108.3), read off the projection, and the players

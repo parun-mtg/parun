@@ -1252,6 +1252,7 @@ effect context e = case e of
   Effect.ChooseNumber {} -> []
   Effect.BindAmount {} -> []
   Effect.BindPlayers {} -> []
+  Effect.BindObjects {} -> []
   Effect.BindLeaders {} -> []
   Effect.AddPhases {} -> []
   Effect.AddStep {} -> []
