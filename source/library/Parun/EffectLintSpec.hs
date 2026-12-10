@@ -1926,8 +1926,10 @@ effectObjectRefs effect =
         Effect.ChooseNumber {} -> []
         Effect.BindAmount {} -> []
         Effect.BindPlayers {} -> []
-        -- Truth or Tale's "an opponent chooses one of those piles" asks here.
-        Effect.BindObjects payload -> [([PileFromAmong], BindObjects.objects payload)]
+        -- Truth or Tale's "an opponent chooses one of those piles" asks here, and
+        -- Spellweaver Volute's "another instant card in a graveyard" (the scenario
+        -- spellweaver-volute-casts-a-copy-exiles-the-card-and-moves-to-another-instant).
+        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         Effect.Tap tap -> read_ [Tap.ref tap]
         Effect.Untap ref -> [(permanentQuestions, ref)]
