@@ -3709,6 +3709,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("With Great Power . . .", 1), -- Pariah's wording
         ("Animate Dead", 1), -- the ObjectRef of its return
         ("Parasitic Implant", 1), -- the ObjectRef of its sacrifice
+        ("Reality Acid", 1), -- Parasitic Implant's sacrifice, in its own leaves trigger, read off its last-known host
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
         ("Malfunction", 1), -- a CR 603.4 tap
         ("Narcolepsy", 1), -- a CR 603.4 tap in a trigger on each upkeep
