@@ -15,6 +15,7 @@
         }
       ],
       "name": "Boros Fury-Shield",
+      "oracleText": "Prevent all combat damage that would be dealt by target attacking or blocking creature this turn. If {R} was spent to cast this spell, Boros Fury-Shield deals damage to that creature's controller equal to the creature's power.",
       "spell": {
         "modes": [
           {
