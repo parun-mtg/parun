@@ -23,9 +23,11 @@
           },
           "spendOnly": {
             "type": "ProducedBy",
-            "value": {
-              "Subtype": "Treasure"
-            }
+            "value": [
+              {
+                "Subtype": "Treasure"
+              }
+            ]
           }
         }
       ],

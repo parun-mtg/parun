@@ -5924,7 +5924,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     superion <- S.printingOf s registry "Myr Superion"
     Spec.assertBool s (not (producedByOffends (S.combinedFace superion))) "Myr Superion's spend rule is accepted"
     throne <- S.printingOf s registry "Throne of Eldraine"
-    let treasureOnly ability = ability {ActivatedAbility.restrictions = [ActivationRestriction.SpendOnly (ManaSpecification.ProducedBy (ProductionTag.Subtype Subtype.Treasure))]}
+    let treasureOnly ability = ability {ActivatedAbility.restrictions = [ActivationRestriction.SpendOnly (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype Subtype.Treasure)))]}
         doctored = (S.combinedFace throne) {Face.activatedAbilities = fmap treasureOnly (Face.activatedAbilities (S.combinedFace throne))}
     Spec.assertBool s (not (producedByOffends (S.combinedFace throne))) "Throne of Eldraine's chosen colour is accepted"
     Spec.assertBool s (producedByOffends doctored) "and the same ability spending only Treasures' mana is an offence"

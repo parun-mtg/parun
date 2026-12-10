@@ -2,6 +2,7 @@
 
 module Parun.Codec.CastingRestrictionSpec where
 
+import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastingRestriction as CastingRestriction
 import qualified Parun.JsonCodec.Common as Common
@@ -141,7 +142,7 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
     Common.assertCodec
       s
       CastingRestriction.codec
-      (CastingRestriction.SpendOnly (ManaSpecification.ProducedBy (ProductionTag.CardType CardType.Creature)))
-      " {\"type\":\"SpendOnly\",\"value\":{\"type\":\"ProducedBy\",\"value\":{\"CardType\":\"Creature\"}}} "
+      (CastingRestriction.SpendOnly (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.CardType CardType.Creature))))
+      " {\"type\":\"SpendOnly\",\"value\":{\"type\":\"ProducedBy\",\"value\":[{\"CardType\":\"Creature\"}]}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s CastingRestriction.codec

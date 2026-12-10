@@ -1672,9 +1672,6 @@ productionTagsGiven here oid gs =
 -- The supertypes a unit's ProductionTag.Supertype records of its source: snow,
 -- which {S} asks about (CR 107.4h), and basic, Imperiosaur's. taggedSubtypes's
 -- reason for not stamping them all, and its lint.
---
--- Not implemented: Imperiosaur's "basic lands" asking for the land type too, so
--- a basic permanent that stopped being a land still pays it (#11970).
 taggedSupertypes :: Set.Set Supertype.Supertype
 taggedSupertypes = Set.fromList [Supertype.Basic, Supertype.Snow]
 
@@ -1687,10 +1684,12 @@ taggedSubtypes :: Set.Set Subtype.Subtype
 taggedSubtypes = Set.fromList [Subtype.Cave, Subtype.Treasure]
 
 -- The card types a unit's ProductionTag.CardType records of its source: the ones
--- a card asks about, Shadow the Hedgehog's artifact and Inga and Esika's
--- creature. taggedSubtypes's reason for not stamping them all, and its lint.
+-- a card asks about, Shadow the Hedgehog's artifact, Inga and Esika's creature
+-- and Imperiosaur's land (CR 205.4c: a basic land is a land, so a basic
+-- permanent Darksteel Mutation unlanded pays nothing). taggedSubtypes's reason
+-- for not stamping them all, and its lint.
 taggedCardTypes :: Set.Set CardType.CardType
-taggedCardTypes = Set.fromList [CardType.Artifact, CardType.Creature]
+taggedCardTypes = Set.fromList [CardType.Artifact, CardType.Creature, CardType.Land]
 
 -- The units of one yield, in printed order.
 unitsOf :: Mana.Mana -> [ManaUnit.ManaUnit]
