@@ -3074,6 +3074,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- most, against the mana value, in an attack trigger's slot counting your
     -- modified creatures: Unforgiving One. At most, against the mana value, in
     -- an enters trigger's slot counting your Vampires: Dominating Vampire. At
+    -- most, against the mana value, in an enters trigger's slot counting your
+    -- Faeries: Spellstutter Sprite. At
     -- most, against power, in an attack trigger's slot counting your
     -- Warriors: Goma Fada Vanguard.
     --
@@ -3106,6 +3108,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Lay Down Arms", 1),
         ("Drown in the Loch", 2),
         ("Dominating Vampire", 1),
+        ("Spellstutter Sprite", 1),
         ("Goma Fada Vanguard", 1),
         ("Tameshi, Reality Architect", 1),
         ("Figure of Destiny Avatar", 1),
