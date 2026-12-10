@@ -9,8 +9,8 @@
             "label": "bears"
           },
           {
-            "card": "Vampiric Embrace",
             "attached": "bears",
+            "card": "Vampiric Embrace",
             "label": "embrace"
           }
         ],

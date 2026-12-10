@@ -111,7 +111,7 @@
                             "type": "HeldByBound",
                             "value": {
                               "holder": "Controller",
-                              "slot": "player"
+                              "slot": "player2"
                             }
                           }
                         ]
@@ -122,7 +122,7 @@
               }
             ],
             "targetSlots": {
-              "player": {
+              "player2": {
                 "pool": {
                   "type": "Players"
                 }
