@@ -1,0 +1,10 @@
+{
+  "description": "CR 613.1d / 205.3: Hivestone makes creatures you control Slivers in addition to their other types, so Predatory Sliver's lord bonus reaches them",
+  "note": "Alice's Hill Giant gets +1/+1 from Predatory Sliver only because of Hivestone; bob's Hill Giant (another controller) stays 3/3.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Hivestone"}, {"card": "Predatory Sliver"}, {"card": "Hill Giant", "label": "mine"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "theirs"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$mine", "power": 4, "toughness": 4}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$theirs", "power": 3, "toughness": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$mine", "subtypes": ["Giant", "Sliver"]}}}
+  ]
+}
