@@ -363,6 +363,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MonarchTarget as MonarchTarget
 import qualified Parun.Types.Morph as Morph
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveMana as MoveMana
@@ -2284,7 +2285,7 @@ costComponentChildren c component = case component of
   CostComponent.CollectEvidence amount -> CostComponent.CollectEvidence <$> costAmountChildren c amount
   CostComponent.CollectEvidenceOfTargets -> pure component
   CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling threshold comparison fewest tally criterion zone) -> fmap CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling <$> costAmountChildren c threshold <*> pure comparison <*> pure fewest <*> cardTallyChildren c tally <*> costFilter c criterion <*> pure zone)
-  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand n criterion sharing) -> fmap CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure sharing)
+  CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand n criterion destination) -> fmap CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure destination)
   CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand n criterion sharing) -> fmap CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure sharing)
   CostComponent.Behold (Behold.MkBehold n criterion chosen zone) -> fmap CostComponent.Behold ((\f -> Behold.MkBehold n f chosen zone) <$> costFilter c criterion)
   CostComponent.BeholdAndExile criterion -> CostComponent.BeholdAndExile <$> costFilter c criterion

@@ -2,7 +2,7 @@
 
 module Parun.Types.MoveThisFrom where
 
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.Zone as Zone
 
 -- | The payload of Parun.Types.CostComponent's MoveThisFrom arm: the zone the
@@ -14,6 +14,6 @@ data MoveThisFrom = MkMoveThisFrom
     zone :: Zone.Zone,
     -- | CR 406.2 / Loxodon Surveyor: exile; CR 400.3 / Daniels, Temporal
     -- Agent, Timestream Navigator: the bottom of its owner's library.
-    destination :: GraveyardCostDestination.GraveyardCostDestination
+    destination :: CostDestination.CostDestination
   }
   deriving (Eq, Ord, Show)

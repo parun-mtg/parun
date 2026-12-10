@@ -2,6 +2,7 @@
 
 module Parun.Codec.CostComponentSpec where
 
+import qualified Data.Either as Either
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -21,6 +22,7 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CounterSpread as CounterSpread
@@ -34,11 +36,11 @@ import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -309,23 +311,29 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile))
+      (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile))
       " {\"type\":\"MoveThisFrom\",\"value\":{\"zone\":\"Graveyard\"}} "
     Common.assertCodec
       s
       codec
-      (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.LibraryBottom))
+      (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.LibraryBottom))
       " {\"type\":\"MoveThisFrom\",\"value\":{\"destination\":\"LibraryBottom\",\"zone\":\"Graveyard\"}} "
     Common.assertCodec
       s
       codec
-      (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield GraveyardCostDestination.LibraryBottom))
+      (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield CostDestination.LibraryBottom))
       " {\"type\":\"MoveThisFrom\",\"value\":{\"destination\":\"LibraryBottom\",\"zone\":\"Battlefield\"}} "
+  -- Unprinted: the object a cost is on, on top of a library, so refused.
+  Spec.it s "MoveThisFrom rejects LibraryTop" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"MoveThisFrom\",\"value\":{\"destination\":\"LibraryTop\",\"zone\":\"Battlefield\"}}")))
+      "expected a decode failure"
   Spec.it s "MoveCardsFromGraveyard" $
     Common.assertCodec
       s
       codec
-      (CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.HasCardType CardType.Creature) GraveyardCostDestination.Exile (PlayerScope.Related PlayerRelation.You)))
+      (CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (CostAmount.Fixed 1) (Filter.HasCardType CardType.Creature) CostDestination.Exile (PlayerScope.Related PlayerRelation.You)))
       " {\"type\":\"MoveCardsFromGraveyard\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 702.167a's [materials], which CR 702.167b reads across two zones -- a
   -- separate tag from the arm above, whose pool is the graveyard alone.
@@ -376,13 +384,20 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       (CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed 15) Comparison.AtLeast 0 (CardTally.ManaSymbolsOf Color.Black) (Filter.HasColor Color.Black) Zone.Graveyard))
       " {\"type\":\"ExileCardsTotalling\",\"value\":{\"tally\":{\"type\":\"ManaSymbolsOf\",\"value\":\"Black\"},\"threshold\":{\"type\":\"Fixed\",\"value\":15},\"whichCards\":{\"type\":\"HasColor\",\"value\":\"Black\"}}} "
   -- CR 406.2 out of the hand: a count and a criterion.
-  Spec.it s "ExileCardsFromHand" $
+  Spec.it s "MoveCardsFromHand" $
     Common.assertCodec
       s
       codec
-      (CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand (CostAmount.Fixed 1) (Filter.And []) Nothing))
-      " {\"type\":\"ExileCardsFromHand\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"And\",\"value\":[]}}} "
-  -- CR 701.20a out of the hand: ExileCardsFromHand's count and criterion.
+      (CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed 1) (Filter.And []) CostDestination.Exile))
+      " {\"type\":\"MoveCardsFromHand\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichCards\":{\"type\":\"And\",\"value\":[]}}} "
+  -- CR 400.3: Leashling's card on top of the library.
+  Spec.it s "MoveCardsFromHand to LibraryTop" $
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand (CostAmount.Fixed 1) (Filter.And []) CostDestination.LibraryTop))
+      " {\"type\":\"MoveCardsFromHand\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"destination\":\"LibraryTop\",\"whichCards\":{\"type\":\"And\",\"value\":[]}}} "
+  -- CR 701.20a out of the hand: a count and a criterion.
   Spec.it s "RevealCardsFromHand" $
     Common.assertCodec
       s

@@ -215,6 +215,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
@@ -337,7 +338,6 @@ import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.HandAction as HandAction
@@ -412,6 +412,7 @@ import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.Morph as Morph
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveToZone as MoveToZone
@@ -1520,8 +1521,8 @@ payGateBound modal =
 exilesCardAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 exilesCardAsCost =
   let isExile component = case component of
-        CostComponent.MoveThisFrom move -> MoveThisFrom.destination move == GraveyardCostDestination.Exile
-        CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == GraveyardCostDestination.Exile
+        CostComponent.MoveThisFrom move -> MoveThisFrom.destination move == CostDestination.Exile
+        CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == CostDestination.Exile
         _ -> False
    in any isExile . Cost.Type.components
 
@@ -3755,7 +3756,7 @@ costComponentFilters component = case component of
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards _ f _ _) -> [f]
   CostComponent.PutCardFromHandOntoBattlefield f -> [f]
   -- CR 406.2 out of the hand: Cadaverous Bloom's "a card".
-  CostComponent.ExileCardsFromHand (CardsFromHand.MkCardsFromHand _ f _) -> [f]
+  CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand _ f _) -> [f]
   -- CR 701.20a out of the hand: Living Destiny's "a creature card".
   CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand _ f _) -> [f]
   -- CR 701.4a over the hand and the battlefield at once: Caustic Exhale's "a

@@ -4,6 +4,7 @@
 module Parun.CodecSpec.FToL where
 
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.CostDestinationSpec
 import qualified Parun.Codec.FaceDownCharacteristicsSpec
 import qualified Parun.Codec.FaceDownReasonSpec
 import qualified Parun.Codec.FaceDownStateSpec
@@ -39,7 +40,6 @@ import qualified Parun.Codec.GrantLookAtExiledSpec
 import qualified Parun.Codec.GrantPlayFromExileSpec
 import qualified Parun.Codec.GrantZoneSpec
 import qualified Parun.Codec.GrantedAbilitySpec
-import qualified Parun.Codec.GraveyardCostDestinationSpec
 import qualified Parun.Codec.GraveyardOrderSpec
 import qualified Parun.Codec.GuessSpec
 import qualified Parun.Codec.HalfUnlockedSpec
@@ -202,7 +202,7 @@ spec s = do
   Parun.Codec.LibraryDepthSpec.spec s
   Parun.Codec.LibraryPlacementSpec.spec s
   Parun.Codec.LibraryPositionSpec.spec s
-  Parun.Codec.GraveyardCostDestinationSpec.spec s
+  Parun.Codec.CostDestinationSpec.spec s
   Parun.Codec.LifeChangeSpec.spec s
   Parun.Codec.LifeGainCauseSpec.spec s
   Parun.Codec.LifeGainRewriteSpec.spec s

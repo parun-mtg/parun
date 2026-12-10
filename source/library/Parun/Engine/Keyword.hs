@@ -86,6 +86,7 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostReduction as CostReduction
@@ -149,7 +150,6 @@ import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
@@ -1982,7 +1982,7 @@ craft spec =
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = printed {Cost.components = Cost.components printed <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield GraveyardCostDestination.Exile), CostComponent.ExileMaterials (Craft.materials spec)]},
+          ActivatedAbility.cost = printed {Cost.components = Cost.components printed <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield CostDestination.Exile), CostComponent.ExileMaterials (Craft.materials spec)]},
           ActivatedAbility.modal =
             Mint.oneMode (Seq.singleton returned),
           ActivatedAbility.maximumX = [],
@@ -2403,7 +2403,7 @@ graveyardTokenCopy exceptions cost =
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)]},
+          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)]},
           ActivatedAbility.modal =
             Mint.oneMode (Seq.singleton copied),
           ActivatedAbility.maximumX = [],
@@ -2452,7 +2452,7 @@ scavenge cost =
           )
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)]},
+          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)]},
           ActivatedAbility.modal =
             Mint.oneModeTargeting (Map.singleton scavengeTarget slot) (Seq.singleton effect),
           ActivatedAbility.maximumX = [],
@@ -2563,7 +2563,7 @@ encore cost =
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)]},
+          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)]},
           ActivatedAbility.modal =
             Mint.oneMode (Seq.fromList [loop, hasted, armed]),
           ActivatedAbility.maximumX = [],
@@ -3399,7 +3399,7 @@ withCost keyword cost = case keyword of
                      MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
                        { MoveCardsFromGraveyard.count = CostAmount.Fixed count,
                          MoveCardsFromGraveyard.whichCards = Filter.And [],
-                         MoveCardsFromGraveyard.destination = GraveyardCostDestination.Exile,
+                         MoveCardsFromGraveyard.destination = CostDestination.Exile,
                          MoveCardsFromGraveyard.players = PlayerScope.Related PlayerRelation.You
                        }
                  ]
