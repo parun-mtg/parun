@@ -3,7 +3,7 @@
 module Parun.Codec.PlayerEffect where
 
 import qualified Parun.Codec.ActivationCriteria as ActivationCriteria
-import qualified Parun.Codec.AlternativeActivationCost as AlternativeActivationCost
+import qualified Parun.Codec.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Codec.AttackCost as AttackCost
 import qualified Parun.Codec.BearersTrigger as BearersTrigger
 import qualified Parun.Codec.CantSearchLibraries as CantSearchLibraries
@@ -122,7 +122,7 @@ codec =
           Arm.payload "CantActivateAbilities" activationBan (uncurry PlayerEffect.CantActivateAbilities) (\x -> case x of PlayerEffect.CantActivateAbilities y z -> Just (y, z); _ -> Nothing),
           Arm.payload "CantCastMoreThan" castLimit (\(y, z, w) -> PlayerEffect.CantCastMoreThan y z w) (\x -> case x of PlayerEffect.CantCastMoreThan y z w -> Just (y, z, w); _ -> Nothing),
           Arm.payload "ModifyCost" CostModifier.codec PlayerEffect.ModifyCost (\x -> case x of PlayerEffect.ModifyCost y -> Just y; _ -> Nothing),
-          Arm.payload "AlternativeActivationCost" AlternativeActivationCost.codec PlayerEffect.AlternativeActivationCost (\x -> case x of PlayerEffect.AlternativeActivationCost y -> Just y; _ -> Nothing),
+          Arm.payload "AlternativeKeywordCost" AlternativeKeywordCost.codec PlayerEffect.AlternativeKeywordCost (\x -> case x of PlayerEffect.AlternativeKeywordCost y -> Just y; _ -> Nothing),
           Arm.payload "PlayAdditionalLands" LandAllowance.codec PlayerEffect.PlayAdditionalLands (\x -> case x of PlayerEffect.PlayAdditionalLands y -> Just y; _ -> Nothing),
           Arm.nullary "NoMaximumHandSize" PlayerEffect.NoMaximumHandSize,
           Arm.payload "SetMaximumHandSize" Quantity.codec PlayerEffect.SetMaximumHandSize (\x -> case x of PlayerEffect.SetMaximumHandSize y -> Just y; _ -> Nothing),
@@ -191,7 +191,7 @@ tagOf x = case x of
   PlayerEffect.CantActivateAbilities {} -> "CantActivateAbilities"
   PlayerEffect.CantCastMoreThan {} -> "CantCastMoreThan"
   PlayerEffect.ModifyCost {} -> "ModifyCost"
-  PlayerEffect.AlternativeActivationCost {} -> "AlternativeActivationCost"
+  PlayerEffect.AlternativeKeywordCost {} -> "AlternativeKeywordCost"
   PlayerEffect.PlayAdditionalLands {} -> "PlayAdditionalLands"
   PlayerEffect.NoMaximumHandSize {} -> "NoMaximumHandSize"
   PlayerEffect.SetMaximumHandSize {} -> "SetMaximumHandSize"

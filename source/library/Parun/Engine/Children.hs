@@ -34,8 +34,8 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AloneUnless as AloneUnless
-import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationCost
 import qualified Parun.Types.AlternativeCost as AlternativeCost
+import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
@@ -2399,8 +2399,8 @@ playerEffectChildren c effect = case effect of
   -- CR 601.3's limit counts the turn's casts.
   PlayerEffect.CantCastMoreThan criterion limit counted -> PlayerEffect.CantCastMoreThan <$> playerFilter c criterion <*> pure limit <*> pure counted <* playerLooksBack c HistoryRead.Casts
   PlayerEffect.ModifyCost modifier -> PlayerEffect.ModifyCost <$> costModifierChildren c modifier
-  PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost grantedBy criterion onlyFirst cost) ->
-    fmap PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost <$> playerDesignator c grantedBy <*> playerFilter c criterion <*> traverse (onlyFirstChildren c HistoryRead.Activations) onlyFirst <*> playerCost c cost)
+  PlayerEffect.AlternativeKeywordCost (AlternativeKeywordCost.MkAlternativeKeywordCost grantedBy criterion onlyFirst cost) ->
+    fmap PlayerEffect.AlternativeKeywordCost (AlternativeKeywordCost.MkAlternativeKeywordCost <$> playerDesignator c grantedBy <*> playerFilter c criterion <*> traverse (onlyFirstChildren c HistoryRead.Activations) onlyFirst <*> playerCost c cost)
   PlayerEffect.PlayAdditionalLands allowance ->
     PlayerEffect.PlayAdditionalLands <$> case allowance of
       LandAllowance.Additional extra -> LandAllowance.Additional <$> playerQuantity c extra
