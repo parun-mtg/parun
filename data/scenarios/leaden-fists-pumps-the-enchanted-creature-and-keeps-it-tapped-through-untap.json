@@ -3,39 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Island",
@@ -65,10 +32,7 @@
             "card": "Leaden Fists",
             "label": "fists"
           }
-        ]
-      },
-      {
-        "name": "bob",
+        ],
         "library": [
           {
             "card": "Island"
@@ -100,7 +64,43 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -108,74 +108,74 @@
   "description": "Leaden Fists gives the enchanted creature +3/+3, and it stays tapped through its controller's untap step while an unenchanted tapped creature untaps",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$fists",
           "mana": [
             "$i1",
             "$i2",
             "$i3"
           ],
+          "object": "$fists",
           "targets": [
             "$wurm"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "$wurm",
           "power": 9,
           "toughness": 7
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 3,
+      "turn": 1
+    },
+    {
       "check": {
         "Tapped": {
           "object": "$wurm",
           "tapped": true
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 3,
+      "turn": 3
+    },
+    {
       "check": {
         "Tapped": {
           "object": "$bears",
           "tapped": false
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 3,
+      "turn": 3
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "$wurm",
           "power": 9,
           "toughness": 7
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     }
   ]
 }

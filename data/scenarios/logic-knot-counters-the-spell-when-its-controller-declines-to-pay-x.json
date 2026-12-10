@@ -3,39 +3,6 @@
     "active": "bob",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Island",
@@ -44,12 +11,6 @@
           {
             "card": "Island",
             "label": "i2"
-          }
-        ],
-        "hand": [
-          {
-            "card": "Logic Knot",
-            "label": "knot"
           }
         ],
         "graveyard": [
@@ -61,10 +22,13 @@
             "card": "Forest",
             "label": "g2"
           }
-        ]
-      },
-      {
-        "name": "bob",
+        ],
+        "hand": [
+          {
+            "card": "Logic Knot",
+            "label": "knot"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -97,6 +61,9 @@
             "card": "Island"
           }
         ],
+        "name": "alice"
+      },
+      {
         "battlefield": [
           {
             "card": "Forest",
@@ -112,7 +79,40 @@
             "card": "Ornithopter",
             "label": "bears"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -120,73 +120,70 @@
   "description": "Logic Knot with X=2 delves two cards; its target's controller declines to pay {2} and the spell is countered",
   "timeline": [
     {
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
           "object": "$bears"
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "player": "alice",
+      "do": "Pass",
+      "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Cast": {
-          "object": "$knot",
-          "x": 2,
           "mana": [
             "$i1",
             "$i2"
-          ]
+          ],
+          "object": "$knot",
+          "x": 2
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseCost",
           "with": 2
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "player": "bob",
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "ChooseToPay": {
           "decision": "Declines"
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Ornithopter",
@@ -194,7 +191,10 @@
           "player": "bob",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

@@ -3,7 +3,20 @@
     "active": "bob",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Lost Auramancers",
+            "counters": [
+              {
+                "key": {
+                  "type": "Time"
+                },
+                "value": 1
+              }
+            ],
+            "label": "la"
+          }
+        ],
         "library": [
           {
             "card": "Island",
@@ -38,23 +51,9 @@
             "label": "l7"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Lost Auramancers",
-            "label": "la",
-            "counters": [
-              {
-                "key": {
-                  "type": "Time"
-                },
-                "value": 1
-              }
-            ]
-          }
-        ]
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -86,7 +85,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -94,20 +94,17 @@
   "description": "Lost Auramancers, its last time counter removed at its controller's upkeep and sacrificed, has no time counters as it dies and fetches an enchantment onto the battlefield",
   "timeline": [
     {
-      "player": "alice",
-      "step": "Upkeep",
-      "turn": 2,
       "do": {
         "Answer": {
           "prompt": "ChooseOptional",
           "with": "Exercises"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "Upkeep",
-      "turn": 2,
+      "turn": 2
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "Search",
@@ -115,12 +112,12 @@
             "$pac"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "Upkeep",
-      "turn": 2,
+      "turn": 2
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -134,12 +131,12 @@
             "$l7"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 2,
       "check": {
         "Count": {
           "card": "Lost Auramancers",
@@ -147,12 +144,12 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 2,
+      "turn": 2
+    },
+    {
       "check": {
         "Count": {
           "card": "Crusade",
@@ -160,7 +157,10 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
     }
   ]
 }

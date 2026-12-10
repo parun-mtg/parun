@@ -36,10 +36,6 @@
         "type": "Literal",
         "value": 3
       },
-      "toughness": {
-        "type": "Literal",
-        "value": 3
-      },
       "replacementEffects": [
         {
           "condition": {
@@ -83,6 +79,10 @@
           }
         }
       ],
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
       "typeLine": {
         "subtypes": [
           "Kavu"

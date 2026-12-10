@@ -53,6 +53,23 @@
             "type": "Enters",
             "value": {}
           },
+          "intervening": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "CastUsing",
+                "value": {
+                  "type": "OfFamily",
+                  "value": "Madness"
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
+              }
+            }
+          },
           "modal": {
             "modes": [
               {
@@ -94,23 +111,6 @@
                 }
               }
             ]
-          },
-          "intervening": {
-            "type": "Compares",
-            "value": {
-              "comparison": "AtLeast",
-              "measured": {
-                "type": "CastUsing",
-                "value": {
-                  "type": "OfFamily",
-                  "value": "Madness"
-                }
-              },
-              "threshold": {
-                "type": "Literal",
-                "value": 1
-              }
-            }
           }
         }
       ],

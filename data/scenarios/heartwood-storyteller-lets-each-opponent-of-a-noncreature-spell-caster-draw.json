@@ -3,7 +3,12 @@
     "active": "bob",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Heartwood Storyteller",
+            "label": "ht"
+          }
+        ],
         "library": [
           {
             "card": "Island",
@@ -14,15 +19,29 @@
             "label": "a2"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Heartwood Storyteller",
-            "label": "ht"
-          }
-        ]
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Island",
+            "label": "i2"
+          },
+          {
+            "card": "Island",
+            "label": "i3"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Divination",
+            "label": "div"
+          }
+        ],
         "library": [
           {
             "card": "Island",
@@ -45,29 +64,9 @@
             "label": "b5"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Island",
-            "label": "i1"
-          },
-          {
-            "card": "Island",
-            "label": "i2"
-          },
-          {
-            "card": "Island",
-            "label": "i3"
-          }
-        ],
-        "hand": [
-          {
-            "card": "Divination",
-            "label": "div"
-          }
-        ]
+        "name": "bob"
       },
       {
-        "name": "carol",
         "library": [
           {
             "card": "Island",
@@ -77,7 +76,8 @@
             "card": "Island",
             "label": "c2"
           }
-        ]
+        ],
+        "name": "carol"
       }
     ],
     "step": "PrecombatMain"
@@ -85,58 +85,55 @@
   "description": "Heartwood Storyteller lets each opponent of the player who cast a noncreature spell, and not that player or a creature spell's, draw a card",
   "timeline": [
     {
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$div",
           "mana": [
             "$i1",
             "$i2",
             "$i3"
-          ]
+          ],
+          "object": "$div"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "player": "carol",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Answer": {
           "prompt": "ChooseNumber",
           "with": 1
         }
-      }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Answer": {
           "prompt": "ChooseNumber",
           "with": 0
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1,
       "check": {
         "Count": {
           "card": "Island",
@@ -144,12 +141,12 @@
           "player": "carol",
           "zone": "Hand"
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Island",
@@ -157,12 +154,12 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Island",
@@ -170,7 +167,10 @@
           "player": "bob",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

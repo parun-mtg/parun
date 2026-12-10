@@ -3,7 +3,22 @@
     "active": "bob",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "p1"
+          },
+          {
+            "card": "Plains",
+            "label": "p2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Judge Unworthy",
+            "label": "ju"
+          }
+        ],
         "library": [
           {
             "card": "Forest",
@@ -22,25 +37,21 @@
             "label": "j"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Plains",
-            "label": "p1"
-          },
-          {
-            "card": "Plains",
-            "label": "p2"
-          }
-        ],
-        "hand": [
-          {
-            "card": "Judge Unworthy",
-            "label": "ju"
-          }
-        ]
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Siege Mastodon",
+            "label": "mastodon",
+            "ready": true
+          },
+          {
+            "card": "Hill Giant",
+            "label": "idle",
+            "ready": true
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -73,18 +84,7 @@
             "card": "Island"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Siege Mastodon",
-            "label": "mastodon",
-            "ready": true
-          },
-          {
-            "card": "Hill Giant",
-            "label": "idle",
-            "ready": true
-          }
-        ]
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -92,19 +92,16 @@
   "description": "Judge Unworthy targets only an attacking or blocking creature, scries 3, and deals damage equal to the revealed top card's mana value",
   "timeline": [
     {
-      "player": "bob",
-      "step": "DeclareAttackers",
-      "turn": 1,
       "do": {
         "Attack": [
           "$mastodon"
         ]
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1,
       "do": {
         "Cast": {
           "mana": [
@@ -113,18 +110,18 @@
           ],
           "object": "$ju"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "DeclareAttackers",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "DeclareAttackers",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseScry",
@@ -138,29 +135,32 @@
             ]
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "DeclareAttackers",
-      "turn": 1,
-      "check": {
-        "Damage": {
-          "object": "$mastodon",
-          "damage": 4
-        }
-      }
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1,
       "check": {
         "Damage": {
-          "object": "$idle",
-          "damage": 0
+          "damage": 4,
+          "object": "$mastodon"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Damage": {
+          "damage": 0,
+          "object": "$idle"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     }
   ]
 }

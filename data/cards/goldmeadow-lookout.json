@@ -1,29 +1,6 @@
 {
   "faces": [
     {
-      "manaCost": [
-        {
-          "type": "Generic",
-          "value": 3
-        },
-        {
-          "type": "OfType",
-          "value": {
-            "type": "Colored",
-            "value": "White"
-          }
-        }
-      ],
-      "name": "Goldmeadow Lookout",
-      "oracleText": "{W}, {T}, Discard a card: Create a 1/1 white Kithkin Soldier creature token named Goldmeadow Harrier. It has \"{W}, {T}: Tap target creature.\"",
-      "power": {
-        "type": "Literal",
-        "value": 2
-      },
-      "toughness": {
-        "type": "Literal",
-        "value": 2
-      },
       "activatedAbilities": [
         {
           "cost": {
@@ -153,6 +130,29 @@
           }
         }
       ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Goldmeadow Lookout",
+      "oracleText": "{W}, {T}, Discard a card: Create a 1/1 white Kithkin Soldier creature token named Goldmeadow Harrier. It has \"{W}, {T}: Tap target creature.\"",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
       "typeLine": {
         "subtypes": [
           "Kithkin",

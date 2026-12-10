@@ -3,39 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Goldmeadow Lookout",
@@ -60,10 +27,7 @@
             "card": "Island",
             "label": "isl"
           }
-        ]
-      },
-      {
-        "name": "bob",
+        ],
         "library": [
           {
             "card": "Island"
@@ -96,6 +60,9 @@
             "card": "Island"
           }
         ],
+        "name": "alice"
+      },
+      {
         "battlefield": [
           {
             "card": "Grizzly Bears",
@@ -105,7 +72,40 @@
             "card": "Hill Giant",
             "label": "giant"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -113,52 +113,49 @@
   "description": "Goldmeadow Lookout makes a Kithkin Soldier token named Goldmeadow Harrier, which next turn taps target creature for {W}",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Activate": {
-          "object": "$gl",
+          "costOrder": [
+            0,
+            1
+          ],
           "mana": [
             "$p1",
             null
           ],
-          "costOrder": [
-            0,
-            1
-          ]
+          "object": "$gl"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "check": {
         "Names": {
-          "object": "Goldmeadow Harrier",
           "names": [
             "Goldmeadow Harrier"
-          ]
+          ],
+          "object": "Goldmeadow Harrier"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Island",
@@ -166,24 +163,24 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "Goldmeadow Harrier",
           "power": 1,
           "toughness": 1
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Subtypes": {
           "object": "Goldmeadow Harrier",
@@ -192,66 +189,69 @@
             "Soldier"
           ]
         }
-      }
-    },
-    {
-      "player": "bob",
-      "step": "DeclareAttackers",
-      "turn": 2,
-      "do": {
-        "Attack": []
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 3,
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
       "do": {
         "Activate": {
-          "object": "Goldmeadow Harrier",
           "mana": [
             "$p1",
             null
           ],
+          "object": "Goldmeadow Harrier",
           "targets": [
             "$bears"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 3,
-      "do": "Pass"
+      "turn": 3
     },
     {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 3,
-      "do": "Pass"
+      "turn": 3
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 3,
       "check": {
         "Tapped": {
           "object": "$bears",
           "tapped": true
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 3,
+      "turn": 3
+    },
+    {
       "check": {
         "Tapped": {
           "object": "$giant",
           "tapped": false
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     }
   ]
 }

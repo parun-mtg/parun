@@ -3,7 +3,20 @@
     "active": "bob",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Lost Auramancers",
+            "counters": [
+              {
+                "key": {
+                  "type": "Time"
+                },
+                "value": 2
+              }
+            ],
+            "label": "la"
+          }
+        ],
         "library": [
           {
             "card": "Island",
@@ -38,23 +51,29 @@
             "label": "l7"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Lost Auramancers",
-            "label": "la",
-            "counters": [
-              {
-                "key": {
-                  "type": "Time"
-                },
-                "value": 2
-              }
-            ]
-          }
-        ]
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "s1"
+          },
+          {
+            "card": "Swamp",
+            "label": "s2"
+          },
+          {
+            "card": "Swamp",
+            "label": "s3"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ichor Slick",
+            "label": "slick"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -87,26 +106,7 @@
             "card": "Island"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Swamp",
-            "label": "s1"
-          },
-          {
-            "card": "Swamp",
-            "label": "s2"
-          },
-          {
-            "card": "Swamp",
-            "label": "s3"
-          }
-        ],
-        "hand": [
-          {
-            "card": "Ichor Slick",
-            "label": "slick"
-          }
-        ]
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -114,36 +114,33 @@
   "description": "Lost Auramancers killed while it still has time counters does not search, though the library holds an enchantment",
   "timeline": [
     {
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$slick",
           "mana": [
             "$s1",
             "$s2",
             "$s3"
-          ]
+          ],
+          "object": "$slick"
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "player": "alice",
+      "do": "Pass",
+      "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Lost Auramancers",
@@ -151,12 +148,12 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Crusade",
@@ -164,12 +161,12 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Crusade",
@@ -177,7 +174,10 @@
           "player": "alice",
           "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
