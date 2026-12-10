@@ -8649,11 +8649,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.ReturnThis -> do
     Event.changeZone (ManaAbilityPerformer.settle perform) oid Zone.Hand
     pure bindsNothing
-  -- CR 119.4: the payment is subtracted from the life total. Not every
-  -- component reached the gate: one a cost effect reads off the spell's targets
-  -- (Filter.TargetsSource) joins at CR 601.2f, after the castability gate ran
-  -- without it, so `payComponent`'s guard is the only CR 119.4 check it gets.
-  -- Parun.CastSpec's Terror of the Peaks group is the proof.
+  -- CR 119.4: the payment is subtracted from the life total. A component a
+  -- cost effect adds per target (Terror of the Peaks' `whichTargets`) reached
+  -- the gate under SOME aiming only, so for the one CR 601.2c chose
+  -- `payComponent`'s guard is the only CR 119.4 check it gets.
+  -- Parun.CastRestrictionSpec's Terror of the Peaks group is the proof.
   CostComponent.PayLife amount -> paidAnnounced amount $ \n -> do
     _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid n
     pure bindsNothing

@@ -48,10 +48,14 @@
                 }
               },
               "matching": {
-                "type": "TargetsSource"
+                "type": "And",
+                "value": []
               },
               "subject": {
                 "type": "Spells"
+              },
+              "whichTargets": {
+                "type": "IsSource"
               }
             }
           },

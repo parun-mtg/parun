@@ -2547,8 +2547,8 @@ avenInterrupterSpec s registry = Spec.describe s "Aven Interrupter" $ do
 -- to any target."
 --
 -- The second sentence is the customer: CR 601.2f prices a spell after CR 601.2c
--- has fixed its targets, and Filter.TargetsSource is what lets the tax ask what
--- they are. alice controls the Dragon with a Goblin Piker beside it, and the
+-- has fixed its targets, and CostModifier's `whichTargets` is what lets the tax
+-- ask what they are. alice controls the Dragon with a Goblin Piker beside it, and the
 -- caster holds one Lightning Bolt and the one Mountain that pays for it. Every
 -- case is a PAIR differing in the aim alone -- the Dragon or the Piker -- and
 -- reads the caster's LIFE once the Bolt is on the stack: the life component is

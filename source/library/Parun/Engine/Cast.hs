@@ -5101,12 +5101,11 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                           -- incarnation CR 601.2a put on the stack, rather than
                           -- whatever is on top of it now -- and written before CR
                           -- 601.2f prices the spell, not after CR 601.2h pays for
-                          -- it. Two readers need it that early: a cost's criterion
-                          -- may name a target ("a creature other than the target",
-                          -- Synthetic Spiteful Rite), which Cost.announcedSlots
-                          -- reads off this object, and a cost adjustment may read
-                          -- what the spell targets (Filter.TargetsSource, Terror of
-                          -- the Peaks). Activate.activateAbility stamps at the same
+                          -- it. A cost's criterion may name a target ("a creature
+                          -- other than the target", Synthetic Spiteful Rite), which
+                          -- Cost.announcedSlots reads off this object; a cost
+                          -- adjustment reads the targets from `chosen` instead
+                          -- (Cost.spellAdjustments). Activate.activateAbility stamps at the same
                           -- step. Nothing is lost by stamping early: `reject`
                           -- rewinds this write with everything else, back to
                           -- `before`, which never held them.
