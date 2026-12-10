@@ -157,9 +157,11 @@
     },
     {
       "check": {
-        "View": {
-          "is": [],
-          "of": "Stack"
+        "Count": {
+          "card": "Island",
+          "count": 0,
+          "player": "alice",
+          "zone": "Hand"
         }
       },
       "player": "alice",
@@ -168,11 +170,9 @@
     },
     {
       "check": {
-        "Count": {
-          "card": "Island",
-          "count": 0,
-          "player": "alice",
-          "zone": "Hand"
+        "View": {
+          "is": [],
+          "of": "Stack"
         }
       },
       "player": "alice",

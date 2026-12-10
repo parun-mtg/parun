@@ -102,8 +102,32 @@
     "step": "PrecombatMain"
   },
   "description": "CR 503.1a, 603.3d, 115.1: at the beginning of its controller's upkeep Wort, Boggart Auntie may return target Goblin card from their graveyard to their hand",
-  "note": "Bob's upkeep (turn 2) raises no target prompt (an unscheduled one would fail the run); on alice's turn 3 she picks the Goblin Piker of her two Goblins, which comes to hand while the Raging Goblin, her non-Goblin Grizzly Bears and bob's Piker stay put.",
+  "note": "Bob's upkeep (turn 2) raises no target prompt (an unscheduled one would fail the run); on alice's turn 3 bob's Goblin Piker and her Grizzly Bears are refused as targets, she picks the Goblin Piker of her two Goblins, which comes to hand while the Raging Goblin, her non-Goblin Grizzly Bears and bob's Piker stay put.",
   "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "ChooseTargets": {
+          "target": [
+            "$bpk"
+          ]
+        }
+      },
+      "step": "Upkeep",
+      "turn": 3
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "ChooseTargets": {
+          "target": [
+            "$gb"
+          ]
+        }
+      },
+      "step": "Upkeep",
+      "turn": 3
+    },
     {
       "do": {
         "ChooseTargets": {
