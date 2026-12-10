@@ -4376,7 +4376,11 @@ departures which gs =
 -- first logged GameEvent.Moved naming it among Moved.departures, or CR
 -- 800.4a's GameEvent.LeftTheGame; Nothing while it has not left. A move naming
 -- it among its own arrivals is Event.Record.recordMintedArrival's pseudo-move
--- creating it (CR 111.2), not a departure.
+-- minting it -- a token created (CR 111.2), a conjured card, or either one a
+-- redirect diverted (CR 614.6, Event.Mint.placeDiverted) -- not a departure.
+-- The scenario
+-- banisher-priest-token-copy-and-its-card-return-their-prisoners-together
+-- proves Parun.Engine.MoveDuration.dueIn's reading of a token's.
 departedIn :: ObjectId.ObjectId -> GameState.GameState -> Maybe EventGroup.EventGroup
 departedIn oid gs =
   let left event = case event of
@@ -4408,9 +4412,10 @@ hostAsLastExisted bearer gs = do
   Monad.guard (present || leftNoEarlier)
   pure host
 
--- CR 400.7's zone change itself, whatever its ends -- the exhaustive case the two
--- readers above share, so a new GameEvent constructor is classified once rather
--- than in each of them.
+-- CR 400.7's zone change itself, whatever its ends -- the exhaustive case its
+-- readers share (arrivalIn, enteredBattlefieldChange, diedChange,
+-- Event.Trigger's becameInPublicZone), so a new GameEvent constructor is
+-- classified once rather than in each of them.
 movedChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedChange event = case event of
   GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _) -> Just change
