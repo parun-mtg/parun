@@ -1,0 +1,180 @@
+1 Akroma's Memorial
+1 Angel of Salvation
+1 Arc Blade
+1 Arcanum Wings
+1 Augur il-Vec
+1 Augur of Skulls
+1 Aven Augur
+1 Aven Mindcensor
+1 Barren Glory
+1 Baru, Fist of Krosa
+1 Bitter Ordeal
+1 Blade of the Sixth Pride
+1 Blind Phantasm
+1 Bloodshot Trainee
+1 Bogardan Lancer
+1 Boldwyr Intimidator
+1 Bonded Fetch
+1 Bound in Silence
+1 Bridge from Below
+1 Centaur Omenreader
+1 Char-Rumbler
+1 Chronomantic Escape
+1 Cloud Key
+1 Cloudseeder
+1 Coalition Relic
+1 Cryptic Annelid
+1 Cutthroat il-Dal
+1 Cyclical Evolution
+1 Dakmor Salvage
+1 Darksteel Garrison
+1 Daybreak Coronet
+1 Death Rattle
+1 Deepcavern Imp
+1 Delay
+1 Dryad Arbor
+1 Dust of Moments
+1 Edge of Autumn
+1 Emberwilde Augur
+1 Emblem of the Warmind
+1 Epochrasite
+1 Even the Odds
+1 Fatal Attraction
+1 Festering March
+1 Fleshwrither
+1 Flowstone Embrace
+1 Fomori Nomad
+1 Force of Savagery
+1 Foresee
+1 Frenzy Sliver
+1 Gathan Raiders
+1 Ghostfire
+1 Gibbering Descent
+1 Gift of Granite
+1 Glittering Wish
+1 Goldmeadow Lookout
+1 Grave Peril
+1 Grave Scrabbler
+1 Graven Cairns
+1 Grinning Ignus
+1 Grove of the Burnwillows
+1 Haze of Rage
+1 Heartwood Storyteller
+1 Henchfiend of Ukor
+1 Homing Sliver
+1 Horizon Canopy
+1 Ichor Slick
+1 Imperial Mask
+1 Imperiosaur
+1 Infiltrator il-Kor
+1 Intervention Pact
+1 Jhoira of the Ghitu
+1 Judge Unworthy
+1 Kavu Primarch
+1 Keldon Megaliths
+1 Knight of Sursi
+1 Korlash, Heir to Blackblade
+1 Leaden Fists
+1 Linessa, Zephyr Mage
+1 Llanowar Augur
+1 Llanowar Empath
+1 Llanowar Mentor
+1 Llanowar Reborn
+1 Logic Knot
+1 Lost Auramancers
+1 Lost Hours
+1 Lucent Liminid
+1 Lumithread Field
+1 Lymph Sliver
+1 Maelstrom Djinn
+1 Magus of the Abyss
+1 Magus of the Future
+1 Magus of the Moat
+1 Magus of the Moon
+1 Magus of the Vineyard
+1 Marshaling Cry
+1 Mass of Ghouls
+1 Mesmeric Sliver
+1 Minions' Murmurs
+1 Mistmeadow Skulk
+1 Molten Disaster
+1 Muraganda Petroglyphs
+1 Mystic Speculation
+1 Nacatl War-Pride
+1 Narcomoeba
+1 Nessian Courser
+1 New Benalia
+1 Nihilith
+1 Nimbus Maze
+1 Nix
+1 Oblivion Crown
+1 Oriss, Samite Guardian
+1 Pact of Negation
+1 Pact of the Titan
+1 Patrician's Scorn
+1 Petrified Plating
+1 Phosphorescent Feast
+1 Pooling Venom
+1 Putrid Cyclops
+1 Pyromancer's Swath
+1 Quagnoth
+1 Quiet Disrepair
+1 Ramosian Revivalist
+1 Ravaging Riftwurm
+1 Reality Strobe
+1 Riddle of Lightning
+1 Rift Elemental
+1 Riftsweeper
+1 Rites of Flourishing
+1 River of Tears
+1 Saltskitter
+1 Samite Censer-Bearer
+1 Sarcomite Myr
+1 Scourge of Kher Ridges
+1 Scout's Warning
+1 Second Wind
+1 Seht's Tiger
+1 Shah of Naar Isle
+1 Shapeshifter's Marrow
+1 Shimian Specter
+1 Shivan Sand-Mage
+1 Skirk Ridge Exhumer
+1 Skizzik Surger
+1 Slaughter Pact
+1 Sliver Legion
+1 Sliversmith
+1 Snake Cult Initiation
+1 Soultether Golem
+1 Sparkspitter
+1 Spellweaver Volute
+1 Spellwild Ouphe
+1 Spin into Myth
+1 Spirit en-Dal
+1 Sporoloth Ancient
+1 Sprout Swarm
+1 Steamflogger Boss
+1 Storm Entity
+1 Street Wraith
+1 Stronghold Rats
+1 Summoner's Pact
+1 Sword of the Meek
+1 Take Possession
+1 Tarmogoyf
+1 Tarox Bladewing
+1 Thornweald Archer
+1 Thunderblade Charge
+1 Tolaria West
+1 Tombstalker
+1 Unblinking Bleb
+1 Utopia Mycon
+1 Vedalken Aethermage
+1 Veilstone Amulet
+1 Venser's Diffusion
+1 Venser, Shaper Savant
+1 Virulent Sliver
+1 Whetwheel
+1 Whip-Spine Drake
+1 Witch's Mist
+1 Wrap in Vigor
+1 Yixlid Jailer
+1 Zoetic Cavern
